@@ -212,12 +212,28 @@ function ElementKeuze({ item, el, elementen, uitgeschakeld, onWissel }) {
   }
   if (!el) return <div className="fm-kiesrij stil"><span className="l">Soort</span><span className="w">{SOORT[item.soort] || item.soort}</span></div>;
   // Platen gelegd als pad of vlak (rijplaten, vloercassettes): wisselen binnen de familie, ook naar een andere leverancier.
-  if (el.tekenwijze === 'schaal' && !item.parameters?.midden && el.eigenschappen?.familie && (g?.type === 'LineString' || g?.type === 'Polygon')) {
-    const f = el.eigenschappen.familie;
-    const leden = (elementen || []).filter((x) => x.tekenwijze === 'schaal' && x.actief !== false && x.eigenschappen?.familie === f && !x.plan_id);
+  if (el.tekenwijze === 'schaal' && !item.parameters?.midden && (el.eigenschappen?.familie || (el.eigenschappen?.vloer && el.eigenschappen?.materiaal)) && (g?.type === 'LineString' || g?.type === 'Polygon')) {
+    // Groep van een element: de familie, of bij een vloer zonder familie de naam voor de maat (bv. 'Houten vlonder').
+    const groepVan = (x) => x.eigenschappen?.familie || String(x.naam || '').split(' · ')[0];
+    const f = groepVan(el);
+    // Vloeren (zwaarlastvloer, cassette, vlonder): ook wisselen naar een andere soort vloer.
+    const vloer = !!(el.eigenschappen?.vloer && el.eigenschappen?.materiaal);
+    const leden = (elementen || []).filter((x) => x.tekenwijze === 'schaal' && x.actief !== false && !x.plan_id && ((x.eigenschappen?.familie && x.eigenschappen.familie === f) || (vloer && x.eigenschappen?.vloer && x.eigenschappen?.materiaal)));
     if (leden.length > 1) {
       const nl = (a, b) => String(a).localeCompare(String(b), 'nl', { numeric: true });
       const levs = [...new Set(leden.map((x) => x.leverancier || ''))].sort((a, b) => (a === (el.leverancier || '') ? -1 : b === (el.leverancier || '') ? 1 : (!a) - (!b) || nl(a, b)));
+      const fams = [...new Set(leden.map(groepVan))].sort((a, b) => (a === f ? -1 : b === f ? 1 : nl(a, b)));
+      if (fams.length > 1) return (
+        <label className="fm-kiesrij"><span className="l">Element</span>
+          <select value={el.id} disabled={uitgeschakeld} aria-label="Element" onChange={(e) => { if (e.target.value !== el.id) onWissel(e.target.value, 'inhoud'); }}>
+            {fams.map((fm) => (
+              <optgroup key={fm} label={fm}>
+                {leden.filter((x) => groepVan(x) === fm).sort((a, b) => nl(a.leverancier || '', b.leverancier || '') || nl(a.naam, b.naam)).map((x) => <option key={x.id} value={x.id}>{x.naam}{x.leverancier ? ` (${x.leverancier})` : ''}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+      );
       return (
         <label className="fm-kiesrij"><span className="l">Element</span>
           <select value={el.id} disabled={uitgeschakeld} aria-label="Element" onChange={(e) => { if (e.target.value !== el.id) onWissel(e.target.value, 'inhoud'); }}>
