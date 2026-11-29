@@ -20,7 +20,7 @@ import Aanwezigen, { anderenUit, kleurVoor, SlotBanner } from './Aanwezigheid';
 import { ClaimKnop, geldigeClaim, nieuweClaim, ItemGeschiedenis, sindsVorigBezoek, Aankondiging } from './Werkverdeling';
 import { basisStijl, zetOndergrond, registreerProtocollen, ONDERGRONDEN, klapBronvermeldingIn, FOTO_VL, kiesFotoVl, SCHADUW, inVlaanderen } from './ondergronden';
 import { metTekeningen } from './tekeningen';
-import { stellingPunten, kaartLagen, naarGeojson, zorgVoorPatronen, effectieveStijl, tekeningZijdig, maten, matenTekst, nadenVan, heeftFracties, toegelatenFracties, herkomstVan, paalVerdeling, paalPerPunt, hulplijnenVan, herschikKoord, koordVan, hekStuk, isHekElement } from './stijl';
+import { stellingPunten, kaartLagen, naarGeojson, zorgVoorPatronen, effectieveStijl, tekeningZijdig, maten, matenTekst, nadenVan, heeftFracties, toegelatenFracties, herkomstVan, paalVerdeling, paalPerPunt, hulplijnenVan, herschikKoord, koordVan, hekStuk, isHekElement, hekGespiegeld } from './stijl';
 import { bronBijwerken, bronVerberg, bronHerstel } from './kaartbron';
 import { FAMILIE_NAAM, familieVan, familieVanElement } from './familie';
 import FeedbackKnop, { zetFeedbackContext } from './Feedback';
@@ -1176,15 +1176,18 @@ export default function Editor({ planId }) {
     const map = mapRef.current;
     const b = Number(el.breedte_m) || 1;
     const mpp = map ? geo.meterPerPixel(map.getZoom(), punt[1]) : 0.1;
+    let inIn = null; try { inIn = el.eigenschappen?.inzet_in ? new RegExp(el.eigenschappen.inzet_in, 'i') : null; } catch { inIn = null; }
+    const schuif = !!el.eigenschappen?.schuif;
     let best = null;
     for (const it of st.current.items) {
       if (it.soort !== 'element' || it.geometrie?.type !== 'LineString' || it.verborgen || !bewerkbaarRef.current?.(it)) continue;
       const le = st.current.elementen?.find?.((x) => x.id === it.element_id);
       if (!le || !isHekElement(le) || !(Number(le.eenheid_m) > 0)) continue;
+      if (inIn && !inIn.test(le.naam || '')) continue; // bv. een schuifpoortje enkel in schuine dranghekken
       let d; try { d = turf.pointToLineDistance(turf.point(punt), turf.lineString(it.geometrie.coordinates), { units: 'meters' }); } catch { continue; }
       if (d <= Math.max(1.5, 25 * mpp) && (!best || d < best.d)) best = { it, le, d };
     }
-    if (!best) return { fout: 'Klik op een heraslijn: de deur komt op de dichtstbijzijnde naad.' };
+    if (!best) return { fout: schuif ? 'Klik op een lijn schuine dranghekken: het schuifpoortje vervangt daar één hek.' : 'Klik op een heraslijn: de deur komt op de dichtstbijzijnde naad.' };
     const pl = deurPlek(best.it, best.le, punt, b);
     return pl.fout ? pl : { ...best, pl, b };
   }, []);
@@ -1196,11 +1199,11 @@ export default function Editor({ planId }) {
     const poort = el.eigenschappen?.inzet === 'poort';
     // Eerst de deur, dan de opening in de lijn: zo vindt de lijn haar deur meteen.
     const deur = maakItem({ soort: 'element', element_id: el.id, laag_id: it.laag_id, groep_id: it.groep_id || null, fase_ids: it.fase_ids, ...(it.velden?.binnen ? { velden: { binnen: it.velden.binnen } } : {}),
-      geometrie: geo.elementVeelhoek(pl.midden, b, d, pl.rot, null), parameters: { midden: pl.midden, breedte: b, diepte: d, rot: pl.rot, inLijn: { lijn: it.id }, ...(poort ? { dubbel: false } : {}) } });
+      geometrie: geo.elementVeelhoek(pl.midden, b, d, pl.rot, null), parameters: { midden: pl.midden, breedte: b, diepte: d, rot: pl.rot, inLijn: { lijn: it.id }, ...(poort ? { dubbel: false } : {}), ...(el.eigenschappen?.schuif && hekGespiegeld(it) ? { spiegel_y: true } : {}) } });
     wijzigItem(it.id, { parameters: { ...(it.parameters || {}), openingen: [...(it.parameters?.openingen || []), { id: deur.id, k: pl.k, d: pl.d, b }] } });
     tdRef.current?.addFeatures([tdFeature(deur)]);
     setTimeout(syncTd, 0);
-    setMelding(poort ? `Poort in de lijn gezet (na hek ${pl.i}). Enkel of dubbel en de draairichting kies je in de eigenschappen; de poort schuift mee als je ze versleept.` : `Deur in de lijn gezet (na hek ${pl.i}). Draairichting aanpassen in de eigenschappen; de deur schuift mee als je ze versleept.`);
+    setMelding(el.eigenschappen?.schuif ? `Schuifpoortje in de lijn gezet (in de plaats van hek ${pl.i + 1}). Schuifrichting en kant van de pootjes kies je in de eigenschappen.` : poort ? `Poort in de lijn gezet (na hek ${pl.i}). Enkel of dubbel en de draairichting kies je in de eigenschappen; de poort schuift mee als je ze versleept.` : `Deur in de lijn gezet (na hek ${pl.i}). Draairichting aanpassen in de eigenschappen; de deur schuift mee als je ze versleept.`);
     return deur;
   }, [zoekDeurPlek, wijzigItem, maakItem, tdFeature, syncTd]);
   const zetDeurRef = useRef(null); zetDeurRef.current = zetDeur;

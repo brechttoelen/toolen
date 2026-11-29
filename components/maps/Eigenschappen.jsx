@@ -790,7 +790,7 @@ export default function Eigenschappen(props) {
     <>
       <div className="fm-sectie">
         {isDeurElement(el) && item.parameters?.midden && (() => {
-          const p = item.parameters; const poort = isPoortElement(el);
+          const p = item.parameters; const poort = isPoortElement(el); const schuifEl = !!el.eigenschappen?.schuif;
           const klap = (k) => onWijzig({ parameters: { ...p, [k]: !p[k] } });
           const lijn = deurLijnId(item) ? (items || []).find((x) => x.id === deurLijnId(item)) : null;
           const inLijn = !!lijn && (lijn.parameters?.openingen || []).some((o) => o?.id === item.id);
@@ -805,13 +805,18 @@ export default function Eigenschappen(props) {
             onWijzig({ parameters: { ...p, dubbel, breedte: b, ...(pl ? { midden: pl.midden, rot: pl.rot } : {}) }, ...(pl ? { geometrie: pl.geometrie } : {}) });
           };
           return (
-            <div className="fm-veld"><span>{poort ? 'Poort' : 'Deur'}<Info>{poort ? 'De poort vervangt een hek in de lijn (dubbel: twee hekken) en schuift mee als je ze versleept. Scharnier aan de ene kant, wiel aan de vrije kant. Verwijder je ze, dan lopen de hekken weer door.' : 'De deur zit in de heraslijn en schuift mee als je ze versleept. Verwijder je ze, dan lopen de hekken weer door.'}</Info></span>
+            <div className="fm-veld"><span>{schuifEl ? 'Schuifpoortje' : poort ? 'Poort' : 'Deur'}<Info>{schuifEl ? 'Het schuifpoortje vervangt één schuin dranghek in de lijn: het kader blijft staan, een deel van ± 1 m schuift open. Het schuift mee als je het versleept. Verwijder je het, dan lopen de hekken weer door.' : poort ? 'De poort vervangt een hek in de lijn (dubbel: twee hekken) en schuift mee als je ze versleept. Scharnier aan de ene kant, wiel aan de vrije kant. Verwijder je ze, dan lopen de hekken weer door.' : 'De deur zit in de heraslijn en schuift mee als je ze versleept. Verwijder je ze, dan lopen de hekken weer door.'}</Info></span>
               {poort && (
                 <div className="fm-segment">{[[false, 'Enkel'], [true, 'Dubbel']].map(([k, t]) => <button key={String(k)} className={!!p.dubbel === k ? 'aan' : ''} disabled={!schrijven} onClick={() => zetDubbel(k)}>{t}</button>)}</div>
               )}
               <div className="fm-vinkrij" style={{ gap: 4 }}>
-                {!(poort && p.dubbel) && <button className="fm-knop klein" disabled={!schrijven} onClick={() => klap('spiegel_x')} title="Scharnier aan de andere kant">⇋ Scharnier {p.spiegel_x ? 'rechts' : 'links'}</button>}
-                <button className="fm-knop klein" disabled={!schrijven} onClick={() => klap('spiegel_y')} title="Naar de andere kant opendraaien">⇅ Opent naar {p.spiegel_y ? 'kant 2' : 'kant 1'}</button>
+                {schuifEl ? <>
+                  <button className="fm-knop klein" disabled={!schrijven} onClick={() => klap('spiegel_x')} title="De doorgang en de schuifrichting omkeren">⇋ Schuifrichting omkeren</button>
+                  <button className="fm-knop klein" disabled={!schrijven} onClick={() => klap('spiegel_y')} title="Pootjes aan de andere kant van de lijn">⇅ Pootjes andere kant</button>
+                </> : <>
+                  {!(poort && p.dubbel) && <button className="fm-knop klein" disabled={!schrijven} onClick={() => klap('spiegel_x')} title="Scharnier aan de andere kant">⇋ Scharnier {p.spiegel_x ? 'rechts' : 'links'}</button>}
+                  <button className="fm-knop klein" disabled={!schrijven} onClick={() => klap('spiegel_y')} title="Naar de andere kant opendraaien">⇅ Opent naar {p.spiegel_y ? 'kant 2' : 'kant 1'}</button>
+                </>}
               </div>
               {inLijn && (() => {
                 // Opschuiven met de eigen breedte: naar de andere kant van de voet (naad) waar ze tegen staat.
