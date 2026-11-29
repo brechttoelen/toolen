@@ -145,7 +145,7 @@ export default function StroomPaneel({ plan, items, lagen, fasen, elementenMap, 
   const los = losLijst.length;
   const vastSectie = (
     <div className="fm-sectie">
-      <div className="fm-kop" style={{ display: 'flex', alignItems: 'center' }}><span style={{ flex: 1 }}>Vaste aansluitingen · {vast.length}</span><Info>Stroomkasten van steden, Fluvius of privé, over alle evenementen heen. Wat in beeld ligt, kun je als voeding kiezen.</Info></div>
+      <div className="fm-kop" style={{ display: 'flex', alignItems: 'center' }}><span style={{ flex: 1 }}>Vaste aansluitingen · {vast.length}</span><Info>Stroomkasten van steden, Fluvius of privé, over alle evenementen heen. Dit plan rekent enkel met de kasten op of vlak bij zijn eigen terrein (en wat je er al op aansloot).</Info></div>
       <VasteAansluitingenLijst lijst={vast} inBeeld={inBeeld} gekozen={gekozenVa} onKies={(v) => onKiesVa?.(v)} onNieuw={schrijven && onNieuweVa ? onNieuweVa : null} compact />
     </div>
   );

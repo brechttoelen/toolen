@@ -4,6 +4,7 @@ export const GEREEDSCHAP = [
   { id: 'selecteer', naam: 'Selecteren', toets: 'V', icoon: 'selecteer' },
   { id: 'hand', naam: 'Kaart verschuiven', toets: 'H', icoon: 'hand' },
   { id: 'kader', naam: 'Selecteren met een kader', toets: '', icoon: 'kader' },
+  { id: 'lasso', naam: 'Vrije selectie (lasso)', toets: '', icoon: 'lasso' },
   null,
   { id: 'punt', naam: 'Punt', toets: 'P', icoon: 'punt' },
   { id: 'lijn', naam: 'Lijn', toets: 'L', icoon: 'lijn' },
@@ -37,6 +38,7 @@ export const UITLEG = {
   knip: 'Klik op een lijn om ze daar te knippen · zoveel als je wil · Enter of Esc om te stoppen',
   punt: 'Klik waar het punt moet komen',
   binnenlocatie: 'Klik op het gebouw · daarna Binnenplan maken',
+  lasso: 'Sleep vrij rond wat je wil selecteren: een cirkel, ovaal of eender welke vorm · Shift houdt de vorige selectie',
   bouwer: 'Klik op de kaart waar het moet komen: de bouwer opent meteen · Esc = stoppen',
   lijn: 'Klik de punten · typ een lengte + Enter voor een exact stuk (Shift = per 15°) · dubbelklik of Klaar',
   route: 'Klik start en tussenpunten · de lijn volgt de weg · dubbelklik of Klaar',
@@ -63,12 +65,12 @@ export const UITGEBREID_TOOLS = ['vrijehand', 'veelhoek', 'ellips', 'sector'];
 export const LIJST_TABS = [['draaiboek', 'Draaiboek']];
 export const LIJST_IDS = LIJST_TABS.map(([k]) => k);
 
-export const TD_MODUS = { punt: 'point', tekst: 'point', lijn: 'linestring', meten: 'linestring', 'meten-vlak': 'polygon', notitie: 'linestring', maatlijn: 'linestring', vlak: 'polygon', rechthoek: 'rectangle', cirkel: 'circle', vrijehand: 'freehand', selecteer: 'select', kader: 'select', hand: 'select' }; // kader en hand: selectie blijft staan
+export const TD_MODUS = { punt: 'point', tekst: 'point', lijn: 'linestring', meten: 'linestring', 'meten-vlak': 'polygon', notitie: 'linestring', maatlijn: 'linestring', vlak: 'polygon', rechthoek: 'rectangle', cirkel: 'circle', vrijehand: 'freehand', selecteer: 'select', kader: 'select', lasso: 'select', hand: 'select' }; // kader en hand: selectie blijft staan
 
 export const GROEPEN = [
   // Volgorde: Selectie, Meten, Tekenen, Element (daarna Bouwers). Selectie en Meten klappen open bij erover gaan;
   // Tekenen, Element en Bouwers openen een paneel.
-  { id: 'selectie', label: 'Selectie', tools: ['selecteer', 'kader', 'hand'] },
+  { id: 'selectie', label: 'Selectie', tools: ['selecteer', 'kader', 'lasso', 'hand'] },
   { id: 'meten', label: 'Meten', tools: ['meten', 'meten-vlak', 'maatlijn'] },
   { id: 'tekenen', label: 'Tekenen', icoon: 'tekenen', paneel: true, tools: ['lijn', 'route', 'vrijehand', 'knip', 'rechthoek', 'cirkel', 'vlak', 'veelhoek', 'ellips', 'sector', 'punt', 'tekst', 'notitie', 'binnenlocatie'] },
   { id: 'element', label: 'Element', tools: ['element'] },

@@ -205,15 +205,25 @@ export default function tekenhulp(ctx) {
       const g = st.current.gereedschap;
       if (e.originalEvent.button !== 0) return;
       if (g === 'verleng' || g === 'knip') return;
-      const kaderTool = g === 'kader';
+      const lasso = g === 'lasso';
+      const kaderTool = g === 'kader' || lasso;
       if (!kaderTool && !(g === 'selecteer' && e.originalEvent.shiftKey)) return;
       if (!kaderTool && hitOp(map, e.point, st.current.items)) return; // Shift-klik op item: bijselecteren (slimSlepen)
       e.preventDefault();
-      kader = { a: e.point, erbij: e.originalEvent.shiftKey && !kaderTool ? true : e.originalEvent.shiftKey };
+      kader = { a: e.point, erbij: e.originalEvent.shiftKey && !kaderTool ? true : e.originalEvent.shiftKey, ...(lasso ? { vrij: [[e.lngLat.lng, e.lngLat.lat]], laatste: e.point } : {}) };
       map.dragPan.disable();
     };
     const sleepKader = (e) => {
       if (!kader) return;
+      // Vrije selectie (lasso): de muis tekent de omtrek zelf.
+      if (kader.vrij) {
+        if (Math.hypot(e.point.x - kader.laatste.x, e.point.y - kader.laatste.y) < 4) return;
+        kader.laatste = e.point; kader.vrij.push([e.lngLat.lng, e.lngLat.lat]);
+        if (kader.vrij.length < 3) return;
+        kader.ring = [...kader.vrij, kader.vrij[0]];
+        map.getSource('fm-kader')?.setData({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [kader.ring] }, properties: {} }] });
+        return;
+      }
       const a = map.unproject(kader.a); const b = e.lngLat;
       const ring = [[a.lng, a.lat], [b.lng, a.lat], [b.lng, b.lat], [a.lng, b.lat], [a.lng, a.lat]];
       kader.ring = ring;
@@ -225,7 +235,10 @@ export default function tekenhulp(ctx) {
       map.dragPan.enable();
       map.getSource('fm-kader')?.setData({ type: 'FeatureCollection', features: [] });
       if (!k.ring) return;
-      const vak = turf.polygon([k.ring]);
+      let vak = turf.polygon([k.ring]);
+      // Een lus die zichzelf kruist: opsplitsen in geldige stukken.
+      if (k.vrij) { try { const stukken = turf.unkinkPolygon(vak).features; if (stukken.length > 1) vak = turf.multiPolygon(stukken.map((f) => f.geometry.coordinates)); } catch {} }
+      const wat = k.vrij ? 'de vrije selectie' : 'het kader';
       const ids = st.current.items.filter((it) => it.geometrie && bewerkbaarRef.current(it)).filter((it) => {
         try { return turf.booleanIntersects(turf.feature(it.geometrie), vak); } catch { return false; }
       }).map((it) => it.id);
@@ -234,8 +247,8 @@ export default function tekenhulp(ctx) {
         const groepen = new Set(st.current.items.filter((it) => ids.includes(it.id) && it.groep_id).map((it) => it.groep_id));
         for (const it of st.current.items) if (it.groep_id && groepen.has(it.groep_id) && !ids.includes(it.id) && bewerkbaarRef.current(it)) ids.push(it.id);
       }
-      if (!ids.length) { setMelding('Niets in het kader.'); return; }
-      setMelding(`${ids.length} ${ids.length === 1 ? 'item' : 'items'} geselecteerd met het kader.`);
+      if (!ids.length) { setMelding(`Niets in ${wat}.`); return; }
+      setMelding(`${ids.length} ${ids.length === 1 ? 'item' : 'items'} geselecteerd met ${wat}.`);
       selecteerLijst(ids, k.erbij);
     };
 

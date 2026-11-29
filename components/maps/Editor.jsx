@@ -64,7 +64,7 @@ import ExportVoortgang from './ExportVoortgang';
 import { startExport } from './planLaden';
 import ControlePaneel, { DefinitiefDialoog } from './ControlePaneel';
 import { isSign, instSign, volgendNr, richtingUitRoutes, signGeojson, zorgVoorKijkIcoon } from './signalisatie';
-import { laadVasteAansluitingen, uitPlekItem, naarGeojsonVa, zorgVoorVaIconen, vaKaartLagen, zetVaDekking, vaId, isVaId, vaUuid, alsStroomItem } from './vasteAansluitingen';
+import { laadVasteAansluitingen, vastVoorPlan, uitPlekItem, naarGeojsonVa, zorgVoorVaIconen, vaKaartLagen, zetVaDekking, vaId, isVaId, vaUuid, alsStroomItem } from './vasteAansluitingen';
 import VasteAansluitingPaneel from './VasteAansluitingPaneel';
 import { WR_MODULE, WERKRUIMTES, werkruimteOp, onthoudWerkruimte, laatsteWerkruimte, relevanteItems, kerncijfers, tvTelling } from './werkruimtes';
 import WerkruimteBalk from './WerkruimteBalk';
@@ -1951,6 +1951,14 @@ export default function Editor({ planId }) {
   }, [metingen, kaartKlaar]);
 
   // Aantal fouten uit Controle als teller op de knop (met vertraging: niet bij elke muisbeweging).
+  // Vaste aansluitingen van dit plan: enkel wat op het terrein ligt of al gebruikt wordt (register blijft globaal).
+  const vastHierRef = useRef([]);
+  const vastHier = useMemo(() => {
+    const n = vastVoorPlan(vast, plan, items);
+    const o = vastHierRef.current;
+    if (o.length === n.length && n.every((v, j) => v === o[j])) return o;
+    vastHierRef.current = n; return n;
+  }, [vast, plan, items]);
   useEffect(() => {
     if (!plan) return undefined;
     // Pas als de browser even niets te doen heeft (requestIdleCallback), zodat de controle nooit tussen twee
@@ -1959,7 +1967,7 @@ export default function Editor({ planId }) {
     const t = setTimeout(() => {
       const werk = () => {
         try {
-          const m = controleer({ plan, lagen, items, elementenMap, fasen, vast });
+          const m = controleer({ plan, lagen, items, elementenMap, fasen, vast: vastHier });
           setControleFouten(m.filter((x) => x.soort === 'fout' && !x.goedgekeurd).length);
           setBrandFouten(m.filter((x) => x.soort === 'fout' && !x.goedgekeurd && x.groep === 'Brandveiligheid').length);
         } catch {}
@@ -1967,7 +1975,7 @@ export default function Editor({ planId }) {
       if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(werk, { timeout: 3000 }); else werk();
     }, 1200);
     return () => { clearTimeout(t); if (idle && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idle); };
-  }, [plan, lagen, items, elementenMap, fasen, vast]);
+  }, [plan, lagen, items, elementenMap, fasen, vastHier]);
 
   // ---------- Sleepvoorbeeld: tijdens het slepen enkel de versleepte items opnieuw tekenen ----------
   // De volledige kaartbron blijft staan (de originelen worden even weggefilterd); pas bij het
@@ -2132,7 +2140,7 @@ export default function Editor({ planId }) {
   }, [kaartKlaar]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Stroomberekening voor de kerncijfers, het detailpaneel en de vaste aansluitingen.
-  const stroomRes = useMemo(() => { try { return berekenStroom(items, elementenMap, { gelijktijdigheid: plan?.instellingen?.stroom?.gelijktijdigheid ?? 0.8, fasen, vast }); } catch { return null; } }, [items, elementenMap, plan?.instellingen?.stroom?.gelijktijdigheid, fasen, vast]);
+  const stroomRes = useMemo(() => { try { return berekenStroom(items, elementenMap, { gelijktijdigheid: plan?.instellingen?.stroom?.gelijktijdigheid ?? 0.8, fasen, vast: vastHier }); } catch { return null; } }, [items, elementenMap, plan?.instellingen?.stroom?.gelijktijdigheid, fasen, vastHier]);
   const stroomRef = useRef(null); stroomRef.current = stroomRes;
 
   // ---------- Werkruimte: relevante items, kerncijfers ----------
@@ -2707,7 +2715,7 @@ export default function Editor({ planId }) {
     if (!map || !kaartKlaar) return;
     const f = [];
     if (tab === 'stroom' || werkruimte === 'stroom') {
-      const byId = new Map([...vast.map((v) => [vaId(v), alsStroomItem(v)]), ...items.map((i) => [i.id, i])]);
+      const byId = new Map([...vastHier.map((v) => [vaId(v), alsStroomItem(v)]), ...items.map((i) => [i.id, i])]);
       for (const it of items) {
         const s2 = stroomVan(it, elementenMap.get(it.element_id));
         if (!['kast', 'verbruiker'].includes(s2.rol) || !it.geometrie) continue;
@@ -2729,7 +2737,7 @@ export default function Editor({ planId }) {
       map.addSource('fm-voeding', { type: 'geojson', data });
       map.addLayer({ id: 'fm-voeding', type: 'line', source: 'fm-voeding', paint: { 'line-color': '#5B21B6', 'line-width': 1.5, 'line-dasharray': [1, 2], 'line-opacity': 0.8 } });
     }
-  }, [tab, items, elementenMap, kaartKlaar, vast, werkruimte]);
+  }, [tab, items, elementenMap, kaartKlaar, vastHier, werkruimte]);
 
   // ---------- Versie vergelijken ----------
   const vergelijk = useMemo(() => (vergelijkVersie ? { ...vergelijkVersie, d: verschil(vergelijkVersie.items, items) } : null), [vergelijkVersie, items]);
@@ -4856,7 +4864,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
     const el = item.element_id ? elementenMap.get(item.element_id) : null;
     if (werkruimte === 'sign' && isVerkeer(item)) return <VerkeerDetail plan={plan} items={items} item={item} schrijven={schrijven} onWijzigItem={(id, patch) => wijzigItem(id, patch)} onKiesItem={kiesItemOpKaart} />;
     if (werkruimte === 'sign' && isSign(item)) return <SignPuntDetail plan={plan} items={items} punt={item} schrijven={schrijven} onWijzigItem={(id, patch) => wijzigItem(id, patch)} onKiesItem={kiesItemOpKaart} nav compact={false} />;
-    if (werkruimte === 'stroom' && (stroomVan(item, el).rol || wrFocus?.has(item.id))) return <StroomDetail item={item} el={el} stroom={stroomRes} items={items} elementenMap={elementenMap} vast={vast} schrijven={schrijven} onKiesItem={kiesItemOpKaart} onKabel={tekenKabel} onZet={(patch) => wijzigItem(item.id, { velden: { ...(item.velden || {}), stroom: { ...(item.velden?.stroom || {}), ...patch } } })} />;
+    if (werkruimte === 'stroom' && (stroomVan(item, el).rol || wrFocus?.has(item.id))) return <StroomDetail item={item} el={el} stroom={stroomRes} items={items} elementenMap={elementenMap} vast={vastHier} schrijven={schrijven} onKiesItem={kiesItemOpKaart} onKabel={tekenKabel} onZet={(patch) => wijzigItem(item.id, { velden: { ...(item.velden || {}), stroom: { ...(item.velden?.stroom || {}), ...patch } } })} />;
     if (werkruimte === 'veiligheid' && veiligRes) {
       const c = veiligRes.tenten.find((t) => t.id === item.id);
       if (c) return <VeiligheidDetail c={c} R={veiligRes.R} ib={veiligRes.ib} schrijven={schrijven} onUitgang={() => uitgangTekenen(item)} onPersonen={(v) => wijzigItem(item.id, { velden: { ...(item.velden || {}), personen: v } })} onPubliek={(v) => wijzigItem(item.id, { velden: { ...(item.velden || {}), publiek: v } })} />;
@@ -5265,7 +5273,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                   onPlaats={(el) => { setGekozenElement(el); setGereedschap('element'); }} />
               )}
               {tab === 'controle' && (
-                <ControlePaneel plan={plan} lagen={lagen} items={items} elementenMap={elementenMap} lagenMap={lagenMap} fasen={fasen} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} openBlok={controleBlok} vast={vast} deel="meldingen" onRegels={() => toonPlan('regels')} />
+                <ControlePaneel plan={plan} lagen={lagen} items={items} elementenMap={elementenMap} lagenMap={lagenMap} fasen={fasen} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} openBlok={controleBlok} vast={vastHier} deel="meldingen" onRegels={() => toonPlan('regels')} />
               )}
               {LIJST_IDS.includes(tab) && LIJST_TABS.filter(([k]) => uitgebreid || !['draaiboek'].includes(k) || tab === k).length > 1 && (
                 <div className="fm-subtabs" role="tablist">
@@ -5276,7 +5284,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               )}
               {tab === 'stuklijst' && <Stuklijst items={items} elementen={elementenMap} lagen={lagenMap} actieveFase={actieveFase} fasen={fasen} groepen={plan?.instellingen?.groepen || {}} herkomst={herkomstFilter} onHerkomst={setHerkomstFilter}  std={levStd} onMateriaal={naarToewijzen} />}
               {tab === 'stroom' && heeftModule('stroom') && (
-                <StroomPaneel plan={plan} items={items} lagen={lagen} fasen={fasen} elementenMap={elementenMap} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} onKabelgoten={legKabelgoten} vast={vast} inBeeld={vastInBeeld} gekozenVa={vastSel?.id || null} onKiesVa={kiesVa} onNieuweVa={() => { setGereedschap('vast'); setMelding('Klik op de kaart waar de vaste aansluiting staat.'); }} geselecteerd={geselecteerd} />
+                <StroomPaneel plan={plan} items={items} lagen={lagen} fasen={fasen} elementenMap={elementenMap} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} onKabelgoten={legKabelgoten} vast={vastHier} inBeeld={vastInBeeld} gekozenVa={vastSel?.id || null} onKiesVa={kiesVa} onNieuweVa={() => { setGereedschap('vast'); setMelding('Klik op de kaart waar de vaste aansluiting staat.'); }} geselecteerd={geselecteerd} />
               )}
               {tab === 'branding' && (
                 <BrandingPaneel plan={plan} items={items} doeken={doeken} elementenMap={elementenMap} schrijven={schrijven} beheerder={profiel?.role === 'admin'}
@@ -5501,6 +5509,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                     <button onClick={() => { const p0 = puntStijlRef.current || {}; const nieuw = maakItem({ soort: 'punt', geometrie: { type: 'Point', coordinates: ctxMenu.lngLat }, parameters: { midden: ctxMenu.lngLat }, stijl: { ...(p0.icoon ? { icoon: p0.icoon } : {}), ...(p0.kleur ? { kleur: p0.kleur } : {}) } }); tdRef.current?.addFeatures([tdFeature(nieuw)]); selecteerLijst([nieuw.id]); }}><Icoon naam="punt" maat={14} />Punt hier</button>
                     <button onClick={() => { const nieuw = maakItem({ soort: 'tekst', naam: 'Tekst', geometrie: { type: 'Point', coordinates: ctxMenu.lngLat } }); tdRef.current?.addFeatures([tdFeature(nieuw)]); selecteerLijst([nieuw.id]); }}><Icoon naam="tekst" maat={14} />Tekst hier</button>
                     <button onClick={() => setGereedschap('kader')}><Icoon naam="kader" maat={14} />Selecteren met een kader</button>
+                    <button onClick={() => setGereedschap('lasso')}><Icoon naam="lasso" maat={14} />Vrije selectie (lasso)</button>
                     <button onClick={() => mapRef.current?.easeTo({ center: ctxMenu.lngLat })}>Kaart hier centreren</button>
                     <button title="Opent Google Street View in een nieuw tabblad, op het dichtste beeld bij deze plek" onClick={() => openStreetView(ctxMenu.lngLat, mapRef.current?.getBearing?.())}><Icoon naam="streetview" maat={14} />Street View hier</button>
                   </>;
@@ -5600,7 +5609,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 onMaakElement={async (rij) => { const { data, error } = await maps().from('bibliotheek').insert({ actief: true, ...rij }).select().single(); if (error) { setFout(foutTekst(error)); return null; } setElementen((e) => [...e, data]); return data; }}
                 onWijzigElement={async (id, patch) => { setElementen((e) => e.map((x) => (x.id === id ? { ...x, ...patch } : x))); const { error } = await maps().from('bibliotheek').update(patch).eq('id', id); if (error) setFout(foutTekst(error)); }}
                 onHost={(patch) => wijzigItem(host.id, patch)}
-                stroom={stroomRes} vast={vast} onKabelBuiten={(id, alleen) => tekenKabel(id, { alleen })}
+                stroom={stroomRes} vast={vastHier} onKabelBuiten={(id, alleen) => tekenKabel(id, { alleen })}
                 fasen={fasen} actieveFase={actieveFase} onFase={setActieveFase}
                 onOngedaan={(opnieuw) => { ongedaan(opnieuw); setTimeout(syncTd, 0); }}
                 doeken={heeftModule('branding') ? doeken : GEEN_DOEKEN}
@@ -5783,7 +5792,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             <div className="fm-planzij-inhoud" role="tabpanel">
               {planTab === 'algemeen' && <PlanAlgemeen plan={plan} items={items} schrijven={schrijven} onPlan={wijzigPlanGecontroleerd} elementenMap={elementenMap} />}
               {planTab === 'regels' && (
-                <ControlePaneel deel="regels" plan={plan} lagen={lagen} items={items} elementenMap={elementenMap} lagenMap={lagenMap} fasen={fasen} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} openBlok={controleBlok} vast={vast} />
+                <ControlePaneel deel="regels" plan={plan} lagen={lagen} items={items} elementenMap={elementenMap} lagenMap={lagenMap} fasen={fasen} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} openBlok={controleBlok} vast={vastHier} />
               )}
               {['algemeen', 'fasen', 'geschiedenis'].includes(planTab) && (
                 <PlanPaneel key={planTab} deel={planTab} plan={plan} fasen={fasen} items={items} schrijven={schrijven} kaart={mapRef.current}
@@ -5872,7 +5881,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             <ItemGeschiedenis item={item} />
             <details className="fm-blok fm-wr-alles"><summary><span>Alle eigenschappen</span></summary>
               <Eigenschappen item={item} binnenplan={item?.geometrie?.type === 'Polygon' ? (binnen ? (item.id !== binnen.host && item.soort !== 'element' ? { ruimte: true } : null) : { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length }) : !binnen && isBinnenPunt(item) ? { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length } : null} groepNaam={item?.groep_id ? groepNaam(item.groep_id) : ''} onGroepNaam={(n) => item?.groep_id && zetGroepNaam(item.groep_id, n)} groepAantal={item?.groep_id ? items.filter((x) => x.groep_id === item.groep_id).length : 0} plan={plan} lagen={lagen} fasen={fasen} elementen={elementen} doeken={heeftModule('branding') ? doeken : GEEN_DOEKEN} doekPenseel={doekPenseel} onDoekPenseel={setDoekPenseel} elementenMap={elementenMap} lagenMap={lagenMap}
-                items={items} schrijven={schrijven && !slotInfo.current.slot && magWp(item)} uitgebreid={uitgebreid} vast={vast}
+                items={items} schrijven={schrijven && !slotInfo.current.slot && magWp(item)} uitgebreid={uitgebreid} vast={vastHier}
                 onWijzig={(patch) => { if (!item) return; if ('laag_id' in patch && item.groep_id) { for (const x of items.filter((y) => y.groep_id === item.groep_id)) wijzigItem(x.id, { laag_id: patch.laag_id }); const { laag_id, ...rest } = patch; if (Object.keys(rest).length) wijzigItem(item.id, rest); return; } wijzigItem(item.id, patch); if (patch.geometrie) { try { tdRef.current?.updateFeatureGeometry(item.id, geo.rondGeom(patch.geometrie)); } catch { setTimeout(syncTd, 0); } } }} onStijl={(patch) => item && wijzigItem(item.id, { stijl: { ...item.stijl, ...patch } })} onGeometrie={(g, p) => item && zetGeometrie(item.id, g, p)}
                 onDupliceer={() => item && dupliceer(item.id)} onVerwijder={() => item && verwijderItems([item.id])} onRaster={(r, k, x, y) => item && maakRaster(item.id, r, k, x, y)} onLangsLijn={(elId, interval) => item && langsLijn(item.id, elId, interval)} onUittekenen={() => item && uittekenenMateriaal(item.id)}
                 onAlsElement={() => item && bewaarAlsElement(item.id)} onActie={(soort, arg) => (soort === 'plaatsfiche' ? item && naarPlaatsfiche(item.id) : actie(soort, arg))}
@@ -5898,7 +5907,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               onLangsLijn={(elId, interval) => item && langsLijn(item.id, elId, interval)} onUittekenen={() => item && uittekenenMateriaal(item.id)}
               onAlsElement={() => item && bewaarAlsElement(item.id)}
               onActie={(soort, arg) => (soort === 'plaatsfiche' ? item && naarPlaatsfiche(item.id) : actie(soort, arg))}
-              gekopieerdeStijl={stijlKlembord} plannen={anderePlannen} fotos={fotos} snelstijlen={snelstijlen} vast={vast}
+              gekopieerdeStijl={stijlKlembord} plannen={anderePlannen} fotos={fotos} snelstijlen={snelstijlen} vast={vastHier}
               onPlan={wijzigPlanGecontroleerd}
               onZoom={() => zoomNaar(item)}
               onKabel={tekenKabel}
@@ -5948,7 +5957,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
       })()}
       {dialoog === 'cad' && <CadImport vervang={cadVervang} onSluit={() => { setDialoog(null); setCadVervang(null); }} onKlaar={cadKlaar} />}
       {dialoog === 'definitief' && (
-        <DefinitiefDialoog plan={plan} lagen={lagen} items={items} elementenMap={elementenMap} fasen={fasen} vast={vast} onSluit={() => setDialoog(null)} onBevestig={maakDefinitief}
+        <DefinitiefDialoog plan={plan} lagen={lagen} items={items} elementenMap={elementenMap} fasen={fasen} vast={vastHier} onSluit={() => setDialoog(null)} onBevestig={maakDefinitief}
           onKiesItem={(id) => { setGeselecteerd(id); zoomNaar(items.find((x) => x.id === id)); }} />
       )}
       <CommandoPalet open={palet} onSluit={() => setPalet(false)} bronnen={paletBronnen} />

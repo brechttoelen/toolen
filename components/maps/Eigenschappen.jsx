@@ -1234,7 +1234,7 @@ export default function Eigenschappen(props) {
           <RendersBewerken renders={velden.renders} ro={ro} onZet={(l) => zetVeld('renders', l)} />
         </Blok>
       )}
-      <Blok titel="Planning en notitie" open={!!(item.notitie || velden.opbouw || velden.afbraak || velden.verantwoordelijke)}>
+      <Blok titel="Planning, notitie en foto's" open={!!(item.notitie || velden.opbouw || velden.afbraak || velden.verantwoordelijke || fotos?.length)}>
         <div className="fm-raster2">
           <Veld label="Plaatsen" waarde={velden.opbouw} onBewaar={(v) => zetVeld('opbouw', v || null)} uitgeschakeld={ro} placeholder="za 06:00" />
           <Veld label="Weghalen" waarde={velden.afbraak} onBewaar={(v) => zetVeld('afbraak', v || null)} uitgeschakeld={ro} placeholder="zo 19:00" />
@@ -1276,7 +1276,7 @@ export default function Eigenschappen(props) {
             </div>
           </details>
         )}
-        {(fotos?.length > 0 || item.velden?.binnenplan || el?.eigenschappen?.binnenlocatie) && item.plan_id && (
+        {item.plan_id && (
           <FotoStrook key={item.id} planId={item.plan_id} itemId={item.id} schrijven={schrijven} />
         )}
         {item.geplaatst_op && <div className="fm-sub">Geplaatst op {new Date(item.geplaatst_op).toLocaleString('nl-BE', { dateStyle: 'short', timeStyle: 'short' })}</div>}

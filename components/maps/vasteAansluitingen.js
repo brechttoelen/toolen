@@ -94,6 +94,34 @@ export function zetVaDekking(map, vol) {
   map.setLayoutProperty('fm-va', 'text-field', vol ? ['get', 'label'] : ['get', 'naam']);
 }
 
+// Welke vaste aansluitingen horen bij dit plan: wat binnen het werkgebied ligt (de items van het plan
+// plus een marge), en alles waar een item of kabel van dit plan al naar verwijst. Het register zelf
+// blijft over alle evenementen heen; een plan rekent en kiest enkel met de kasten van zijn eigen terrein.
+const eersteXY = (g) => { let c = g?.coordinates; while (Array.isArray(c) && Array.isArray(c[0])) c = c[0]; return Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]) ? c : null; };
+export function vastVoorPlan(vast, plan, items, margeM = 750) {
+  if (!vast?.length) return vast || [];
+  const gebruikt = new Set();
+  const merk = (id) => { if (isVaId(id)) gebruikt.add(vaUuid(id)); };
+  let w = Infinity; let z = Infinity; let o = -Infinity; let n = -Infinity;
+  for (const it of items || []) {
+    const s = it.velden?.stroom;
+    if (s) { merk(s.voeding); merk(s.van); merk(s.naar); for (const a of s.aansluitingen || []) merk(a.voeding); }
+    const c = eersteXY(it.geometrie);
+    if (c) { if (c[0] < w) w = c[0]; if (c[0] > o) o = c[0]; if (c[1] < z) z = c[1]; if (c[1] > n) n = c[1]; }
+  }
+  if (!Number.isFinite(w)) {
+    const c = Array.isArray(plan?.centrum) ? plan.centrum : null;
+    if (!c) return vast.filter((v) => gebruikt.has(v.id));
+    w = o = c[0]; z = n = c[1]; margeM = Math.max(margeM, 2000);
+  }
+  const dLat = margeM / 111320; const dLng = margeM / (111320 * Math.cos((((z + n) / 2) * Math.PI) / 180));
+  return vast.filter((v) => {
+    if (gebruikt.has(v.id)) return true;
+    const c = v.geometrie?.coordinates;
+    return !!c && c[0] >= w - dLng && c[0] <= o + dLng && c[1] >= z - dLat && c[1] <= n + dLat;
+  });
+}
+
 // ---------- Data ----------
 export async function laadVasteAansluitingen() {
   const { data, error } = await maps().from('vaste_aansluitingen').select('*').eq('actief', true).order('gemeente').order('naam');

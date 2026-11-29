@@ -3,7 +3,7 @@
 // Een plan laden zonder de editor (voor het exporttabblad): dezelfde gegevens als de editor gebruikt.
 import { maps, alles, inBereik, haalBibliotheek } from './db';
 import { metTekeningen } from './tekeningen';
-import { laadVasteAansluitingen } from './vasteAansluitingen';
+import { laadVasteAansluitingen, vastVoorPlan } from './vasteAansluitingen';
 
 export async function laadPlanData(planId) {
   const [p, l, f, i, b] = await Promise.all([
@@ -22,7 +22,7 @@ export async function laadPlanData(planId) {
   const mist = [...new Set((i.data || []).map((it) => it.element_id).filter((id) => id && !ids.has(id)))];
   if (mist.length) { const r = await maps().from('bibliotheek').select('*').in('id', mist); if (!r.error && r.data) els = [...els, ...r.data]; }
   els = metTekeningen(inBereik(els, p.data.event_id || null, i.data)).filter((x) => x.tekenwijze !== 'stijl');
-  let vast = []; try { vast = await laadVasteAansluitingen(); } catch {}
+  let vast = []; try { vast = vastVoorPlan(await laadVasteAansluitingen(), p.data, i.data || []); } catch {}
   return { plan: p.data, lagen: l.data || [], fasen: f.data || [], items: i.data || [], elementenMap: new Map(els.map((e) => [e.id, e])), vast };
 }
 

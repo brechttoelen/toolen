@@ -353,6 +353,8 @@ export function berekenStroom(items, elementenMap, { gelijktijdigheid = 0.8, mar
       b.maxA = max;
       if (max > b.s.ampere) meldingen.push({ id: b.item.id, soort: 'fout', tekst: `${b.naam}: ${Math.round(max)} A op een fase, meer dan de hoofdzekering van ${b.s.ampere} A.` });
     }
+    // Een vaste kast waar in dit plan niets aan hangt, geeft hier geen meldingen.
+    if (b.s.vast && !b.kinderen.length) continue;
     if (!b.s.kva) meldingen.push({ id: b.item.id, soort: 'waarschuwing', tekst: `${b.naam}: vermogen (kVA) ontbreekt.` });
     else if (b.procent > 100) meldingen.push({ id: b.item.id, soort: 'fout', tekst: `${b.naam}: overbelast (${Math.round(b.procent)} %).` });
     else if (b.procent > 80) meldingen.push({ id: b.item.id, soort: 'waarschuwing', tekst: `${b.naam}: zwaar belast (${Math.round(b.procent)} %).` });
