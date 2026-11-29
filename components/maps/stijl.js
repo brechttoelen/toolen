@@ -265,6 +265,8 @@ export function pasTekeningAan(tek, item, el, i = null) {
   if (!tek) return tek;
   let t = heeftFracties(el) ? metFracties(tek, i == null ? fractiesVan(item, el) : [fractiesVan(item, el)[i]]) : tek;
   if (e.kleurbaar && v.kleur) t = metCarrosserie(t, v.kleur);
+  // Verstelbare tussenafstand (bv. LED-balkjes): delen met `schuif` schuiven mee uit het midden.
+  if (e.schuif_afstand && t.schuif) t = metAfstand(t, afstandVan(item, el));
   const montage = v.montage || e.montages?.[0]?.[0] || null;
   const rijen = rijenVan(item, el);
   const kop = e.kop_draaibaar ? Number(p.kop_rot) || 0 : 0;
@@ -281,6 +283,20 @@ export function pasTekeningAan(tek, item, el, i = null) {
       if (x.draai && kop) y = { ...y, p: draai(x.p) };
       return y;
     }),
+  };
+}
+// Tussenafstand van een element met twee delen die uit elkaar schuiven (eigenschappen.schuif_afstand = { min, max, standaard, stap }).
+export const afstandVan = (item, el) => { const c = el?.eigenschappen?.schuif_afstand; if (!c) return null; const a = Number(item?.parameters?.afstand); return a > 0 ? Math.min(Number(c.max) || 99, Math.max(Number(c.min) || 0, a)) : Number(c.standaard) || 4; };
+// Punten boven of onder het midden schuiven de helft van het verschil op; {afstand} in een tekst toont de maat.
+function metAfstand(tek, afstand) {
+  const d = (afstand - (Number(tek.schuif.standaard) || 0)) / 2;
+  const P = ([x, y]) => [x, Math.abs(y) < 0.5 ? y : y + Math.sign(y) * d];
+  const maat = `${String(Math.round(afstand * 10) / 10).replace('.', ',')} m`;
+  return {
+    ...tek, h: (Number(tek.h) || 0) + 2 * d,
+    vlakken: (tek.vlakken || []).map((x) => (x.schuif ? { ...x, r: x.r.map((ring) => ring.map(P)) } : x)),
+    lijnen: (tek.lijnen || []).map((x) => (x.schuif ? { ...x, c: x.c.map(P) } : x)),
+    teksten: (tek.teksten || []).map((x) => (x.t === '{afstand}' ? { ...x, t: maat } : x.schuif ? { ...x, p: P(x.p) } : x)),
   };
 }
 // Voertuigen: de witte carrosserie in een eigen kleur, het dak een tikje lichter.
@@ -1583,7 +1599,7 @@ function tekenItem(it, { lagenMap, elementenMap, doek, toebehoren, doeknaam, hek
         const tk = pasTekeningAan(el.eigenschappen.tekening, it, el);
         // Opgebouwde tekening: in ware maat, niet herschalen naar de standaardmaat van het element.
         // tekening_rekken: één tekening voor elementen van verschillende maat (bv. zones in een TV-compound).
-        const t = tekeningFeatures(tk, it, el.eigenschappen.generator || el.eigenschappen.tekening_rekken || el.eigenschappen.inzet === 'poort' ? { ...el, breedte_m: tk.b, diepte_m: tk.h } : el, basis);
+        const t = tekeningFeatures(tk, it, el.eigenschappen.generator || el.eigenschappen.tekening_rekken || el.eigenschappen.inzet === 'poort' ? { ...el, breedte_m: tk.b, diepte_m: tk.h } : el.eigenschappen.schuif_afstand ? { ...el, diepte_m: tk.h } : el, basis);
         // Vloer in de tent: eerst de vloer, dan het tentdak er licht doorschijnend over en de tentlijnen (spanten, nok, palen)
         // bovenaan, zodat je een tent met een vloer ziet en niet enkel een vloer.
         const vl = vloerInTent(it, elementenMap, basis);

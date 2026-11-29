@@ -19,7 +19,7 @@ import { vraagTekst } from './dialoog';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { parcoursKant, andereKant, pootjesKant } from './hekzijde';
 import { isDeurElement, isPoortElement, deurLijnId, deurBreedte, schuifOpening, deurPlaats } from './deur';
-import { effectieveStijl, tekeningZijdig, maten, matenTekst, modules, KLEUREN, VULLINGEN, toebehorenTelling, toebehorenVan, toebehorenInst, driehoekPlekken, nadenVan, doekRuns, overlapVan, overlapKanten, overlapLangs, padMaat, isRijpad, verspringVan, heeftFracties, fractiesVan, toegelatenFracties, fractieVan, rijenVan, isTotem, isPaneel, isVlag, isVlagHek, isFrame, isDrape, totemPanelen, TOTEM_ZIJDEN, herkomstVan, trussDoek, zijdenVan, moduleMaat, hellingVan, inBanen, tentVloerItem, hulpKleur, toebehorenNaam, VOERTUIGKLEUREN } from './stijl';
+import { afstandVan, effectieveStijl, tekeningZijdig, maten, matenTekst, modules, KLEUREN, VULLINGEN, toebehorenTelling, toebehorenVan, toebehorenInst, driehoekPlekken, nadenVan, doekRuns, overlapVan, overlapKanten, overlapLangs, padMaat, isRijpad, verspringVan, heeftFracties, fractiesVan, toegelatenFracties, fractieVan, rijenVan, isTotem, isPaneel, isVlag, isVlagHek, isFrame, isDrape, totemPanelen, TOTEM_ZIJDEN, herkomstVan, trussDoek, zijdenVan, moduleMaat, hellingVan, inBanen, tentVloerItem, hulpKleur, toebehorenNaam, VOERTUIGKLEUREN } from './stijl';
 import { KAARTICONEN, IcoonSvg, IcoonKiezer, icoonNaam } from './kaarticonen';
 import { Snelstijlen, StijlVisueel } from './LijnStijl';
 import * as geo from './geo';
@@ -430,6 +430,24 @@ export default function Eigenschappen(props) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <div className="fm-stapper"><button disabled={ro || rj <= 1} onClick={() => zet(rj - 1)}>−</button><span>{rj}</span><button disabled={ro} onClick={() => zet(rj + 1)}>+</button></div>
               <span className="fm-sub">{m.stuks != null ? `${m.stuks} ${el.eigenschappen.stapel_eenheid || 'stuks'} in totaal` : ''}</span>
+            </div>
+          </div>
+        );
+      })(),
+      item.soort === 'element' && el?.eigenschappen?.schuif_afstand && p.midden && (() => {
+        const c = el.eigenschappen.schuif_afstand; const a = afstandVan(item, el);
+        const min = Number(c.min) || 1; const max = Number(c.max) || 10; const stap = Number(c.stap) || 0.1;
+        // De plaatsinname groeit mee: diepte = standaarddiepte + het verschil in afstand.
+        const zet = (v) => {
+          const n = Math.min(max, Math.max(min, Math.round((Number(v) || 0) / stap) * stap));
+          const diepte = Math.round(((Number(el.diepte_m) || 0) + n - (Number(c.standaard) || 0)) * 100) / 100;
+          onWijzig({ parameters: { ...p, afstand: Math.round(n * 100) / 100, diepte }, geometrie: geo.elementVeelhoek(p.midden, Number(p.breedte) || Number(el.breedte_m), diepte, Number(p.rot) || 0, null) });
+        };
+        return (
+          <div className="fm-veld">{c.label || 'Afstand tussen de balken'}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <input type="range" min={min} max={max} step={stap} value={a} disabled={ro} onChange={(e) => zet(e.target.value)} style={{ flex: 1, padding: 0, border: 0, height: 22 }} aria-label={c.label || 'Afstand tussen de balken'} />
+              <span style={{ width: 86 }}><Veld label="" eenheid="m" soort="number" waarde={a} uitgeschakeld={ro} onBewaar={(v) => zet(v)} /></span>
             </div>
           </div>
         );
