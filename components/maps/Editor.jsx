@@ -4833,7 +4833,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
         if (Array.isArray(p0.koord)) par.koord = p0.koord.map((k) => n - 1 - Number(k));
         if (Array.isArray(p0.vlaggen)) par.vlaggen = p0.vlaggen.map((k) => n - Number(k));
         if (p0.vlagBegin || p0.vlagEind) { par.vlagBegin = p0.vlagEind; par.vlagEind = p0.vlagBegin; }
-        if (p0.openingen?.length) par.openingen = keerOpeningen(p0.openingen, g.coordinates);
+        if (p0.openingen?.length) par.openingen = keerOpeningen(p0.openingen, g.coordinates, p0.bogen);
         const velden = it.velden ? { ...it.velden } : undefined;
         if (velden?.doeken) velden.doeken = [...velden.doeken].reverse();
         if (velden?.vlaggen) velden.vlaggen = [...velden.vlaggen].reverse();

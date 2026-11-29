@@ -8,11 +8,27 @@
 // (parameters.inLijn = { a, b }). Zulke deuren blijven werken: lijnHeel maakt de lijn weer heel.
 import * as turf from '@turf/turf';
 import { nadenVan, openingenVan } from './stijl';
-import { elementVeelhoek, rond } from './geo';
+import { elementVeelhoek, rond, boogPunten } from './geo';
 
 const M = { units: 'meters' };
 const afst = (a, b) => turf.distance(a, b, M);
 const langs = (a, b, d) => { const L = afst(a, b); return L < 1e-6 ? a : turf.along(turf.lineString([a, b]), Math.min(L, Math.max(0, d)), M).geometry.coordinates; };
+
+// Stuk k van een lijn als kromme (bocht: parameters.bogen[k]); afstanden d lopen langs die kromme.
+const boogVan = (bogen, k) => Number(bogen?.[k]) || 0;
+const runVan = (c, bogen, k) => turf.lineString(boogPunten(c[k], c[k + 1], boogVan(bogen, k)));
+const runL = (c, bogen, k) => (boogVan(bogen, k) ? turf.length(runVan(c, bogen, k), M) : afst(c[k], c[k + 1]));
+// Midden en draaiing van een deur van b meter op d meter in stuk k. In een bocht: op de koorde tussen begin en einde.
+function plekOp(c, bogen, k, d, b) {
+  if (!boogVan(bogen, k)) return { midden: langs(c[k], c[k + 1], d + b / 2), rot: turf.bearing(c[k], c[k + 1]) - 90 };
+  const run = runVan(c, bogen, k); const L = turf.length(run, M);
+  const p0 = turf.along(run, Math.min(L, Math.max(0, d)), M).geometry.coordinates; const p1 = turf.along(run, Math.min(L, Math.max(0, d + b)), M).geometry.coordinates;
+  return { midden: turf.midpoint(p0, p1).geometry.coordinates, rot: turf.bearing(p0, p1) - 90 };
+}
+// Afstand langs stuk k tot het punt van dat stuk dat het dichtst bij `punt` ligt, en hoe ver dat punt eraf ligt.
+function langsStuk(c, bogen, k, punt) {
+  try { const np = turf.nearestPointOnLine(runVan(c, bogen, k), turf.point(punt), M); return { d: Number(np.properties.location) || 0, ver: Number(np.properties.dist) || 0 }; } catch { return null; }
+}
 
 export const isDeurElement = (el) => el?.eigenschappen?.inzet === 'deur' || el?.eigenschappen?.inzet === 'poort';
 export const isPoortElement = (el) => el?.eigenschappen?.inzet === 'poort';
@@ -64,10 +80,11 @@ export function deurPlek(it, el, punt, breedte) {
   let k = run.seg; let d = run.d0 + n.d;
   // Naad met al een opening: de nieuwe komt erachter (twee deuren naast elkaar).
   if (n.open) d = n.open.tot;
-  const L = (q) => afst(c[q], c[q + 1]);
+  const bg = it.parameters?.bogen;
+  const L = (q) => runL(c, bg, q);
   // Geklikt vóór de naad (naar het begin van de lijn): de deur komt aan die kant van de voet.
   if (!n.open && k < c.length - 1) {
-    let t = null; try { t = afst(c[k], turf.nearestPointOnLine(turf.lineString([c[k], c[k + 1]]), turf.point(punt), M).geometry.coordinates); } catch { t = null; }
+    const t = langsStuk(c, bg, k, punt)?.d ?? null;
     if (t != null && t < d - 0.02 && d - breedte >= -0.01) d = Math.max(0, d - breedte);
   }
   // Naad op een knikpunt: de deur komt in het stuk erna (als dat lang genoeg is), anders ervoor.
@@ -76,12 +93,10 @@ export function deurPlek(it, el, punt, breedte) {
     if (d - breedte >= -0.01) d -= breedte; else return { fout: 'Hier is het rechte stuk te kort voor een deur.' };
     d = Math.max(0, d);
   }
-  if (Number(it.parameters?.bogen?.[k])) return { fout: 'Zet de deur op een recht stuk, niet in een bocht.' };
   if ((it.parameters?.koord || []).map(Number).includes(k)) return { fout: 'Hier hangt een koord: kies een stuk met hekken.' };
   // Niet over een andere opening heen.
   for (const o of openingenVan(it.parameters)) if (Number(o.k) === k && d < Number(o.d) + Number(o.b) - 0.01 && d + breedte > Number(o.d) + 0.01) return { fout: 'Hier zit al een deur of poort.' };
-  const midden = langs(c[k], c[k + 1], d + breedte / 2);
-  const rot = turf.bearing(c[k], c[k + 1]) - 90;
+  const { midden, rot } = plekOp(c, bg, k, d, breedte);
   return { k, d: rond(d, 3), i: best.i, midden, rot, ver: best.d };
 }
 
@@ -89,10 +104,11 @@ export function deurPlek(it, el, punt, breedte) {
 export function deurPlaats(lijn, o, diepte = 0.7) {
   const c = lijn?.geometrie?.coordinates; const k = Number(o.k);
   if (lijn?.geometrie?.type !== 'LineString' || !c || !(k >= 0) || k >= c.length - 1) return null;
-  const L = afst(c[k], c[k + 1]); const b = Number(o.b) || 1;
+  const bg = lijn.parameters?.bogen;
+  const L = runL(c, bg, k); const b = Number(o.b) || 1;
   const d = Math.min(Math.max(0, Number(o.d) || 0), Math.max(0, L - b));
-  const midden = langs(c[k], c[k + 1], d + b / 2);
-  const rot = rond(turf.bearing(c[k], c[k + 1]) - 90, 2);
+  const pk = plekOp(c, bg, k, d, b);
+  const midden = pk.midden; const rot = rond(pk.rot, 2);
   return { midden, rot, breedte: b, diepte, geometrie: elementVeelhoek(midden, b, diepte, rot, null) };
 }
 const dicht = (a, b) => !!a && !!b && Math.abs(a[0] - b[0]) < 2e-8 && Math.abs(a[1] - b[1]) < 2e-8;
@@ -123,14 +139,17 @@ export function schuifOpening(lijn, deur, breedte = null) {
   const op = openingenVan(lijn.parameters); const o = op.find((x) => x.id === deur.id);
   if (!o) return null;
   const b = Number(breedte) || Number(o.b) || 1;
-  let np; try { np = turf.nearestPointOnLine(turf.lineString(c), turf.point(p.midden), M); } catch { return null; }
-  let k = Math.min(c.length - 2, Math.max(0, Number(np.properties.index) || 0));
-  const L = (q) => afst(c[q], c[q + 1]);
-  // In een bocht of koord kan geen deur: dan blijft ze in haar stuk.
-  const kan = (q) => !Number(lijn.parameters?.bogen?.[q]) && !(lijn.parameters?.koord || []).map(Number).includes(q) && L(q) >= b - 0.01;
-  if (!kan(k)) k = Number(o.k);
-  if (!kan(k)) return null;
-  let d = Math.max(0, Math.min(L(k) - b, afst(c[k], np.geometry.coordinates) - b / 2));
+  const bg = lijn.parameters?.bogen;
+  // Dichtstbijzijnde stuk van de lijn (bochten als kromme).
+  let k = 0; let np = null;
+  for (let q = 0; q < c.length - 1; q++) { const x = langsStuk(c, bg, q, p.midden); if (x && (!np || x.ver < np.ver)) { np = x; k = q; } }
+  if (!np) return null;
+  const L = (q) => runL(c, bg, q);
+  // In een koord kan geen deur: dan blijft ze in haar stuk.
+  const kan = (q) => q >= 0 && q < c.length - 1 && !(lijn.parameters?.koord || []).map(Number).includes(q) && L(q) >= b - 0.01;
+  if (!kan(k)) { k = Number(o.k); np = kan(k) ? langsStuk(c, bg, k, p.midden) : null; }
+  if (!np) return null;
+  let d = Math.max(0, Math.min(L(k) - b, np.d - b / 2));
   // Niet over een andere opening heen: ervoor of erna blijven.
   for (const x of op) {
     if (x.id === o.id || Number(x.k) !== k) continue;
@@ -191,10 +210,10 @@ export function knipOpeningen(openingen, i, c, q) {
   return { a: a.length ? a : undefined, b: b.length ? b : undefined };
 }
 // Tekenrichting omgekeerd (punten in omgekeerde volgorde): stuk k wordt n-2-k, afstand vanaf de andere kant.
-export function keerOpeningen(openingen, c) {
+export function keerOpeningen(openingen, c, bogen = null) {
   const op = openingenVan({ openingen }); if (!op.length) return undefined;
   const n = c.length;
-  return op.map((o) => { const k = Number(o.k); const L = afst(c[k], c[k + 1]); return { ...o, k: n - 2 - k, d: rond(Math.max(0, L - Number(o.d) - Number(o.b)), 3) }; });
+  return op.map((o) => { const k = Number(o.k); const L = runL(c, bogen, k); return { ...o, k: n - 2 - k, d: rond(Math.max(0, L - Number(o.d) - Number(o.b)), 3) }; });
 }
 
 // Oud model: de twee stukken naast een deur terug één lijn maken (overbodige punten op een rechte lijn vallen weg).

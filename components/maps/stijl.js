@@ -664,12 +664,12 @@ export function toebehorenInst(item, element) {
 // Daar staan geen hekken; de hekken ervoor en erna krijgen elk een heel aantal stukken.
 export const openingenVan = (par) => (Array.isArray(par?.openingen) ? par.openingen.filter((o) => o && Number(o.b) > 0 && Number(o.k) >= 0) : []);
 // De delen van stuk k van de lijn waar wél hekken staan: [{ run, van, tot, open }], met `open` de opening
-// die na dat deel komt (of null). In een bocht komt geen opening.
+// die na dat deel komt (of null). In een bocht loopt d langs de kromme.
 export function hekDelen(c, k, bogen = null, openingen = null) {
   const h = Number(bogen?.[k]) || 0;
   const run = { type: 'LineString', coordinates: boogPunten(c[k], c[k + 1], h) };
   const L = lengte(run);
-  const op = h ? [] : (openingen || []).filter((o) => Number(o.k) === k).map((o) => ({ ...o, d: Math.max(0, Number(o.d) || 0), b: Number(o.b) })).sort((a, b) => a.d - b.d);
+  const op = (openingen || []).filter((o) => Number(o.k) === k).map((o) => ({ ...o, d: Math.max(0, Number(o.d) || 0), b: Number(o.b) })).sort((a, b) => a.d - b.d);
   if (!op.length) return [{ run, van: 0, tot: L, open: null, L }];
   const M = { units: 'meters' }; const uit = []; let van = 0;
   const deel = (a, b2, open) => {
@@ -706,7 +706,7 @@ export function nadenVan(g, element, bogen = null, openingen = null) {
     const h = Number(bogen?.[k]) || 0;
     const heel = { type: 'LineString', coordinates: boogPunten(c[k], c[k + 1], h) };
     const segL = lengte(heel);
-    const delen = op.some((o) => Number(o.k) === k) && !h ? hekDelen(c, k, bogen, op) : [{ run: heel, van: 0, open: null }];
+    const delen = op.some((o) => Number(o.k) === k) ? hekDelen(c, k, bogen, op) : [{ run: heel, van: 0, open: null }];
     for (const dl of delen) {
       const run = dl.run;
       const L = run ? lengte(run) : 0;
