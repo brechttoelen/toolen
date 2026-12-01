@@ -4,9 +4,10 @@
 // Klik een eerste en een laatste dag in de rij van een toestel om het te plannen; klik daarna het blokje
 // om het aan een taak te hangen. Machines die je in een taak zelf toevoegt, staan hier ook.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { machineSoorten, toewijzingen, isMachineRegel, machineNamen, beschikbaarOp, soortSleutel, dagRang, toestellen } from './machines';
+import { machineSoorten, toewijzingen, isMachineRegel, machineNamen, beschikbaarOp, opSite, soortSleutel, dagRang, toestellen } from './machines';
 import { momentKort, momentNaam, zetMoment, regelsVan } from './bestelling';
-import { datumTekst, wedstrijd, dagLijst, dagNaam, isWeekend, canoniek } from './dagen';
+import { datumTekst, wedstrijd, dagLijst, dagNaam, isWeekend, canoniek, isoDag } from './dagen';
+import { bevestig } from '../maps/dialoog';
 import { Keuze, DagKiezer } from './gedeeld';
 
 const KLEUREN = ['#185FA5', '#1D9E75', '#B04BC9', '#BA7517', '#D85A30', '#4B3FA8', '#2F6B2A', '#A32D2D', '#22A3C0', '#8A6A4B'];
@@ -20,6 +21,8 @@ export default function TabMachines({ f, naar }) {
   const [nieuw, setNieuw] = useState(null);   // { sl, wat, aantal }: een machine toevoegen aan een bestelling
   const [sleep, setSleep] = useState(null);   // { id, soort: 'schuif'|'begin'|'einde', delta }: een blokje verslepen
   const sleepRef = useRef(null);
+  const [zoek, setZoek] = useState('');
+  const [instOpen, setInstOpen] = useState(false);
   const soorten = useMemo(() => machineSoorten(f), [f.d, f.items, f.elementen, f.plan]); // eslint-disable-line react-hooks/exhaustive-deps
   const echt = useMemo(() => toewijzingen(f), [f.d, f.plan]); // eslint-disable-line react-hooks/exhaustive-deps
   // Tijdens het slepen: het blokje staat al op zijn nieuwe plaats, bewaard wordt pas bij het loslaten.
@@ -101,24 +104,36 @@ export default function TabMachines({ f, naar }) {
   ];
   const periode = (x) => { const d = x.dagen; if (!d.length) return 'nog geen dag'; const a = d.reduce((p, q) => (q.rang < p.rang ? q : p)); const b = d.reduce((p, q) => (q.rang > p.rang ? q : p)); return a.rang === b.rang ? dagNaam(f.plan, a.anker, a.dag) : `${dagNaam(f.plan, a.anker, a.dag)} t/m ${dagNaam(f.plan, b.anker, b.dag)}`; };
   const lijst = toestellen(soorten);
+  const vandaag = isoDag(new Date());
   const zonderNummer = alle.filter((x) => !x.m.nummer);
 
   return (
     <div className="pf-romp">
       <section className="pf-kaart">
-        <div className="pf-kaartkop"><h2>Machines</h2><span className="pf-stil">{lijst.length} toestellen · {soorten.length} soorten</span></div>
-        <div className="pf-rij" style={{ gap: 6, marginBottom: 8 }}><span className="pf-stil">Machineleveranciers</span>
-          {(f.d.site_leveranciers || []).filter((x) => x.machines || (s && regels.some((r) => r.site_leverancier_id === x.id))).sort((a, b) => (lev.get(a.leverancier_id)?.naam || '').localeCompare(lev.get(b.leverancier_id)?.naam || '', 'nl')).map((x) => (
-            <button key={x.id} className={`t-knop klein ${x.machines ? 'aan' : ''}`} aria-pressed={!!x.machines} disabled={!s} title={x.machines ? 'Alle regels van deze leverancier tellen als machine. Klik om dat uit te zetten.' : 'Alle regels van deze leverancier als machine tellen'} onClick={() => f.wijzig('site_leveranciers', x.id, { machines: !x.machines })}>{lev.get(x.leverancier_id)?.naam || 'Leverancier'}</button>
-          ))}
-          {s && andere.length > 0 && (
-            <select className="t-veld" style={{ maxWidth: 300, height: 32 }} value="" aria-label="Eén losse regel als machine tellen" onChange={(e) => { if (e.target.value) f.wijzig('bestelregels', e.target.value, { machine: true }); }}>
-              <option value="">+ Eén losse regel als machine…</option>
-              {andere.map((r) => <option key={r.id} value={r.id}>{r.wat} · {lev.get(sl.get(r.site_leverancier_id)?.leverancier_id)?.naam || ''}</option>)}
-            </select>
-          )}
+        <div className="pf-kaartkop"><h2>Machines</h2><span className="pf-stil">{lijst.length} toestellen · {soorten.length} soorten</span>
+          <span className="pf-vul" />
+          {soorten.length > 6 && <input className="t-veld" style={{ width: 200, height: 34 }} type="search" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Zoek machine" aria-label="Zoek machine" />}
+          {s && mLev.length > 0 && <button className="t-knop klein hoofd" onClick={() => { setNieuw({ sl: mLev[0].id, wat: '', aantal: '1' }); setSoortOpen(null); setGekozen(null); }}>+ Machine</button>}
+          {s && <button className={`t-knop klein ${instOpen || !soorten.length ? 'aan' : ''}`} aria-expanded={instOpen || !soorten.length} onClick={() => setInstOpen((x) => !x)}>Leveranciers{uit.length ? ` · ${uit.length} uitgezet` : ''}</button>}
         </div>
-        {s && mLev.length > 0 && !nieuw && <div className="pf-rij" style={{ marginBottom: 8 }}><button className="t-knop klein" onClick={() => setNieuw({ sl: mLev[0].id, wat: '', aantal: '1' })}>+ Machine in een bestelling</button></div>}
+        {(instOpen || !soorten.length) && (
+          <div className="pf-mach-inst">
+            <div className="pf-rij" style={{ gap: 6 }}><span className="pf-stil">Alle regels van deze leveranciers zijn machines:</span>
+              {(f.d.site_leveranciers || []).filter((x) => x.machines || (s && regels.some((r) => r.site_leverancier_id === x.id))).sort((a, b) => (lev.get(a.leverancier_id)?.naam || '').localeCompare(lev.get(b.leverancier_id)?.naam || '', 'nl')).map((x) => (
+                <button key={x.id} className={`t-knop klein ${x.machines ? 'aan' : ''}`} aria-pressed={!!x.machines} disabled={!s} onClick={() => f.wijzig('site_leveranciers', x.id, { machines: !x.machines })}>{lev.get(x.leverancier_id)?.naam || 'Leverancier'}</button>
+              ))}
+            </div>
+            {s && andere.length > 0 && (
+              <select className="t-veld" style={{ maxWidth: 340, height: 34 }} value="" aria-label="Eén losse regel als machine tellen" onChange={(e) => { if (e.target.value) f.wijzig('bestelregels', e.target.value, { machine: true }); }}>
+                <option value="">+ Eén losse regel van een andere leverancier…</option>
+                {andere.map((r) => <option key={r.id} value={r.id}>{r.wat} · {lev.get(sl.get(r.site_leverancier_id)?.leverancier_id)?.naam || ''}</option>)}
+              </select>
+            )}
+            {uit.length > 0 && <div className="pf-rij pf-klein" style={{ gap: 8 }}><span className="pf-stil">Uitgezet:</span>
+              {uit.map((r) => <span key={r.id}>{r.wat}{s && <> · <button className="pf-link" onClick={() => f.wijzig('bestelregels', r.id, { machine: null })}>terugzetten</button></>}</span>)}
+            </div>}
+          </div>
+        )}
         {nieuw && (
           <div className="pf-mach-keuze" role="group" aria-label="Machine toevoegen aan een bestelling">
             <label className="pf-mach-veld"><span className="t-label">Leverancier</span><select className="t-veld" value={nieuw.sl} onChange={(e) => setNieuw({ ...nieuw, sl: e.target.value })}>{mLev.map((x) => <option key={x.id} value={x.id}>{lev.get(x.leverancier_id)?.naam}</option>)}</select></label>
@@ -132,27 +147,27 @@ export default function TabMachines({ f, naar }) {
           const so = soorten.find((x) => x.sleutel === soortOpen); if (!so) return null;
           return (
             <div className="pf-mach-keuze" role="group" aria-label={`Aantal en periode van ${so.naam}`} style={{ flexDirection: 'column', alignItems: 'stretch' }}>
-              <div className="pf-rij"><b style={{ flex: 1 }}>{so.naam}</b><span className="pf-stil pf-klein">Wat je hier wijzigt, staat ook in de bestelling en de leverfiche.</span><button className="t-knop klein" onClick={() => setSoortOpen(null)}>Sluiten</button></div>
-              {so.regels.filter((x) => x.r.id).map((x) => (
-                <div key={x.r.id} className="pf-rij" style={{ gap: 10, alignItems: 'flex-end' }}>
-                  <label className="pf-mach-veld" style={{ minWidth: 80, flex: '0 0 80px' }}><span className="t-label">Aantal</span><input className="t-veld" inputMode="numeric" defaultValue={x.r.aantal == null ? '' : String(Math.round(Number(x.r.aantal)))} key={`${x.r.id}-${x.r.aantal}`} placeholder="1" onBlur={(e) => { const v = e.target.value.trim() === '' ? null : Math.max(0, Math.round(Number(e.target.value) || 0)); if (v !== (x.r.aantal == null ? null : Math.round(Number(x.r.aantal)))) f.wijzig('bestelregels', x.r.id, { aantal: v }); }} /></label>
-                  <label className="pf-mach-veld" style={{ minWidth: 170, flex: '0 0 170px' }}><span className="t-label">Op de site vanaf</span><DagKiezer plan={f.plan} leeg anker={x.levering?.anker} dag={x.levering?.dag} metLabel={false} label={`Levering ${so.naam}`} onChange={(v) => zetMoment(f, x.sl, [x.r], 'levering', v ? { ...v, uur_van: x.levering?.uur_van, uur_tot: x.levering?.uur_tot } : null)} /></label>
-                  <label className="pf-mach-veld" style={{ minWidth: 170, flex: '0 0 170px' }}><span className="t-label">Tot en met</span><DagKiezer plan={f.plan} leeg anker={x.ophaling?.anker} dag={x.ophaling?.dag} metLabel={false} label={`Ophaling ${so.naam}`} onChange={(v) => zetMoment(f, x.sl, [x.r], 'ophaling', v ? { ...v, uur_van: x.ophaling?.uur_van, uur_tot: x.ophaling?.uur_tot } : null)} /></label>
-                  <span className="pf-stil pf-klein" style={{ flex: 1 }}>{x.lev?.naam}</span>
-                  {naar && <button className="pf-link" onClick={() => naar('leveranciers', { lev: x.sl.id })}>Open de bestelling</button>}
-                  <button className="pf-link" onClick={() => f.wijzig('bestelregels', x.r.id, { machine: false })}>niet als machine</button>
-                </div>
-              ))}
+              <div className="pf-rij"><b style={{ flex: 1 }}>{so.naam}</b><span className="pf-stil pf-klein">De bestelling en de leverfiche volgen.</span><button className="t-knop klein" onClick={() => setSoortOpen(null)}>Sluiten</button></div>
+              {so.regels.filter((x) => x.r.id).map((x) => {
+                const nrs = so.eenheden.filter((e) => e.regel === x).map((e) => e.nummer);
+                return (
+                  <div key={x.r.id} className="pf-rij" style={{ gap: 10, alignItems: 'flex-end' }}>
+                    <label className="pf-mach-veld" style={{ minWidth: 80, flex: '0 0 80px' }}><span className="t-label">Aantal</span><input className="t-veld" inputMode="numeric" defaultValue={x.r.aantal == null ? '' : String(Math.round(Number(x.r.aantal)))} key={`${x.r.id}-${x.r.aantal}`} placeholder="1" onBlur={(e) => { const v = e.target.value.trim() === '' ? null : Math.max(0, Math.round(Number(e.target.value) || 0)); if (v !== (x.r.aantal == null ? null : Math.round(Number(x.r.aantal)))) f.wijzig('bestelregels', x.r.id, { aantal: v }); }} /></label>
+                    <label className="pf-mach-veld" style={{ minWidth: 170, flex: '0 0 170px' }}><span className="t-label">Op de site vanaf</span><DagKiezer plan={f.plan} leeg anker={x.levering?.anker} dag={x.levering?.dag} metLabel={false} label={`Levering ${so.naam}`} onChange={(v) => zetMoment(f, x.sl, [x.r], 'levering', v ? { ...v, uur_van: x.levering?.uur_van, uur_tot: x.levering?.uur_tot } : null)} /></label>
+                    <label className="pf-mach-veld" style={{ minWidth: 170, flex: '0 0 170px' }}><span className="t-label">Tot en met</span><DagKiezer plan={f.plan} leeg anker={x.ophaling?.anker} dag={x.ophaling?.dag} metLabel={false} label={`Ophaling ${so.naam}`} onChange={(v) => zetMoment(f, x.sl, [x.r], 'ophaling', v ? { ...v, uur_van: x.ophaling?.uur_van, uur_tot: x.ophaling?.uur_tot } : null)} /></label>
+                    <span className="pf-stil pf-klein" style={{ flex: 1, alignSelf: 'center' }}>{x.lev?.naam}{nrs.length ? ` · ${nrs.length === 1 ? nrs[0] : `${nrs[0]}–${nrs[nrs.length - 1]}`}` : ''}</span>
+                    {naar && <button className="pf-link" onClick={() => naar('leveranciers', { lev: x.sl.id })}>Bestelling</button>}
+                    <button className="pf-link" onClick={() => f.wijzig('bestelregels', x.r.id, { machine: false })}>Geen machine</button>
+                    <button className="pf-link" style={{ color: '#B4123A' }} onClick={async () => { if (await bevestig(`${so.naam} (${x.aantal} st.) uit de bestelling van ${x.lev?.naam || 'de leverancier'} halen?`, { ok: 'Weghalen', gevaar: true })) f.wis('bestelregels', x.r.id); }}>Wissen</button>
+                  </div>
+                );
+              })}
+              {(() => { const basis = so.regels.find((x) => x.r.id); return basis ? <div className="pf-rij"><button className="t-knop klein" title="Een extra toestel van dezelfde soort, met zijn eigen huurperiode" onClick={() => f.voegToe('bestelregels', { site_leverancier_id: basis.sl.id, wat: basis.r.wat, aantal: 1, eenheid: basis.r.eenheid || 'st', machine: basis.r.machine ?? null, volgorde: regelsVan(f, basis.sl.id).length })}>+ Zelfde machine, andere periode</button></div> : null; })()}
             </div>
           );
         })()}
-        {/* Uitgezette regels blijven hier staan, zodat je ze kan terugzetten. */}
-        {uit.length > 0 && <div className="pf-rij pf-klein" style={{ gap: 8, marginBottom: 8 }}><span className="pf-stil">Uitgezet (telt niet als machine):</span>
-          {uit.map((r) => <span key={r.id}>{r.wat}{s && <> · <button className="pf-link" onClick={() => f.wijzig('bestelregels', r.id, { machine: null })}>terugzetten</button></>}</span>)}
-        </div>}
-        {!soorten.length
-          ? <div className="pf-leeg">Nog geen machines. Duid hierboven de machineleverancier aan; al zijn bestelregels komen dan hier te staan.</div>
-          : <p className="pf-stil" style={{ margin: '0 0 8px' }}>{s ? (start ? 'Klik nu de laatste dag in dezelfde rij (of dezelfde dag opnieuw voor één dag). Esc of een andere rij begint opnieuw.' : 'Plannen: klik in de rij van een toestel de eerste dag, dan de laatste. Sleep een blokje om het te verschuiven, of zijn rand om het korter of langer te maken. Klik een blokje om het aan een regel uit de planning te hangen (taak, levering, opbouw). Klik de naam van een soort om het aantal of de huurperiode aan te passen.') : 'Per toestel wie het wanneer heeft.'}</p>}
+        {!soorten.length && <div className="pf-leeg">Nog geen machines. Duid hierboven de machineleverancier aan.</div>}
+        {start && <p className="pf-mach-hint" role="status">Klik nu de laatste dag in dezelfde rij.</p>}
 
         {blok && (
           <div className="pf-mach-keuze" role="group" aria-label="Gekozen blokje">
@@ -171,19 +186,19 @@ export default function TabMachines({ f, naar }) {
         {soorten.length > 0 && (
           <div className="pf-mach-scroll" onKeyDown={(e) => { if (e.key === 'Escape') setStart(null); }}>
             <table className="pf-mach">
-              <thead><tr><th className="vast">Toestel</th>{dagen.map((d) => <th key={d.k} className={d.datum && isWeekend(d.datum) ? 'weekend' : ''}>{d.datum ? datumTekst(d.datum) : dagNaam(f.plan, d.anker, d.dag)}</th>)}</tr></thead>
+              <thead><tr><th className="vast">Toestel</th>{dagen.map((d) => <th key={d.k} className={`${d.datum && isWeekend(d.datum) ? 'weekend' : ''} ${d.datum && isoDag(d.datum) === vandaag ? 'vandaag' : ''}`}>{d.datum ? datumTekst(d.datum) : dagNaam(f.plan, d.anker, d.dag)}</th>)}</tr></thead>
               <tbody>
-                {soorten.map((so) => [
+                {soorten.filter((so) => !zoek.trim() || so.naam.toLowerCase().includes(zoek.trim().toLowerCase())).map((so) => [
                   <tr key={`k-${so.sleutel}`} className="soort">
-                    <th className="vast">{s && so.regels.some((x) => x.r.id) ? <button className="pf-link" style={{ fontWeight: 700 }} aria-expanded={soortOpen === so.sleutel} title="Aantal en huurperiode aanpassen (de bestelling volgt)" onClick={() => { setSoortOpen(soortOpen === so.sleutel ? null : so.sleutel); setGekozen(null); }}>{so.naam}</button> : <b>{so.naam}</b>}<small>{so.totaal} st.{so.regels.map((x) => `${x.lev?.naam ? ` · ${x.lev.naam}` : ''}${x.levering ? ` vanaf ${momentKort(f.plan, x.levering)}` : ''}`).filter((v, i, a) => a.indexOf(v) === i).join('')}{so.weg ? ' · niet meer in een bestelling' : ''}</small></th>
+                    <th className="vast">{s && so.regels.some((x) => x.r.id) ? <button className="pf-link" style={{ fontWeight: 700 }} aria-expanded={soortOpen === so.sleutel} title="Aantal en huurperiode aanpassen (de bestelling volgt)" onClick={() => { setSoortOpen(soortOpen === so.sleutel ? null : so.sleutel); setGekozen(null); }}>{so.naam}</button> : <b>{so.naam}</b>}<small>{so.totaal} st.{[...new Set(so.regels.map((x) => x.lev?.naam).filter(Boolean))].map((n) => ` · ${n}`).join('')}{so.regels.length > 1 ? ` · ${so.regels.length} periodes` : ''}{so.weg ? ' · niet meer in een bestelling' : ''}</small></th>
                     {dagen.map((d) => { const b = beschikbaarOp(so, d.rang); const v = b - gebruiktOp(so, d.rang); return <td key={d.k}>{b > 0 || v < 0 ? <span className={`pf-mach-pil ${v < 0 ? 'fout' : v === 0 ? 'krap' : 'ok'}`}>{v < 0 ? `${-v} te kort` : `${v} vrij`}</span> : null}</td>; })}
                   </tr>,
                   ...so.nummers.map((n, idx) => (
                     <tr key={`${so.sleutel}-${n}`}>
-                      <th className="vast nr">{n}</th>
+                      <th className="vast nr">{n}{(() => { const e = so.eenheden[idx]; const l = e?.regel?.levering; const o = e?.regel?.ophaling; return l || o ? <small>{l ? dagNaam(f.plan, l.anker, l.dag) : '…'} – {o ? dagNaam(f.plan, o.anker, o.dag) : '…'}</small> : e?.extra ? <small>niet in een bestelling</small> : null; })()}</th>
                       {dagen.map((d, i) => {
                         const cel = cellen.get(`${so.sleutel}|${n}|${d.rang}`) || [];
-                        const weg = beschikbaarOp(so, d.rang) < idx + 1; // dit toestel is die dag (nog) niet op de site
+                        const weg = !opSite(so.eenheden[idx], d.rang); // dit toestel is die dag (nog) niet op de site
                         const begin = start && start.soort === so.sleutel && start.nummer === n && start.i === i;
                         if (!cel.length) return <td key={d.k} className={`${weg ? 'weg' : ''} ${begin ? 'begin' : ''}`}>{s && <button className="pf-mach-leeg" aria-label={`${so.naam} ${n} plannen op ${d.datum ? datumTekst(d.datum) : dagNaam(f.plan, d.anker, d.dag)}`} onClick={() => klik(so, n, i)} />}</td>;
                         return <td key={d.k} className={cel.length > 1 ? 'bots' : ''}>{cel.map((x) => {
@@ -202,6 +217,7 @@ export default function TabMachines({ f, naar }) {
             </table>
           </div>
         )}
+        {s && soorten.length > 0 && <p className="pf-mach-hint">Klik twee dagen om te plannen · sleep een blokje of zijn rand · klik een blokje om te koppelen · klik een naam voor aantal en periode</p>}
         {zonderNummer.length > 0 && <div className="pf-rij pf-klein" style={{ gap: 8, marginTop: 8 }}><span className="pf-stil">Zonder volgnummer:</span>{zonderNummer.map((x) => <button key={x.m.id} className="pf-link" onClick={() => setGekozen(x.m.id)}>{x.m.soort} · {tekst(x)}</button>)}</div>}
       </section>
     </div>

@@ -45,3 +45,17 @@ test('machines: blokje met een eigen periode, zonder taak, telt mee en blokkeert
   const v = vrijVoorTaak(ff, so, 't2', al);
   expect(v.vrij).toBe(2); expect(v.vrijeNummers).toEqual(['002', '003']);
 });
+test('machines: zelfde machine met een andere periode krijgt eigen nummers en eigen dagen', () => {
+  const ff = f({
+    leveringen: [{ id: 'lv', site_leverancier_id: 'sl', soort: 'levering', anker: 'start', dag: -20 }, { id: 'op', site_leverancier_id: 'sl', soort: 'ophaling', anker: 'start', dag: -12 },
+      { id: 'lv2', site_leverancier_id: 'sl', soort: 'levering', anker: 'start', dag: -5 }, { id: 'op2', site_leverancier_id: 'sl', soort: 'ophaling', anker: 'einde', dag: 2 }],
+    bestelregels: [{ id: 'r1', site_leverancier_id: 'sl', wat: 'Gator diesel', aantal: 2, eenheid: 'st', levering_id: 'lv', ophaling_id: 'op' },
+      { id: 'r3', site_leverancier_id: 'sl', wat: 'Gator diesel', aantal: 1, eenheid: 'st', levering_id: 'lv2', ophaling_id: 'op2', volgorde: 2 }],
+    taak_machines: [],
+  });
+  const so = machineSoorten(ff)[0];
+  expect(so.eenheden.map((e) => e.nummer)).toEqual(['001', '002', '003']);
+  expect(so.eenheden[2].van).toBe(dagRang(plan, 'start', -5));
+  // Taak t2 staat op dag -9: buiten beide periodes, dus geen enkel nummer vrij.
+  expect(vrijVoorTaak(ff, so, 't2').vrijeNummers).toEqual([]);
+});

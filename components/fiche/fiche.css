@@ -452,3 +452,9 @@
 .pf-mach tbody .vast { z-index: 3; }
 .pf-mach tr.soort th.vast { background: #F6F7F9; }
 .pf-mach-keuze { position: sticky; top: 8px; z-index: 6; box-shadow: 0 4px 14px rgba(2, 32, 86, .10); }
+
+.pf-mach-inst { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--t-rand, #E3E8EF); border-radius: 10px; }
+.pf-mach-hint { margin: 8px 0 0; font-size: 12.5px; color: var(--t-tekst-2, #4A5A75); }
+.pf-mach thead th.vandaag { background: #0B1F3F; color: #fff; }
+.pf-mach .vast.nr small { display: inline; margin-left: 8px; font-size: 11.5px; font-weight: 400; color: var(--t-tekst-2, #4A5A75); }
+.pf-mach .vast { min-width: 190px; }

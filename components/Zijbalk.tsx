@@ -65,13 +65,14 @@ export default function Zijbalk({ organisatie, organisaties, gebruiker, rol, pla
   const p = pad.replace(/^\/[^/]+(?=\/maps|\/instellingen)/, ""); // /flcs/maps/x → /maps/x (preview zonder subdomein)
   const actief = (href: string) => (href === "/maps" ? p === "/maps" || p === "/maps/" : p.startsWith(href));
   const links = [
-    { href: "/maps", tekst: "Overzicht" },
-    { href: "/maps/plannen", tekst: "Plannen" },
-    { href: "/maps/bibliotheek", tekst: "Bibliotheek" },
-    ...(branding ? [{ href: "/maps/branding", tekst: "Branding" }] : []),
-    { href: "/maps/leveranciers", tekst: "Leveranciers" },
-    ...(fiche ? [{ href: "/maps/taken", tekst: "Mijn taken" }] : []),
+    { href: "/maps", tekst: "Overzicht", ic: "M3 10.5 10 4l7 6.5V17h-4.5v-4.5h-5V17H3z" },
+    { href: "/maps/plannen", tekst: "Plannen", ic: "M3 5.5 7.5 4l5 1.5L17 4v10.5L12.5 16l-5-1.5L3 16zM7.5 4v10.5M12.5 5.5V16" },
+    { href: "/maps/bibliotheek", tekst: "Bibliotheek", ic: "M4 4h5v5H4zM11 4h5v5h-5zM4 11h5v5H4zM11 11h5v5h-5z" },
+    ...(branding ? [{ href: "/maps/branding", tekst: "Branding", ic: "M4 16V4h9l3 3-3 3H4" }] : []),
+    { href: "/maps/leveranciers", tekst: "Leveranciers", ic: "M2.5 6h9v7.5h-9zM11.5 8.5h3.5l2.5 2.5v2.5h-6zM6 16a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM14 16a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" },
+    ...(fiche ? [{ href: "/maps/taken", tekst: "Mijn taken", ic: "M4 4.5h12v11H4zM7 10l2 2 4-4.5" }] : []),
   ];
+  const Ic = ({ d }: { d: string }) => <svg className="t-zij-ic" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" /></svg>;
 
   async function uitloggen() {
     await supabaseBrowser().auth.signOut();
@@ -81,9 +82,8 @@ export default function Zijbalk({ organisatie, organisaties, gebruiker, rol, pla
   return (
     <div className={`t-schil${dicht ? " zij-dicht" : ""}`}>
       <SessieWacht />
-      {dicht && <button className="t-zij-toon" aria-label="Menu tonen" title="Menu tonen" onClick={() => zetDicht(false)}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 3l4 4-4 4" stroke="currentColor" strokeWidth="1.8" fill="none" /></svg></button>}
       <nav className="t-zij" aria-label="Hoofdmenu">
-        <button className="t-zij-klap" aria-label="Menu inklappen" title="Menu inklappen" onClick={() => zetDicht(true)}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M9 3L5 7l4 4" stroke="currentColor" strokeWidth="1.8" fill="none" /></svg></button>
+        <button className="t-zij-klap" aria-label={dicht ? "Menu openklappen" : "Menu inklappen"} title={dicht ? "Menu openklappen" : "Menu inklappen"} aria-expanded={!dicht} onClick={() => zetDicht(!dicht)}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d={dicht ? "M5 3l4 4-4 4" : "M9 3L5 7l4 4"} stroke="currentColor" strokeWidth="1.8" fill="none" /></svg></button>
         {huisstijl && (huisstijl.logo_donker || huisstijl.logo_licht) ? (
           <Link href="/maps" className="t-zij-merk t-zij-eigen" aria-label={huisstijl.naam || organisatie.naam}>
             <OrgLogo huisstijl={huisstijl} donker hoogte={34} />
@@ -120,16 +120,16 @@ export default function Zijbalk({ organisatie, organisaties, gebruiker, rol, pla
 
         <div className="t-zij-links">
           {links.map((l) => (
-            <Link key={l.href} href={l.href} className={actief(l.href) ? "aan" : ""} aria-current={actief(l.href) ? "page" : undefined}>{l.tekst}</Link>
+            <Link key={l.href} href={l.href} className={actief(l.href) ? "aan" : ""} aria-current={actief(l.href) ? "page" : undefined} title={dicht ? l.tekst : undefined} aria-label={l.tekst}><Ic d={l.ic} /><span className="t-zij-tk">{l.tekst}</span></Link>
           ))}
         </div>
 
         {(beheerder || platform) && (
           <div className="t-zij-links">
             <span className="t-zij-kop">Organisatie</span>
-            {beheerder && <Link href="/instellingen" className={p.startsWith("/instellingen") ? "aan" : ""}>Leden en pakket</Link>}
-            {feedback && beheerder && <Link href="/maps/feedback" className={p.startsWith("/maps/feedback") ? "aan" : ""}>Alle feedback</Link>}
-            {platform && <a href={centraalAdres("/beheer")}>Platformbeheer</a>}
+            {beheerder && <Link href="/instellingen" className={p.startsWith("/instellingen") ? "aan" : ""} title={dicht ? "Leden en pakket" : undefined} aria-label="Leden en pakket"><Ic d="M7 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM2.5 16c0-2.5 2-4.5 4.5-4.5s4.5 2 4.5 4.5M13.5 9a2 2 0 1 0 0-4M14 11.5c2 .3 3.5 2 3.5 4.5" /><span className="t-zij-tk">Leden en pakket</span></Link>}
+            {feedback && beheerder && <Link href="/maps/feedback" className={p.startsWith("/maps/feedback") ? "aan" : ""} title={dicht ? "Alle feedback" : undefined} aria-label="Alle feedback"><Ic d="M3.5 4.5h13v9h-7l-3.5 3v-3h-2.5z" /><span className="t-zij-tk">Alle feedback</span></Link>}
+            {platform && <a href={centraalAdres("/beheer")} title={dicht ? "Platformbeheer" : undefined} aria-label="Platformbeheer"><Ic d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM10 3v2M10 15v2M3 10h2M15 10h2M5 5l1.5 1.5M13.5 13.5 15 15M15 5l-1.5 1.5M6.5 13.5 5 15" /><span className="t-zij-tk">Platformbeheer</span></a>}
           </div>
         )}
 

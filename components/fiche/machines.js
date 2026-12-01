@@ -59,10 +59,17 @@ export function machineSoorten(f) {
   for (const s of uit) {
     const n = Math.max(s.totaal, ...(f.d.taak_machines || []).filter((m) => soortSleutel(m.soort) === s.sleutel).map((m) => Number(m.nummer) || 0));
     s.nummers = Array.from({ length: n }, (_, i) => String(i + 1).padStart(3, '0'));
+    // Elk toestel hoort bij één regel van de bestelling en is er dus in de periode van die regel:
+    // regel 1 (2 stuks) = 001 en 002, regel 2 (1 stuk, andere periode) = 003.
+    s.eenheden = []; let k = 0;
+    for (const x of s.regels) for (let i = 0; i < x.aantal; i++) { s.eenheden.push({ nummer: s.nummers[k], van: x.van, tot: x.tot, regel: x }); k += 1; }
+    for (; k < n; k++) s.eenheden.push({ nummer: s.nummers[k], van: null, tot: null, regel: null, extra: true });
   }
   return uit;
 }
 
+// Is dit toestel op die dag op de site (binnen de periode van zijn regel)?
+export const opSite = (eenheid, rang) => !!eenheid && !eenheid.extra && (eenheid.van == null || eenheid.van <= rang) && (eenheid.tot == null || rang <= eenheid.tot);
 // Hoeveel van een soort zijn er op de site op een dag (rang)?
 export const beschikbaarOp = (soort, rang) => (soort?.regels || []).reduce((n, x) => n + ((x.van == null || x.van <= rang) && (x.tot == null || rang <= x.tot) ? x.aantal : 0), 0);
 
@@ -113,7 +120,9 @@ export function vrijVoorTaak(f, soort, taakId, alle = toewijzingen(f)) {
     if (vrij == null || b - g < vrij) { vrij = b - g; totaal = b; }
   }
   const bezet = new Set(anderen.map((x) => x.m.nummer).filter(Boolean));
-  return { totaal: totaal ?? soort.totaal, anderen: anderen.length, vrij: vrij ?? soort.totaal, door: [...new Set(anderen.map((x) => x.bij?.titel || x.m.label || 'een blokje zonder taak'))], vrijeNummers: (soort.nummers || []).filter((n) => !bezet.has(n)) };
+  // Een nummer is vrij als geen andere taak het heeft en het toestel op alle dagen van de taak op de site is.
+  const erIs = (n) => { const e = (soort.eenheden || []).find((y) => y.nummer === n); return !e || e.extra ? !e?.extra || !mijn.length : mijn.every((d) => opSite(e, d.rang)); };
+  return { totaal: totaal ?? soort.totaal, anderen: anderen.length, vrij: vrij ?? soort.totaal, door: [...new Set(anderen.map((x) => x.bij?.titel || x.m.label || 'een blokje zonder taak'))], vrijeNummers: (soort.nummers || []).filter((n) => !bezet.has(n) && erIs(n)) };
 }
 
 // Overzicht per soort en per dag: { dagen: [rang…], perDag: Map(rang → { beschikbaar, gebruikt, vrij }), perNummer: Map(nummer|'' → Map(rang → [toewijzing])) }.
