@@ -338,6 +338,11 @@
 .pf-stalen button { all: unset; box-sizing: border-box; cursor: pointer; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--t-rand-2); }
 .pf-stalen button.aan { box-shadow: 0 0 0 2px var(--t-tekst); }
 .pf-stalen button.geen { background: #fff; background-image: linear-gradient(135deg, transparent 45%, #C9D0DB 45%, #C9D0DB 55%, transparent 55%); }
+.pf-stalen label.eigen { position: relative; box-sizing: border-box; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--t-rand-2); cursor: pointer; overflow: hidden; background: conic-gradient(#E24B4A, #C9A700, #639922, #22A3C0, #378ADD, #7F77DD, #D4537E, #E24B4A); }
+.pf-stalen label.eigen.aan { box-shadow: 0 0 0 2px var(--t-tekst); }
+.pf-stalen label.eigen input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.pf-stalen label.eigen:focus-within { outline: 2px solid var(--t-blauw); outline-offset: 2px; }
+.pf-soortkleuren .pf-stalen label.eigen { width: 18px; height: 18px; }
 .pf-stalen button:focus-visible { outline: 2px solid var(--t-blauw); outline-offset: 2px; }
 .pf-soortkleuren { display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow: auto; }
 .pf-soortkleuren .pf-stalen { padding: 4px 0 6px 26px; gap: 4px; }
@@ -349,7 +354,8 @@
 .pf-soortkleur-bol { width: 12px; height: 12px; border-radius: 3px; }
 .pf-soortkleur-bol.geen { box-shadow: inset 0 0 0 1px var(--t-rand-2); }
 /* Rij met een soortkleur: de streep links zegt het al, het blokje vooraan niet dubbel tonen. */
-.pf-tabel tr.pf-soortrij .pf-soortik { visibility: hidden; }
+/* Soort met een eigen kleur: de rij heeft al een kleurstreep, het blokje en zijn ruimte vallen weg. */
+.pf-tabel tr.pf-soortrij .pf-soortik { display: none; }
 
 /* Planningsblok op de kaart (één item, groep of selectie) */
 .fm-planblok { display: flex; flex-direction: column; gap: 8px; min-width: 0; }

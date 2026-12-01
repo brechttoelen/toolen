@@ -24,7 +24,11 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
   const personen = [...(f.d.personen || [])].sort((a, b) => a.naam.localeCompare(b.naam));
   const team = (f.d.site_rollen || []).map((r) => personen.find((p) => p.id === r.persoon_id)).filter(Boolean);
   const andere = personen.filter((p) => !team.includes(p));
-  const persOpties = [...team.map((p) => ({ id: p.id, naam: `${p.naam} (team)` })), ...andere];
+  // Team van de site eerst, dan collega's (met een account of zonder leverancier), dan contacten van leveranciers.
+  const levNaam = new Map((f.d.leveranciers || []).map((l) => [l.id, l.naam]));
+  const persOpties = [...team.map((p) => ({ id: p.id, naam: p.naam, sub: p.functie || '', groep: 'Team van deze site' })),
+    ...andere.filter((p) => !p.leverancier_id).map((p) => ({ id: p.id, naam: p.naam, sub: p.functie || '', groep: "Collega's" })),
+    ...andere.filter((p) => p.leverancier_id).map((p) => ({ id: p.id, naam: p.naam, sub: levNaam.get(p.leverancier_id) || '', groep: 'Contacten bij leveranciers' }))];
   const opSite = new Set((f.d.site_leveranciers || []).map((sl) => sl.leverancier_id));
   const levOpties = [...f.d.leveranciers].filter((l) => l.actief !== false || opSite.has(l.id)).sort((a, b) => (opSite.has(b.id) - opSite.has(a.id)) || a.naam.localeCompare(b.naam)).map((l) => ({ id: l.id, naam: l.naam, groep: opSite.has(l.id) ? 'Leveranciers van deze site' : 'Andere leveranciers' }));
   const slMap = opId(f.d.site_leveranciers); const levMap = opId(f.d.leveranciers);
@@ -95,7 +99,8 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
         <label className="pf-veld"><span className="t-label">Taak</span><Bewaarveld klasse="t-veld" waarde={t.titel} uit={!s} label="Taak" onBewaar={(v) => v.trim() && w({ titel: v.trim() })} /></label>
         <div className="pf-velden">
           <label><span className="t-label">Soort</span><Bewaarveld klasse="t-veld" waarde={t.soort || ''} uit={!s} label="Soort" placeholder="bv. Gemeente" onBewaar={(v) => w({ soort: v.trim() || null })} /></label>
-          <label><span className="t-label">Verantwoordelijk</span><Kiezer waarde={t.wie_persoon_id} opties={persOpties} uit={!s} label="Verantwoordelijke" onChange={(v) => w({ wie_persoon_id: v })} /></label>
+          <label><span className="t-label">Verantwoordelijk</span><Keuze waarde={t.wie_persoon_id} opties={persOpties} vrij tekst={t.wie_persoon_tekst || ''} uit={!s} label="Verantwoordelijke" leeg="Niemand" placeholder="Typ om te zoeken, of een vrije naam" style={{ width: '100%' }}
+            onChange={(v) => w(v ? { wie_persoon_id: v, wie_persoon_tekst: null } : { wie_persoon_id: null })} onVrij={(v) => w({ wie_persoon_tekst: v || null })} /></label>
         </div>
         <div className="pf-velden">
           <label style={{ gridColumn: '1 / -1' }}><span className="t-label">Uitvoerder · leverancier of vrije tekst</span>

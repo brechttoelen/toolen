@@ -17,7 +17,7 @@ const opUur = (a, b) => String(a.uur || '99').localeCompare(String(b.uur || '99'
 
 export function wieTekst(t, d, f) {
   const p = opId(f.d.personen); const l = opId(f.d.leveranciers);
-  return p.get(d?.uitvoerder_persoon_id)?.naam || p.get(t.wie_persoon_id)?.naam || l.get(t.wie_leverancier_id)?.naam || t.wie_tekst || '';
+  return p.get(d?.uitvoerder_persoon_id)?.naam || p.get(t.wie_persoon_id)?.naam || t.wie_persoon_tekst || l.get(t.wie_leverancier_id)?.naam || t.wie_tekst || '';
 }
 export function waarTekst(t, f) {
   const k = (f.d.taak_koppelingen || []).filter((x) => x.taak_id === t.id);

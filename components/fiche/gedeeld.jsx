@@ -221,7 +221,7 @@ export function KnopPaneel({ label, aan = false, hoofd = false, rechts = false, 
 
 
 // Kleuren voor de soorten in de planning: goed van elkaar te onderscheiden, ook als streep.
-export const SOORT_KLEUREN = [['#378ADD', 'Blauw'], ['#1D9E75', 'Teal'], ['#639922', 'Groen'], ['#BA7517', 'Oker'], ['#D85A30', 'Koraal'], ['#E24B4A', 'Rood'], ['#D4537E', 'Roze'], ['#7F77DD', 'Paars'], ['#888780', 'Grijs']];
+export const SOORT_KLEUREN = [['#378ADD', 'Blauw'], ['#185FA5', 'Donkerblauw'], ['#22A3C0', 'Cyaan'], ['#1D9E75', 'Teal'], ['#639922', 'Groen'], ['#2F6B2A', 'Donkergroen'], ['#C9A700', 'Geel'], ['#BA7517', 'Oker'], ['#E8862A', 'Oranje'], ['#D85A30', 'Koraal'], ['#E24B4A', 'Rood'], ['#A32D2D', 'Bordeaux'], ['#D4537E', 'Roze'], ['#B04BC9', 'Magenta'], ['#7F77DD', 'Paars'], ['#4B3FA8', 'Indigo'], ['#8A6A4B', 'Bruin'], ['#888780', 'Grijs'], ['#3D4451', 'Antraciet']];
 // Kleur per soort, compact: één bolletje per soort; klik erop om de stalen te tonen.
 export function SoortKleuren({ soorten, kleur, onKies, uit = false }) {
   const [open, setOpen] = useState(null);
@@ -233,19 +233,34 @@ export function SoortKleuren({ soorten, kleur, onKies, uit = false }) {
           <button type="button" className="pf-soortkleur-rij" disabled={uit} aria-expanded={open === x} onClick={() => setOpen(open === x ? null : x)}>
             <span className={`pf-soortkleur-bol ${k ? '' : 'geen'}`} style={k ? { background: k } : undefined} />
             <span>{x}</span>
-            <span className="pf-stil pf-klein">{k ? (SOORT_KLEUREN.find(([c]) => c === k)?.[1] || '') : 'geen'}</span>
+            <span className="pf-stil pf-klein">{k ? (SOORT_KLEUREN.find(([c]) => c.toLowerCase() === String(k).toLowerCase())?.[1] || 'eigen kleur') : 'geen'}</span>
           </button>
-          {open === x && <KleurStalen waarde={k} uit={uit} label={`Kleur voor ${x}`} onKies={(c) => { onKies(x, c); setOpen(null); }} />}
+          {open === x && <KleurStalen waarde={k} uit={uit} label={`Kleur voor ${x}`} onKies={(c, blijf) => { onKies(x, c); if (!blijf) setOpen(null); }} />}
         </div>;
       })}
     </div>
   );
 }
 export function KleurStalen({ waarde, onKies, uit = false, label = 'Kleur' }) {
+  const eigen = !!waarde && !SOORT_KLEUREN.some(([c]) => c.toLowerCase() === String(waarde).toLowerCase());
+  const [proef, setProef] = useState(null);
+  // Het echte 'change' van de browser komt pas als de kleurkiezer sluit (React's onChange komt bij elke beweging).
+  const kleurRef = useRef(null); const kiesRef = useRef(onKies); kiesRef.current = onKies;
+  useEffect(() => {
+    const el = kleurRef.current; if (!el) return undefined;
+    const klaar = () => { kiesRef.current(el.value, true); setProef(null); };
+    el.addEventListener('change', klaar);
+    return () => el.removeEventListener('change', klaar);
+  }, []);
   return (
     <span className="pf-stalen" role="radiogroup" aria-label={label}>
       <button type="button" role="radio" aria-checked={!waarde} className={`geen ${!waarde ? 'aan' : ''}`} disabled={uit} onClick={() => onKies(null)} aria-label="Geen kleur" title="Geen kleur" />
       {SOORT_KLEUREN.map(([k, n]) => <button key={k} type="button" role="radio" aria-checked={waarde === k} className={waarde === k ? 'aan' : ''} style={{ background: k }} disabled={uit} onClick={() => onKies(k)} aria-label={n} title={n} />)}
+      {/* Eigen kleur: elke tint, via de kleurkiezer van de browser. */}
+      <label className={`eigen ${eigen || proef ? 'aan' : ''}`} title="Eigen kleur kiezen" style={proef || eigen ? { background: proef || waarde } : undefined}>
+        {/* Pas bewaren als de kleurkiezer sluit: tijdens het slepen verandert de kleur tientallen keren. */}
+        <input type="color" value={proef || (/^#[0-9a-f]{6}$/i.test(waarde || '') ? waarde : '#378ADD')} disabled={uit} aria-label={`${label}: eigen kleur`} ref={kleurRef} onChange={(e) => setProef(e.target.value)} />
+      </label>
     </span>
   );
 }
