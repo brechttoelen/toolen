@@ -109,9 +109,42 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
 
   // ---------- Een bestaande regel aanpassen of loskoppelen ----------
   const rijSleutel = (r) => `${r.taakId || r.leveringId}:${r.dagId || ''}`;
-  const startBewerk = (r) => { setOpen(null); setMelding(''); setBewerk(bewerk?.sleutel === rijSleutel(r) ? null : { sleutel: rijSleutel(r), r, titel: r.leveringId ? r.naam || '' : r.titel, k: r.anker == null ? STANDAARD_DAG[r.soort] || 'start:-1' : dagSleutel(r.anker, r.dag), uur: r.uur || '' }); };
+  const startBewerk = (r) => { setOpen(null); setMelding(''); setBewerk(bewerk?.sleutel === rijSleutel(r) ? null : { sleutel: rijSleutel(r), r, titel: r.leveringId ? r.naam || '' : r.titel, enkel: true, k: r.anker == null ? STANDAARD_DAG[r.soort] || 'start:-1' : dagSleutel(r.anker, r.dag), uur: r.uur || '' }); };
+  // Hangen er nog andere items aan deze regel dan de gekozen? Dan kun je enkel de gekozen items aanpassen (ze krijgen een eigen regel).
+  const andereIn = (r) => {
+    const ids = new Set(items.map((i) => i.id));
+    if (r.leveringId) { const l = (d?.leveringen || []).find((x) => x.id === r.leveringId); return (l?.item_ids || []).filter((id) => !ids.has(id)).length + ((l?.laag_ids || []).length ? 1 : 0); }
+    const k = (d?.koppelingen || []).filter((x) => x.taak_id === r.taakId);
+    return k.filter((x) => (x.item_id ? !ids.has(x.item_id) : true)).length;
+  };
+  const kanSplitsen = (r) => {
+    const ids = items.map((i) => i.id);
+    if (r.leveringId) { const l = (d?.leveringen || []).find((x) => x.id === r.leveringId); return ids.some((id) => (l?.item_ids || []).includes(id)); }
+    return (d?.koppelingen || []).some((x) => x.taak_id === r.taakId && x.item_id && ids.includes(x.item_id));
+  };
+  // Enkel de gekozen items naar een andere dag of een ander uur: ze gaan uit de regel en krijgen een eigen regel.
+  const splitsAf = async () => {
+    const { r } = bewerk; const ids = items.map((i) => i.id);
+    if (r.leveringId) {
+      const l = fout(await maps().from('leveringen').select('id, site_leverancier_id, soort, item_ids, naam').eq('id', r.leveringId).single()).data;
+      const mijn = (l.item_ids || []).filter((id) => ids.includes(id));
+      fout(await maps().from('leveringen').update({ item_ids: (l.item_ids || []).filter((id) => !ids.includes(id)) }).eq('id', l.id));
+      const dk = uitSleutel(bewerk.k); const u = leesUur(bewerk.uur);
+      const al = fout(await maps().from('leveringen').select('id, item_ids, uur_van').eq('site_leverancier_id', l.site_leverancier_id).eq('soort', l.soort).eq('anker', dk.anker).eq('dag', dk.dag).neq('id', l.id));
+      const zelfde = (al.data || []).find((x) => (x.uur_van ? String(x.uur_van).slice(0, 5) : null) === (u || null));
+      if (zelfde) fout(await maps().from('leveringen').update({ item_ids: [...new Set([...(zelfde.item_ids || []), ...mijn])] }).eq('id', zelfde.id));
+      else fout(await maps().from('leveringen').insert({ site_leverancier_id: l.site_leverancier_id, soort: l.soort, ...dk, uur_van: u, item_ids: mijn, naam: bewerk.titel.trim() || null }));
+    } else {
+      fout(await maps().from('taak_koppelingen').delete().eq('taak_id', r.taakId).in('item_id', ids));
+      await maakTaak({ soort: r.soort, titel: bewerk.titel.trim() || r.titel, k: bewerk.k, uur: bewerk.uur });
+    }
+  };
   const bewaarBewerk = async () => {
     const { r } = bewerk; const dk = uitSleutel(bewerk.k); const u = leesUur(bewerk.uur); if (bewerk.uur && !u) throw new Error('Uur niet herkend, bv. 07:30');
+    if (bewerk.enkel && andereIn(r) > 0 && kanSplitsen(r)) {
+      await splitsAf();
+      setMelding(`Enkel ${items.length === 1 ? 'dit item' : `deze ${items.length} items`} aangepast: ${dagNaam(p, dk.anker, dk.dag)}${u ? ` · ${u}` : ''}. De andere items blijven op hun regel.`); setBewerk(null); return;
+    }
     if (r.leveringId) fout(await maps().from('leveringen').update({ ...dk, uur_van: u, naam: bewerk.titel.trim() || null }).eq('id', r.leveringId));
     else {
       const t = bewerk.titel.trim(); if (t && t !== r.titel) fout(await maps().from('taken').update({ titel: t }).eq('id', r.taakId));
@@ -190,7 +223,13 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
                 <DagKiezer plan={p} {...uitSleutel(bewerk.k)} metLabel={false} onChange={(x) => setBewerk({ ...bewerk, k: dagSleutel(x.anker, x.dag) })} style={{ flex: 1, minWidth: 0 }} />
                 <input value={bewerk.uur} onChange={(e) => setBewerk({ ...bewerk, uur: e.target.value })} placeholder="uur" aria-label="Uur" style={{ width: 64 }} />
               </div>
-              <div className="fm-sub">{dagNaam(p, uitSleutel(bewerk.k).anker, uitSleutel(bewerk.k).dag)}. De wijziging geldt voor de hele regel in de planning, ook voor andere items die eraan hangen.</div>
+              {andereIn(r) > 0 && kanSplitsen(r) ? (
+                <div role="radiogroup" aria-label="Voor welke items" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <label className="fm-vink"><input type="radio" name="plan-enkel" checked={!!bewerk.enkel} onChange={() => setBewerk({ ...bewerk, enkel: true })} />Enkel {items.length === 1 ? 'dit item' : `deze ${items.length} items`} (krijgen een eigen regel)</label>
+                  <label className="fm-vink"><input type="radio" name="plan-enkel" checked={!bewerk.enkel} onChange={() => setBewerk({ ...bewerk, enkel: false })} />De hele regel, ook de andere items die eraan hangen</label>
+                </div>
+              ) : andereIn(r) > 0 ? <div className="fm-sub">De wijziging geldt voor de hele regel: deze items hangen er via hun groep of laag aan.</div> : null}
+              <div className="fm-sub">{dagNaam(p, uitSleutel(bewerk.k).anker, uitSleutel(bewerk.k).dag)}</div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <button className="fm-knop klein zwart" disabled={bezig} onClick={eenKeer(bewaarBewerk)}>{bezig ? 'Bezig…' : 'Bewaren'}</button>
                 <button className="fm-knop klein" disabled={bezig} onClick={eenKeer(koppelLos)} title="Haalt deze items uit de regel; de regel zelf blijft staan">Loskoppelen</button>
