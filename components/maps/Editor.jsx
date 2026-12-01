@@ -46,6 +46,7 @@ import Tekenscherm from './Tekenscherm';
 import BibliotheekPaneel from './BibliotheekPaneel';
 import KaartBestellingen from '../fiche/KaartBestellingen';
 import { zetKaartStand } from '../fiche/kaartStand';
+import { usePlanning, planningVerouderd, zonder, SOORT_NAAM as PLAN_SOORT_NAAM } from '../fiche/itemPlanning';
 import Stuklijst, { berekenStuklijst } from './Stuklijst';
 import Eigenschappen, { PlanAlgemeen } from './Eigenschappen';
 import PopupInhoud, { NavKnoppen } from './PopupInhoud';
@@ -232,6 +233,9 @@ export default function Editor({ planId }) {
   const [herkomstFilter, setHerkomstFilter] = useState(null); // enkel items van deze leverancier scherp (Lijsten › Stuklijst)
   const [focusLijst, setFocusLijst] = useState(null); // { ids: Set, label }: enkel deze items scherp (Toon op de kaart vanuit Leveranciers › Toewijzen)
   // Wie levert wat regel je in de fiche: Leveranciers › Toewijzen (vervangt het vroegere materiaalscherm).
+  // Planning uit de fiche op de kaart: filter "niet gepland" en items aanduiden voor een taak (?taak=<id> vanuit de fiche).
+  const [planFilter, setPlanFilter] = useState(null); // null | 'gepland' | 'levering' | 'plaatsen' | 'weghalen' | 'ophaling'
+  const [taakDoel, setTaakDoel] = useState(null); // { id, titel, n }
   const naarToewijzen = () => { window.location.href = `/maps/${planId}/fiche?tab=leveranciers&weergave=toewijzen`; };
   const [brandPenseel, setBrandPenseel] = useState(null); // { id: ontwerp of null (gom), drager } · werkruimte Branding
   const [penseelTip, setPenseelTip] = useState(null); // { x, y, tekst }
@@ -450,6 +454,27 @@ export default function Editor({ planId }) {
   // Feedback: elk moment weten wat er te zien is (ingevuld verderop, na de hulpfuncties).
   const fbRef = useRef(null);
   useEffect(() => zetFeedbackContext(() => fbRef.current?.()), []);
+  // Vanuit de fiche (taak › Items aanduiden op de kaart): ?taak=<id> zet de lasso klaar en toont een balk om te koppelen.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const id = new URLSearchParams(window.location.search).get('taak'); if (!id) return;
+    maps().from('taken').select('id, titel').eq('id', id).maybeSingle().then(({ data }) => { if (data) { setTaakDoel({ id: data.id, titel: data.titel, n: 0 }); setGereedschap('lasso'); } });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const koppelAanTaak = async () => {
+    const ids = [...new Set([geselecteerd, ...extra].filter(Boolean))]; if (!taakDoel || !ids.length) return;
+    const al = await maps().from('taak_koppelingen').select('item_id').eq('taak_id', taakDoel.id).in('item_id', ids);
+    const heeft = new Set((al.data || []).map((x) => x.item_id));
+    const rijen = st.current.items.filter((i) => ids.includes(i.id) && !heeft.has(i.id)).map((i) => ({ taak_id: taakDoel.id, soort: 'item', item_id: i.id, label: i.naam || null }));
+    if (rijen.length) { const r = await maps().from('taak_koppelingen').insert(rijen); if (r.error) { setMelding(foutTekst(r.error)); return; } }
+    planningVerouderd(planId);
+    setTaakDoel((t) => (t ? { ...t, n: t.n + rijen.length } : t));
+    setMelding(rijen.length ? `${rijen.length} ${rijen.length === 1 ? 'item' : 'items'} gekoppeld aan "${taakDoel.titel}".` : 'Deze items hingen al aan de taak.');
+  };
+  const sluitTaakDoel = (terug) => {
+    const id = taakDoel?.id; setTaakDoel(null); setGereedschap('selecteer');
+    try { const u = new URL(window.location.href); u.searchParams.delete('taak'); window.history.replaceState(null, '', u); } catch {}
+    if (terug && id) window.location.href = `/maps/${planId}/fiche?tab=planning`;
+  };
   // Vanuit het feedbackoverzicht: ?item=… selecteert dat item, ?c=lng,lat&z=… zet het kaartbeeld.
   const urlGaNaar = useRef(null);
   if (urlGaNaar.current === null && typeof window !== 'undefined') { const q = new URLSearchParams(window.location.search); urlGaNaar.current = q.get('item') || q.get('c') ? { item: q.get('item'), c: q.get('c'), z: Number(q.get('z')) || null } : false; }
@@ -2165,7 +2190,14 @@ export default function Editor({ planId }) {
   }, [werkruimte, plan, items]);
   const gedimd = wrFocus && !toonAlles ? items.filter((i) => !i.verborgen && !wrFocus.has(i.id)).length : 0;
   const levStd = plan?.instellingen?.leveranciers || null;
-  const hkFocus = useMemo(() => (focusLijst ? focusLijst.ids : herkomstFilter ? new Set(items.filter((i) => i.element_id && herkomstVan(i, elementenMap.get(i.element_id), levStd) === herkomstFilter).map((i) => i.id)) : null), [focusLijst, herkomstFilter, items, elementenMap, levStd]);
+  const { d: planningD } = usePlanning(heeftModule('fiche') && (planFilter || taakDoel) ? planId : null);
+  const planFocus = useMemo(() => {
+    if (!planFilter || !planningD) return null;
+    // Wat te plannen valt: elementen op de kaart; voor levering en ophaling enkel wat een leverancier heeft.
+    const kandidaten = items.filter((i) => i.element_id && !i.verborgen && !i.velden?.binnen && (!['levering', 'ophaling'].includes(planFilter) || herkomstVan(i, elementenMap.get(i.element_id), levStd)));
+    return new Set(zonder(planningD, kandidaten, planFilter).map((i) => i.id));
+  }, [planFilter, planningD, items, elementenMap, levStd]);
+  const hkFocus = useMemo(() => (focusLijst ? focusLijst.ids : planFocus ? planFocus : herkomstFilter ? new Set(items.filter((i) => i.element_id && herkomstVan(i, elementenMap.get(i.element_id), levStd) === herkomstFilter).map((i) => i.id)) : null), [focusLijst, planFocus, herkomstFilter, items, elementenMap, levStd]);
 
   // ---------- Kaart tekenen ----------
   // De selectie telt enkel mee voor de kaart als een focus (werkruimte, hekken) ze gebruikt: anders
@@ -4690,6 +4722,7 @@ export default function Editor({ planId }) {
       ['Versies bekijken en terugzetten', () => toonPlan('geschiedenis'), 'herstellen geschiedenis'],
       ['Lagen', () => zetTab('lagen'), ''],
       ['Leveranciers › Toewijzen (fiche)', naarToewijzen, 'stuklijst lijsten materiaal leveranciers toewijzen'],
+      ...(heeftModule('fiche') ? [['Toon wat nog niet gepland is', () => { setFocusLijst(null); setHerkomstFilter(null); setPlanFilter('gepland'); }, 'planning fiche taken niet gepland ophaling levering filter']] : []),
       ...(heeftModule('stroom') ? [['Elektriciteit', () => zetTab('stroom'), 'stroom lijsten kabels']] : []),
       ...(heeftModule('signalisatie') ? [['Borden (signalisatie)', () => zetTab('sign'), 'lijsten wegwijzers']] : []),
       ['Draaiboek', () => zetTab('draaiboek'), 'opbouw afbraak'],
@@ -5030,6 +5063,18 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                       <select aria-label="Fase" value={actieveFase || ''} onChange={(e) => setActieveFase(e.target.value || null)}>
                         <option value="">Alle fasen</option>
                         {fasen.map((f) => <option key={f.id} value={f.id}>{f.naam}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  {heeftModule('fiche') && (
+                    <label className="fm-veld" title="Toon scherp wat nog niet in de fiche-planning staat; de rest dimt">Planning
+                      <select aria-label="Planning" value={planFilter || ''} onChange={(e) => { setFocusLijst(null); setHerkomstFilter(null); setPlanFilter(e.target.value || null); }}>
+                        <option value="">Alles tonen</option>
+                        <option value="gepland">Niet gepland</option>
+                        <option value="levering">Zonder levering</option>
+                        <option value="plaatsen">Zonder plaatsen</option>
+                        <option value="weghalen">Zonder weghalen</option>
+                        <option value="ophaling">Zonder ophaling</option>
                       </select>
                     </label>
                   )}
@@ -5432,7 +5477,21 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               <button className="weg" onClick={() => setFocusLijst(null)} title="Alles weer tonen">Alles tonen</button>
             </div>
           )}
-          {herkomstFilter && !focusLijst && !iso && (
+          {taakDoel && (
+            <div className="fm-focusbalk" role="status" style={{ top: focusLijst ? 56 : 12 }}>
+              <button className="terug" onClick={() => sluitTaakDoel(true)}>‹ Terug naar de planning</button>
+              <span className="tekst">Duid items aan voor <b>{taakDoel.titel}</b>{taakDoel.n ? ` · ${taakDoel.n} gekoppeld` : ''}</span>
+              <button className="weg" disabled={!geselecteerd && !extra.length} onClick={koppelAanTaak}>Koppel selectie ({[geselecteerd, ...extra].filter(Boolean).length})</button>
+              <button className="weg" onClick={() => sluitTaakDoel(false)}>Klaar</button>
+            </div>
+          )}
+          {planFilter && !focusLijst && !iso && (
+            <div className="fm-wr-chip">
+              <span>{planFilter === 'gepland' ? 'Niet gepland' : `Zonder ${PLAN_SOORT_NAAM[planFilter].toLowerCase()}`} · <b>{planFocus ? planFocus.size : '…'}</b> items</span>
+              <button onClick={() => setPlanFilter(null)}>Alles tonen</button>
+            </div>
+          )}
+          {herkomstFilter && !focusLijst && !planFilter && !iso && (
             <div className="fm-wr-chip">
               <span>Enkel geleverd door <b>{herkomstFilter}</b> · {hkFocus?.size || 0} items</span>
               <button onClick={() => setHerkomstFilter(null)}>Alles tonen</button>

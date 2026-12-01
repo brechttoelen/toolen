@@ -147,6 +147,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
           return <span key={k.id} className={`pf-pil ${naam ? '' : 'let'}`}>{naam || `${k.label || 'Koppeling'} · niet meer op de kaart`}{s && <button onClick={() => f.wis('taak_koppelingen', k.id)} aria-label="Loskoppelen">✕</button>}</span>;
         })}</div>}
         {kaartIds.length > 0 && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={kaartIds} />}
+        {s && f.plan?.id && <a className="t-knop klein" href={`/maps/${f.plan.id}?taak=${t.id}`} title="Opent de kaart met de vrije selectie: wat je aanduidt, hangt aan deze taak">Items aanduiden op de kaart</a>}
         {s && voorstel.length > 0 && <div className="pf-blok" style={{ gap: 4 }}><span className="pf-stil pf-klein">Voorstellen uit het plan op basis van de naam:</span>
           {voorstel.map((i) => <button key={i.id} className="pf-lijstknop" onClick={() => koppel({ soort: 'item', item_id: i.id, label: i.naam })}><b>{i.naam}</b><span>{laagMap.get(i.laag_id)?.naam || (i.vast ? 'Vast item van de locatie' : '')}</span></button>)}</div>}
         {s && <>

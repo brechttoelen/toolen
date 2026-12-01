@@ -1,4 +1,5 @@
 'use client';
+import { laadPlanning, kortPerItems } from '../fiche/itemPlanning';
 
 import { heeftKoppeling } from './merk';
 import { POWERLOCK_ADERS, kabelStukken } from './stroom';
@@ -323,19 +324,20 @@ export function stuklijstCsv(s) {
 }
 
 // Leverlijst per leverancier: wat, waar, wanneer plaatsen en ophalen.
-export function leverlijstCsv(items, elementen, lagen, fasen, leverancier, std = null) {
-  return '\ufeff' + leverlijstRijen(items, elementen, lagen, fasen, leverancier, std).map((x) => x.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+export function leverlijstCsv(items, elementen, lagen, fasen, leverancier, std = null, planning = null) {
+  return '\ufeff' + leverlijstRijen(items, elementen, lagen, fasen, leverancier, std, planning).map((x) => x.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
 }
 // Zelfde lijst als rijen (getallen als getal), voor Excel en PDF.
-export function leverlijstRijen(items, elementen, lagen, fasen, leverancier, std = null) {
+// planning: Map itemId → { plaatsen, weghalen } uit de fiche-planning (itemPlanning.kortPerItems).
+export function leverlijstRijen(items, elementen, lagen, fasen, leverancier, std = null, planning = null) {
   const r = [['Element', 'Naam', 'Laag', 'Fasen', 'Aantal', 'Meter', 'Plaatsen', 'Weghalen', 'Breedtegraad', 'Lengtegraad', 'Google Maps', 'Notitie']];
   for (const it of items) {
     const el = it.element_id ? elementen.get(it.element_id) : null;
     // Materiaal op een plek zonder tekening: één regel per soort, met de naam van de plek.
     for (const mr of materiaalVan(it, elementen)) {
       if (herkomstVan({ velden: {} }, mr.el, std) !== leverancier) continue;
-      const p2 = middelpunt(it.geometrie) || []; const v2 = it.velden || {};
-      r.push([mr.el.naam, it.naam || '', lagen.get(it.laag_id)?.naam || '', (it.fase_ids || []).map((f) => fasen.find((x) => x.id === f)?.naam).filter(Boolean).join(', '), mr.aantal, '', v2.opbouw || '', v2.afbraak || '',
+      const p2 = middelpunt(it.geometrie) || [];
+      r.push([mr.el.naam, it.naam || '', lagen.get(it.laag_id)?.naam || '', (it.fase_ids || []).map((f) => fasen.find((x) => x.id === f)?.naam).filter(Boolean).join(', '), mr.aantal, '', planning?.get(it.id)?.plaatsen || '', planning?.get(it.id)?.weghalen || '',
         p2[1] ? Number(p2[1].toFixed(6)) : '', p2[0] ? Number(p2[0].toFixed(6)) : '', p2[1] ? `https://www.google.com/maps?q=${p2[1].toFixed(6)},${p2[0].toFixed(6)}` : '', (it.notitie || '').replace(/\n/g, ' ')]);
     }
     if (!el || herkomstVan(it, el, std) !== leverancier || el.eigenschappen?.huis) continue;
@@ -343,7 +345,7 @@ export function leverlijstRijen(items, elementen, lagen, fasen, leverancier, std
     const p = middelpunt(it.geometrie) || [];
     const v = it.velden || {};
     r.push([el.naam, it.naam || '', lagen.get(it.laag_id)?.naam || '', (it.fase_ids || []).map((f) => fasen.find((x) => x.id === f)?.naam).filter(Boolean).join(', '),
-      el.tekenwijze === 'lijn' ? m.stuks ?? '' : m.stuks || 1, el.tekenwijze === 'lijn' ? rond(m.lengte || 0, 1) : '', v.opbouw || '', v.afbraak || '',
+      el.tekenwijze === 'lijn' ? m.stuks ?? '' : m.stuks || 1, el.tekenwijze === 'lijn' ? rond(m.lengte || 0, 1) : '', planning?.get(it.id)?.plaatsen || '', planning?.get(it.id)?.weghalen || '',
       p[1] ? Number(p[1].toFixed(6)) : '', p[0] ? Number(p[0].toFixed(6)) : '', p[1] ? `https://www.google.com/maps?q=${p[1].toFixed(6)},${p[0].toFixed(6)}` : '', (it.notitie || '').replace(/\n/g, ' ')]);
   }
   return r;
@@ -418,8 +420,10 @@ export default function Stuklijst({ items: alleItems, elementen, lagen, actieveF
     sb().schema('logistiek').from('artikels').select('id, aantal_totaal').in('id', artikelIds.split(','))
       .then(({ data }) => setStock(Object.fromEntries((data || []).map((a) => [a.id, a.aantal_totaal]))));
   }, [artikelIds]);
-  const leverDownload = (l) => {
-    const blob = new Blob([leverlijstCsv(items, elementen, lagen, fasen, l, std)], { type: 'text/csv;charset=utf-8' });
+  const leverDownload = async (l) => {
+    // Plaatsen en weghalen komen uit de fiche-planning.
+    let planning = null; try { const pid = items.find((i) => i.plan_id)?.plan_id; if (pid) planning = kortPerItems(await laadPlanning(pid), items); } catch {}
+    const blob = new Blob([leverlijstCsv(items, elementen, lagen, fasen, l, std, planning)], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `leverlijst ${l}.csv`.replace(/[\\/:*?"<>|]/g, '');

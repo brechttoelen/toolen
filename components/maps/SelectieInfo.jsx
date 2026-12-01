@@ -8,7 +8,8 @@ import { maten, isHekElement } from './stijl';
 import { schoorTussen } from './verstevig';
 import { LaagOpties } from './laagOpties';
 import { stroomVan } from './stroom';
-import FicheSelectieBlok from '../fiche/SelectieBlok';
+import PlanningBlok from '../fiche/PlanningBlok';
+import { BestelBlok } from '../fiche/KaartBestellingen';
 import { heeftModule } from './merk';
 
 const SOORT = { punt: 'Punt', lijn: 'Lijn', vlak: 'Vlak', rechthoek: 'Rechthoek', cirkel: 'Cirkel', tekst: 'Tekst', notitie: 'Notitie', veelhoek: 'Veelhoek', ellips: 'Ellips', sector: 'Kijkhoek', afstand: 'Maatlijn' };
@@ -147,7 +148,7 @@ export default function SelectieInfo({ sel, lagen, lagenMap, fasen, elementenMap
             {slot > 0 && <div className="fm-sub">{slot} vergrendeld: die blijven ongewijzigd.</div>}
           </div>
         )}
-        {heeftModule('fiche') && sel[0]?.plan_id && <FicheSelectieBlok items={sel} plan={plan} schrijven={schrijven} elementenMap={elementenMap} />}
+        {heeftModule('fiche') && sel[0]?.plan_id && <><PlanningBlok items={sel} plan={plan} schrijven={schrijven} elementenMap={elementenMap} /><BestelBlok planId={sel[0].plan_id} items={sel} /></>}
       </div>
     </aside>
   );

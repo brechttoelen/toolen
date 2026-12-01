@@ -81,17 +81,32 @@ describe('schermen van de fiche renderen zonder fouten', () => {
   });
 });
 
-import FicheSelectieBlok from '../components/fiche/SelectieBlok';
-import FicheItemBlok from '../components/fiche/ItemBlok';
-describe('fiche op de kaart', () => {
+import PlanningBlok from '../components/fiche/PlanningBlok';
+import { regelsVoor, zonder, kortPerItem } from '../components/fiche/itemPlanning';
+describe('planning op de kaart', () => {
   const f = fiche(true);
-  it('selectieblok toont de knop voor alle items', () => {
-    const html = renderToString(<FicheSelectieBlok items={f.items.map((x) => ({ ...x, plan_id: f.plan.id }))} plan={f.plan} schrijven />);
-    expect(html.replace(/<!-- -->/g, '')).toContain('Taak maken voor 2 items');
+  const items = f.items.map((x) => ({ ...x, plan_id: f.plan.id }));
+  it('planningsblok toont dezelfde knoppen voor een selectie', () => {
+    const html = renderToString(<PlanningBlok items={items} plan={f.plan} schrijven />).replace(/<!-- -->/g, '');
+    expect(html).toContain('Planning van 2 items');
+    expect(html).toContain('+ Plaatsen'); expect(html).toContain('+ Weghalen'); expect(html).toContain('Alles in één keer plannen');
   });
-  it('itemblok biedt de hele groep aan', () => {
-    const html = renderToString(<FicheItemBlok item={{ ...f.items[1], plan_id: f.plan.id }} plan={f.plan} schrijven groepAantal={3} groepNaam="Trailers" />);
-    expect(html.replace(/<!-- -->/g, '')).toContain('Voor de hele groep (3 items)');
+  it('planningsblok biedt bij één item de hele groep aan', () => {
+    const html = renderToString(<PlanningBlok items={[{ ...items[1], groep_id: 'g1' }]} plan={f.plan} schrijven groepAantal={3} groepNaam="Trailers" />).replace(/<!-- -->/g, '');
+    expect(html).toContain('Voor de hele groep (3 items)');
+  });
+  it('regels per item: plaatsen, weghalen, levering en ophaling uit de fiche', () => {
+    const [a, b] = [{ id: 'a', laag_id: 'L' }, { id: 'b', groep_id: 'G' }];
+    const d = { plan: { wedstrijd_van: '2027-01-30', wedstrijd_tot: '2027-01-31' }, fout: false, levNaam: new Map([['s1', 'D-plates']]),
+      taken: [{ id: 't1', titel: 'Plaatsen rijplaten' }, { id: 't2', titel: 'Weghalen rijplaten', relatie: 'afbraak' }, { id: 't3', titel: 'Controle', relatie: 'vervolg' }],
+      dagen: [{ taak_id: 't1', anker: 'start', dag: -1, uur_van: '06:00:00', status: 'open' }, { taak_id: 't2', anker: 'einde', dag: 1, status: 'open' }, { taak_id: 't3', anker: 'start', dag: 0, status: 'open' }],
+      koppelingen: [{ taak_id: 't1', item_id: 'a' }, { taak_id: 't1', groep_id: 'G' }, { taak_id: 't2', laag_id: 'L' }, { taak_id: 't3', item_id: 'a' }],
+      leveringen: [{ id: 'l1', site_leverancier_id: 's1', soort: 'ophaling', anker: 'einde', dag: 2, uur_van: '08:00:00', status: 'open', item_ids: ['a'], laag_ids: [] }] };
+    expect(regelsVoor(d, [a]).map((r) => r.soort)).toEqual(['plaatsen', 'taak', 'weghalen', 'ophaling']);
+    expect(regelsVoor(d, [a, b]).find((r) => r.soort === 'plaatsen').n).toBe(2);
+    expect(kortPerItem(d, a).plaatsen).toContain('06:00');
+    expect(zonder(d, [a, b], 'weghalen').map((i) => i.id)).toEqual(['b']);
+    expect(zonder(d, [a, b, { id: 'c' }], 'gepland').map((i) => i.id)).toEqual(['c']);
   });
 });
 

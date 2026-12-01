@@ -350,3 +350,14 @@
 .pf-soortkleur-bol.geen { box-shadow: inset 0 0 0 1px var(--t-rand-2); }
 /* Rij met een soortkleur: de streep links zegt het al, het blokje vooraan niet dubbel tonen. */
 .pf-tabel tr.pf-soortrij .pf-soortik { visibility: hidden; }
+
+/* Planningsblok op de kaart (één item, groep of selectie) */
+.fm-planrij { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid #EEF1F5; text-decoration: none; color: inherit; }
+.fm-planrij:hover b { text-decoration: underline; }
+.fm-planrij .bol { width: 10px; height: 10px; border-radius: 50%; flex: none; margin-top: 5px; }
+.fm-planrij .tekst { display: flex; flex-direction: column; min-width: 0; font-size: 13px; color: #4B5670; }
+.fm-planrij .tekst b { font-weight: 600; font-size: 14px; color: var(--t-tekst, #1d1d1b); }
+.fm-planknoppen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.fm-planform { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid #1d1d1b; border-radius: 10px; }
+.fm-planform input, .fm-planform select { min-width: 0; }
+.fm-planstap { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; border-top: 1px solid #EEF1F5; }

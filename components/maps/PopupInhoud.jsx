@@ -1,5 +1,6 @@
 'use client';
 
+import { usePlanning, kortPerItem } from '../fiche/itemPlanning';
 import { tvCamTekst } from './tvcamera';
 import { RenderLijst } from './renders';
 import { AttestenLijst } from './attesten';
@@ -52,7 +53,10 @@ export function PopupKop({ item, laag, element }) {
 
 export function PopupInfo({ item }) {
   const v = item.velden || {};
-  const rijen = [['Plaatsen', v.opbouw], ['Weghalen', v.afbraak], ['Verantwoordelijke', v.verantwoordelijke], ['Contact', v.contact]].filter(([, w]) => w);
+  // Wanneer: uit de fiche-planning (levering, plaatsen, weghalen, ophaling).
+  const { d: planning } = usePlanning(item.plan_id || null);
+  const wanneer = planning && !planning.fout ? kortPerItem(planning, item) : {};
+  const rijen = [['Levering', wanneer.levering], ['Plaatsen', wanneer.plaatsen], ['Weghalen', wanneer.weghalen], ['Ophaling', wanneer.ophaling], ['Verantwoordelijke', v.verantwoordelijke], ['Contact', v.contact]].filter(([, w]) => w);
   if (!item.notitie && !rijen.length) return null;
   return (
     <div className="blok">

@@ -3,6 +3,7 @@
 // Leveranciers van de site. De lijst toont één lijn per leverancier; een klik opent de bestelling:
 // regels met aantal, wat, groep, locatie, levering en ophaling, tegenover wat er op de kaart staat.
 // De telling en de regels zelf zitten in bestelling.js.
+import { kortPerItems, uitFiche } from './itemPlanning';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StatusKeuze, Bewaarveld, Bewaartekst, Kiezer, Keuze, DagKiezer, Chips, Zoek, Seg, TabNotities, Paneel, KnopPaneel, useVolHoogte } from './gedeeld';
 import Toewijzen, { zonderLeverancier } from './Toewijzen';
@@ -66,7 +67,8 @@ function excelBlad(f, lev, sl) {
 // Tweede blad: per item wat, waar (coördinaten en Google Maps) en wanneer (vroeger de leverlijst van de kaart).
 function waarBlad(f, lev) {
   const els = new Map((f.elementen || []).map((e) => [e.id, e]));
-  const rijen = leverlijstRijen((f.items || []).filter((i) => !i.vast && !i.verborgen), els, opId(f.lagen), f.d.fasen || [], lev.naam);
+  const its = (f.items || []).filter((i) => !i.vast && !i.verborgen);
+  const rijen = leverlijstRijen(its, els, opId(f.lagen), f.d.fasen || [], lev.naam, null, kortPerItems(uitFiche(f), its));
   return { naam: 'Waar per item', rijen };
 }
 

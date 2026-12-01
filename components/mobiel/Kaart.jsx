@@ -2,6 +2,7 @@
 
 // Kaart op de gsm: plan bekijken met gps en zoeken, item aantikken voor info.
 // Ter plaatse: melden op een plek, foto op de plek, meten en (zelf aan te zetten) je plek delen met je ploeg.
+import { usePlanning, kortPerItem } from '../fiche/itemPlanning';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import '../maps/kaartwerker';
@@ -84,6 +85,7 @@ async function verklein(bestand) {
 }
 
 export default function Kaart({ planId, profiel, doel, onKiesPlan }) {
+  const { d: planningD } = usePlanning(planId || null);
   const kaartRef = useRef(null);
   const mapRef = useRef(null);
   const [data, setData] = useState(null);
@@ -661,7 +663,8 @@ export default function Kaart({ planId, profiel, doel, onKiesPlan }) {
                 const el = elMap.get(item.element_id); const l = lagenMap.get(item.laag_id); const v = item.velden || {};
                 const m = matenTekst(maten(item, el));
                 const fn = (item.fase_ids || []).map((id) => fasen.find((f) => f.id === id)?.naam).filter(Boolean).join(', ');
-                const rijen = [['Leverancier', v.herkomst || item.herkomst], ['Plaatsen', v.opbouw], ['Weghalen', v.afbraak], ['Verantwoordelijke', v.verantwoordelijke], ['Contact', v.contact]].filter(([, w]) => w);
+                const wanneer = planningD && !planningD.fout ? kortPerItem(planningD, item) : {};
+                const rijen = [['Leverancier', v.herkomst || item.herkomst], ['Levering', wanneer.levering], ['Plaatsen', wanneer.plaatsen], ['Weghalen', wanneer.weghalen], ['Ophaling', wanneer.ophaling], ['Verantwoordelijke', v.verantwoordelijke], ['Contact', v.contact]].filter(([, w]) => w);
                 return (
                   <>
                     <div className="mb-itemkop">

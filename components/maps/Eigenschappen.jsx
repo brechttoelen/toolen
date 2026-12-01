@@ -12,6 +12,7 @@ import Info from './info';
 import { brugCfg, brugMaten, brugStukken } from './rennersbrug';
 import Blok from './blok';
 import FicheItemBlok from '../fiche/ItemBlok';
+import PlanningBlok from '../fiche/PlanningBlok';
 import { trapKeuze } from './tekening';
 import { heeftModule } from './merk';
 import { LaagOpties } from './laagOpties';
@@ -1257,10 +1258,8 @@ export default function Eigenschappen(props) {
           <RendersBewerken renders={velden.renders} ro={ro} onZet={(l) => zetVeld('renders', l)} />
         </Blok>
       )}
-      <Blok titel="Planning, notitie en foto's" open={!!(item.notitie || velden.opbouw || velden.afbraak || velden.verantwoordelijke || fotos?.length)}>
+      <Blok titel="Notitie, contact en foto's" open={!!(item.notitie || velden.verantwoordelijke || fotos?.length)}>
         <div className="fm-raster2">
-          <Veld label="Plaatsen" waarde={velden.opbouw} onBewaar={(v) => zetVeld('opbouw', v || null)} uitgeschakeld={ro} placeholder="za 06:00" />
-          <Veld label="Weghalen" waarde={velden.afbraak} onBewaar={(v) => zetVeld('afbraak', v || null)} uitgeschakeld={ro} placeholder="zo 19:00" />
           <Veld label="Verantwoordelijke" waarde={velden.verantwoordelijke} onBewaar={(v) => zetVeld('verantwoordelijke', v || null)} uitgeschakeld={ro} />
           <Veld label="Contact" waarde={velden.contact} onBewaar={(v) => zetVeld('contact', v || null)} uitgeschakeld={ro} />
         </div>
@@ -1368,7 +1367,7 @@ export default function Eigenschappen(props) {
     const standaard = isBouwer ? 'bouwer' : brandingJsx && (familie === 'branding' || panelenJsx) ? 'branding' : stroomTab ? 'stroom' : 'in';
     const tab = tabKeuze || standaard;
     // Geen tab voor één knop: de containerbouwer en het binnenplan staan onder Instellen.
-    const tabs = [isBouwer && { k: 'bouwer', naam: cameraJsx ? 'Camera' : 'Bouwer' }, stroomTab && { k: 'stroom', naam: lichtJsx ? 'Licht' : 'Stroom' }, { k: 'in', naam: legTab ? 'Leggen' : 'Instellen' }, brandingJsx && { k: 'branding', naam: 'Branding' }, metStijl && { k: 'stijl', naam: g.type === 'Point' && familie === 'vormen' ? 'Icoon' : 'Stijl' }, { k: 'meer', naam: 'Meer' }];
+    const tabs = [isBouwer && { k: 'bouwer', naam: cameraJsx ? 'Camera' : 'Bouwer' }, stroomTab && { k: 'stroom', naam: lichtJsx ? 'Licht' : 'Stroom' }, { k: 'in', naam: legTab ? 'Leggen' : 'Instellen' }, brandingJsx && { k: 'branding', naam: 'Branding' }, metStijl && { k: 'stijl', naam: g.type === 'Point' && familie === 'vormen' ? 'Icoon' : 'Stijl' }, heeftModule('fiche') && item.plan_id && { k: 'planning', naam: 'Planning' }, { k: 'meer', naam: 'Meer' }];
     return (
       <div className="fm-paneel2" data-familie={familie}>
         <PaneelKop std={plan?.instellingen?.leveranciers || null} item={item} el={el} elementen={elementen} lagen={lagen} fasen={fasen} items={items} elementenMap={elementenMap} schrijven={schrijven}
@@ -1384,6 +1383,7 @@ export default function Eigenschappen(props) {
         {tab === 'in' && <>{!stroomTab && lichtJsx}{metBinnen ? <div className="fm-sectie">{binnenplanJsx}</div> : binnenplanJsx}{materiaalJsx}{instellenKop}{matenEnOpstelling}{!isBouwer && bouwerBlokken}{labelVinkjes && <div className="fm-sectie">{labelVinkjes}</div>}</>}
         {tab === 'binnen' && <div className="fm-sectie">{binnenplanJsx}</div>}
         {tab === 'stijl' && metStijl && renderStijl()}
+        {tab === 'planning' && <PlanningBlok items={[item]} plan={plan} schrijven={schrijven} elementenMap={elementenMap} groepAantal={groepAantal} groepNaam={groepNaam} />}
         {tab === 'meer' && <>{!metStijl && renderStijl()}{meerBlokken}</>}
       </div>
     );
