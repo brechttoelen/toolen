@@ -21,7 +21,7 @@ const rad = (g) => (g * Math.PI) / 180;
 const nieuwId = () => Math.random().toString(36).slice(2, 9);
 const P2 = (q) => q.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
 
-import { bouwScene, zonderDoeken, DOEK_SOORTEN, stellingStuklijst, wandSchoren } from './stelling/scene';
+import { bouwScene, zonderDoeken, DOEK_SOORTEN, stellingStuklijst, wandSchoren, vrijeTop } from './stelling/scene';
 import { grondToepassen, grondFunctie } from './stelling/grond';
 import { stellingOpschonen } from './stelling/opschonen';
 export { bouwScene, zonderDoeken };
@@ -733,7 +733,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
     const { rs, z0, z1 } = d; const kant = d.kant || doekT.kant || 'buiten'; const r2 = (x) => Math.round(x * 100) / 100;
     // Grenzen van een doek op deze rand (zonder van/tot: de standaard tussen de liggers; altijd binnen grond en top).
     const rr = af.randen.find((x) => x.s === rs); const wm = rr ? wandMaten(rr, af.grondOp) : null;
-    const bereikR = (x) => { const [b0, b1] = bereik(x); const v0 = x.soort === 'vlak' && x.van == null && wm ? wm.g0 + ROZET : b0; const v1 = x.soort === 'vlak' && x.tot == null && rr ? Math.min(rr.ha, rr.hb) - DEK_ROZET : b1; const kn = rr ? [RAND[rr.k][0], RAND[rr.k][1]].map((c) => af.knopen.find((n) => n.i === rr.i + HOEKEN[c][0] && n.j === rr.j + HOEKEN[c][1])).filter(Boolean) : []; const tp = kn.length ? Math.max(...kn.map((n) => n.top)) : rr ? Math.max(rr.ha, rr.hb) : v1; return [wm ? Math.max(wm.g, v0) : v0, Math.min(tp, v1)]; };
+    const bereikR = (x) => { const [b0, b1] = bereik(x); const v0 = x.soort === 'vlak' && x.van == null && wm ? wm.g0 + ROZET : b0; const v1 = x.soort === 'vlak' && x.tot == null && rr ? Math.min(rr.ha, rr.hb) - DEK_ROZET : b1; const kn = rr ? [RAND[rr.k][0], RAND[rr.k][1]].map((c) => af.knopen.find((n) => n.i === rr.i + HOEKEN[c][0] && n.j === rr.j + HOEKEN[c][1])).filter(Boolean) : []; const vt = rr ? vrijeTop(af, rr) : 0; const tp = Math.max(kn.length ? Math.max(...kn.map((n) => n.top)) : vt ? 0 : rr ? Math.max(rr.ha, rr.hb) : v1, vt); return [wm ? Math.max(wm.g, v0) : v0, Math.min(tp, v1)]; };
     const opKant = (x) => x.soort !== 'dak' && (x.kant || 'buiten') === kant && (x.randen || []).includes(rs);
     const dekt = doekLijst.find((x) => opKant(x) && bereikR(x)[0] <= z0 + 0.001 && bereikR(x)[1] >= z1 - 0.001);
     let lijst;

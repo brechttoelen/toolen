@@ -42,6 +42,14 @@ export function metaalDek(quad, Wp, bx, n, mini) {
 // Roept per onderdeel een tekenfunctie aan in wereldcoördinaten (meter, z omhoog): quad (vlak), lijn (buis of
 // hulplijn), voet (voetplaat/spindel of zwenkwiel), rozet, beeld (doek met ontwerp) en label (maat van een doorgang).
 // De SVG-weergave (klein voorbeeld) en de 3D-weergave (three.js) tekenen allebei uit deze ene scène.
+// Hoogste punt waar een doek kan hangen op een rand van een vrije overspanning (daar staan geen staanders tot de
+// grond): de bovenste ligger van het portaal, of anders de leuning. 0 = geen van beide.
+export function vrijeTop(af, r) {
+  if (!r?.vrij) return 0;
+  const P = (af.portaal?.randen || []).find((p) => p.i === r.i && p.j === r.j && p.k === r.k);
+  const g = P ? P.h - DEK_ROZET : 0; const pt = P ? g + Math.floor((P.T - g) / ROZET + 1e-6) * ROZET : 0;
+  return Math.max(pt, r.leuning ? Math.max(r.ha, r.hb) + LEUNING_H : 0);
+}
 export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new Map() }, uit) {
   const { quad, lijn } = uit;
   // Stuklijst: elk onderdeel dat getekend wordt, meldt zich hier (naam zoals in de bestelling). Zo telt de stuklijst
@@ -258,7 +266,16 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
       // Geen wand waar geen staanders staan (midden in een vrije overspanning), en in de opening van een doorgang
       // enkel boven de vrije hoogte: anders ligt er een onzichtbaar vlak voor de binnenkant van de doorgang.
       const knS = new Set(af.knopen.map((n) => `${n.i},${n.j}`));
-      if (pr.hoofd === r && ![a, b].every((c) => knS.has(`${r.i + HOEKEN[c][0]},${r.j + HOEKEN[c][1]}`))) continue;
+      if (pr.hoofd === r && ![a, b].every((c) => knS.has(`${r.i + HOEKEN[c][0]},${r.j + HOEKEN[c][1]}`))) {
+        // Vrije overspanning (brug over de doorgang): geen wand tot de grond, maar wel de ligger onder het dek, de
+        // leuning en het portaal erboven. Samen gesleept wordt dat één doek over de hele overspanning.
+        if (r.vrij && r.buiten) {
+          const D = af.spannen.find((sp) => sp.randen.includes(r))?.D || 0.3; const pt = vrijeTop(af, r);
+          const lvV = [...new Set([r.ha - D - 0.05, r.ha, ...(r.leuning ? [r.ha + LEUNING_H] : []), ...(pt > r.ha ? [pt] : [])].map((z) => Math.round(z * 100) / 100))].sort((x, y) => x - y);
+          for (let q = 0; q < lvV.length - 1; q++) { const z0 = lvV[q]; const z1 = lvV[q + 1]; if (z1 - z0 < 0.25) continue; uit.doel({ soort: 'cel', deel: dl.id, s: `${r.s}|${z0}|${z1}`, rs: r.s, z0, z1, c: [[A[0], A[1], z0], [B[0], B[1], z0], [B[0], B[1], z1], [A[0], A[1], z1]] }); }
+        }
+        continue;
+      }
       const dgR = r.doorgang && doorgangOpen(r) ? af.dgVan(r.i, r.j) : null; const vrijTot = dgR ? wm.g + dgR.H : -1;
       for (let q = 0; q < lv.length - 1; q++) { const z0 = lv[q]; const z1 = lv[q + 1]; if (z1 - z0 < 0.25 || z0 < vrijTot - 0.01) continue; uit.doel({ soort: 'cel', deel: dl.id, s: `${r.s}|${z0}|${z1}`, rs: r.s, z0, z1, c: [[A[0], A[1], z0], [B[0], B[1], z0], [B[0], B[1], z1], [A[0], A[1], z1]] }); }
     }
@@ -428,7 +445,7 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
     // Eén ontwerp over alle aansluitende vakken van het doek.
     for (const stuk of doekStukken(d, af)) {
       // Tussen liggers: begrensd tot wat er op die wand kan (van de grond tot de bovenkant van de staanders).
-      const zz = (r, hh) => { if (d.soort === 'vlak') { const wm = wandMaten(r, af.grondOp); const kn = [RAND[r.k][0], RAND[r.k][1]].map((c) => af.knopen.find((n) => n.i === r.i + HOEKEN[c][0] && n.j === r.j + HOEKEN[c][1])).filter(Boolean); const tp = kn.length ? Math.max(...kn.map((n) => n.top)) : hh; return [Math.max(wm.g0 + ROZET, Number(d.van ?? wm.g0 + ROZET)), Math.min(tp, Number(d.tot ?? hh - DEK_ROZET))]; } const gz = grondVan(st.vakken?.[sleutel(r.i, r.j)]); const dg = af.dgVan(r.i, r.j);
+      const zz = (r, hh) => { if (d.soort === 'vlak') { const wm = wandMaten(r, af.grondOp); const kn = [RAND[r.k][0], RAND[r.k][1]].map((c) => af.knopen.find((n) => n.i === r.i + HOEKEN[c][0] && n.j === r.j + HOEKEN[c][1])).filter(Boolean); const vt = vrijeTop(af, r); const tp = Math.max(kn.length ? Math.max(...kn.map((n) => n.top)) : vt ? 0 : hh, vt); return [Math.max(wm.g0 + ROZET, Number(d.van ?? wm.g0 + ROZET)), Math.min(tp, Number(d.tot ?? hh - DEK_ROZET))]; } const gz = grondVan(st.vakken?.[sleutel(r.i, r.j)]); const dg = af.dgVan(r.i, r.j);
         // Een zijkant of onderste doek laat de opening van een doorgang vrij.
         // Nooit over de voetspindels: een doek begint op de onderste ligger (eerste rozet).
         const gL = Math.max(gz, wandMaten(r, af.grondOp).g0 + ROZET);
