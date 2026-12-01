@@ -20,7 +20,7 @@ import Aanwezigen, { anderenUit, kleurVoor, SlotBanner } from './Aanwezigheid';
 import { ClaimKnop, geldigeClaim, nieuweClaim, ItemGeschiedenis, sindsVorigBezoek, Aankondiging } from './Werkverdeling';
 import { basisStijl, zetOndergrond, registreerProtocollen, ONDERGRONDEN, klapBronvermeldingIn, FOTO_VL, kiesFotoVl, SCHADUW, inVlaanderen } from './ondergronden';
 import { metTekeningen } from './tekeningen';
-import { stellingPunten, kaartLagen, naarGeojson, zorgVoorPatronen, effectieveStijl, tekeningZijdig, maten, matenTekst, nadenVan, heeftFracties, toegelatenFracties, herkomstVan, paalVerdeling, paalPerPunt, hulplijnenVan, herschikKoord, koordVan, hekStuk, isHekElement, hekGespiegeld } from './stijl';
+import { stellingPunten, naadPlekken, toebehorenVan, kaartLagen, naarGeojson, zorgVoorPatronen, effectieveStijl, tekeningZijdig, maten, matenTekst, nadenVan, heeftFracties, toegelatenFracties, herkomstVan, paalVerdeling, paalPerPunt, hulplijnenVan, herschikKoord, koordVan, hekStuk, isHekElement, hekGespiegeld } from './stijl';
 import { bronBijwerken, bronVerberg, bronHerstel } from './kaartbron';
 import { FAMILIE_NAAM, familieVan, familieVanElement } from './familie';
 import FeedbackKnop, { zetFeedbackContext } from './Feedback';
@@ -4152,7 +4152,8 @@ export default function Editor({ planId }) {
     const toonVoorbeeld = (h0) => {
       const f = [];
       const h = h0 || S.current;
-      if (h) {
+      if (h && doekPenseel.modus === 'naad') { if (h.naden?.[h.j]) f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: h.naden[h.j].p }, properties: { o: 0, weg: false, p: true } }); }
+      else if (h) {
         const el = elementenMap.get(h.it.element_id);
         const naden = nadenVan(h.it.geometrie, el, h.it.parameters?.bogen, h.it.parameters?.openingen, h.it.parameters?.gat_dicht);
         const [i0, i1] = bereik(h);
@@ -4188,9 +4189,9 @@ export default function Editor({ planId }) {
       const kant = (i) => { const a = map.project(naden[i].p); const b = map.project(naden[i + 1].p); return (b.x - a.x) * (e.point.y - a.y) - (b.y - a.y) * (e.point.x - a.x) > 0 ? 'rechts' : 'links'; };
       for (let i = 0; i < naden.length - 1; i++) {
         const tot = naden[i + 1].run === naden[i].run ? pos(i + 1) : begin[naden[i + 1].run] + naden[i + 1].d;
-        if (loc <= tot + 1e-6) return { it, i, n: naden.length - 1, kant: kant(i) };
+        if (loc <= tot + 1e-6) return { it, i, n: naden.length - 1, kant: kant(i), j: naden[i].run === naden[i + 1].run && loc - pos(i) > tot - loc ? i + 1 : (naden[i].run === naden[i + 1].run ? i : i + 1), naden };
       }
-      return { it, i: naden.length - 2, n: naden.length - 1, kant: kant(naden.length - 2) };
+      return { it, i: naden.length - 2, n: naden.length - 1, kant: kant(naden.length - 2), j: naden.length - 1, naden };
     };
     const verf = (h) => {
       const it = bezig ? bezig.nu : h.it;
@@ -4198,6 +4199,25 @@ export default function Editor({ planId }) {
         // Toebehoren per hek (bv. steundriehoeken): aan- of uitzetten; slepen zet de volgende hekken hetzelfde.
         const k = doekPenseel.tb; const tb = it.velden?.toebehoren?.[k] || {};
         const l = new Set((tb.plekken || []).map(Number));
+        if (doekPenseel.modus === 'naad') {
+          // Losse naden: één stuk op de naad het dichtst bij je klik. Wat er al stond (ook via gekozen hekken)
+          // wordt eerst naar losse naden omgezet, zodat je elke naad apart aan en uit kan zetten.
+          const nu = new Map(naadPlekken({ ...tb, waar: 'gekozen' }, h.naden).map(([j, z]) => [j, new Set(z === 'beide' ? ['links', 'rechts'] : [z])]));
+          const doel = !doekPenseel.zijde ? [tb.kant || 'rechts'] : doekPenseel.kant === 'beide' ? ['links', 'rechts'] : [doekPenseel.kant || h.kant];
+          const set = nu.get(h.j) || new Set();
+          const heeftAl = doekPenseel.zijde ? doel.every((x) => set.has(x)) : set.size > 0;
+          if (bezig && bezig.aan == null) bezig.aan = !heeftAl;
+          const aan = bezig ? bezig.aan : !heeftAl;
+          if (heeftAl === aan && (aan || !set.size || (doekPenseel.zijde && !doel.some((x) => set.has(x))))) return it;
+          if (!doekPenseel.zijde && !aan) set.clear(); else for (const x of doel) { if (aan) set.add(x); else set.delete(x); }
+          if (set.size) nu.set(h.j, set); else nu.delete(h.j);
+          const nadenL = [...nu.keys()].sort((x, y) => x - y);
+          const nzijden = Object.fromEntries(nadenL.map((j) => [j, nu.get(j).size === 2 ? 'beide' : [...nu.get(j)][0]]));
+          const na = { ...it, velden: { ...(it.velden || {}), toebehoren: { ...(it.velden?.toebehoren || {}), [k]: { ...tb, aan: true, ...(doekPenseel.zet || {}), waar: 'gekozen', plekken: [], zijden: {}, naden: nadenL, nzijden } } } };
+          setItems((oud) => { const m = oud.map((x) => (x.id === na.id ? na : x)); st.current.items = m; return m; });
+          toonKeuze(na);
+          return na;
+        }
         if (doekPenseel.zijde) {
           // Per plek een kant: klik links of rechts van de lijn zet of haalt de driehoek aan die kant.
           const standaard = tb.kant || 'rechts';
@@ -5405,9 +5425,9 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           )}
           {doekPenseel && (
             <div className="fm-penseelbalk" role="status">
-              <span><b>{doekPenseel.naam || (doekPenseel.tb ? 'Toebehoren' : (elementenMap.get(doekPenseel.doekId)?.naam || 'Geen doek'))}</b> · {doekPenseel.modus === 'stuk' ? (stukStatus || `klik het eerste hek${doekPenseel.zijde && !doekPenseel.kant ? ' (links of rechts naast de lijn)' : ''}`) : doekPenseel.zijde && !doekPenseel.kant ? 'klik of sleep links of rechts naast de lijn' : 'klik of sleep over de hekken'}</span>
+              <span><b>{doekPenseel.naam || (doekPenseel.tb ? 'Toebehoren' : (elementenMap.get(doekPenseel.doekId)?.naam || 'Geen doek'))}</b> · {doekPenseel.modus === 'stuk' ? (stukStatus || `klik het eerste hek${doekPenseel.zijde && !doekPenseel.kant ? ' (links of rechts naast de lijn)' : ''}`) : doekPenseel.modus === 'naad' ? `klik bij een naad${doekPenseel.zijde && !doekPenseel.kant ? ', links of rechts naast de lijn' : ''}: één stuk per klik` : doekPenseel.zijde && !doekPenseel.kant ? 'klik of sleep links of rechts naast de lijn' : 'klik of sleep over de hekken'}</span>
               <span className="fm-segment" style={{ width: 'auto' }}>
-                {[['stuk', 'Een stuk'], ['hek', 'Losse hekken']].map(([k, n]) => <button key={k} className={(doekPenseel.modus || 'hek') === k ? 'aan' : ''} onClick={() => { const d = doekPenseel; if (d.tb) { const it = st.current.items.find((x) => x.id === d.itemId); const tb = it?.velden?.toebehoren?.[d.tb]; if (tb && tb.keuze !== k) pasToe(it, { ...it, velden: { ...it.velden, toebehoren: { ...it.velden.toebehoren, [d.tb]: { ...tb, keuze: k } } } }); } setDoekPenseel({ ...d, modus: k }); }}>{n}</button>)}
+                {[['stuk', 'Een stuk'], ['hek', 'Losse hekken'], ...(doekPenseel.tb && ['schoor', 'blok', 'paal', 'wiel', 'vlag'].includes(toebehorenVan(elementenMap.get(st.current.items.find((x) => x.id === doekPenseel.itemId)?.element_id)).find((x) => x.k === String(doekPenseel.tb).split('@')[0])?.soort) ? [['naad', 'Losse naden']] : [])].map(([k, n]) => <button key={k} title={k === 'naad' ? 'Eén stuk per klik, op de naad het dichtst bij je klik' : undefined} className={(doekPenseel.modus || 'hek') === k ? 'aan' : ''} onClick={() => { const d = doekPenseel; if (d.tb && k !== 'naad') { const it = st.current.items.find((x) => x.id === d.itemId); const tb = it?.velden?.toebehoren?.[d.tb]; if (tb && tb.keuze !== k) pasToe(it, { ...it, velden: { ...it.velden, toebehoren: { ...it.velden.toebehoren, [d.tb]: { ...tb, keuze: k } } } }); } setDoekPenseel({ ...d, modus: k }); }}>{n}</button>)}
               </span>
               {doekPenseel.zijde && (
                 <span className="fm-segment" style={{ width: 'auto' }}>

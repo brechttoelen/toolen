@@ -47,3 +47,10 @@ test('volle maat: laatste hek overlapt, klein gat enkel dicht op vraag', () => {
   const dicht = nadenVan(lijn(21.3), el, null, null, true);
   expect(dicht.length - 1).toBe(7); expect(ver(dicht[6].q)).toBeCloseTo(17.8, 1); expect(ver(dicht[7].p)).toBeCloseTo(21.3, 1);
 });
+
+test('losse naden: één schoor op één naad, naast gekozen hekken', async () => {
+  const { naadPlekken } = await import('../components/maps/stijl.js');
+  const naden = Array.from({ length: 7 }, (_, i) => ({ p: [i, 0] }));
+  expect(naadPlekken({ waar: 'gekozen', plekken: [], naden: [3], nzijden: { 3: 'links' } }, naden)).toEqual([[3, 'links']]);
+  expect(naadPlekken({ waar: 'gekozen', plekken: [0], naden: [4] }, naden).map((x) => x[0])).toEqual([0, 1, 4]);
+});

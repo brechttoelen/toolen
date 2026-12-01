@@ -805,7 +805,9 @@ export function naadPlekken(t, naden) {
     }
     k = e + 1;
   }
-  return [...uit.entries()];
+  // Losse naden: één toebehoren op precies die naad (bv. één schoor), los van de gekozen hekken.
+  for (const j of (t.naden || []).map(Number)) if (j >= 0 && j < naden.length) uit.set(j, t.nzijden?.[j] || t.kant || 'rechts');
+  return [...uit.entries()].sort((x, y) => x[0] - y[0]);
 }
 // Klemmen op gekozen hekken: elke naad van die hekken, behalve de uiteinden van de lijn.
 const klemNaden = (t, naden) => naadPlekken({ ...t, om: 1 }, naden).map(([i]) => i).filter((i) => i > 0 && i < naden.length - 1);
