@@ -36,8 +36,16 @@ export default function TabMachines({ f, naar }) {
           {nBots > 0 && <button className={`t-knop klein ${enkelBotsing ? 'aan' : ''}`} aria-pressed={enkelBotsing} onClick={() => setEnkelBotsing((x) => !x)}>Enkel botsingen ({nBots})</button>}
         </div>
         <p className="pf-stil" style={{ margin: '0 0 10px' }}>De lijst komt uit de bestellingen: elke regel uit de categorie Machines telt mee, van haar levering tot haar ophaling. Toewijzen doe je in een taak, in het blok Machines.</p>
+        {/* Machineleverancier: al zijn regels tellen als machine, ook met eigen namen. */}
+        {(f.d.site_leveranciers || []).length > 0 && (
+          <div className="pf-rij" style={{ gap: 6, marginBottom: 8 }}><span className="pf-stil">Machineleveranciers</span>
+            {(f.d.site_leveranciers || []).filter((x) => x.machines || (s && (f.d.bestelregels || []).some((r) => r.site_leverancier_id === x.id))).sort((a, b) => (lev.get(a.leverancier_id)?.naam || '').localeCompare(lev.get(b.leverancier_id)?.naam || '', 'nl')).map((x) => (
+              <button key={x.id} className={`t-knop klein ${x.machines ? 'aan' : ''}`} aria-pressed={!!x.machines} disabled={!s} title={x.machines ? 'Alle regels van deze leverancier tellen als machine. Klik om dat uit te zetten.' : 'Alle regels van deze leverancier als machine tellen'} onClick={() => f.wijzig('site_leveranciers', x.id, { machines: !x.machines })}>{lev.get(x.leverancier_id)?.naam || 'Leverancier'}</button>
+            ))}
+          </div>
+        )}
         {s && andere.length > 0 && (
-          <label className="pf-rij" style={{ gap: 8 }}><span className="pf-stil">Staat een machine er niet bij?</span>
+          <label className="pf-rij" style={{ gap: 8 }}><span className="pf-stil">Eén losse regel van een andere leverancier:</span>
             <select className="t-veld" style={{ maxWidth: 380 }} value="" aria-label="Een regel uit een bestelling als machine tellen" onChange={(e) => { if (e.target.value) f.wijzig('bestelregels', e.target.value, { machine: true }); }}>
               <option value="">Kies een regel uit een bestelling…</option>
               {andere.map((r) => <option key={r.id} value={r.id}>{r.wat} · {lev.get(sl.get(r.site_leverancier_id)?.leverancier_id)?.naam || ''}</option>)}
@@ -60,7 +68,7 @@ export default function TabMachines({ f, naar }) {
                 <b>{x.aantal} ×</b>
                 {naar ? <button className="pf-link" onClick={() => naar('leveranciers', { lev: x.sl.id })}>{x.lev?.naam || 'Leverancier'}</button> : <span>{x.lev?.naam}</span>}
                 <span className="pf-stil">{x.levering ? `vanaf ${momentKort(f.plan, x.levering)}` : 'nog geen levering ingesteld'}{x.ophaling ? ` tot ${momentKort(f.plan, x.ophaling)}` : ''}</span>
-                {s && x.r.id && x.r.machine === true && <button className="pf-link" onClick={() => f.wijzig('bestelregels', x.r.id, { machine: null })}>niet meer als machine</button>}
+                {s && x.r.id && (x.r.machine === true || x.sl.machines) && <button className="pf-link" onClick={() => f.wijzig('bestelregels', x.r.id, { machine: x.sl.machines ? false : null })}>niet als machine</button>}
               </div>
             ))}
             {!dagen.length

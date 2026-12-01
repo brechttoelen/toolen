@@ -16,9 +16,12 @@ export function dagRang(plan, anker, dag) {
 }
 
 // Telt deze bestelregel als machine? Zelf aangeduid gaat voor; anders volgens de bibliotheek.
-export function isMachineRegel(f, r, cat = null) {
+// Een machineleverancier (site_leveranciers.machines): al zijn regels tellen, tenzij je er één uitzet.
+export function isMachineRegel(f, r, cat = null, sl = null) {
   if (r.machine === true) return true;
   if (r.machine === false) return false;
+  const s = sl || (f.d.site_leveranciers || []).find((x) => x.id === r.site_leverancier_id);
+  if (s?.machines) return true;
   const c = cat || machineNamen(f);
   const elId = String(r.kaart_sleutel || '').split('|')[0];
   return c.ids.has(elId) || c.namen.has(soortSleutel(r.wat)) || c.namen.has(soortSleutel(r.kaart_naam));
@@ -38,8 +41,9 @@ export function machineSoorten(f) {
     let rijen = [];
     try { rijen = bestelRijen(f, sl).rijen; } catch { rijen = []; }
     for (const x of rijen) {
-      if (!isMachineRegel(f, x.r, cat)) continue;
-      const aantal = Math.max(0, Math.round(Number(x.besteld ?? x.geplaatst) || 0));
+      if (!isMachineRegel(f, x.r, cat, sl)) continue;
+      // Een vrije regel zonder aantal is één toestel.
+      const aantal = x.besteld == null && x.geplaatst == null ? 1 : Math.max(0, Math.round(Number(x.besteld ?? x.geplaatst) || 0));
       const k = soortSleutel(x.r.wat); if (!k) continue;
       const l = lv.get(x.r.levering_id); const o = lv.get(x.r.ophaling_id);
       const s = per.get(k) || { sleutel: k, naam: x.r.wat, totaal: 0, regels: [] };
