@@ -1,4 +1,5 @@
 'use client';
+import { metTekening } from './tekeningen';
 import { laadPlanning, kortPerItems } from '../fiche/itemPlanning';
 
 import { heeftKoppeling } from './merk';
@@ -20,6 +21,9 @@ import { zitMeubel, naamMeubel } from './meubel';
 import { materiaalVan } from './materiaalHier';
 
 export function berekenStuklijst(items, elementen, lagen, actieveFase = null, std = null) {
+  // Elementen met een meegeleverde tekening (tekening_ref) tellen per recht stuk, net als op de kaart. Wie de
+  // elementen rechtstreeks uit de database geeft (fiche, deellink), krijgt hier dezelfde telling.
+  if ([...elementen.values()].some((e) => e?.eigenschappen?.tekening_ref && !e.eigenschappen.tekening)) elementen = new Map([...elementen].map(([k, e]) => [k, metTekening(e)]));
   // Per regel onthouden uit welke items ze komt (r.ids): voor het materiaalscherm (doorklikken naar de kaart, leverancier wisselen).
   const perElement = new Map(); let huidig = null;
   { const zet = perElement.set.bind(perElement); perElement.set = (k, r) => { if (huidig) { if (!r.ids) Object.defineProperty(r, 'ids', { value: new Set(), enumerable: false }); r.ids.add(huidig); } return zet(k, r); }; }
