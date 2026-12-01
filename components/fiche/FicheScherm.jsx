@@ -9,6 +9,7 @@ import { AppDialogen } from '../maps/dialoog';
 import { datumTekst, wedstrijd } from './dagen';
 import TabPlanning from './TabPlanning';
 import TabLeveranciers from './TabLeveranciers';
+import TabMachines from './TabMachines';
 import TabLaadlijst from './TabLaadlijst';
 import TabCatering from './TabCatering';
 import TabBudget from './TabBudget';
@@ -57,6 +58,7 @@ export default function FicheScherm({ planId }) {
       {actief === 'overzicht' && <TabOverzicht f={f} naar={naar} />}
       {actief === 'planning' && <TabPlanning f={f} planId={planId} naar={naar} />}
       {actief === 'leveranciers' && <TabLeveranciers f={f} />}
+      {actief === 'machines' && <TabMachines f={f} naar={naar} />}
       {actief === 'laadlijst' && <TabLaadlijst f={f} />}
       {actief === 'catering' && <TabCatering f={f} />}
       {actief === 'budget' && <TabBudget f={f} />}

@@ -8,6 +8,7 @@ import { Paneel, Bewaarveld, Bewaartekst, StatusKeuze, STATUS_TAAK, Kiezer, Keuz
 import { dagLijst, dagNaam, canoniek, sleutel, uurKort, leesUur, wedstrijd, volgorde } from './dagen';
 import { opId } from './data';
 import { momentNaam } from './bestelling';
+import { machineSoorten, toewijzingen, vrijVoorTaak, soortSleutel } from './machines';
 import RijKaart from './RijKaart';
 import { bevestig } from '../maps/dialoog';
 
@@ -148,6 +149,8 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
         </div>
       )}
 
+      <MachineBlok f={f} t={t} s={s} />
+
       <div className="pf-blok"><b>Hoort bij</b>
         {ouder && <div className="pf-lijstknop" style={{ cursor: 'default' }}><b>{t.relatie === 'afbraak' ? 'Afbraak van' : 'Hoort bij'}: {ouder.titel}</b></div>}
         {!t.ouder_id && (afbraak
@@ -176,5 +179,57 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
         </>}
       </div>
     </Paneel>
+  );
+}
+
+// Machines die deze taak nodig heeft: per toestel een rij, per soort hoeveel er op de dagen van de taak nog vrij zijn.
+function MachineBlok({ f, t, s }) {
+  const soorten = machineSoorten(f);
+  const alle = toewijzingen(f);
+  const mijn = (f.d.taak_machines || []).filter((m) => m.taak_id === t.id);
+  if (!soorten.length && !mijn.length) return s ? <div className="pf-blok"><b>Machines</b><span className="pf-stil pf-klein">Nog geen machines op deze site. Zet ze in de bestelling van een leverancier; wat in de bibliotheek onder Machines staat, kan je daarna hier aan de taak hangen.</span></div> : null;
+  const perSoort = soorten.map((so) => ({ so, rijen: mijn.filter((m) => soortSleutel(m.soort) === so.sleutel), v: vrijVoorTaak(f, so, t.id, alle) })).filter((x) => x.rijen.length);
+  const voegToe = async (sleutel) => {
+    const so = soorten.find((x) => x.sleutel === sleutel); if (!so) return;
+    const v = vrijVoorTaak(f, so, t.id, alle); const gebruikt = new Set(mijn.filter((m) => soortSleutel(m.soort) === so.sleutel).map((m) => m.nummer));
+    // Het laagste volgnummer dat op de dagen van deze taak nog vrij is.
+    const nummer = v.vrijeNummers.find((n) => !gebruikt.has(n)) || null;
+    await f.voegToe('taak_machines', { taak_id: t.id, soort: so.naam, nummer });
+  };
+  return (
+    <div className="pf-blok"><b>Machines</b>
+      {perSoort.map(({ so, rijen, v }) => {
+        const over = v.vrij - rijen.length; const eigen = new Set(rijen.map((m) => m.nummer).filter(Boolean));
+        return (
+          <div key={so.sleutel} className="pf-machsoort">
+            <div className="pf-rij" style={{ flexWrap: 'nowrap', gap: 8 }}>
+              <b style={{ flex: 1 }}>{rijen.length} × {so.naam}</b>
+              <span className={`pf-mach-pil ${over < 0 ? 'fout' : over === 0 ? 'krap' : 'ok'}`}>{over < 0 ? `${-over} te kort` : `${v.vrij} van ${v.totaal} vrij`}</span>
+            </div>
+            {over < 0 && <small className="pf-let">Op de dagen van deze taak ook nodig voor: {v.door.join(', ') || 'andere taken'}.</small>}
+            {rijen.map((m) => {
+              const dubbel = m.nummer && !v.vrijeNummers.includes(m.nummer);
+              return (
+                <div key={m.id} className="pf-rij" style={{ flexWrap: 'nowrap', gap: 8 }}>
+                  <select className="t-veld" style={{ height: 36, flex: 1 }} value={m.nummer || ''} disabled={!s} aria-label={`Volgnummer ${so.naam}`} onChange={(e) => f.wijzig('taak_machines', m.id, { nummer: e.target.value || null })}>
+                    <option value="">Nog geen nummer</option>
+                    {so.nummers.filter((n) => n === m.nummer || (v.vrijeNummers.includes(n) && !eigen.has(n))).map((n) => <option key={n} value={n}>{so.naam.split(' ')[0]} {n}</option>)}
+                    {m.nummer && !so.nummers.includes(m.nummer) && <option value={m.nummer}>{so.naam.split(' ')[0]} {m.nummer}</option>}
+                  </select>
+                  {dubbel && <small className="pf-let" style={{ flex: 'none' }}>ook bij een andere taak</small>}
+                  {s && <button className="t-knop klein" aria-label={`${so.naam} ${m.nummer || ''} weghalen`} onClick={() => f.wis('taak_machines', m.id)}>Weghalen</button>}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+      {s && soorten.length > 0 && (
+        <select className="t-veld" value="" aria-label="Machine toevoegen" onChange={(e) => { if (e.target.value) voegToe(e.target.value); }}>
+          <option value="">+ Machine toevoegen…</option>
+          {soorten.filter((so) => !so.weg).map((so) => { const v = vrijVoorTaak(f, so, t.id, alle); const al = mijn.filter((m) => soortSleutel(m.soort) === so.sleutel).length; return <option key={so.sleutel} value={so.sleutel}>{so.naam} · {Math.max(0, v.vrij - al)} van {v.totaal} vrij</option>; })}
+        </select>
+      )}
+    </div>
   );
 }

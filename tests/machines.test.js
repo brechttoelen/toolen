@@ -1,0 +1,39 @@
+import { test, expect } from 'vitest';
+import { machineSoorten, vrijVoorTaak, soortRooster, toewijzingen, dagRang } from '../components/fiche/machines';
+
+const plan = { id: 'p', wedstrijd_van: '2027-01-30', wedstrijd_tot: '2027-01-31' };
+const f = (extra = {}) => ({
+  plan, items: [], lagen: [], elementen: [{ id: 'el', naam: 'Gator diesel', categorie: 'Machines' }],
+  d: {
+    leveranciers: [{ id: 'L', naam: 'Machinehuur' }, { id: 'G', naam: 'Gigant' }], personen: [],
+    site_leveranciers: [{ id: 'sl', leverancier_id: 'L' }],
+    leveringen: [{ id: 'lv', site_leverancier_id: 'sl', soort: 'levering', anker: 'start', dag: -20 }, { id: 'op', site_leverancier_id: 'sl', soort: 'ophaling', anker: 'einde', dag: 3 }],
+    bestelregels: [{ id: 'r1', site_leverancier_id: 'sl', wat: 'Gator diesel', aantal: 3, eenheid: 'st', levering_id: 'lv', ophaling_id: 'op' },
+      { id: 'r2', site_leverancier_id: 'sl', wat: 'Koffie', aantal: 10, eenheid: 'st' }],
+    taken: [{ id: 't1', titel: 'Opbouw VIP', wie_leverancier_id: 'G' }, { id: 't2', titel: 'Hekwerken' }],
+    taak_dagen: [{ id: 'd1', taak_id: 't1', anker: 'start', dag: -10 }, { id: 'd2', taak_id: 't1', anker: 'start', dag: -9 }, { id: 'd3', taak_id: 't2', anker: 'start', dag: -9 }],
+    taak_machines: [{ id: 'm1', taak_id: 't1', soort: 'Gator diesel', nummer: '001' }, { id: 'm2', taak_id: 't1', soort: 'Gator diesel', nummer: '002' }, { id: 'm3', taak_id: 't2', soort: 'Gator diesel', nummer: '003' }],
+    ...extra,
+  },
+});
+
+test('machines: soorten uit de bestelling, per soort geteld met volgnummers', () => {
+  const s = machineSoorten(f());
+  expect(s.map((x) => x.naam)).toEqual(['Gator diesel']);
+  expect(s[0].totaal).toBe(3); expect(s[0].nummers).toEqual(['001', '002', '003']);
+});
+test('machines: vrij voor een taak telt wat andere taken op dezelfde dagen hebben', () => {
+  const ff = f(); const so = machineSoorten(ff)[0];
+  const v1 = vrijVoorTaak(ff, so, 't1');
+  expect(v1.totaal).toBe(3); expect(v1.vrij).toBe(2); expect(v1.vrijeNummers).toEqual(['001', '002']); expect(v1.door).toEqual(['Hekwerken']);
+  const v2 = vrijVoorTaak(ff, so, 't2');
+  expect(v2.vrij).toBe(1); expect(v2.vrijeNummers).toEqual(['003']);
+});
+test('machines: rooster toont te kort en wie welk nummer heeft', () => {
+  const ff = f({ taak_machines: [{ id: 'm1', taak_id: 't1', soort: 'Gator diesel', nummer: '001' }, { id: 'm2', taak_id: 't1', soort: 'Gator diesel', nummer: '002' }, { id: 'm3', taak_id: 't2', soort: 'Gator diesel', nummer: '002' }, { id: 'm4', taak_id: 't2', soort: 'Gator diesel', nummer: '003' }] });
+  const so = machineSoorten(ff)[0]; const r = soortRooster(ff, so, toewijzingen(ff));
+  const dag9 = dagRang(plan, 'start', -9);
+  expect(r.perDag.get(dag9).vrij).toBe(-1);
+  expect(r.perNummer.get('002').get(dag9)).toHaveLength(2);
+  expect(r.perNummer.get('001').get(dag9)[0].wie).toBe('Gigant');
+});
