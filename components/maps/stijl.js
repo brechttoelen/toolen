@@ -1336,6 +1336,8 @@ export function naarGeojson(items, lagenMap, elementenMap, { verborgenLagen = ne
   for (const it of lijst) {
     const v = verd.get(it.id);
     if (!v || it.verborgen || !it.geometrie || it.geometrie.type === 'Point' || (verdieping != null && v !== verdieping)) continue;
+    // Niet als de unit zelf niet getekend wordt: verborgen laag, andere fase of verborgen soort element.
+    if ((it.laag_id && verborgenLagen.has(it.laag_id)) || (actieveFase && it.fase_ids?.length && !it.fase_ids.includes(actieveFase)) || (it.element_id && verbergEl.has(it.element_id))) continue;
     try { labels.push({ type: 'Feature', id: `${it.id}#verd`, geometry: turf.centroid(it.geometrie).geometry, properties: { id: it.id, soort: 'verdieping', label: `+${v}` } }); } catch {}
   }
   vormen.push(...naVormen);
