@@ -41,6 +41,7 @@ export async function laadPlanning(planId, { vers = false } = {}) {
   const d = {
     plan: plan.data || { id: planId }, taken: taken.data || [], dagen: dagen.data || [], koppelingen: kop.data || [], leveringen: lev.data || [],
     levNaam: new Map((sl.data || []).map((x) => [x.id, naamVan.get(x.leverancier_id) || 'Leverancier'])),
+    slLev: new Map((sl.data || []).map((x) => [x.id, x.leverancier_id])),
     // Geen toegang (bv. een deellink): niets tonen in plaats van "niet gepland".
     fout: !!(taken.error || lev.error),
   };
@@ -117,5 +118,6 @@ export function zonder(d, items, soort = 'gepland') {
 export function uitFiche(f) {
   const naam = new Map((f.d?.leveranciers || []).map((l) => [l.id, l.naam]));
   return { plan: f.plan || {}, taken: f.d?.taken || [], dagen: f.d?.taak_dagen || [], koppelingen: f.d?.taak_koppelingen || [], leveringen: f.d?.leveringen || [],
-    levNaam: new Map((f.d?.site_leveranciers || []).map((x) => [x.id, naam.get(x.leverancier_id) || 'Leverancier'])), fout: false };
+    levNaam: new Map((f.d?.site_leveranciers || []).map((x) => [x.id, naam.get(x.leverancier_id) || 'Leverancier'])),
+    slLev: new Map((f.d?.site_leveranciers || []).map((x) => [x.id, x.leverancier_id])), fout: false };
 }
