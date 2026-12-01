@@ -95,12 +95,12 @@ export function berekenStuklijst(items, elementen, lagen, actieveFase = null, st
         const tb0 = toebehorenTelling(it, el);
         for (const [k, n] of Object.entries(tb0 || {})) {
           const hkTb = herkomstVan(it, el, std); const s2 = `${el.id}|tb|${k}|h:${hkTb}`;
-          const r2 = perElement.get(s2) || { naam: `${toebehorenNaam(el, k)} · ${el.naam}`, categorie: el.categorie, leverancier: hkTb, artikel_id: null, aantal: 0, meter: 0, tekenwijze: 'punt' };
-          r2.aantal += n; perElement.set(s2, r2);
-          if (toebehorenVan(el).find((x) => x.k === k)?.soort === 'driehoek') {
+          const isDrie = toebehorenVan(el).find((x) => x.k === k)?.soort === 'driehoek';
+          if (!isDrie) { const r2 = perElement.get(s2) || { naam: `${toebehorenNaam(el, k)} · ${el.naam}`, categorie: el.categorie, leverancier: hkTb, artikel_id: null, aantal: 0, meter: 0, tekenwijze: 'punt' }; r2.aantal += n; perElement.set(s2, r2); }
+          if (isDrie) {
             // Elke steundriehoek: twee extra hekken.
             const s3 = `${el.id}|driehoek|h:${hkTb}`;
-            const r3 = perElement.get(s3) || { naam: `${el.naam} · in steundriehoeken`, categorie: el.categorie, leverancier: hkTb, artikel_id: el.artikel_id || null, aantal: 0, meter: 0, tekenwijze: 'punt' };
+            const r3 = perElement.get(s3) || { naam: `${el.naam} · zonder doek (steundriehoeken)`, categorie: el.categorie, leverancier: hkTb, artikel_id: el.artikel_id || null, aantal: 0, meter: 0, tekenwijze: 'punt' };
             r3.aantal += 2 * n; perElement.set(s3, r3);
           }
         }
@@ -273,14 +273,10 @@ export function berekenStuklijst(items, elementen, lagen, actieveFase = null, st
       const tb = toebehorenTelling(it, el);
       for (const [k, n] of Object.entries(tb || {})) {
         const hkTb = herkomstVan(it, el, std); const s2 = `${el.id}|tb|${k}|h:${hkTb}`;
+        // Een steundriehoek is gewoon twee hekken: ze tellen mee bij het hek zelf, zonder aparte regel.
+        if (toebehorenVan(el).find((x) => x.k === k)?.soort === 'driehoek') { r.aantal += 2 * n; continue; }
         const r2 = perElement.get(s2) || { naam: `${toebehorenNaam(el, k)} · ${el.naam}`, categorie: el.categorie, leverancier: hkTb, artikel_id: null, aantal: 0, meter: 0, tekenwijze: 'punt' };
         r2.aantal += n; perElement.set(s2, r2);
-        if (toebehorenVan(el).find((x) => x.k === k)?.soort === 'driehoek') {
-          // Elke steundriehoek: twee extra hekken.
-          const s3 = `${el.id}|driehoek|h:${hkTb}`;
-          const r3 = perElement.get(s3) || { naam: `${el.naam} · in steundriehoeken`, categorie: el.categorie, leverancier: hkTb, artikel_id: el.artikel_id || null, aantal: 0, meter: 0, tekenwijze: 'punt' };
-          r3.aantal += 2 * n; perElement.set(s3, r3);
-        }
       }
     } else if (it.velden?.verkeer?.soort === 'afsluiting' && m.lengte > 0) {
       // Afsluiting (verkeer): nadars van 2,5 m, plus het C3-bord.
