@@ -80,7 +80,7 @@ export function Chips({ waarde, opties, onChange }) {
 // Eén keuzeveld voor de hele fiche: typen om te zoeken, pijltjes en Enter om te kiezen.
 //   opties: [{ id, naam, sub?, groep? }]. Met `vrij` mag je ook iets typen dat niet in de lijst staat (onVrij).
 //   Zonder `waarde` en met `tekst` toont het veld die vrije tekst.
-export function Keuze({ waarde, opties, onChange, leeg = 'Geen', label, uit = false, placeholder = 'Kies of typ…', vrij = false, tekst = '', onVrij, wisbaar = true, klasse = 't-veld', style }) {
+export function Keuze({ waarde, opties, onChange, leeg = 'Geen', label, uit = false, placeholder = 'Kies of typ…', vrij = false, tekst = '', onVrij, wisbaar = true, klasse = 't-veld', style, nieuw = '' }) {
   const gekozen = opties.find((o) => o.id === waarde) || null;
   const toon = gekozen ? gekozen.naam : (tekst || '');
   const [q, setQ] = useState(null);          // null = niet aan het typen
@@ -134,8 +134,13 @@ export function Keuze({ waarde, opties, onChange, leeg = 'Geen', label, uit = fa
               </button>,
             ];
           })}
-          {!lijst.length && <div className="niets">{vrij && zoek ? `Enter: “${q.trim()}” als vrije tekst` : 'Niets gevonden'}</div>}
-          {vrij && zoek && lijst.length > 0 && !lijst.some((o) => o.naam.toLowerCase() === zoek) && <div className="niets">Tab: “{q.trim()}” als vrije tekst</div>}
+          {/* nieuw (bv. "Nieuwe soort"): een knop om wat je typte als nieuwe keuze toe te voegen. */}
+          {nieuw && vrij && zoek && !opties.some((o) => o.naam.toLowerCase() === zoek)
+            ? <button type="button" className="nieuw" onClick={() => { const t = q.trim(); sluit(); ref.current?.blur(); if (waarde) onChange(null); onVrij?.(t); }}>+ {nieuw} “{q.trim()}”</button>
+            : nieuw && vrij && !zoek ? <div className="niets">Typ een naam om een {nieuw.toLowerCase()} te maken</div> : <>
+              {!lijst.length && <div className="niets">{vrij && zoek ? `Enter: “${q.trim()}” als vrije tekst` : 'Niets gevonden'}</div>}
+              {vrij && zoek && lijst.length > 0 && !lijst.some((o) => o.naam.toLowerCase() === zoek) && <div className="niets">Tab: “{q.trim()}” als vrije tekst</div>}
+            </>}
         </div>
       )}
     </span>

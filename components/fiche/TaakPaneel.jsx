@@ -24,6 +24,11 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
   const personen = [...(f.d.personen || [])].sort((a, b) => a.naam.localeCompare(b.naam));
   const team = (f.d.site_rollen || []).map((r) => personen.find((p) => p.id === r.persoon_id)).filter(Boolean);
   const andere = personen.filter((p) => !team.includes(p));
+  // Soorten: wat al in deze planning gebruikt wordt, plus de soorten met een ingestelde kleur.
+  const soortNamen = new Map();
+  for (const x of f.d.taken || []) { const n = String(x.soort || '').trim(); if (n && !soortNamen.has(n.toLowerCase())) soortNamen.set(n.toLowerCase(), n); }
+  for (const k of Object.keys(f.event?.soortkleuren || f.plan?.instellingen?.soortkleuren || {})) if (k && !soortNamen.has(k)) soortNamen.set(k, k.charAt(0).toUpperCase() + k.slice(1));
+  const soortOpties = [...soortNamen.values()].sort((a, b) => a.localeCompare(b, 'nl')).map((n) => ({ id: n, naam: n }));
   // Team van de site eerst, dan collega's (met een account of zonder leverancier), dan contacten van leveranciers.
   const levNaam = new Map((f.d.leveranciers || []).map((l) => [l.id, l.naam]));
   const persOpties = [...team.map((p) => ({ id: p.id, naam: p.naam, sub: p.functie || '', groep: 'Team van deze site' })),
@@ -98,7 +103,8 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
       <div className="pf-blok">
         <label className="pf-veld"><span className="t-label">Taak</span><Bewaarveld klasse="t-veld" waarde={t.titel} uit={!s} label="Taak" onBewaar={(v) => v.trim() && w({ titel: v.trim() })} /></label>
         <div className="pf-velden">
-          <label><span className="t-label">Soort</span><Bewaarveld klasse="t-veld" waarde={t.soort || ''} uit={!s} label="Soort" placeholder="bv. Gemeente" onBewaar={(v) => w({ soort: v.trim() || null })} /></label>
+          <label><span className="t-label">Soort</span><Keuze waarde={soortOpties.some((o) => o.id === t.soort) ? t.soort : null} opties={soortOpties} vrij nieuw="Nieuwe soort" tekst={t.soort || ''} uit={!s} label="Soort" leeg="Geen soort" placeholder="Kies een soort of typ een nieuwe" style={{ width: '100%' }}
+            onChange={(v) => w({ soort: v || null })} onVrij={(v) => w({ soort: v.trim() || null })} /></label>
           <label><span className="t-label">Verantwoordelijk</span><Keuze waarde={t.wie_persoon_id} opties={persOpties} vrij tekst={t.wie_persoon_tekst || ''} uit={!s} label="Verantwoordelijke" leeg="Niemand" placeholder="Typ om te zoeken, of een vrije naam" style={{ width: '100%' }}
             onChange={(v) => w(v ? { wie_persoon_id: v, wie_persoon_tekst: null } : { wie_persoon_id: null })} onVrij={(v) => w({ wie_persoon_tekst: v || null })} /></label>
         </div>

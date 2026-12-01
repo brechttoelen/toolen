@@ -131,6 +131,7 @@
 .pf-keuzelijst button.leeg { color: var(--t-tekst-2); border-bottom: 1px solid var(--t-rand); border-radius: 6px 6px 0 0; margin-bottom: 2px; }
 .pf-keuzelijst .kop { padding: 8px 10px 3px; font-size: 11.5px; font-weight: 600; color: var(--t-tekst-2); }
 .pf-keuzelijst .niets { padding: 8px 10px; color: var(--t-tekst-2); font-size: 12.5px; }
+.pf-keuzelijst button.nieuw { font-weight: 600; color: var(--t-blauw, #108AED); border-top: 1px solid var(--t-rand, #E3E8EF); }
 .pf-dag { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .pf-dag > input { min-width: 0; flex: 1 1 140px; }
 .pf-dag > input[type=number] { flex: 0 0 76px; }
