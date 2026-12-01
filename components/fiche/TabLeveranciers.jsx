@@ -518,6 +518,7 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel }) {
                       {x.namen?.length > 0 && <small title={x.namen.join(', ')}>{namenTekst(x.namen)}</small>}
                       {x.weg && <small className="pf-let">staat niet meer op de kaart{s && <> · <button className="pf-link" onClick={() => f.wijzig('bestelregels', r.id, { kaart_naam: null, kaart_sleutel: null })}>loskoppelen</button></>}</small>}
                       {!x.vrij && !x.weg && x.kaartNaam !== r.wat && <small>op de kaart: {x.kaartNaam}</small>}
+                      {x.leeg && <small className="pf-let">{x.leeg === 'laag' ? 'niets hiervan in deze laag op de kaart: zijn de items naar een andere laag verhuisd? Kies dan die laag als locatie.' : 'een andere regel zonder locatie telt dit materiaal al: geef deze regel een locatie of wis ze.'}</small>}
                     </div></td>
                     <td><Veld tekst waarde={r.groep || ''} uit={!s} label={`Groep ${r.wat}`} lijst={`${lijstId}-groepen`} onBewaar={(v) => zet(x, { groep: v.trim() || null })} /></td>
                     <td><Veld tekst waarde={locatieTekst(f, r)} uit={!s} label={`Locatie ${r.wat}`} lijst={`${lijstId}-lagen`} onBewaar={(v) => zet(x, locatiePatch(v))} /></td>

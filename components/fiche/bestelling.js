@@ -121,8 +121,11 @@ export function bestelRijen(f, sl) {
     const volgt = r.aantal == null;
     const m = mat.get(x.k);
     const ids = (r.locatie_laag_id ? inLaag(r.locatie_laag_id).get(x.k)?.ids : m?.ids) || [];
-    const namen = namenVan(ids);
-    return { id: r.id, r, k: x.k, namen, ids, vrij: false, besteld: volgt ? (vast ? null : g) : Number(r.aantal), geplaatst: g, volgt, weg: !m, kaartNaam: m?.naam || r.kaart_naam };
+    // Een regel die niets van de kaart krijgt (0 stuks), toont ook geen namen van items: die horen bij een andere regel.
+    const namen = g > 0 ? namenVan(ids) : [];
+    // Het materiaal staat wel op de kaart, maar niet (meer) in de laag van deze regel, of een eerdere regel nam alles.
+    const leeg = !!m && !(g > 0) ? (r.locatie_laag_id ? 'laag' : 'dubbel') : null;
+    return { id: r.id, r, k: x.k, namen, leeg, ids: g > 0 ? ids : [], vrij: false, besteld: volgt ? (vast ? null : g) : Number(r.aantal), geplaatst: g, volgt, weg: !m, kaartNaam: m?.naam || r.kaart_naam };
   });
   const gekoppeld = new Set(regels.map((x) => x.k).filter(Boolean));
   const los = lijst.filter((m) => !gekoppeld.has(m.sleutel));
