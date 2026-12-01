@@ -343,6 +343,7 @@
 .pf-stalen label.eigen input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
 .pf-stalen label.eigen:focus-within { outline: 2px solid var(--t-blauw); outline-offset: 2px; }
 .pf-soortkleuren .pf-stalen label.eigen { width: 18px; height: 18px; }
+.pf-rijinfo { padding: 10px 16px 10px 56px; font-size: 14px; line-height: 1.5; color: var(--t-tekst); white-space: pre-line; max-width: 900px; }
 .pf-stalen button:focus-visible { outline: 2px solid var(--t-blauw); outline-offset: 2px; }
 .pf-soortkleuren { display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow: auto; }
 .pf-soortkleuren .pf-stalen { padding: 4px 0 6px 26px; gap: 4px; }
