@@ -20,6 +20,7 @@ export default function FicheSelectieBlok({ items, plan, schrijven, titelStandaa
   const [uur, setUur] = useState('');
   const [bestaand, setBestaand] = useState('');
   const [melding, setMelding] = useState('');
+  const [bezig, setBezig] = useState(false); // tegen dubbel klikken: één klik = één taak of levering
   const [levs, setLevs] = useState([]);
   const [lev, setLev] = useState({ id: '', soort: 'levering', k: 'start:-2', uur: '' });
   useEffect(() => { maps().from('leveranciers').select('id, naam').order('naam').then((r) => setLevs(r.data || [])); }, []);
@@ -45,6 +46,8 @@ export default function FicheSelectieBlok({ items, plan, schrijven, titelStandaa
   useEffect(() => { laad(); }, [sleutel, planId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const koppelRijen = (taakId) => items.map((i) => ({ taak_id: taakId, soort: 'item', item_id: i.id, label: i.naam || null }));
+  // Eén actie tegelijk: de knoppen staan uit zolang de vorige loopt.
+  const eenKeer = (fn) => async () => { if (bezig) return; setBezig(true); try { await fn(); } finally { setBezig(false); } };
   const maak = async () => {
     const t = titel.trim() || titelStandaard || `Plaatsen ${items.length} items`;
     const u = leesUur(uur); if (uur && !u) return setMelding('Uur niet herkend, bv. 07:30');
@@ -73,7 +76,16 @@ export default function FicheSelectieBlok({ items, plan, schrijven, titelStandaa
     if (!sl.data) sl = await maps().from('site_leveranciers').insert({ plan_id: planId, leverancier_id: keuze.l.id }).select('id').single();
     if (sl.error) return setMelding(foutTekst(sl.error));
     const mijn = items.filter((i) => levNaam(i).toLowerCase() === keuze.n.toLowerCase()).map((i) => i.id);
-    const r = await maps().from('leveringen').insert({ site_leverancier_id: sl.data.id, soort: lev.soort, ...uitSleutel(lev.k), uur_van: u, item_ids: mijn });
+    const wat = lev.soort === 'ophaling' ? 'ophaling' : 'levering'; const dk = uitSleutel(lev.k);
+    // Bestaat er al een levering of ophaling van deze leverancier op die dag en dat uur: de items komen erbij (één regel in de planning).
+    const al = await maps().from('leveringen').select('id, item_ids, uur_van').eq('site_leverancier_id', sl.data.id).eq('soort', lev.soort).eq('anker', dk.anker).eq('dag', dk.dag);
+    const zelfde = (al.data || []).find((x) => (x.uur_van || null) === (u || null) || !u || !x.uur_van);
+    if (zelfde) {
+      const samen = [...new Set([...(zelfde.item_ids || []), ...mijn])]; const erbij = samen.length - (zelfde.item_ids || []).length;
+      if (erbij || (u && !zelfde.uur_van)) { const w = await maps().from('leveringen').update({ item_ids: samen, ...(u && !zelfde.uur_van ? { uur_van: u } : {}) }).eq('id', zelfde.id); if (w.error) return setMelding(foutTekst(w.error)); }
+      return setMelding(erbij ? `${erbij} ${erbij === 1 ? 'item' : 'items'} toegevoegd aan de bestaande ${wat} van ${keuze.l.naam} op ${dagNaam(plan || {}, dk.anker, dk.dag)}.` : `Deze items zitten al in de ${wat} van ${keuze.l.naam} op ${dagNaam(plan || {}, dk.anker, dk.dag)}.`);
+    }
+    const r = await maps().from('leveringen').insert({ site_leverancier_id: sl.data.id, soort: lev.soort, ...dk, uur_van: u, item_ids: mijn });
     if (r.error) return setMelding(foutTekst(r.error));
     setMelding(`${lev.soort === 'ophaling' ? 'Ophaling' : 'Levering'} van ${keuze.l.naam} voor ${mijn.length} items op ${dagNaam(plan || {}, uitSleutel(lev.k).anker, uitSleutel(lev.k).dag)}.`);
   };
@@ -94,10 +106,10 @@ export default function FicheSelectieBlok({ items, plan, schrijven, titelStandaa
           <DagKiezer plan={plan || {}} {...uitSleutel(dagK)} metLabel={false} onChange={(x) => setDagK(dagSleutel(x.anker, x.dag))} style={{ flex: 1, minWidth: 0 }} />
           <input value={uur} onChange={(e) => setUur(e.target.value)} placeholder="uur" aria-label="Uur" style={{ width: 60 }} />
         </div>
-        <button className="fm-knop klein" onClick={maak}>Taak maken voor {items.length} {items.length === 1 ? 'item' : 'items'}</button>
+        <button className="fm-knop klein" disabled={bezig} onClick={eenKeer(maak)}>Taak maken voor {items.length} {items.length === 1 ? 'item' : 'items'}</button>
         {taken.length > 0 && <div style={{ display: 'flex', gap: 6 }}>
           <select value={bestaand} onChange={(e) => setBestaand(e.target.value)} aria-label="Bestaande taak" style={{ flex: 1, minWidth: 0 }}><option value="">Of koppelen aan een bestaande taak…</option>{taken.map((t) => <option key={t.id} value={t.id}>{t.titel}</option>)}</select>
-          <button className="fm-knop klein" disabled={!bestaand} onClick={koppel}>Koppelen</button>
+          <button className="fm-knop klein" disabled={!bestaand || bezig} onClick={eenKeer(koppel)}>Koppelen</button>
         </div>}
       </>}
       {schrijven && levKeuze.length > 0 && <>
@@ -110,7 +122,7 @@ export default function FicheSelectieBlok({ items, plan, schrijven, titelStandaa
           <DagKiezer plan={plan || {}} {...uitSleutel(lev.k)} metLabel={false} onChange={(x) => setLev({ ...lev, k: dagSleutel(x.anker, x.dag) })} style={{ flex: 1, minWidth: 0 }} />
           <input value={lev.uur} onChange={(e) => setLev({ ...lev, uur: e.target.value })} placeholder="uur" aria-label="Uur" style={{ width: 60 }} />
         </div>
-        <button className="fm-knop klein" onClick={maakLevering}>{lev.soort === 'ophaling' ? 'Ophaling' : 'Levering'} maken</button>
+        <button className="fm-knop klein" disabled={bezig} onClick={eenKeer(maakLevering)}>{bezig ? 'Bezig…' : `${lev.soort === 'ophaling' ? 'Ophaling' : 'Levering'} maken`}</button>
       </>}
       {melding && <div className="fm-sub">{melding}</div>}
     </div></>
