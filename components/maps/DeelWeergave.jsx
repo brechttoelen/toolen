@@ -122,6 +122,9 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     return (planning?.momenten || []).map((m) => ({ ...m, item_ids: (m.item_ids || []).filter((id) => zicht.has(id)) })).filter((m) => m.item_ids.length).sort((a, b) => tijd(a) - tijd(b))
       .map((m) => ({ ...m, soortNaam: [MOMENT_NAAM[m.soort] && !m.met?.length ? MOMENT_NAAM[m.soort] : null, ...(m.met || []).map((x) => MOMENT_NAAM[x] || x)].filter(Boolean).join(' en ') || MOMENT_NAAM[m.soort] || m.soort,
         // Voor de leverancier: gewoon de datum en het uur, zonder D-dag.
+        // Kort voor de lijst: "do 4 – vr 12 feb · 08:00".
+        wanneerKort: `${(() => { const dt = datumVan(pp, m.anker, m.dag); const n = Math.max(1, Number(m.dagen) || 1); const tot = n > 1 ? datumVan(pp, m.anker, (Number(m.dag) || 0) + n - 1) : null; if (!dt) return dagNaam(pp, m.anker, m.dag); if (!tot) return datumTekst(dt); return `${dt.getMonth() === tot.getMonth() ? datumTekst(dt).split(' ').slice(0, 2).join(' ') : datumTekst(dt)} – ${datumTekst(tot)}`; })()}${m.uur_van ? ` · ${uurKort(m.uur_van)}` : ''}`,
+        vrij: !!m.vrije_dag && (Number(m.dagen) || 1) > 1,
         wanneer: `${(() => { const dt = datumVan(pp, m.anker, m.dag); const n = Math.max(1, Number(m.dagen) || 1); const tot = n > 1 ? datumVan(pp, m.anker, (Number(m.dag) || 0) + n - 1) : null; return dt ? (tot && m.vrije_dag ? `tussen ${datumTekst(dt)} en ${datumTekst(tot)}` : `${datumTekst(dt)}${tot ? ` t/m ${datumTekst(tot)}` : ''}`) : dagNaam(pp, m.anker, m.dag); })()}${m.uur_van ? ` · ${uurKort(m.uur_van)}` : ''}`, // Levering of ophaling met een eigen naam, of een taak waar de levering mee op de regel staat: de soort erachter.
         naam: m.titel && ['levering', 'ophaling'].includes(m.soort) ? `${m.titel} · ${MOMENT_NAAM[m.soort]}` : m.titel && m.met?.length ? `${m.titel} · ${m.met.map((x) => MOMENT_NAAM[x] || x).join(' en ')}` : m.titel || MOMENT_NAAM[m.soort] || m.soort }));
   }, [planning, data]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -428,7 +431,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
                 if (b && mapRef.current) mapRef.current.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: gsm ? 50 : { top: 70, bottom: 70, left: 340, right: 70 }, maxZoom: 19, duration: 600 });
               }}>
                 <span className="bol" aria-hidden="true" style={{ background: m.soort === 'ophaling' || m.soort === 'weghalen' ? '#7C3AED' : '#D97706' }} />
-                <span className="tekst"><b>{m.wanneer}{m.status === 'klaar' ? ' ✓' : ''}</b><small>{m.soortNaam}{m.titel ? ` · ${m.titel}` : ''}</small></span>
+                <span className="tekst"><b>{m.wanneerKort}{m.status === 'klaar' ? ' ✓' : ''}</b><small>{m.soortNaam}{m.titel ? ` · ${m.titel}` : ''}</small>{m.vrij && <small>Dag vrij te kiezen in deze periode</small>}</span>
                 <span className="aantal">{m.item_ids.length}</span>
               </button>
               {/* Gekozen moment: wat er in totaal in zit, per materiaal. */}
