@@ -122,7 +122,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     return (planning?.momenten || []).map((m) => ({ ...m, item_ids: (m.item_ids || []).filter((id) => zicht.has(id)) })).filter((m) => m.item_ids.length).sort((a, b) => tijd(a) - tijd(b))
       .map((m) => ({ ...m, soortNaam: [MOMENT_NAAM[m.soort] && !m.met?.length ? MOMENT_NAAM[m.soort] : null, ...(m.met || []).map((x) => MOMENT_NAAM[x] || x)].filter(Boolean).join(' en ') || MOMENT_NAAM[m.soort] || m.soort,
         // Voor de leverancier: gewoon de datum en het uur, zonder D-dag.
-        wanneer: `${(() => { const dt = datumVan(pp, m.anker, m.dag); return dt ? datumTekst(dt) : dagNaam(pp, m.anker, m.dag); })()}${m.uur_van ? ` · ${uurKort(m.uur_van)}` : ''}`, // Levering of ophaling met een eigen naam, of een taak waar de levering mee op de regel staat: de soort erachter.
+        wanneer: `${(() => { const dt = datumVan(pp, m.anker, m.dag); const n = Math.max(1, Number(m.dagen) || 1); const tot = n > 1 ? datumVan(pp, m.anker, (Number(m.dag) || 0) + n - 1) : null; return dt ? `${datumTekst(dt)}${tot ? ` t/m ${datumTekst(tot)}` : ''}` : dagNaam(pp, m.anker, m.dag); })()}${m.uur_van ? ` · ${uurKort(m.uur_van)}` : ''}`, // Levering of ophaling met een eigen naam, of een taak waar de levering mee op de regel staat: de soort erachter.
         naam: m.titel && ['levering', 'ophaling'].includes(m.soort) ? `${m.titel} · ${MOMENT_NAAM[m.soort]}` : m.titel && m.met?.length ? `${m.titel} · ${m.met.map((x) => MOMENT_NAAM[x] || x).join(' en ')}` : m.titel || MOMENT_NAAM[m.soort] || m.soort }));
   }, [planning, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const momentIds = useMemo(() => { const m = momenten.find((x) => x.id === moment); return m ? new Set(m.item_ids) : null; }, [momenten, moment]);
@@ -419,7 +419,14 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
             <div className="fm-deel-lagenkop"><strong>Leveringen en ophalingen</strong><button className="fm-x" aria-label="Dichtklappen" onClick={() => setToonMomenten(false)}>×</button></div>
             <button className="fm-deel-moment" aria-pressed={!moment} onClick={() => { setMoment(''); setGekozen(null); }}><span className="tekst"><b>Alles tonen</b></span></button>
             {momenten.map((m) => (
-              <button key={m.id} className="fm-deel-moment" aria-pressed={moment === m.id} onClick={() => { setMoment(moment === m.id ? '' : m.id); setGekozen(null); if (gsm) setToonMomenten(false); }}>
+              <button key={m.id} className="fm-deel-moment" aria-pressed={moment === m.id} onClick={() => {
+                const uit = moment === m.id;
+                setMoment(uit ? '' : m.id); setGekozen(null); if (gsm) setToonMomenten(false);
+                // Inzoomen op de zone van dit moment; het paneel links blijft vrij.
+                const ids = new Set(m.item_ids);
+                const b = uit ? null : bbox((data?.items || []).filter((i) => ids.has(i.id) && !i.velden?.binnen).map((i) => i.geometrie));
+                if (b && mapRef.current) mapRef.current.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: gsm ? 50 : { top: 70, bottom: 70, left: 340, right: 70 }, maxZoom: 19, duration: 600 });
+              }}>
                 <span className="bol" aria-hidden="true" style={{ background: m.soort === 'ophaling' || m.soort === 'weghalen' ? '#7C3AED' : '#D97706' }} />
                 <span className="tekst"><b>{m.wanneer}{m.status === 'klaar' ? ' ✓' : ''}</b><small>{m.soortNaam}{m.naam && m.naam !== m.soortNaam ? ` · ${m.naam}` : ''}</small></span>
                 <span className="aantal">{m.item_ids.length}</span>
