@@ -14,6 +14,7 @@ import { bevestig } from '../maps/dialoog';
 export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige = null, volgende = null }) {
   const t = (f.d.taken || []).find((x) => x.id === taakId);
   const [extra, setExtra] = useState(null);   // 'dag' of 'reeks': het datumveld onder de knoppen
+  const [extraDag, setExtraDag] = useState(null); // gekozen datum, nog niet bevestigd
   const dagen = (f.d.taak_dagen || []).filter((d) => d.taak_id === taakId).sort((a, b) => (a.anker === b.anker ? a.dag - b.dag : a.anker === 'start' ? -1 : 1));
   const kop = (f.d.taak_koppelingen || []).filter((k) => k.taak_id === taakId);
   if (!t) return null;
@@ -129,7 +130,10 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
             <button className="pf-link pf-klein" onClick={() => w({ voorbereiding: true })}>Zonder dag</button>
           </div>}
           {extra && <div className="pf-rij" style={{ flexWrap: 'nowrap' }}><span className="pf-stil" style={{ flex: 'none' }}>{extra === 'dag' ? 'Dag erbij' : 'Elke dag tot en met'}</span>
-            <DagKiezer plan={f.plan} leeg label={extra === 'dag' ? 'Dag toevoegen' : 'Reeks tot en met'} style={{ flex: 1 }} onChange={async (x) => { if (!x) return; if (extra === 'dag') await voegDagToe(x); else await reeks(x); setExtra(null); }} /></div>}
+            {/* Pas toevoegen als je bevestigt: bladeren in de kalender (volgende maand) verandert de datum al. */}
+            <DagKiezer plan={f.plan} leeg anker={extraDag?.anker} dag={extraDag?.dag} metLabel={false} label={extra === 'dag' ? 'Dag toevoegen' : 'Reeks tot en met'} style={{ flex: 1 }} onChange={(x) => setExtraDag(x || null)} />
+            <button className="t-knop klein hoofd" disabled={!extraDag} onClick={async () => { const x = extraDag; if (!x) return; if (extra === 'dag') await voegDagToe(x); else await reeks(x); setExtra(null); setExtraDag(null); }}>{extra === 'dag' ? 'Toevoegen' : 'Reeks maken'}</button>
+            <button className="t-knop klein" onClick={() => { setExtra(null); setExtraDag(null); }}>Annuleren</button></div>}
         </div>
       )}
 
