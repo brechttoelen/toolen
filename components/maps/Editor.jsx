@@ -2318,9 +2318,12 @@ export default function Editor({ planId }) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !kaartKlaar) return undefined;
+    const wegEl = new Set(plan?.instellingen?.verborgen_elementen || []);
     const tel = new Map();
     for (const x of items) if (x.velden?.binnen?.host) tel.set(x.velden.binnen.host, (tel.get(x.velden.binnen.host) || 0) + 1);
-    const f = binnen ? [] : items.filter((x) => (x.geometrie?.type === 'Polygon' || x.geometrie?.type === 'Point') && !x.verborgen && !x.velden?.binnen && (x.velden?.binnenplan || tel.has(x.id))).map((x) => {
+    const f = binnen ? [] : items.filter((x) => (x.geometrie?.type === 'Polygon' || x.geometrie?.type === 'Point') && !x.verborgen && !x.velden?.binnen && (x.velden?.binnenplan || tel.has(x.id))
+      // Niet als het item zelf niet op de kaart staat: verborgen laag, andere fase of verborgen soort element.
+      && !(x.laag_id && verborgenLagen.has(x.laag_id)) && !(actieveFase && x.fase_ids?.length && !x.fase_ids.includes(actieveFase)) && !(x.element_id && wegEl.has(x.element_id))).map((x) => {
       const k = geo.kader([x.geometrie]);
       return { type: 'Feature', geometry: { type: 'Point', coordinates: x.parameters?.midden || [(k[0] + k[2]) / 2, (k[1] + k[3]) / 2] }, properties: { host: x.id, t: `▦ ${x.naam || elementenMap.get(x.element_id)?.naam || 'Binnenplan'}` } };
     });
@@ -2333,7 +2336,7 @@ export default function Editor({ planId }) {
       map.addLayer({ id: 'fm-binnen', type: 'symbol', source: 'fm-binnen', minzoom: 15.5, layout: { 'text-field': ['get', 't'], 'text-size': 12, 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true, 'text-offset': [0, 1.4] }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#1d1d1b', 'text-halo-width': 2.5, 'text-halo-blur': 0.5 } });
     }
     return undefined;
-  }, [items, binnen, kaartKlaar, elementenMap]);
+  }, [items, binnen, kaartKlaar, elementenMap, verborgenLagen, actieveFase, plan?.instellingen?.verborgen_elementen]);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !kaartKlaar) return undefined;
