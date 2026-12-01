@@ -108,7 +108,7 @@ function bouw(T, prims, laad) {
       m.castShadow = true; m.receiveShadow = true; groep.add(m);
       if (!leeg(p.data)) { m.userData.data = p.data; doelen.push(m); }
     } else if (p.k === 'doos') {
-      const m = new T.Mesh(new T.BoxGeometry(p.s[0], p.s[2], p.s[1]), mat(p.kl || '#6B7280', 1, { metaal: true })); m.position.copy(V(T, p.p)); m.castShadow = true; m.receiveShadow = true; groep.add(m);
+      const m = new T.Mesh(new T.BoxGeometry(p.s[0], p.s[2], p.s[1]), mat(p.kl || '#6B7280', 1, { metaal: true })); m.position.copy(V(T, p.p)); if (p.rot) m.rotation.y = p.rot; m.castShadow = true; m.receiveShadow = true; groep.add(m);
     } else if (p.k === 'voet') {
       const m = new T.Mesh(new T.BoxGeometry(0.3, 0.02, 0.3), mat('#6B7280', 1, { metaal: true })); m.position.copy(V(T, p.p)).add(new T.Vector3(0, 0.01, 0)); m.receiveShadow = true; groep.add(m);
     } else if (p.k === 'beeld' && p.href) {

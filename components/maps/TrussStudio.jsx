@@ -11,7 +11,7 @@ import { DoekBeeld, PLAATSINGEN, STARTEN } from './doekbeeld';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { wandPunten } from './WandStudio';
-import { trussStukken, naarTrussOpslag, trussKnopen, trussTelling, portaal, kubus, toren, opdelen, TRUSS_B, TRUSS_LENGTES, trussKader, kaderMaat, schaalTruss, TRUSS_TYPES, trussTypeVoor, trussAnalyse, belastingBij, maxOverspanning, splitsTruss, rekTruss, sluitBlok } from './trussbouw';
+import { trussStukken, naarTrussOpslag, trussKnopen, knoopRichting, trussTelling, portaal, kubus, toren, opdelen, TRUSS_B, TRUSS_LENGTES, trussKader, kaderMaat, schaalTruss, TRUSS_TYPES, trussTypeVoor, trussAnalyse, belastingBij, maxOverspanning, splitsTruss, rekTruss, sluitBlok } from './trussbouw';
 import { publiekeUrl } from './db';
 import dynamic from 'next/dynamic';
 import { webglKan } from './StellingStudio';
@@ -84,7 +84,17 @@ export function doekVlak(dk, stukken) {
 export function trussPrims(stukken, doeken = [], doekMap = new Map(), zwart = false) {
   const K = kleuren(zwart); const uit = [];
   const hk = HK;
-  for (const st0 of stukken) {
+  // Hoekblokken, baseplates en staande stukken staan recht op de liggers die erop aansluiten: een poot draait
+  // dus mee met de ligger van zijn hoek, anders staat hij getwist tegenover het blok.
+  const genummerd = stukken.map((x, i) => ({ ...x, i, e: eindVan(x) }));
+  const knopen = trussKnopen(genummerd, B2 * 2);
+  const pootR = new Map();
+  for (const kn of knopen) { const r = knoopRichting(kn, genummerd); kn.rot = r; if (kn.hoek && kn.stukken.some((i) => !genummerd[i]?.op)) for (const i of kn.stukken) if (genummerd[i]?.op && !pootR.has(i)) pootR.set(i, r); }
+  // Gestapelde staande stukken nemen de draaiing van het stuk erboven of eronder over.
+  for (let ronde = 0; ronde < 6; ronde++) for (const a of genummerd) if (a.op && !pootR.has(a.i)) { const b = genummerd.find((x) => x.op && pootR.has(x.i) && Math.hypot(x.a[0] - a.a[0], x.a[1] - a.a[1]) < 0.03); if (b) pootR.set(a.i, pootR.get(b.i)); }
+  for (const kn of knopen) if (!kn.hoek && kn.voet) { const i = kn.stukken[0]; if (pootR.has(i)) kn.rot = pootR.get(i); }
+  for (const [si, st00] of stukken.entries()) {
+    const st0 = st00.op && pootR.has(si) ? { ...st00, r: pootR.get(si) } : st00;
     const st = st0.op && Math.abs(st0.a[2]) < 0.01 ? { ...st0, a: [st0.a[0], st0.a[1], -B2 + 0.012], L: st0.L + B2 - 0.012 } : st0; // oud: staand op z = 0 = tot op de vloer
     const e = eindVan(st); const d = st.op ? [0, 0, 1] : [Math.cos(st.r), Math.sin(st.r), 0];
     const n1 = st.op ? [Math.cos(st.r), Math.sin(st.r), 0] : [-Math.sin(st.r), Math.cos(st.r), 0]; const n2 = st.op ? [-Math.sin(st.r), Math.cos(st.r), 0] : [0, 0, 1];
@@ -102,9 +112,9 @@ export function trussPrims(stukken, doeken = [], doekMap = new Map(), zwart = fa
       }
     }
   }
-  for (const kn of trussKnopen(stukken.map((x, i) => ({ ...x, i, e: eindVan(x) })), B2 * 2)) {
-    if (kn.hoek) uit.push({ k: 'doos', p: [kn.p[0], kn.p[1], kn.p[2] + B2], s: [B2 * 2 + 0.01, B2 * 2 + 0.01, B2 * 2 + 0.01], kl: K.blok });
-    if (kn.voet) uit.push({ k: 'doos', p: [kn.p[0], kn.p[1], 0.006], s: [0.6, 0.6, 0.012], kl: '#6B7280' });
+  for (const kn of knopen) {
+    if (kn.hoek) uit.push({ k: 'doos', p: [kn.p[0], kn.p[1], kn.p[2] + B2], s: [B2 * 2 + 0.01, B2 * 2 + 0.01, B2 * 2 + 0.01], kl: K.blok, rot: kn.rot || 0 });
+    if (kn.voet) uit.push({ k: 'doos', p: [kn.p[0], kn.p[1], 0.006], s: [0.6, 0.6, 0.012], kl: '#6B7280', rot: kn.rot || 0 });
   }
   for (const dk of doeken) {
     const V = doekVlak(dk, stukken); if (!V) continue;
