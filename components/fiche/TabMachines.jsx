@@ -294,7 +294,8 @@ export default function TabMachines({ f, naar }) {
                 </thead>
                 <tbody>
                   {getoond.map((so) => [
-                    <tr key={`k-${so.sleutel}`} className={`soort${so.bij ? ' accessoire' : ''}`}>
+                    // Een accessoire krijgt geen eigen kopregel: elk stuk staat als één regel onder de machine.
+                    so.bij ? null : <tr key={`k-${so.sleutel}`} className={`soort${so.bij ? ' accessoire' : ''}`}>
                       <th className="vast" title={so.bij ? `Accessoire bij ${so.bijNaam}` : undefined}>{s && so.regels.some((x) => x.r.id) ? <button className="pf-link" style={{ fontWeight: 700 }} aria-expanded={soortOpen === so.sleutel} title="Toestellen en huurperiode aanpassen" onClick={() => { const open = soortOpen === so.sleutel; sluitBand(); if (!open) setSoortOpen(so.sleutel); }}>{so.naam}</button> : <b>{so.naam}</b>}
                         <small>{so.bij ? `bij ${so.bijNaam} · ` : ''}{so.totaal} st.{[...new Set(so.regels.map((x) => x.lev?.naam).filter(Boolean))].map((n) => ` · ${n}`).join('')}{so.weg ? ' · niet meer in een bestelling' : ''}</small></th>
                       {dagen.map((d) => { const b = beschikbaarOp(so, d.rang); const v = b - gebruiktOp(so, d.rang); return <td key={d.k} className={dagKlas(d)} title={b > 0 || v < 0 ? `${dagVol(d)}: ${v < 0 ? `${-v} te kort` : `${v} van ${b} vrij`}` : undefined}>{b > 0 || v < 0 ? <span className={`pf-mach-tel ${v < 0 ? 'fout' : v === 0 ? 'krap' : 'ok'}`}>{v}</span> : null}</td>; })}
@@ -330,7 +331,7 @@ export default function TabMachines({ f, naar }) {
                       }
                       return (
                         <tr key={`${so.sleutel}-${n}`} data-rij={`${so.sleutel}|${n}`}>
-                          <th className={`vast nr${so.bij ? ' acc' : ''}`}>{s && e.regel?.r.id ? <button className={`pf-mach-nr ${toestelOpen?.sleutel === so.sleutel && toestelOpen?.nummer === n ? 'aan' : ''}`} aria-expanded={toestelOpen?.sleutel === so.sleutel && toestelOpen?.nummer === n} title="Huurperiode van dit toestel aanpassen" onClick={() => { const open = toestelOpen?.sleutel === so.sleutel && toestelOpen?.nummer === n; sluitBand(); if (!open) setToestelOpen({ sleutel: so.sleutel, nummer: n }); }}>{n}</button> : n}{l || o ? <small>{l ? dagNaam(f.plan, l.anker, l.dag) : '…'} – {o ? dagNaam(f.plan, o.anker, o.dag) : '…'}</small> : e.extra ? <small>niet in een bestelling</small> : null}</th>
+                          <th className={`vast nr${so.bij ? ' acc' : ''}`} title={so.bij ? `${so.naam} ${n} · accessoire bij ${so.bijNaam}` : undefined}>{so.bij && (s && so.regels.some((x) => x.r.id) ? <button className="pf-mach-accnaam" aria-expanded={soortOpen === so.sleutel} title={`${so.naam}: accessoire bij ${so.bijNaam}. Klik om aan te passen.`} onClick={() => { const open = soortOpen === so.sleutel; sluitBand(); if (!open) setSoortOpen(so.sleutel); }}>{so.naam}</button> : <span className="pf-mach-accnaam">{so.naam}</span>)}{s && e.regel?.r.id ? <button className={`pf-mach-nr ${toestelOpen?.sleutel === so.sleutel && toestelOpen?.nummer === n ? 'aan' : ''}`} aria-expanded={toestelOpen?.sleutel === so.sleutel && toestelOpen?.nummer === n} title="Huurperiode van dit toestel aanpassen" onClick={() => { const open = toestelOpen?.sleutel === so.sleutel && toestelOpen?.nummer === n; sluitBand(); if (!open) setToestelOpen({ sleutel: so.sleutel, nummer: n }); }}>{n}</button> : n}{l || o ? <small>{l ? dagNaam(f.plan, l.anker, l.dag) : '…'} – {o ? dagNaam(f.plan, o.anker, o.dag) : '…'}</small> : e.extra ? <small>niet in een bestelling</small> : null}</th>
                           {cellen}
                         </tr>
                       );
