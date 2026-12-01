@@ -828,9 +828,10 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
       if (!t && schrijven) {
         const r = await maps().from('deel_links').insert({ plan_id: it.plan_id, naam: `Drukker · ${naam}`, live: true, laag_ids: [], opties: { drie: it.id, taal: 'nl', pdf: false, attesten: false, notities: false, materialen: false, opmerkingen: false } }).select('token').single();
         t = r.data?.token;
-      }
+        if (!t) window.alert(`De openbare link kon niet gemaakt worden${r.error ? `: ${foutTekst(r.error)}` : ''}. Op de PDF staat nu de link met login.`);
+      } else if (!t) window.alert('Je hebt geen schrijfrecht op dit plan, dus er kan geen openbare link gemaakt worden. Op de PDF staat nu de link met login.');
       return t ? `${window.location.origin}/d/${t}` : metLogin;
-    } catch { return metLogin; }
+    } catch (e) { window.alert(`De openbare link kon niet gemaakt worden: ${e?.message || e}. Op de PDF staat nu de link met login.`); return metLogin; }
   };
   const [doekPdfBezig, setDoekPdfBezig] = useState(false);
   const maakDoekPdf = async () => {
