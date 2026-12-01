@@ -48,12 +48,20 @@ export function doekLijst(st, doekMap = new Map()) {
     .map((x, i) => ({ ...x, nr: i + 1, soort: SOORT[x.v.soort] || 'Doek', kant: x.v.kant === 'binnen' ? 'binnenkant' : x.v.kant === 'boven' ? '' : 'buitenkant', ontwerp: x.v.voor ? doekMap.get(x.v.voor)?.naam || '' : '' }));
 }
 
-function maat(doc, a, b, tekst, verticaal = false) {
-  doc.setDrawColor(60, 72, 96); doc.setLineWidth(0.15); doc.line(a[0], a[1], b[0], b[1]);
-  const t = 1; // streepjes op de uiteinden
-  if (verticaal) { doc.line(a[0] - t, a[1], a[0] + t, a[1]); doc.line(b[0] - t, b[1], b[0] + t, b[1]); } else { doc.line(a[0], a[1] - t, a[0], a[1] + t); doc.line(b[0], b[1] - t, b[0], b[1] + t); }
+// Maatlijn met hulpstreepjes. zijde: false = horizontaal (tekst boven de lijn), 'links' / 'rechts' = verticaal met
+// de tekst aan de buitenkant van de vorm.
+// Gedraaide tekst gecentreerd op (x, y): jsPDF centreert zelf niet langs de gedraaide richting.
+function draaiTekst(doc, tekst, x, y, graden) {
+  const w = doc.getTextWidth(tekst); const t = (graden * Math.PI) / 180;
+  doc.text(tekst, x - (Math.cos(t) * w) / 2, y + (Math.sin(t) * w) / 2, { angle: graden });
+}
+function maat(doc, a, b, tekst, zijde = false) {
+  doc.setDrawColor(90, 102, 125); doc.setLineWidth(0.15); doc.line(a[0], a[1], b[0], b[1]);
+  const t = 1.1;
+  if (zijde) { doc.line(a[0] - t, a[1], a[0] + t, a[1]); doc.line(b[0] - t, b[1], b[0] + t, b[1]); } else { doc.line(a[0], a[1] - t, a[0], a[1] + t); doc.line(b[0], b[1] - t, b[0], b[1] + t); }
   doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(14, 26, 51);
-  if (verticaal) doc.text(tekst, a[0] - 1.2, (a[1] + b[1]) / 2, { align: 'center', angle: 90 }); else doc.text(tekst, (a[0] + b[0]) / 2, a[1] - 1, { align: 'center' });
+  if (zijde) draaiTekst(doc, tekst, a[0] + (zijde === 'rechts' ? 3.8 : -1.3), (a[1] + b[1]) / 2, 90);
+  else doc.text(tekst, (a[0] + b[0]) / 2, a[1] - 1.1, { align: 'center' });
 }
 function bol(doc, x, y, nr, r = 3.4) {
   doc.setFillColor(198, 40, 40); doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.5); doc.circle(x, y, r, 'FD');
@@ -95,47 +103,73 @@ export async function doekenBlad({ lijst, titel, sub = '', link = '', beelden = 
   });
 
   // ---- Vlakke vormen met maten ----
-  // Doeken met dezelfde vorm en maat staan één keer getekend, met alle nummers erbij.
+  // Tot 10 doeken krijgt elk doek zijn eigen tekening (zo is er geen twijfel welk doek welk is, ook bij gespiegelde
+  // vormen). Bij meer staan doeken met exact dezelfde vorm één keer getekend, met alle nummers erbij.
   const groepen = []; const zelfde = new Map();
   for (const d of lijst) {
-    const k = d.plat.pts.map((q) => `${mm(q[0])},${mm(q[1])}`).join(';');
+    const k = lijst.length <= 10 ? `nr${d.nr}` : d.plat.pts.map((q) => `${mm(q[0])},${mm(q[1])}`).join(';');
     if (zelfde.has(k)) zelfde.get(k).nrs.push(d.nr); else { const g = { d, nrs: [d.nr] }; zelfde.set(k, g); groepen.push(g); }
   }
   const vy = top + bh + 9; const vh = H - vy - 13; const tabelW = 104; const vw = W - 2 * M - tabelW - 6;
   doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(14, 26, 51); doc.text('Vorm en maten per doek (mm)', M, vy - 3);
-  const padL = 9; const padB = 10; const padT = 7; const tussen = 7;
+  const padL = 10; const padR = 10; const padB = 11; const padT = 11; const tussen = 5; const minB = 34;
   const leg = (sch) => {
     const plek = []; let x = 0; let y = 0; let rijH = 0;
     for (const { d } of groepen) {
-      const w2 = Math.max(d.plat.L * sch, 20) + padL + 5; const h2 = d.plat.H * sch + padT + padB;
-      if (x > 0 && x + w2 > vw) { x = 0; y += rijH + 3; rijH = 0; }
+      const w2 = Math.max(d.plat.L * sch, minB) + padL + padR; const h2 = d.plat.H * sch + padT + padB;
+      if (x > 0 && x + w2 > vw) { x = 0; y += rijH + 2; rijH = 0; }
       plek.push({ x, y, w: w2, h: h2 }); x += w2 + tussen; rijH = Math.max(rijH, h2);
     }
     return { plek, past: y + rijH <= vh && plek.every((p) => p.w <= vw) };
   };
   let lo = 0.3; let hi = 30; for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (leg(mid).past) lo = mid; else hi = mid; }
   const sch = lo; const { plek } = leg(sch);
+  doc.setLineJoin('round');
   groepen.forEach(({ d, nrs }, i) => {
     const p = plek[i]; const ox = M + p.x + padL; const oy = vy + p.y + padT + d.plat.H * sch; // linksonder van de vorm
     const P = (q) => [ox + q[0] * sch, oy - q[1] * sch];
     const pts = d.plat.pts.map(P);
-    doc.setFillColor(252, 228, 228); doc.setDrawColor(198, 40, 40); doc.setLineWidth(0.35);
+    // Kop: nummer(s) in dezelfde rode bol als op het 3D-beeld, daarnaast maat en plaats.
+    const ky = vy + p.y + 4; let kx = ox + 2.8;
+    if (nrs.length === 1) { bol(doc, kx, ky, d.nr, 2.8); kx += 4.6; }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(14, 26, 51);
+    const kopB = p.w - padL - (nrs.length === 1 ? 7.4 : 0);
+    doc.text(doc.splitTextToSize(nrs.length === 1 ? `Doek ${d.nr}` : `Doek ${nrs.join(', ')} (${nrs.length}×)`, kopB)[0], nrs.length === 1 ? kx : ox, ky + 1);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(74, 90, 117);
+    doc.text(doc.splitTextToSize([nrs.length === 1 ? [d.soort, d.kant].filter(Boolean).join(', ') : d.soort, nrs.length === 1 ? d.ontwerp : ''].filter(Boolean).join(' · '), p.w - padL)[0] || '', ox, ky + 5.2);
+    // Vorm
+    doc.setFillColor(252, 228, 228); doc.setDrawColor(198, 40, 40); doc.setLineWidth(0.3);
     doc.lines(pts.slice(1).map((q, k) => [q[0] - pts[k][0], q[1] - pts[k][1]]), pts[0][0], pts[0][1], [1, 1], 'FD', true);
-    // Nummer(s) boven de vorm
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(198, 40, 40);
-    doc.text(doc.splitTextToSize(`Doek ${nrs.join(', ')}${nrs.length > 1 ? ` (${nrs.length}×)` : ''}`, Math.max(p.w - padL, 20))[0], ox, vy + p.y + padT - 2);
+    // Het nummer ook groot in de vorm zelf (als er plaats is).
+    if (nrs.length === 1 && d.plat.punten.length === 2 && d.plat.L * sch > 16 && d.plat.H * sch > 10) {
+      const zw = pts.reduce((a, q) => [a[0] + q[0] / pts.length, a[1] + q[1] / pts.length], [0, 0]);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(Math.min(20, d.plat.H * sch * 1.1)); doc.setTextColor(232, 170, 170); doc.text(String(d.nr), zw[0], zw[1] + 2, { align: 'center' });
+    }
     // Breedtes onderaan: per stuk tussen twee knikken, en het totaal als er meer dan één stuk is.
     const ks = d.plat.punten.map((q) => q.s);
-    for (let k = 0; k < ks.length - 1; k++) if (ks[k + 1] - ks[k] > 0.01) maat(doc, [ox + ks[k] * sch, oy + 4], [ox + ks[k + 1] * sch, oy + 4], String(mm(ks[k + 1] - ks[k])));
-    if (ks.length > 2) maat(doc, [ox, oy + 8], [ox + d.plat.L * sch, oy + 8], String(mm(d.plat.L)));
-    // Hoogtes: links, rechts als ze anders is, en op een knik.
-    const hVan = (q) => q.boven - q.onder; let vorige = null; const laatste = d.plat.punten.length - 1;
+    for (let k = 0; k < ks.length - 1; k++) if (ks[k + 1] - ks[k] > 0.01) maat(doc, [ox + ks[k] * sch, oy + 4.5], [ox + ks[k + 1] * sch, oy + 4.5], String(mm(ks[k + 1] - ks[k])));
+    if (ks.length > 2) maat(doc, [ox, oy + 9], [ox + d.plat.L * sch, oy + 9], String(mm(d.plat.L)));
+    // Hoogtes: links en rechts (waar het doek hoogte heeft), en binnenin op een knik.
+    const hVan = (q) => q.boven - q.onder; const laatste = d.plat.punten.length - 1;
     d.plat.punten.forEach((q, k) => {
-      const h = hVan(q); if (h < 0.01) { vorige = h; return; }
-      if (vorige != null && Math.abs(h - vorige) < 0.005) return;
-      vorige = h;
-      if (k === 0 || k === laatste) { const x = ox + q.s * sch + (k === 0 ? -4 : 4.5); maat(doc, [x, oy - q.onder * sch], [x, oy - q.boven * sch], String(mm(h)), true); }
-      else { doc.setDrawColor(198, 40, 40); doc.setLineWidth(0.15); doc.setLineDashPattern([0.8, 0.8], 0); doc.line(ox + q.s * sch, oy - q.onder * sch, ox + q.s * sch, oy - q.boven * sch); doc.setLineDashPattern([], 0); doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(14, 26, 51); doc.text(String(mm(h)), ox + q.s * sch - 1, oy - (q.onder + h / 2) * sch, { angle: 90, align: 'center' }); }
+      const h = hVan(q); if (h < 0.01) return;
+      if (k === 0) maat(doc, [ox - 4.5, oy - q.onder * sch], [ox - 4.5, oy - q.boven * sch], String(mm(h)), 'links');
+      else if (k === laatste) { if (Math.abs(h - hVan(d.plat.punten[0])) > 0.005 || d.plat.schuin) maat(doc, [ox + q.s * sch + 4.5, oy - q.onder * sch], [ox + q.s * sch + 4.5, oy - q.boven * sch], String(mm(h)), 'rechts'); }
+      else { doc.setDrawColor(198, 40, 40); doc.setLineWidth(0.15); doc.setLineDashPattern([0.8, 0.8], 0); doc.line(ox + q.s * sch, oy - q.onder * sch, ox + q.s * sch, oy - q.boven * sch); doc.setLineDashPattern([], 0); if (Math.abs(h - hVan(d.plat.punten[0])) > 0.005 && Math.abs(h - hVan(d.plat.punten[laatste])) > 0.005) { doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(14, 26, 51); draaiTekst(doc, String(mm(h)), ox + q.s * sch - 1, oy - q.onder * sch - 1 - doc.getTextWidth(String(mm(h))) / 2, 90); } }
+    });
+    // Schuine zijden: de echte lengte langs de rand (aan de buitenkant van de vorm).
+    const zwm = d.plat.pts.reduce((a, q) => [a[0] + q[0] / d.plat.pts.length, a[1] + q[1] / d.plat.pts.length], [0, 0]);
+    d.plat.pts.forEach((a, k) => {
+      let b = d.plat.pts[(k + 1) % d.plat.pts.length]; let a2 = a;
+      if (Math.abs(a[0] - b[0]) < 0.005 || Math.abs(a[1] - b[1]) < 0.005) return;
+      if (a2[0] > b[0]) [a2, b] = [b, a2];
+      const len = Math.hypot(b[0] - a2[0], b[1] - a2[1]); if (len * sch < 14) return;
+      const mid = [(a2[0] + b[0]) / 2, (a2[1] + b[1]) / 2]; let nx = -(b[1] - a2[1]) / len; let ny = (b[0] - a2[0]) / len; // normaal (omhoog)
+      // De tekst staat binnen de vorm, vlak tegen de schuine rand (zo botst ze niet met de kop of de maatlijnen).
+      const naarBuiten = (mid[0] - zwm[0]) * nx + (mid[1] - zwm[1]) * ny >= 0; const af = naarBuiten ? -3.4 : 1.2;
+      const [tx, ty] = P([mid[0] + (nx * af) / sch, mid[1] + (ny * af) / sch]);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(14, 26, 51);
+      draaiTekst(doc, `${mm(len)} schuin`, tx, ty, (Math.atan2(b[1] - a2[1], b[0] - a2[0]) * 180) / Math.PI);
     });
   });
 
