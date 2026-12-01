@@ -4982,11 +4982,12 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                   </select>
                 );
               })()}
-              <div style={{ position: 'relative' }}>
-                <button data-menuknop title="Meer acties" onClick={(e) => { e.stopPropagation(); setMenu(menu === 'ctxm' ? null : 'ctxm'); }}>Meer <Icoon naam="pijlomlaag" maat={12} /></button>
+              <div>
+                <button data-menuknop title="Meer acties" aria-expanded={menu === 'ctxm'} onClick={(e) => { e.stopPropagation(); setMenu(menu === 'ctxm' ? null : 'ctxm'); }}>Meer <Icoon naam="pijlomlaag" maat={12} /></button>
                 {menu === 'ctxm' && (
-                  <div className="fm-menu" style={{ right: 0, top: 32, minWidth: 200 }} onClick={(e) => { e.stopPropagation(); setMenu(null); }}>
+                  <div className="fm-menu" onClick={(e) => { e.stopPropagation(); setMenu(null); }}>
                     {!groepSel && <button onClick={() => multiActie('degroeperen')}>Groep opheffen</button>}
+                    {items.some((x) => selectie.includes(x.id) && x.geometrie?.type === 'LineString') && <div className="fm-ctxkop">Lijnen</div>}
                     {items.filter((x) => selectie.includes(x.id) && x.geometrie?.type === 'LineString').length >= 2 && <button onClick={() => multiActie('lijnen-koppelen')}>Lijnen koppelen</button>}
                     {items.some((x) => selectie.includes(x.id) && x.geometrie?.type === 'LineString') && ['car', 'bike'].map((prof) => (
                       <button key={prof} onClick={async () => {
@@ -4998,8 +4999,9 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                         }
                         setTimeout(syncTd, 0);
                         setMelding(`${ok} van ${lijnen.length} lijnen langs de weg gelegd${ok < lijnen.length ? ' (de rest: geen weg gevonden)' : ''}. Ctrl Z zet ze één voor één terug.`);
-                      }}>Lijnen langs de weg leggen<small>{prof === 'car' ? 'auto' : 'fiets (ook fietspaden)'}</small></button>
+                      }}>Langs de weg leggen<small>{prof === 'car' ? 'als auto' : 'als fiets, ook fietspaden'}</small></button>
                     ))}
+                    <div className="fm-ctxkop">Selectie</div>
                     <button onClick={async () => {
                       const sel = items.filter((x) => selectie.includes(x.id) && x.element_id);
                       if (!sel.length) { setMelding('Geen elementen in de selectie.'); return; }
@@ -5012,7 +5014,8 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                     <button onClick={() => kopieer(selectie)}>Kopiëren</button>
                     <button onClick={() => { for (const id of selectie) wijzigItem(id, { verborgen: true }); setExtra([]); setGeselecteerd(null); setTimeout(syncTd, 0); setMelding(`${selectie.length} items verborgen. Terug zichtbaar via Lagen.`); }}>Verbergen</button>
                     <button onClick={() => multiActie('sjabloon')}>Als sjabloon bewaren</button>
-                    {anderePlannen.map((x) => <button key={x.id} onClick={() => actie('kopieer-plan', x.id)}>Kopiëren naar {x.naam}</button>)}
+                    {anderePlannen.length > 0 && <div className="fm-ctxkop">Kopiëren naar een ander plan</div>}
+                    {anderePlannen.map((x) => <button key={x.id} title={`Kopiëren naar ${x.naam}`} onClick={() => actie('kopieer-plan', x.id)}>{x.naam}</button>)}
                   </div>
                 )}
               </div>

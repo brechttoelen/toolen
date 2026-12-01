@@ -2632,7 +2632,12 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 .fm-selacties > button:hover, .fm-selacties > div > button:hover { border-color: var(--fm-zwart); }
 .fm-selacties > button.zwart { background: var(--fm-zwart); color: #fff; border-color: var(--fm-zwart); }
 .fm-selacties > select { padding-right: 4px; max-width: 150px; }
-.fm-selacties .fm-menu { left: 0; right: auto !important; }
+/* Menu Meer: over de volle breedte van het paneel, onder de rij knoppen; lange namen op één regel met ... */
+.fm-selacties { position: relative; }
+.fm-selacties .fm-menu { left: 0; right: 0; top: 100%; margin-top: 4px; min-width: 0; max-height: min(60vh, 460px); overflow-y: auto; }
+.fm-selacties .fm-menu > button { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; height: auto; min-height: 34px; padding: 7px 10px; border: 0; font-size: 13px; line-height: 1.3; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.fm-selacties .fm-menu > button small { display: inline; margin-left: auto; flex: none; font-size: 11.5px; color: #6B7280; }
+.fm-selacties .fm-menu > .fm-ctxkop:first-child { margin-top: 0; border-top: 0; padding-top: 8px; }
 
 /* Paneelknop van een gereedschap dat nu actief is (Tekenen, Punt, Stroom): stip rechtsboven. */
 .fm-bs-rail button.paneelknop.actief::after { content: ''; position: absolute; top: 7px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--t-blauw, #108AED); box-shadow: 0 0 0 2px var(--wr-balk, var(--t-navy, #022056)); }
