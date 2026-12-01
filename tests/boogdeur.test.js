@@ -33,3 +33,17 @@ test('deur krimpt de hekken niet: volle hekken voor en na de deur', () => {
   expect(na[3]).toBeCloseTo(20 - 2 * e1 - 1, 2);
   expect(m.length - 1).toBe(6);
 });
+
+// Heras en bouwhek: altijd volle maat; het laatste hek overlapt, een klein gat blijft open tenzij je het dicht.
+test('volle maat: laatste hek overlapt, klein gat enkel dicht op vraag', () => {
+  const M = { units: 'meters' }; const a = [2.9, 51.2]; const el = { eenheid_m: 3.5, eigenschappen: { volle_maat: true } };
+  const lijn = (L) => ({ type: 'LineString', coordinates: [a, turf.destination(a, L, 90, M).geometry.coordinates] });
+  const ver = (p) => turf.distance(a, p, M);
+  const m = nadenVan(lijn(20), el);
+  expect(m.length - 1).toBe(6);
+  expect(ver(m[5].p)).toBeCloseTo(17.5, 1); expect(ver(m[5].q)).toBeCloseTo(16.5, 1); expect(ver(m[6].p)).toBeCloseTo(20, 1);
+  const open = nadenVan(lijn(21.3), el);
+  expect(open.length - 1).toBe(6); expect(ver(open[6].p)).toBeCloseTo(21, 1);
+  const dicht = nadenVan(lijn(21.3), el, null, null, true);
+  expect(dicht.length - 1).toBe(7); expect(ver(dicht[6].q)).toBeCloseTo(17.8, 1); expect(ver(dicht[7].p)).toBeCloseTo(21.3, 1);
+});

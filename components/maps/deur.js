@@ -69,7 +69,7 @@ function veldenSamen(va, vb, nA) {
 export function deurPlek(it, el, punt, breedte) {
   const c = it.geometrie?.coordinates;
   if (it.geometrie?.type !== 'LineString' || !c || c.length < 2) return { fout: 'Dit is geen lijn.' };
-  const naden = nadenVan(it.geometrie, el, it.parameters?.bogen, it.parameters?.openingen);
+  const naden = nadenVan(it.geometrie, el, it.parameters?.bogen, it.parameters?.openingen, it.parameters?.gat_dicht);
   if (naden.length < 3) return { fout: 'Deze lijn is te kort voor een deur: teken minstens twee hekken.' };
   let best = null;
   for (let i = 1; i < naden.length - 1; i++) {

@@ -500,6 +500,11 @@ export default function Eigenschappen(props) {
           </div>
         );
       })(),
+      item.soort === 'element' && el?.tekenwijze === 'lijn' && el.eigenschappen?.volle_maat && g?.type === 'LineString' && (
+        <div className="fm-veld" key="volle-maat">
+          <label className="fm-vink" title="Elk hek staat op zijn volle maat. Blijft er op het einde een klein gat (minder dan 15% van een hek), dan sluit dit het met een extra hek dat over het vorige schuift."><input type="checkbox" checked={!!item.parameters?.gat_dicht} disabled={ro} onChange={(e) => onWijzig({ parameters: { ...(item.parameters || {}), gat_dicht: e.target.checked || undefined } })} />Klein gat op het einde dichten met een extra hek (dubbel)</label>
+        </div>
+      ),
       item.soort === 'element' && el?.tekenwijze === 'lijn' && Number(el.eenheid_m) > 0 && g?.type === 'LineString' && toebehorenVan(el).length > 0 && (() => {
         const lijst = toebehorenVan(el);
         const t = toebehorenInst(item, el);
@@ -1575,7 +1580,7 @@ function PathfinderBlok({ item, items, onActie }) {
 // Per hek een doek uit de doekenbibliotheek van FLCS.
 function DoekPerHek({ item, el, doeken, elementenMap, onWijzig, penseel, onPenseel }) {
   const velden = item.velden || {};
-  const n = Math.max(0, nadenVan(item.geometrie, el, item.parameters?.bogen, item.parameters?.openingen).length - 1);
+  const n = Math.max(0, nadenVan(item.geometrie, el, item.parameters?.bogen, item.parameters?.openingen, item.parameters?.gat_dicht).length - 1);
   const lijst = Array.from({ length: n }, (_, i) => (velden.doeken || [])[i] || null);
   const [van, setVan] = useState(1); const [tot, setTot] = useState(n); const [kies, setKies] = useState(doeken[0]?.id || '');
   const [patroon, setPatroon] = useState([]);
@@ -1629,7 +1634,7 @@ function DoekPerHek({ item, el, doeken, elementenMap, onWijzig, penseel, onPense
 
 // Pipe & drape: per sectie een gordijn (standaard) of een bedrukt doek.
 function DrapeDoeken({ item, el, doeken, elementenMap, onWijzig, schrijven }) {
-  const n = Math.max(0, nadenVan(item.geometrie, el, item.parameters?.bogen, item.parameters?.openingen).length - 1);
+  const n = Math.max(0, nadenVan(item.geometrie, el, item.parameters?.bogen, item.parameters?.openingen, item.parameters?.gat_dicht).length - 1);
   if (!n) return null;
   const l = Array.from({ length: n }, (_, k) => (item.velden?.doeken || [])[k] || null);
   const zet = (nl) => onWijzig({ velden: { ...(item.velden || {}), doeken: nl.some(Boolean) ? nl : null } });

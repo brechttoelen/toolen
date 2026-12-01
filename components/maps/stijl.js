@@ -562,7 +562,7 @@ export function maten(item, element) {
       const e = Number(element.eenheid_m);
       if (element.eigenschappen?.tekening || (element.eigenschappen?.doek && element.eigenschappen.doek !== 'geen')) {
         // Zoals getekend: per recht stuk een heel aantal stukken.
-        uit.stuks = Math.max(0, nadenVan(item.geometrie, element, item.parameters?.bogen, item.parameters?.openingen).length - 1);
+        uit.stuks = Math.max(0, nadenVan(item.geometrie, element, item.parameters?.bogen, item.parameters?.openingen, item.parameters?.gat_dicht).length - 1);
       } else uit.stuks = Math.ceil(uit.lengte / e - 1e-6);
       if (Number(item.stijl?.dubbel) > 0) uit.stuks *= 2;
     }
@@ -695,7 +695,10 @@ export function hekDelen(c, k, bogen = null, openingen = null) {
 // Bij een opening: de naad ervóór krijgt `q` (waar de hekken erna weer beginnen) en `open` (de opening);
 // hek i loopt dan van naden[i].q tot naden[i+1].p (zie hekBegin en hekStuk). naden.runs[r] heeft
 // `seg` (stuk van de lijn), `d0` (begin in dat stuk, m) en `van` (begin langs de hele lijn, m).
-export function nadenVan(g, element, bogen = null, openingen = null) {
+// volle_maat (Heras, bouwhek): elk hek heeft zijn volle maat. Past het laatste niet meer, dan overlapt het
+// met het vorige (dubbel) in plaats van te krimpen. Een rest kleiner dan 15% van een hek blijft open, tenzij
+// `dicht` aan staat: dan komt er ook daar een extra, overlappend hek.
+export function nadenVan(g, element, bogen = null, openingen = null, dicht = false) {
   const e = Number(element?.eenheid_m);
   if (g?.type !== 'LineString' || !(e > 0)) return [];
   const c = g.coordinates; const uit = []; uit.runs = [];
@@ -710,7 +713,8 @@ export function nadenVan(g, element, bogen = null, openingen = null) {
     const delen = metDeur ? hekDelen(c, k, bogen, op) : [{ run: heel, van: 0, open: null }];
     // Met een deur of poort in dit stuk houden de hekken de maat die ze zonder deur hadden: voor en na
     // de deur staan volle hekken, enkel het laatste van elk deel vangt de rest op (het overlapt in het echt).
-    const eVast = metDeur && !paalPerPunt(element) ? segL / segN(segL, e) : 0;
+    const vol = !!element?.eigenschappen?.volle_maat && !paalPerPunt(element);
+    const eVast = vol ? e : metDeur && !paalPerPunt(element) ? segL / segN(segL, e) : 0;
     for (const dl of delen) {
       const run = dl.run;
       const L = run ? lengte(run) : 0;
@@ -718,16 +722,21 @@ export function nadenVan(g, element, bogen = null, openingen = null) {
         const ri = uit.runs.length; run.seg = k; run.d0 = dl.van; run.van = langs + dl.van; uit.runs.push(run);
         // Paal en net: elk stuk tussen twee knikpunten is één net (de palen staan op de knikpunten,
         // ook als je ze zelf verder dan één net uit elkaar zet).
-        const n = paalPerPunt(element) ? 1 : eVast ? Math.max(1, Math.ceil(L / eVast - 0.15)) : segN(L, e);
+        const n = paalPerPunt(element) ? 1 : eVast ? Math.max(1, Math.ceil(L / eVast - (vol && dicht ? 0.01 : 0.15))) : segN(L, e);
         const rc = run.coordinates;
         // Na een opening begint het eerste hek bij q: die naad hoort bij de naad vóór de opening.
         const vorige = uit.length ? uit[uit.length - 1] : null;
         if (vorige?.open && !vorige.q) vorige.q = rc[0];
+        // Volle maat: het eerste hek van dit deel begint aan het begin van het deel, ook als het vorige eerder stopte.
+        if (vol && vorige && !vorige.q && turf.distance(vorige.p, rc[0], M) > 0.02) vorige.q = rc[0];
+        // Laatste hek op volle maat: het schuift terug over het vorige (overlap) tot het aan het einde past.
+        const terug = vol && n * e > L + 0.02 && L >= e ? turf.along(run, L - e, M).geometry.coordinates : null;
+        if (terug && n === 1 && vorige) vorige.q = terug;
         for (let i = uit.length ? 1 : 0; i <= n; i++) {
-          const d = eVast ? (i === n ? L : Math.min(L, i * eVast)) : (i * L) / n;
-          const p = i === 0 ? rc[0] : i === n ? rc[rc.length - 1] : turf.along(run, d, M).geometry.coordinates;
+          const d = eVast ? (i === n && !(vol && n * e < L) ? L : Math.min(L, i * eVast)) : (i * L) / n;
+          const p = i === 0 ? rc[0] : d >= L - 1e-6 ? rc[rc.length - 1] : turf.along(run, d, M).geometry.coordinates;
           const r = h ? turf.bearing(turf.along(run, Math.max(0, d - 0.3), M).geometry.coordinates, turf.along(run, Math.min(L, d + 0.3), M).geometry.coordinates) : turf.bearing(c[k], c[k + 1]);
-          uit.push({ p, r, run: ri, d, L });
+          uit.push({ p, r, run: ri, d, L, ...(terug && i === n - 1 && i > 0 ? { q: terug } : terug && i === 0 && n === 1 ? { q: terug } : {}) });
         }
       }
       if (dl.open && uit.length) { const n0 = uit[uit.length - 1]; n0.open = { id: dl.open.id, b: dl.open.b, k, d: dl.open.van, tot: dl.open.tot }; n0.q = null; }
@@ -760,7 +769,7 @@ export function toebehorenTelling(item, element) {
   if (element?.tekenwijze !== 'lijn') return null;
   const lijst = toebehorenVan(element);
   if (!lijst.length) return null;
-  const naden = nadenVan(item.geometrie, element, item.parameters?.bogen, item.parameters?.openingen);
+  const naden = nadenVan(item.geometrie, element, item.parameters?.bogen, item.parameters?.openingen, item.parameters?.gat_dicht);
   if (naden.length < 2) return null;
   const uit = {};
   for (const a of lijst) {
@@ -820,7 +829,7 @@ export function driehoekPlekken(naden, om, plekken = null) {
 function toebehorenFeatures(it, el, basis) {
   const lijst = toebehorenVan(el).map((a) => ({ a, t: tbInst(it, a) })).filter((x) => x.t.aan && x.a.soort !== 'geen');
   if (!lijst.length) return [];
-  const naden = nadenVan(it.geometrie, el, it.parameters?.bogen, it.parameters?.openingen); if (naden.length < 2 || naden.length > MAX_STUKKEN) return [];
+  const naden = nadenVan(it.geometrie, el, it.parameters?.bogen, it.parameters?.openingen, it.parameters?.gat_dicht); if (naden.length < 2 || naden.length > MAX_STUKKEN) return [];
   const M = { units: 'meters' }; const uit = [];
   const d = (p, afst, r) => turf.destination(p, afst, r, M).geometry.coordinates;
   const prop = (extra) => ({ ...basis, stuk: true, kleur: '#1d1d1b', streep: 'vol', wit_rand: false, patroon: '', dekking: 1, tekening: true, ...extra });
@@ -921,7 +930,7 @@ export const DOEKEN = { geen: 'Geen', wit: 'Wit', zwart: 'Zwart', bedrukt: 'Bedr
 // Doeken per hek, even lang als het aantal hekken op de lijn zoals ze nu getekend is.
 export function doekenPerHek(item, element) {
   const l = item.velden?.doeken; if (!Array.isArray(l)) return [];
-  const n = element ? Math.max(0, nadenVan(item.geometrie, element, item.parameters?.bogen, item.parameters?.openingen).length - 1) : l.length;
+  const n = element ? Math.max(0, nadenVan(item.geometrie, element, item.parameters?.bogen, item.parameters?.openingen, item.parameters?.gat_dicht).length - 1) : l.length;
   return Array.from({ length: n }, (_, i) => l[i] || null);
 }
 export function doekRuns(item, elementenMap) {
@@ -980,7 +989,7 @@ export const isVlagHek = (el) => el?.tekenwijze === 'lijn' && !el?.eigenschappen
 // Vlaggen in een hekkenlijn: velden.vlaggen[i] = ontwerp aan de eerste staander van hek i.
 function hekVlagFeatures(it, el, elementenMap, basis) {
   const l = it.velden?.vlaggen; if (!Array.isArray(l) || !l.some(Boolean)) return [];
-  const naden = nadenVan(it.geometrie, el, it.parameters?.bogen, it.parameters?.openingen);
+  const naden = nadenVan(it.geometrie, el, it.parameters?.bogen, it.parameters?.openingen, it.parameters?.gat_dicht);
   const uit = [];
   l.forEach((id, i) => {
     if (!id || !naden[i]) return;
@@ -1475,7 +1484,7 @@ function tekenItem(it, { lagenMap, elementenMap, doek, toebehoren, doeknaam, hek
       if (lijnEl && isWand(lijnEl)) vormen.push(...wandFeatures(it, lijnEl, elementenMap, basis));
       else if (perHek) {
         // Elk hek zijn eigen doek uit de doekenbibliotheek.
-        const naden = nadenVan(it.geometrie, lijnEl, it.parameters?.bogen, it.parameters?.openingen);
+        const naden = nadenVan(it.geometrie, lijnEl, it.parameters?.bogen, it.parameters?.openingen, it.parameters?.gat_dicht);
         for (let i = 0; i < naden.length - 1 && i < MAX_STUKKEN; i++) {
           const seg = hekStuk(naden, i) || { type: 'LineString', coordinates: [hekBegin(naden, i), naden[i + 1].p] };
           const dId = it.velden.doeken[i];

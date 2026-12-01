@@ -4017,7 +4017,7 @@ export default function Editor({ planId }) {
       if (window.__FM_TEST) window.__FM_TEST.stuk = !!S.current;
       const a = S.current; const b = h && a && h.it.id === a.it.id ? h : null;
       if (a) {
-        const naden = nadenVan(a.it.geometrie, a.el, a.it.parameters?.bogen, a.it.parameters?.openingen);
+        const naden = nadenVan(a.it.geometrie, a.el, a.it.parameters?.bogen, a.it.parameters?.openingen, a.it.parameters?.gat_dicht);
         const [i0, i1] = b ? [Math.min(a.plek, b.plek), Math.max(a.plek, b.plek)] : [a.plek, a.plek];
         for (let i = i0; i <= i1; i++) { const g = hekStuk(naden, i); if (g) f.push({ type: 'Feature', geometry: g, properties: { o: 0, weg: !brandPenseel.id } }); }
         f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: naden[a.plek].p }, properties: { o: 0, weg: false } });
@@ -4091,7 +4091,7 @@ export default function Editor({ planId }) {
       const el = it ? elementenMap.get(it.element_id) : null;
       const f = [];
       if (it && el && it.geometrie?.type === 'LineString') {
-        const naden = nadenVan(it.geometrie, el, it.parameters?.bogen, it.parameters?.openingen);
+        const naden = nadenVan(it.geometrie, el, it.parameters?.bogen, it.parameters?.openingen, it.parameters?.gat_dicht);
         const tb = it.velden?.toebehoren?.[doekPenseel.tb] || {};
         for (const i of tb.plekken || []) {
           const g = hekStuk(naden, Number(i)); if (!g) continue;
@@ -4154,7 +4154,7 @@ export default function Editor({ planId }) {
       const h = h0 || S.current;
       if (h) {
         const el = elementenMap.get(h.it.element_id);
-        const naden = nadenVan(h.it.geometrie, el, h.it.parameters?.bogen, h.it.parameters?.openingen);
+        const naden = nadenVan(h.it.geometrie, el, h.it.parameters?.bogen, h.it.parameters?.openingen, h.it.parameters?.gat_dicht);
         const [i0, i1] = bereik(h);
         const kant = S.current ? S.current.kant : h.kant;
         const weg = !zouAan(h.it, i0, i1, kant);
@@ -4180,7 +4180,7 @@ export default function Editor({ planId }) {
       const q = turf.nearestPointOnLine(turf.lineString(lijnG.coordinates), [e.lngLat.lng, e.lngLat.lat], { units: 'meters' });
       const pq = map.project(q.geometry.coordinates);
       if (Math.hypot(pq.x - e.point.x, pq.y - e.point.y) > 16) return null;
-      const naden = nadenVan(it.geometrie, el, it.parameters?.bogen, it.parameters?.openingen);
+      const naden = nadenVan(it.geometrie, el, it.parameters?.bogen, it.parameters?.openingen, it.parameters?.gat_dicht);
       const begin = (naden.runs || []).map((r) => r.van || 0);
       const pos = (j) => begin[naden[j].run] + naden[j].d;
       const loc = q.properties.location;
