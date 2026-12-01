@@ -8,6 +8,7 @@ import { MeetPaneel, MEET_TEKST, zorgVoorMeetLagen, meetGeometrie } from './deel
 import { VeldpuntPaneel, VeldpuntBewerk, VP_TEKST, zorgVoorVeldpuntLagen, zetVeldpunten } from './veldpunten';
 import { AttestenLijst } from './attesten';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { dagNaam, datumVan, uurKort } from '../fiche/dagen';
 import { createPortal } from 'react-dom';
 import * as maplibregl from 'maplibre-gl';
 import './kaartwerker';
@@ -60,6 +61,9 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
   const [klaar, setKlaar] = useState(false);
   const [offline, setOffline] = useState(null); // tijdstip van de bewaarde stand als het netwerk wegviel
   const [herkomst, setHerkomst] = useState('');
+  // Link van een leverancier: wanneer wat geleverd, geplaatst, weggehaald en opgehaald wordt (deel_link_planning).
+  const [planning, setPlanning] = useState(null);
+  const [moment, setMoment] = useState('');
   const [toonLijst, setToonLijst] = useState(false);
   const [toonLagen, setToonLagen] = useState(() => typeof window === 'undefined' || window.innerWidth > 640);
   const [dichtMap, setDichtMap] = useState(() => new Set());
@@ -101,14 +105,30 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     });
   }, [token, deel]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // De server geeft enkel iets terug voor een link van een leverancier (optie leverancier, of ontvanger van de soort Leverancier).
+  const planGeladen = !!data;
+  useEffect(() => {
+    if (!planGeladen) return;
+    sb().schema('maps').rpc('deel_link_planning', { p_token: token }).then(({ data: d }) => setPlanning(d || null));
+  }, [token, planGeladen]);
+  const MOMENT_NAAM = { levering: 'Levering', plaatsen: 'Plaatsen', weghalen: 'Weghalen', ophaling: 'Ophaling' };
+  const momenten = useMemo(() => {
+    const pp = planning?.plan || {};
+    const tijd = (m) => { const d = datumVan(pp, m.anker, m.dag); return (d ? d.getTime() : (m.anker === 'einde' ? 1e15 : 0) + m.dag * 864e5) + (m.uur_van ? Number(String(m.uur_van).slice(0, 2)) * 36e5 + Number(String(m.uur_van).slice(3, 5)) * 6e4 : 0); };
+    // Enkel de items die deze link toont.
+    const zicht = new Set((data?.items || []).map((i) => i.id));
+    return (planning?.momenten || []).map((m) => ({ ...m, item_ids: (m.item_ids || []).filter((id) => zicht.has(id)) })).filter((m) => m.item_ids.length).sort((a, b) => tijd(a) - tijd(b))
+      .map((m) => ({ ...m, wanneer: `${dagNaam(pp, m.anker, m.dag)}${m.uur_van ? ` · ${uurKort(m.uur_van)}` : ''}`, naam: m.titel || MOMENT_NAAM[m.soort] || m.soort }));
+  }, [planning, data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const momentIds = useMemo(() => { const m = momenten.find((x) => x.id === moment); return m ? new Set(m.item_ids) : null; }, [momenten, moment]);
   const lagenMap = useMemo(() => new Map((data?.lagen || []).map((l) => [l.id, l])), [data]);
   // Materiaallijst: zoals de stuklijst in de editor, per leverancier ("geleverd door").
   const materialen = useMemo(() => {
     if (!data) return [];
     const els = new Map((data.elementen || []).map((e) => [e.id, e]));
-    const its = (data.items || []).map((i) => ({ ...i, velden: { ...(i.velden || {}), herkomst: i.herkomst && i.herkomst !== '-' ? i.herkomst : null } }));
+    const its = (data.items || []).filter((i) => !momentIds || momentIds.has(i.id)).map((i) => ({ ...i, velden: { ...(i.velden || {}), herkomst: i.herkomst && i.herkomst !== '-' ? i.herkomst : null } }));
     return berekenStuklijst(its, els, new Map()).elementen;
-  }, [data]);
+  }, [data, momentIds]);
   const herkomsten = useMemo(() => {
     const m = new Map(); for (const i of data?.items || []) if (i.herkomst) m.set(i.herkomst, (m.get(i.herkomst) || 0) + 1);
     return [...m].sort((a, b) => a[0].localeCompare(b[0], 'nl'));
@@ -120,8 +140,9 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     const vEl = new Set([...(o.verberg_elementen || []), ...(data?.plan?.instellingen?.verborgen_elementen || [])]);
     const vSo = new Set(o.verberg_soorten || []);
     const vIt = new Set(o.verberg_items || []);
-    return (data?.items || []).filter((i) => !vIt.has(i.id) && (i.element_id ? !vEl.has(i.element_id) : !vSo.has(i.soort)));
-  }, [data]);
+    // Gekozen levering of ophaling: enkel de items van dat moment.
+    return (data?.items || []).filter((i) => !vIt.has(i.id) && (i.element_id ? !vEl.has(i.element_id) : !vSo.has(i.soort)) && (!momentIds || momentIds.has(i.id)));
+  }, [data, momentIds]);
   const itemsRef = useRef(items); itemsRef.current = items;
   // Deellink "Stroom": stroompunten met per punt het dossier.
   const sd = useStroomDossier(data, items, elementenMap);
@@ -323,6 +344,12 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
         <select aria-label="Ondergrond" value={ondergrond} onChange={(e) => setOndergrond(e.target.value)} style={{ height: 30, border: 0, padding: '0 8px', flex: '1 1 140px', maxWidth: 220 }}>
           <option value="luchtfoto">{t.kaart}</option><option value="luchtfoto_straten">{t.kaart} + {t.straat.toLowerCase()}</option><option value="lijntekening">{t.lijn}</option><option value="stratenkaart">{t.straat}</option>
         </select>
+        {momenten.length > 0 && (
+          <select aria-label="Levering of ophaling tonen" value={moment} onChange={(e) => { setMoment(e.target.value); setGekozen(null); }} style={{ height: 30, border: 0, padding: '0 8px', flex: '1 1 180px', maxWidth: 300 }}>
+            <option value="">Alle leveringen en ophalingen</option>
+            {momenten.map((m) => <option key={m.id} value={m.id}>{m.naam} · {m.wanneer} · {m.item_ids.length} {m.item_ids.length === 1 ? 'item' : 'items'}</option>)}
+          </select>
+        )}
         {!sd && opties.materialen !== false && materialen.length > 0 && <button className="fm-knop klein" aria-pressed={toonLijst} onClick={() => { setToonLijst((x) => !x); if (gsm) { setToonLagen(false); setGekozen(null); } }}>{t.materialen}</button>}
         <button className="fm-knop klein" aria-pressed={meet} onClick={() => { setMeet((x) => !x); setMeetPunten([]); setVpModus(false); setGekozen(null); setVpKeuze(null); if (gsm) { setToonLagen(false); setToonLijst(false); } }}>📏 {(MEET_TEKST[taal] || MEET_TEKST.nl).knop}</button>
         {opties.opmerkingen && <button className="fm-knop klein" aria-pressed={vpModus} title={(VP_TEKST[taal] || VP_TEKST.nl).uitleg} onClick={() => { setVpModus((x) => !x); setVpPlek(null); setMeet(false); setGekozen(null); if (gsm) { setToonLagen(false); setToonLijst(false); } }}>📍 {(VP_TEKST[taal] || VP_TEKST.nl).knop}</button>}
@@ -420,12 +447,12 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
       {gsm && it && (
         <div className="fm-deel-blad" role="dialog" aria-label={it.naam || 'Info'}>
           <button className="fm-x fm-deel-blad-x" aria-label={t.sluiten || 'Sluiten'} onClick={() => setGekozen(null)}>×</button>
-          <DeelPopup key={it.id} item={it} laag={lagenMap.get(it.laag_id)} element={elementenMap.get(it.element_id)} elementenMap={elementenMap} items={items} taal={taal} t={t} token={token}
+          <DeelPopup key={it.id} item={it} laag={lagenMap.get(it.laag_id)} element={elementenMap.get(it.element_id)} elementenMap={elementenMap} items={items} taal={taal} t={t} token={token} momenten={momenten.filter((m) => m.item_ids.includes(it.id))}
             opties={opties} opmerkingen={(data.opmerkingen || []).filter((o) => o.item_id === it.id)} onBinnen={binnenHosts.has(it.id) ? () => { setGekozen(null); setBinnenOpen(it.id); } : null} on3d={() => setGroot3d(it.id)} />
         </div>
       )}
       {popupDiv && it && createPortal(
-        <DeelPopup item={it} laag={lagenMap.get(it.laag_id)} element={elementenMap.get(it.element_id)} elementenMap={elementenMap} items={items} taal={taal} t={t} token={token}
+        <DeelPopup item={it} laag={lagenMap.get(it.laag_id)} element={elementenMap.get(it.element_id)} elementenMap={elementenMap} items={items} taal={taal} t={t} token={token} momenten={momenten.filter((m) => m.item_ids.includes(it.id))}
           opties={opties} opmerkingen={(data.opmerkingen || []).filter((o) => o.item_id === it.id)} onBinnen={binnenHosts.has(it.id) ? () => { setGekozen(null); setBinnenOpen(it.id); } : null} on3d={() => setGroot3d(it.id)} />,
         popupDiv,
       )}
@@ -439,7 +466,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
   );
 }
 
-function DeelPopup({ item, laag, element, elementenMap, items = null, taal = 'nl', t, token, opties, opmerkingen, onBinnen = null, on3d = null }) {
+function DeelPopup({ item, laag, element, elementenMap, items = null, taal = 'nl', t, token, opties, opmerkingen, onBinnen = null, on3d = null, momenten = [] }) {
   const [naam, setNaam] = useState('');
   const [tekst, setTekst] = useState('');
   const [verstuurd, setVerstuurd] = useState(false);
@@ -467,6 +494,13 @@ function DeelPopup({ item, laag, element, elementenMap, items = null, taal = 'nl
         <div className="blok">
           <div className="fm-kop">Materiaal hier</div>
           {materiaalVan(item, elementenMap).map((r) => <div key={r.element_id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13 }}><span>{r.el.naam}</span><strong>{r.aantal} ×</strong></div>)}
+        </div>
+      )}
+      {momenten.length > 0 && (
+        <div className="blok">
+          <div className="fm-kop">Levering en ophaling</div>
+          <div className="velden">{momenten.map((m) => <div key={m.id}><span>{m.naam}</span><strong>{m.wanneer}{m.status === 'klaar' ? ' ✓' : ''}</strong></div>)}</div>
+          {momenten.some((m) => m.wat) && <div className="fm-sub">{momenten.filter((m) => m.wat).map((m) => m.wat).join(' · ')}</div>}
         </div>
       )}
       {opties.notities && <PopupInfo item={item} />}
