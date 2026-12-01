@@ -706,7 +706,11 @@ export function nadenVan(g, element, bogen = null, openingen = null) {
     const h = Number(bogen?.[k]) || 0;
     const heel = { type: 'LineString', coordinates: boogPunten(c[k], c[k + 1], h) };
     const segL = lengte(heel);
-    const delen = op.some((o) => Number(o.k) === k) ? hekDelen(c, k, bogen, op) : [{ run: heel, van: 0, open: null }];
+    const metDeur = op.some((o) => Number(o.k) === k);
+    const delen = metDeur ? hekDelen(c, k, bogen, op) : [{ run: heel, van: 0, open: null }];
+    // Met een deur of poort in dit stuk houden de hekken de maat die ze zonder deur hadden: voor en na
+    // de deur staan volle hekken, enkel het laatste van elk deel vangt de rest op (het overlapt in het echt).
+    const eVast = metDeur && !paalPerPunt(element) ? segL / segN(segL, e) : 0;
     for (const dl of delen) {
       const run = dl.run;
       const L = run ? lengte(run) : 0;
@@ -714,13 +718,13 @@ export function nadenVan(g, element, bogen = null, openingen = null) {
         const ri = uit.runs.length; run.seg = k; run.d0 = dl.van; run.van = langs + dl.van; uit.runs.push(run);
         // Paal en net: elk stuk tussen twee knikpunten is één net (de palen staan op de knikpunten,
         // ook als je ze zelf verder dan één net uit elkaar zet).
-        const n = paalPerPunt(element) ? 1 : segN(L, e);
+        const n = paalPerPunt(element) ? 1 : eVast ? Math.max(1, Math.ceil(L / eVast - 0.15)) : segN(L, e);
         const rc = run.coordinates;
         // Na een opening begint het eerste hek bij q: die naad hoort bij de naad vóór de opening.
         const vorige = uit.length ? uit[uit.length - 1] : null;
         if (vorige?.open && !vorige.q) vorige.q = rc[0];
         for (let i = uit.length ? 1 : 0; i <= n; i++) {
-          const d = (i * L) / n;
+          const d = eVast ? (i === n ? L : Math.min(L, i * eVast)) : (i * L) / n;
           const p = i === 0 ? rc[0] : i === n ? rc[rc.length - 1] : turf.along(run, d, M).geometry.coordinates;
           const r = h ? turf.bearing(turf.along(run, Math.max(0, d - 0.3), M).geometry.coordinates, turf.along(run, Math.min(L, d + 0.3), M).geometry.coordinates) : turf.bearing(c[k], c[k + 1]);
           uit.push({ p, r, run: ri, d, L });
