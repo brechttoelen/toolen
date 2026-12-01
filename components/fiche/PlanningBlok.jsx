@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { maps, foutTekst } from '../maps/db';
 import { herkomstVan } from '../maps/stijl';
-import { uitSleutel, sleutel as dagSleutel, leesUur, dagNaam } from './dagen';
+import { uitSleutel, sleutel as dagSleutel, leesUur, dagNaam, canoniek } from './dagen';
 import { dagVerschil } from './bestelling';
 import { DagKiezer } from './gedeeld';
 import { usePlanning, planningVerouderd, regelsVoor, wanneerTekst, taakSoort, leveringInTaak, heeftSoort, SOORT_NAAM, SOORT_KLEUR, STANDAARD_DAG } from './itemPlanning';
@@ -77,9 +77,11 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
   // Levering of ophaling: één per leverancier, soort en dag; de items komen erbij.
   // "Kan tot en met": één bezoek, de dag is vrij tussen de gekozen dag en deze laatste dag.
   const vrijVelden = (k, tot) => { if (!tot) return { dagen: 1, vrije_dag: false }; const n = dagVerschil(p, uitSleutel(k), uitSleutel(tot)) + 1; return n > 1 ? { dagen: n, vrije_dag: true } : { dagen: 1, vrije_dag: false }; };
+  // Verzet je de eerste dag, dan schuift "kan tot en met" even ver mee: de tweede dag ligt altijd na de eerste.
+  const schuifTot = (oudK, nieuwK, tot) => { if (!tot) return ''; const n = Math.max(1, dagVerschil(p, uitSleutel(oudK), uitSleutel(tot))); const a = uitSleutel(nieuwK); const x = canoniek(p, a.anker, a.dag + n); return dagSleutel(x.anker, x.dag); };
   const kanTotVeld = (k, tot, zet, soort) => (
     <label className="fm-planlab">Kan tot en met (vrij)
-      <DagKiezer plan={p} {...(tot ? uitSleutel(tot) : { anker: null, dag: null })} leeg metLabel={false} onChange={(x) => zet(x ? dagSleutel(x.anker, x.dag) : '')} label="Kan tot en met" />
+      <DagKiezer plan={p} {...(tot ? uitSleutel(tot) : { anker: null, dag: null })} leeg metLabel={false} min={{ anker: uitSleutel(k).anker, dag: uitSleutel(k).dag + 1 }} onChange={(x) => zet(x ? dagSleutel(x.anker, x.dag) : '')} label="Kan tot en met" />
       <span className="fm-planhulp">{tot && vrijVelden(k, tot).vrije_dag ? `${soort === 'ophaling' ? 'Ophalen' : 'Leveren'} kan één keer, van ${dagNaam(p, uitSleutel(k).anker, uitSleutel(k).dag)} t/m ${dagNaam(p, uitSleutel(tot).anker, uitSleutel(tot).dag)}.` : 'Leeg laten als de dag vastligt.'}</span>
     </label>
   );
@@ -238,7 +240,7 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
           {aan && (
             <div className="fm-planform">
               <label className="fm-planlab">{r.leveringId ? 'Naam (vrij)' : 'Titel'}<input value={bewerk.titel} onChange={(e) => setBewerk({ ...bewerk, titel: e.target.value })} placeholder={r.leveringId ? 'bv. Rijplaten Kinepolis' : ''} /></label>
-              {dagUur(bewerk.k, bewerk.uur, (k) => setBewerk({ ...bewerk, k }), (uur) => setBewerk({ ...bewerk, uur }))}
+              {dagUur(bewerk.k, bewerk.uur, (k) => setBewerk({ ...bewerk, k, tot: schuifTot(bewerk.k, k, bewerk.tot) }), (uur) => setBewerk({ ...bewerk, uur }))}
               {r.leveringId && !r.taakId && kanTotVeld(bewerk.k, bewerk.tot, (tot) => setBewerk({ ...bewerk, tot }), r.soort)}
               {splitsbaar && (
                 <div className="fm-planlab">Geldt voor
@@ -297,7 +299,7 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
                 ? <label className="fm-planlab">Leverancier<select value={v.levId || levKeuze[0].l.id} onChange={(e) => setV({ ...v, levId: e.target.value })}>{levKeuze.map((x) => <option key={x.l.id} value={x.l.id}>{x.l.naam} · {x.a} items</option>)}</select></label>
                 : <b className="fm-plantitel">{SOORT_NAAM[open]} van {levKeuze[0].l.naam}</b>)
               : <label className="fm-planlab">Titel<input value={v.titel} onChange={(e) => setV({ ...v, titel: e.target.value })} /></label>}
-            {dagUur(v.k, v.uur, (k) => setV({ ...v, k }), (uur) => setV({ ...v, uur }))}
+            {dagUur(v.k, v.uur, (k) => setV({ ...v, k, tot: schuifTot(v.k, k, v.tot) }), (uur) => setV({ ...v, uur }))}
             {(open === 'levering' || open === 'ophaling') && kanTotVeld(v.k, v.tot, (tot) => setV({ ...v, tot }), open)}
             <span className="fm-planhulp">Staat er die dag al zo'n regel, dan komen de items erbij.</span>
             {knoppen(bewaar, 'Bewaren', () => setOpen(null))}

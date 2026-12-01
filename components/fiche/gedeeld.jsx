@@ -148,14 +148,15 @@ export function Kiezer({ waarde, opties, onChange, placeholder = 'Kies of typ…
 
 // Eén dagkiezer voor de hele fiche: een vrije datum (bewaard tegenover de wedstrijddag, zodat ze meeschuift
 // naar een volgende editie). Zonder wedstrijddag: het aantal dagen voor (-) of na (+) de wedstrijd.
-export function DagKiezer({ plan, anker, dag, onChange, label = 'Dag', uit = false, leeg = false, metLabel = true, style }) {
+// min: vroegste kiesbare dag ({ anker, dag }), bv. de dag na de eerste dag van een periode.
+export function DagKiezer({ plan, anker, dag, onChange, label = 'Dag', uit = false, leeg = false, metLabel = true, style, min = null }) {
   const heeft = dag != null && dag !== '';
   if (wedstrijd(plan)) {
     const d = heeft ? datumVan(plan, anker, dag) : null;
     return (
       <span className="pf-dag" style={style}>
-        <input className="t-veld" type="date" value={d ? isoDag(d) : ''} disabled={uit} aria-label={label}
-          onChange={(e) => { if (e.target.value) onChange(vanDatum(plan, e.target.value)); else if (leeg) onChange(null); }} />
+        <input className="t-veld" type="date" value={d ? isoDag(d) : ''} disabled={uit} aria-label={label} min={min ? isoDag(datumVan(plan, min.anker, min.dag)) : undefined}
+          onChange={(e) => { if (e.target.value && min && e.target.value < isoDag(datumVan(plan, min.anker, min.dag))) return; if (e.target.value) onChange(vanDatum(plan, e.target.value)); else if (leeg) onChange(null); }} />
       </span>
     );
   }
