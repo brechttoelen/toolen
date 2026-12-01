@@ -56,14 +56,19 @@ export function machineSoorten(f) {
   // Soorten die nog aan een taak hangen maar niet meer in een bestelling staan: tonen met 0 beschikbaar.
   for (const m of f.d.taak_machines || []) { const k = soortSleutel(m.soort); if (k && !per.has(k)) per.set(k, { sleutel: k, naam: m.soort, totaal: 0, regels: [], weg: true }); }
   const uit = [...per.values()].sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
+  const pad = (n) => String(n).padStart(3, '0');
   for (const s of uit) {
-    const n = Math.max(s.totaal, ...(f.d.taak_machines || []).filter((m) => soortSleutel(m.soort) === s.sleutel).map((m) => Number(m.nummer) || 0));
-    s.nummers = Array.from({ length: n }, (_, i) => String(i + 1).padStart(3, '0'));
-    // Elk toestel hoort bij één regel van de bestelling en is er dus in de periode van die regel:
-    // regel 1 (2 stuks) = 001 en 002, regel 2 (1 stuk, andere periode) = 003.
-    s.eenheden = []; let k = 0;
-    for (const x of s.regels) for (let i = 0; i < x.aantal; i++) { s.eenheden.push({ nummer: s.nummers[k], van: x.van, tot: x.tot, regel: x }); k += 1; }
-    for (; k < n; k++) s.eenheden.push({ nummer: s.nummers[k], van: null, tot: null, regel: null, extra: true });
+    // Volgnummers staan vast op de regel (machine_nummers). Wat nog geen nummer heeft, krijgt het laagste vrije.
+    // Zo verschuiven de nummers niet als een andere regel een toestel meer of minder krijgt.
+    const bezet = new Set();
+    const vast = s.regels.map((x) => { const l = []; for (const n of (x.r.machine_nummers || [])) { if (l.length < x.aantal && /^\d{3,}$/.test(n) && !bezet.has(n)) { l.push(n); bezet.add(n); } } return l; });
+    let volgende = 1; const vrij = () => { while (bezet.has(pad(volgende))) volgende += 1; const n = pad(volgende); bezet.add(n); return n; };
+    s.eenheden = [];
+    s.regels.forEach((x, i) => { const l = [...vast[i]]; while (l.length < x.aantal) l.push(vrij()); x.nummers = l; for (const n of l) s.eenheden.push({ nummer: n, van: x.van, tot: x.tot, regel: x }); });
+    // Nummers die nog aan een blokje hangen maar niet meer in een bestelling staan.
+    for (const m of f.d.taak_machines || []) if (soortSleutel(m.soort) === s.sleutel && m.nummer && !bezet.has(m.nummer)) { bezet.add(m.nummer); s.eenheden.push({ nummer: m.nummer, van: null, tot: null, regel: null, extra: true }); }
+    s.eenheden.sort((a, b) => a.nummer.localeCompare(b.nummer, 'nl', { numeric: true }));
+    s.nummers = s.eenheden.map((e) => e.nummer);
   }
   return uit;
 }
@@ -121,7 +126,7 @@ export function vrijVoorTaak(f, soort, taakId, alle = toewijzingen(f)) {
   }
   const bezet = new Set(anderen.map((x) => x.m.nummer).filter(Boolean));
   // Een nummer is vrij als geen andere taak het heeft en het toestel op alle dagen van de taak op de site is.
-  const erIs = (n) => { const e = (soort.eenheden || []).find((y) => y.nummer === n); return !e || e.extra ? !e?.extra || !mijn.length : mijn.every((d) => opSite(e, d.rang)); };
+  const erIs = (n) => { const e = (soort.eenheden || []).find((y) => y.nummer === n); return !!e && !e.extra && mijn.every((d) => opSite(e, d.rang)); };
   return { totaal: totaal ?? soort.totaal, anderen: anderen.length, vrij: vrij ?? soort.totaal, door: [...new Set(anderen.map((x) => x.bij?.titel || x.m.label || 'een blokje zonder taak'))], vrijeNummers: (soort.nummers || []).filter((n) => !bezet.has(n) && erIs(n)) };
 }
 
@@ -141,4 +146,26 @@ export function soortRooster(f, soort, alle = toewijzingen(f)) {
 // Eén lijst van alle toestellen: [{ soort, nummer, index }] (index = 1…n binnen de soort).
 export function toestellen(soorten) {
   return soorten.flatMap((so) => so.nummers.map((n, i) => ({ soort: so, nummer: n, index: i + 1 })));
+}
+
+// Regels waarvan de volgnummers nog niet (of niet meer juist) bewaard zijn: [{ id, machine_nummers }].
+export function nummersTeBewaren(soorten) {
+  const uit = [];
+  for (const so of soorten) for (const x of so.regels) {
+    if (!x.r.id) continue;
+    const nu = x.r.machine_nummers || [];
+    if (nu.length !== x.nummers.length || nu.some((n, i) => n !== x.nummers[i])) uit.push({ id: x.r.id, machine_nummers: x.nummers });
+  }
+  return uit;
+}
+
+// Voor de planning: per taak en per levering welke machines eraan hangen, als korte tekst
+// ("Gator 001, 002 · Manitou 003"). Geeft { taak: Map(id → tekst), levering: Map(id → tekst) }.
+export function machineLabels(f) {
+  const groep = (lijst) => { const per = new Map(); for (const m of lijst) { const k = m.soort; if (!per.has(k)) per.set(k, []); per.get(k).push(m.nummer || ''); }
+    return [...per].map(([so, nrs]) => { const n = nrs.filter(Boolean).sort(); return `${so}${n.length ? ` ${n.join(', ')}` : nrs.length > 1 ? ` × ${nrs.length}` : ''}`; }).join(' · '); };
+  const taak = new Map(); const levering = new Map(); const pt = new Map(); const pl = new Map();
+  for (const m of f.d.taak_machines || []) { const [doel, id] = m.taak_id ? [pt, m.taak_id] : m.levering_id ? [pl, m.levering_id] : [null, null]; if (!doel) continue; if (!doel.has(id)) doel.set(id, []); doel.get(id).push(m); }
+  for (const [id, l] of pt) taak.set(id, groep(l)); for (const [id, l] of pl) levering.set(id, groep(l));
+  return { taak, levering };
 }

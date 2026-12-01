@@ -405,56 +405,85 @@
 .fm-plankoppel select { flex: 1; }
 .fm-planmelding { font-size: 12px; color: #166534; background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 7px; padding: 6px 9px; }
 
-/* Machines: rooster per soort (toestel × dag) en het blok in de taak. */
-.pf-mach-scroll { overflow-x: auto; margin-top: 10px; border: 1px solid var(--t-rand, #E3E8EF); border-radius: 8px; }
-.pf-mach { border-collapse: collapse; font-size: 13px; min-width: 100%; }
-.pf-mach th, .pf-mach td { padding: 6px 8px; border-bottom: 1px solid var(--t-rand, #E3E8EF); border-right: 1px solid var(--t-rand, #E3E8EF); text-align: left; white-space: nowrap; vertical-align: middle; }
-.pf-mach thead th { font-size: 12px; font-weight: 600; color: var(--t-tekst-2, #4A5A75); background: #F6F7F9; }
-.pf-mach .vast { position: sticky; left: 0; background: #fff; z-index: 1; min-width: 120px; font-weight: 600; }
-.pf-mach thead .vast { background: #F6F7F9; }
-.pf-mach td { min-width: 96px; height: 34px; }
-.pf-mach td.bots { background: #FBE1E1; }
-.pf-mach tr.vrij td, .pf-mach tr.vrij th { border-bottom: 0; background: #FAFBFC; }
-.pf-mach-blok { all: unset; box-sizing: border-box; cursor: pointer; display: block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; color: #fff; font-size: 12px; font-weight: 600; border-radius: 5px; padding: 3px 8px; margin: 1px 0; }
-.pf-mach-blok:focus-visible { outline: 2px solid var(--t-blauw, #108AED); outline-offset: 2px; }
-.pf-mach-pil { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.pf-mach-pil.ok { background: #E3F4EA; color: #17603A; }
-.pf-mach-pil.krap { background: #FDF0D5; color: #7A4A00; }
-.pf-mach-pil.fout { background: #FBE1E1; color: #8E1B1B; }
-.pf-machsoort { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--t-rand, #E3E8EF); }
+/* ---- Machines ---- */
+/* Drie vaste delen binnen het scherm: balk, kalender (scrolt in zijn kader), band onderaan. */
+.pf-mach-pagina { padding-top: 12px; padding-bottom: 12px; }
+.pf-mach-werk { display: flex; flex-direction: column; gap: 10px; height: calc(100vh - 150px); min-height: 460px; padding: 14px; box-sizing: border-box; }
+.pf-mach-balk { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pf-mach-balk h2 { margin: 0; font-size: 18px; }
+.pf-mach-legende { display: flex; flex-wrap: wrap; gap: 4px; margin-left: 8px; }
+.pf-mach-legende button { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; border: 1px solid var(--t-rand, #E3E8EF); background: #fff; }
+.pf-mach-legende button.aan { border-color: var(--t-tekst, #0B1F3F); box-shadow: inset 0 0 0 1px var(--t-tekst, #0B1F3F); font-weight: 600; }
+.pf-mach-legende button:focus-visible { outline: 2px solid var(--t-blauw, #108AED); outline-offset: 2px; }
+.pf-mach-legende i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.pf-mach-inst { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--t-rand, #E3E8EF); border-radius: 10px; }
 
-.pf-mach th.weekend { background: #ECEFF3; }
-.pf-mach tr.soort th, .pf-mach tr.soort td { background: #F6F7F9; border-top: 2px solid var(--t-rand-2, #C9D0DB); }
-.pf-mach tr.soort th small { display: block; font-weight: 400; font-size: 11.5px; color: var(--t-tekst-2, #4A5A75); white-space: normal; max-width: 260px; }
-.pf-mach .vast.nr { font-weight: 500; padding-left: 20px; color: var(--t-tekst-2, #4A5A75); }
-.pf-mach td { padding: 2px; min-width: 84px; }
+.pf-mach-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid var(--t-rand, #E3E8EF); border-radius: 8px; }
+.pf-mach { border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 13px; }
+.pf-mach th, .pf-mach td { box-sizing: border-box; padding: 0; height: 32px; border-bottom: 1px solid #EEF1F5; border-right: 1px solid #EEF1F5; text-align: left; white-space: nowrap; vertical-align: middle; overflow: hidden; }
+.pf-mach td.maandag, .pf-mach th.maandag { border-left: 2px solid var(--t-rand-2, #C9D0DB); }
+.pf-mach td.weekend { background: #F7F8FA; }
+.pf-mach thead th { position: sticky; z-index: 2; background: #F6F7F9; color: var(--t-tekst-2, #4A5A75); font-weight: 600; }
+.pf-mach thead tr.weken th { top: 0; height: 24px; font-size: 11.5px; padding: 0 8px; border-left: 2px solid var(--t-rand-2, #C9D0DB); }
+.pf-mach thead tr.dagen th { top: 24px; height: 38px; text-align: center; font-size: 11px; line-height: 1.15; }
+.pf-mach thead tr.dagen th span { display: block; font-weight: 500; }
+.pf-mach thead tr.dagen th b { display: block; font-size: 13px; color: var(--t-tekst, #0B1F3F); }
+.pf-mach thead th.weekend { background: #ECEFF3; }
+.pf-mach thead th.vandaag, .pf-mach thead th.vandaag b { background: #0B1F3F; color: #fff; }
+.pf-mach .vast { position: sticky; left: 0; z-index: 3; background: #fff; padding: 0 10px; border-right: 2px solid var(--t-rand-2, #C9D0DB); font-weight: 600; text-overflow: ellipsis; }
+.pf-mach thead th.vast { top: 0; z-index: 5; background: #F6F7F9; border-left: 0; height: 62px; }
+.pf-mach tr.soort th, .pf-mach tr.soort td { background: #F6F7F9; border-top: 1px solid var(--t-rand-2, #C9D0DB); height: 40px; }
+.pf-mach tr.soort td { text-align: center; }
+.pf-mach tr.soort th.vast { white-space: normal; line-height: 1.2; }
+.pf-mach tr.soort th .pf-link, .pf-mach tr.soort th b { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.pf-mach tr.soort th small { display: block; font-weight: 400; font-size: 11.5px; color: var(--t-tekst-2, #4A5A75); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-mach .vast.nr { font-weight: 600; padding-left: 18px; color: var(--t-tekst, #0B1F3F); }
+.pf-mach .vast.nr small { margin-left: 8px; font-size: 11.5px; font-weight: 400; color: var(--t-tekst-2, #4A5A75); }
 .pf-mach td.weg { background: repeating-linear-gradient(135deg, #F3F4F6 0 6px, #E5E7EB 6px 7px); }
-.pf-mach td.begin { box-shadow: inset 0 0 0 2px var(--t-blauw, #108AED); }
-.pf-mach-leeg { all: unset; display: block; width: 100%; height: 30px; cursor: cell; border-radius: 4px; }
+.pf-mach td.begin { background: #D6E6FA; box-shadow: inset 0 0 0 2px var(--t-blauw, #108AED); }
+.pf-mach td.bots { background: #FBE1E1; }
+.pf-mach td.blok { padding: 3px 2px; overflow: visible; }
+.pf-mach-leeg { all: unset; display: block; width: 100%; height: 31px; cursor: cell; touch-action: none; }
 .pf-mach-leeg:hover { background: #E3EEFB; }
 .pf-mach-leeg:focus-visible { outline: 2px solid var(--t-blauw, #108AED); outline-offset: -2px; }
-.pf-mach-blok { width: 100%; max-width: none; height: 26px; line-height: 20px; border-radius: 4px; margin: 0; }
-.pf-mach-blok.aan { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--t-tekst, #0B1F3F); position: relative; z-index: 1; }
-.pf-mach-keuze { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding: 12px; margin-bottom: 10px; border: 1px solid var(--t-rand-2, #C9D0DB); border-radius: 10px; background: #FAFBFC; }
-.pf-mach-keuze > b { align-self: center; }
-.pf-mach-keuze > .pf-stil { align-self: center; }
-.pf-mach-veld { display: flex; flex-direction: column; gap: 4px; min-width: 220px; flex: 1 1 220px; }
-
+.pf-mach-blok { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; height: 25px; line-height: 25px; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; font-size: 12px; font-weight: 600; border-radius: 5px; }
+.pf-mach td.bots .pf-mach-blok { height: 12px; line-height: 12px; font-size: 9px; padding: 0 3px; border-radius: 2px; margin-bottom: 1px; }
 .pf-mach-blok.sleep { cursor: grab; touch-action: none; user-select: none; }
 .pf-mach-blok.sleep.eerste { border-left: 4px solid rgba(255,255,255,.55); }
 .pf-mach-blok.sleep.laatste { border-right: 4px solid rgba(255,255,255,.55); }
 .pf-mach-blok:not(.eerste) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .pf-mach-blok:not(.laatste) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-/* Machines: de dagen en de kolom met toestellen blijven staan tijdens het scrollen; het invulvak ook. */
-.pf-mach-scroll { max-height: calc(100vh - 230px); overflow: auto; }
-.pf-mach thead th { position: sticky; top: 0; z-index: 2; }
-.pf-mach thead th.vast { z-index: 4; }
-.pf-mach tbody .vast { z-index: 3; }
-.pf-mach tr.soort th.vast { background: #F6F7F9; }
-.pf-mach-keuze { position: sticky; top: 8px; z-index: 6; box-shadow: 0 4px 14px rgba(2, 32, 86, .10); }
+.pf-mach-blok.aan { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--t-tekst, #0B1F3F); position: relative; z-index: 1; }
+.pf-mach-blok.dof { opacity: .22; }
+.pf-mach-blok:focus-visible { outline: 2px solid var(--t-blauw, #108AED); outline-offset: 2px; }
+.pf-mach-tel { display: inline-block; min-width: 22px; padding: 1px 5px; border-radius: 999px; font-size: 11.5px; font-weight: 700; text-align: center; }
+.pf-mach-tel.ok { color: #17603A; }
+.pf-mach-tel.krap { background: #FDF0D5; color: #7A4A00; }
+.pf-mach-tel.fout { background: #C62828; color: #fff; }
 
-.pf-mach-inst { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--t-rand, #E3E8EF); border-radius: 10px; }
-.pf-mach-hint { margin: 8px 0 0; font-size: 12.5px; color: var(--t-tekst-2, #4A5A75); }
-.pf-mach thead th.vandaag { background: #0B1F3F; color: #fff; }
-.pf-mach .vast.nr small { display: inline; margin-left: 8px; font-size: 11.5px; font-weight: 400; color: var(--t-tekst-2, #4A5A75); }
-.pf-mach .vast { min-width: 190px; }
+.pf-mach-band { flex: none; max-height: 42vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--t-rand-2, #C9D0DB); border-radius: 10px; background: #FAFBFC; }
+.pf-mach-rij { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; min-height: 36px; }
+.pf-mach-rij > .titel, .pf-mach-rij > .pf-stil { align-self: center; }
+.pf-mach-rij .t-veld { height: 36px; }
+.pf-mach-veld { display: flex; flex-direction: column; gap: 3px; flex: 1 1 170px; min-width: 150px; }
+.pf-mach-veld .t-label { font-size: 12px; }
+.pf-mach-veld.smal { flex: 0 0 76px; min-width: 76px; }
+.pf-mach-veld.dag { flex: 0 0 158px; min-width: 158px; }
+.pf-mach-veld.toestel { flex: 0 0 150px; min-width: 150px; }
+.pf-mach-veld.breed { flex: 2 1 240px; }
+.pf-mach-stip { width: 12px; height: 36px; border-radius: 4px; flex: none; }
+.pf-mach-eenheden { display: grid; grid-template-columns: repeat(auto-fill, minmax(430px, 1fr)); gap: 6px 20px; }
+.pf-mach-eenheid { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.pf-mach-eenheid > b { width: 34px; flex: none; }
+.pf-mach-eenheid .pf-dag { flex: 0 0 150px; }
+.pf-mach-eenheid .t-veld { height: 34px; }
+.pf-mach-eenheid .pf-klein { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Blok Machines in een taak */
+.pf-mach-pil { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.pf-mach-pil.ok { background: #E3F4EA; color: #17603A; }
+.pf-mach-pil.krap { background: #FDF0D5; color: #7A4A00; }
+.pf-mach-pil.fout { background: #FBE1E1; color: #8E1B1B; }
+.pf-machsoort { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--t-rand, #E3E8EF); }
+.pf-machlabel { color: var(--t-tekst-2, #4A5A75); }
+.pf-machlabel::before { content: 'Machines: '; font-weight: 600; }

@@ -5,6 +5,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { dagLijst, label, dagNaam, kanTotTekst, sleutel, uitSleutel, canoniek, uurKort, leesUur, wedstrijd, fase, FASE_NAAM } from './dagen';
 import { locatieTekst, momentNaam, momentDagen, bestelRijen } from './bestelling';
+import { machineLabels } from './machines';
 import { leveringInTaak } from './itemPlanning';
 import { StatusKeuze, STATUS_TAAK, Seg, Chips, Bewaarveld, TabNotities, DagKiezer, Keuze, Zoek, Paneel, SoortKleuren } from './gedeeld';
 import { opId, soortKleur } from './data';
@@ -186,6 +187,7 @@ export default function TabPlanning({ f, planId, naar }) {
   const nFilters = [soort !== 'Alles', enkelOpen, !toonProg].filter(Boolean).length;
   const pijl = <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
+  const machBij = machineLabels(f);
   const rijVan = (r) => {
     if (r.soort === 'prog') return <tr key={`p${r.p.id}`} className="prog"><td /><td className="pf-uur">{r.uur || '–'}{uurKort(r.p.uur_tot) && <small>{uurKort(r.p.uur_tot)}</small>}</td><td colSpan={4}><span className="pf-soortik prog" aria-hidden="true" /><b>{r.p.wat}</b><small>Programma</small></td></tr>;
     if (r.soort === 'levering') {
@@ -193,7 +195,8 @@ export default function TabPlanning({ f, planId, naar }) {
       return [
         <tr key={`l${lk}`} className={`${isOpen ? 'gekozen' : ''} ${l.status === 'klaar' ? 'klaar' : ''} ${soortKleur(f, 'Levering') ? 'pf-soortrij' : ''}`} style={soortKleur(f, 'Levering') ? { '--soort': soortKleur(f, 'Levering') } : undefined}><td className="pf-pijlcel"><span className="pf-vakjes"><span /> {(rs.length > 0 || levItemIds(l).length > 0 || f.schrijven) ? <button className="pf-pijl" aria-expanded={isOpen} aria-label="Wat en waar tonen, met kaart en opmerking" onClick={() => setLevOpen(isOpen ? null : lk)}>{pijl}</button> : <span />}</span></td><td className="pf-uur">{r.uur || '–'}{uurKort(l.uur_tot) && <small>{uurKort(l.uur_tot)}</small>}</td>
           <td><span className={`pf-soortik ${l.werk ? 'werk' : 'lev'}`} aria-hidden="true" />{naar ? <button className="pf-rijknop wat" title="Open de bestelling bij deze leverancier" onClick={() => naar('leveranciers', { lev: l.site_leverancier_id })}>{l.naam || levTitel(l)}</button> : <b>{l.naam || levTitel(l)}</b>}
-            {(l.naam || l.wat || kanTotTekst(plan, l)) && <small style={{ color: 'var(--t-tekst)' }}>{[l.naam && levTitel(l), kanTotTekst(plan, l), l.wat].filter(Boolean).join(' · ')}</small>}</td>
+            {(l.naam || l.wat || kanTotTekst(plan, l)) && <small style={{ color: 'var(--t-tekst)' }}>{[l.naam && levTitel(l), kanTotTekst(plan, l), l.wat].filter(Boolean).join(' · ')}</small>}
+            {machBij.levering.get(l.id) && <small className="pf-machlabel" title="Machines voor deze regel (tab Machines)">{machBij.levering.get(l.id)}</small>}</td>
           <td>{waar || (levItemIds(l).length ? <span className="pf-stil">{levItemIds(l).length} {levItemIds(l).length === 1 ? 'item' : 'items'} op de kaart</span> : l.werk ? <span className="pf-stil">–</span> : <span className="pf-stil">Leverpunt ontbreekt</span>)}</td>
           <td>{l.lev?.naam && naar ? <button className="pf-link" onClick={() => naar('leveranciers', { lev: l.site_leverancier_id })}>{l.lev.naam}</button> : l.lev?.naam}</td>
           <td><StatusKeuze waarde={l.status} opties={STATUS_TAAK} uit={!f.schrijven} label="Status levering" onChange={(v) => f.wijzig('leveringen', l.id, { status: v })} /></td></tr>,
@@ -236,7 +239,8 @@ export default function TabPlanning({ f, planId, naar }) {
         <td className="pf-pijlcel"><span className="pf-vakjes">{f.schrijven ? <input type="checkbox" checked={sel.has(d.id)} onChange={() => kies(d.id)} aria-label="Selecteren" /> : <span />}{ids.length > 0 || t.info ? <button className="pf-pijl" aria-expanded={tOpen} aria-label={t.info ? 'Info tonen' : 'Toon op de kaart'} title={t.info ? 'Info tonen' : 'Toon op de kaart'} onClick={() => setLevOpen(tOpen ? null : tk)}>{pijl}</button> : <span />}</span></td>
         <td className="pf-uur">{r.uur || '–'}{uurKort(d.uur_tot) && <small>{uurKort(d.uur_tot)}</small>}</td>
         <td><span className="pf-soortik taak" aria-hidden="true" /><button className="pf-rijknop wat" onClick={() => setOpen(t.id)}>{t.titel}</button>
-          <small>{[t.soort, t.relatie === 'afbraak' && 'afbraak', meer > 1 && `${meer} dagen`, ...levBijTaak(t).map((l) => `met ${momentNaam(l).toLowerCase()} ${l.lev?.naam || ''}`.trim())].filter(Boolean).join(' · ')}</small></td>
+          <small>{[t.soort, t.relatie === 'afbraak' && 'afbraak', meer > 1 && `${meer} dagen`, ...levBijTaak(t).map((l) => `met ${momentNaam(l).toLowerCase()} ${l.lev?.naam || ''}`.trim())].filter(Boolean).join(' · ')}</small>
+          {machBij.taak.get(t.id) && <small className="pf-machlabel" title="Machines voor deze taak (tab Machines)">{machBij.taak.get(t.id)}</small>}</td>
         <td>{w.tekst ? <span className={w.verloren ? 'pf-let' : ''}>{w.tekst}{w.verloren && <small>koppeling met de kaart verloren</small>}</span> : <span className="pf-stil">–</span>}</td>
         <td className={wie ? '' : 'pf-let'}>{wie || 'Niemand'}</td>
         <td><StatusKeuze waarde={d.status} opties={STATUS_TAAK} label={`Status van ${t.titel}`} uit={!f.schrijven}

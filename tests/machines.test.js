@@ -59,3 +59,14 @@ test('machines: zelfde machine met een andere periode krijgt eigen nummers en ei
   // Taak t2 staat op dag -9: buiten beide periodes, dus geen enkel nummer vrij.
   expect(vrijVoorTaak(ff, so, 't2').vrijeNummers).toEqual([]);
 });
+test('machines: bewaarde volgnummers blijven vast als een andere regel verandert', async () => {
+  const { nummersTeBewaren } = await import('../components/fiche/machines');
+  const basis = { leveringen: [], taak_machines: [],
+    bestelregels: [{ id: 'a', site_leverancier_id: 'sl', wat: 'Gator diesel', aantal: 1, volgorde: 0, machine_nummers: ['001'] }, { id: 'b', site_leverancier_id: 'sl', wat: 'Gator diesel', aantal: 1, volgorde: 1, machine_nummers: ['002'] }] };
+  // Regel a krijgt er een toestel bij: het nieuwe wordt 003, regel b blijft 002.
+  const ff = f({ ...basis, bestelregels: [{ ...basis.bestelregels[0], aantal: 2 }, basis.bestelregels[1]] });
+  const so = machineSoorten(ff)[0];
+  expect(so.regels[0].nummers).toEqual(['001', '003']); expect(so.regels[1].nummers).toEqual(['002']);
+  expect(so.nummers).toEqual(['001', '002', '003']);
+  expect(nummersTeBewaren([so])).toEqual([{ id: 'a', machine_nummers: ['001', '003'] }]);
+});
