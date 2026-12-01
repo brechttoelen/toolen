@@ -3,7 +3,7 @@
 //                van hun levering tot hun ophaling. Geteld per soort (de naam van de regel).
 //   Gebruikt:    maps.taak_machines, één rij per toestel dat een taak nodig heeft, met een intern volgnummer (001…).
 //                Een taak houdt haar machines vast op elke dag waarop ze gepland staat.
-import { bestelRijen } from './bestelling';
+import { bestelRijen, momentDagen, momentNaam } from './bestelling';
 import { datumVan } from './dagen';
 
 export const soortSleutel = (n) => String(n || '').trim().toLowerCase();
@@ -81,13 +81,20 @@ export function toewijzingen(f) {
   const lev = new Map((f.d.leveranciers || []).map((l) => [l.id, l]));
   const pers = new Map((f.d.personen || []).map((p) => [p.id, p]));
   const dagenVan = new Map();
+  const lvg = new Map((f.d.leveringen || []).map((l) => [l.id, l])); const sls = new Map((f.d.site_leveranciers || []).map((x) => [x.id, x]));
   return (f.d.taak_machines || []).map((m) => {
+    // Een regel uit de planning die geen taak is (levering, ophaling, opbouw, afbraak): bij = { id, titel }.
+    const l = !m.taak_id && m.levering_id ? lvg.get(m.levering_id) : null;
+    const lNaam = l ? lev.get(sls.get(l.site_leverancier_id)?.leverancier_id)?.naam || '' : '';
+    const bij = l ? { id: l.id, titel: l.naam || `${momentNaam(l)}${lNaam ? ` · ${lNaam}` : ''}`, levering: l } : null;
     const t = taken.get(m.taak_id) || null;
     if (m.taak_id && !t) return null;
     if (t && !dagenVan.has(t.id)) dagenVan.set(t.id, taakDagen(f, t.id));
     // Een blokje met een eigen periode (in de kalender gezet) houdt die; anders gelden de dagen van de taak.
     const eigen = m.dag != null ? Array.from({ length: Math.max(1, Number(m.dagen) || 1) }, (_, i) => ({ rang: dagRang(f.plan, m.anker || 'start', m.dag) + i, anker: m.anker || 'start', dag: Number(m.dag) + i, van: null, tot: null, eigen: true })) : null;
-    return { m, t, dagen: eigen || (t ? dagenVan.get(t.id) : []), wie: (t && (lev.get(t.wie_leverancier_id)?.naam || t.wie_tekst || pers.get(t.wie_persoon_id)?.naam || t.wie_persoon_tekst)) || m.label || '' };
+    const lDagen = l ? momentDagen(f.plan, l).map((c) => ({ rang: dagRang(f.plan, c.anker, c.dag), anker: c.anker, dag: c.dag, van: uur(l.uur_van), tot: uur(l.uur_tot) })) : [];
+    return { m, t, bij: t ? { id: t.id, titel: t.titel } : bij, dagen: eigen || (t ? dagenVan.get(t.id) : lDagen),
+      wie: (t && (lev.get(t.wie_leverancier_id)?.naam || t.wie_tekst || pers.get(t.wie_persoon_id)?.naam || t.wie_persoon_tekst)) || m.label || lNaam || '' };
   }).filter(Boolean);
 }
 
@@ -106,7 +113,7 @@ export function vrijVoorTaak(f, soort, taakId, alle = toewijzingen(f)) {
     if (vrij == null || b - g < vrij) { vrij = b - g; totaal = b; }
   }
   const bezet = new Set(anderen.map((x) => x.m.nummer).filter(Boolean));
-  return { totaal: totaal ?? soort.totaal, anderen: anderen.length, vrij: vrij ?? soort.totaal, door: [...new Set(anderen.map((x) => x.t?.titel || x.m.label || 'een blokje zonder taak'))], vrijeNummers: (soort.nummers || []).filter((n) => !bezet.has(n)) };
+  return { totaal: totaal ?? soort.totaal, anderen: anderen.length, vrij: vrij ?? soort.totaal, door: [...new Set(anderen.map((x) => x.bij?.titel || x.m.label || 'een blokje zonder taak'))], vrijeNummers: (soort.nummers || []).filter((n) => !bezet.has(n)) };
 }
 
 // Overzicht per soort en per dag: { dagen: [rang…], perDag: Map(rang → { beschikbaar, gebruikt, vrij }), perNummer: Map(nummer|'' → Map(rang → [toewijzing])) }.

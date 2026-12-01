@@ -439,3 +439,16 @@
 .pf-mach-keuze > b { align-self: center; }
 .pf-mach-keuze > .pf-stil { align-self: center; }
 .pf-mach-veld { display: flex; flex-direction: column; gap: 4px; min-width: 220px; flex: 1 1 220px; }
+
+.pf-mach-blok.sleep { cursor: grab; touch-action: none; user-select: none; }
+.pf-mach-blok.sleep.eerste { border-left: 4px solid rgba(255,255,255,.55); }
+.pf-mach-blok.sleep.laatste { border-right: 4px solid rgba(255,255,255,.55); }
+.pf-mach-blok:not(.eerste) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.pf-mach-blok:not(.laatste) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+/* Machines: de dagen en de kolom met toestellen blijven staan tijdens het scrollen; het invulvak ook. */
+.pf-mach-scroll { max-height: calc(100vh - 230px); overflow: auto; }
+.pf-mach thead th { position: sticky; top: 0; z-index: 2; }
+.pf-mach thead th.vast { z-index: 4; }
+.pf-mach tbody .vast { z-index: 3; }
+.pf-mach tr.soort th.vast { background: #F6F7F9; }
+.pf-mach-keuze { position: sticky; top: 8px; z-index: 6; box-shadow: 0 4px 14px rgba(2, 32, 86, .10); }
