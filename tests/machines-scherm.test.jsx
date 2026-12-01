@@ -27,5 +27,5 @@ it('tab Machines: toestellen met periode, blokjes over meerdere dagen, weken, bo
   for (const t of ['Gator diesel', 'toestellen', 'Week 2', 'Gigant', 'Sign crew', 'pf-mach-band', 'Botsingen', 'data-rij="gator diesel|002"']) expect(html).toContain(t);
   // Het blokje van Gigant staat op één dag; rij 002 heeft een overlap en tekent per dag.
   expect(html).toContain('class="blok bots"');
-  expect(html.replace(/<!-- -->/g, '')).toMatch(/001<small>[^<]*10 jan/);
+  expect(html.replace(/<!-- -->/g, '')).toMatch(/001<\/button><small>[^<]*10 jan/);
 });
