@@ -55,7 +55,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
     if (!n) return;
     await f.voegToe('taak_dagen', { taak_id: n.id, anker: 'einde', dag: 1, uitvoerder_persoon_id: dagen[0]?.uitvoerder_persoon_id || null });
     if (kop.length) await f.voegToe('taak_koppelingen', kop.map(({ soort, item_id, groep_id, laag_id, laaggroep, label: lb }) => ({ taak_id: n.id, soort, item_id, groep_id, laag_id, laaggroep, label: lb })));
-    f.meld('Afbraak toegevoegd op D+1, zelfde plek en uitvoerder');
+    f.meld('Afbraak toegevoegd op de dag na de wedstrijd, zelfde plek en uitvoerder');
   };
   const ouder = t.ouder_id && (f.d.taken || []).find((x) => x.id === t.ouder_id);
 

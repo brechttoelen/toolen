@@ -169,7 +169,7 @@ export function TabInfo({ f }) {
             <label><span className="t-label">Eerste wedstrijddag</span><input className="t-veld" type="date" value={plan.wedstrijd_van || ''} disabled={!s} onChange={(e) => f.planWijzig({ wedstrijd_van: e.target.value || null, ...(!plan.wedstrijd_tot || plan.wedstrijd_tot < e.target.value ? { wedstrijd_tot: e.target.value || null } : {}) })} /></label>
             <label><span className="t-label">Laatste wedstrijddag</span><input className="t-veld" type="date" value={plan.wedstrijd_tot || ''} min={plan.wedstrijd_van || undefined} disabled={!s} onChange={(e) => f.planWijzig({ wedstrijd_tot: e.target.value || null })} /></label>
           </div>
-          <span className="pf-stil pf-klein">Taken staan tegenover de wedstrijddag (D-3, D, D+1). Verzet je de datum, dan schuift alles mee.{event?.datum && !plan.wedstrijd_van ? ` Het event staat op ${datumTekst(new Date(`${event.datum}T12:00:00`), true)}.` : ''}</span>
+          <span className="pf-stil pf-klein">Taken staan tegenover de wedstrijddag. Verzet je de datum, dan schuift alles mee.{event?.datum && !plan.wedstrijd_van ? ` Het event staat op ${datumTekst(new Date(`${event.datum}T12:00:00`), true)}.` : ''}</span>
           {s && event?.datum && plan.wedstrijd_van !== event.datum && <button className="pf-link" style={{ alignSelf: 'flex-start' }} onClick={() => f.planWijzig({ wedstrijd_van: event.datum, wedstrijd_tot: event.einddatum || event.datum })}>Datum van het event overnemen</button>}
         </section>
         <section className="pf-kaart">

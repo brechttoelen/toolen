@@ -313,7 +313,7 @@ export default function TabPlanning({ f, planId, naar }) {
             const rs = perDag.get(x.k) || []; const o = rs.filter(openOp).length; const fs = fase(plan, x.anker, x.dag);
             return <button key={x.k} data-k={x.k} role="tab" aria-selected={actiefK === x.k} className={`${actiefK === x.k ? 'aan' : ''} ${fs} ${x.k === vandaagK ? 'vandaag' : ''} ${rs.length ? '' : 'leeg'}`} onClick={() => naarDag(x.k)}>
               <span>{x.datum ? x.datum.toLocaleDateString('nl-BE', { weekday: 'short', day: 'numeric' }) : label(plan, x.anker, x.dag)}</span>
-              <small>{x.datum ? label(plan, x.anker, x.dag) : ''}{o ? <i>{o}</i> : null}</small>
+              <small>{o ? <i>{o}</i> : null}</small>
             </button>;
           })}
         </div>

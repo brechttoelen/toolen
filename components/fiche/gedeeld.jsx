@@ -156,7 +156,6 @@ export function DagKiezer({ plan, anker, dag, onChange, label = 'Dag', uit = fal
       <span className="pf-dag" style={style}>
         <input className="t-veld" type="date" value={d ? isoDag(d) : ''} disabled={uit} aria-label={label}
           onChange={(e) => { if (e.target.value) onChange(vanDatum(plan, e.target.value)); else if (leeg) onChange(null); }} />
-        {metLabel && heeft && <span className="lab">{dagLabel(plan, anker, dag)}</span>}
       </span>
     );
   }

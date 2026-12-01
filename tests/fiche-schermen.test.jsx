@@ -66,8 +66,8 @@ describe('schermen van de fiche renderen zonder fouten', () => {
     const f = fiche(true);
     const html = renderToString(<TabPlanning f={f} planId={f.plan.id} />);
     // Standaard alle dagen in één lijst, met een dagstrook om te springen.
-    for (const t of ['pf-dagstrook', 'do 26 mrt · D-3', 'za 28 mrt · D-1', 'ma 30 mrt · D+1', 'Levering · Delrue', 'Afbraak hekken', 'Start']) expect(html).toContain(t);
-    expect(html.indexOf('do 26 mrt · D-3')).toBeLessThan(html.indexOf('ma 30 mrt · D+1'));
+    for (const t of ['pf-dagstrook', 'do 26 mrt', 'za 28 mrt', 'ma 30 mrt', 'Levering · Delrue', 'Afbraak hekken', 'Start']) expect(html).toContain(t);
+    expect(html.indexOf('do 26 mrt')).toBeLessThan(html.indexOf('ma 30 mrt'));
   });
   it('budget telt facturen en catering', () => {
     const html = renderToString(<TabBudget f={fiche(true)} />);

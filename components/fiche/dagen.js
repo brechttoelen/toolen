@@ -114,11 +114,10 @@ export function dagLijst(plan, gebruikt = []) {
   return uit;
 }
 
-// "vr 27 mrt · D-2" of enkel "D-2" zonder wedstrijddag.
+// "vr 27 mrt", of "D-2" zolang er geen wedstrijddag is ingesteld.
 export function dagNaam(plan, anker, dag) {
   const d = datumVan(plan, anker, dag);
-  const l = label(plan, anker, dag);
-  return d ? `${datumTekst(d)} · ${l}` : l;
+  return d ? datumTekst(d) : label(plan, anker, dag);
 }
 
 // Uur 'HH:MM:SS' → 'HH:MM'.

@@ -89,7 +89,7 @@ function PerDag({ f, crew, lev }) {
   return <>
     <div className="pf-tabvak">
       <table className="pf-tabel" style={{ minWidth: 260 + kols.length * 76 }}>
-        <thead><tr><th className="vastlinks" style={{ minWidth: 190 }}>Voor wie</th>{kols.map((x) => { const i = kolInfo(x.k); return <th key={x.k} className="getal" style={{ minWidth: 70 }}><span style={{ color: 'var(--t-tekst)' }}>{dagNaam(plan, x.anker, x.dag).split(' · ')[0]}</span><small style={{ display: 'block', fontWeight: 400 }}>{label(plan, x.anker, x.dag)}{i.menu ? ` · ${i.menu}` : ''}</small></th>; })}<th className="getal">Totaal</th></tr></thead>
+        <thead><tr><th className="vastlinks" style={{ minWidth: 190 }}>Voor wie</th>{kols.map((x) => { const i = kolInfo(x.k); return <th key={x.k} className="getal" style={{ minWidth: 70 }}><span style={{ color: 'var(--t-tekst)' }}>{dagNaam(plan, x.anker, x.dag)}</span>{i.menu ? <small style={{ display: 'block', fontWeight: 400 }}>{i.menu}</small> : null}</th>; })}<th className="getal">Totaal</th></tr></thead>
         <tbody>
           {!groepen.length && <tr><td colSpan={kols.length + 2} className="pf-leeg">Nog geen maaltijden. Voeg een dag en een groep toe, of neem ze over van een vorige editie.</td></tr>}
           {groepen.map((g) => (
