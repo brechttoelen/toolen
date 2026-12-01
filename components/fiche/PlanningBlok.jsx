@@ -109,10 +109,10 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
 
   // ---------- Een bestaande regel aanpassen of loskoppelen ----------
   const rijSleutel = (r) => `${r.taakId || r.leveringId}:${r.dagId || ''}`;
-  const startBewerk = (r) => { setOpen(null); setMelding(''); setBewerk(bewerk?.sleutel === rijSleutel(r) ? null : { sleutel: rijSleutel(r), r, titel: r.titel, k: r.anker == null ? STANDAARD_DAG[r.soort] || 'start:-1' : dagSleutel(r.anker, r.dag), uur: r.uur || '' }); };
+  const startBewerk = (r) => { setOpen(null); setMelding(''); setBewerk(bewerk?.sleutel === rijSleutel(r) ? null : { sleutel: rijSleutel(r), r, titel: r.leveringId ? r.naam || '' : r.titel, k: r.anker == null ? STANDAARD_DAG[r.soort] || 'start:-1' : dagSleutel(r.anker, r.dag), uur: r.uur || '' }); };
   const bewaarBewerk = async () => {
     const { r } = bewerk; const dk = uitSleutel(bewerk.k); const u = leesUur(bewerk.uur); if (bewerk.uur && !u) throw new Error('Uur niet herkend, bv. 07:30');
-    if (r.leveringId) fout(await maps().from('leveringen').update({ ...dk, uur_van: u }).eq('id', r.leveringId));
+    if (r.leveringId) fout(await maps().from('leveringen').update({ ...dk, uur_van: u, naam: bewerk.titel.trim() || null }).eq('id', r.leveringId));
     else {
       const t = bewerk.titel.trim(); if (t && t !== r.titel) fout(await maps().from('taken').update({ titel: t }).eq('id', r.taakId));
       if (r.dagId) fout(await maps().from('taak_dagen').update({ ...dk, uur_van: u }).eq('id', r.dagId));
@@ -135,37 +135,12 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
     setMelding(`Losgekoppeld van "${r.titel}". De regel blijft in de planning staan.`); setBewerk(null);
   };
 
-  // Levering of ophaling omzetten naar een taak met een eigen naam, of samenvoegen met een bestaande taak (één regel).
-  // De gekozen items gaan uit de levering; blijft die leeg achter en hangt er niets anders aan, dan verdwijnt ze.
-  const zetOm = async () => {
-    const { r } = bewerk; const ids = items.map((i) => i.id);
-    const l = fout(await maps().from('leveringen').select('id, site_leverancier_id, soort, item_ids, laag_ids').eq('id', r.leveringId).single()).data;
-    const mijn = (l.item_ids || []).filter((id) => ids.includes(id));
-    if (!mijn.length) throw new Error('Deze items hangen via hun laag aan deze levering: pas dat aan in de fiche.');
-    let taakId = bewerk.naarTaak || null; let naam = '';
-    if (taakId) {
-      naam = (d?.taken || []).find((t) => t.id === taakId)?.titel || 'de taak';
-      const al = fout(await maps().from('taak_koppelingen').select('item_id').eq('taak_id', taakId).in('item_id', mijn));
-      const heeft = new Set((al.data || []).map((x) => x.item_id));
-      const rijen = items.filter((i) => mijn.includes(i.id) && !heeft.has(i.id)).map((i) => ({ taak_id: taakId, soort: 'item', item_id: i.id, label: i.naam || null }));
-      if (rijen.length) fout(await maps().from('taak_koppelingen').insert(rijen));
-    } else {
-      naam = (bewerk.taakNaam || '').trim(); if (!naam) throw new Error('Geef de taak een naam.');
-      const dk = uitSleutel(bewerk.k); const u = leesUur(bewerk.uur); if (bewerk.uur && !u) throw new Error('Uur niet herkend, bv. 07:30');
-      const n = fout(await maps().from('taken').insert({ plan_id: planId, titel: naam, wie_leverancier_id: d?.slLev?.get(l.site_leverancier_id) || null, relatie: l.soort === 'ophaling' ? 'afbraak' : null }).select('id').single());
-      taakId = n.data.id;
-      fout(await maps().from('taak_dagen').insert({ taak_id: taakId, ...dk, uur_van: u }));
-      fout(await maps().from('taak_koppelingen').insert(items.filter((i) => mijn.includes(i.id)).map((i) => ({ taak_id: taakId, soort: 'item', item_id: i.id, label: i.naam || null }))));
-    }
-    const rest = (l.item_ids || []).filter((id) => !mijn.includes(id));
-    let weg = false;
-    if (!rest.length && !(l.laag_ids || []).length) {
-      // Niets meer aan deze levering: weghalen, tenzij een bestelregel of taak er nog naar verwijst.
-      const [b1, b2, t1] = await Promise.all([maps().from('bestelregels').select('id').eq('levering_id', l.id).limit(1), maps().from('bestelregels').select('id').eq('ophaling_id', l.id).limit(1), maps().from('taken').select('id').eq('levering_id', l.id).limit(1)]);
-      if (!(b1.data || []).length && !(b2.data || []).length && !(t1.data || []).length) { fout(await maps().from('leveringen').delete().eq('id', l.id)); weg = true; }
-    }
-    if (!weg) fout(await maps().from('leveringen').update({ item_ids: rest }).eq('id', l.id));
-    setMelding(`${bewerk.naarTaak ? 'Samengevoegd met' : 'Omgezet naar de taak'} "${naam}".${weg ? ' De levering is uit de planning.' : ' De levering blijft staan voor de andere items.'}`); setBewerk(null);
+  // Twee leveringen of ophalingen van dezelfde leverancier samenvoegen tot één regel. Het blijft een levering,
+  // dus de bestelling en de leverfiche van de leverancier volgen mee.
+  const voegSamen = async () => {
+    if (!bewerk.metLev) return;
+    fout(await maps().rpc('leveringen_samenvoegen', { p_doel: bewerk.r.leveringId, p_bron: bewerk.metLev }));
+    setMelding('Samengevoegd tot één regel.'); setBewerk(null);
   };
 
   // ---------- Alles in één keer ----------
@@ -203,7 +178,7 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
           </div>
           {aan && (
             <div className="fm-planform" style={{ marginBottom: 6 }}>
-              {r.leveringId ? <b>{r.titel}</b> : <input value={bewerk.titel} onChange={(e) => setBewerk({ ...bewerk, titel: e.target.value })} aria-label="Titel in de planning" />}
+              <input value={bewerk.titel} onChange={(e) => setBewerk({ ...bewerk, titel: e.target.value })} aria-label={r.leveringId ? 'Naam in de planning' : 'Titel in de planning'} placeholder={r.leveringId ? 'Naam, bv. Rijplaten Kinepolis' : ''} />
               <div style={{ display: 'flex', gap: 6 }}>
                 <DagKiezer plan={p} {...uitSleutel(bewerk.k)} metLabel={false} onChange={(x) => setBewerk({ ...bewerk, k: dagSleutel(x.anker, x.dag) })} style={{ flex: 1, minWidth: 0 }} />
                 <input value={bewerk.uur} onChange={(e) => setBewerk({ ...bewerk, uur: e.target.value })} placeholder="uur" aria-label="Uur" style={{ width: 64 }} />
@@ -215,22 +190,21 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
                 <button className="fm-knop klein" onClick={() => setBewerk(null)}>Annuleren</button>
                 <a className="fm-knop klein" href={`/maps/${planId}/fiche?tab=planning`} style={{ textDecoration: 'none' }}>Open in de fiche</a>
               </div>
-              {r.leveringId && (
-                <details className="fm-meer" open={!!bewerk.om} onToggle={(e) => { if (e.currentTarget.open !== !!bewerk.om) setBewerk({ ...bewerk, om: e.currentTarget.open, taakNaam: bewerk.taakNaam ?? `${r.soort === 'ophaling' ? 'Ophaling' : 'Levering'} ${wat}` }); }}>
-                  <summary>Omzetten naar een taak of samenvoegen</summary>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 6 }}>
-                    <label className="fm-sub">Nieuwe taak met deze naam<input value={bewerk.taakNaam || ''} disabled={!!bewerk.naarTaak} onChange={(e) => setBewerk({ ...bewerk, taakNaam: e.target.value })} style={{ display: 'block', width: '100%' }} /></label>
-                    {(d?.taken || []).some((t) => !t.voorbereiding) && <label className="fm-sub">Of samenvoegen met een bestaande taak (één regel)
-                      <select value={bewerk.naarTaak || ''} onChange={(e) => setBewerk({ ...bewerk, naarTaak: e.target.value || null })} style={{ display: 'block', width: '100%' }}>
-                        <option value="">Nee, een nieuwe taak maken</option>
-                        {regels.filter((x) => x.taakId).filter((x, j, a) => a.findIndex((y) => y.taakId === x.taakId) === j).map((x) => <option key={x.taakId} value={x.taakId}>{x.titel} · {wanneerTekst(p, x)}</option>)}
-                        {(d?.taken || []).filter((t) => !t.voorbereiding && !regels.some((x) => x.taakId === t.id)).sort((a, b) => a.titel.localeCompare(b.titel, 'nl')).map((t) => <option key={t.id} value={t.id}>{t.titel}</option>)}
-                      </select></label>}
-                    <div className="fm-sub">{bewerk.naarTaak ? 'De items komen bij die taak; dag en uur van de taak blijven.' : 'De taak krijgt de dag, het uur en de leverancier van deze levering.'} De items gaan uit de levering, die daarna niet meer in de bestelling of leverfiche van de leverancier staat.</div>
-                    <button className="fm-knop klein zwart" disabled={bezig} onClick={eenKeer(zetOm)}>{bezig ? 'Bezig…' : bewerk.naarTaak ? 'Samenvoegen' : 'Omzetten naar taak'}</button>
-                  </div>
-                </details>
-              )}
+              {r.leveringId && (() => {
+                const andere = (d?.leveringen || []).filter((x) => x.id !== r.leveringId && x.site_leverancier_id === r.slId && (x.soort === 'ophaling' ? 'ophaling' : 'levering') === r.soort);
+                if (!andere.length) return <div className="fm-sub">Een naam maakt er een eigen regel van in de planning; het blijft een {r.soort} in de bestelling en de leverfiche.</div>;
+                return (
+                  <label className="fm-sub">Samenvoegen met een andere {r.soort} van deze leverancier (één regel)
+                    <span style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+                      <select value={bewerk.metLev || ''} onChange={(e) => setBewerk({ ...bewerk, metLev: e.target.value || null })} style={{ flex: 1, minWidth: 0 }}>
+                        <option value="">Kies…</option>
+                        {andere.map((x) => <option key={x.id} value={x.id}>{x.naam || SOORT_NAAM[r.soort]} · {dagNaam(p, x.anker, x.dag)}{x.uur_van ? ` ${String(x.uur_van).slice(0, 5)}` : ''} · {(x.item_ids || []).length} items</option>)}
+                      </select>
+                      <button className="fm-knop klein" disabled={!bewerk.metLev || bezig} onClick={eenKeer(voegSamen)}>Samenvoegen</button>
+                    </span>
+                  </label>
+                );
+              })()}
             </div>
           )}
         </div>

@@ -87,7 +87,7 @@ export default function TabPlanning({ f, planId, naar }) {
   }
   // Een opbouw of afbraak over meerdere dagen staat op elke dag van de periode.
   if (soort === 'Alles' || soort === 'Levering') for (const l of leveringen) {
-    if ((enkelOpen && l.status === 'klaar') || (q && !past(levTitel(l), l.wat, levWaar(l), regelTekst(l)))) continue;
+    if ((enkelOpen && l.status === 'klaar') || (q && !past(l.naam, levTitel(l), l.wat, levWaar(l), regelTekst(l)))) continue;
     momentDagen(plan, l).forEach((c, n, alle) => rijen.push({ soort: 'levering', k: sleutel(c.anker, c.dag), uur: uurKort(l.uur_van), l, n, van: alle.length }));
   }
   if (toonProg && soort === 'Alles') for (const p of programma) {
@@ -187,13 +187,29 @@ export default function TabPlanning({ f, planId, naar }) {
       const l = r.l; const lk = `${l.id}-${r.n || 0}`; const isOpen = levOpen === lk; const rs = regelsBij(l); const waar = levWaar(l);
       return [
         <tr key={`l${lk}`} className={`${isOpen ? 'gekozen' : ''} ${l.status === 'klaar' ? 'klaar' : ''} ${soortKleur(f, 'Levering') ? 'pf-soortrij' : ''}`} style={soortKleur(f, 'Levering') ? { '--soort': soortKleur(f, 'Levering') } : undefined}><td className="pf-pijlcel"><span className="pf-vakjes"><span /> {(rs.length > 0 || levItemIds(l).length > 0 || f.schrijven) ? <button className="pf-pijl" aria-expanded={isOpen} aria-label="Wat en waar tonen, met kaart en opmerking" onClick={() => setLevOpen(isOpen ? null : lk)}>{pijl}</button> : <span />}</span></td><td className="pf-uur">{r.uur || '–'}{uurKort(l.uur_tot) && <small>{uurKort(l.uur_tot)}</small>}</td>
-          <td><span className={`pf-soortik ${l.werk ? 'werk' : 'lev'}`} aria-hidden="true" />{naar ? <button className="pf-rijknop wat" title="Open de bestelling bij deze leverancier" onClick={() => naar('leveranciers', { lev: l.site_leverancier_id })}>{levTitel(l)}</button> : <b>{levTitel(l)}</b>}
-            {l.wat && <small style={{ color: 'var(--t-tekst)' }}>{l.wat}</small>}</td>
+          <td><span className={`pf-soortik ${l.werk ? 'werk' : 'lev'}`} aria-hidden="true" />{naar ? <button className="pf-rijknop wat" title="Open de bestelling bij deze leverancier" onClick={() => naar('leveranciers', { lev: l.site_leverancier_id })}>{l.naam || levTitel(l)}</button> : <b>{l.naam || levTitel(l)}</b>}
+            {(l.naam || l.wat) && <small style={{ color: 'var(--t-tekst)' }}>{[l.naam && levTitel(l), l.wat].filter(Boolean).join(' · ')}</small>}</td>
           <td>{waar || (levItemIds(l).length ? <span className="pf-stil">{levItemIds(l).length} {levItemIds(l).length === 1 ? 'item' : 'items'} op de kaart</span> : l.werk ? <span className="pf-stil">–</span> : <span className="pf-stil">Leverpunt ontbreekt</span>)}</td>
           <td>{l.lev?.naam && naar ? <button className="pf-link" onClick={() => naar('leveranciers', { lev: l.site_leverancier_id })}>{l.lev.naam}</button> : l.lev?.naam}</td>
           <td><StatusKeuze waarde={l.status} opties={STATUS_TAAK} uit={!f.schrijven} label="Status levering" onChange={(v) => f.wijzig('leveringen', l.id, { status: v })} /></td></tr>,
         isOpen && <tr key={`l${lk}-open`} className="pf-kaartrij"><td colSpan={6}>
           <div className="pf-momentopen">
+            <label className="pf-rij" style={{ flexWrap: 'nowrap' }}><span className="pf-stil">Naam</span><Bewaarveld klasse="t-veld" style={{ flex: 1 }} waarde={l.naam || ''} uit={!f.schrijven} label="Naam in de planning" placeholder={`bv. Rijplaten Kinepolis (zonder naam: ${levTitel(l)})`} onBewaar={(v) => f.wijzig('leveringen', l.id, { naam: v.trim() || null })} /></label>
+            {f.schrijven && (() => {
+              // Samenvoegen: andere leveringen of ophalingen van dezelfde leverancier en soort worden één regel.
+              const andere = leveringen.filter((x) => x.id !== l.id && x.site_leverancier_id === l.site_leverancier_id && x.soort === l.soort && !!x.werk === !!l.werk);
+              if (!andere.length) return null;
+              return (
+                <label className="pf-rij" style={{ flexWrap: 'nowrap' }}><span className="pf-stil">Samenvoegen</span>
+                  <select className="t-veld" style={{ flex: 1 }} value="" aria-label="Samenvoegen met een andere levering" onChange={async (e) => {
+                    const bron = andere.find((x) => x.id === e.target.value); if (!bron) return;
+                    if (await f.rpc('leveringen_samenvoegen', { p_doel: l.id, p_bron: bron.id })) { f.meld(`Samengevoegd tot één regel op ${dagNaam(plan, l.anker, l.dag)}.`); await f.herlaad(); }
+                  }}>
+                    <option value="">Kies een regel om hierbij te voegen…</option>
+                    {andere.map((x) => <option key={x.id} value={x.id}>{x.naam || levTitel(x)} · {dagNaam(plan, x.anker, x.dag)}{x.uur_van ? ` ${uurKort(x.uur_van)}` : ''} · {levItemIds(x).length} items</option>)}
+                  </select></label>
+              );
+            })()}
             <label className="pf-rij" style={{ flexWrap: 'nowrap' }}><span className="pf-stil">Opmerking</span><Bewaarveld klasse="t-veld" style={{ flex: 1 }} waarde={l.wat || ''} uit={!f.schrijven} label="Opmerking bij dit moment" placeholder="bv. over de tramsporen" onBewaar={(v) => f.wijzig('leveringen', l.id, { wat: v.trim() || null })} /></label>
           </div>
           {levItemIds(l).length > 0 && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={levItemIds(l)} details={regelDetails(l)} onSluit={() => setLevOpen(null)} />}

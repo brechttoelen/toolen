@@ -32,7 +32,7 @@ export async function laadPlanning(planId, { vers = false } = {}) {
   const [plan, taken, dagen, kop, lev, sl] = await Promise.all([
     maps().from('plannen').select('id, naam, wedstrijd_van, wedstrijd_tot').eq('id', planId).maybeSingle(),
     t('taken', 'id, titel, soort, relatie, ouder_id, levering_id, voorbereiding'), t('taak_dagen', 'id, taak_id, anker, dag, uur_van, status'),
-    t('taak_koppelingen', 'id, taak_id, soort, item_id, groep_id, laag_id'), t('leveringen', 'id, site_leverancier_id, soort, anker, dag, uur_van, status, item_ids, laag_ids, wat'),
+    t('taak_koppelingen', 'id, taak_id, soort, item_id, groep_id, laag_id'), t('leveringen', 'id, site_leverancier_id, soort, anker, dag, uur_van, status, item_ids, laag_ids, wat, naam'),
     t('site_leveranciers', 'id, leverancier_id'),
   ]);
   const levIds = [...new Set((sl.data || []).map((x) => x.leverancier_id).filter(Boolean))];
@@ -93,7 +93,8 @@ export function regelsVoor(d, items) {
     const n = items.filter((i) => (l.item_ids || []).includes(i.id) || (l.laag_ids || []).includes(i.laag_id)).length;
     if (!n) continue;
     const wat = l.soort === 'ophaling' ? 'Ophaling' : 'Levering';
-    uit.push({ soort: l.soort === 'ophaling' ? 'ophaling' : 'levering', titel: `${wat} · ${d.levNaam.get(l.site_leverancier_id) || ''}`.replace(/ · $/, ''), anker: l.anker, dag: l.dag, uur: uurKort(l.uur_van), status: l.status, leveringId: l.id, n });
+    const std = `${wat} · ${d.levNaam.get(l.site_leverancier_id) || ''}`.replace(/ · $/, '');
+    uit.push({ soort: l.soort === 'ophaling' ? 'ophaling' : 'levering', titel: l.naam ? `${l.naam} (${std})` : std, naam: l.naam || '', slId: l.site_leverancier_id, anker: l.anker, dag: l.dag, uur: uurKort(l.uur_van), status: l.status, leveringId: l.id, n });
   }
   return uit.sort((a, b) => (a.anker == null ? 1 : b.anker == null ? -1 : volg(d.plan, a, b)));
 }
