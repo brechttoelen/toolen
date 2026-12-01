@@ -467,7 +467,7 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
       }).sort((x, y) => x.p - y.p);
       const top = []; const bot = [];
       delen2.forEach(({ r, A, B, ha, hb, n: nv }, q) => {
-        const nx = nv[0] * 0.03; const ny = nv[1] * 0.03; // buiten- of binnenkant van de leuning
+        const uitL = stuk.some((x) => x.vrij && x.leuning) ? 0.1 : 0.03; const nx = nv[0] * uitL; const ny = nv[1] * uitL; // buiten- of binnenkant van de leuning; over een vrije overspanning voor de leuningklemmen langs
         const [z0a, z1a] = zz(r, ha); const [z0b, z1b] = zz(r, hb);
         if (q === 0) { top.push([A[0] + nx, A[1] + ny, z1a]); bot.push([A[0] + nx, A[1] + ny, z0a]); }
         top.push([B[0] + nx, B[1] + ny, z1b]); bot.push([B[0] + nx, B[1] + ny, z0b]);
