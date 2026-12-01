@@ -422,3 +422,20 @@
 .pf-mach-pil.krap { background: #FDF0D5; color: #7A4A00; }
 .pf-mach-pil.fout { background: #FBE1E1; color: #8E1B1B; }
 .pf-machsoort { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--t-rand, #E3E8EF); }
+
+.pf-mach th.weekend { background: #ECEFF3; }
+.pf-mach tr.soort th, .pf-mach tr.soort td { background: #F6F7F9; border-top: 2px solid var(--t-rand-2, #C9D0DB); }
+.pf-mach tr.soort th small { display: block; font-weight: 400; font-size: 11.5px; color: var(--t-tekst-2, #4A5A75); white-space: normal; max-width: 260px; }
+.pf-mach .vast.nr { font-weight: 500; padding-left: 20px; color: var(--t-tekst-2, #4A5A75); }
+.pf-mach td { padding: 2px; min-width: 84px; }
+.pf-mach td.weg { background: repeating-linear-gradient(135deg, #F3F4F6 0 6px, #E5E7EB 6px 7px); }
+.pf-mach td.begin { box-shadow: inset 0 0 0 2px var(--t-blauw, #108AED); }
+.pf-mach-leeg { all: unset; display: block; width: 100%; height: 30px; cursor: cell; border-radius: 4px; }
+.pf-mach-leeg:hover { background: #E3EEFB; }
+.pf-mach-leeg:focus-visible { outline: 2px solid var(--t-blauw, #108AED); outline-offset: -2px; }
+.pf-mach-blok { width: 100%; max-width: none; height: 26px; line-height: 20px; border-radius: 4px; margin: 0; }
+.pf-mach-blok.aan { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--t-tekst, #0B1F3F); position: relative; z-index: 1; }
+.pf-mach-keuze { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding: 12px; margin-bottom: 10px; border: 1px solid var(--t-rand-2, #C9D0DB); border-radius: 10px; background: #FAFBFC; }
+.pf-mach-keuze > b { align-self: center; }
+.pf-mach-keuze > .pf-stil { align-self: center; }
+.pf-mach-veld { display: flex; flex-direction: column; gap: 4px; min-width: 220px; flex: 1 1 220px; }

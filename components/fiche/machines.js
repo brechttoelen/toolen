@@ -82,27 +82,31 @@ export function toewijzingen(f) {
   const pers = new Map((f.d.personen || []).map((p) => [p.id, p]));
   const dagenVan = new Map();
   return (f.d.taak_machines || []).map((m) => {
-    const t = taken.get(m.taak_id); if (!t) return null;
-    if (!dagenVan.has(t.id)) dagenVan.set(t.id, taakDagen(f, t.id));
-    return { m, t, dagen: dagenVan.get(t.id), wie: lev.get(t.wie_leverancier_id)?.naam || t.wie_tekst || pers.get(t.wie_persoon_id)?.naam || t.wie_persoon_tekst || '' };
+    const t = taken.get(m.taak_id) || null;
+    if (m.taak_id && !t) return null;
+    if (t && !dagenVan.has(t.id)) dagenVan.set(t.id, taakDagen(f, t.id));
+    // Een blokje met een eigen periode (in de kalender gezet) houdt die; anders gelden de dagen van de taak.
+    const eigen = m.dag != null ? Array.from({ length: Math.max(1, Number(m.dagen) || 1) }, (_, i) => ({ rang: dagRang(f.plan, m.anker || 'start', m.dag) + i, anker: m.anker || 'start', dag: Number(m.dag) + i, van: null, tot: null, eigen: true })) : null;
+    return { m, t, dagen: eigen || (t ? dagenVan.get(t.id) : []), wie: (t && (lev.get(t.wie_leverancier_id)?.naam || t.wie_tekst || pers.get(t.wie_persoon_id)?.naam || t.wie_persoon_tekst)) || m.label || '' };
   }).filter(Boolean);
 }
 
 // Voor één taak en één soort: hoeveel er zijn, hoeveel andere taken er op die dagen hebben, en welke nummers vrij zijn.
 //   { totaal, anderen, vrij, door: [taaktitels], vrijeNummers } ; vrij telt de toestellen van de taak zelf niet mee als bezet.
 export function vrijVoorTaak(f, soort, taakId, alle = toewijzingen(f)) {
-  const mijn = taakDagen(f, taakId);
+  // De dagen waarop deze taak machines vasthoudt: haar eigen dagen, plus de eigen periode van haar blokjes.
+  const mijn = [...taakDagen(f, taakId), ...alle.filter((x) => x.t?.id === taakId && soortSleutel(x.m.soort) === soort.sleutel && x.m.dag != null).flatMap((x) => x.dagen)];
   const zelfde = alle.filter((x) => soortSleutel(x.m.soort) === soort.sleutel);
-  const anderen = zelfde.filter((x) => x.t.id !== taakId && x.dagen.some((d) => mijn.some((e) => overlapt(d, e))));
+  const anderen = zelfde.filter((x) => x.t?.id !== taakId && x.dagen.some((d) => mijn.some((e) => overlapt(d, e))));
   // Krapste dag van de taak: minste beschikbaar min wat anderen die dag hebben.
   let vrij = null; let totaal = null;
   for (const e of (mijn.length ? mijn : [null])) {
     const b = e ? beschikbaarOp(soort, e.rang) : soort.totaal;
-    const g = e ? zelfde.filter((x) => x.t.id !== taakId && x.dagen.some((d) => overlapt(d, e))).length : 0;
+    const g = e ? zelfde.filter((x) => x.t?.id !== taakId && x.dagen.some((d) => overlapt(d, e))).length : 0;
     if (vrij == null || b - g < vrij) { vrij = b - g; totaal = b; }
   }
   const bezet = new Set(anderen.map((x) => x.m.nummer).filter(Boolean));
-  return { totaal: totaal ?? soort.totaal, anderen: anderen.length, vrij: vrij ?? soort.totaal, door: [...new Set(anderen.map((x) => x.t.titel))], vrijeNummers: (soort.nummers || []).filter((n) => !bezet.has(n)) };
+  return { totaal: totaal ?? soort.totaal, anderen: anderen.length, vrij: vrij ?? soort.totaal, door: [...new Set(anderen.map((x) => x.t?.titel || x.m.label || 'een blokje zonder taak'))], vrijeNummers: (soort.nummers || []).filter((n) => !bezet.has(n)) };
 }
 
 // Overzicht per soort en per dag: { dagen: [rang…], perDag: Map(rang → { beschikbaar, gebruikt, vrij }), perNummer: Map(nummer|'' → Map(rang → [toewijzing])) }.
@@ -116,4 +120,9 @@ export function soortRooster(f, soort, alle = toewijzingen(f)) {
   }
   for (const [rang, p] of perDag) { p.beschikbaar = beschikbaarOp(soort, rang); p.vrij = p.beschikbaar - p.gebruikt; }
   return { dagen: [...perDag.keys()].sort((a, b) => a - b), perDag, perNummer, zonderDag: zelfde.filter((x) => !x.dagen.length) };
+}
+
+// Eén lijst van alle toestellen: [{ soort, nummer, index }] (index = 1…n binnen de soort).
+export function toestellen(soorten) {
+  return soorten.flatMap((so) => so.nummers.map((n, i) => ({ soort: so, nummer: n, index: i + 1 })));
 }

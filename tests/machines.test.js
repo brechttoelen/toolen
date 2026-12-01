@@ -37,3 +37,11 @@ test('machines: rooster toont te kort en wie welk nummer heeft', () => {
   expect(r.perNummer.get('002').get(dag9)).toHaveLength(2);
   expect(r.perNummer.get('001').get(dag9)[0].wie).toBe('Gigant');
 });
+test('machines: blokje met een eigen periode, zonder taak, telt mee en blokkeert zijn nummer', () => {
+  const ff = f({ taak_machines: [{ id: 'b1', taak_id: null, soort: 'Gator diesel', nummer: '001', anker: 'start', dag: -10, dagen: 3, label: 'Gigant' }] });
+  const al = toewijzingen(ff);
+  expect(al[0].dagen.map((d) => d.dag)).toEqual([-10, -9, -8]); expect(al[0].wie).toBe('Gigant');
+  const so = machineSoorten(ff)[0];
+  const v = vrijVoorTaak(ff, so, 't2', al);
+  expect(v.vrij).toBe(2); expect(v.vrijeNummers).toEqual(['002', '003']);
+});
