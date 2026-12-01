@@ -3,7 +3,7 @@
 // Planning van de site: taken per dag (een taak kan op meerdere dagen staan), leveringen
 // en ophalingen van leveranciers, en het programma van de wedstrijd.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { dagLijst, label, dagNaam, sleutel, uitSleutel, canoniek, uurKort, leesUur, wedstrijd, fase, FASE_NAAM } from './dagen';
+import { dagLijst, label, dagNaam, kanTotTekst, sleutel, uitSleutel, canoniek, uurKort, leesUur, wedstrijd, fase, FASE_NAAM } from './dagen';
 import { locatieTekst, momentNaam, momentDagen, bestelRijen } from './bestelling';
 import { leveringInTaak } from './itemPlanning';
 import { StatusKeuze, STATUS_TAAK, Seg, Chips, Bewaarveld, TabNotities, DagKiezer, Keuze, Zoek, Paneel, SoortKleuren } from './gedeeld';
@@ -193,7 +193,7 @@ export default function TabPlanning({ f, planId, naar }) {
       return [
         <tr key={`l${lk}`} className={`${isOpen ? 'gekozen' : ''} ${l.status === 'klaar' ? 'klaar' : ''} ${soortKleur(f, 'Levering') ? 'pf-soortrij' : ''}`} style={soortKleur(f, 'Levering') ? { '--soort': soortKleur(f, 'Levering') } : undefined}><td className="pf-pijlcel"><span className="pf-vakjes"><span /> {(rs.length > 0 || levItemIds(l).length > 0 || f.schrijven) ? <button className="pf-pijl" aria-expanded={isOpen} aria-label="Wat en waar tonen, met kaart en opmerking" onClick={() => setLevOpen(isOpen ? null : lk)}>{pijl}</button> : <span />}</span></td><td className="pf-uur">{r.uur || '–'}{uurKort(l.uur_tot) && <small>{uurKort(l.uur_tot)}</small>}</td>
           <td><span className={`pf-soortik ${l.werk ? 'werk' : 'lev'}`} aria-hidden="true" />{naar ? <button className="pf-rijknop wat" title="Open de bestelling bij deze leverancier" onClick={() => naar('leveranciers', { lev: l.site_leverancier_id })}>{l.naam || levTitel(l)}</button> : <b>{l.naam || levTitel(l)}</b>}
-            {(l.naam || l.wat) && <small style={{ color: 'var(--t-tekst)' }}>{[l.naam && levTitel(l), l.wat].filter(Boolean).join(' · ')}</small>}</td>
+            {(l.naam || l.wat || kanTotTekst(plan, l)) && <small style={{ color: 'var(--t-tekst)' }}>{[l.naam && levTitel(l), kanTotTekst(plan, l), l.wat].filter(Boolean).join(' · ')}</small>}</td>
           <td>{waar || (levItemIds(l).length ? <span className="pf-stil">{levItemIds(l).length} {levItemIds(l).length === 1 ? 'item' : 'items'} op de kaart</span> : l.werk ? <span className="pf-stil">–</span> : <span className="pf-stil">Leverpunt ontbreekt</span>)}</td>
           <td>{l.lev?.naam && naar ? <button className="pf-link" onClick={() => naar('leveranciers', { lev: l.site_leverancier_id })}>{l.lev.naam}</button> : l.lev?.naam}</td>
           <td><StatusKeuze waarde={l.status} opties={STATUS_TAAK} uit={!f.schrijven} label="Status levering" onChange={(v) => f.wijzig('leveringen', l.id, { status: v })} /></td></tr>,

@@ -257,7 +257,8 @@ function MomentVelden({ f, soort, waarde, onChange }) {
       {<>
         <span className="pf-stil pf-klein">tot en met</span>
         <DagKiezer plan={f.plan} anker={laatste.anker} dag={laatste.dag} label="Laatste dag" metLabel={false} onChange={(x) => onChange({ ...waarde, dagen: Math.max(1, dagVerschil(f.plan, waarde, x) + 1) })} />
-        <span className="pf-stil pf-klein">{waarde.dagen > 1 ? `${waarde.dagen} dagen · uren per dag` : 'één dag · uren'}</span>
+        {waarde.dagen > 1 && !waarde.werk && <label className="pf-rij pf-klein" style={{ gap: 4, flexWrap: 'nowrap' }} title="Eén bezoek, de leverancier kiest de dag binnen deze periode. In de planning staat het één keer, op de eerste dag."><input type="checkbox" checked={!!waarde.vrij} onChange={(e) => onChange({ ...waarde, vrij: e.target.checked })} />dag vrij te kiezen</label>}
+        <span className="pf-stil pf-klein">{waarde.dagen > 1 ? (waarde.vrij && !waarde.werk ? 'één keer in deze periode · uren' : `${waarde.dagen} dagen · uren per dag`) : 'één dag · uren'}</span>
       </>}
       <input className="t-veld" style={{ width: 72 }} value={waarde.van} onChange={(e) => onChange({ ...waarde, van: e.target.value })} placeholder="van" aria-label="Van" />
       <input className="t-veld" style={{ width: 72 }} value={waarde.tot} onChange={(e) => onChange({ ...waarde, tot: e.target.value })} placeholder="tot" aria-label="Tot" />
@@ -310,13 +311,13 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel }) {
 
   const startActie = (a, rijen = gekozen) => {
     const eerste = rijen[0]?.r;
-    const uit = (l, std) => (l ? { anker: l.anker, dag: l.dag, van: uurKort(l.uur_van), tot: uurKort(l.uur_tot), werk: !!l.werk, dagen: Number(l.dagen) || 1 } : std);
+    const uit = (l, std) => (l ? { anker: l.anker, dag: l.dag, van: uurKort(l.uur_van), tot: uurKort(l.uur_tot), werk: !!l.werk, dagen: Number(l.dagen) || 1, vrij: !!l.vrije_dag } : std);
     if (a === 'levering' || a === 'periode') setMLev(uit(lvMap.get(eerste?.levering_id), { anker: 'start', dag: -1, van: '', tot: '', werk: false, dagen: 1 }));
     if (a === 'ophaling' || a === 'periode') setMOph(uit(lvMap.get(eerste?.ophaling_id), { anker: 'einde', dag: 1, van: '', tot: '', werk: false, dagen: 1 }));
     setTekst(a === 'locatie' ? locatieTekst(f, eerste || {}) : a === 'groep' ? eerste?.groep || '' : a === 'opmerking' ? eerste?.opmerking || '' : '');
     setActie(a);
   };
-  const moment = (m) => { const van = leesUur(m.van), tot = leesUur(m.tot); if ((m.van && !van) || (m.tot && !tot)) { f.meld('Uur niet herkend, bv. 08:00'); return undefined; } return { anker: m.anker, dag: m.dag, uur_van: van, uur_tot: tot, werk: !!m.werk, dagen: Math.max(1, m.dagen || 1) }; };
+  const moment = (m) => { const van = leesUur(m.van), tot = leesUur(m.tot); if ((m.van && !van) || (m.tot && !tot)) { f.meld('Uur niet herkend, bv. 08:00'); return undefined; } return { anker: m.anker, dag: m.dag, uur_van: van, uur_tot: tot, werk: !!m.werk, dagen: Math.max(1, m.dagen || 1), vrije_dag: !!m.vrij && !m.werk && (m.dagen || 1) > 1 }; };
   const pasToe = (wat) => metBezig(async () => {
     const regels = await echteRegels(gekozen); if (!regels.length) return;
     const ids = regels.map((r) => r.id);

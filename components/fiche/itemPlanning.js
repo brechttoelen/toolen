@@ -9,7 +9,7 @@
 //   Levering / ophaling = een rij in leveringen met het item in item_ids (of zijn laag in laag_ids)
 import { useCallback, useEffect, useState } from 'react';
 import { maps } from '../maps/db';
-import { dagNaam, datumVan, uurKort } from './dagen';
+import { dagNaam, datumVan, uurKort, kanTot } from './dagen';
 
 export const SOORTEN = [
   ['levering', 'Levering', '#D97706'],
@@ -96,11 +96,11 @@ export function regelsVoor(d, items) {
     if (!n) continue;
     const wat = l.soort === 'ophaling' ? 'Ophaling' : 'Levering';
     const std = `${wat} · ${d.levNaam.get(l.site_leverancier_id) || ''}`.replace(/ · $/, '');
-    uit.push({ soort: l.soort === 'ophaling' ? 'ophaling' : 'levering', titel: l.naam ? `${l.naam} (${std})` : std, naam: l.naam || '', slId: l.site_leverancier_id, anker: l.anker, dag: l.dag, uur: uurKort(l.uur_van), status: l.status, leveringId: l.id, n });
+    uit.push({ soort: l.soort === 'ophaling' ? 'ophaling' : 'levering', titel: l.naam ? `${l.naam} (${std})` : std, naam: l.naam || '', slId: l.site_leverancier_id, anker: l.anker, dag: l.dag, uur: uurKort(l.uur_van), status: l.status, leveringId: l.id, n, kanTot: kanTot(l) });
   }
   return uit.sort((a, b) => (a.anker == null ? 1 : b.anker == null ? -1 : volg(d.plan, a, b)));
 }
-export const wanneerTekst = (plan, r) => (r.anker == null ? 'voorbereiding, nog geen dag' : `${dagNaam(plan || {}, r.anker, r.dag)}${r.uur ? ` · ${r.uur}` : ''}${r.met?.length ? ` · met ${r.met.join(', ')}` : ''}`);
+export const wanneerTekst = (plan, r) => (r.anker == null ? 'voorbereiding, nog geen dag' : `${dagNaam(plan || {}, r.anker, r.dag)}${r.kanTot ? ` (kan t/m ${dagNaam(plan || {}, r.kanTot.anker, r.kanTot.dag)})` : ''}${r.uur ? ` · ${r.uur}` : ''}${r.met?.length ? ` · met ${r.met.join(', ')}` : ''}`);
 
 // Korte tekst per item voor popup en leverlijst: { plaatsen, weghalen, levering, ophaling } (eerste moment van elke soort).
 export function kortPerItem(d, item) {

@@ -120,6 +120,15 @@ export function dagNaam(plan, anker, dag) {
   return d ? datumTekst(d) : label(plan, anker, dag);
 }
 
+// Vrije dag: één bezoek, ergens tussen de eerste dag en de laatste dag van de periode.
+// Geeft de laatste dag ({ anker, dag }) of null als de levering op één vaste dag staat.
+export function kanTot(l) {
+  const n = Math.max(1, Number(l?.dagen) || 1);
+  return l?.vrije_dag && n > 1 ? { anker: l.anker, dag: (Number(l.dag) || 0) + n - 1 } : null;
+}
+// "kan t/m za 6 feb" of ''.
+export function kanTotTekst(plan, l) { const k = kanTot(l); return k ? `kan t/m ${dagNaam(plan, k.anker, k.dag)}` : ''; }
+
 // Uur 'HH:MM:SS' → 'HH:MM'.
 export const uurKort = (u) => (u ? String(u).slice(0, 5) : '');
 // Vrij ingegeven uur ('7u', '07.30', '730') → 'HH:MM' of null.

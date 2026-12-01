@@ -4,7 +4,7 @@
 // Niet vastgezet: de bestelling loopt mee met de kaart (regels zonder aantal volgen de telling, materiaal
 // zonder regel verschijnt vanzelf). Vastgezet: aantallen staan vast en het verschil is zichtbaar.
 import { berekenStuklijst } from '../maps/Stuklijst';
-import { datumVan, datumTekst, label, volgorde, canoniek, uurKort } from './dagen';
+import { datumVan, datumTekst, label, volgorde, canoniek, uurKort, kanTot } from './dagen';
 
 export const STATUS_LEV = [['nog_niets', 'Nog niets'], ['inschatting', 'Inschatting'], ['offerte_gevraagd', 'Offerte gevraagd'], ['offerte', 'Offerte ontvangen'], ['bevestigd', 'Besteld'], ['gefactureerd', 'Gefactureerd'], ['afgesloten', 'Afgesloten']];
 export const EENHEDEN = [['st', 'st.'], ['m', 'm']];
@@ -141,7 +141,8 @@ export function stand(rij) {
 // Een moment is een levering of ophaling, of een opbouw of afbraak door de leverancier zelf (werk).
 // Elk moment kan over `dagen` opeenvolgende dagen lopen, met dezelfde uren per dag.
 export const momentNaam = (l) => (l?.werk ? (l.soort === 'ophaling' ? 'Afbraak' : 'Opbouw') : (l?.soort === 'ophaling' ? 'Ophaling' : 'Levering'));
-export const momentDagen = (plan, l) => Array.from({ length: Math.max(1, Number(l.dagen) || 1) }, (_, n) => canoniek(plan, l.anker, (Number(l.dag) || 0) + n));
+// Met een vrije dag staat de levering één keer in de planning, op de eerste dag van de periode.
+export const momentDagen = (plan, l) => Array.from({ length: l.vrije_dag ? 1 : Math.max(1, Number(l.dagen) || 1) }, (_, n) => canoniek(plan, l.anker, (Number(l.dag) || 0) + n));
 // Aantal dagen van a tot b (0 = zelfde dag).
 export function dagVerschil(plan, a, b) {
   const da = datumVan(plan, a.anker, a.dag), db = datumVan(plan, b.anker, b.dag);
@@ -153,6 +154,8 @@ export function momentKort(plan, l) {
   if (!l) return '';
   const dagen = momentDagen(plan, l); const eerste = dagen[0], laatste = dagen[dagen.length - 1];
   const t = (x) => { const d = datumVan(plan, x.anker, x.dag); return d ? datumTekst(d) : label(plan, x.anker, x.dag); };
+  const vrij = kanTot(l);
+  if (vrij) return `tussen ${t(eerste)} en ${t(vrij)}${urenTekst(l)}`;
   return `${t(eerste)}${dagen.length > 1 ? ` – ${t(laatste)}` : ''}${urenTekst(l)}`;
 }
 // "CAM 1, CAM 2, … +3": de namen van de items bij een regel, ingekort.
@@ -203,9 +206,9 @@ export async function zetMoment(f, sl, regels, soort, m) {
   if (m) {
     const c = canoniek(f.plan, m.anker, m.dag);
     const werk = !!m.werk; const dagen = Math.max(1, Number(m.dagen) || 1);
-    const bestaand = (f.d.leveringen || []).find((l) => l.site_leverancier_id === sl.id && l.soort === soort && !!l.werk === werk && (Number(l.dagen) || 1) === dagen && zelfdeUur(l.uur_van, m.uur_van) && zelfdeUur(l.uur_tot, m.uur_tot)
+    const bestaand = (f.d.leveringen || []).find((l) => l.site_leverancier_id === sl.id && l.soort === soort && !!l.werk === werk && (Number(l.dagen) || 1) === dagen && !!l.vrije_dag === (!!m.vrije_dag && dagen > 1) && zelfdeUur(l.uur_van, m.uur_van) && zelfdeUur(l.uur_tot, m.uur_tot)
       && (() => { const x = canoniek(f.plan, l.anker, l.dag); return x.anker === c.anker && x.dag === c.dag; })());
-    const lev = bestaand || await f.voegToe('leveringen', { site_leverancier_id: sl.id, soort, anker: c.anker, dag: c.dag, uur_van: m.uur_van || null, uur_tot: m.uur_tot || null, werk, dagen });
+    const lev = bestaand || await f.voegToe('leveringen', { site_leverancier_id: sl.id, soort, anker: c.anker, dag: c.dag, uur_van: m.uur_van || null, uur_tot: m.uur_tot || null, werk, dagen, vrije_dag: !!m.vrije_dag && dagen > 1 });
     if (!lev) return false;
     id = lev.id;
   }
@@ -261,6 +264,8 @@ export function momentLang(plan, l) {
   const dagen = momentDagen(plan, l);
   const t = (x, jaar) => { const d = datumVan(plan, x.anker, x.dag); return d ? d.toLocaleDateString('nl-BE', { weekday: 'long', day: 'numeric', month: 'long', ...(jaar ? { year: 'numeric' } : {}) }) : label(plan, x.anker, x.dag); };
   const u = uurKort(l.uur_van);
+  const vrij = kanTot(l);
+  if (vrij) return `tussen ${t(dagen[0], false)} en ${t(vrij, true)}, dag vrij te kiezen${u ? ` · ${u}${l.uur_tot ? `–${uurKort(l.uur_tot)}` : ''}` : ''}`;
   const dag = dagen.length > 1 ? `${t(dagen[0], false)} tot en met ${t(dagen[dagen.length - 1], true)}` : t(dagen[0], true);
   return `${dag}${u ? ` · ${dagen.length > 1 ? 'elke dag ' : ''}${u}${l.uur_tot ? `–${uurKort(l.uur_tot)}` : ''}` : ''}`;
 }
