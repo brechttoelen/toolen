@@ -118,7 +118,8 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     // Enkel de items die deze link toont.
     const zicht = new Set((data?.items || []).map((i) => i.id));
     return (planning?.momenten || []).map((m) => ({ ...m, item_ids: (m.item_ids || []).filter((id) => zicht.has(id)) })).filter((m) => m.item_ids.length).sort((a, b) => tijd(a) - tijd(b))
-      .map((m) => ({ ...m, wanneer: `${dagNaam(pp, m.anker, m.dag)}${m.uur_van ? ` · ${uurKort(m.uur_van)}` : ''}`, naam: m.titel && MOMENT_NAAM[m.soort] && ['levering', 'ophaling'].includes(m.soort) ? `${m.titel} · ${MOMENT_NAAM[m.soort]}` : m.titel || MOMENT_NAAM[m.soort] || m.soort }));
+      .map((m) => ({ ...m, wanneer: `${dagNaam(pp, m.anker, m.dag)}${m.uur_van ? ` · ${uurKort(m.uur_van)}` : ''}`, // Levering of ophaling met een eigen naam, of een taak waar de levering mee op de regel staat: de soort erachter.
+        naam: m.titel && ['levering', 'ophaling'].includes(m.soort) ? `${m.titel} · ${MOMENT_NAAM[m.soort]}` : m.titel && m.met?.length ? `${m.titel} · ${m.met.map((x) => MOMENT_NAAM[x] || x).join(' en ')}` : m.titel || MOMENT_NAAM[m.soort] || m.soort }));
   }, [planning, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const momentIds = useMemo(() => { const m = momenten.find((x) => x.id === moment); return m ? new Set(m.item_ids) : null; }, [momenten, moment]);
   const lagenMap = useMemo(() => new Map((data?.lagen || []).map((l) => [l.id, l])), [data]);
