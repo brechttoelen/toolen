@@ -64,6 +64,50 @@ function excelBlad(f, lev, sl) {
   ] };
 }
 
+// Tellingen van één leverancier op drie manieren: per soort (kaart tegenover bestelling), per laag, en soort × laag.
+function telling(f, lev, sl) {
+  const b = bestelRijen(f, sl);
+  const soorten = [...b.mat.values()].sort((a, c) => a.naam.localeCompare(c.naam, 'nl'));
+  const besteld = new Map(); for (const x of b.rijen) if (!x.vrij && x.k && x.besteld != null) besteld.set(x.k, (besteld.get(x.k) || 0) + Number(x.besteld));
+  const perLaag = (f.lagen || []).map((lg) => ({ lg, m: new Map(materiaalVan(f, sl.leverancier_id, f.items.filter((i) => i.laag_id === lg.id), `laag:${lg.id}`).map((m) => [m.sleutel, m])) })).filter((x) => x.m.size)
+    .sort((a, c) => String(a.lg.map || '').localeCompare(String(c.lg.map || ''), 'nl') || a.lg.naam.localeCompare(c.lg.naam, 'nl'));
+  const vrij = b.rijen.filter((x) => x.vrij);
+  return { b, soorten, besteld, perLaag, vrij };
+}
+const m1 = (n) => (n ? Math.round(n * 10) / 10 : '');
+function tellingBladen(f, lev, sl) {
+  const t = telling(f, lev, sl);
+  const soort = { naam: 'Per soort', rijen: [
+    [`${lev.naam} · ${f.plan.naam}`, 'Totaal per soort: wat op de kaart staat tegenover wat in de bestelling staat'], [],
+    ['Wat', 'Op de kaart (st.)', 'Meter', 'In de bestelling', 'Verschil', 'In hoeveel lagen'],
+    ...t.soorten.map((m) => { const bs = t.besteld.get(m.sleutel); return [m.naam, m.aantal || 0, m1(m.meter), bs ?? '', bs == null ? '' : bs - (m.aantal || 0), t.perLaag.filter((x) => x.m.has(m.sleutel)).length]; }),
+    ...(t.vrij.length ? [[], ['Niet op de kaart (vrije regels)'], ...t.vrij.map((x) => [x.r.wat, '', '', x.besteld ?? '', '', ''])] : []),
+  ] };
+  const laag = { naam: 'Per laag', rijen: [
+    [`${lev.naam} · ${f.plan.naam}`, 'Per laag: wat er van deze leverancier ligt'], [],
+    ['Map', 'Laag', 'Wat', 'Aantal (st.)', 'Meter'],
+    ...t.perLaag.flatMap((x) => { const l = [...x.m.values()].sort((a, c) => a.naam.localeCompare(c.naam, 'nl')); return [...l.map((m) => [x.lg.map || '', x.lg.naam, m.naam, m.aantal || 0, m1(m.meter)]), ['', `Totaal ${x.lg.naam}`, '', l.reduce((n, m) => n + (m.aantal || 0), 0), '']]; }),
+  ] };
+  const kruis = { naam: 'Soort x laag', rijen: [
+    [`${lev.naam} · ${f.plan.naam}`, 'Aantal stuks per soort en per laag'], [],
+    ['Wat', ...t.perLaag.map((x) => x.lg.naam), 'Totaal'],
+    ...t.soorten.map((m) => [m.naam, ...t.perLaag.map((x) => x.m.get(m.sleutel)?.aantal || ''), m.aantal || 0]),
+    ['Totaal', ...t.perLaag.map((x) => [...x.m.values()].reduce((n, m) => n + (m.aantal || 0), 0)), t.soorten.reduce((n, m) => n + (m.aantal || 0), 0)],
+  ] };
+  return [soort, laag, kruis];
+}
+// Alle leveranciers samen: per soort en per laag in één lijst (te filteren in Excel).
+function tellingAlle(f, rijen) {
+  const ts = rijen.map((r) => ({ r, t: telling(f, r.lev, r.x) }));
+  return [
+    { naam: 'Alles per soort', rijen: [['Leverancier', 'Wat', 'Op de kaart (st.)', 'Meter', 'In de bestelling', 'Verschil'],
+      ...ts.flatMap(({ r, t }) => t.soorten.map((m) => { const bs = t.besteld.get(m.sleutel); return [r.lev.naam, m.naam, m.aantal || 0, m1(m.meter), bs ?? '', bs == null ? '' : bs - (m.aantal || 0)]; }))] },
+    { naam: 'Alles per laag', rijen: [['Map', 'Laag', 'Leverancier', 'Wat', 'Aantal (st.)', 'Meter'],
+      ...ts.flatMap(({ r, t }) => t.perLaag.flatMap((x) => [...x.m.values()].map((m) => [x.lg.map || '', x.lg.naam, r.lev.naam, m.naam, m.aantal || 0, m1(m.meter)])))
+        .sort((a, c) => String(a[0]).localeCompare(String(c[0]), 'nl') || String(a[1]).localeCompare(String(c[1]), 'nl') || String(a[2]).localeCompare(String(c[2]), 'nl') || String(a[3]).localeCompare(String(c[3]), 'nl'))] },
+  ];
+}
+
 // Tweede blad: per item wat, waar (coördinaten en Google Maps) en wanneer (vroeger de leverlijst van de kaart).
 function waarBlad(f, lev) {
   const els = new Map((f.elementen || []).map((e) => [e.id, e]));
@@ -144,7 +188,7 @@ export default function TabLeveranciers({ f }) {
   const exportAlles = async () => {
     const overzicht = { naam: 'Overzicht', rijen: [['Leverancier', 'Wat', 'Status', 'Regels', 'Besteld', 'Geplaatst', 'Eerste levering', 'Laatste ophaling', 'Opvolgen', ...(fin ? ['Offerte', 'Factuur', 'Verschil'] : [])],
       ...rijen.map((r) => [r.lev.naam, r.x.wat || '', STATUS_LEV.find((s) => s[0] === r.x.status)?.[1] || '', r.s.regels, r.s.telbaar ? r.s.besteld : '', r.s.telbaar ? r.s.geplaatst : '', momentKort(f.plan, r.s.eerste), momentKort(f.plan, r.s.laatste), r.s.punten.map((p) => p.t).join('; '), ...(fin ? [r.offT ?? '', r.facT ?? '', r.verschil ?? ''] : [])])] };
-    bewaarBestand(await maakXlsx([overzicht, ...rijen.map((r) => excelBlad(f, r.lev, r.x))]), `leveranciers ${f.plan.naam}.xlsx`);
+    bewaarBestand(await maakXlsx([overzicht, ...tellingAlle(f, rijen), ...rijen.map((r) => excelBlad(f, r.lev, r.x))]), `leveranciers ${f.plan.naam}.xlsx`);
   };
 
   const zonderLev = useMemo(() => zonderLeverancier(f), [f.items, f.elementen, f.lagen]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -161,7 +205,7 @@ export default function TabLeveranciers({ f }) {
     return (
       <div className="pf-romp">
         <Bestelling f={f} sl={gekozen.x} lev={gekozen.lev} s={gekozen.s} suggesties={suggesties} terug={() => setOpen(null)}
-          onExcel={async () => bewaarBestand(await maakXlsx([excelBlad(f, gekozen.lev, gekozen.x), waarBlad(f, gekozen.lev)]), `${gekozen.lev.naam} ${f.plan.naam}.xlsx`)} />
+          onExcel={async () => bewaarBestand(await maakXlsx([excelBlad(f, gekozen.lev, gekozen.x), ...tellingBladen(f, gekozen.lev, gekozen.x), waarBlad(f, gekozen.lev)]), `${gekozen.lev.naam} ${f.plan.naam}.xlsx`)} />
       </div>
     );
   }
