@@ -204,113 +204,123 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
   };
 
   if (!planId) return null;
-  const veld = { flex: 1, minWidth: 0 };
   const andereTaken = (d?.taken || []).filter((t) => !t.voorbereiding && !regels.some((r) => r.taakId === t.id)).sort((a, b) => a.titel.localeCompare(b.titel, 'nl'));
+  // Dag en uur naast elkaar, met de weekdag en het D-label eronder.
+  const dagUur = (k, uur, zetK, zetUur, uit = false, wat = '') => (
+    <div className="fm-plandag">
+      <label className="fm-planlab">Dag<DagKiezer plan={p} {...uitSleutel(k)} metLabel={false} uit={uit} onChange={(x) => zetK(dagSleutel(x.anker, x.dag))} label={`Dag ${wat}`.trim()} /></label>
+      <label className="fm-planlab">Uur<input value={uur} disabled={uit} onChange={(e) => zetUur(e.target.value)} placeholder="08:00" aria-label={`Uur ${wat}`.trim()} /></label>
+      <span className="fm-plandagnaam">{dagNaam(p, uitSleutel(k).anker, uitSleutel(k).dag)}</span>
+    </div>
+  );
+  const knoppen = (onOk, okTekst, onNee) => (
+    <div className="fm-planacties"><button className="fm-knop klein zwart" disabled={bezig} onClick={eenKeer(onOk)}>{bezig ? 'Bezig…' : okTekst}</button><button className="fm-knop klein" onClick={onNee}>Annuleren</button></div>
+  );
   return (
-    <div className="fm-sectie fm-planblok" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div className="fm-sectie fm-planblok">
       <div className="fm-mat-lab">Planning{items.length > 1 ? ` van ${items.length} items` : ''}</div>
-      {regels.map((r, i) => { const aan = bewerk?.sleutel === rijSleutel(r); return (
-        <div key={`${rijSleutel(r)}-${i}`}>
+      {regels.map((r, i) => { const aan = bewerk?.sleutel === rijSleutel(r); const splitsbaar = aan && andereIn(r) > 0 && kanSplitsen(r); return (
+        <div key={`${rijSleutel(r)}-${i}`} className={`fm-planregel${aan ? ' open' : ''}`}>
           <div className="fm-planrij">
             <span className="bol" aria-hidden="true" style={{ background: SOORT_KLEUR[r.soort] }} />
             <span className="tekst"><b>{r.titel}</b><span>{wanneerTekst(p, r)}{r.n < items.length ? ` · ${r.n} van ${items.length} items` : ''}{r.status === 'klaar' ? ' · klaar' : ''}</span></span>
-            {schrijven && <button className={`fm-knop klein${aan ? ' zwart' : ''}`} aria-expanded={aan} onClick={() => startBewerk(r)}>Aanpassen</button>}
+            {schrijven && <button className="fm-planpen" aria-expanded={aan} aria-label={`${r.titel} aanpassen`} title="Aanpassen" onClick={() => startBewerk(r)}>{aan ? 'Sluiten' : 'Aanpassen'}</button>}
           </div>
           {aan && (
-            <div className="fm-planform" style={{ marginBottom: 6 }}>
-              <input value={bewerk.titel} onChange={(e) => setBewerk({ ...bewerk, titel: e.target.value })} aria-label={r.leveringId ? 'Naam in de planning' : 'Titel in de planning'} placeholder={r.leveringId ? 'Naam, bv. Rijplaten Kinepolis' : ''} />
-              <div style={{ display: 'flex', gap: 6 }}>
-                <DagKiezer plan={p} {...uitSleutel(bewerk.k)} metLabel={false} onChange={(x) => setBewerk({ ...bewerk, k: dagSleutel(x.anker, x.dag) })} style={{ flex: 1, minWidth: 0 }} />
-                <input value={bewerk.uur} onChange={(e) => setBewerk({ ...bewerk, uur: e.target.value })} placeholder="uur" aria-label="Uur" style={{ width: 64 }} />
-              </div>
-              {andereIn(r) > 0 && kanSplitsen(r) ? (
-                <div role="radiogroup" aria-label="Voor welke items" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  <label className="fm-vink"><input type="radio" name="plan-enkel" checked={!!bewerk.enkel} onChange={() => setBewerk({ ...bewerk, enkel: true })} />Enkel {items.length === 1 ? 'dit item' : `deze ${items.length} items`} (krijgen een eigen regel)</label>
-                  <label className="fm-vink"><input type="radio" name="plan-enkel" checked={!bewerk.enkel} onChange={() => setBewerk({ ...bewerk, enkel: false })} />De hele regel, ook de andere items die eraan hangen</label>
+            <div className="fm-planform">
+              <label className="fm-planlab">{r.leveringId ? 'Naam (vrij)' : 'Titel'}<input value={bewerk.titel} onChange={(e) => setBewerk({ ...bewerk, titel: e.target.value })} placeholder={r.leveringId ? 'bv. Rijplaten Kinepolis' : ''} /></label>
+              {dagUur(bewerk.k, bewerk.uur, (k) => setBewerk({ ...bewerk, k }), (uur) => setBewerk({ ...bewerk, uur }))}
+              {splitsbaar && (
+                <div className="fm-planlab">Geldt voor
+                  <div className="fm-plankeuze" role="radiogroup" aria-label="Voor welke items">
+                    <button role="radio" aria-checked={!!bewerk.enkel} className={bewerk.enkel ? 'aan' : ''} onClick={() => setBewerk({ ...bewerk, enkel: true })}>{items.length === 1 ? 'Dit item' : `Deze ${items.length} items`}</button>
+                    <button role="radio" aria-checked={!bewerk.enkel} className={!bewerk.enkel ? 'aan' : ''} onClick={() => setBewerk({ ...bewerk, enkel: false })}>Hele regel</button>
+                  </div>
+                  <span className="fm-planhulp">{bewerk.enkel ? 'Ze krijgen een eigen regel; de andere items blijven staan.' : 'Ook de andere items op deze regel schuiven mee.'}</span>
                 </div>
-              ) : andereIn(r) > 0 ? <div className="fm-sub">De wijziging geldt voor de hele regel: deze items hangen er via hun groep of laag aan.</div> : null}
-              <div className="fm-sub">{dagNaam(p, uitSleutel(bewerk.k).anker, uitSleutel(bewerk.k).dag)}</div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <button className="fm-knop klein zwart" disabled={bezig} onClick={eenKeer(bewaarBewerk)}>{bezig ? 'Bezig…' : 'Bewaren'}</button>
-                <button className="fm-knop klein" disabled={bezig} onClick={eenKeer(koppelLos)} title="Haalt deze items uit de regel; de regel zelf blijft staan">Loskoppelen</button>
-                <button className="fm-knop klein" onClick={() => setBewerk(null)}>Annuleren</button>
-                <a className="fm-knop klein" href={`/maps/${planId}/fiche?tab=planning`} style={{ textDecoration: 'none' }}>Open in de fiche</a>
-              </div>
-              {r.leveringId && (() => {
-                const andere = (d?.leveringen || []).filter((x) => x.id !== r.leveringId && x.site_leverancier_id === r.slId && (x.soort === 'ophaling' ? 'ophaling' : 'levering') === r.soort);
-                const taken = (d?.taken || []).filter((t) => !t.voorbereiding && (d.dagen || []).some((x) => x.taak_id === t.id)).sort((x, y) => (regels.some((q) => q.taakId === y.id) - regels.some((q) => q.taakId === x.id)) || x.titel.localeCompare(y.titel, 'nl'));
-                if (!andere.length && !taken.length) return <div className="fm-sub">Een naam maakt er een eigen regel van in de planning; het blijft een {r.soort} in de bestelling en de leverfiche.</div>;
-                return (
-                  <label className="fm-sub">Samenvoegen tot één regel (blijft in de bestelling en de leverfiche)
-                    <span style={{ display: 'flex', gap: 6, marginTop: 4 }}>
-                      <select value={bewerk.metLev || ''} onChange={(e) => setBewerk({ ...bewerk, metLev: e.target.value || null })} style={{ flex: 1, minWidth: 0 }}>
-                        <option value="">Kies een taak of een andere {r.soort}…</option>
-                        {taken.length > 0 && <optgroup label="Samen met een taak">{taken.map((t) => <option key={t.id} value={`taak:${t.id}`}>{t.titel}</option>)}</optgroup>}
-                        {andere.length > 0 && <optgroup label={`Andere ${r.soort} van deze leverancier`}>{andere.map((x) => <option key={x.id} value={x.id}>{x.naam || SOORT_NAAM[r.soort]} · {dagNaam(p, x.anker, x.dag)}{x.uur_van ? ` ${String(x.uur_van).slice(0, 5)}` : ''} · {(x.item_ids || []).length} items</option>)}</optgroup>}
-                      </select>
-                      <button className="fm-knop klein" disabled={!bewerk.metLev || bezig} onClick={eenKeer(voegSamen)}>Samenvoegen</button>
-                    </span>
-                  </label>
-                );
-              })()}
+              )}
+              {!splitsbaar && andereIn(r) > 0 && <span className="fm-planhulp">Geldt voor de hele regel: deze items hangen er via hun groep of laag aan.</span>}
+              {knoppen(bewaarBewerk, 'Bewaren', () => setBewerk(null))}
+              <details className="fm-planmeer">
+                <summary>Meer: loskoppelen, samenvoegen</summary>
+                <div className="fm-planmeer-in">
+                  {r.leveringId && (() => {
+                    const andere = (d?.leveringen || []).filter((x) => x.id !== r.leveringId && x.site_leverancier_id === r.slId && (x.soort === 'ophaling' ? 'ophaling' : 'levering') === r.soort);
+                    const taken = (d?.taken || []).filter((t) => !t.voorbereiding && (d.dagen || []).some((x) => x.taak_id === t.id)).sort((x, y) => (regels.some((q) => q.taakId === y.id) - regels.some((q) => q.taakId === x.id)) || x.titel.localeCompare(y.titel, 'nl'));
+                    if (!andere.length && !taken.length) return null;
+                    return (
+                      <label className="fm-planlab">Samenvoegen tot één regel
+                        <select value={bewerk.metLev || ''} onChange={(e) => setBewerk({ ...bewerk, metLev: e.target.value || null })}>
+                          <option value="">Kies een taak of een andere {r.soort}…</option>
+                          {taken.length > 0 && <optgroup label="Samen met een taak">{taken.map((t) => <option key={t.id} value={`taak:${t.id}`}>{t.titel}</option>)}</optgroup>}
+                          {andere.length > 0 && <optgroup label={`Andere ${r.soort} van deze leverancier`}>{andere.map((x) => <option key={x.id} value={x.id}>{x.naam || SOORT_NAAM[r.soort]} · {dagNaam(p, x.anker, x.dag)}{x.uur_van ? ` ${String(x.uur_van).slice(0, 5)}` : ''} · {(x.item_ids || []).length} items</option>)}</optgroup>}
+                        </select>
+                        <span className="fm-planhulp">Blijft in de bestelling en de leverfiche.</span>
+                      </label>
+                    );
+                  })()}
+                  <div className="fm-planacties">
+                    {r.leveringId && <button className="fm-knop klein" disabled={!bewerk.metLev || bezig} onClick={eenKeer(voegSamen)}>Samenvoegen</button>}
+                    <button className="fm-knop klein" disabled={bezig} onClick={eenKeer(koppelLos)} title="Haalt deze items uit de regel; de regel zelf blijft staan">Loskoppelen</button>
+                    <a className="fm-planpen" href={`/maps/${planId}/fiche?tab=planning`} style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>Open in de fiche ›</a>
+                  </div>
+                </div>
+              </details>
             </div>
           )}
         </div>
       ); })}
       {d && !regels.length && <div className="fm-sub">Nog niets gepland voor {items.length > 1 ? 'deze items' : 'dit item'}.</div>}
-      {regels.length > 0 && ontbreekt.length > 0 && <div className="fm-sub" style={{ color: '#B45309' }}>Nog niet gepland: {ontbreekt.map((s) => SOORT_NAAM[s].toLowerCase()).join(', ')}.</div>}
+      {regels.length > 0 && ontbreekt.length > 0 && <div className="fm-planmist">Nog niet gepland: {ontbreekt.map((s) => SOORT_NAAM[s].toLowerCase()).join(', ')}</div>}
       {schrijven && <>
         {een && een.groep_id && groepAantal > 1 && <label className="fm-vink"><input type="checkbox" checked={heleGroep} onChange={() => setHeleGroep(!heleGroep)} />Voor de hele groep ({groepAantal} items)</label>}
         <div className="fm-planknoppen">
           {KETEN.map((s) => ((s === 'levering' || s === 'ophaling') && !levKeuze.length ? null
             : <button key={s} className={`fm-knop klein${open === s ? ' zwart' : ''}`} aria-expanded={open === s} onClick={() => start(s)}>+ {SOORT_NAAM[s]}</button>))}
+          <button className={`fm-knop klein breed${open === 'keten' ? ' zwart' : ''}`} aria-expanded={open === 'keten'} onClick={startKeten}>Alles in één keer plannen</button>
         </div>
-        {!levKeuze.length && <div className="fm-sub">Levering en ophaling: kies eerst een leverancier voor {items.length > 1 ? 'deze items' : 'dit item'}.</div>}
+        {!levKeuze.length && <span className="fm-planhulp">Levering en ophaling: kies eerst een leverancier voor {items.length > 1 ? 'deze items' : 'dit item'}.</span>}
         {open && open !== 'keten' && (
           <div className="fm-planform">
             {open === 'levering' || open === 'ophaling'
               ? (levKeuze.length > 1
-                ? <select value={v.levId || levKeuze[0].l.id} onChange={(e) => setV({ ...v, levId: e.target.value })} aria-label="Leverancier">{levKeuze.map((x) => <option key={x.l.id} value={x.l.id}>{x.l.naam} · {x.a} items</option>)}</select>
-                : <b>{SOORT_NAAM[open]} van {levKeuze[0].l.naam}</b>)
-              : <input value={v.titel} onChange={(e) => setV({ ...v, titel: e.target.value })} aria-label="Titel in de planning" />}
-            <div style={{ display: 'flex', gap: 6 }}>
-              <DagKiezer plan={p} {...uitSleutel(v.k)} metLabel={false} onChange={(x) => setV({ ...v, k: dagSleutel(x.anker, x.dag) })} style={veld} />
-              <input value={v.uur} onChange={(e) => setV({ ...v, uur: e.target.value })} placeholder="uur" aria-label="Uur" style={{ width: 64 }} />
-            </div>
-            <div className="fm-sub">{dagNaam(p, uitSleutel(v.k).anker, uitSleutel(v.k).dag)}. Staat er die dag al zo'n regel, dan komen de items erbij.</div>
-            <div style={{ display: 'flex', gap: 6 }}><button className="fm-knop klein zwart" disabled={bezig} onClick={eenKeer(bewaar)}>{bezig ? 'Bezig…' : 'Bewaren'}</button><button className="fm-knop klein" onClick={() => setOpen(null)}>Annuleren</button></div>
+                ? <label className="fm-planlab">Leverancier<select value={v.levId || levKeuze[0].l.id} onChange={(e) => setV({ ...v, levId: e.target.value })}>{levKeuze.map((x) => <option key={x.l.id} value={x.l.id}>{x.l.naam} · {x.a} items</option>)}</select></label>
+                : <b className="fm-plantitel">{SOORT_NAAM[open]} van {levKeuze[0].l.naam}</b>)
+              : <label className="fm-planlab">Titel<input value={v.titel} onChange={(e) => setV({ ...v, titel: e.target.value })} /></label>}
+            {dagUur(v.k, v.uur, (k) => setV({ ...v, k }), (uur) => setV({ ...v, uur }))}
+            <span className="fm-planhulp">Staat er die dag al zo'n regel, dan komen de items erbij.</span>
+            {knoppen(bewaar, 'Bewaren', () => setOpen(null))}
           </div>
         )}
-        <button className={`fm-knop klein${open === 'keten' ? ' zwart' : ''}`} aria-expanded={open === 'keten'} onClick={startKeten}>Alles in één keer plannen</button>
         {open === 'keten' && keten && (
           <div className="fm-planform">
-            <label className="fm-sub">Naam in de planning<input value={keten.naam} onChange={(e) => setKeten({ ...keten, naam: e.target.value })} style={{ display: 'block', width: '100%' }} /></label>
-            {levKeuze.length > 1 && <select value={keten.levId} onChange={(e) => setKeten({ ...keten, levId: e.target.value })} aria-label="Leverancier">{levKeuze.map((x) => <option key={x.l.id} value={x.l.id}>{x.l.naam} · {x.a} items</option>)}</select>}
+            <label className="fm-planlab">Naam in de planning<input value={keten.naam} onChange={(e) => setKeten({ ...keten, naam: e.target.value })} /></label>
+            {levKeuze.length > 1 && <label className="fm-planlab">Leverancier<select value={keten.levId} onChange={(e) => setKeten({ ...keten, levId: e.target.value })}>{levKeuze.map((x) => <option key={x.l.id} value={x.l.id}>{x.l.naam} · {x.a} items</option>)}</select></label>}
             {keten.stappen.map((s, i) => (
-              <div key={i} className="fm-planstap">
-                <label className="fm-vink" style={{ minWidth: 0 }}><input type="checkbox" checked={s.aan} onChange={() => zetStap(i, { aan: !s.aan })} />
-                  {s.soort === 'taak'
-                    ? <input value={s.titel || ''} onChange={(e) => zetStap(i, { titel: e.target.value })} placeholder="bv. Controle" aria-label="Naam van de stap" style={{ flex: 1, minWidth: 0 }} />
-                    : <span>{SOORT_NAAM[s.soort]}{(s.soort === 'levering' || s.soort === 'ophaling') && levKeuze.length === 1 ? ` · ${levKeuze[0].l.naam}` : ''}</span>}
-                </label>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <DagKiezer plan={p} {...uitSleutel(s.k)} metLabel={false} uit={!s.aan} onChange={(x) => zetStap(i, { k: dagSleutel(x.anker, x.dag) })} style={veld} />
-                  <input value={s.uur} disabled={!s.aan} onChange={(e) => zetStap(i, { uur: e.target.value })} placeholder="uur" aria-label={`Uur ${SOORT_NAAM[s.soort] || 'stap'}`} style={{ width: 64 }} />
-                  {s.soort === 'taak' && <button className="fm-knop klein" aria-label="Stap weghalen" onClick={() => setKeten({ ...keten, stappen: keten.stappen.filter((_, j) => j !== i) })}>✕</button>}
+              <div key={i} className={`fm-planstap${s.aan ? '' : ' uit'}`}>
+                <div className="kop">
+                  <label className="fm-vink"><input type="checkbox" checked={s.aan} onChange={() => zetStap(i, { aan: !s.aan })} aria-label={s.soort === 'taak' ? 'Eigen stap aan' : undefined} />
+                    {s.soort !== 'taak' && <b>{SOORT_NAAM[s.soort]}{(s.soort === 'levering' || s.soort === 'ophaling') && levKeuze.length === 1 ? ` · ${levKeuze[0].l.naam}` : ''}</b>}
+                  </label>
+                  {s.soort === 'taak' && <input value={s.titel || ''} onChange={(e) => zetStap(i, { titel: e.target.value })} placeholder="Eigen stap, bv. Controle" aria-label="Naam van de stap" />}
+                  {s.soort === 'taak' && <button className="fm-planpen" aria-label="Stap weghalen" onClick={() => setKeten({ ...keten, stappen: keten.stappen.filter((_, j) => j !== i) })}>✕</button>}
                 </div>
+                {s.aan && dagUur(s.k, s.uur, (k) => zetStap(i, { k }), (uur) => zetStap(i, { uur }), false, SOORT_NAAM[s.soort] || 'stap')}
               </div>
             ))}
             <button className="fm-knop klein" onClick={() => setKeten({ ...keten, stappen: [...keten.stappen, { soort: 'taak', aan: true, titel: '', k: 'start:-1', uur: '' }] })}>+ Eigen stap</button>
-            <div className="fm-sub">Elke aangevinkte stap wordt één regel in de planning. Weghalen en eigen stappen hangen aan Plaatsen.</div>
-            <div style={{ display: 'flex', gap: 6 }}><button className="fm-knop klein zwart" disabled={bezig} onClick={eenKeer(bewaarKeten)}>{bezig ? 'Bezig…' : `${keten.stappen.filter((s) => s.aan).length} regels maken`}</button><button className="fm-knop klein" onClick={() => setOpen(null)}>Annuleren</button></div>
+            <span className="fm-planhulp">Elke aangevinkte stap wordt één regel. Weghalen en eigen stappen hangen aan Plaatsen.</span>
+            {knoppen(bewaarKeten, `${keten.stappen.filter((s) => s.aan).length} regels maken`, () => setOpen(null))}
           </div>
         )}
-        {andereTaken.length > 0 && <div style={{ display: 'flex', gap: 6 }}>
-          <select value={bestaand} onChange={(e) => setBestaand(e.target.value)} aria-label="Bestaande taak" style={veld}><option value="">Of koppelen aan een bestaande taak…</option>{andereTaken.map((t) => <option key={t.id} value={t.id}>{t.titel}</option>)}</select>
-          <button className="fm-knop klein" disabled={!bestaand || bezig} onClick={eenKeer(koppel)}>Koppelen</button>
-        </div>}
+        {andereTaken.length > 0 && !open && !bewerk && (
+          <div className="fm-plankoppel">
+            <select value={bestaand} onChange={(e) => setBestaand(e.target.value)} aria-label="Bestaande taak"><option value="">Of koppel aan een bestaande taak…</option>{andereTaken.map((t) => <option key={t.id} value={t.id}>{t.titel}</option>)}</select>
+            {bestaand && <button className="fm-knop klein" disabled={bezig} onClick={eenKeer(koppel)}>Koppelen</button>}
+          </div>
+        )}
       </>}
-      {melding && <div className="fm-sub" role="status">{melding}</div>}
+      {melding && <div className="fm-planmelding" role="status">{melding}</div>}
     </div>
   );
 }

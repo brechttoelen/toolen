@@ -352,11 +352,47 @@
 .pf-tabel tr.pf-soortrij .pf-soortik { visibility: hidden; }
 
 /* Planningsblok op de kaart (één item, groep of selectie) */
-.fm-planrij { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid #EEF1F5; }
-.fm-planrij .bol { width: 10px; height: 10px; border-radius: 50%; flex: none; margin-top: 5px; }
-.fm-planrij .tekst { flex: 1; display: flex; flex-direction: column; min-width: 0; font-size: 13px; color: #4B5670; }
-.fm-planrij .tekst b { font-weight: 600; font-size: 14px; color: var(--t-tekst, #1d1d1b); }
+.fm-planblok { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.fm-planblok * { box-sizing: border-box; }
+.fm-planregel { border-bottom: 1px solid #EEF1F5; min-width: 0; }
+.fm-planregel.open { border-bottom: 0; }
+.fm-planrij { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; min-width: 0; }
+.fm-planrij .bol { width: 9px; height: 9px; border-radius: 50%; flex: none; margin-top: 6px; }
+.fm-planrij .tekst { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 12.5px; color: #4B5670; }
+.fm-planrij .tekst b { font-weight: 600; font-size: 13.5px; line-height: 1.3; color: var(--t-tekst, #1d1d1b); overflow-wrap: anywhere; }
+.fm-planpen { flex: none; border: 0; background: none; padding: 4px 2px; font: inherit; font-size: 12.5px; color: #1D4ED8; cursor: pointer; min-height: 28px; }
+.fm-planpen:hover { text-decoration: underline; }
+.fm-planform { display: flex; flex-direction: column; gap: 10px; padding: 12px; margin-bottom: 8px; background: #F7F8FA; border: 1px solid #E3E7EE; border-radius: 10px; min-width: 0; }
+.fm-planlab { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; font-weight: 500; color: #4B5670; min-width: 0; }
+.fm-planform input:not([type=checkbox]):not([type=radio]), .fm-planform select, .fm-plankoppel select {
+  width: 100%; min-width: 0; height: 34px; padding: 0 9px; font: inherit; font-size: 13.5px; font-weight: 400; color: #1d1d1b;
+  background: #fff; border: 1px solid #C9CFDA; border-radius: 7px; outline: 0; appearance: auto; }
+.fm-planform input:focus, .fm-planform select:focus, .fm-plankoppel select:focus { border-color: #1d1d1b; box-shadow: 0 0 0 1px #1d1d1b; }
+.fm-planform input:disabled { background: #F1F3F6; color: #8A93A6; }
+.fm-planform .pf-dag { display: flex; width: 100%; }
+.fm-planform .pf-dag > input { flex: 1 1 auto; }
+.fm-plandag { display: grid; grid-template-columns: minmax(0, 1fr) 76px; gap: 4px 8px; min-width: 0; }
+.fm-plandagnaam { grid-column: 1 / -1; font-size: 12px; color: #4B5670; }
+.fm-plankeuze { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid #C9CFDA; border-radius: 7px; overflow: hidden; background: #fff; }
+.fm-plankeuze button { height: 32px; border: 0; background: none; font: inherit; font-size: 12.5px; color: #1d1d1b; cursor: pointer; padding: 0 6px; }
+.fm-plankeuze button.aan { background: #1d1d1b; color: #fff; font-weight: 600; }
+.fm-planhulp { font-size: 11.5px; font-weight: 400; color: #5B6478; line-height: 1.35; }
+.fm-planacties { display: flex; flex-wrap: wrap; gap: 6px; }
+.fm-planacties a.fm-knop { text-decoration: none; display: inline-flex; align-items: center; }
+.fm-plantitel { font-size: 13.5px; }
+.fm-planmeer { border-top: 1px solid #E3E7EE; padding-top: 8px; }
+.fm-planmeer > summary { cursor: pointer; font-size: 12px; color: #4B5670; list-style: none; }
+.fm-planmeer > summary::-webkit-details-marker { display: none; }
+.fm-planmeer > summary::before { content: '▸ '; }
+.fm-planmeer[open] > summary::before { content: '▾ '; }
+.fm-planmeer-in { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
+.fm-planmist { font-size: 12px; color: #B45309; }
 .fm-planknoppen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.fm-planform { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid #1d1d1b; border-radius: 10px; }
-.fm-planform input, .fm-planform select { min-width: 0; }
-.fm-planstap { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; border-top: 1px solid #EEF1F5; }
+.fm-planknoppen .breed { grid-column: 1 / -1; }
+.fm-planstap { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid #E3E7EE; min-width: 0; }
+.fm-planstap .kop { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.fm-planstap .kop b { font-size: 13px; font-weight: 600; color: #1d1d1b; }
+.fm-planstap.uit .kop b { color: #8A93A6; font-weight: 500; }
+.fm-plankoppel { display: flex; gap: 6px; min-width: 0; }
+.fm-plankoppel select { flex: 1; }
+.fm-planmelding { font-size: 12px; color: #166534; background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 7px; padding: 6px 9px; }
