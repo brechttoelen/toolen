@@ -7,7 +7,7 @@ import { tvCamTekst } from './tvcamera';
 import { MeetPaneel, MEET_TEKST, zorgVoorMeetLagen, meetGeometrie } from './deelmeten';
 import { VeldpuntPaneel, VeldpuntBewerk, VP_TEKST, zorgVoorVeldpuntLagen, zetVeldpunten } from './veldpunten';
 import { AttestenLijst } from './attesten';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, Fragment } from 'react';
 import { dagNaam, datumVan, datumTekst, uurKort } from '../fiche/dagen';
 import { createPortal } from 'react-dom';
 import * as maplibregl from 'maplibre-gl';
@@ -418,8 +418,8 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
           <div className="fm-zwevend fm-deel-lagenpaneel fm-deel-momenten">
             <div className="fm-deel-lagenkop"><strong>Leveringen en ophalingen</strong><button className="fm-x" aria-label="Dichtklappen" onClick={() => setToonMomenten(false)}>×</button></div>
             <button className="fm-deel-moment" aria-pressed={!moment} onClick={() => { setMoment(''); setGekozen(null); }}><span className="tekst"><b>Alles tonen</b></span></button>
-            {momenten.map((m) => (
-              <button key={m.id} className="fm-deel-moment" aria-pressed={moment === m.id} onClick={() => {
+            {momenten.map((m) => (<Fragment key={m.id}>
+              <button className="fm-deel-moment" aria-pressed={moment === m.id} onClick={() => {
                 const uit = moment === m.id;
                 setMoment(uit ? '' : m.id); setGekozen(null); if (gsm) setToonMomenten(false);
                 // Inzoomen op de zone van dit moment; het paneel links blijft vrij.
@@ -428,10 +428,17 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
                 if (b && mapRef.current) mapRef.current.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: gsm ? 50 : { top: 70, bottom: 70, left: 340, right: 70 }, maxZoom: 19, duration: 600 });
               }}>
                 <span className="bol" aria-hidden="true" style={{ background: m.soort === 'ophaling' || m.soort === 'weghalen' ? '#7C3AED' : '#D97706' }} />
-                <span className="tekst"><b>{m.wanneer}{m.status === 'klaar' ? ' ✓' : ''}</b><small>{m.soortNaam}{m.naam && m.naam !== m.soortNaam ? ` · ${m.naam}` : ''}</small></span>
+                <span className="tekst"><b>{m.wanneer}{m.status === 'klaar' ? ' ✓' : ''}</b><small>{m.soortNaam}{m.titel ? ` · ${m.titel}` : ''}</small></span>
                 <span className="aantal">{m.item_ids.length}</span>
               </button>
-            ))}
+              {/* Gekozen moment: wat er in totaal in zit, per materiaal. */}
+              {moment === m.id && materialen.length > 0 && (
+                <div className="fm-deel-momentinhoud">
+                  {materialen.map((e) => <div key={`${e.naam}|${e.leverancier}`}><span>{e.naam}</span><strong>{e.aantal ? `${e.aantal} st.` : e.meter > 0 ? `${Math.round(e.meter)} m` : ''}</strong></div>)}
+                  <div className="totaal"><span>Totaal in {m.item_ids.length} {m.item_ids.length === 1 ? 'zone' : 'zones'}</span><strong>{materialen.reduce((n, e) => n + (Number(e.aantal) || 0), 0)} st.</strong></div>
+                </div>
+              )}
+            </Fragment>))}
           </div>
         )}
         {toonLagen && !(momenten.length > 0 && toonMomenten) && (
