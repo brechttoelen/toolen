@@ -276,7 +276,14 @@ function bouw(T, sc) {
     if (v.metaal) continue;
     const k = `${v.vul}|${v.op}`; if (!vlakken.has(k)) vlakken.set(k, { vul: v.vul, op: v.op, pos: [] });
     const P = v.pts.map((p) => V(T, p));
-    for (let t = 1; t < P.length - 1; t++) vlakken.get(k).pos.push(...P[0].toArray(), ...P[t].toArray(), ...P[t + 1].toArray());
+    // Meer dan vier hoeken (een doek met een knik, bv. bordes + trap) kan hol zijn: dan echt in driehoeken verdelen
+    // (een waaier vanuit de eerste hoek tekent anders een stuk buiten de vorm).
+    if (P.length > 4) {
+      const nm = new T.Vector3(); for (let t = 0; t < P.length; t++) { const a0 = P[t]; const b0 = P[(t + 1) % P.length]; nm.x += (a0.y - b0.y) * (a0.z + b0.z); nm.y += (a0.z - b0.z) * (a0.x + b0.x); nm.z += (a0.x - b0.x) * (a0.y + b0.y); }
+      const ax = Math.abs(nm.x); const ay = Math.abs(nm.y); const az = Math.abs(nm.z);
+      const plat = P.map((q) => (ax >= ay && ax >= az ? new T.Vector2(q.y, q.z) : ay >= az ? new T.Vector2(q.x, q.z) : new T.Vector2(q.x, q.y)));
+      for (const [i0, i1, i2] of T.ShapeUtils.triangulateShape(plat, [])) vlakken.get(k).pos.push(...P[i0].toArray(), ...P[i1].toArray(), ...P[i2].toArray());
+    } else for (let t = 1; t < P.length - 1; t++) vlakken.get(k).pos.push(...P[0].toArray(), ...P[t].toArray(), ...P[t + 1].toArray());
     if (v.rand && v.op >= 0.8) { if (!randen.has(v.rand)) randen.set(v.rand, []); const r = randen.get(v.rand); for (let t = 0; t < P.length; t++) r.push(...P[t].toArray(), ...P[(t + 1) % P.length].toArray()); }
   }
   for (const { vul, op: o, pos: p } of vlakken.values()) {
