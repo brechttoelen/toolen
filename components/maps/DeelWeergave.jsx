@@ -232,7 +232,9 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     const map = mapRef.current;
     if (!map || !klaar) return;
     // Filter "Geleverd door": die items scherp, de rest gedimd.
-    const focus = herkomst ? new Set(items.filter((i) => i.herkomst === herkomst).map((i) => i.id)) : null;
+    // Aangeklikt item met een levering of ophaling: alles wat mee in die levering zit licht op.
+    const samen = gekozen ? new Set(momenten.filter((m) => m.item_ids.includes(gekozen)).flatMap((m) => m.item_ids)) : null;
+    const focus = samen && samen.size > 1 ? samen : herkomst ? new Set(items.filter((i) => i.herkomst === herkomst).map((i) => i.id)) : null;
     const { vormen, labels } = naarGeojson(items.filter((i) => !i.velden?.binnen), lagenMap, elementenMap, { verborgenLagen: verborgen, verbergElementen: data?.plan?.instellingen?.verborgen_elementen, focus });
     zorgVoorPatronen(map, vormen.features, labels.features);
     map.getSource('fm-vormen')?.setData(vormen);
@@ -242,7 +244,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
       return { type: 'Feature', geometry: { type: 'Point', coordinates: x.parameters?.midden || [(k[0] + k[2]) / 2, (k[1] + k[3]) / 2] }, properties: { host: x.id, t: `▦ ${x.naam || elementenMap.get(x.element_id)?.naam || 'Binnenplan'}` } };
     });
     map.getSource('fm-binnen')?.setData({ type: 'FeatureCollection', features: bf });
-  }, [items, lagenMap, elementenMap, verborgen, klaar, herkomst, binnenHosts]);
+  }, [items, lagenMap, elementenMap, verborgen, klaar, herkomst, binnenHosts, gekozen, momenten]);
 
   useEffect(() => { if (mapRef.current && klaar) zetOndergrond(mapRef.current, ondergrond); }, [ondergrond, klaar]);
   useEffect(() => { if (mapRef.current && klaar) { zorgVoorVeldpuntLagen(mapRef.current); zetVeldpunten(mapRef.current, vpLijst, vpModus ? vpPlek : null); } }, [vpLijst, vpPlek, vpModus, klaar, ondergrond]);
@@ -488,7 +490,7 @@ function DeelPopup({ item, laag, element, elementenMap, items = null, taal = 'nl
 
   return (
     <div className="fm fm-pop" style={{ width: 300, maxWidth: 'calc(100vw - 40px)' }}>
-      <PopupKop item={item} laag={laag} element={element} />
+      <PopupKop item={item} laag={laag} element={element} kort={momenten.length > 0} />
       {onBinnen && <div className="blok"><button className="fm-knop zwart" style={{ width: '100%', whiteSpace: 'nowrap' }} onClick={onBinnen}>▦ {t.binnen || 'Binnen bekijken'}</button></div>}
       {on3d && heeft3d(item, element) && <div className="blok"><Knop3D it={item} el={element} elementenMap={elementenMap} items={items} onOpen={on3d} tekst={t.drie || 'In 3D bekijken'} /></div>}
       {isStellingBouw(item) && <div className="blok"><DoorgangLijst st={item.velden.stelling} /></div>}
@@ -510,6 +512,7 @@ function DeelPopup({ item, laag, element, elementenMap, items = null, taal = 'nl
               </div>
             ))}
           </div>
+          {(() => { const n = new Set(momenten.flatMap((m) => m.item_ids)).size; return n > 1 ? <div className="fm-sub">Samen met {n - 1} {n === 2 ? 'ander item' : 'andere items'}, opgelicht op de kaart.</div> : null; })()}
           {momenten.some((m) => m.wat) && <div className="fm-sub">{[...new Set(momenten.filter((m) => m.wat).map((m) => m.wat))].join(' · ')}</div>}
         </div>
       )}

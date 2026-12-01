@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react';
 import { opId, euro, getal, getalTekst } from './data';
 import { Seg, Chips, Bewaarveld, TabNotities, DagKiezer } from './gedeeld';
-import { dagLijst, dagNaam, label, canoniek, sleutel, uitSleutel, uurKort, leesUur } from './dagen';
+import { dagLijst, dagNaam, canoniek, sleutel, uitSleutel, uurKort, leesUur } from './dagen';
 import { maakXlsx, bewaarBestand } from '../maps/tabelExport';
 
 const num = (x) => Number(x) || 0;
