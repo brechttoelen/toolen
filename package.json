@@ -12,26 +12,26 @@
     "predev": "node -e \"require('fs').copyFileSync('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs','public/m/maplibre-worker.mjs')\""
   },
   "dependencies": {
-    "@mlightcad/libredwg-web": "0.8.8",
+    "@mlightcad/libredwg-web": "0.9.5",
     "@supabase/ssr": "0.12.7",
-    "@supabase/supabase-js": "2.119.0",
+    "@supabase/supabase-js": "2.119.2",
     "@turf/turf": "7.4.0",
     "eslint-config-next": "^16.4.6",
     "jspdf": "4.2.1",
     "jszip": "3.10.2",
-    "maplibre-gl": "^6.18.0",
+    "maplibre-gl": "^6.20.0",
     "next": "^16.4.6",
     "pdfjs-dist": "6.5.438",
     "qrcode": "1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "terra-draw": "1.39.0",
+    "terra-draw": "1.40.0",
     "terra-draw-maplibre-gl-adapter": "1.5.0",
     "three": "0.187.0"
   },
   "devDependencies": {
-    "@types/node": "22.20.1",
-    "@types/react": "^19.3.0",
+    "@types/node": "22.20.7",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "typescript": "5.9.3",
     "vitest": "^3.2.7"
