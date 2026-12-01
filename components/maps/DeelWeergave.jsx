@@ -8,7 +8,7 @@ import { MeetPaneel, MEET_TEKST, zorgVoorMeetLagen, meetGeometrie } from './deel
 import { VeldpuntPaneel, VeldpuntBewerk, VP_TEKST, zorgVoorVeldpuntLagen, zetVeldpunten } from './veldpunten';
 import { AttestenLijst } from './attesten';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { dagNaam, datumVan, uurKort } from '../fiche/dagen';
+import { dagNaam, datumVan, datumTekst, uurKort } from '../fiche/dagen';
 import { createPortal } from 'react-dom';
 import * as maplibregl from 'maplibre-gl';
 import './kaartwerker';
@@ -118,7 +118,9 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     // Enkel de items die deze link toont.
     const zicht = new Set((data?.items || []).map((i) => i.id));
     return (planning?.momenten || []).map((m) => ({ ...m, item_ids: (m.item_ids || []).filter((id) => zicht.has(id)) })).filter((m) => m.item_ids.length).sort((a, b) => tijd(a) - tijd(b))
-      .map((m) => ({ ...m, wanneer: `${dagNaam(pp, m.anker, m.dag)}${m.uur_van ? ` · ${uurKort(m.uur_van)}` : ''}`, // Levering of ophaling met een eigen naam, of een taak waar de levering mee op de regel staat: de soort erachter.
+      .map((m) => ({ ...m, soortNaam: [MOMENT_NAAM[m.soort] && !m.met?.length ? MOMENT_NAAM[m.soort] : null, ...(m.met || []).map((x) => MOMENT_NAAM[x] || x)].filter(Boolean).join(' en ') || MOMENT_NAAM[m.soort] || m.soort,
+        // Voor de leverancier: gewoon de datum en het uur, zonder D-dag.
+        wanneer: `${(() => { const dt = datumVan(pp, m.anker, m.dag); return dt ? datumTekst(dt) : dagNaam(pp, m.anker, m.dag); })()}${m.uur_van ? ` · ${uurKort(m.uur_van)}` : ''}`, // Levering of ophaling met een eigen naam, of een taak waar de levering mee op de regel staat: de soort erachter.
         naam: m.titel && ['levering', 'ophaling'].includes(m.soort) ? `${m.titel} · ${MOMENT_NAAM[m.soort]}` : m.titel && m.met?.length ? `${m.titel} · ${m.met.map((x) => MOMENT_NAAM[x] || x).join(' en ')}` : m.titel || MOMENT_NAAM[m.soort] || m.soort }));
   }, [planning, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const momentIds = useMemo(() => { const m = momenten.find((x) => x.id === moment); return m ? new Set(m.item_ids) : null; }, [momenten, moment]);
@@ -500,8 +502,15 @@ function DeelPopup({ item, laag, element, elementenMap, items = null, taal = 'nl
       {momenten.length > 0 && (
         <div className="blok">
           <div className="fm-kop">Levering en ophaling</div>
-          <div className="velden">{momenten.map((m) => <div key={m.id}><span>{m.naam}</span><strong>{m.wanneer}{m.status === 'klaar' ? ' ✓' : ''}</strong></div>)}</div>
-          {momenten.some((m) => m.wat) && <div className="fm-sub">{momenten.filter((m) => m.wat).map((m) => m.wat).join(' · ')}</div>}
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            {momenten.map((m, i) => (
+              <div key={m.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, padding: '6px 0', borderTop: i ? '1px solid #EEF1F5' : 0, fontSize: 14 }}>
+                <span style={{ color: '#4B5670' }}>{m.soortNaam}{m.status === 'klaar' ? ' ✓' : ''}</span>
+                <strong style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{m.wanneer}</strong>
+              </div>
+            ))}
+          </div>
+          {momenten.some((m) => m.wat) && <div className="fm-sub">{[...new Set(momenten.filter((m) => m.wat).map((m) => m.wat))].join(' · ')}</div>}
         </div>
       )}
       {opties.notities && <PopupInfo item={item} />}
