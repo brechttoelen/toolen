@@ -731,12 +731,12 @@ export function nadenVan(g, element, bogen = null, openingen = null, dicht = fal
         if (vol && vorige && !vorige.q && turf.distance(vorige.p, rc[0], M) > 0.02) vorige.q = rc[0];
         // Laatste hek op volle maat: het schuift terug over het vorige (overlap) tot het aan het einde past.
         const terug = vol && n * e > L + 0.02 && L >= e ? turf.along(run, L - e, M).geometry.coordinates : null;
-        if (terug && n === 1 && vorige) vorige.q = terug;
+        if (terug && n === 1 && vorige) { vorige.q = terug; vorige.qd = L - e; }
         for (let i = uit.length ? 1 : 0; i <= n; i++) {
           const d = eVast ? (i === n && !(vol && n * e < L) ? L : Math.min(L, i * eVast)) : (i * L) / n;
           const p = i === 0 ? rc[0] : d >= L - 1e-6 ? rc[rc.length - 1] : turf.along(run, d, M).geometry.coordinates;
           const r = h ? turf.bearing(turf.along(run, Math.max(0, d - 0.3), M).geometry.coordinates, turf.along(run, Math.min(L, d + 0.3), M).geometry.coordinates) : turf.bearing(c[k], c[k + 1]);
-          uit.push({ p, r, run: ri, d, L, ...(terug && i === n - 1 && i > 0 ? { q: terug } : terug && i === 0 && n === 1 ? { q: terug } : {}) });
+          uit.push({ p, r, run: ri, d, L, ...(terug && i === n - 1 && i > 0 ? { q: terug, qd: L - e } : terug && i === 0 && n === 1 ? { q: terug, qd: L - e } : {}) });
         }
       }
       if (dl.open && uit.length) { const n0 = uit[uit.length - 1]; n0.open = { id: dl.open.id, b: dl.open.b, k, d: dl.open.van, tot: dl.open.tot }; n0.q = null; }
@@ -1528,9 +1528,15 @@ function tekenItem(it, { lagenMap, elementenMap, doek, toebehoren, doeknaam, hek
         const c = it.geometrie.coordinates; const bg = it.parameters?.bogen;
         // Bovengrens per lijn (lange parcourslijnen: ruim 1000 hekken); daarboven blijft de zichtlijn.
         let totaal = 0; let eerste = null; let laatste = null;
+        // Volle maat (Heras) of een deur in de lijn: de hekken staan waar de naden staan (nadenVan), zodat
+        // tekening, voeten, schoren en driehoeken op dezelfde plaats vallen.
+        const opNaden = !!lijnEl.eigenschappen?.volle_maat || openingen.length > 0;
+        const nd = opNaden && !paalPerPunt(lijnEl) ? nadenVan(it.geometrie, lijnEl, bg, it.parameters?.openingen, it.parameters?.gat_dicht) : null;
+        let ri = -1;
         for (let k = 0; k < c.length - 1 && totaal < MAX_STUKKEN; k++) for (const seg of (openingen.some((o) => Number(o.k) === k) ? hekDelen(c, k, bg, openingen).map((x) => x.run).filter(Boolean) : [{ type: 'LineString', coordinates: boogPunten(c[k], c[k + 1], Number(bg?.[k]) || 0) }])) {
           const L = lengte(seg);
           if (L < 0.01) continue;
+          ri += 1;
           if (koord.has(k)) {
             // Paal en koord: geen net, een dun koord tussen de palen.
             vormen.push({ type: 'Feature', geometry: seg, properties: { ...stukBasis, kleur: '#854D0E', dekking: 1, dikte: 3.2, dikte_m: 0.06, streep: 'vol', wit_rand: true, patroon: '', tekening: true } });
@@ -1538,17 +1544,27 @@ function tekenItem(it, { lagenMap, elementenMap, doek, toebehoren, doeknaam, hek
             totaal += 1;
             continue;
           }
-          const n = Math.min(MAX_STUKKEN - totaal, paalPerPunt(lijnEl) ? 1 : segN(L, e));
-          const stap = L / n;
+          // [begin, einde] in meter langs dit deel, per hek.
+          let hekken;
+          if (nd) {
+            hekken = [];
+            for (let j = 0; j < nd.length - 1; j++) if (nd[j + 1].run === ri) hekken.push([Math.max(0, nd[j].qd ?? (nd[j].run === ri ? nd[j].d : 0)), Math.min(L, nd[j + 1].d)]);
+            hekken = hekken.filter(([a0, b0]) => b0 - a0 > 0.01).slice(0, MAX_STUKKEN - totaal);
+          } else {
+            const n0 = Math.min(MAX_STUKKEN - totaal, paalPerPunt(lijnEl) ? 1 : segN(L, e));
+            hekken = Array.from({ length: n0 }, (_, i) => [(i * L) / n0, ((i + 1) * L) / n0]);
+          }
+          const n = hekken.length;
           for (let i = 0; i < n; i++) {
-            const midden = turf.along(seg, (i + 0.5) * stap, opt).geometry.coordinates;
-            const rot = turf.bearing(turf.along(seg, i * stap, opt).geometry.coordinates, turf.along(seg, (i + 1) * stap, opt).geometry.coordinates) - 90;
+            const [d0, d1] = hekken[i]; const stap = d1 - d0;
+            const midden = turf.along(seg, (d0 + d1) / 2, opt).geometry.coordinates;
+            const rot = turf.bearing(turf.along(seg, d0, opt).geometry.coordinates, turf.along(seg, d1, opt).geometry.coordinates) - 90;
             const par = { midden, rot, breedte: stap, diepte: d, spiegel_y: spiegel };
             if (!eerste) eerste = par; laatste = par;
             const t = tekeningFeatures(stukTek, { id: it.id, parameters: par }, { breedte_m: stukTek.b, diepte_m: stukTek.h }, stukBasis);
             vormen.push(...t.vormen);
             // Naad (bv. een paal tussen twee netten): op het begin van elk stuk, niet mee uitgerekt.
-            if (stukTek.naad) vormen.push(...tekeningFeatures(stukTek.naad, { id: it.id, parameters: { midden: turf.along(seg, i * stap, opt).geometry.coordinates, rot, breedte: stukTek.naad.b, diepte: stukTek.naad.h, spiegel_y: spiegel } }, { breedte_m: stukTek.naad.b, diepte_m: stukTek.naad.h }, stukBasis).vormen);
+            if (stukTek.naad) vormen.push(...tekeningFeatures(stukTek.naad, { id: it.id, parameters: { midden: turf.along(seg, d0, opt).geometry.coordinates, rot, breedte: stukTek.naad.b, diepte: stukTek.naad.h, spiegel_y: spiegel } }, { breedte_m: stukTek.naad.b, diepte_m: stukTek.naad.h }, stukBasis).vormen);
             if (s.tekening_tekst !== false) labels.push(...t.labels);
           }
           totaal += n;
