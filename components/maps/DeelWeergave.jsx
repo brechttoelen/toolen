@@ -66,6 +66,8 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
   const [moment, setMoment] = useState('');
   const [toonLijst, setToonLijst] = useState(false);
   const [toonLagen, setToonLagen] = useState(() => typeof window === 'undefined' || window.innerWidth > 640);
+  // Leveringen en ophalingen: vast paneel links (op gsm een onderblad), open bij het laden op een groot scherm.
+  const [toonMomenten, setToonMomenten] = useState(() => typeof window === 'undefined' || window.innerWidth > 640);
   const [dichtMap, setDichtMap] = useState(() => new Set());
   const [binnenOpen, setBinnenOpen] = useState(null); // id van het gebouw waar je binnenkijkt
   const [groot3d, setGroot3d] = useState(null); // wand of truss in 3D over het hele scherm
@@ -349,17 +351,12 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
         <select aria-label="Ondergrond" value={ondergrond} onChange={(e) => setOndergrond(e.target.value)} style={{ height: 30, border: 0, padding: '0 8px', flex: '1 1 140px', maxWidth: 220 }}>
           <option value="luchtfoto">{t.kaart}</option><option value="luchtfoto_straten">{t.kaart} + {t.straat.toLowerCase()}</option><option value="lijntekening">{t.lijn}</option><option value="stratenkaart">{t.straat}</option>
         </select>
-        {momenten.length > 0 && (
-          <select aria-label="Levering of ophaling tonen" value={moment} onChange={(e) => { setMoment(e.target.value); setGekozen(null); }} style={{ height: 30, border: 0, padding: '0 8px', flex: '1 1 180px', maxWidth: 300 }}>
-            <option value="">Alle leveringen en ophalingen</option>
-            {momenten.map((m) => <option key={m.id} value={m.id}>{m.naam} · {m.wanneer} · {m.item_ids.length} {m.item_ids.length === 1 ? 'item' : 'items'}</option>)}
-          </select>
-        )}
+        {momenten.length > 0 && <button className="fm-knop klein" aria-pressed={toonMomenten} onClick={() => { setToonMomenten((x) => !x); setToonLagen(false); if (gsm) { setToonLijst(false); setGekozen(null); } }}>Leveringen{moment ? ' · 1 gekozen' : ''}</button>}
         {!sd && opties.materialen !== false && materialen.length > 0 && <button className="fm-knop klein" aria-pressed={toonLijst} onClick={() => { setToonLijst((x) => !x); if (gsm) { setToonLagen(false); setGekozen(null); } }}>{t.materialen}</button>}
         <button className="fm-knop klein" aria-pressed={meet} onClick={() => { setMeet((x) => !x); setMeetPunten([]); setVpModus(false); setGekozen(null); setVpKeuze(null); if (gsm) { setToonLagen(false); setToonLijst(false); } }}>📏 {(MEET_TEKST[taal] || MEET_TEKST.nl).knop}</button>
         {opties.opmerkingen && <button className="fm-knop klein" aria-pressed={vpModus} title={(VP_TEKST[taal] || VP_TEKST.nl).uitleg} onClick={() => { setVpModus((x) => !x); setVpPlek(null); setMeet(false); setGekozen(null); if (gsm) { setToonLagen(false); setToonLijst(false); } }}>📍 {(VP_TEKST[taal] || VP_TEKST.nl).knop}</button>}
         {sd && <button className="fm-knop klein" aria-pressed={toonStroom} onClick={() => { setToonStroom((x) => !x); if (gsm) { setToonLagen(false); setToonLijst(false); setGekozen(null); } }}>⚡ Stroompunten</button>}
-        <button className="fm-knop klein" aria-pressed={toonLagen} onClick={() => { setToonLagen((x) => !x); if (gsm) { setToonLijst(false); setGekozen(null); setToonStroom(false); } }}>{t.lagen}</button>
+        <button className="fm-knop klein" aria-pressed={toonLagen} onClick={() => { setToonLagen((x) => !x); setToonMomenten(false); if (gsm) { setToonLijst(false); setGekozen(null); setToonStroom(false); } }}>{t.lagen}</button>
         {opties.pdf !== false && <button className="fm-knop klein rood" data-menuknop disabled={!!bezig} aria-expanded={pdfMenu} onClick={() => setPdfMenu((x) => !x)}>{bezig || t.pdf}</button>}
         </div>
       </header>
@@ -417,7 +414,20 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
           </div>
         )}
         {sd && toonStroom && !toonLagen && <StroomDeel sd={sd} map={mapRef.current} items={items} gsm={gsm} onSluit={() => setToonStroom(false)} onBinnen={(id) => setBinnenOpen(id)} />}
-        {toonLagen && (
+        {momenten.length > 0 && toonMomenten && (
+          <div className="fm-zwevend fm-deel-lagenpaneel fm-deel-momenten">
+            <div className="fm-deel-lagenkop"><strong>Leveringen en ophalingen</strong><button className="fm-x" aria-label="Dichtklappen" onClick={() => setToonMomenten(false)}>×</button></div>
+            <button className="fm-deel-moment" aria-pressed={!moment} onClick={() => { setMoment(''); setGekozen(null); }}><span className="tekst"><b>Alles tonen</b></span></button>
+            {momenten.map((m) => (
+              <button key={m.id} className="fm-deel-moment" aria-pressed={moment === m.id} onClick={() => { setMoment(moment === m.id ? '' : m.id); setGekozen(null); if (gsm) setToonMomenten(false); }}>
+                <span className="bol" aria-hidden="true" style={{ background: m.soort === 'ophaling' || m.soort === 'weghalen' ? '#7C3AED' : '#D97706' }} />
+                <span className="tekst"><b>{m.wanneer}{m.status === 'klaar' ? ' ✓' : ''}</b><small>{m.soortNaam}{m.naam && m.naam !== m.soortNaam ? ` · ${m.naam}` : ''}</small></span>
+                <span className="aantal">{m.item_ids.length}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {toonLagen && !(momenten.length > 0 && toonMomenten) && (
           <div className="fm-zwevend fm-deel-lagenpaneel">
             <div className="fm-deel-lagenkop"><strong>{t.lagen}</strong><button className="fm-x" aria-label="Dichtklappen" onClick={() => setToonLagen(false)}>×</button></div>
             {(() => {
