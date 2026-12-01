@@ -85,7 +85,7 @@ export function regelsVoor(d, items) {
   for (const [taakId, set] of perTaak) {
     const t = d.taken.find((x) => x.id === taakId); if (!t || !set.size) continue;
     const dagen = d.dagen.filter((x) => x.taak_id === taakId);
-    for (const dg of dagen) uit.push({ soort: taakSoort(t), titel: t.titel, anker: dg.anker, dag: dg.dag, uur: uurKort(dg.uur_van), status: dg.status, taakId, n: set.size });
+    for (const dg of dagen) uit.push({ soort: taakSoort(t), titel: t.titel, anker: dg.anker, dag: dg.dag, uur: uurKort(dg.uur_van), status: dg.status, taakId, dagId: dg.id, n: set.size });
     if (!dagen.length) uit.push({ soort: taakSoort(t), titel: t.titel, anker: null, dag: null, uur: '', status: 'open', taakId, n: set.size, voorbereiding: true });
   }
   for (const l of d.leveringen) {

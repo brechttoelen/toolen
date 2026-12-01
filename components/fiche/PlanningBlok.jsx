@@ -22,12 +22,13 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
   const [v, setV] = useState({ titel: '', k: 'start:-1', uur: '', levId: '' });
   const [keten, setKeten] = useState(null);
   const [bestaand, setBestaand] = useState('');
+  const [bewerk, setBewerk] = useState(null); // { sleutel, r, titel, k, uur }: een bestaande regel aanpassen
   const [heleGroep, setHeleGroep] = useState(true);
   const [bezig, setBezig] = useState(false);
   const [melding, setMelding] = useState('');
   const idsSleutel = items.map((x) => x.id).join(',');
   useEffect(() => { maps().from('leveranciers').select('id, naam').order('naam').then((r) => setLevs(r.data || [])); }, []);
-  useEffect(() => { setOpen(null); setMelding(''); setKeten(null); }, [idsSleutel]);
+  useEffect(() => { setOpen(null); setMelding(''); setKeten(null); setBewerk(null); }, [idsSleutel]);
 
   const p = d?.plan?.wedstrijd_van ? d.plan : plan || d?.plan || {};
   const regels = useMemo(() => regelsVoor(d, items), [d, idsSleutel]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -106,6 +107,34 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
     setMelding(rijen.length ? 'Gekoppeld aan de taak.' : 'Deze items hingen al aan die taak.'); setBestaand('');
   };
 
+  // ---------- Een bestaande regel aanpassen of loskoppelen ----------
+  const rijSleutel = (r) => `${r.taakId || r.leveringId}:${r.dagId || ''}`;
+  const startBewerk = (r) => { setOpen(null); setMelding(''); setBewerk(bewerk?.sleutel === rijSleutel(r) ? null : { sleutel: rijSleutel(r), r, titel: r.titel, k: r.anker == null ? STANDAARD_DAG[r.soort] || 'start:-1' : dagSleutel(r.anker, r.dag), uur: r.uur || '' }); };
+  const bewaarBewerk = async () => {
+    const { r } = bewerk; const dk = uitSleutel(bewerk.k); const u = leesUur(bewerk.uur); if (bewerk.uur && !u) throw new Error('Uur niet herkend, bv. 07:30');
+    if (r.leveringId) fout(await maps().from('leveringen').update({ ...dk, uur_van: u }).eq('id', r.leveringId));
+    else {
+      const t = bewerk.titel.trim(); if (t && t !== r.titel) fout(await maps().from('taken').update({ titel: t }).eq('id', r.taakId));
+      if (r.dagId) fout(await maps().from('taak_dagen').update({ ...dk, uur_van: u }).eq('id', r.dagId));
+      else { fout(await maps().from('taak_dagen').insert({ taak_id: r.taakId, ...dk, uur_van: u })); fout(await maps().from('taken').update({ voorbereiding: false }).eq('id', r.taakId)); }
+    }
+    setMelding(`Aangepast: ${dagNaam(p, dk.anker, dk.dag)}${u ? ` · ${u}` : ''}.`); setBewerk(null);
+  };
+  // Deze items uit de regel halen; de regel zelf blijft in de planning staan (voor de andere items).
+  const koppelLos = async () => {
+    const { r } = bewerk; const ids = items.map((i) => i.id);
+    if (r.leveringId) {
+      const l = fout(await maps().from('leveringen').select('item_ids').eq('id', r.leveringId).single());
+      const rest = (l.data.item_ids || []).filter((id) => !ids.includes(id));
+      if (rest.length === (l.data.item_ids || []).length) throw new Error('Deze items hangen via hun laag aan deze levering: pas dat aan in de fiche.');
+      fout(await maps().from('leveringen').update({ item_ids: rest }).eq('id', r.leveringId));
+    } else {
+      const w = fout(await maps().from('taak_koppelingen').delete().eq('taak_id', r.taakId).in('item_id', ids).select('id'));
+      if (!(w.data || []).length) throw new Error('Deze items hangen via hun groep of laag aan deze taak: pas dat aan in de fiche.');
+    }
+    setMelding(`Losgekoppeld van "${r.titel}". De regel blijft in de planning staan.`); setBewerk(null);
+  };
+
   // ---------- Alles in één keer ----------
   const startKeten = () => {
     setOpen(open === 'keten' ? null : 'keten'); setMelding('');
@@ -132,12 +161,31 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
   return (
     <div className="fm-sectie fm-planblok" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div className="fm-mat-lab">Planning{items.length > 1 ? ` van ${items.length} items` : ''}</div>
-      {regels.map((r, i) => (
-        <a key={`${r.taakId || r.leveringId}-${i}`} className="fm-planrij" href={`/maps/${planId}/fiche?tab=planning`} title="Open de planning in de fiche">
-          <span className="bol" aria-hidden="true" style={{ background: SOORT_KLEUR[r.soort] }} />
-          <span className="tekst"><b>{r.titel}</b><span>{wanneerTekst(p, r)}{r.n < items.length ? ` · ${r.n} van ${items.length} items` : ''}{r.status === 'klaar' ? ' · klaar' : ''}</span></span>
-        </a>
-      ))}
+      {regels.map((r, i) => { const aan = bewerk?.sleutel === rijSleutel(r); return (
+        <div key={`${rijSleutel(r)}-${i}`}>
+          <div className="fm-planrij">
+            <span className="bol" aria-hidden="true" style={{ background: SOORT_KLEUR[r.soort] }} />
+            <span className="tekst"><b>{r.titel}</b><span>{wanneerTekst(p, r)}{r.n < items.length ? ` · ${r.n} van ${items.length} items` : ''}{r.status === 'klaar' ? ' · klaar' : ''}</span></span>
+            {schrijven && <button className={`fm-knop klein${aan ? ' zwart' : ''}`} aria-expanded={aan} onClick={() => startBewerk(r)}>Aanpassen</button>}
+          </div>
+          {aan && (
+            <div className="fm-planform" style={{ marginBottom: 6 }}>
+              {r.leveringId ? <b>{r.titel}</b> : <input value={bewerk.titel} onChange={(e) => setBewerk({ ...bewerk, titel: e.target.value })} aria-label="Titel in de planning" />}
+              <div style={{ display: 'flex', gap: 6 }}>
+                <DagKiezer plan={p} {...uitSleutel(bewerk.k)} metLabel={false} onChange={(x) => setBewerk({ ...bewerk, k: dagSleutel(x.anker, x.dag) })} style={{ flex: 1, minWidth: 0 }} />
+                <input value={bewerk.uur} onChange={(e) => setBewerk({ ...bewerk, uur: e.target.value })} placeholder="uur" aria-label="Uur" style={{ width: 64 }} />
+              </div>
+              <div className="fm-sub">{dagNaam(p, uitSleutel(bewerk.k).anker, uitSleutel(bewerk.k).dag)}. De wijziging geldt voor de hele regel in de planning, ook voor andere items die eraan hangen.</div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button className="fm-knop klein zwart" disabled={bezig} onClick={eenKeer(bewaarBewerk)}>{bezig ? 'Bezig…' : 'Bewaren'}</button>
+                <button className="fm-knop klein" disabled={bezig} onClick={eenKeer(koppelLos)} title="Haalt deze items uit de regel; de regel zelf blijft staan">Loskoppelen</button>
+                <button className="fm-knop klein" onClick={() => setBewerk(null)}>Annuleren</button>
+                <a className="fm-knop klein" href={`/maps/${planId}/fiche?tab=planning`} style={{ textDecoration: 'none' }}>Open in de fiche</a>
+              </div>
+            </div>
+          )}
+        </div>
+      ); })}
       {d && !regels.length && <div className="fm-sub">Nog niets gepland voor {items.length > 1 ? 'deze items' : 'dit item'}.</div>}
       {regels.length > 0 && ontbreekt.length > 0 && <div className="fm-sub" style={{ color: '#B45309' }}>Nog niet gepland: {ontbreekt.map((s) => SOORT_NAAM[s].toLowerCase()).join(', ')}.</div>}
       {schrijven && <>
