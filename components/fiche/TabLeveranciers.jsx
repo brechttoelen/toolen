@@ -405,7 +405,7 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel }) {
     else ks = ks.sort((a, c) => (a.startsWith('Zonder') ? 1 : c.startsWith('Zonder') ? -1 : a.localeCompare(c)));
     // Binnen een groep: per soort en dan per locatie, zodat hetzelfde materiaal bij elkaar staat.
     const orde = (a, c) => (a.r.wat || '').localeCompare(c.r.wat || '', 'nl') || (locatieTekst(f, a.r) || '\uffff').localeCompare(locatieTekst(f, c.r) || '\uffff', 'nl') || (a.r.groep || '').localeCompare(c.r.groep || '', 'nl');
-    return ks.flatMap((k) => { const l = [...per.get(k)].sort(orde); const som = l.reduce((t, x) => t + (Number(x.besteld) || 0), 0); return [{ kop: k, n: l.length, som: groeperen === 'soort' && l.some((x) => x.besteld != null) ? som : null, eenheid: l[0]?.r.eenheid }, ...l.map((x) => ({ x }))]; });
+    return ks.flatMap((k) => { const l = [...per.get(k)].sort(orde); const som = l.reduce((t, x) => t + (Number(x.besteld) || 0), 0); return [{ kop: k, n: l.length, som: groeperen === 'soort' && l.some((x) => x.besteld != null) ? som : null, eenheid: l[0]?.r.eenheid, zonderLaag: groeperen === 'soort' ? l.filter((x) => !x.vrij && x.k && !x.r.locatie_laag_id && x.geplaatst > 0) : [] }, ...l.map((x) => ({ x }))]; });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [b.rijen, groeperen, f.d.leveringen]);
 
@@ -499,7 +499,7 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel }) {
             <tbody>
               {!b.rijen.length && <tr><td colSpan={7} className="pf-leeg">Nog geen regels. Materiaal van {lev.naam} op de kaart komt hier vanzelf; voeg hieronder toe wat je niet tekent.</td></tr>}
               {getoond.map((g) => {
-                if (g.kop != null) return <tr key={`kop-${g.kop}`} className="groep"><td colSpan={7}>{g.kop}{g.som != null ? ` · ${g.som.toLocaleString('nl-BE')} ${eenheidNaam(g.eenheid)}` : ''} · {g.n} {g.n === 1 ? 'regel' : 'regels'}</td></tr>;
+                if (g.kop != null) return <tr key={`kop-${g.kop}`} className="groep"><td colSpan={7}>{g.kop}{g.som != null ? ` · ${g.som.toLocaleString('nl-BE')} ${eenheidNaam(g.eenheid)}` : ''} · {g.n} {g.n === 1 ? 'regel' : 'regels'}{s && g.zonderLaag?.length > 0 && <> · <button className="pf-link" title="Maakt van de regel zonder locatie één regel per laag waar dit materiaal op de kaart ligt. Lagen die al een regel hebben, blijven zoals ze zijn." onClick={() => metBezig(async () => { let n = 0; for (const x of g.zonderLaag) n += await splitsPerLocatie(f, sl, x); f.meld(n ? `${n} ${n === 1 ? 'regel' : 'regels'} gemaakt, één per laag.` : 'Niets te splitsen: het materiaal ligt in één laag.'); })}>per laag opsplitsen</button></>}</td></tr>;
                 const x = g.x; const r = x.r; const st = stand(x); const aan = sel.has(x.id);
                 const l = lvMap.get(r.levering_id), o = lvMap.get(r.ophaling_id);
                 const metMeter = !x.vrij && (b.mat.get(x.k)?.meter || 0) > 0;

@@ -237,8 +237,10 @@ export async function zetVast(f, sl, aan) {
 // Een gekoppelde regel zonder locatie opsplitsen in één regel per laag waar dat materiaal ligt.
 export async function splitsPerLocatie(f, sl, rij) {
   const r = rij.r; if (rij.vrij || !rij.k || r.locatie_laag_id) return 0;
-  const delen = (f.lagen || []).map((lg) => ({ lg, m: materiaalVan(f, sl.leverancier_id, f.items.filter((i) => i.laag_id === lg.id)).find((x) => x.sleutel === rij.k) })).filter((x) => x.m && waarde(x.m, r.eenheid) > 0);
-  if (delen.length < 2) return 0;
+  // Lagen die al een eigen regel voor dit materiaal hebben, krijgen er geen tweede.
+  const al = new Set(regelsVan(f, sl.id).filter((y) => y.locatie_laag_id && y.id !== r.id && (y.kaart_sleutel === rij.k || (!y.kaart_sleutel && y.kaart_naam === (rij.kaartNaam || r.kaart_naam)))).map((y) => y.locatie_laag_id));
+  const delen = (f.lagen || []).filter((lg) => !al.has(lg.id)).map((lg) => ({ lg, m: materiaalVan(f, sl.leverancier_id, f.items.filter((i) => i.laag_id === lg.id)).find((x) => x.sleutel === rij.k) })).filter((x) => x.m && waarde(x.m, r.eenheid) > 0);
+  if (delen.length < (al.size ? 1 : 2)) return 0;
   const basis = regelsVan(f, sl.id).length;
   const nieuw = delen.map((x, i) => ({ site_leverancier_id: sl.id, wat: r.wat, kaart_naam: rij.kaartNaam || r.kaart_naam, kaart_sleutel: rij.k, eenheid: r.eenheid || 'st', groep: r.groep || null, opmerking: r.opmerking || null,
     levering_id: r.levering_id || null, ophaling_id: r.ophaling_id || null, locatie_laag_id: x.lg.id, aantal: sl.vastgezet_op ? waarde(x.m, r.eenheid) : null, volgorde: basis + i }));
