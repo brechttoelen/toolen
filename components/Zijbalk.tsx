@@ -44,6 +44,10 @@ export default function Zijbalk({ organisatie, organisaties, gebruiker, rol, pla
   const pad = usePathname() || "";
   const [orgOpen, setOrgOpen] = useState(false);
   const [ikOpen, setIkOpen] = useState(false);
+  // Menu inklappen (meer plaats voor brede schermen zoals de planning); onthouden per browser.
+  const [dicht, setDicht] = useState(false);
+  useEffect(() => { try { setDicht(window.localStorage.getItem("t-zij-dicht") === "1"); } catch {} }, []);
+  const zetDicht = (v: boolean) => { setDicht(v); try { window.localStorage.setItem("t-zij-dicht", v ? "1" : "0"); } catch {} };
   const orgRef = useRef<HTMLDivElement>(null);
   const ikRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -75,9 +79,11 @@ export default function Zijbalk({ organisatie, organisaties, gebruiker, rol, pla
   }
 
   return (
-    <div className="t-schil">
+    <div className={`t-schil${dicht ? " zij-dicht" : ""}`}>
       <SessieWacht />
+      {dicht && <button className="t-zij-toon" aria-label="Menu tonen" title="Menu tonen" onClick={() => zetDicht(false)}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 3l4 4-4 4" stroke="currentColor" strokeWidth="1.8" fill="none" /></svg></button>}
       <nav className="t-zij" aria-label="Hoofdmenu">
+        <button className="t-zij-klap" aria-label="Menu inklappen" title="Menu inklappen" onClick={() => zetDicht(true)}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M9 3L5 7l4 4" stroke="currentColor" strokeWidth="1.8" fill="none" /></svg></button>
         {huisstijl && (huisstijl.logo_donker || huisstijl.logo_licht) ? (
           <Link href="/maps" className="t-zij-merk t-zij-eigen" aria-label={huisstijl.naam || organisatie.naam}>
             <OrgLogo huisstijl={huisstijl} donker hoogte={34} />
