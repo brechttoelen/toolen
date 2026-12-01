@@ -817,13 +817,28 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
     } catch (e) { window.alert(`De PDF lukte niet: ${e?.message || e}`); } finally { setPdfBezig(false); }
   };
   // Doekenoverzicht voor de drukker: 3D met genummerde doeken, link en de maten per doek op één blad.
+  // Deellink van enkel deze stelling in 3D, zonder login (live: de drukker ziet altijd de huidige stand).
+  // Bestaat er al een actieve, dan die; anders een nieuwe. Lukt dat niet (geen schrijfrecht), dan de link met login.
+  const drukkerLink = async (naam) => {
+    if (!it.plan_id || !it.id) return '';
+    const metLogin = `${window.location.origin}/maps/${it.plan_id}?item=${it.id}`;
+    try {
+      const { data } = await maps().from('deel_links').select('token, ingetrokken_op, geldig_tot, created_at').eq('plan_id', it.plan_id).filter('opties->>drie', 'eq', it.id).order('created_at', { ascending: false });
+      let t = (data || []).find((l) => !l.ingetrokken_op && !(l.geldig_tot && new Date(l.geldig_tot) < new Date()))?.token;
+      if (!t && schrijven) {
+        const r = await maps().from('deel_links').insert({ plan_id: it.plan_id, naam: `Drukker · ${naam}`, live: true, laag_ids: [], opties: { drie: it.id, taal: 'nl', pdf: false, attesten: false, notities: false, materialen: false, opmerkingen: false } }).select('token').single();
+        t = r.data?.token;
+      }
+      return t ? `${window.location.origin}/d/${t}` : metLogin;
+    } catch { return metLogin; }
+  };
   const [doekPdfBezig, setDoekPdfBezig] = useState(false);
   const maakDoekPdf = async () => {
     if (doekPdfBezig) return; setDoekPdfBezig(true);
     try {
       const { doekenPdf } = await import('./doekenPdf');
       const naam = String(it.velden?.naam || it.naam || el?.naam || 'Stelling');
-      const link = it.plan_id && it.id ? `${window.location.origin}/maps/${it.plan_id}?item=${it.id}` : '';
+      const link = await drukkerLink(naam);
       await doekenPdf({ st: stAll, doekMap, titel: naam, sub: [el?.naam, el?.leverancier].filter(Boolean).join(' · '), link });
     } catch (e) { window.alert(`De PDF lukte niet: ${e?.message || e}`); } finally { setDoekPdfBezig(false); }
   };

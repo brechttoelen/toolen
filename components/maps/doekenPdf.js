@@ -72,7 +72,7 @@ export async function doekenBlad({ lijst, titel, sub = '', link = '', beelden = 
   let rechts = W - M;
   if (link) {
     try { const QR = (await import('qrcode')).default; const qr = await QR.toDataURL(link, { margin: 0, width: 240 }); doc.addImage(qr, 'PNG', W - M - 16, M - 2, 16, 16); rechts = W - M - 19; } catch { /* zonder QR */ }
-    doc.setFontSize(8.5); doc.setTextColor(16, 138, 237); doc.textWithLink('Open de stelling in Toolen Maps', rechts, M + 5, { url: link, align: 'right' });
+    doc.setFontSize(8.5); doc.setTextColor(16, 138, 237); doc.textWithLink(link.includes('/d/') ? 'Bekijk de stelling in 3D (zonder login)' : 'Open de stelling in Toolen Maps', rechts, M + 5, { url: link, align: 'right' });
     doc.setFontSize(7); doc.setTextColor(132, 146, 168); doc.text(link, rechts, M + 9.5, { align: 'right' });
   }
   doc.setDrawColor(227, 232, 239); doc.setLineWidth(0.3); doc.line(M, M + 16, W - M, M + 16);
