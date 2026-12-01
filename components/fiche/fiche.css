@@ -408,7 +408,7 @@
 /* ---- Machines ---- */
 /* Drie vaste delen binnen het scherm: balk, kalender (scrolt in zijn kader), band onderaan. */
 .pf-mach-pagina { padding-top: 12px; padding-bottom: 12px; }
-.pf-mach-werk { display: flex; flex-direction: column; gap: 10px; height: calc(100vh - 150px); min-height: 460px; padding: 14px; box-sizing: border-box; }
+.pf-mach-werk { display: flex; flex-direction: column; gap: 10px; height: calc(100vh - 130px); min-height: 420px; padding: 14px; box-sizing: border-box; }
 .pf-mach-balk { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pf-mach-balk h2 { margin: 0; font-size: 18px; }
 .pf-mach-legende { display: flex; flex-wrap: wrap; gap: 4px; margin-left: 8px; }
@@ -487,3 +487,8 @@
 .pf-machsoort { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--t-rand, #E3E8EF); }
 .pf-machlabel { color: var(--t-tekst-2, #4A5A75); }
 .pf-machlabel::before { content: 'Machines: '; font-weight: 600; }
+.pf-mach-pagina { padding-bottom: 0; }
+.pf-mach-nr { all: unset; cursor: pointer; font-weight: 700; padding: 3px 6px; margin-left: -6px; border-radius: 5px; color: var(--t-blauw, #108AED); }
+.pf-mach-nr:hover, .pf-mach-nr.aan { background: #E3EEFB; }
+.pf-mach-nr:focus-visible { outline: 2px solid var(--t-blauw, #108AED); outline-offset: 1px; }
+.pf-mach-band .pf-dag .t-veld { width: 100%; }

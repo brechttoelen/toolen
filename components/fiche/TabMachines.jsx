@@ -6,7 +6,7 @@
 //   onderaan de band waarin je het gekozen blokje of de gekozen machine aanpast.
 // Plannen: sleep over de dagen van een toestel (of klik de eerste en de laatste dag). Een blokje versleep je
 // naar andere dagen of een ander toestel van dezelfde soort; zijn rand maakt het korter of langer.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { machineSoorten, toewijzingen, isMachineRegel, machineNamen, beschikbaarOp, opSite, soortSleutel, dagRang, nummersTeBewaren } from './machines';
 import { momentKort, momentNaam, zetMoment, regelsVan } from './bestelling';
 import { wedstrijd, dagLijst, dagNaam, isWeekend, canoniek, isoDag, isoWeek, label as dagLabel } from './dagen';
@@ -26,6 +26,8 @@ export default function TabMachines({ f, naar }) {
   const [start, setStart] = useState(null);     // { soort, nummer, i }: eerste klik in een rij
   const [gekozen, setGekozen] = useState(null); // id van het gekozen blokje
   const [soortOpen, setSoortOpen] = useState(null);
+  const [toestelOpen, setToestelOpen] = useState(null); // { sleutel, nummer }: één volgnummer aanpassen
+  const werkRef = useRef(null); const [hoogte, setHoogte] = useState(null);
   const [nieuw, setNieuw] = useState(null);     // { sl, wat, aantal }
   const [sleep, setSleep] = useState(null);     // blokje: { id, soort, delta, nummer } · nieuw: { nieuw: true, sleutel, nummer, i0, i1 }
   const sleepRef = useRef(null);
@@ -107,8 +109,8 @@ export default function TabMachines({ f, naar }) {
   const nBots = soorten.filter(botst).length;
   const getoond = soorten.filter((so) => (!zoek.trim() || so.naam.toLowerCase().includes(zoek.trim().toLowerCase())) && (!enkelBots || botst(so)));
 
-  const sluitBand = () => { setGekozen(null); setSoortOpen(null); setNieuw(null); };
-  const kiesBlok = (id) => { setStart(null); setSoortOpen(null); setNieuw(null); setGekozen(id); };
+  const sluitBand = () => { setGekozen(null); setSoortOpen(null); setNieuw(null); setToestelOpen(null); };
+  const kiesBlok = (id) => { setStart(null); setSoortOpen(null); setNieuw(null); setToestelOpen(null); setGekozen(id); };
   // Een blokje maken voor kolom a tot en met b.
   const maak = async (so, nummer, a, b) => {
     const d0 = dagen[Math.min(a, b)]; const c = canoniek(f.plan, d0.anker, d0.dag);
@@ -168,6 +170,12 @@ export default function TabMachines({ f, naar }) {
     if (i > 3 && roosterRef.current) roosterRef.current.scrollLeft = (i - 3) * KOL;
   }, [dagen.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Het werkblad vult het venster tot onderaan, wat er ook boven staat (kop, meldingen).
+  useLayoutEffect(() => {
+    const meet = () => { const r = werkRef.current?.getBoundingClientRect(); if (r) setHoogte(Math.max(420, Math.round(window.innerHeight - r.top - 12))); };
+    meet(); window.addEventListener('resize', meet);
+    return () => window.removeEventListener('resize', meet);
+  }, []);
   const blok = gekozen ? echt.find((x) => x.m.id === gekozen) : null;
   // Alles uit de planning: taken, en de regels van leveranciers (levering, ophaling, opbouw, afbraak).
   const planOpties = [
@@ -233,11 +241,12 @@ export default function TabMachines({ f, naar }) {
   const dagKop = (d) => (d.datum ? <><span>{DAG[d.datum.getDay()]}</span><b>{d.datum.getDate()}</b></> : <b>{dagLabel(f.plan, d.anker, d.dag)}</b>);
   const dagVol = (d) => dagNaam(f.plan, d.anker, d.dag);
   const opSoort = soortOpen ? soorten.find((x) => x.sleutel === soortOpen) : null;
+  const opToestel = (() => { if (!toestelOpen) return null; const so = soorten.find((x) => x.sleutel === toestelOpen.sleutel); const e = so?.eenheden.find((y) => y.nummer === toestelOpen.nummer && y.regel?.r.id); return e ? { so, e } : null; })();
   const dagKlas = (d) => `${d.datum && d.datum.getDay() === 1 ? 'maandag ' : ''}${d.datum && isWeekend(d.datum) ? 'weekend ' : ''}`;
 
   return (
     <div className="pf-romp pf-mach-pagina">
-      <section className="pf-kaart pf-mach-werk">
+      <section className="pf-kaart pf-mach-werk" ref={werkRef} style={hoogte ? { height: hoogte } : undefined}>
         {/* Balk */}
         <div className="pf-mach-balk">
           <h2>Machines</h2><span className="pf-stil">{nToestellen} toestellen · {soorten.length} soorten</span>
@@ -319,7 +328,7 @@ export default function TabMachines({ f, naar }) {
                       }
                       return (
                         <tr key={`${so.sleutel}-${n}`} data-rij={`${so.sleutel}|${n}`}>
-                          <th className="vast nr">{n}{l || o ? <small>{l ? dagNaam(f.plan, l.anker, l.dag) : '…'} – {o ? dagNaam(f.plan, o.anker, o.dag) : '…'}</small> : e.extra ? <small>niet in een bestelling</small> : null}</th>
+                          <th className="vast nr">{s && e.regel?.r.id ? <button className={`pf-mach-nr ${toestelOpen?.sleutel === so.sleutel && toestelOpen?.nummer === n ? 'aan' : ''}`} aria-expanded={toestelOpen?.sleutel === so.sleutel && toestelOpen?.nummer === n} title="Huurperiode van dit toestel aanpassen" onClick={() => { const open = toestelOpen?.sleutel === so.sleutel && toestelOpen?.nummer === n; sluitBand(); if (!open) setToestelOpen({ sleutel: so.sleutel, nummer: n }); }}>{n}</button> : n}{l || o ? <small>{l ? dagNaam(f.plan, l.anker, l.dag) : '…'} – {o ? dagNaam(f.plan, o.anker, o.dag) : '…'}</small> : e.extra ? <small>niet in een bestelling</small> : null}</th>
                           {cellen}
                         </tr>
                       );
@@ -341,29 +350,32 @@ export default function TabMachines({ f, naar }) {
               <button className="t-knop klein hoofd" disabled={!nieuw.wat.trim()} onClick={async () => { const x = sl.get(nieuw.sl); if (!x) return; await f.voegToe('bestelregels', { site_leverancier_id: x.id, wat: nieuw.wat.trim(), aantal: Math.max(1, Math.round(Number(nieuw.aantal) || 1)), eenheid: 'st', volgorde: regelsVan(f, x.id).length }); const k = soortSleutel(nieuw.wat); setNieuw(null); setSoortOpen(k); }}>Toevoegen</button>
               <button className="t-knop klein" onClick={sluitBand}>Annuleren</button>
             </div>
-          ) : opSoort ? (
-            <>
-              <div className="pf-mach-rij"><b className="titel">{opSoort.naam}</b><span className="pf-stil pf-klein">Per toestel een eigen periode. De bestelling en de leverfiche volgen.</span><span className="pf-vul" />
-                {s && opSoort.regels.some((x) => x.r.id) && <button className="t-knop klein" onClick={() => toestelErbij(opSoort)}>+ Toestel</button>}
-                {naar && opSoort.regels[0] && <button className="t-knop klein" onClick={() => naar('leveranciers', { lev: opSoort.regels[0].sl.id })}>Bestelling</button>}
-                {s && <button className="t-knop klein" title="Deze soort telt niet meer als machine; terugzetten kan via Leveranciers" onClick={async () => { for (const x of opSoort.regels) if (x.r.id) await f.wijzig('bestelregels', x.r.id, { machine: false }); sluitBand(); }}>Geen machine</button>}
-                <button className="t-knop klein" onClick={sluitBand}>Sluiten</button></div>
-              <div className="pf-mach-eenheden">
-                {opSoort.eenheden.filter((e) => !e.extra).map((e) => {
-                  const vast = !e.regel.r.id; // staat enkel op de kaart, nog niet als regel in de bestelling
-                  return (
-                    <div key={e.nummer} className="pf-mach-eenheid">
-                      <b>{e.nummer}</b>
-                      <DagKiezer plan={f.plan} leeg uit={!s || vast} anker={e.regel.levering?.anker} dag={e.regel.levering?.dag} metLabel={false} label={`${opSoort.naam} ${e.nummer}: op de site vanaf`} onChange={(v) => zetDag(e, 'levering', v)} />
-                      <span className="pf-stil">t/m</span>
-                      <DagKiezer plan={f.plan} leeg uit={!s || vast} anker={e.regel.ophaling?.anker} dag={e.regel.ophaling?.dag} metLabel={false} label={`${opSoort.naam} ${e.nummer}: tot en met`} onChange={(v) => zetDag(e, 'ophaling', v)} />
-                      <span className="pf-stil pf-klein">{e.regel.lev?.naam}{vast ? ' · van de kaart' : ''}</span>
-                      {s && !vast && <button className="pf-link" style={{ color: '#B4123A' }} aria-label={`${opSoort.naam} ${e.nummer} weghalen`} onClick={() => haalToestelWeg(opSoort, e)}>Weghalen</button>}
-                    </div>
-                  );
-                })}
+          ) : opToestel ? (() => {
+            const { so, e } = opToestel;
+            return (
+              <div className="pf-mach-rij">
+                <b className="titel">{so.naam} {e.nummer}</b>
+                <label className="pf-mach-veld dag"><span className="t-label">Op de site vanaf</span><DagKiezer plan={f.plan} leeg uit={!s} anker={e.regel.levering?.anker} dag={e.regel.levering?.dag} metLabel={false} label="Op de site vanaf" onChange={(v) => zetDag(e, 'levering', v)} /></label>
+                <label className="pf-mach-veld dag"><span className="t-label">Tot en met</span><DagKiezer plan={f.plan} leeg uit={!s} anker={e.regel.ophaling?.anker} dag={e.regel.ophaling?.dag} metLabel={false} label="Tot en met" onChange={(v) => zetDag(e, 'ophaling', v)} /></label>
+                <span className="pf-stil pf-klein" style={{ alignSelf: 'center' }}>{e.regel.lev?.naam} · enkel dit toestel wijzigt, de bestelling volgt</span>
+                <span className="pf-vul" />
+                {s && <button className="t-knop klein gevaar" onClick={async () => { await haalToestelWeg(so, e); setToestelOpen(null); }}>Toestel weghalen</button>}
+                <button className="t-knop klein" onClick={sluitBand}>Sluiten</button>
               </div>
-            </>
+            );
+          })() : opSoort ? (
+            <div className="pf-mach-rij">
+              <b className="titel">{opSoort.naam}</b><span className="pf-stil pf-klein" style={{ alignSelf: 'center' }}>{opSoort.totaal} toestellen · klik een volgnummer voor zijn eigen periode</span>
+              {s && opSoort.regels.some((x) => x.r.id) && <>
+                <label className="pf-mach-veld dag"><span className="t-label">Alle: vanaf</span><DagKiezer plan={f.plan} leeg anker={null} dag={null} metLabel={false} label={`Alle ${opSoort.naam}: op de site vanaf`} onChange={async (v) => { if (!v) return; for (const x of opSoort.regels) if (x.r.id) await zetMoment(f, x.sl, [x.r], 'levering', { ...v, uur_van: x.levering?.uur_van, uur_tot: x.levering?.uur_tot }); await f.herlaad?.(); }} /></label>
+                <label className="pf-mach-veld dag"><span className="t-label">Alle: tot en met</span><DagKiezer plan={f.plan} leeg anker={null} dag={null} metLabel={false} label={`Alle ${opSoort.naam}: tot en met`} onChange={async (v) => { if (!v) return; for (const x of opSoort.regels) if (x.r.id) await zetMoment(f, x.sl, [x.r], 'ophaling', { ...v, uur_van: x.ophaling?.uur_van, uur_tot: x.ophaling?.uur_tot }); await f.herlaad?.(); }} /></label>
+              </>}
+              <span className="pf-vul" />
+              {s && opSoort.regels.some((x) => x.r.id) && <button className="t-knop klein" onClick={() => toestelErbij(opSoort)}>+ Toestel</button>}
+              {naar && opSoort.regels[0] && <button className="t-knop klein" onClick={() => naar('leveranciers', { lev: opSoort.regels[0].sl.id })}>Bestelling</button>}
+              {s && <button className="t-knop klein" title="Deze soort telt niet meer als machine; terugzetten kan via Leveranciers" onClick={async () => { for (const x of opSoort.regels) if (x.r.id) await f.wijzig('bestelregels', x.r.id, { machine: false }); sluitBand(); }}>Geen machine</button>}
+              <button className="t-knop klein" onClick={sluitBand}>Sluiten</button>
+            </div>
           ) : blok ? (() => {
             const r = randen(blok); const eigen = blok.m.dag != null; const vrij = vrijeNummers(blok);
             const zetPeriode = (a, b) => { const ra = dagRang(f.plan, a.anker, a.dag); const rb = dagRang(f.plan, b.anker, b.dag); const eerste = ra <= rb ? a : b; const c = canoniek(f.plan, eerste.anker, eerste.dag); f.wijzig('taak_machines', blok.m.id, { anker: c.anker, dag: c.dag, dagen: Math.abs(rb - ra) + 1 }); };
@@ -392,7 +404,7 @@ export default function TabMachines({ f, naar }) {
               </div>
             );
           })() : (
-            <div className="pf-mach-rij"><span className="pf-stil">{start ? 'Klik nu de laatste dag in dezelfde rij. Esc begint opnieuw.' : s ? 'Sleep over de dagen van een toestel om te plannen. Klik een blokje om het aan te passen, klik een machinenaam voor de toestellen en hun huurperiode.' : 'Per toestel wie het wanneer heeft.'}</span>
+            <div className="pf-mach-rij"><span className="pf-stil">{start ? 'Klik nu de laatste dag in dezelfde rij. Esc begint opnieuw.' : s ? 'Sleep over de dagen van een toestel om te plannen. Klik een blokje om het aan te passen, klik een volgnummer voor zijn huurperiode.' : 'Per toestel wie het wanneer heeft.'}</span>
               {zonderNummer.length > 0 && <><span className="pf-vul" /><span className="pf-stil pf-klein">Zonder volgnummer:</span>{zonderNummer.map((x) => <button key={x.m.id} className="pf-link" onClick={() => kiesBlok(x.m.id)}>{x.m.soort} · {tekst(x)}</button>)}</>}
             </div>
           )}
