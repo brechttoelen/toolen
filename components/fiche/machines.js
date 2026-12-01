@@ -55,7 +55,12 @@ export function machineSoorten(f) {
   }
   // Soorten die nog aan een taak hangen maar niet meer in een bestelling staan: tonen met 0 beschikbaar.
   for (const m of f.d.taak_machines || []) { const k = soortSleutel(m.soort); if (k && !per.has(k)) per.set(k, { sleutel: k, naam: m.soort, totaal: 0, regels: [], weg: true }); }
-  const uit = [...per.values()].sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
+  // Accessoires (machine_bij op de regel): staan vlak onder hun machine. Een accessoire van een accessoire of van
+  // een machine die er niet meer is, staat gewoon tussen de machines.
+  const wilBij = (s) => s.regels.map((x) => soortSleutel(x.r.machine_bij)).find(Boolean) || null;
+  for (const s of per.values()) { const b = wilBij(s); const ouder = b && b !== s.sleutel ? per.get(b) : null; if (ouder && !wilBij(ouder)) { s.bij = b; s.bijNaam = ouder.naam; } }
+  const opNaam = (a, b) => a.naam.localeCompare(b.naam, 'nl');
+  const uit = [...per.values()].filter((s) => !s.bij).sort(opNaam).flatMap((s) => { s.accessoires = [...per.values()].filter((x) => x.bij === s.sleutel).sort(opNaam); return [s, ...s.accessoires]; });
   const pad = (n) => String(n).padStart(3, '0');
   for (const s of uit) {
     // Volgnummers staan vast op de regel (machine_nummers). Wat nog geen nummer heeft, krijgt het laagste vrije.

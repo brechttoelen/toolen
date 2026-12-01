@@ -70,3 +70,17 @@ test('machines: bewaarde volgnummers blijven vast als een andere regel verandert
   expect(so.nummers).toEqual(['001', '002', '003']);
   expect(nummersTeBewaren([so])).toEqual([{ id: 'a', machine_nummers: ['001', '003'] }]);
 });
+
+test('machines: een accessoire staat vlak onder zijn machine, met eigen volgnummers', () => {
+  const base = f().d.bestelregels;
+  const ff = f({ bestelregels: [...base,
+    { id: 'r3', site_leverancier_id: 'sl', wat: 'Aanhangwagen', aantal: 1, eenheid: 'st', machine: true },
+    { id: 'r4', site_leverancier_id: 'sl', wat: 'Trekhaak', aantal: 2, eenheid: 'st', machine: true, machine_bij: 'Gator diesel', levering_id: 'lv', ophaling_id: 'op' },
+    { id: 'r5', site_leverancier_id: 'sl', wat: 'Zeil', aantal: 1, eenheid: 'st', machine: true, machine_bij: 'Bestaat niet' }] });
+  const s = machineSoorten(ff);
+  expect(s.map((x) => x.naam)).toEqual(['Aanhangwagen', 'Gator diesel', 'Trekhaak', 'Zeil']);
+  const tr = s.find((x) => x.naam === 'Trekhaak');
+  expect(tr.bij).toBe('gator diesel'); expect(tr.bijNaam).toBe('Gator diesel'); expect(tr.nummers).toEqual(['001', '002']);
+  expect(s.find((x) => x.naam === 'Gator diesel').accessoires.map((x) => x.naam)).toEqual(['Trekhaak']);
+  expect(s.find((x) => x.naam === 'Zeil').bij).toBeUndefined();
+});

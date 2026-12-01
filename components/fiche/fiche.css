@@ -437,7 +437,10 @@
 .pf-mach tr.soort th.vast { white-space: normal; line-height: 1.2; }
 .pf-mach tr.soort th .pf-link, .pf-mach tr.soort th b { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .pf-mach tr.soort th small { display: block; font-weight: 400; font-size: 11.5px; color: var(--t-tekst-2, #4A5A75); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-mach tr.soort.accessoire th, .pf-mach tr.soort.accessoire td { background: #FAFBFC; border-top: 1px dashed var(--t-rand-2, #C9D0DB); height: 36px; }
+.pf-mach tr.soort.accessoire th.vast { padding-left: 26px; background-image: linear-gradient(var(--t-rand-2, #C9D0DB), var(--t-rand-2, #C9D0DB)); background-size: 2px 100%; background-position: 13px 0; background-repeat: no-repeat; }
 .pf-mach .vast.nr { font-weight: 600; padding-left: 18px; color: var(--t-tekst, #0B1F3F); }
+.pf-mach .vast.nr.acc { padding-left: 34px; background-image: linear-gradient(var(--t-rand-2, #C9D0DB), var(--t-rand-2, #C9D0DB)); background-size: 2px 100%; background-position: 13px 0; background-repeat: no-repeat; }
 .pf-mach .vast.nr small { margin-left: 8px; font-size: 11.5px; font-weight: 400; color: var(--t-tekst-2, #4A5A75); }
 .pf-mach td.weg { background: repeating-linear-gradient(135deg, #F3F4F6 0 6px, #E5E7EB 6px 7px); }
 .pf-mach td.begin { background: #D6E6FA; box-shadow: inset 0 0 0 2px var(--t-blauw, #108AED); }
