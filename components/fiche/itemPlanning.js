@@ -32,7 +32,7 @@ export async function laadPlanning(planId, { vers = false } = {}) {
   const [plan, taken, dagen, kop, lev, sl] = await Promise.all([
     maps().from('plannen').select('id, naam, wedstrijd_van, wedstrijd_tot').eq('id', planId).maybeSingle(),
     t('taken', 'id, titel, soort, relatie, ouder_id, levering_id, voorbereiding'), t('taak_dagen', 'id, taak_id, anker, dag, uur_van, status'),
-    t('taak_koppelingen', 'id, taak_id, soort, item_id, groep_id, laag_id'), t('leveringen', 'id, site_leverancier_id, soort, anker, dag, uur_van, status, item_ids, laag_ids, wat, naam, taak_id'),
+    t('taak_koppelingen', 'id, taak_id, soort, item_id, groep_id, laag_id'), t('leveringen', 'id, site_leverancier_id, soort, anker, dag, dagen, vrije_dag, uur_van, status, item_ids, laag_ids, wat, naam, taak_id'),
     t('site_leveranciers', 'id, leverancier_id'),
   ]);
   const levIds = [...new Set((sl.data || []).map((x) => x.leverancier_id).filter(Boolean))];
