@@ -88,6 +88,9 @@ export function useFiche(planId) {
     const r = await maps().from(t).update(patch).in('id', ids).select();
     if (r.error) { meld(foutTekst(r.error)); laad(); return false; }
     if (r.data) zet(t, (l) => l.map((x) => r.data.find((y) => y.id === x.id) || x));
+    // Een machine hernoemd in de bestelling: de database zet de planning en de accessoires mee op de nieuwe naam
+    // (trigger bestelregels_machine_hernoemd), dus die tabellen opnieuw ophalen.
+    if (t === 'bestelregels' && 'wat' in patch) laad();
     return true;
   }, [meld, laad]);
 
