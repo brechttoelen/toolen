@@ -3,6 +3,7 @@
 // Een plan laden zonder de editor (voor het exporttabblad): dezelfde gegevens als de editor gebruikt.
 import { maps, alles, inBereik, haalBibliotheek } from './db';
 import { metTekeningen } from './tekeningen';
+import { leesLaagZicht, metLaagZicht } from './laagZicht';
 import { laadVasteAansluitingen, vastVoorPlan } from './vasteAansluitingen';
 
 export async function laadPlanData(planId) {
@@ -23,7 +24,8 @@ export async function laadPlanData(planId) {
   if (mist.length) { const r = await maps().from('bibliotheek').select('*').in('id', mist); if (!r.error && r.data) els = [...els, ...r.data]; }
   els = metTekeningen(inBereik(els, p.data.event_id || null, i.data)).filter((x) => x.tekenwijze !== 'stijl');
   let vast = []; try { vast = vastVoorPlan(await laadVasteAansluitingen(), p.data, i.data || []); } catch {}
-  return { plan: p.data, lagen: l.data || [], fasen: f.data || [], items: i.data || [], elementenMap: new Map(els.map((e) => [e.id, e])), vast };
+  // Zelfde lagen zichtbaar als in de editor van deze gebruiker (zie laagZicht.js).
+  return { plan: p.data, lagen: metLaagZicht(l.data || [], leesLaagZicht(planId)), fasen: f.data || [], items: i.data || [], elementenMap: new Map(els.map((e) => [e.id, e])), vast };
 }
 
 // Export in een nieuw tabblad starten: de opdracht gaat via localStorage mee (sleutel in de url).

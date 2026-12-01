@@ -165,6 +165,7 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
                   {menuLaag === l.id && (
                     <div className="fm-menu" style={{ right: 0, top: 26, minWidth: 180 }} onClick={(e) => { e.stopPropagation(); setMenuLaag(null); }}>
                       <button onClick={() => solo(l.id)}>{lagen.every((x) => (x.id === l.id ? x.zichtbaar : !x.zichtbaar)) ? 'Alle lagen weer tonen' : 'Enkel deze laag tonen'}</button>
+                      <button title="Tonen of verbergen geldt enkel voor jou. Hiermee zet je de stand van deze laag als standaard voor iedereen en voor deellinks." onClick={() => onWijzig(l.id, { zichtbaar_iedereen: l.zichtbaar })}>{l.zichtbaar ? 'Voor iedereen tonen' : 'Voor iedereen verbergen'}</button>
                       <button onClick={() => { onKies(l.id); setInstellen(l.id); }}>Stijl van de laag</button>
                       <button onClick={async () => { const n = await vraagTekst('Nieuwe naam', l.naam); if (n) onWijzig(l.id, { naam: n }); }}>Hernoemen</button>
                       <button onClick={async () => { const n = await vraagTekst(`In welke groep?${mappen.length ? ` (bestaand: ${mappen.join(', ')})` : ''}`, l.map || ''); if (n != null) onWijzig(l.id, { map: n.trim() || null }); }}>{l.map ? 'Andere map…' : 'In een map steken…'}</button>
@@ -346,7 +347,7 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
           ))}
         </details>
       )}
-      <div className="fm-sub" style={{ padding: '0 12px 12px' }}>Nieuwe items komen in de actieve laag.<Info>Klik een laag om ze actief te maken. Via ⋯ stel je de stijl in, hernoem je een laag, steek je ze in een map of verwijder je ze. Sleep een laag op een map om ze erin te steken, of tussen andere lagen om de volgorde te wijzigen.</Info></div>
+      <div className="fm-sub" style={{ padding: '0 12px 12px' }}>Tonen of verbergen (het oog) geldt enkel voor jou. Nieuwe items komen in de actieve laag.<Info>Klik een laag om ze actief te maken. Via ⋯ stel je de stijl in, hernoem je een laag, steek je ze in een map of verwijder je ze. Sleep een laag op een map om ze erin te steken, of tussen andere lagen om de volgorde te wijzigen.</Info></div>
     </div>
   );
 }

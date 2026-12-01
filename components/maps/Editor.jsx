@@ -46,6 +46,7 @@ import Tekenscherm from './Tekenscherm';
 import BibliotheekPaneel from './BibliotheekPaneel';
 import KaartBestellingen from '../fiche/KaartBestellingen';
 import { zetKaartStand } from '../fiche/kaartStand';
+import { leesLaagZicht, bewaarLaagZicht, metLaagZicht } from './laagZicht';
 import { usePlanning, planningVerouderd, zonder, SOORT_NAAM as PLAN_SOORT_NAAM } from '../fiche/itemPlanning';
 import Stuklijst, { berekenStuklijst } from './Stuklijst';
 import Eigenschappen, { PlanAlgemeen } from './Eigenschappen';
@@ -209,7 +210,10 @@ export default function Editor({ planId }) {
   const [profiel, setProfiel] = useState(null);
   const mijnIdRef = useRef(null); mijnIdRef.current = profiel?.id || null;
   const [plan, setPlan] = useState(null);
-  const [lagen, setLagen] = useState([]);
+  // lagenRuw = zoals in de databank; lagen = met de eigen keuze voor tonen of verbergen erover (per gebruiker, zie laagZicht.js).
+  const [lagenRuw, setLagen] = useState([]);
+  const [eigenZicht, setEigenZicht] = useState(() => leesLaagZicht(planId));
+  const lagen = useMemo(() => metLaagZicht(lagenRuw, eigenZicht), [lagenRuw, eigenZicht]);
   const [fasen, setFasen] = useState([]);
   const [items, setItems] = useState([]);
   const [elementen, setElementen] = useState([]);
@@ -4286,6 +4290,16 @@ export default function Editor({ planId }) {
   // ---------- Lagen en plan ----------
   const markeerLaag = (id) => laagBezig.current.set(id, Date.now() + 2500);
   const wijzigLaag = useCallback(async (id, patch) => {
+    // Tonen of verbergen: enkel voor mezelf (deze browser). zichtbaar_iedereen = de standaard voor iedereen zetten.
+    if ('zichtbaar_iedereen' in patch) {
+      const { zichtbaar_iedereen: z, ...rest } = patch; patch = { ...rest, zichtbaar: !!z };
+      setEigenZicht((e) => { const n = { ...e }; delete n[id]; bewaarLaagZicht(planId, n); return n; });
+    } else if ('zichtbaar' in patch) {
+      const { zichtbaar: z, ...rest } = patch;
+      setEigenZicht((e) => { const n = { ...e, [id]: !!z }; bewaarLaagZicht(planId, n); return n; });
+      if (!Object.keys(rest).length) return;
+      patch = rest;
+    }
     markeerLaag(id);
     setLagen((l) => l.map((x) => (x.id === id ? { ...x, ...patch } : x)));
     if (!st.current.schrijven) return;

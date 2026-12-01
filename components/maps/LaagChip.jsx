@@ -22,7 +22,7 @@ export default function LaagChip({ lagen, actieveLaag, items, schrijven, onKies,
     const aan = l.id === actieveLaag;
     return (
       <div key={l.id} className={`rij${aan ? ' aan' : ''}${inMap ? ' inmap' : ''}`}>
-        <button className="oog" title={l.zichtbaar ? 'Verbergen' : 'Tonen'} aria-label={`${l.zichtbaar ? 'Verberg' : 'Toon'} ${l.naam}`} disabled={!schrijven} onClick={() => onZicht(l.id, !l.zichtbaar)} style={{ color: l.zichtbaar ? '#1d1d1b' : '#c4c4c0' }}>
+        <button className="oog" title={l.zichtbaar ? 'Verbergen' : 'Tonen'} aria-label={`${l.zichtbaar ? 'Verberg' : 'Toon'} ${l.naam}`} onClick={() => onZicht(l.id, !l.zichtbaar)} style={{ color: l.zichtbaar ? '#1d1d1b' : '#c4c4c0' }}>
           <Icoon naam={l.zichtbaar ? 'oog' : 'oogdicht'} maat={14} />
         </button>
         <button className="naam" onClick={() => { onKies(l.id); setOpen(false); }} title="Nieuwe items in deze laag">
