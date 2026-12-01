@@ -32,7 +32,7 @@ export async function laadPlanning(planId, { vers = false } = {}) {
   const [plan, taken, dagen, kop, lev, sl] = await Promise.all([
     maps().from('plannen').select('id, naam, wedstrijd_van, wedstrijd_tot').eq('id', planId).maybeSingle(),
     t('taken', 'id, titel, soort, relatie, ouder_id, levering_id, voorbereiding'), t('taak_dagen', 'id, taak_id, anker, dag, uur_van, status'),
-    t('taak_koppelingen', 'id, taak_id, soort, item_id, groep_id, laag_id'), t('leveringen', 'id, site_leverancier_id, soort, anker, dag, uur_van, status, item_ids, laag_ids, wat, naam'),
+    t('taak_koppelingen', 'id, taak_id, soort, item_id, groep_id, laag_id'), t('leveringen', 'id, site_leverancier_id, soort, anker, dag, uur_van, status, item_ids, laag_ids, wat, naam, taak_id'),
     t('site_leveranciers', 'id, leverancier_id'),
   ]);
   const levIds = [...new Set((sl.data || []).map((x) => x.leverancier_id).filter(Boolean))];
@@ -90,6 +90,8 @@ export function regelsVoor(d, items) {
     if (!dagen.length) uit.push({ soort: taakSoort(t), titel: t.titel, anker: null, dag: null, uur: '', status: 'open', taakId, n: set.size, voorbereiding: true });
   }
   for (const l of d.leveringen) {
+    // Samen met een taak op één regel: de taak toont ze.
+    if (l.taak_id && uit.some((r) => r.taakId === l.taak_id)) { for (const r of uit) if (r.taakId === l.taak_id) r.met = [...(r.met || []), `${l.soort === 'ophaling' ? 'ophaling' : 'levering'} ${d.levNaam.get(l.site_leverancier_id) || ''}`.trim()]; continue; }
     const n = items.filter((i) => (l.item_ids || []).includes(i.id) || (l.laag_ids || []).includes(i.laag_id)).length;
     if (!n) continue;
     const wat = l.soort === 'ophaling' ? 'Ophaling' : 'Levering';
@@ -98,7 +100,7 @@ export function regelsVoor(d, items) {
   }
   return uit.sort((a, b) => (a.anker == null ? 1 : b.anker == null ? -1 : volg(d.plan, a, b)));
 }
-export const wanneerTekst = (plan, r) => (r.anker == null ? 'voorbereiding, nog geen dag' : `${dagNaam(plan || {}, r.anker, r.dag)}${r.uur ? ` · ${r.uur}` : ''}`);
+export const wanneerTekst = (plan, r) => (r.anker == null ? 'voorbereiding, nog geen dag' : `${dagNaam(plan || {}, r.anker, r.dag)}${r.uur ? ` · ${r.uur}` : ''}${r.met?.length ? ` · met ${r.met.join(', ')}` : ''}`);
 
 // Korte tekst per item voor popup en leverlijst: { plaatsen, weghalen, levering, ophaling } (eerste moment van elke soort).
 export function kortPerItem(d, item) {
@@ -109,10 +111,12 @@ export function kortPerItem(d, item) {
 // Voor de leverlijst: Map itemId → { plaatsen, weghalen }.
 export function kortPerItems(d, items) { return new Map((items || []).map((i) => [i.id, kortPerItem(d, i)])); }
 
+// Staat er een regel van deze soort, ook als een levering mee op de regel van een taak staat?
+export const heeftSoort = (regels, soort) => regels.some((x) => x.soort === soort || (x.met || []).some((m) => m.startsWith(soort)));
 // Welke items missen nog iets? soort 'gepland' = geen enkele regel; anders geen regel van die soort.
 export function zonder(d, items, soort = 'gepland') {
   if (!d || d.fout) return [];
-  return (items || []).filter((i) => { const r = regelsVoor(d, [i]); return soort === 'gepland' ? !r.length : !r.some((x) => x.soort === soort); });
+  return (items || []).filter((i) => { const r = regelsVoor(d, [i]); return soort === 'gepland' ? !r.length : !heeftSoort(r, soort); });
 }
 
 // Dezelfde gegevens uit de fiche (die alles al geladen heeft).
@@ -121,4 +125,20 @@ export function uitFiche(f) {
   return { plan: f.plan || {}, taken: f.d?.taken || [], dagen: f.d?.taak_dagen || [], koppelingen: f.d?.taak_koppelingen || [], leveringen: f.d?.leveringen || [],
     levNaam: new Map((f.d?.site_leveranciers || []).map((x) => [x.id, naam.get(x.leverancier_id) || 'Leverancier'])),
     slLev: new Map((f.d?.site_leveranciers || []).map((x) => [x.id, x.leverancier_id])), fout: false };
+}
+
+// Een levering of ophaling samen met een taak op één regel in de planning zetten. De levering blijft bestaan
+// (bestelling, leverfiche); ze krijgt de dag en het uur van de taak en haar items hangen ook aan de taak.
+export async function leveringInTaak(levering, taak, dagen, koppelingen) {
+  const dag = (dagen || []).filter((d) => d.taak_id === taak.id).sort((a, b) => (a.anker === b.anker ? a.dag - b.dag : a.anker === 'start' ? -1 : 1))[0];
+  const heeft = new Set((koppelingen || []).filter((k) => k.taak_id === taak.id && k.item_id).map((k) => k.item_id));
+  const rijen = (levering.item_ids || []).filter((id) => !heeft.has(id)).map((id) => ({ taak_id: taak.id, soort: 'item', item_id: id }));
+  if (rijen.length) { const r = await maps().from('taak_koppelingen').insert(rijen); if (r.error) throw r.error; }
+  const a = await maps().from('leveringen').update({ taak_id: taak.id, ...(dag ? { anker: dag.anker, dag: dag.dag, ...(dag.uur_van ? { uur_van: dag.uur_van } : {}) } : {}) }).eq('id', levering.id);
+  if (a.error) throw a.error;
+  if (!taak.levering_id) { const b = await maps().from('taken').update({ levering_id: levering.id, ...(taak.relatie ? {} : { relatie: 'plaatsing' }) }).eq('id', taak.id); if (b.error) throw b.error; }
+}
+export async function leveringUitTaak(leveringId) {
+  const r = await maps().from('leveringen').update({ taak_id: null }).eq('id', leveringId);
+  if (r.error) throw r.error;
 }

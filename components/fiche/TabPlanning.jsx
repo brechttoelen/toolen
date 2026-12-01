@@ -5,6 +5,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { dagLijst, label, dagNaam, sleutel, uitSleutel, canoniek, uurKort, leesUur, wedstrijd, fase, FASE_NAAM } from './dagen';
 import { locatieTekst, momentNaam, momentDagen, bestelRijen } from './bestelling';
+import { leveringInTaak } from './itemPlanning';
 import { StatusKeuze, STATUS_TAAK, Seg, Chips, Bewaarveld, TabNotities, DagKiezer, Keuze, Zoek, Paneel, SoortKleuren } from './gedeeld';
 import { opId, soortKleur } from './data';
 import TaakPaneel from './TaakPaneel';
@@ -86,7 +87,11 @@ export default function TabPlanning({ f, planId, naar }) {
     rijen.push({ soort: 'taak', k, uur: uurKort(d.uur_van), d, t });
   }
   // Een opbouw of afbraak over meerdere dagen staat op elke dag van de periode.
+  // Levering die samen met een taak op één regel staat (taak_id): de taak toont ze, geen eigen regel.
+  const inTaak = (l) => !!l.taak_id && taken.some((t) => t.id === l.taak_id && !t.voorbereiding) && dagen.some((d) => d.taak_id === l.taak_id);
+  const levBijTaak = (t) => leveringen.filter((l) => l.taak_id === t.id);
   if (soort === 'Alles' || soort === 'Levering') for (const l of leveringen) {
+    if (inTaak(l)) continue;
     if ((enkelOpen && l.status === 'klaar') || (q && !past(l.naam, levTitel(l), l.wat, levWaar(l), regelTekst(l)))) continue;
     momentDagen(plan, l).forEach((c, n, alle) => rijen.push({ soort: 'levering', k: sleutel(c.anker, c.dag), uur: uurKort(l.uur_van), l, n, van: alle.length }));
   }
@@ -198,15 +203,22 @@ export default function TabPlanning({ f, planId, naar }) {
             {f.schrijven && (() => {
               // Samenvoegen: andere leveringen of ophalingen van dezelfde leverancier en soort worden één regel.
               const andere = leveringen.filter((x) => x.id !== l.id && x.site_leverancier_id === l.site_leverancier_id && x.soort === l.soort && !!x.werk === !!l.werk);
-              if (!andere.length) return null;
+              const mogelijkeTaken = taken.filter((t) => !t.voorbereiding && dagen.some((d) => d.taak_id === t.id)).sort((a, b) => a.titel.localeCompare(b.titel, 'nl'));
+              if (!andere.length && !mogelijkeTaken.length) return null;
               return (
                 <label className="pf-rij" style={{ flexWrap: 'nowrap' }}><span className="pf-stil">Samenvoegen</span>
                   <select className="t-veld" style={{ flex: 1 }} value="" aria-label="Samenvoegen met een andere levering" onChange={async (e) => {
+                    if (e.target.value.startsWith('taak:')) {
+                      const t = taken.find((x) => x.id === e.target.value.slice(5)); if (!t) return;
+                      try { await leveringInTaak(l, t, dagen, f.d.taak_koppelingen || []); setLevOpen(null); f.meld(`${momentNaam(l)} staat nu samen met "${t.titel}" op één regel. Ze blijft in de bestelling en de leverfiche.`); await f.herlaad(); } catch (err) { f.meld(err?.message || 'Samenvoegen mislukt.'); }
+                      return;
+                    }
                     const bron = andere.find((x) => x.id === e.target.value); if (!bron) return;
                     if (await f.rpc('leveringen_samenvoegen', { p_doel: l.id, p_bron: bron.id })) { f.meld(`Samengevoegd tot één regel op ${dagNaam(plan, l.anker, l.dag)}.`); await f.herlaad(); }
                   }}>
-                    <option value="">Kies een regel om hierbij te voegen…</option>
-                    {andere.map((x) => <option key={x.id} value={x.id}>{x.naam || levTitel(x)} · {dagNaam(plan, x.anker, x.dag)}{x.uur_van ? ` ${uurKort(x.uur_van)}` : ''} · {levItemIds(x).length} items</option>)}
+                    <option value="">Kies een taak of een andere levering…</option>
+                    {mogelijkeTaken.length > 0 && <optgroup label="Samen met een taak op één regel">{mogelijkeTaken.map((t) => { const d0 = dagen.find((d) => d.taak_id === t.id); return <option key={t.id} value={`taak:${t.id}`}>{t.titel} · {dagNaam(plan, d0.anker, d0.dag)}{d0.uur_van ? ` ${uurKort(d0.uur_van)}` : ''}</option>; })}</optgroup>}
+                    {andere.length > 0 && <optgroup label="Bij deze regel voegen (zelfde leverancier)">{andere.map((x) => <option key={x.id} value={x.id}>{x.naam || levTitel(x)} · {dagNaam(plan, x.anker, x.dag)}{x.uur_van ? ` ${uurKort(x.uur_van)}` : ''} · {levItemIds(x).length} items</option>)}</optgroup>}
                   </select></label>
               );
             })()}
@@ -224,7 +236,7 @@ export default function TabPlanning({ f, planId, naar }) {
         <td className="pf-pijlcel"><span className="pf-vakjes">{f.schrijven ? <input type="checkbox" checked={sel.has(d.id)} onChange={() => kies(d.id)} aria-label="Selecteren" /> : <span />}{ids.length > 0 ? <button className="pf-pijl" aria-expanded={tOpen} aria-label="Toon op de kaart" onClick={() => setLevOpen(tOpen ? null : tk)}>{pijl}</button> : <span />}</span></td>
         <td className="pf-uur">{r.uur || '–'}{uurKort(d.uur_tot) && <small>{uurKort(d.uur_tot)}</small>}</td>
         <td><span className="pf-soortik taak" aria-hidden="true" /><button className="pf-rijknop wat" onClick={() => setOpen(t.id)}>{t.titel}</button>
-          <small>{[t.soort, t.relatie === 'afbraak' && 'afbraak', meer > 1 && `${meer} dagen`, t.info].filter(Boolean).join(' · ')}</small></td>
+          <small>{[t.soort, t.relatie === 'afbraak' && 'afbraak', meer > 1 && `${meer} dagen`, ...levBijTaak(t).map((l) => `met ${momentNaam(l).toLowerCase()} ${l.lev?.naam || ''}`.trim()), t.info].filter(Boolean).join(' · ')}</small></td>
         <td>{w.tekst ? <span className={w.verloren ? 'pf-let' : ''}>{w.tekst}{w.verloren && <small>koppeling met de kaart verloren</small>}</span> : <span className="pf-stil">–</span>}</td>
         <td className={wie ? '' : 'pf-let'}>{wie || 'Niemand'}</td>
         <td><StatusKeuze waarde={d.status} opties={STATUS_TAAK} label={`Status van ${t.titel}`} uit={!f.schrijven}

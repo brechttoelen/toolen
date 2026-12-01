@@ -8,7 +8,7 @@ import { maps, foutTekst } from '../maps/db';
 import { herkomstVan } from '../maps/stijl';
 import { uitSleutel, sleutel as dagSleutel, leesUur, dagNaam } from './dagen';
 import { DagKiezer } from './gedeeld';
-import { usePlanning, planningVerouderd, regelsVoor, wanneerTekst, taakSoort, SOORT_NAAM, SOORT_KLEUR, STANDAARD_DAG } from './itemPlanning';
+import { usePlanning, planningVerouderd, regelsVoor, wanneerTekst, taakSoort, leveringInTaak, heeftSoort, SOORT_NAAM, SOORT_KLEUR, STANDAARD_DAG } from './itemPlanning';
 import './fiche.css';
 
 const KETEN = ['levering', 'plaatsen', 'weghalen', 'ophaling'];
@@ -49,7 +49,7 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
     return [...per.entries()].map(([n, a]) => ({ l: levs.find((x) => klein(x.naam) === klein(n)), n, a })).filter((x) => x.l);
   }, [idsSleutel, levs]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const ontbreekt = d && !d.fout ? KETEN.filter((s) => !regels.some((r) => r.soort === s) && (levKeuze.length || s === 'plaatsen' || s === 'weghalen')) : [];
+  const ontbreekt = d && !d.fout ? KETEN.filter((s) => !heeftSoort(regels, s) && (levKeuze.length || s === 'plaatsen' || s === 'weghalen')) : [];
   const eenKeer = (fn) => async () => { if (bezig) return; setBezig(true); setMelding(''); try { await fn(); } catch (e) { setMelding(foutTekst(e) || 'Bewaren mislukt.'); } finally { setBezig(false); planningVerouderd(planId); } };
   const fout = (r) => { if (r?.error) throw r.error; return r; };
 
@@ -139,6 +139,13 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
   // dus de bestelling en de leverfiche van de leverancier volgen mee.
   const voegSamen = async () => {
     if (!bewerk.metLev) return;
+    if (bewerk.metLev.startsWith('taak:')) {
+      // Samen met een taak op één regel; de levering blijft in de bestelling en de leverfiche.
+      const t = (d?.taken || []).find((x) => x.id === bewerk.metLev.slice(5)); const l = (d?.leveringen || []).find((x) => x.id === bewerk.r.leveringId);
+      if (!t || !l) return;
+      await leveringInTaak(l, t, d.dagen, d.koppelingen);
+      setMelding(`Staat nu samen met "${t.titel}" op één regel.`); setBewerk(null); return;
+    }
     fout(await maps().rpc('leveringen_samenvoegen', { p_doel: bewerk.r.leveringId, p_bron: bewerk.metLev }));
     setMelding('Samengevoegd tot één regel.'); setBewerk(null);
   };
@@ -192,13 +199,15 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
               </div>
               {r.leveringId && (() => {
                 const andere = (d?.leveringen || []).filter((x) => x.id !== r.leveringId && x.site_leverancier_id === r.slId && (x.soort === 'ophaling' ? 'ophaling' : 'levering') === r.soort);
-                if (!andere.length) return <div className="fm-sub">Een naam maakt er een eigen regel van in de planning; het blijft een {r.soort} in de bestelling en de leverfiche.</div>;
+                const taken = (d?.taken || []).filter((t) => !t.voorbereiding && (d.dagen || []).some((x) => x.taak_id === t.id)).sort((x, y) => (regels.some((q) => q.taakId === y.id) - regels.some((q) => q.taakId === x.id)) || x.titel.localeCompare(y.titel, 'nl'));
+                if (!andere.length && !taken.length) return <div className="fm-sub">Een naam maakt er een eigen regel van in de planning; het blijft een {r.soort} in de bestelling en de leverfiche.</div>;
                 return (
-                  <label className="fm-sub">Samenvoegen met een andere {r.soort} van deze leverancier (één regel)
+                  <label className="fm-sub">Samenvoegen tot één regel (blijft in de bestelling en de leverfiche)
                     <span style={{ display: 'flex', gap: 6, marginTop: 4 }}>
                       <select value={bewerk.metLev || ''} onChange={(e) => setBewerk({ ...bewerk, metLev: e.target.value || null })} style={{ flex: 1, minWidth: 0 }}>
-                        <option value="">Kies…</option>
-                        {andere.map((x) => <option key={x.id} value={x.id}>{x.naam || SOORT_NAAM[r.soort]} · {dagNaam(p, x.anker, x.dag)}{x.uur_van ? ` ${String(x.uur_van).slice(0, 5)}` : ''} · {(x.item_ids || []).length} items</option>)}
+                        <option value="">Kies een taak of een andere {r.soort}…</option>
+                        {taken.length > 0 && <optgroup label="Samen met een taak">{taken.map((t) => <option key={t.id} value={`taak:${t.id}`}>{t.titel}</option>)}</optgroup>}
+                        {andere.length > 0 && <optgroup label={`Andere ${r.soort} van deze leverancier`}>{andere.map((x) => <option key={x.id} value={x.id}>{x.naam || SOORT_NAAM[r.soort]} · {dagNaam(p, x.anker, x.dag)}{x.uur_van ? ` ${String(x.uur_van).slice(0, 5)}` : ''} · {(x.item_ids || []).length} items</option>)}</optgroup>}
                       </select>
                       <button className="fm-knop klein" disabled={!bewerk.metLev || bezig} onClick={eenKeer(voegSamen)}>Samenvoegen</button>
                     </span>

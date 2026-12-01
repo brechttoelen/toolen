@@ -2,6 +2,7 @@
 
 // Een taak openen: titel, soort, wie, dagen (reeks en losse dagen, elk met uur, status en uitvoerder),
 // afbraak, levering waar ze bij hoort, en waar op de kaart (item, groep, laag, laaggroep).
+import { leveringUitTaak } from './itemPlanning';
 import { useState } from 'react';
 import { Paneel, Bewaarveld, Bewaartekst, StatusKeuze, STATUS_TAAK, Kiezer, Keuze, DagKiezer } from './gedeeld';
 import { dagLijst, dagNaam, canoniek, sleutel, uurKort, leesUur, wedstrijd, volgorde } from './dagen';
@@ -137,6 +138,10 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
         {!t.ouder_id && (afbraak
           ? <div className="pf-lijstknop" style={{ cursor: 'default', background: '#F7FBFF', borderColor: '#108AED' }}><b>{afbraak.titel}</b><span>Afbraak, gekoppeld aan deze taak</span></div>
           : null)}
+        {(f.d.leveringen || []).filter((l) => l.taak_id === t.id).map((l) => (
+          <div key={l.id} className="pf-lijstknop" style={{ cursor: 'default' }}><b>{l.naam || (l.soort === 'ophaling' ? 'Ophaling' : 'Levering')} staat mee op deze regel</b>
+            <span>Blijft in de bestelling en de leverfiche.{s && <> <button className="pf-link" onClick={async () => { try { await leveringUitTaak(l.id); await f.herlaad(); } catch (e) { f.meld(e?.message || 'Mislukt.'); } }}>Weer apart tonen</button></>}</span></div>
+        ))}
         <label className="pf-veld"><span className="t-label">Na levering</span>
           <Kiezer waarde={t.levering_id} opties={leveringen} leeg="Geen levering" uit={!s} label="Levering" onChange={(v) => w({ levering_id: v, relatie: v ? (t.relatie || 'plaatsing') : (t.relatie === 'plaatsing' ? null : t.relatie) })} /></label>
       </div>
