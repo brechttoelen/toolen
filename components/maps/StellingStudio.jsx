@@ -816,6 +816,17 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
         kenmerken: [['Afmeting', `${getal(mmTotaal, 2)} × ${getal(Mst.y(K.j1) - Mst.y(K.j0), 2)} m`], ['Vakken', af.lijst.length], ['Oppervlakte', `${getal(opp, 1)} m²`], ['Dek tot', `${getal(hMax)} m`], ...(el?.leverancier ? [['Leverancier', el.leverancier]] : [])] });
     } catch (e) { window.alert(`De PDF lukte niet: ${e?.message || e}`); } finally { setPdfBezig(false); }
   };
+  // Doekenoverzicht voor de drukker: 3D met genummerde doeken, link en de maten per doek op één blad.
+  const [doekPdfBezig, setDoekPdfBezig] = useState(false);
+  const maakDoekPdf = async () => {
+    if (doekPdfBezig) return; setDoekPdfBezig(true);
+    try {
+      const { doekenPdf } = await import('./doekenPdf');
+      const naam = String(it.velden?.naam || it.naam || el?.naam || 'Stelling');
+      const link = it.plan_id && it.id ? `${window.location.origin}/maps/${it.plan_id}?item=${it.id}` : '';
+      await doekenPdf({ st: stAll, doekMap, titel: naam, sub: [el?.naam, el?.leverancier].filter(Boolean).join(' · '), link });
+    } catch (e) { window.alert(`De PDF lukte niet: ${e?.message || e}`); } finally { setDoekPdfBezig(false); }
+  };
   const drukZij = () => {
     const svg = zijSvg.current; if (!svg) return; const w = window.open('', '_blank'); if (!w) return;
     const naam = { voor: 'voorkant', achter: 'achterkant', links: 'linkerzijde', rechts: 'rechterzijde' }[zijdeN];
@@ -964,6 +975,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
         </div>}
         <span style={{ flex: 1 }} />
         <button className="fm-knop klein" disabled={pdfBezig || K.leeg} title="Eén PDF met de 3D-weergave, het grondplan en de vier aanzichten met maatlijnen" onClick={maakPdf}>{pdfBezig ? 'PDF maken…' : 'PDF'}</button>
+        <button className="fm-knop klein" disabled={doekPdfBezig || K.leeg} title="Eén blad voor de drukker: de stelling in 3D met genummerde doeken, de link en de maten per doek in mm" onClick={maakDoekPdf}>{doekPdfBezig ? 'PDF maken…' : 'Doeken-PDF'}</button>
         {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" onClick={terug}>↶ Ongedaan</button>}
         {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" onClick={opnieuw}>↷ Opnieuw</button>}
       </div>

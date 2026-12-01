@@ -23,7 +23,7 @@ function verzamel(st, doekMap) {
   const geenDoppen = !!(st?.camera || st?.soort === 'camera' || Object.values(st?.leuning || {}).includes('laag') || (st?.delen || []).some((d) => Object.values(d.leuning || {}).includes('laag')));
   const delen = delenVan(st);
   const afs = delen.map((dl) => stellingAfgeleid(dl.d, { verbonden: dl.verbonden }));
-  const sc = { personen: [], quads: [], lijnen: [], voeten: [], rozetten: [], beelden: [], labels: [], ladders: [], vloerliggers: [], pennen: [], naden: [], doelen: [] };
+  const sc = { personen: [], quads: [], lijnen: [], voeten: [], rozetten: [], beelden: [], labels: [], ladders: [], vloerliggers: [], pennen: [], naden: [], doelen: [], doekVormen: [] };
   bouwScene({ st, delen, afs, mini: false, doekMap }, {
     // Platen liggen bovenop de liggers en rozetten: in 3D 6 cm hoger dan het rozetniveau, zodat er niets door het
     // dek steekt (ook niet in een helling). Naden van platen liggen mee op het dek.
@@ -44,6 +44,7 @@ function verzamel(st, doekMap) {
     // Camerastellingen krijgen geen veiligheidsdoppen (lage leuning vooraan, of een camera op het dek).
     pen: (p) => { if (!geenDoppen) sc.pennen.push(p); },
     doel: (d) => sc.doelen.push(d),
+    doekVorm: (v) => sc.doekVormen.push(v),
     persoon: (x) => sc.personen.push(x),
   });
   return sc;
@@ -323,6 +324,8 @@ function bouw(T, sc) {
 
 // Gedeeld door de bewegende weergave en de foto: scène met licht en grond, en het standpunt rond de stelling.
 // De stelling als three-groep met de doeken geladen (voor de PDF).
+// De vorm van elk doek in wereldcoördinaten (voor het doekenoverzicht van de drukker).
+export const doekVormenVan = (st, doekMap = new Map()) => verzamel(st, doekMap).doekVormen;
 export async function stellingGroep(T, st, doekMap = new Map()) {
   const g = bouw(T, verzamel(st, doekMap));
   await Promise.race([Promise.all(g.userData.laadt || []), new Promise((r) => setTimeout(r, 5000))]);

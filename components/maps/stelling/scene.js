@@ -420,7 +420,7 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
       // Doek bovenop een toren: horizontaal op de bovenste liggers, per vak.
       for (const key of d.vakken || []) { const v = st.vakken?.[key]; if (!v) continue; const [i, j] = uitSleutel(key); stuk(`Doek bovenop ${m2(M.bx(i))} × ${m2(M.by(j))} m`); const z = (v.soort === 'toren' ? Number(v.h) - DEK_ROZET : Number(v.h) + LEUNING_H) + 0.03;
         const c = HOEKEN.map(([u, w]) => { const [x, y] = W(i + u, j + w); return [x, y, z]; });
-        quad(c, kl, '#9CA3AF', { fillOpacity: ont ? 0.85 : 1 }); }
+        quad(c, kl, '#9CA3AF', { fillOpacity: ont ? 0.85 : 1 }); uit.doekVorm?.({ id: d.id, soort: 'dak', kant: 'boven', voor: d.voor || null, dak: c, n: [0, 0] }); }
       continue;
     }
     const src = ont?.eigenschappen?.beeld ? publiekeUrl(ont.eigenschappen.beeld) : null;
@@ -456,6 +456,8 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
         top.push([B[0] + nx, B[1] + ny, z1b]); bot.push([B[0] + nx, B[1] + ny, z0b]);
       });
       const vorm = [...top, ...bot.reverse()];
+      // Voor het doekenoverzicht (drukwerk): de vorm van elk doek, boven- en onderrand van links naar rechts.
+      uit.doekVorm?.({ id: d.id, soort: d.soort || 'leuning', kant: d.kant || 'buiten', voor: d.voor || null, top, bot: vorm.slice(top.length).reverse(), n: delen2[0]?.n || [0, 0] });
       if (src) uit.beeld({ vorm, top, bot: vorm.slice(top.length).reverse(), src, kl, n: delen2[0]?.n, id: `fm-dk-${d.id}-${stuk[0].s.replace(/[^0-9a-z-]/gi, '_')}` });
       else quad(vorm, kl, ont ? '#0B4F4A' : '#9CA3AF', { fillOpacity: ont ? 0.85 : 1 });
       // Gekozen doek (branding): blauwe rand er net voor.

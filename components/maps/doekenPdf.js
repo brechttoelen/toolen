@@ -1,0 +1,195 @@
+// Doekenoverzicht voor de drukker: één blad (A3 liggend) met de stelling in 3D vanuit twee kanten, elk doek
+// genummerd (Doek 1, Doek 2, …), en per doek zijn vlakke vorm met de maten in mm.
+// De vormen komen uit dezelfde 3D-scène als de bouwer (stelling/scene.js → doekVorm), dus wat je ziet is wat je meet.
+// Maten: van staander tot staander (systeemmaat 2072 en 1036 mm), hoogtes tussen de liggers.
+import { jsPDF } from 'jspdf';
+import { doekVormenVan } from './StellingDrieGL';
+
+const SOORT = { leuning: 'Op de leuning', zijkant: 'Zijkant tot de grond', band: 'Band onder het dek', onder: 'Onderste 2 m', doorgang: 'Boven een doorgang', vlak: 'Tussen liggers', dak: 'Bovenop' };
+const mm = (m) => Math.round(m * 1000);
+const nl = (v, d = 1) => Number(v).toLocaleString('nl-BE', { maximumFractionDigits: d });
+
+// Punten op één lijn weglaten (binnen 2 mm).
+function vereenvoudig(pts) {
+  const u = pts.filter((p, i) => i === 0 || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > 0.002);
+  let weg = true;
+  while (weg && u.length > 3) {
+    weg = false;
+    for (let i = 0; i < u.length; i++) {
+      const a = u[(i - 1 + u.length) % u.length]; const b = u[i]; const c = u[(i + 1) % u.length];
+      const opp = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])); const l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
+      if (opp / l < 0.002) { u.splice(i, 1); weg = true; break; }
+    }
+  }
+  return u;
+}
+
+// Eén doek plat gelegd: x = langs de wand (m), y = hoogte boven het laagste punt (m).
+//   { pts, L, H, punten: [{ s, onder, boven }], opp, schuin }
+export function doekPlat(v) {
+  if (v.dak) {
+    const c = v.dak; const b = Math.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]); const d = Math.hypot(c[2][0] - c[1][0], c[2][1] - c[1][1]);
+    return { pts: [[0, 0], [b, 0], [b, d], [0, d]], L: b, H: d, punten: [{ s: 0, onder: 0, boven: d }, { s: b, onder: 0, boven: d }], opp: b * d, schuin: false };
+  }
+  const s = [0]; for (let k = 1; k < v.top.length; k++) s.push(s[k - 1] + Math.hypot(v.top[k][0] - v.top[k - 1][0], v.top[k][1] - v.top[k - 1][1]));
+  const zMin = Math.min(...v.bot.map((p) => p[2]));
+  const punten = s.map((x, k) => ({ s: x, onder: v.bot[k][2] - zMin, boven: v.top[k][2] - zMin }));
+  const pts = vereenvoudig([...punten.map((p) => [p.s, p.boven]), ...[...punten].reverse().map((p) => [p.s, p.onder])]);
+  // Breekpunten: waar de boven- of onderrand van richting verandert (begin, einde en elke knik).
+  const knik = punten.filter((p, k) => k === 0 || k === punten.length - 1 || pts.some((q) => Math.abs(q[0] - p.s) < 0.002 && (Math.abs(q[1] - p.boven) < 0.002 || Math.abs(q[1] - p.onder) < 0.002)));
+  let opp = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i]; const b = pts[(i + 1) % pts.length]; opp += a[0] * b[1] - b[0] * a[1]; }
+  const H = Math.max(...punten.map((p) => p.boven));
+  return { pts, L: s[s.length - 1], H, punten: knik, opp: Math.abs(opp) / 2, schuin: punten.some((p) => Math.abs((p.boven - p.onder) - (punten[0].boven - punten[0].onder)) > 0.005 || Math.abs(p.onder - punten[0].onder) > 0.005) };
+}
+
+// Alle doeken van een stelling, genummerd in de volgorde van de bouwer: [{ nr, v, plat, soort, kant, ontwerp }].
+export function doekLijst(st, doekMap = new Map()) {
+  return doekVormenVan(st, doekMap).map((v) => ({ v, plat: doekPlat(v) })).filter((x) => x.plat.L > 0.05 && x.plat.H > 0.05)
+    .map((x, i) => ({ ...x, nr: i + 1, soort: SOORT[x.v.soort] || 'Doek', kant: x.v.kant === 'binnen' ? 'binnenkant' : x.v.kant === 'boven' ? '' : 'buitenkant', ontwerp: x.v.voor ? doekMap.get(x.v.voor)?.naam || '' : '' }));
+}
+
+function maat(doc, a, b, tekst, verticaal = false) {
+  doc.setDrawColor(60, 72, 96); doc.setLineWidth(0.15); doc.line(a[0], a[1], b[0], b[1]);
+  const t = 1; // streepjes op de uiteinden
+  if (verticaal) { doc.line(a[0] - t, a[1], a[0] + t, a[1]); doc.line(b[0] - t, b[1], b[0] + t, b[1]); } else { doc.line(a[0], a[1] - t, a[0], a[1] + t); doc.line(b[0], b[1] - t, b[0], b[1] + t); }
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(14, 26, 51);
+  if (verticaal) doc.text(tekst, a[0] - 1.2, (a[1] + b[1]) / 2, { align: 'center', angle: 90 }); else doc.text(tekst, (a[0] + b[0]) / 2, a[1] - 1, { align: 'center' });
+}
+function bol(doc, x, y, nr, r = 3.4) {
+  doc.setFillColor(198, 40, 40); doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.5); doc.circle(x, y, r, 'FD');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(r > 3 ? 8.5 : 7); doc.setTextColor(255, 255, 255); doc.text(String(nr), x, y + (r > 3 ? 1.05 : 0.85), { align: 'center' });
+}
+
+// Het blad zelf. beelden: [{ img (data-URL of null), plek: (doek) => [u, v] in 0..1 of null, titel }].
+export async function doekenBlad({ lijst, titel, sub = '', link = '', beelden = [] }) {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3', compress: true });
+  const W = 420; const H = 297; const M = 10;
+
+  // ---- Kop ----
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.setTextColor(14, 26, 51); doc.text(`Doeken · ${titel}`, M, M + 6);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(74, 90, 117);
+  doc.text([sub, `${lijst.length} ${lijst.length === 1 ? 'doek' : 'doeken'}`, `${nl(lijst.reduce((a, x) => a + x.plat.opp, 0))} m2`, new Date().toLocaleDateString('nl-BE')].filter(Boolean).join(' · '), M, M + 12);
+  let rechts = W - M;
+  if (link) {
+    try { const QR = (await import('qrcode')).default; const qr = await QR.toDataURL(link, { margin: 0, width: 240 }); doc.addImage(qr, 'PNG', W - M - 16, M - 2, 16, 16); rechts = W - M - 19; } catch { /* zonder QR */ }
+    doc.setFontSize(8.5); doc.setTextColor(16, 138, 237); doc.textWithLink('Open de stelling in Toolen Maps', rechts, M + 5, { url: link, align: 'right' });
+    doc.setFontSize(7); doc.setTextColor(132, 146, 168); doc.text(link, rechts, M + 9.5, { align: 'right' });
+  }
+  doc.setDrawColor(227, 232, 239); doc.setLineWidth(0.3); doc.line(M, M + 16, W - M, M + 16);
+
+  // ---- 3D vanuit twee kanten, met de nummers op de doeken ----
+  const top = M + 20; const { bw, bh } = BEELD;
+  beelden.forEach((b, zi) => {
+    const x0 = M + zi * (bw + 6);
+    if (b.img) doc.addImage(b.img, 'JPEG', x0, top, bw, bh, undefined, 'FAST');
+    doc.setDrawColor(227, 232, 239); doc.setLineWidth(0.2); doc.rect(x0, top, bw, bh);
+    // Nummers die op elkaar zouden vallen een beetje uit elkaar schuiven.
+    const gezet = [];
+    for (const x of lijst) {
+      const uv = b.plek?.(x); if (!uv) continue;
+      let px = x0 + uv[0] * bw; let py = top + uv[1] * bh;
+      for (let n = 0; n < 12 && gezet.some((g) => Math.hypot(g[0] - px, g[1] - py) < 7); n++) py -= 7.2;
+      gezet.push([px, py]); bol(doc, px, py, x.nr);
+    }
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(74, 90, 117); doc.text(b.titel || '', x0 + 2, top + bh - 2);
+  });
+
+  // ---- Vlakke vormen met maten ----
+  // Doeken met dezelfde vorm en maat staan één keer getekend, met alle nummers erbij.
+  const groepen = []; const zelfde = new Map();
+  for (const d of lijst) {
+    const k = d.plat.pts.map((q) => `${mm(q[0])},${mm(q[1])}`).join(';');
+    if (zelfde.has(k)) zelfde.get(k).nrs.push(d.nr); else { const g = { d, nrs: [d.nr] }; zelfde.set(k, g); groepen.push(g); }
+  }
+  const vy = top + bh + 9; const vh = H - vy - 13; const tabelW = 104; const vw = W - 2 * M - tabelW - 6;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(14, 26, 51); doc.text('Vorm en maten per doek (mm)', M, vy - 3);
+  const padL = 9; const padB = 10; const padT = 7; const tussen = 7;
+  const leg = (sch) => {
+    const plek = []; let x = 0; let y = 0; let rijH = 0;
+    for (const { d } of groepen) {
+      const w2 = Math.max(d.plat.L * sch, 20) + padL + 5; const h2 = d.plat.H * sch + padT + padB;
+      if (x > 0 && x + w2 > vw) { x = 0; y += rijH + 3; rijH = 0; }
+      plek.push({ x, y, w: w2, h: h2 }); x += w2 + tussen; rijH = Math.max(rijH, h2);
+    }
+    return { plek, past: y + rijH <= vh && plek.every((p) => p.w <= vw) };
+  };
+  let lo = 0.3; let hi = 30; for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (leg(mid).past) lo = mid; else hi = mid; }
+  const sch = lo; const { plek } = leg(sch);
+  groepen.forEach(({ d, nrs }, i) => {
+    const p = plek[i]; const ox = M + p.x + padL; const oy = vy + p.y + padT + d.plat.H * sch; // linksonder van de vorm
+    const P = (q) => [ox + q[0] * sch, oy - q[1] * sch];
+    const pts = d.plat.pts.map(P);
+    doc.setFillColor(252, 228, 228); doc.setDrawColor(198, 40, 40); doc.setLineWidth(0.35);
+    doc.lines(pts.slice(1).map((q, k) => [q[0] - pts[k][0], q[1] - pts[k][1]]), pts[0][0], pts[0][1], [1, 1], 'FD', true);
+    // Nummer(s) boven de vorm
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(198, 40, 40);
+    doc.text(doc.splitTextToSize(`Doek ${nrs.join(', ')}${nrs.length > 1 ? ` (${nrs.length}×)` : ''}`, Math.max(p.w - padL, 20))[0], ox, vy + p.y + padT - 2);
+    // Breedtes onderaan: per stuk tussen twee knikken, en het totaal als er meer dan één stuk is.
+    const ks = d.plat.punten.map((q) => q.s);
+    for (let k = 0; k < ks.length - 1; k++) if (ks[k + 1] - ks[k] > 0.01) maat(doc, [ox + ks[k] * sch, oy + 4], [ox + ks[k + 1] * sch, oy + 4], String(mm(ks[k + 1] - ks[k])));
+    if (ks.length > 2) maat(doc, [ox, oy + 8], [ox + d.plat.L * sch, oy + 8], String(mm(d.plat.L)));
+    // Hoogtes: links, rechts als ze anders is, en op een knik.
+    const hVan = (q) => q.boven - q.onder; let vorige = null; const laatste = d.plat.punten.length - 1;
+    d.plat.punten.forEach((q, k) => {
+      const h = hVan(q); if (h < 0.01) { vorige = h; return; }
+      if (vorige != null && Math.abs(h - vorige) < 0.005) return;
+      vorige = h;
+      if (k === 0 || k === laatste) { const x = ox + q.s * sch + (k === 0 ? -4 : 4.5); maat(doc, [x, oy - q.onder * sch], [x, oy - q.boven * sch], String(mm(h)), true); }
+      else { doc.setDrawColor(198, 40, 40); doc.setLineWidth(0.15); doc.setLineDashPattern([0.8, 0.8], 0); doc.line(ox + q.s * sch, oy - q.onder * sch, ox + q.s * sch, oy - q.boven * sch); doc.setLineDashPattern([], 0); doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(14, 26, 51); doc.text(String(mm(h)), ox + q.s * sch - 1, oy - (q.onder + h / 2) * sch, { angle: 90, align: 'center' }); }
+    });
+  });
+
+  // ---- Tabel ----
+  const tx = W - M - tabelW; let ty = vy + 1;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(74, 90, 117);
+  doc.text('Nr', tx, ty); doc.text('Breedte × hoogte', tx + 8, ty); doc.text('m2', tx + 44, ty); doc.text('Plaats · ontwerp', tx + 54, ty);
+  doc.setDrawColor(227, 232, 239); doc.setLineWidth(0.2); doc.line(tx, ty + 1.5, W - M, ty + 1.5); ty += 5.5;
+  const stap = Math.min(5.2, (vh - 8) / lijst.length);
+  doc.setFontSize(Math.max(5, Math.min(7.5, stap * 1.9)));
+  for (const d of lijst) {
+    doc.setFont('helvetica', 'bold'); doc.setTextColor(198, 40, 40); doc.text(String(d.nr), tx, ty);
+    doc.setTextColor(14, 26, 51); doc.text(`${mm(d.plat.L)} × ${mm(d.plat.H)}${d.plat.schuin ? ' schuin' : ''}`, tx + 8, ty);
+    doc.setFont('helvetica', 'normal'); doc.text(nl(d.plat.opp, 2), tx + 44, ty);
+    doc.setTextColor(74, 90, 117); doc.text(doc.splitTextToSize([d.soort, d.kant, d.ontwerp].filter(Boolean).join(' · '), tabelW - 54)[0], tx + 54, ty);
+    ty += stap;
+  }
+
+  // ---- Voet ----
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(132, 146, 168);
+  doc.text('Maten in mm: breedte van staander tot staander (systeemmaat 2072 / 1036), hoogte tussen de liggers. Dit is de zichtbare maat; afwerking (zoom, ringen, overlap) spreek je af met de drukker.', M, H - 7);
+  doc.text('Toolen Maps', W - M, H - 7, { align: 'right' });
+  return doc;
+}
+const BEELD = { bw: (420 - 20 - 6) / 2, bh: 108 };
+
+// titel, sub: kop van het blad. link: adres van de stelling (komt er als tekst en QR-code op).
+export async function doekenPdf({ st, doekMap = new Map(), titel, sub = '', link = '', bestand }) {
+  const lijst = doekLijst(st, doekMap);
+  if (!lijst.length) throw new Error('Er hangen nog geen doeken op deze stelling.');
+  const T = await import('three');
+  const { wereld, omkader, standpunt, stellingGroep } = await import('./StellingDrieGL');
+  const rend = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); rend.setPixelRatio(1); rend.outputColorSpace = T.SRGBColorSpace; rend.shadowMap.enabled = true; rend.shadowMap.type = T.PCFSoftShadowMap;
+  try {
+    const groep = await stellingGroep(T, st, doekMap);
+    const w3 = wereld(T); w3.scene.add(groep); const { c, r } = omkader(T, w3, groep);
+    const { bw, bh } = BEELD; const px = 1500; const py = Math.round((px * bh) / bw);
+    const zichten = [[35, 24], [215, 24]];
+    // Elk doek krijgt zijn nummer in het beeld waar je er het best op kijkt (binnenkant: het andere beeld).
+    const kijk = zichten.map(([hoek]) => { const t = (hoek * Math.PI) / 180; return [Math.sin(t), -Math.cos(t)]; });
+    const beste = new Map(lijst.map((x) => { if (x.v.dak) return [x.nr, 0]; const d = kijk.map((k) => x.v.n[0] * k[0] + x.v.n[1] * k[1]); return [x.nr, d[1] > d[0] ? 1 : 0]; }));
+    const beelden = zichten.map(([hoek, kantel], zi) => {
+      const cam = new T.PerspectiveCamera(30, bw / bh, 0.1, 2000); standpunt(cam, c, r, hoek, kantel, 0.6); cam.updateMatrixWorld();
+      rend.setSize(px, py, false); rend.render(w3.scene, cam);
+      return { img: rend.domElement.toDataURL('image/jpeg', 0.9), titel: zi === 0 ? 'Aanzicht 1' : 'Aanzicht 2 (andere kant)', plek: (x) => {
+        if (beste.get(x.nr) !== zi) return null;
+        const p3 = x.v.dak ? x.v.dak : [...x.v.top, ...x.v.bot];
+        const m = p3.reduce((a, p) => [a[0] + p[0] / p3.length, a[1] + p[1] / p3.length, a[2] + p[2] / p3.length], [0, 0, 0]);
+        const v = new T.Vector3(m[0], m[2], -m[1]).project(cam);
+        return v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1 ? null : [(v.x + 1) / 2, (1 - v.y) / 2];
+      } };
+    });
+    const doc = await doekenBlad({ lijst, titel, sub, link, beelden });
+    w3.scene.traverse((o) => { o.geometry?.dispose?.(); });
+    doc.save(bestand || `doeken ${String(titel).replace(/[^\w\- ]+/g, '').trim() || 'stelling'}.pdf`);
+  } finally { rend.dispose(); }
+}
