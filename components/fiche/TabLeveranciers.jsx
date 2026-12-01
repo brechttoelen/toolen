@@ -396,16 +396,21 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel }) {
   const wisLev = async () => { if (await bevestig(`${lev.naam} van deze site halen? De bestelling, leveringen, offertes en facturen van deze site verdwijnen mee.`, { ok: 'Weghalen', gevaar: true })) { await f.wis('site_leveranciers', sl.id); terug(); } };
 
   // Groeperen: zelfde regels, andere volgorde, met een kopregel per groep.
-  const sleutelVan = (x) => (groeperen === 'soort' ? x.r.wat || 'Zonder naam' : groeperen === 'groep' ? x.r.groep || 'Zonder groep' : groeperen === 'locatie' ? locatieTekst(f, x.r) || 'Zonder locatie' : groeperen === 'levering' ? momentKort(f.plan, lvMap.get(x.r.levering_id)) || 'Zonder levering' : '');
+  const sleutelVan = (x) => (groeperen === 'soort' ? x.r.wat || 'Zonder naam' : groeperen === 'groep' ? x.r.groep || 'Zonder groep' : groeperen === 'locatie' ? locatieTekst(f, x.r) || (x.opLagen?.length === 1 ? x.opLagen[0].naam : 'Zonder locatie') : groeperen === 'levering' ? momentKort(f.plan, lvMap.get(x.r.levering_id)) || 'Zonder levering' : '');
   const getoond = useMemo(() => {
     if (groeperen === 'geen') return b.rijen.map((x) => ({ x }));
-    const per = new Map(); for (const x of b.rijen) { const k = sleutelVan(x); if (!per.has(k)) per.set(k, []); per.get(k).push(x); }
+    const per = new Map(); const delen = new Map();
+    for (const x of b.rijen) {
+      // Per laag: een regel zonder locatie die over meerdere lagen ligt, staat met haar deel bij elke laag.
+      if (groeperen === 'locatie' && !locatieTekst(f, x.r) && x.opLagen?.length > 1) { for (const d of x.opLagen) { if (!per.has(d.naam)) per.set(d.naam, []); if (!delen.has(d.naam)) delen.set(d.naam, []); delen.get(d.naam).push({ x, d }); } continue; }
+      const k = sleutelVan(x); if (!per.has(k)) per.set(k, []); per.get(k).push(x);
+    }
     let ks = [...per.keys()];
     if (groeperen === 'levering') { const dag = (k) => { const x = per.get(k)[0]; return lvMap.get(x.r.levering_id) || null; }; ks.sort((a, c) => { const da = dag(a), dc = dag(c); return !da ? 1 : !dc ? -1 : volgorde(f.plan, da, dc); }); }
     else ks = ks.sort((a, c) => (a.startsWith('Zonder') ? 1 : c.startsWith('Zonder') ? -1 : a.localeCompare(c)));
     // Binnen een groep: per soort en dan per locatie, zodat hetzelfde materiaal bij elkaar staat.
     const orde = (a, c) => (a.r.wat || '').localeCompare(c.r.wat || '', 'nl') || (locatieTekst(f, a.r) || '\uffff').localeCompare(locatieTekst(f, c.r) || '\uffff', 'nl') || (a.r.groep || '').localeCompare(c.r.groep || '', 'nl');
-    return ks.flatMap((k) => { const l = [...per.get(k)].sort(orde); const som = l.reduce((t, x) => t + (Number(x.besteld) || 0), 0); return [{ kop: k, n: l.length, som: groeperen === 'soort' && l.some((x) => x.besteld != null) ? som : null, eenheid: l[0]?.r.eenheid, zonderLaag: groeperen === 'soort' ? l.filter((x) => !x.vrij && x.k && !x.r.locatie_laag_id && x.geplaatst > 0) : [] }, ...l.map((x) => ({ x }))]; });
+    return ks.flatMap((k) => { const l = [...per.get(k)].sort(orde); const som = l.reduce((t, x) => t + (Number(x.besteld) || 0), 0); return [{ kop: k, n: l.length, som: groeperen === 'soort' && l.some((x) => x.besteld != null) ? som : null, eenheid: l[0]?.r.eenheid, zonderLaag: groeperen === 'soort' ? l.filter((x) => !x.vrij && x.k && !x.r.locatie_laag_id && x.opLagen?.length > 1) : [], extra: (delen.get(k) || []).length }, ...l.map((x) => ({ x })), ...(delen.get(k) || []).sort((a, c) => (a.x.r.wat || '').localeCompare(c.x.r.wat || '', 'nl')).map((dl) => ({ deel: dl }))]; });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [b.rijen, groeperen, f.d.leveringen]);
 
@@ -439,7 +444,7 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel }) {
           <span className={`t-pil ${b.vast ? 'ok' : ''}`}>{b.vast ? 'Vastgezet' : 'Loopt mee met de kaart'}</span>
           <div className="pf-vul" />
           <span className="pf-stil pf-klein">Groeperen</span>
-          <Seg waarde={groeperen} onChange={setGroeperen} label="Groeperen" opties={[['soort', 'Soort'], ['groep', 'Groep'], ['locatie', 'Locatie'], ['levering', 'Levering'], ['geen', 'Geen']]} />
+          <Seg waarde={groeperen} onChange={setGroeperen} label="Groeperen" opties={[['soort', 'Soort'], ['locatie', 'Laag'], ['groep', 'Groep'], ['levering', 'Levering'], ['geen', 'Geen']]} />
           <Documenten opties={[
             ['Bestelling', 'Excel: aantal, wat, groep, locatie, en per item waar het staat (Google Maps)', onExcel],
             ['Leverfiche', 'PDF: wat, waar en wanneer per levering of opbouw', leverfichePdf],
@@ -499,7 +504,8 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel }) {
             <tbody>
               {!b.rijen.length && <tr><td colSpan={7} className="pf-leeg">Nog geen regels. Materiaal van {lev.naam} op de kaart komt hier vanzelf; voeg hieronder toe wat je niet tekent.</td></tr>}
               {getoond.map((g) => {
-                if (g.kop != null) return <tr key={`kop-${g.kop}`} className="groep"><td colSpan={7}>{g.kop}{g.som != null ? ` · ${g.som.toLocaleString('nl-BE')} ${eenheidNaam(g.eenheid)}` : ''} · {g.n} {g.n === 1 ? 'regel' : 'regels'}{s && g.zonderLaag?.length > 0 && <> · <button className="pf-link" title="Maakt van de regel zonder locatie één regel per laag waar dit materiaal op de kaart ligt. Lagen die al een regel hebben, blijven zoals ze zijn." onClick={() => metBezig(async () => { let n = 0; for (const x of g.zonderLaag) n += await splitsPerLocatie(f, sl, x); f.meld(n ? `${n} ${n === 1 ? 'regel' : 'regels'} gemaakt, één per laag.` : 'Niets te splitsen: het materiaal ligt in één laag.'); })}>per laag opsplitsen</button></>}</td></tr>;
+                if (g.kop != null) return <tr key={`kop-${g.kop}`} className="groep"><td colSpan={7}>{g.kop}{g.som != null ? ` · ${g.som.toLocaleString('nl-BE')} ${eenheidNaam(g.eenheid)}` : ''} · {g.n + (g.extra || 0)} {g.n + (g.extra || 0) === 1 ? 'regel' : 'regels'}{s && g.zonderLaag?.length > 0 && <> · <button className="pf-link" title="Maakt van de regel zonder locatie één regel per laag waar dit materiaal op de kaart ligt. Lagen die al een regel hebben, blijven zoals ze zijn." onClick={() => metBezig(async () => { let n = 0; for (const x of g.zonderLaag) n += await splitsPerLocatie(f, sl, x); f.meld(n ? `${n} ${n === 1 ? 'regel' : 'regels'} gemaakt, één per laag.` : 'Niets te splitsen: het materiaal ligt in één laag.'); })}>per laag opsplitsen</button></>}</td></tr>;
+                if (g.deel) { const { x: dx, d } = g.deel; return <tr key={`deel-${dx.id}-${d.id}`}><td /><td className="getal"><b>{cijfer(d.aantal)}</b> <span className="pf-stil">{eenheidNaam(dx.r.eenheid)}</span></td><td><b>{dx.r.wat}</b><small>deel van een regel zonder locatie ({cijfer(dx.geplaatst)} in {dx.opLagen.length} lagen){s && <> · <button className="pf-link" onClick={() => metBezig(async () => { const n = await splitsPerLocatie(f, sl, dx); f.meld(n ? `${n} regels gemaakt, één per laag.` : 'Niets te splitsen.'); })}>per laag opsplitsen</button></>}</small></td><td>{dx.r.groep || ''}</td><td>{d.naam}</td><td colSpan={2} /></tr>; }
                 const x = g.x; const r = x.r; const st = stand(x); const aan = sel.has(x.id);
                 const l = lvMap.get(r.levering_id), o = lvMap.get(r.ophaling_id);
                 const metMeter = !x.vrij && (b.mat.get(x.k)?.meter || 0) > 0;
@@ -521,7 +527,7 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel }) {
                       {x.leeg && <small className="pf-let">{x.leeg === 'laag' ? 'niets hiervan in deze laag op de kaart: zijn de items naar een andere laag verhuisd? Kies dan die laag als locatie.' : 'een andere regel zonder locatie telt dit materiaal al: geef deze regel een locatie of wis ze.'}</small>}
                     </div></td>
                     <td><Veld tekst waarde={r.groep || ''} uit={!s} label={`Groep ${r.wat}`} lijst={`${lijstId}-groepen`} onBewaar={(v) => zet(x, { groep: v.trim() || null })} /></td>
-                    <td><Veld tekst waarde={locatieTekst(f, r)} uit={!s} label={`Locatie ${r.wat}`} lijst={`${lijstId}-lagen`} onBewaar={(v) => zet(x, locatiePatch(v))} /></td>
+                    <td title={x.opLagen?.length ? `Op de kaart in: ${x.opLagen.map((y) => `${y.naam} (${cijfer(y.aantal)})`).join(', ')}` : undefined}><Veld tekst waarde={locatieTekst(f, r)} placeholder={x.opLagen?.length === 1 ? x.opLagen[0].naam : x.opLagen?.length > 1 ? `${x.opLagen.length} lagen` : ''} uit={!s} label={`Locatie ${r.wat}`} lijst={`${lijstId}-lagen`} onBewaar={(v) => zet(x, locatiePatch(v))} /></td>
                     <td>
                       <button className="pf-periode" disabled={!s} onClick={() => { setSel(new Set([x.id])); startActie('periode', [x]); }} aria-label={`Periode ${r.wat}`}>
                         {l || o ? periodeTekst(f, l, o) : <span className={b.vast ? 'pf-let' : 'pf-stil'}>{s ? 'instellen' : '–'}</span>}

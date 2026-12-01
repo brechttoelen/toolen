@@ -11,7 +11,9 @@ export const EENHEDEN = [['st', 'st.'], ['m', 'm']];
 
 // Materiaal per leverancier uit het plan, met dezelfde telling als het materiaalscherm (stuks en meter).
 // Optioneel enkel voor een deel van de items (een laag, een levering).
-export function materiaalVan(f, levId, deel = null) {
+// De stuklijst van een laag (of van alles) wordt per itemlijst één keer berekend en gedeeld door alle leveranciers.
+const stukCache = new WeakMap();
+export function materiaalVan(f, levId, deel = null, cacheSleutel = null) {
   const naam = (f.d.leveranciers.find((l) => l.id === levId)?.naam || '').trim().toLowerCase();
   if (!naam) return [];
   const els = new Map((f.elementen || []).map((e) => [e.id, e]));
@@ -19,7 +21,11 @@ export function materiaalVan(f, levId, deel = null) {
   const std = f.plan?.instellingen?.leveranciers || {};
   const items = (deel || f.items).filter((i) => !i.vast);
   let s;
-  try { s = berekenStuklijst(items, els, lagen, null, std); } catch { return []; }
+  const cache = cacheSleutel && f.items ? (stukCache.get(f.items) || stukCache.set(f.items, new Map()).get(f.items)) : null;
+  // Geldig zolang items, elementen, lagen en de standaardleveranciers dezelfde zijn.
+  const h = cache?.get(cacheSleutel);
+  if (h && h.el === f.elementen && h.lg === f.lagen && h.std === f.plan?.instellingen?.leveranciers) s = h.s;
+  else { try { s = berekenStuklijst(items, els, lagen, null, std); } catch { return []; } cache?.set(cacheSleutel, { s, el: f.elementen, lg: f.lagen, std: f.plan?.instellingen?.leveranciers }); }
   const per = new Map();
   for (const r of (s.elementen || [])) {
     if (String(r.leverancier || '').trim().toLowerCase() !== naam) continue;
@@ -72,7 +78,7 @@ export const regelsVan = (f, slId) => (f.d.bestelregels || []).filter((r) => r.s
 //   besteld: het aantal van de regel; zonder aantal volgt een gekoppelde regel de kaart.
 export function bestelRijen(f, sl) {
   const levId = sl.leverancier_id;
-  const lijst = materiaalVan(f, levId);
+  const lijst = materiaalVan(f, levId, null, 'alles');
   const mat = new Map(lijst.map((m) => [m.sleutel, m]));
   const opNaam = new Map(lijst.map((m) => [m.naam, m]));
   // Een regel hangt aan de kaart via de sleutel (element en variant). Regels van vóór de sleutel, of regels
@@ -82,7 +88,7 @@ export function bestelRijen(f, sl) {
   const vast = !!sl.vastgezet_op;
   const perLaag = new Map();
   const inLaag = (laagId) => {
-    if (!perLaag.has(laagId)) perLaag.set(laagId, new Map(materiaalVan(f, levId, f.items.filter((i) => i.laag_id === laagId)).map((m) => [m.sleutel, m])));
+    if (!perLaag.has(laagId)) perLaag.set(laagId, new Map(materiaalVan(f, levId, f.items.filter((i) => i.laag_id === laagId), `laag:${laagId}`).map((m) => [m.sleutel, m])));
     return perLaag.get(laagId);
   };
   // Wat niet in een laag van een andere regel ligt, verdelen over de regels zonder locatie (in volgorde).
@@ -133,7 +139,15 @@ export function bestelRijen(f, sl) {
     id: `kaart:${m.sleutel}`, k: m.sleutel, namen: namenVan(m.ids), ids: m.ids || [], virtueel: true, vrij: false, volgt: true, besteld: m.aantal, geplaatst: m.aantal, kaartNaam: m.naam,
     r: { id: null, site_leverancier_id: sl.id, wat: m.naam, kaart_naam: m.naam, kaart_sleutel: m.sleutel, eenheid: 'st', aantal: null },
   }));
-  return { rijen: [...rijen, ...virtueel], nietBesteld: vast ? los : [], los, vast, mat };
+  // Voor regels zonder locatie: in welke lagen ligt dit materiaal op de kaart (zonder de lagen die al een eigen
+  // regel hebben)? Zo zie je waar het staat zonder de regel op te splitsen.
+  const alle = [...rijen, ...virtueel];
+  for (const x of alle) {
+    if (x.vrij || !x.k || x.r.locatie_laag_id || !(x.geplaatst > 0)) continue;
+    const eigen = new Set(regels.filter((y) => y.k === x.k && y.r.locatie_laag_id).map((y) => y.r.locatie_laag_id));
+    x.opLagen = (f.lagen || []).filter((lg) => !eigen.has(lg.id)).map((lg) => ({ id: lg.id, naam: lg.naam, aantal: waarde(inLaag(lg.id).get(x.k), x.r.eenheid) })).filter((y) => y.aantal > 0);
+  }
+  return { rijen: alle, nietBesteld: vast ? los : [], los, vast, mat };
 }
 // 'weinig' | 'veel' | 'klaar' | null (vrije regel of niets te vergelijken).
 export function stand(rij) {
