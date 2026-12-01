@@ -24,16 +24,12 @@ test('schuifpoort in een bocht', () => {
 });
 
 // Deur in een rechte lijn: de hekken voor en na de deur houden hun maat, het laatste vangt de rest op.
-import { nadenVan as _nadenVan } from '../components/maps/stijl';
-import * as _turf from '@turf/turf';
-describe('deur krimpt de hekken niet', () => {
-  it('volle hekken voor en na de deur', () => {
-    const a = [2.9, 51.2]; const b = _turf.destination(a, 20, 90, { units: 'meters' }).geometry.coordinates;
-    const g = { type: 'LineString', coordinates: [a, b] }; const el = { eenheid_m: 3.5 }; const e1 = 20 / 6;
-    const m = _nadenVan(g, el, null, [{ id: 'd', k: 0, d: 2 * e1, b: 1 }]);
-    const na = m.filter((n) => n.run === 1).map((n) => n.d);
-    expect(na[0]).toBeCloseTo(e1, 2); expect(na[1]).toBeCloseTo(2 * e1, 2); expect(na[2]).toBeCloseTo(3 * e1, 2);
-    expect(na[3]).toBeCloseTo(20 - 2 * e1 - 1, 2);
-    expect(m.length - 1).toBe(6);
-  });
+test('deur krimpt de hekken niet: volle hekken voor en na de deur', () => {
+  const a = [2.9, 51.2]; const b = turf.destination(a, 20, 90, { units: 'meters' }).geometry.coordinates;
+  const g = { type: 'LineString', coordinates: [a, b] }; const el = { eenheid_m: 3.5 }; const e1 = 20 / 6;
+  const m = nadenVan(g, el, null, [{ id: 'd', k: 0, d: 2 * e1, b: 1 }]);
+  const na = m.filter((n) => n.run === 1).map((n) => n.d);
+  expect(na[0]).toBeCloseTo(e1, 2); expect(na[1]).toBeCloseTo(2 * e1, 2); expect(na[2]).toBeCloseTo(3 * e1, 2);
+  expect(na[3]).toBeCloseTo(20 - 2 * e1 - 1, 2);
+  expect(m.length - 1).toBe(6);
 });
