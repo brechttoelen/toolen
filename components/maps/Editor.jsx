@@ -2247,7 +2247,7 @@ export default function Editor({ planId }) {
   useEffect(() => {
     const map = mapRef.current; if (!map) return undefined;
     const teken = () => {
-      if (!map.isStyleLoaded?.()) return false;
+      // Niet wachten tot alle tegels binnen zijn (isStyleLoaded): de bron fm-vormen volstaat, anders loopt de gloed achter.
       const feats = []; const eigenIds = []; const andereIds = [];
       if (taakDoel && (planningD || eigenFiche)) {
         const sterkte = new Map();

@@ -94,8 +94,11 @@ export function useFiche(planId) {
     return true;
   }, [meld, laad]);
 
+  // Wat hier net gewist werd, mag een ophaling die nog onderweg was niet terugzetten.
+  const gewist = useRef(new Set());
   const wis = useCallback(async (t, id) => {
     const ids = Array.isArray(id) ? id : [id];
+    for (const x of ids) gewist.current.add(x);
     zet(t, (l) => l.filter((x) => !ids.includes(x.id)));
     const r = await maps().from(t).delete().in('id', ids);
     if (r.error) { meld(foutTekst(r.error)); laad(); return false; }
@@ -159,7 +162,7 @@ export function useFiche(planId) {
   }, [meld]);
 
   // Eén deel van een tabel opnieuw ophalen (bv. de koppelingen van één taak nadat de kaart ernaast ze wijzigde).
-  const ververs = async (t, kolom, waarde) => { const r = await maps().from(t).select('*').eq(kolom, waarde); if (!r.error) zet(t, (rijen) => [...rijen.filter((x) => x[kolom] !== waarde), ...(r.data || [])]); };
+  const ververs = async (t, kolom, waarde) => { const r = await maps().from(t).select('*').eq(kolom, waarde); if (!r.error) zet(t, (rijen) => [...rijen.filter((x) => x[kolom] !== waarde), ...(r.data || []).filter((x) => !gewist.current.has(x.id))]); };
   return { ...st, schrijven: magSchrijven(st.profiel), melding, meld, herlaad: laad, ververs, voegToe, wijzig, wis, planWijzig, itemWijzig, herkomstZet, soortKleurZet, rpc };
 }
 
