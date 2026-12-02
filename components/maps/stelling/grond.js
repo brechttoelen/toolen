@@ -51,7 +51,10 @@ export function grondToepassen(st) {
   for (const [s, v] of Object.entries(st.vakken)) {
     if (!f) { if (v.grondH) { const { grondH, ...rest } = v; v2[s] = rest; veranderd = true; } else v2[s] = v; continue; }
     const [i, j] = s.split(',').map(Number);
-    const h = [g(i, j), g(i + 1, j), g(i, j + 1), g(i + 1, j + 1)];
+    // v.grondVlak: dit vak ligt vlak op dat peil, los van de gemeten punten (aan de voet van een keermuur: de
+    // sprong naar het buurvak is dan een echte muur in plaats van een talud).
+    const vl = v.grondVlak != null && Number.isFinite(Number(v.grondVlak)) ? Math.max(0, Number(v.grondVlak)) : null;
+    const h = vl != null ? [vl, vl, vl, vl] : [g(i, j), g(i + 1, j), g(i, j + 1), g(i + 1, j + 1)];
     if (v.grondH && v.grondH.every((x, k) => Math.abs(x - h[k]) < 0.005)) { v2[s] = v; continue; }
     v2[s] = { ...v, grondH: h }; veranderd = true;
   }

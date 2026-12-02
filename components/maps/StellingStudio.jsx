@@ -1372,7 +1372,8 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
               <details className="fm-sb-meer">
                 <summary>Grond, platen, portaal</summary>
                 <div className="fm-sb-kaart">
-                  {st.grondPunten?.length ? <div className="fm-sub">De grond volgt de gemeten punten (stand Grond, toets G).</div> : <>
+                  {st.grondPunten?.length ? <><div className="fm-sub">De grond volgt de gemeten punten (stand Grond, toets G).</div>
+                    <label className="fm-veld" title="Aan de voet van een keermuur: dit vak ligt vlak op dit peil, de sprong naar het buurvak wordt een muur in plaats van een talud. Leeg = de gemeten punten volgen.">Vlak peil (voet van een muur)<input type="number" step="0.05" min="0" disabled={!schrijven} value={kv.grondVlak ?? ''} placeholder="volgt de punten" onChange={(e) => zetKies({ grondVlak: e.target.value === '' ? undefined : Number(e.target.value) })} /></label></> : <>
                   <div className="fm-sb-rij">Grond onder het vak <input type="number" step="0.05" min="0" disabled={!schrijven} value={kv.grond ?? 0} onChange={(e) => zetKies({ grond: Number(e.target.value) > 0 ? opCm(e.target.value) : undefined })} style={{ width: 64 }} /> m</div>
                   <div className="fm-sb-rij">Grond helt <input type="number" step="0.05" min="0" disabled={!schrijven} value={kv.grondS?.d ?? 0} onChange={(e) => zetKies({ grondS: Number(e.target.value) > 0 ? { d: Math.round(Number(e.target.value) * 100) / 100, r: kv.grondS?.r ?? 0 } : undefined })} style={{ width: 56 }} /> m <div className="fm-segment">{pijl.map((p, k) => <button key={k} type="button" disabled={!schrijven || !kv.grondS} className={(kv.grondS?.r ?? 0) === k ? 'aan' : ''} title="Richting waarin de grond stijgt" onClick={() => zetKies({ grondS: { d: kv.grondS?.d || 0.5, r: k } })}>{p}</button>)}</div></div>
                   </>}

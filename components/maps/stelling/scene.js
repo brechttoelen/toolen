@@ -69,7 +69,17 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
   if (fG) {
     const K = stellingKader(st); const ia = (K.leeg ? 0 : K.i0) - 1; const ib = (K.leeg ? 1 : K.i1) + 1; const ja = (K.leeg ? 0 : K.j0) - 1; const jb = (K.leeg ? 1 : K.j1) + 1;
     const gz = (i, j) => fG(M.x(i), M.y(j)) + 0.004;
-    for (let i = ia; i < ib; i++) for (let j = ja; j < jb; j++) { const c = HOEKEN.map(([u, w]) => { const [x, y] = W(i + u, j + w); return [x, y, gz(i + u, j + w)]; }); if (c.every((q) => q[2] < 0.01)) continue; quad(c, '#CFC7AE', '#B5AA8A', { grond: true }); }
+    // Onder een vak de grond van dat vak zelf (v.grondH): een vak met een vast peil (grondVlak) ligt vlak, en waar twee
+    // buren op een andere hoogte aansluiten staat een muur (keermuur) in plaats van een helling.
+    const celH = (i, j, u, w) => { const v = st.vakken?.[sleutel(i, j)]; return (Array.isArray(v?.grondH) ? grondHoek(v, u, w) : fG(M.x(i + u), M.y(j + w))) + 0.004; };
+    const P3 = (i, j, z) => { const [x, y] = W(i, j); return [x, y, z]; };
+    for (let i = ia; i < ib; i++) for (let j = ja; j < jb; j++) {
+      const c = HOEKEN.map(([u, w]) => P3(i + u, j + w, celH(i, j, u, w)));
+      if (!c.every((q) => q[2] < 0.01)) quad(c, '#CFC7AE', '#B5AA8A', { grond: true });
+      // Muur op de lijn met de buur rechts (i+1) en de buur boven (j+1).
+      if (i + 1 < ib) { const a0 = celH(i, j, 1, 0); const a1 = celH(i, j, 1, 1); const b0 = celH(i + 1, j, 0, 0); const b1 = celH(i + 1, j, 0, 1); if (Math.abs(a0 - b0) > 0.05 || Math.abs(a1 - b1) > 0.05) quad([P3(i + 1, j, a0), P3(i + 1, j + 1, a1), P3(i + 1, j + 1, b1), P3(i + 1, j, b0)], '#B8B2A4', '#8F8A7E', { grond: true }); }
+      if (j + 1 < jb) { const a0 = celH(i, j, 0, 1); const a1 = celH(i, j, 1, 1); const b0 = celH(i, j + 1, 0, 0); const b1 = celH(i, j + 1, 1, 0); if (Math.abs(a0 - b0) > 0.05 || Math.abs(a1 - b1) > 0.05) quad([P3(i, j + 1, a0), P3(i + 1, j + 1, a1), P3(i + 1, j + 1, b1), P3(i, j + 1, b0)], '#B8B2A4', '#8F8A7E', { grond: true }); }
+    }
   }
   // Verhoogde grond onder een vak (treden, dijk): een blok tot het maaiveld.
   for (const v of af.lijst) {
@@ -294,7 +304,16 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
         const A = W(r.i + HOEKEN[a][0], r.j + HOEKEN[a][1]); const B = W(r.i + HOEKEN[b][0], r.j + HOEKEN[b][1]);
         const gL = Math.max(g, Math.round((wm.g0 + ROZET) * 100) / 100); // niet over de voetspindels: vanaf de onderste ligger
         const ta = r.ha - DEK_ROZET; const tb = r.hb - DEK_ROZET; // bovenaan: de rozet van de schuine ligger onder het dek
-        if (Math.max(ta, tb) - gL > 0.25) uit.doel({ soort: 'cel', deel: dl.id, s: `${r.s}|zijkant`, rs: r.s, doekSoort: 'zijkant', z0: gL, z1: Math.max(gL, Math.min(ta, tb)), c: [[A[0], A[1], gL], [B[0], B[1], gL], [B[0], B[1], Math.max(gL, tb)], [A[0], A[1], Math.max(gL, ta)]] });
+        // Onder de schuine lijn ook de gewone vakken tussen de liggers (zoals op een vlakke wand), tot het laagste punt
+        // van het dek; de wig erboven blijft het doek 'zijkant' (van de grond tot onder het dek).
+        const lowT = Math.min(ta, tb); let zWig = gL;
+        const knH = new Set(af.knopen.map((n) => `${n.i},${n.j}`));
+        if ([a, b].every((c) => knH.has(`${r.i + HOEKEN[c][0]},${r.j + HOEKEN[c][1]}`))) {
+          const dgH = r.doorgang && doorgangOpen(r) ? af.dgVan(r.i, r.j) : null; const vrijH = dgH ? wm.g + dgH.H : -1;
+          const lvH = [...new Set([gL, ...wandLiggers(st, r, wm).filter((z) => z > gL + 0.2 && z < lowT - 0.2), lowT].map((z) => Math.round(z * 100) / 100))].sort((x, y) => x - y);
+          for (let q = 0; q < lvH.length - 1; q++) { const z0 = lvH[q]; const z1 = lvH[q + 1]; if (z1 - z0 < 0.25 || z0 < vrijH - 0.01 || z0 < gL - 0.01 || z1 > lowT + 0.01) continue; uit.doel({ soort: 'cel', deel: dl.id, s: `${r.s}|${z0}|${z1}`, rs: r.s, z0, z1, c: [[A[0], A[1], z0], [B[0], B[1], z0], [B[0], B[1], z1], [A[0], A[1], z1]] }); zWig = Math.max(zWig, z1); }
+        }
+        if (Math.max(ta, tb) - gL > 0.25) uit.doel({ soort: 'cel', deel: dl.id, s: `${r.s}|zijkant`, rs: r.s, doekSoort: 'zijkant', z0: gL, z1: Math.max(gL, Math.min(ta, tb)), c: [[A[0], A[1], zWig], [B[0], B[1], zWig], [B[0], B[1], Math.max(zWig, tb)], [A[0], A[1], Math.max(zWig, ta)]] });
         if (r.leuning) uit.doel({ soort: 'cel', deel: dl.id, s: `${r.s}|leuning`, rs: r.s, doekSoort: 'leuning', z0: Math.max(r.ha, r.hb), z1: Math.max(r.ha, r.hb) + LEUNING_H, c: [[A[0], A[1], r.ha + 0.1], [B[0], B[1], r.hb + 0.1], [B[0], B[1], r.hb + LEUNING_H], [A[0], A[1], r.ha + LEUNING_H]] });
         continue;
       }
