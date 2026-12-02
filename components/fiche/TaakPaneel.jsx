@@ -138,7 +138,10 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
       voet={<>{s && <button className="t-knop gevaar" onClick={verwijder}>Verwijderen</button>}<span style={{ flex: 1 }} /><button className="t-knop hoofd" onClick={onSluit}>Klaar</button></>}>
       <div className="pf-blok"><b>Wat en waar</b>
         {t.info && <div className="pf-rijinfo" style={{ margin: 0 }}>{t.info}</div>}
-        {t.waar_tekst && <div className="pf-stil">Plaats: <b style={{ color: 'var(--t-tekst)', fontWeight: 600 }}>{t.waar_tekst}</b></div>}
+        {s && <label className="pf-veld"><span className="t-label">Plaats · kies of typ een nieuwe (Tab of Enter)</span>
+          <Keuze waarde={null} opties={waarOpties} vrij tekst={t.waar_tekst || ''} label="Waar" leeg="Vrije tekst wissen" placeholder="Plaats, of een item, laag of groep op de kaart"
+            onChange={kiesWaar} onVrij={(v) => w({ waar_tekst: v || null })} style={{ width: '100%' }} /></label>}
+        {!s && t.waar_tekst && <div className="pf-stil">Plaats: <b style={{ color: 'var(--t-tekst)', fontWeight: 600 }}>{t.waar_tekst}</b></div>}
         {kaartIds.length > 0 && !kaartOpen && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={kaartIds} eigen zonderLijst focus={zweefPil?.ids || null} />}
         {kop.length > 0 && (() => {
           // Eén lijst: gelijke items samen op één regel met hun aantal. Klikken zoomt in (kaart ernaast of de minikaart).
@@ -178,9 +181,6 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
       </div>
       {instel && <>
       <div className="pf-sectie" ref={instelRef}>Instellen</div>
-      {s && <label className="pf-veld"><span className="t-label">Waar · kies een plaats of typ een nieuwe (Tab of Enter voegt ze toe)</span>
-          <Keuze waarde={null} opties={waarOpties} vrij tekst={t.waar_tekst || ''} label="Waar" leeg="Vrije tekst wissen" placeholder="Plaats, of een item, laag of groep op de kaart"
-            onChange={kiesWaar} onVrij={(v) => w({ waar_tekst: v || null })} style={{ width: '100%' }} /></label>}
       <div className="pf-blok">
         <label className="pf-veld"><span className="t-label">Taak</span><Bewaarveld klasse="t-veld" waarde={t.titel} uit={!s} label="Taak" onBewaar={(v) => v.trim() && w({ titel: v.trim() })} /></label>
         <div className="pf-velden">
