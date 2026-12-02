@@ -639,3 +639,11 @@
 .pf-overz .st.klaar { background: #111; color: #fff; }
 .pf-overz .leeg { color: var(--t-tekst-2); }
 .pf-overz .leeg.let { color: var(--t-let-op); }
+
+/* Vaste balk onderaan het taakpaneel: Instellen en Aanduiden op de kaart naast elkaar. */
+.pf-onderbalk { position: sticky; bottom: -8px; z-index: 3; margin: auto -8px -8px; display: flex; gap: 8px; background: #fff; box-shadow: 0 -6px 12px 6px #fff; }
+.pf-onderbalk .pf-instelknop { position: static; margin: 0; box-shadow: none; flex: 1; min-width: 0; }
+.pf-kaartknop { all: unset; box-sizing: border-box; cursor: pointer; flex: 1; min-width: 0; height: 44px; padding: 0 14px; border-radius: 10px; border: 1.5px solid #111; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.pf-kaartknop:hover { background: var(--t-vlak, #F4F5F8); }
+.pf-kaartknop.open { background: var(--t-blauw-zacht); border-color: var(--t-blauw-donker); }
+.pf-kaartknop:focus-visible { outline: 2px solid var(--t-blauw-donker); outline-offset: 2px; }

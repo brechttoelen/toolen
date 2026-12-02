@@ -11,6 +11,7 @@ import { opId, soortKleur, soortInst, soortSorteer } from './data';
 import { momentNaam, aantalTekst } from './bestelling';
 import { machineSoorten, toewijzingen, vrijVoorTaak, soortSleutel, machineLabels } from './machines';
 import RijKaart from './RijKaart';
+import { Icoon } from '../maps/iconen';
 import { bevestig } from '../maps/dialoog';
 
 export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige = null, volgende = null, instelOpen = false }) {
@@ -171,7 +172,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
             );
           })}</div>;
         })()}
-        {s && f.plan?.id && <button className={`t-knop klein ${kaartOpen ? 'hoofd' : ''}`} onClick={() => (kaartOpen ? setKaartOpen(null) : setKaartOpen(t.id))} title="Opent de kaart naast de planning: wat je aanduidt, hangt aan deze taak. De planning blijft open.">{kaartOpen ? 'Kaart sluiten' : 'Items aanduiden op de kaart'}</button>}
+        
         {kaartOpen && typeof document !== 'undefined' && createPortal(
           <div className={`pf-kaartnaast ${naast ? 'naast' : ''}`}>
             <div className="pf-kaartnaastkop"><b>Items aanduiden</b><span>voor {t.titel}</span><span style={{ flex: 1 }} /><a className="t-knop klein" href={`/maps/${f.plan.id}?taak=${t.id}`} title="De kaart op het volledige scherm openen (je verlaat de planning)">Volledig scherm</a><button className="t-knop klein hoofd" onClick={() => setKaartOpen(null)}>Klaar</button></div>
@@ -249,7 +250,10 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
       </div>
 
       </>}
-      <button className={`pf-instelknop ${instel ? 'open' : ''}`} aria-expanded={instel} onClick={() => { setInstel(!instel); if (!instel) setTimeout(() => instelRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }}><span><span aria-hidden="true">✎</span> Instellen</span><span aria-hidden="true">{instel ? '▾' : '▴'}</span></button>
+      <div className="pf-onderbalk">
+        <button className={`pf-instelknop ${instel ? 'open' : ''}`} aria-expanded={instel} onClick={() => { setInstel(!instel); if (!instel) setTimeout(() => instelRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }}><span><span aria-hidden="true">✎</span> Instellen</span><span aria-hidden="true">{instel ? '▾' : '▴'}</span></button>
+        {s && f.plan?.id && <button className={`pf-kaartknop ${kaartOpen ? 'open' : ''}`} onClick={() => (kaartOpen ? setKaartOpen(null) : setKaartOpen(t.id))} title="Opent de kaart naast de planning: wat je aanklikt, hangt aan deze taak. De planning blijft open."><Icoon naam="kaart" maat={18} />{kaartOpen ? 'Kaart sluiten' : 'Aanduiden op de kaart'}</button>}
+      </div>
     </Paneel>
   );
 }
