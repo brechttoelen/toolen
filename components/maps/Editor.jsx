@@ -464,6 +464,17 @@ export default function Editor({ planId }) {
     const id = new URLSearchParams(window.location.search).get('taak'); if (!id) return;
     maps().from('taken').select('id, titel').eq('id', id).maybeSingle().then(({ data }) => { if (data) { setTaakDoel({ id: data.id, titel: data.titel, n: 0 }); setGereedschap('lasso'); } });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Ingebed naast de planning (fiche › taak › Items aanduiden): de fiche blijft open en volgt mee via berichten.
+  const ingebed = typeof window !== 'undefined' && window.parent !== window && new URLSearchParams(window.location.search).get('ingebed') === '1';
+  const naarFiche = (soort, taak) => { try { window.parent.postMessage({ bron: 'toolen-kaart', soort, taak }, window.location.origin); } catch {} };
+  useEffect(() => {
+    if (!ingebed) return undefined;
+    const op = (e) => {
+      if (e.origin !== window.location.origin || e.data?.bron !== 'toolen-fiche' || e.data.soort !== 'taak' || !e.data.id) return;
+      maps().from('taken').select('id, titel').eq('id', e.data.id).maybeSingle().then(({ data }) => { if (data) { setTaakDoel({ id: data.id, titel: data.titel, n: 0 }); setGereedschap('lasso'); } });
+    };
+    window.addEventListener('message', op); return () => window.removeEventListener('message', op);
+  }, [ingebed]);
   const koppelAanTaak = async () => {
     const ids = [...new Set([geselecteerd, ...extra].filter(Boolean))]; if (!taakDoel || !ids.length) return;
     const al = await maps().from('taak_koppelingen').select('item_id').eq('taak_id', taakDoel.id).in('item_id', ids);
@@ -472,9 +483,11 @@ export default function Editor({ planId }) {
     if (rijen.length) { const r = await maps().from('taak_koppelingen').insert(rijen); if (r.error) { setMelding(foutTekst(r.error)); return; } }
     planningVerouderd(planId);
     setTaakDoel((t) => (t ? { ...t, n: t.n + rijen.length } : t));
+    if (ingebed) naarFiche('gekoppeld', taakDoel.id);
     setMelding(rijen.length ? `${rijen.length} ${rijen.length === 1 ? 'item' : 'items'} gekoppeld aan "${taakDoel.titel}".` : 'Deze items hingen al aan de taak.');
   };
   const sluitTaakDoel = (terug) => {
+    if (ingebed) { naarFiche('klaar', taakDoel?.id); return; }
     const id = taakDoel?.id; setTaakDoel(null); setGereedschap('selecteer');
     try { const u = new URL(window.location.href); u.searchParams.delete('taak'); window.history.replaceState(null, '', u); } catch {}
     if (terug && id) window.location.href = `/maps/${planId}/fiche?tab=planning`;
@@ -5519,7 +5532,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           )}
           {taakDoel && (
             <div className="fm-focusbalk" role="status" style={{ top: focusLijst ? 56 : 12 }}>
-              <button className="terug" onClick={() => sluitTaakDoel(true)}>‹ Terug naar de planning</button>
+              {!ingebed && <button className="terug" onClick={() => sluitTaakDoel(true)}>‹ Terug naar de planning</button>}
               <span className="tekst">Duid items aan voor <b>{taakDoel.titel}</b>{taakDoel.n ? ` · ${taakDoel.n} gekoppeld` : ''}</span>
               <button className="weg" disabled={!geselecteerd && !extra.length} onClick={koppelAanTaak}>Koppel selectie ({[geselecteerd, ...extra].filter(Boolean).length})</button>
               <button className="weg" onClick={() => sluitTaakDoel(false)}>Klaar</button>

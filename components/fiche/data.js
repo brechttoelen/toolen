@@ -158,7 +158,9 @@ export function useFiche(planId) {
     return r.data;
   }, [meld]);
 
-  return { ...st, schrijven: magSchrijven(st.profiel), melding, meld, herlaad: laad, voegToe, wijzig, wis, planWijzig, itemWijzig, herkomstZet, soortKleurZet, rpc };
+  // Eén deel van een tabel opnieuw ophalen (bv. de koppelingen van één taak nadat de kaart ernaast ze wijzigde).
+  const ververs = async (t, kolom, waarde) => { const r = await maps().from(t).select('*').eq(kolom, waarde); if (!r.error) zet(t, (rijen) => [...rijen.filter((x) => x[kolom] !== waarde), ...(r.data || [])]); };
+  return { ...st, schrijven: magSchrijven(st.profiel), melding, meld, herlaad: laad, ververs, voegToe, wijzig, wis, planWijzig, itemWijzig, herkomstZet, soortKleurZet, rpc };
 }
 
 // Hulp: lijst → map op id.

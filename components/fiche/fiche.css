@@ -501,3 +501,11 @@
 .pf-mach-nr:hover, .pf-mach-nr.aan { background: #E3EEFB; }
 .pf-mach-nr:focus-visible { outline: 2px solid var(--t-blauw, #108AED); outline-offset: 1px; }
 .pf-mach-band .pf-dag .t-veld { width: 100%; }
+
+/* De kaart naast de planning: links over de fiche, het taakpaneel blijft rechts staan. */
+.pf-kaartnaast { position: fixed; top: 0; bottom: 0; left: 0; right: 480px; z-index: 81; background: #fff; display: flex; flex-direction: column; box-shadow: var(--t-schaduw-zweef); }
+.pf-kaartnaast.naast { right: 420px; }
+.pf-kaartnaast iframe { flex: 1; width: 100%; border: 0; }
+.pf-kaartnaastkop { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--t-rand); font-size: 14px; }
+.pf-kaartnaastkop span { color: var(--t-tekst-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 900px) { .pf-kaartnaast, .pf-kaartnaast.naast { right: 0; } }

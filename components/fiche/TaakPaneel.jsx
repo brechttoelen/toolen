@@ -3,7 +3,8 @@
 // Een taak openen: titel, soort, wie, dagen (reeks en losse dagen, elk met uur, status en uitvoerder),
 // afbraak, levering waar ze bij hoort, en waar op de kaart (item, groep, laag, laaggroep).
 import { leveringUitTaak } from './itemPlanning';
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Paneel, Bewaarveld, Bewaartekst, StatusKeuze, STATUS_TAAK, Kiezer, Keuze, DagKiezer } from './gedeeld';
 import { dagLijst, dagNaam, canoniek, sleutel, uurKort, leesUur, wedstrijd, volgorde } from './dagen';
 import { opId } from './data';
@@ -16,6 +17,21 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
   const t = (f.d.taken || []).find((x) => x.id === taakId);
   const [extra, setExtra] = useState(null);   // 'dag' of 'reeks': het datumveld onder de knoppen
   const [extraDag, setExtraDag] = useState(null); // gekozen datum, nog niet bevestigd
+  // De kaart naast de planning (iframe): aanduiden zonder de planning te verlaten. kaartOpen = de taak waarmee de
+  // kaart geladen werd; wie daarna naar een andere taak bladert, stuurt de kaart een bericht in plaats van te herladen.
+  const [kaartOpen, setKaartOpen] = useState(null);
+  const kaartRef = useRef(null);
+  const ververs = f.ververs;
+  useEffect(() => {
+    if (!kaartOpen) return undefined;
+    const op = (e) => {
+      if (e.origin !== window.location.origin || e.data?.bron !== 'toolen-kaart') return;
+      if (e.data.soort === 'gekoppeld' && e.data.taak) ververs('taak_koppelingen', 'taak_id', e.data.taak);
+      if (e.data.soort === 'klaar') setKaartOpen(null);
+    };
+    window.addEventListener('message', op); return () => window.removeEventListener('message', op);
+  }, [kaartOpen, ververs]);
+  useEffect(() => { if (kaartOpen && taakId && taakId !== kaartOpen) kaartRef.current?.contentWindow?.postMessage({ bron: 'toolen-fiche', soort: 'taak', id: taakId }, window.location.origin); }, [taakId, kaartOpen]);
   const dagen = (f.d.taak_dagen || []).filter((d) => d.taak_id === taakId).sort((a, b) => (a.anker === b.anker ? a.dag - b.dag : a.anker === 'start' ? -1 : 1));
   const kop = (f.d.taak_koppelingen || []).filter((k) => k.taak_id === taakId);
   if (!t) return null;
@@ -170,7 +186,12 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
           return <span key={k.id} className={`pf-pil ${naam ? '' : 'let'}`}>{naam || `${k.label || 'Koppeling'} · niet meer op de kaart`}{s && <button onClick={() => f.wis('taak_koppelingen', k.id)} aria-label="Loskoppelen">✕</button>}</span>;
         })}</div>}
         {kaartIds.length > 0 && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={kaartIds} />}
-        {s && f.plan?.id && <a className="t-knop klein" href={`/maps/${f.plan.id}?taak=${t.id}`} title="Opent de kaart met de vrije selectie: wat je aanduidt, hangt aan deze taak">Items aanduiden op de kaart</a>}
+        {s && f.plan?.id && <button className={`t-knop klein ${kaartOpen ? 'hoofd' : ''}`} onClick={() => (kaartOpen ? setKaartOpen(null) : setKaartOpen(t.id))} title="Opent de kaart naast de planning: wat je aanduidt, hangt aan deze taak. De planning blijft open.">{kaartOpen ? 'Kaart sluiten' : 'Items aanduiden op de kaart'}</button>}
+        {kaartOpen && typeof document !== 'undefined' && createPortal(
+          <div className={`pf-kaartnaast ${naast ? 'naast' : ''}`}>
+            <div className="pf-kaartnaastkop"><b>Items aanduiden</b><span>voor {t.titel}</span><span style={{ flex: 1 }} /><a className="t-knop klein" href={`/maps/${f.plan.id}?taak=${t.id}`} title="De kaart op het volledige scherm openen (je verlaat de planning)">Volledig scherm</a><button className="t-knop klein hoofd" onClick={() => setKaartOpen(null)}>Klaar</button></div>
+            <iframe ref={kaartRef} title="Kaart" src={`/maps/${f.plan.id}?taak=${kaartOpen}&ingebed=1`} />
+          </div>, document.body)}
         {s && voorstel.length > 0 && <div className="pf-blok" style={{ gap: 4 }}><span className="pf-stil pf-klein">Voorstellen uit het plan op basis van de naam:</span>
           {voorstel.map((i) => <button key={i.id} className="pf-lijstknop" onClick={() => koppel({ soort: 'item', item_id: i.id, label: i.naam })}><b>{i.naam}</b><span>{laagMap.get(i.laag_id)?.naam || (i.vast ? 'Vast item van de locatie' : '')}</span></button>)}</div>}
         {s && <>
