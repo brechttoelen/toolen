@@ -32,6 +32,9 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
     };
     window.addEventListener('message', op); return () => window.removeEventListener('message', op);
   }, [kaartOpen, ververs]);
+  // Koppelingen gewijzigd in het paneel (kruisje, zoekveld): de kaart ernaast ververst haar gele gloed.
+  const kopSleutel = (f.d.taak_koppelingen || []).filter((k) => k.taak_id === taakId).map((k) => k.id).join();
+  useEffect(() => { if (kaartOpen) kaartRef.current?.contentWindow?.postMessage({ bron: 'toolen-fiche', soort: 'ververs' }, window.location.origin); }, [kopSleutel, kaartOpen]);
   useEffect(() => { if (kaartOpen && taakId && taakId !== kaartOpen) kaartRef.current?.contentWindow?.postMessage({ bron: 'toolen-fiche', soort: 'taak', id: taakId }, window.location.origin); }, [taakId, kaartOpen]);
   const dagen = (f.d.taak_dagen || []).filter((d) => d.taak_id === taakId).sort((a, b) => (a.anker === b.anker ? a.dag - b.dag : a.anker === 'start' ? -1 : 1));
   const kop = (f.d.taak_koppelingen || []).filter((k) => k.taak_id === taakId);

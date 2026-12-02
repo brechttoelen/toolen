@@ -487,6 +487,7 @@ export default function Editor({ planId }) {
         }
         return;
       }
+      if (e.data.soort === 'ververs') { planningVerouderd(planId); return; }
       if (e.data.soort !== 'taak' || !e.data.id) return;
       maps().from('taken').select('id, titel').eq('id', e.data.id).maybeSingle().then(({ data }) => { if (data) { setTaakDoel({ id: data.id, titel: data.titel, n: 0 }); setGereedschap('lasso'); } });
     };
@@ -497,6 +498,12 @@ export default function Editor({ planId }) {
     const al = await maps().from('taak_koppelingen').select('item_id').eq('taak_id', taakDoel.id).in('item_id', ids);
     const heeft = new Set((al.data || []).map((x) => x.item_id));
     const rijen = st.current.items.filter((i) => ids.includes(i.id) && !heeft.has(i.id)).map((i) => ({ taak_id: taakDoel.id, soort: 'item', item_id: i.id, label: i.naam || null }));
+    // Naast de planning: wie een item aanklikt dat al aan de taak hangt, koppelt het weer los (aan/uit per klik).
+    if (ingebed && !rijen.length && heeft.size) {
+      const r = await maps().from('taak_koppelingen').delete().eq('taak_id', taakDoel.id).in('item_id', [...heeft]); if (r.error) { setMelding(foutTekst(r.error)); return; }
+      planningVerouderd(planId); setTaakDoel((t) => (t ? { ...t, n: Math.max(0, t.n - heeft.size) } : t)); naarFiche('gekoppeld', taakDoel.id);
+      setMelding(`${heeft.size} ${heeft.size === 1 ? 'item' : 'items'} losgekoppeld van "${taakDoel.titel}".`); return;
+    }
     if (rijen.length) { const r = await maps().from('taak_koppelingen').insert(rijen); if (r.error) { setMelding(foutTekst(r.error)); return; } }
     planningVerouderd(planId);
     setTaakDoel((t) => (t ? { ...t, n: t.n + rijen.length } : t));
@@ -2232,6 +2239,37 @@ export default function Editor({ planId }) {
   const gedimd = wrFocus && !toonAlles ? items.filter((i) => !i.verborgen && !wrFocus.has(i.id)).length : 0;
   const levStd = plan?.instellingen?.leveranciers || null;
   const { d: planningD } = usePlanning(heeftModule('fiche') && (planFilter || taakDoel) ? planId : null);
+  // Items aanduiden voor een taak: gele gloed rond wat al in de planning zit (fel = deze taak, zacht = een andere taak).
+  useEffect(() => {
+    const map = mapRef.current; if (!map) return undefined;
+    const teken = () => {
+      if (!map.isStyleLoaded?.()) return false;
+      const feats = [];
+      if (taakDoel && planningD) {
+        const sterkte = new Map();
+        for (const k of planningD.koppelingen || []) {
+          const eigen = k.taak_id === taakDoel.id ? 2 : 1;
+          const ids = k.item_id ? [k.item_id] : k.groep_id ? items.filter((i) => i.groep_id === k.groep_id).map((i) => i.id) : k.laag_id ? items.filter((i) => i.laag_id === k.laag_id).map((i) => i.id) : [];
+          for (const id of ids) sterkte.set(id, Math.max(sterkte.get(id) || 0, eigen));
+        }
+        for (const i of items) { const n = sterkte.get(i.id); if (!n || !i.geometrie?.type) continue; const g = i.geometrie; feats.push({ type: 'Feature', properties: { eigen: n === 2 }, geometry: g.type === 'Polygon' ? { type: 'LineString', coordinates: g.coordinates[0] } : g }); }
+      }
+      const data = { type: 'FeatureCollection', features: feats };
+      try {
+        if (!map.getSource('fm-taakgloed')) {
+          if (!feats.length) return true;
+          map.addSource('fm-taakgloed', { type: 'geojson', data });
+          const voor = ['fm-vulling', 'fm-lijn-vol', 'fm-punt'].find((l) => map.getLayer(l));
+          map.addLayer({ id: 'fm-taakgloed-lijn', type: 'line', source: 'fm-taakgloed', filter: ['!=', ['geometry-type'], 'Point'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#FFD400', 'line-width': ['case', ['get', 'eigen'], 16, 9], 'line-blur': ['case', ['get', 'eigen'], 6, 5], 'line-opacity': ['case', ['get', 'eigen'], 0.95, 0.55] } }, voor);
+          map.addLayer({ id: 'fm-taakgloed-punt', type: 'circle', source: 'fm-taakgloed', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-color': '#FFD400', 'circle-radius': ['case', ['get', 'eigen'], 18, 12], 'circle-blur': 0.6, 'circle-opacity': ['case', ['get', 'eigen'], 0.95, 0.55] } }, voor);
+        } else map.getSource('fm-taakgloed').setData(data);
+      } catch { return false; }
+      return true;
+    };
+    if (teken()) return undefined;
+    const t = setInterval(() => { if (teken()) clearInterval(t); }, 400);
+    return () => clearInterval(t);
+  }, [taakDoel?.id, planningD, items]); // eslint-disable-line react-hooks/exhaustive-deps
   const planFocus = useMemo(() => {
     if (!planFilter || !planningD) return null;
     // Wat te plannen valt: elementen op de kaart; voor levering en ophaling enkel wat een leverancier heeft.
@@ -5557,7 +5595,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           {taakDoel && (
             <div className="fm-focusbalk" role="status" style={{ top: focusLijst && !focusLijst.zweef ? 56 : 12 }}>
               {!ingebed && <button className="terug" onClick={() => sluitTaakDoel(true)}>‹ Terug naar de planning</button>}
-              <span className="tekst">{ingebed ? 'Klik een item aan of sleep er een lus rond: het hangt meteen aan ' : 'Duid items aan voor '}<b>{taakDoel.titel}</b>{taakDoel.n ? ` · ${taakDoel.n} gekoppeld` : ''}</span>
+              <span className="tekst">{ingebed ? 'Klik aan of sleep een lus: het hangt meteen aan de taak (nog eens klikken = los). Geel = al gepland · ' : 'Duid items aan voor '}<b>{taakDoel.titel}</b>{taakDoel.n ? ` · ${taakDoel.n} gekoppeld` : ''}</span>
               {!ingebed && <button className="weg" disabled={!geselecteerd && !extra.length} onClick={koppelAanTaak}>Koppel selectie ({[geselecteerd, ...extra].filter(Boolean).length})</button>}
               {!ingebed && <button className="weg" onClick={() => sluitTaakDoel(false)}>Klaar</button>}
             </div>
