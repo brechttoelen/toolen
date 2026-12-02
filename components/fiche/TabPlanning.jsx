@@ -41,6 +41,7 @@ export default function TabPlanning({ f, planId, naar }) {
   const [filterOpen, setFilterOpen] = useState(false);
   const [notOpen, setNotOpen] = useState(false);
   const [sel, setSel] = useState(new Set());
+  const [levInstel, setLevInstel] = useState(false); // Instellen in het leveringspaneel: dicht tot de knop onderaan
   const [levOpen, setLevOpen] = useState(null);   // opengeklapte levering of opbouw (één tegelijk: er is één kaart)
   const [open, setOpen] = useUrlStaat('taak', null);
   const [actiefK, setActiefK] = useState(null);   // de dag die bovenaan de lijst staat
@@ -192,7 +193,7 @@ export default function TabPlanning({ f, planId, naar }) {
   // Een levering of ophaling opent in het paneel rechts (zoals een taak): bovenaan wat en waar, daaronder instellen.
   const levInhoud = (l) => { const rs = regelsBij(l); return (<div className="pf-levpaneel">
           <div className="pf-levopen">
-          <div className="pf-momentopen">
+          {levInstel && <div className="pf-momentopen">
             <div className="pf-sectie">Instellen</div>
             <label className="pf-rij" style={{ flexWrap: 'nowrap' }}><span className="pf-stil">Status</span><StatusKeuze waarde={l.status} opties={STATUS_TAAK} uit={!f.schrijven} label="Status levering" onChange={(v) => f.wijzig('leveringen', l.id, { status: v })} /></label>
             <div className="pf-rij" style={{ flexWrap: 'nowrap' }}><span className="pf-stil">Wanneer</span><span>{dagNaam(plan, l.anker, l.dag)}{l.uur_van ? ` · ${uurKort(l.uur_van)}` : ''}{naar && <> · <button className="pf-link" onClick={() => naar('leveranciers', { lev: l.site_leverancier_id })}>aanpassen in de bestelling</button></>}</span></div>
@@ -220,7 +221,7 @@ export default function TabPlanning({ f, planId, naar }) {
               );
             })()}
             <label className="pf-rij" style={{ flexWrap: 'nowrap' }}><span className="pf-stil">Opmerking</span><Bewaarveld klasse="t-veld" style={{ flex: 1 }} waarde={l.wat || ''} uit={!f.schrijven} label="Opmerking bij dit moment" placeholder="bv. over de tramsporen" onBewaar={(v) => f.wijzig('leveringen', l.id, { wat: v.trim() || null })} /></label>
-          </div>
+          </div>}
           {(() => {
             // Wat de leverancier op dit moment brengt of ophaalt: de bestelregels van dit moment; hangt er geen enkele
             // aan, dan de hele bestelling bij die leverancier als houvast.
@@ -236,6 +237,7 @@ export default function TabPlanning({ f, planId, naar }) {
           })()}
           </div>
           {levItemIds(l).length > 0 && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={levItemIds(l)} details={regelDetails(l)} eigen />}
+    <button className={`pf-instelknop ${levInstel ? 'open' : ''}`} aria-expanded={levInstel} onClick={() => setLevInstel(!levInstel)}>Instellen<span aria-hidden="true">{levInstel ? '▾' : '▴'}</span></button>
   </div>); };
   const rijVan = (r) => {
     if (r.soort === 'prog') return <tr key={`p${r.p.id}`} className="prog"><td /><td className="pf-uur">{r.uur || '–'}{uurKort(r.p.uur_tot) && <small>{uurKort(r.p.uur_tot)}</small>}</td><td colSpan={4}><span className="pf-soortik prog" aria-hidden="true" /><b>{r.p.wat}</b><small>Programma</small></td></tr>;

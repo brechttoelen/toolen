@@ -540,3 +540,10 @@
 .pf-levpaneel .pf-momentopen .pf-rij .t-veld { flex: none !important; width: 100%; box-sizing: border-box; }
 .pf-levblok { background: #F4F7EE; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; }
 .pf-levblok .kop { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--t-tekst-2); }
+
+/* Instellen: een vaste knop onderaan het paneel, altijd zichtbaar; openklappen toont de instellingen erboven. */
+.pf-instelknop { all: unset; box-sizing: border-box; position: sticky; bottom: -16px; z-index: 3; order: 9; margin: auto -20px -16px; padding: 0 20px; height: 46px; flex: none; display: flex; align-items: center; justify-content: space-between; background: #fff; border-top: 1px solid var(--t-rand); font-size: 14px; font-weight: 600; cursor: pointer; }
+.pf-instelknop:hover, .pf-instelknop.open { background: var(--t-vlak, #F4F5F8); }
+.pf-instelknop:focus-visible { outline: 2px solid var(--t-blauw-donker); outline-offset: -2px; }
+.pf-levpaneel { flex: 1; }
+.pf-levpaneel .pf-instelknop { margin-top: auto; }

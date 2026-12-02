@@ -20,6 +20,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
   // De kaart naast de planning (iframe): aanduiden zonder de planning te verlaten. kaartOpen = de taak waarmee de
   // kaart geladen werd; wie daarna naar een andere taak bladert, stuurt de kaart een bericht in plaats van te herladen.
   const [kaartOpen, setKaartOpen] = useState(null);
+  const [instel, setInstel] = useState(false); const instelRef = useRef(null); // Instellen: dicht tot je de vaste knop onderaan gebruikt
   const [hernoem, setHernoem] = useState(null); // { id: koppeling, naam }: een gekoppeld item een naam geven
   const kaartRef = useRef(null);
   const ververs = f.ververs;
@@ -120,8 +121,6 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
     else if (soort === 'groep') { const n = f.items.filter((i) => i.groep_id === v); koppel({ soort: 'groep', groep_id: v, label: `${n[0]?.naam || 'groep'} (${n.length})` }); }
     else if (soort === 'item') koppel({ soort: 'item', item_id: v, label: itemMap.get(v)?.naam });
   };
-  const woorden = t.titel.toLowerCase().split(/[^a-z0-9à-ÿ]+/).filter((x) => x.length > 3 && !['opbouw', 'plaatsen', 'afbraak', 'levering', 'ophalen'].includes(x));
-  const voorstel = woorden.length ? f.items.filter((i) => i.naam && woorden.some((wd) => i.naam.toLowerCase().includes(wd)) && !kop.some((k) => k.item_id === i.id)).slice(0, 4) : [];
 
   // De items achter de koppelingen, voor de luchtfoto.
   const kaartIds = [...new Set(kop.flatMap((k) => (k.item_id ? [k.item_id] : k.laag_id ? f.items.filter((i) => i.laag_id === k.laag_id).map((i) => i.id) : k.soort === 'groep' && k.groep_id ? f.items.filter((i) => i.groep_id === k.groep_id).map((i) => i.id) : k.laaggroep ? f.items.filter((i) => laagMap.get(i.laag_id)?.map === k.laaggroep).map((i) => i.id) : [])))];
@@ -149,12 +148,6 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
             <div className="pf-kaartnaastkop"><b>Items aanduiden</b><span>voor {t.titel}</span><span style={{ flex: 1 }} /><a className="t-knop klein" href={`/maps/${f.plan.id}?taak=${t.id}`} title="De kaart op het volledige scherm openen (je verlaat de planning)">Volledig scherm</a><button className="t-knop klein hoofd" onClick={() => setKaartOpen(null)}>Klaar</button></div>
             <iframe ref={kaartRef} title="Kaart" src={`/maps/${f.plan.id}?taak=${kaartOpen}&ingebed=1`} />
           </div>, document.body)}
-        {s && voorstel.length > 0 && <div className="pf-blok" style={{ gap: 4 }}><span className="pf-stil pf-klein">Voorstellen uit het plan op basis van de naam:</span>
-          {voorstel.map((i) => <button key={i.id} className="pf-lijstknop" onClick={() => koppel({ soort: 'item', item_id: i.id, label: i.naam })}><b>{i.naam}</b><span>{laagMap.get(i.laag_id)?.naam || (i.vast ? 'Vast item van de locatie' : '')}</span></button>)}</div>}
-        {s && <>
-          <Keuze waarde={null} opties={waarOpties} vrij tekst={t.waar_tekst || ''} label="Waar" leeg="Vrije tekst wissen" placeholder="Zoek een item, laag of groep op de kaart, of typ een plaats"
-            onChange={kiesWaar} onVrij={(v) => w({ waar_tekst: v || null })} style={{ width: '100%' }} />
-        </>}
               {(f.d.leveringen || []).filter((l) => l.taak_id === t.id).map((l) => { const rs = (f.d.bestelregels || []).filter((r) => r.levering_id === l.id || r.ophaling_id === l.id); const lv = slLevNaam.get(l.site_leverancier_id); return (
           <div key={l.id} className="pf-levblok">
             <div className="kop"><span style={{ flex: 1 }}>{l.soort === 'ophaling' ? 'Ophaling' : 'Levering'} erbij{lv ? ` · ${lv}` : ''}</span>{s && <button className="t-knop klein" title="Toont de levering weer als aparte regel; ze blijft in de bestelling en de leverfiche" onClick={async () => { try { await leveringUitTaak(l.id); await f.herlaad(); } catch (e) { f.meld(e?.message || 'Mislukt.'); } }}>Losmaken</button>}</div>
@@ -162,7 +155,11 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
           </div>
         ); })}
       </div>
-      <div className="pf-sectie">Instellen</div>
+      {instel && <>
+      <div className="pf-sectie" ref={instelRef}>Instellen</div>
+      {s && <label className="pf-veld"><span className="t-label">Waar · item, laag of groep zoeken, of een plaats typen</span>
+          <Keuze waarde={null} opties={waarOpties} vrij tekst={t.waar_tekst || ''} label="Waar" leeg="Vrije tekst wissen" placeholder="Zoek een item, laag of groep op de kaart, of typ een plaats"
+            onChange={kiesWaar} onVrij={(v) => w({ waar_tekst: v || null })} style={{ width: '100%' }} /></label>}
       <div className="pf-blok">
         <label className="pf-veld"><span className="t-label">Taak</span><Bewaarveld klasse="t-veld" waarde={t.titel} uit={!s} label="Taak" onBewaar={(v) => v.trim() && w({ titel: v.trim() })} /></label>
         <div className="pf-velden">
@@ -222,6 +219,8 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
           <Kiezer waarde={t.levering_id} opties={leveringen} leeg="Geen levering" uit={!s} label="Levering" onChange={(v) => w({ levering_id: v, relatie: v ? (t.relatie || 'plaatsing') : (t.relatie === 'plaatsing' ? null : t.relatie) })} /></label>
       </div>
 
+      </>}
+      <button className={`pf-instelknop ${instel ? 'open' : ''}`} aria-expanded={instel} onClick={() => { setInstel(!instel); if (!instel) setTimeout(() => instelRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }}>Instellen<span aria-hidden="true">{instel ? '▾' : '▴'}</span></button>
     </Paneel>
   );
 }
