@@ -2,6 +2,7 @@
 
 // Kleine bouwstenen van de fiche.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Icoon } from '../maps/iconen';
 import { wedstrijd, datumVan, vanDatum, isoDag, label as dagLabel } from './dagen';
 
 export const STATUS_TAAK = [['open', 'Open'], ['bevestigd', 'Bevestigd'], ['klaar', 'Klaar']];
@@ -254,26 +255,13 @@ export function SoortKleuren({ soorten, kleur, onKies, uit = false }) {
     </div>
   );
 }
-// Iconen per soort (lijnstijl, 24 px raster). De naam wordt bewaard bij de soort.
-export const SOORT_ICONEN = {
-  vrachtwagen: 'M3 7h10v9H3z M13 10h4l3 3v3h-7z M7 18.5a1.5 1.5 0 1 0 0-3a1.5 1.5 0 0 0 0 3z M17 18.5a1.5 1.5 0 1 0 0-3a1.5 1.5 0 0 0 0 3z',
-  camera: 'M4 8h3l1.5-2h7L17 8h3v10H4z M12 16a3 3 0 1 0 0-6a3 3 0 0 0 0 6z',
-  hek: 'M4 6v13 M9 6v13 M15 6v13 M20 6v13 M3 9h18 M3 16h18',
-  vlag: 'M5 21V4 M5 5h12l-2.5 3.5L17 12H5',
-  info: 'M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18z M12 11v6 M12 7.5v.5',
-  moersleutel: 'M14.5 6.5a4 4 0 0 0 5 5L11 20a2.1 2.1 0 0 1-3-3l8.5-8.5z M17 4l-2.5 2.5',
-  steiger: 'M5 21V3 M19 21V3 M5 7h14 M5 13h14 M5 19h14 M5 13l14-6 M5 19l14-6',
-  tent: 'M3 19L12 5l9 14z M12 5v14 M9 19l3-5l3 5',
-  bliksem: 'M13 3L5 13h6l-1 8l8-10h-6z',
-  fiets: 'M6 19a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7z M18 19a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7z M6 15.5l4-7h5l3 7 M10 8.5l2.5 7 M9 6h3',
-  kegel: 'M10 4h4l4 14H6z M8.3 10h7.4 M7 14.5h10 M4 20h16',
-  mensen: 'M9 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6z M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6 M17 11a2.5 2.5 0 1 0 0-5 M17 14c2.5 0 4.5 2 4.5 5',
-  vink: 'M4 12.5l5 5L20 6.5',
-  klok: 'M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18z M12 7v5l3.5 2',
-};
+// Iconen per soort: uit de iconenbibliotheek van de app (components/maps/iconen, dezelfde als de menu's van de kaart).
+export const SOORT_ICONEN = ["vrachtwagen", "bestelwagen", "levering", "pakket", "doos", "werf", "kegel", "gereedschap", "gereedschapskist", "bouw-stelling", "bouw-truss", "tent", "bord", "vlag", "camera", "fotocamera", "video", "microfoon", "muziek", "satelliet", "radio", "wifi", "bliksem", "stekker", "fiets", "loper", "voetganger", "publiek", "groep", "gebruiker", "collegas", "beveiliging", "politie", "ehbo", "schild", "waarschuwing", "info", "auto", "bus", "trein", "helikopter", "weg", "locatie", "kaart", "eten", "drank", "koffie", "hotel", "winkel", "kantoor", "huis", "ticket", "geld", "beker", "ster", "kalender", "klok", "taak", "vink", "document", "telefoon", "chat", "bel", "vuilbak", "schoonmaak", "penseel", "liniaal", "laptop", "zon", "regen", "vuur", "raket"];
+// Namen uit de eerste versie van de kiezer wijzen naar hun icoon in de bibliotheek.
+const ICOON_ALIAS = { mensen: 'groep', steiger: 'bouw-stelling', moersleutel: 'gereedschap', hek: 'bord' };
 export function SoortIcoon({ naam, kleur, maat = 16 }) {
-  const d = SOORT_ICONEN[naam]; if (!d) return null;
-  return <svg className="pf-soorticoon" width={maat} height={maat} viewBox="0 0 24 24" fill="none" stroke={kleur || 'currentColor'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+  if (!naam) return null;
+  return <span className="pf-soorticoon" style={{ color: kleur || undefined }}><Icoon naam={ICOON_ALIAS[naam] || naam} maat={maat} /></span>;
 }
 // Pop-up: per soort kleur, weergave (streepje, volle rij of beide), icoon, tonen of verbergen, volgorde en naam.
 export function SoortInstel({ soorten, inst, vol, verborgen, vast = [], uit = false, sub = '', onKleur, onZet, onVerberg, onVolgorde, onHernoem, onSluit }) {
@@ -306,7 +294,7 @@ export function SoortInstel({ soorten, inst, vol, verborgen, vast = [], uit = fa
                 <span className="t-label">Icoon</span>
                 <span className="pf-icoonkeuze" role="radiogroup" aria-label={`Icoon voor ${x}`}>
                   <button type="button" role="radio" aria-checked={!e.icoon} className={!e.icoon ? 'aan' : ''} disabled={uit} onClick={() => onZet(x, { icoon: null })} title="Geen icoon">–</button>
-                  {Object.keys(SOORT_ICONEN).map((ic) => <button key={ic} type="button" role="radio" aria-checked={e.icoon === ic} className={e.icoon === ic ? 'aan' : ''} disabled={uit} onClick={() => onZet(x, { icoon: ic })} title={ic} aria-label={ic}><SoortIcoon naam={ic} maat={18} /></button>)}
+                  {SOORT_ICONEN.map((ic) => <button key={ic} type="button" role="radio" aria-checked={e.icoon === ic} className={e.icoon === ic ? 'aan' : ''} disabled={uit} onClick={() => onZet(x, { icoon: ic })} title={ic} aria-label={ic}><SoortIcoon naam={ic} maat={18} /></button>)}
                 </span>
               </div>}
             </div>

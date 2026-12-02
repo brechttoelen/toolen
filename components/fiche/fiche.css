@@ -601,3 +601,6 @@
 
 .pf-tabel tr.pf-soortrij.vol.streep > td:first-child { box-shadow: inset 5px 0 0 var(--soort); }
 .pf-pop { width: 720px; }
+
+.pf-soorticoon { display: inline-flex; flex: none; vertical-align: -3px; margin-right: 6px; }
+.pf-icoonkeuze { max-height: 190px; overflow: auto; }
