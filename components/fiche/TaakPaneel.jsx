@@ -137,6 +137,8 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
     <Paneel naast={naast} knoppen={(vorige || volgende) && <><button className="pf-sluit" onClick={vorige || undefined} disabled={!vorige} aria-label="Vorige taak">‹</button><button className="pf-sluit" onClick={volgende || undefined} disabled={!volgende} aria-label="Volgende taak">›</button></>} titel={t.titel} sub={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{soortKleur(f, t.soort) && !soortInst(f, t.soort).icoon && <i style={{ width: 9, height: 9, borderRadius: 2, background: soortKleur(f, t.soort) }} />}<SoortIcoon naam={soortInst(f, t.soort).icoon} kleur={soortKleur(f, t.soort) || undefined} maat={14} />{[t.soort, t.relatie === 'afbraak' ? 'Afbraak' : null].filter(Boolean).join(' · ') || 'Taak'}</span>} onSluit={onSluit}
       voet={<>{s && <button className="t-knop gevaar" onClick={verwijder}>Verwijderen</button>}<span style={{ flex: 1 }} /><button className="t-knop hoofd" onClick={onSluit}>Klaar</button></>}>
       <div className="pf-blok"><b>Wat en waar</b>
+        {t.info && <div className="pf-rijinfo" style={{ margin: 0 }}>{t.info}</div>}
+        {t.waar_tekst && <div className="pf-stil">Plaats: <b style={{ color: 'var(--t-tekst)', fontWeight: 600 }}>{t.waar_tekst}</b></div>}
         {kaartIds.length > 0 && !kaartOpen && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={kaartIds} eigen zonderLijst focus={zweefPil?.ids || null} />}
         {kop.length > 0 && (() => {
           // Eén lijst: gelijke items samen op één regel met hun aantal. Klikken zoomt in (kaart ernaast of de minikaart).

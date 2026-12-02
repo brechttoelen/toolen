@@ -276,10 +276,10 @@ export default function TabPlanning({ f, planId, naar }) {
     }
     const { t, d } = r; const w = waarTekst(t, f); const wie = wieTekst(t, d, f);
     const meer = dagen.filter((x) => x.taak_id === t.id).length;
-    const tk = `t${d.id}`; const tOpen = levOpen === tk; const ids = w.gekoppeld ? taakIds(t) : [];
+    const ids = w.gekoppeld ? taakIds(t) : [];
     return [
-      <tr key={d.id} className={`${sel.has(d.id) || open === t.id || tOpen ? 'gekozen' : ''} ${d.status === 'klaar' ? 'klaar' : ''} ${soortKleur(f, t.soort) ? `pf-soortrij ${soortVol(f, t.soort) ? 'vol' : ''} ${soortVol(f, t.soort) === 'beide' ? 'streep' : ''}` : ''}`} style={soortKleur(f, t.soort) ? { '--soort': soortKleur(f, t.soort) } : undefined}>
-        <td className="pf-pijlcel"><span className="pf-vakjes">{f.schrijven ? <input type="checkbox" checked={sel.has(d.id)} onChange={() => kies(d.id)} aria-label="Selecteren" /> : <span />}{ids.length > 0 || t.info ? <button className="pf-pijl" aria-expanded={tOpen} aria-label={t.info ? 'Info tonen' : 'Toon op de kaart'} title={t.info ? 'Info tonen' : 'Toon op de kaart'} onClick={() => setLevOpen(tOpen ? null : tk)}>{pijl}</button> : <span />}</span></td>
+      <tr key={d.id} className={`${sel.has(d.id) || open === t.id ? 'gekozen' : ''} ${d.status === 'klaar' ? 'klaar' : ''} ${soortKleur(f, t.soort) ? `pf-soortrij ${soortVol(f, t.soort) ? 'vol' : ''} ${soortVol(f, t.soort) === 'beide' ? 'streep' : ''}` : ''}`} style={soortKleur(f, t.soort) ? { '--soort': soortKleur(f, t.soort) } : undefined}>
+        <td className="pf-pijlcel"><span className="pf-vakjes">{f.schrijven ? <input type="checkbox" checked={sel.has(d.id)} onChange={() => kies(d.id)} aria-label="Selecteren" /> : <span />}{ids.length > 0 || t.info ? <button className="pf-pijl" aria-expanded={open === t.id} aria-label="Openen in het paneel: wat, waar en info" title="Openen in het paneel: wat, waar en info" onClick={() => { setLevOpen(null); setOpen(open === t.id ? null : t.id); }}>{pijl}</button> : <span />}</span></td>
         <td className="pf-uur">{r.uur || '–'}{uurKort(d.uur_tot) && <small>{uurKort(d.uur_tot)}</small>}</td>
         <td>{ik(t.soort) || <span className="pf-soortik taak" aria-hidden="true" />}<button className="pf-rijknop wat" onClick={() => setOpen(t.id)}>{t.titel}</button>
           <small>{[t.soort, t.relatie === 'afbraak' && 'afbraak', meer > 1 && `${meer} dagen`, ...levBijTaak(t).map((l) => `met ${momentNaam(l).toLowerCase()} ${l.lev?.naam || ''}`.trim())].filter(Boolean).join(' · ')}</small>
@@ -289,11 +289,6 @@ export default function TabPlanning({ f, planId, naar }) {
         <td><StatusKeuze waarde={d.status} opties={STATUS_TAAK} label={`Status van ${t.titel}`} uit={!f.schrijven}
           onChange={(v) => f.wijzig('taak_dagen', d.id, { status: v, klaar_op: v === 'klaar' ? new Date().toISOString() : null })} /></td>
       </tr>,
-      tOpen && <tr key={`${tk}-open`} className="pf-kaartrij"><td colSpan={6}>
-        {/* De info staat niet meer in de rij zelf: lange tekst maakte de planning onleesbaar. */}
-        {t.info && <div className="pf-rijinfo">{t.info}</div>}
-        {ids.length > 0 && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={ids} onSluit={() => setLevOpen(null)} />}
-      </td></tr>,
     ];
   };
 
