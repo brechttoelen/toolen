@@ -8,8 +8,8 @@
 // naar andere dagen of een ander toestel van dezelfde soort; zijn rand maakt het korter of langer.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { machineSoorten, toewijzingen, isMachineRegel, machineNamen, beschikbaarOp, opSite, soortSleutel, dagRang, nummersTeBewaren } from './machines';
-import { momentKort, momentNaam, zetMoment, regelsVan } from './bestelling';
-import { wedstrijd, dagLijst, dagNaam, isWeekend, canoniek, isoDag, isoWeek, label as dagLabel } from './dagen';
+import { momentKort, momentCel, momentNaam, zetMoment, regelsVan } from './bestelling';
+import { wedstrijd, dagLijst, dagNaam, datumVan, isWeekend, canoniek, isoDag, isoWeek, label as dagLabel } from './dagen';
 import { Keuze, DagKiezer } from './gedeeld';
 import { bevestig } from '../maps/dialoog';
 import { maakXlsx, bewaarBestand } from '../maps/tabelExport';
@@ -201,13 +201,15 @@ export default function TabMachines({ f, naar }) {
     const n = await f.voegToe('taak_machines', { soort: x.m.soort, nummer: vrij[0], anker: c.anker, dag: c.dag, dagen: r[1].rang - r[0].rang + 1, taak_id: x.m.taak_id || null, levering_id: x.m.levering_id || null, label: x.m.label || null });
     if (n?.id) kiesBlok(n.id);
   };
+  // Echte datum voor Excel; zonder wedstrijddatum op het plan blijft het de tekst (D-3).
+  const dagCel = (x) => datumVan(f.plan, x.anker, x.dag) || dagNaam(f.plan, x.anker, x.dag);
   const excel = async () => {
     const rij = (x) => { const r = randen(x); const so = soorten.find((y) => y.sleutel === soortSleutel(x.m.soort)); const e = so?.eenheden.find((y) => y.nummer === x.m.nummer);
-      return { wie: wieVan(x), machine: x.m.soort, nummer: x.m.nummer || '', van: r ? dagNaam(f.plan, r[0].anker, r[0].dag) : '', tot: r ? dagNaam(f.plan, r[1].anker, r[1].dag) : '', dagen: r ? r[1].rang - r[0].rang + 1 : '', bij: x.bij?.titel || '', lev: e?.regel?.lev?.naam || '', rang: r ? r[0].rang : 0 }; };
+      return { wie: wieVan(x), machine: x.m.soort, nummer: x.m.nummer || '', van: r ? dagCel(r[0]) : '', tot: r ? dagCel(r[1]) : '', dagen: r ? r[1].rang - r[0].rang + 1 : '', bij: x.bij?.titel || '', lev: e?.regel?.lev?.naam || '', rang: r ? r[0].rang : 0 }; };
     const alles = echt.map(rij);
     const perWie = [...alles].sort((a, b) => a.wie.localeCompare(b.wie, 'nl') || a.rang - b.rang || a.machine.localeCompare(b.machine, 'nl'));
     const perMachine = [...alles].sort((a, b) => a.machine.localeCompare(b.machine, 'nl') || a.nummer.localeCompare(b.nummer) || a.rang - b.rang);
-    const park = soorten.flatMap((so) => so.eenheden.map((e) => [so.naam, e.nummer, e.regel?.lev?.naam || '', e.regel?.levering ? momentKort(f.plan, e.regel.levering) : '', e.regel?.ophaling ? momentKort(f.plan, e.regel.ophaling) : '']));
+    const park = soorten.flatMap((so) => so.eenheden.map((e) => [so.naam, e.nummer, e.regel?.lev?.naam || '', e.regel?.levering ? momentCel(f.plan, e.regel.levering) : '', e.regel?.ophaling ? momentCel(f.plan, e.regel.ophaling) : '']));
     bewaarBestand(await maakXlsx([
       { naam: 'Per uitvoerder', rijen: [[`Machines · ${f.plan.naam}`], [], ['Voor wie', 'Machine', 'Nummer', 'Van', 'Tot en met', 'Dagen', 'Hoort bij'], ...perWie.map((r) => [r.wie || '(niemand)', r.machine, r.nummer, r.van, r.tot, r.dagen, r.bij])] },
       { naam: 'Per machine', rijen: [['Machine', 'Nummer', 'Voor wie', 'Van', 'Tot en met', 'Dagen', 'Hoort bij', 'Leverancier'], ...perMachine.map((r) => [r.machine, r.nummer, r.wie, r.van, r.tot, r.dagen, r.bij, r.lev])] },

@@ -175,6 +175,14 @@ export function momentKort(plan, l) {
   if (vrij) return `tussen ${t(eerste)} en ${t(vrij)}${urenTekst(l)}`;
   return `${t(eerste)}${dagen.length > 1 ? ` – ${t(laatste)}` : ''}${urenTekst(l)}`;
 }
+// Voor een Excel-export: een echte datum als het moment één vaste dag zonder uren is, anders de tekst
+// (een periode, "tussen … en …", of een dag met uren kan Excel niet als één datum tonen).
+export function momentCel(plan, l) {
+  if (!l) return '';
+  const dagen = momentDagen(plan, l);
+  if (dagen.length === 1 && !kanTot(l) && !urenTekst(l)) { const d = datumVan(plan, dagen[0].anker, dagen[0].dag); if (d) return d; }
+  return momentKort(plan, l);
+}
 // "CAM 1, CAM 2, … +3": de namen van de items bij een regel, ingekort.
 export const namenTekst = (namen, max = 12) => (!namen?.length ? '' : namen.slice(0, max).join(', ') + (namen.length > max ? ` +${namen.length - max}` : ''));
 export const locatieTekst = (f, r) => (r.locatie_laag_id && (f.lagen || []).find((l) => l.id === r.locatie_laag_id)?.naam) || r.locatie_tekst || '';

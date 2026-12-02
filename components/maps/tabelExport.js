@@ -9,15 +9,19 @@ import { jsPDF } from 'jspdf';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
 const kolNaam = (i) => { let s = ''; i += 1; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
 const isGetal = (v) => typeof v === 'number' && Number.isFinite(v);
+// Een Date wordt een echte Excel-datum (sorteren, filteren en rekenen werkt), getoond als "ma 11/01/2027".
+const isDatum = (v) => v instanceof Date && !Number.isNaN(v.getTime());
+const excelDag = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5 + 25569;
 const isLink = (v) => typeof v === 'string' && /^https?:\/\//.test(v);
 
 function blad(rijen, kopRijen) {
   const n = Math.max(...rijen.map((r) => r.length));
-  const breed = Array.from({ length: n }, (_, c) => Math.min(60, Math.max(8, ...rijen.map((r) => (isLink(r[c]) ? 14 : String(r[c] ?? '').length + 2)))));
+  const breed = Array.from({ length: n }, (_, c) => Math.min(60, Math.max(8, ...rijen.map((r) => (isLink(r[c]) ? 14 : isDatum(r[c]) ? 16 : String(r[c] ?? '').length + 2)))));
   const links = [];
   const xml = rijen.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => {
     const ref = `${kolNaam(ci)}${ri + 1}`; const kop = ri < kopRijen;
     if (v === '' || v == null) return '';
+    if (isDatum(v)) return `<c r="${ref}" s="3"><v>${excelDag(v)}</v></c>`;
     if (isGetal(v)) return `<c r="${ref}"${kop ? ' s="1"' : ''}><v>${v}</v></c>`;
     if (isLink(v)) { links.push([ref, v]); return `<c r="${ref}" t="inlineStr" s="2"><is><t>Kaart</t></is></c>`; }
     return `<c r="${ref}" t="inlineStr"${kop ? ' s="1"' : ''}><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
@@ -50,11 +54,12 @@ export async function maakXlsx(bladen) {
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${bladen.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${bladen.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
   zip.file('xl/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="1"><numFmt numFmtId="164" formatCode="ddd dd/mm/yyyy"/></numFmts>
 <fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><u/><sz val="11"/><color rgb="FF0563C1"/><name val="Calibri"/></font></fonts>
 <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEDEDEB"/></patternFill></fill></fills>
 <borders count="1"><border/></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>
+<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left"/></xf></cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`);
   bladen.forEach((b, i) => {
