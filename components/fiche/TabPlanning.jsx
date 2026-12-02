@@ -201,6 +201,7 @@ export default function TabPlanning({ f, planId, naar }) {
           <td>{l.lev?.naam && naar ? <button className="pf-link" onClick={() => naar('leveranciers', { lev: l.site_leverancier_id })}>{l.lev.naam}</button> : l.lev?.naam}</td>
           <td><StatusKeuze waarde={l.status} opties={STATUS_TAAK} uit={!f.schrijven} label="Status levering" onChange={(v) => f.wijzig('leveringen', l.id, { status: v })} /></td></tr>,
         isOpen && <tr key={`l${lk}-open`} className="pf-kaartrij"><td colSpan={6}>
+          <div className="pf-levopen">
           <div className="pf-momentopen">
             <label className="pf-rij" style={{ flexWrap: 'nowrap' }}><span className="pf-stil">Naam</span><Bewaarveld klasse="t-veld" style={{ flex: 1 }} waarde={l.naam || ''} uit={!f.schrijven} label="Naam in de planning" placeholder={`bv. Rijplaten Kinepolis (zonder naam: ${levTitel(l)})`} onBewaar={(v) => f.wijzig('leveringen', l.id, { naam: v.trim() || null })} /></label>
             {f.schrijven && (() => {
@@ -236,10 +237,11 @@ export default function TabPlanning({ f, planId, naar }) {
               <div className="pf-levlijst">
                 <b>{rs.length ? (l.soort === 'ophaling' ? 'Wat ze ophalen' : 'Wat ze leveren') : `Bestelling bij ${l.lev?.naam || 'deze leverancier'}`}</b>
                 {!rs.length && <span className="pf-stil pf-klein">Nog niets aan dit moment gekoppeld; dit is alles wat er bij hen besteld is.</span>}
-                <ul>{lijst.map((x) => <li key={x.id}><span className="n">{aantalTekst(x) || '–'}</span><span>{x.wat}{x.opmerking ? <small> · {x.opmerking}</small> : null}</span></li>)}</ul>
+                <ul>{lijst.map((x) => <li key={x.id}><span className="n">{aantalTekst(x) ? `${aantalTekst(x)} ×` : '–'}</span><span>{x.wat}{x.opmerking ? <small> · {x.opmerking}</small> : null}</span></li>)}</ul>
               </div>
             );
           })()}
+          </div>
           {levItemIds(l).length > 0 && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={levItemIds(l)} details={regelDetails(l)} onSluit={() => setLevOpen(null)} />}
         </td></tr>,
       ];

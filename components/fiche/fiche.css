@@ -513,10 +513,17 @@
 .pf-pil.bewerk { padding: 0 6px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--t-blauw-donker); }
 .pf-pil.bewerk input { all: unset; font: inherit; width: 180px; height: 24px; color: var(--t-tekst, #1d1d1b); }
 
-/* Opengeklapte levering: wat de leverancier op dat moment brengt of ophaalt. */
-.pf-levlijst { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 10px; }
-.pf-levlijst b { font-size: 13px; font-weight: 600; }
-.pf-levlijst ul { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 24px; }
-.pf-levlijst li { display: flex; gap: 10px; font-size: 13.5px; padding: 3px 0; border-bottom: 1px solid var(--t-rand); }
-.pf-levlijst li .n { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--t-tekst-2); }
+/* Opengeklapte levering: links wat de leverancier brengt of ophaalt, rechts de velden van dit moment. */
+.pf-levopen { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: start; padding: 14px 16px 14px 52px; }
+.pf-levopen > :only-child { grid-column: 1 / -1; max-width: 620px; }
+.pf-levopen .pf-momentopen { order: 2; padding: 0; gap: 10px; }
+.pf-levopen .pf-momentopen .pf-rij { flex-direction: column; align-items: stretch; gap: 3px; }
+.pf-levopen .pf-momentopen .pf-rij .t-veld { flex: none !important; width: 100%; box-sizing: border-box; }
+.pf-levopen + .pf-rijkaart { margin: 0 16px 0 52px; }
+.pf-levlijst { order: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pf-levlijst > b { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--t-tekst-2); }
+.pf-levlijst ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 28px; }
+.pf-levlijst li { display: flex; gap: 10px; align-items: baseline; font-size: 14px; padding: 7px 0; border-bottom: 1px solid var(--t-rand); }
+.pf-levlijst li .n { flex: none; min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 .pf-levlijst li small { color: var(--t-tekst-2); }
+@media (max-width: 900px) { .pf-levopen { grid-template-columns: 1fr; padding-left: 16px; } .pf-levopen .pf-momentopen { order: 1; } .pf-levopen + .pf-rijkaart { margin-left: 16px; } }
