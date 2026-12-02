@@ -294,11 +294,14 @@ export function stellingAfgeleid(st, opt = {}) {
   const leuningPosten = [...knopen.values()].filter((n) => n.vrij && n.leuning);
   const spannen = [];
   const lijnen = new Map();
-  for (const r of randen) if (r.vrij && r.buiten) { const key = `${r.k}|${r.k % 2 === 0 ? r.i : r.j}`; const l = lijnen.get(key) || []; l.push(r); lijnen.set(key, l); }
+  // Ook de staanderrij midden onder een brede overspanning (tussen twee vrije vakken) krijgt haar ligger, zoals op de
+  // plannen van de stellingbouwer: daar ligt onder elke rij een tralieligger. Eén keer per lijn (rand 3 of 2).
+  const binnenLijn = (r) => { if (r.buiten || r.verbonden || (r.k !== 3 && r.k !== 2)) return false; const nb = bij(...buur(r.i, r.j, r.k)); return !!nb?.vrij && nb.soort !== 'toren'; };
+  for (const r of randen) if (r.vrij && (r.buiten || binnenLijn(r))) { const key = `${r.k}|${r.k % 2 === 0 ? r.i : r.j}|${r.buiten ? 'b' : 'm'}`; const l = lijnen.get(key) || []; l.push(r); lijnen.set(key, l); }
   for (const [key, l] of lijnen) {
-    const k = Number(key.split('|')[0]); const pos = (r) => (k % 2 === 0 ? r.j : r.i);
+    const k = Number(key.split('|')[0]); const pos = (r) => (k % 2 === 0 ? r.j : r.i); const binnen = key.endsWith('|m');
     l.sort((a, b) => pos(a) - pos(b)); let cur = null;
-    for (const r of l) { if (cur && pos(r) === cur.eind + 1) { cur.randen.push(r); cur.eind = pos(r); } else { cur = { k, randen: [r], begin: pos(r), eind: pos(r) }; spannen.push(cur); } }
+    for (const r of l) { if (cur && pos(r) === cur.eind + 1) { cur.randen.push(r); cur.eind = pos(r); } else { cur = { k, randen: [r], begin: pos(r), eind: pos(r), binnen }; spannen.push(cur); } }
   }
   // Hoogte van de ligger: zelf in te stellen (liggerH), anders stalen ligger 0,19 m, tralieligger 0,3 m
   // en boven 6,3 m overspanning een vakwerk over een hele stellingverdieping (± 2 m).
@@ -347,7 +350,12 @@ export function stellingAfgeleid(st, opt = {}) {
     const eigen = sp.randen.map((r) => Number(bij(r.i, r.j)?.liggerH)).find((x) => x > 0);
     sp.D = eigen || LIGGERS.find((x) => x.k === sp.ligger)?.D || 0.3;
     const dg = dgVan.get(sleutel(sp.randen[0].i, sp.randen[0].j));
-    if (dg?.vulD) { sp.D = dg.vulD; if (sp.D > 1.2 && sp.ligger !== 'ipe' && sp.ligger !== 'rooster') sp.ligger = 'vakwerk'; }
+    // Tralieligger onderaan het vakwerk (v.tralieOnder, of een gekozen tralieligger die door de vrije hoogte een
+    // vakwerk wordt): de staanders hangen op een vlakke tralieligger van toren tot toren.
+    // Onder een hellend dek met een gevraagde vrije hoogte ligt de onderkant vlak: dat is altijd een vakwerk, hoe laag ook.
+    const schuin = sp.randen.some((r) => Math.abs(r.ha - r.hb) > 0.01);
+    sp.onder = sp.randen.some((r) => bij(r.i, r.j)?.tralieOnder) || (gekozen && liggerSoort(gekozen) === 'tralie' && dg?.vulD && (dg.vulD > 1.2 || schuin)) ? 'tralie' : null;
+    if (dg?.vulD) { sp.D = dg.vulD; if ((sp.D > 1.2 || schuin) && sp.ligger !== 'ipe' && sp.ligger !== 'rooster') sp.ligger = 'vakwerk'; }
     // Aantal rijen in de overspanning (voor een balk onder elke staanderrij).
     sp.rijen = sp.k % 2 ? new Set(lijst.filter((v) => v.vrij && v.i === sp.randen[0].i).map((v) => v.j)).size : new Set(lijst.filter((v) => v.vrij && v.j === sp.randen[0].j).map((v) => v.i)).size;
     // Een ligger langs x (rand 1/3) draagt de vakken van die kolom, een ligger langs y (rand 0/2) die van die rij.

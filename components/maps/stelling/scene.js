@@ -491,6 +491,8 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
     const A = W(r0.i + HOEKEN[c0][0], r0.j + HOEKEN[c0][1]); const B = W(r1.i + HOEKEN[c1][0], r1.j + HOEKEN[c1][1]);
     const h0 = keer ? r0.hb : r0.ha; const h1 = keer ? r1.ha : r1.hb; const D = sp.D; const w = mini ? 0.6 : 1;
     const P = (f, z, Q0 = A, Q1 = B) => [Q0[0] + (Q1[0] - Q0[0]) * f, Q0[1] + (Q1[1] - Q0[1]) * f, z + (h0 + (h1 - h0) * f)];
+    // Een balk of roosterligger tekent zelf al alle rijen; de lijn in het midden is er voor tralieligger en vakwerk.
+    if (sp.binnen && (sp.ligger === 'ipe' || sp.ligger === 'rooster')) continue;
     if (sp.ligger === 'ipe') {
       // IPE 270 onder elke staanderrij: enkel aan de lage kant tekenen we alle rijen (anders dubbel).
       if (sp.k !== 3 && sp.k !== 2) continue;
@@ -502,8 +504,32 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
       continue;
     }
     if (sp.ligger === 'rooster') { stuk(`Roosterligger 0,19 m · ${m2(sp.lengte)} m`); quad([P(0, -0.05), P(1, -0.05), P(1, -D), P(0, -D)], '#9AA3AD', '#5F6B78', { fillOpacity: 0.85 }); continue; }
+    // Tralieligger (0,5 m hoog) op een vaste hoogte van A naar B: boven- en onderrand met een zigzag ertussen.
+    const tralieVlak = (zOnder) => {
+      const Pz = (f, z) => [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, z]; const Lh = Math.hypot(B[0] - A[0], B[1] - A[1]); const nz = Math.max(2, Math.round(Lh / 0.52));
+      lijn(Pz(0, zOnder), Pz(1, zOnder), '#8FA9C4', mini ? 1 : 1.8, 0.012); lijn(Pz(0, zOnder + 0.5), Pz(1, zOnder + 0.5), '#8FA9C4', mini ? 1 : 1.8, 0.012);
+      for (let q = 0; q < nz; q++) lijn(Pz(q / nz, q % 2 ? zOnder + 0.5 : zOnder), Pz((q + 1) / nz, q % 2 ? zOnder : zOnder + 0.5), '#8FA9C4', w, 0.012);
+      for (const r of sp.randen) stuk(`Tralieligger ${m2(randL(r))} m (onder het vakwerk)`);
+    };
+    if (sp.ligger === 'vakwerk' && Math.abs(h1 - h0) > 0.05) {
+      // Vakwerk onder een hellend dek: de onderkant ligt vlak (op de vrije hoogte), de staanders hangen van het dek tot
+      // die onderkant, met om de 2 m een ligger en per verdieping een schoor. Zo bouwt de stellingbouwer het ook.
+      const zB = Math.min(h0, h1) - D; const L = sp.lengte || 1; const Pz = (f, z) => [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, z];
+      const dekZ = (f) => h0 + (h1 - h0) * f - 0.05; const fr = [0]; { let acc = 0; for (const r of sp.randen) { acc += randL(r); fr.push(acc / L); } }
+      lijn(P(0, -0.05), P(1, -0.05), '#7B8591', mini ? 1 : 1.6, 0.01); lijn(Pz(0, zB), Pz(1, zB), '#7B8591', mini ? 1 : 1.6, 0.01);
+      for (const f of fr) { if (dekZ(f) - zB > 0.1) lijn(Pz(f, dekZ(f)), Pz(f, zB), '#5F6B78', mini ? 0.8 : 1.8, 0.01); for (const l of opdelen(Math.max(0.5, Math.round((dekZ(f) - zB) * 2) / 2))) stuk(`Staander ${m2(l)} m (hangend, vakwerk)`); }
+      sp.randen.forEach((r, q) => {
+        const f0 = fr[q]; const f1 = fr[q + 1]; const tl = Math.min(dekZ(f0), dekZ(f1)); stuk(`Ligger ${m2(randL(r))} m (vakwerk)`, 2);
+        for (let z = zB + 2; z < tl - 0.3; z += 2) { lijn(Pz(f0, z), Pz(f1, z), '#7B8591', mini ? 0.8 : 1.3, 0.01); stuk(`Ligger ${m2(randL(r))} m (vakwerk)`); }
+        let za = zB; let t = 0;
+        while (za < tl - 0.3) { const zb2 = Math.min(za + 2, tl); lijn(Pz((q + t) % 2 ? f0 : f1, za), Pz((q + t) % 2 ? f1 : f0, zb2), '#9AA3AD', w * 1.1, 0.01); stuk(`Schoor ${m2(randL(r))} × ${m2(Math.round((zb2 - za) * 2) / 2)} m (vakwerk)`); za = zb2; t++; }
+      });
+      if (sp.onder === 'tralie') tralieVlak(zB);
+      continue;
+    }
     if (sp.ligger === 'vakwerk') {
       // Vakwerk uit stellingdelen: boven- en onderligger, hangende staanders op elke knoop en een schoor per vak.
+      if (sp.onder === 'tralie') tralieVlak(h0 - D);
       lijn(P(0, -0.05), P(1, -0.05), '#7B8591', mini ? 1 : 1.6, 0.01); lijn(P(0, -D), P(1, -D), '#7B8591', mini ? 1 : 1.6, 0.01);
       let acc = 0; const L = sp.lengte || 1;
       const nl = Math.max(1, Math.round(D / 2)); const dz = (D - 0.05) / nl;
