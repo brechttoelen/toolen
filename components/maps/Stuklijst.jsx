@@ -133,7 +133,8 @@ export function berekenStuklijst(items, elementen, lagen, actieveFase = null, st
           const d = elementen.get(id);
           const sl = `paneel:${id}`;
           const r = perElement.get(sl) || { naam: `${trussDoek(el) ? 'Truss-doek' : isTotem(el) ? 'Totempaneel' : 'Vlagdoek'} · ${d ? d.naam : '?'}${d?.eigenschappen?.afmeting ? ` (${d.eigenschappen.afmeting})` : ''}`, categorie: el.categorie, leverancier: '', artikel_id: null, aantal: 0, meter: 0, tekenwijze: 'punt' };
-          r.aantal += 1; perElement.set(sl, r);
+          r.aantal += isVlag(el) ? Math.max(1, Math.round(Number(it.parameters?.aantal) || 1)) : 1; // masten naast elkaar: elke mast zijn vlag
+          perElement.set(sl, r);
         }
       }
       if (heeftFracties(el)) {

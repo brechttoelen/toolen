@@ -1052,12 +1052,18 @@ function vlagFeatures(it, el, elementenMap, basis) {
   if (!p.midden) return [];
   const id = it.velden?.ontwerp; const o = id ? elementenMap.get(id) : null;
   const lang = Number(el.eigenschappen?.vlag?.breedte_m) || 0.8;
-  const eind = turf.destination(p.midden, lang, (Number(p.rot) || 0) + 90, { units: 'meters' }).geometry.coordinates;
-  const g = { type: 'LineString', coordinates: [p.midden, eind] };
   const kleur = o ? o.eigenschappen?.kleur || '#2563EB' : '#ffffff';
+  // Meerdere masten naast elkaar (parameters.aantal): elke mast zijn vlag, op het midden van zijn eigen stuk.
+  const n = Number(p.aantal) > 1 && Number(p.breedte) > 0 ? Math.min(200, Math.round(Number(p.aantal))) : 1;
+  const tus = Math.max(0, Number(p.tussen) || 0); const stuk = n > 1 ? (Number(p.breedte) - (n - 1) * tus) / n : 0; const T = n > 1 ? plaatser(p.midden, Number(p.rot) || 0) : null;
   const uit = [];
-  if (!o) uit.push({ type: 'Feature', geometry: g, properties: { ...basis, vorm: 'lijn', kleur: '#B9BCC1', dekking: 1, dikte: 7, dikte_m: 0.2, streep: 'vol', wit_rand: false, patroon: '', doekband: true } });
-  uit.push({ type: 'Feature', geometry: g, properties: { ...basis, vorm: 'lijn', kleur, dekking: 1, dikte: o ? 7 : 5, dikte_m: o ? 0.2 : 0.14, streep: 'vol', wit_rand: false, patroon: '', doekband: true } });
+  for (let i = 0; i < n; i++) {
+    const voet = n > 1 ? T([-Number(p.breedte) / 2 + i * (stuk + tus) + stuk / 2, 0]) : p.midden;
+    const eind = turf.destination(voet, lang, (Number(p.rot) || 0) + 90, { units: 'meters' }).geometry.coordinates;
+    const g = { type: 'LineString', coordinates: [voet, eind] };
+    if (!o) uit.push({ type: 'Feature', geometry: g, properties: { ...basis, vorm: 'lijn', kleur: '#B9BCC1', dekking: 1, dikte: 7, dikte_m: 0.2, streep: 'vol', wit_rand: false, patroon: '', doekband: true } });
+    uit.push({ type: 'Feature', geometry: g, properties: { ...basis, vorm: 'lijn', kleur, dekking: 1, dikte: o ? 7 : 5, dikte_m: o ? 0.2 : 0.14, streep: 'vol', wit_rand: false, patroon: '', doekband: true } });
+  }
   return uit;
 }
 // Wit of zwart gezeild zonder doek-instelling: uit de naam (enkel voor hekken zonder eigen doek in een lijn met doeken per hek).
