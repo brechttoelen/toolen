@@ -9,7 +9,7 @@ import { ElementIcoon } from './BibliotheekPaneel';
 import { Icoon } from './iconen';
 import { sorteerCategorieen } from './categorieen';
 import { familieVanElement } from './familie';
-import { herkomstVan } from './stijl';
+import { herkomstVan, GEEN_LEV } from './stijl';
 import { useLeveranciers, juisteNaam, zorgLeverancier } from './leveranciers';
 import { Keuze } from '../fiche/gedeeld';
 import '../fiche/fiche.css';
@@ -306,7 +306,7 @@ export function PaneelKop({ std = null, item, el, elementen, lagen, fasen, items
   const levLijst = useLeveranciers();
   const herkomsten = [...new Set([getOrganisatie()?.kort || 'Organisator', 'Gemeente', ...levLijst.filter((l) => l.actief !== false).map((l) => l.naam), ...(items || []).map((x) => herkomstVan(x, elementenMap.get(x.element_id), std)), ...Object.values(std || {}), ...(elementen || []).map((x) => x.leverancier)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'nl'));
   // Wie deze categorie levert eerst (bv. bij een toiletcabine: GSV Verhuur, Nima Rent, Toekoer …), daarna de rest.
-  const zetHerkomst = (ruw) => { const v = juisteNaam(ruw || '', levLijst); if (v !== (velden.herkomst || '')) { onWijzig({ velden: { ...velden, herkomst: v || null } }); if (v) zorgLeverancier(v); } };
+  const zetHerkomst = (ruw) => { const v = juisteNaam(ruw || '', levLijst); if (v !== (velden.herkomst || '')) { onWijzig({ velden: { ...velden, herkomst: v || null } }); if (v && v !== GEEN_LEV) zorgLeverancier(v); } };
   const levertHier = new Set(levLijst.filter((l) => el?.categorie && (l.categorieen || []).includes(el.categorie)).map((l) => l.naam));
   herkomsten.sort((a, b) => (levertHier.has(b) - levertHier.has(a)) || a.localeCompare(b, 'nl'));
   return (
@@ -325,13 +325,13 @@ export function PaneelKop({ std = null, item, el, elementen, lagen, fasen, items
       <LaagKiezer lagen={lagen} laagId={item.laag_id} uitgeschakeld={ro} onWijzig={(id) => onWijzig({ laag_id: id })} />
       {fasen.length > 0 && <FaseKiezer fasen={fasen} faseIds={item.fase_ids} uitgeschakeld={ro} onWijzig={(ids) => onWijzig({ fase_ids: ids })} />}
       {el && el.tekenwijze !== 'doek' && (
-        <div className="fm-kiesrij" title="Wie brengt dit voor dit event. Leeg = de leverancier uit de bibliotheek. De stuklijst en Leveranciers in de fiche splitsen hierop."><span className="l">Leverancier</span>
+        <div className="fm-kiesrij" title="Wie brengt dit voor dit event. Leeg = de leverancier uit de bibliotheek; 'Nog geen leverancier' koppelt het los. De stuklijst en Leveranciers in de fiche splitsen hierop."><span className="l">Leverancier</span>
           {/* Zelfde keuzeveld als in de fiche: typen om te zoeken, of een nieuwe naam. */}
           <span style={{ flex: 1, minWidth: 0, display: 'flex' }}>
-            <Keuze key={item.id} klasse="fm-kies-veld" style={{ width: '100%' }} vrij uit={ro} label="Geleverd door" leeg={el.leverancier ? `${el.leverancier} (standaard)` : 'Niet ingevuld'}
-              waarde={herkomsten.includes(velden.herkomst || '') ? velden.herkomst : null} tekst={herkomsten.includes(velden.herkomst || '') ? '' : (velden.herkomst || '')}
+            <Keuze key={item.id} klasse="fm-kies-veld" style={{ width: '100%' }} vrij bevestig nieuw="Nieuwe leverancier" uit={ro} label="Geleverd door" leeg={el.leverancier ? `${el.leverancier} (standaard)` : 'Niet ingevuld'}
+              waarde={velden.herkomst === GEEN_LEV ? GEEN_LEV : herkomsten.includes(velden.herkomst || '') ? velden.herkomst : null} tekst={velden.herkomst === GEEN_LEV || herkomsten.includes(velden.herkomst || '') ? '' : (velden.herkomst || '')}
               placeholder={el.leverancier ? `${el.leverancier} (standaard)` : 'Niet ingevuld'}
-              opties={herkomsten.map((v) => ({ id: v, naam: v, sub: levertHier.has(v) ? `levert ${el?.categorie}` : '' }))}
+              opties={[...(el.leverancier ? [{ id: GEEN_LEV, naam: 'Nog geen leverancier', sub: `loskoppelen van ${el.leverancier}` }] : []), ...herkomsten.map((v) => ({ id: v, naam: v, sub: levertHier.has(v) ? `levert ${el?.categorie}` : '' }))]}
               onChange={(v) => zetHerkomst(v)} onVrij={(v) => zetHerkomst(v)} />
           </span>
         </div>
