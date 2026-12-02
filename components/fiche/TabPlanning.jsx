@@ -130,12 +130,15 @@ export default function TabPlanning({ f, planId, naar }) {
     v.scrollTo({ top: el.getBoundingClientRect().top - v.getBoundingClientRect().top + v.scrollTop - theadH(), behavior: glad ? 'smooth' : 'auto' });
   };
   const spy = useRef(0);
+  const scrollKlaar = useRef(false); const scrollSleutel = `pf-planscroll:${f.profiel?.id || ''}:${f.plan?.id || ''}`;
   const opScroll = () => {
     cancelAnimationFrame(spy.current);
     spy.current = requestAnimationFrame(() => {
       const v = vak.current; if (!v) return; const grens = v.getBoundingClientRect().top + theadH() + 4; let k = null;
       for (const [kk, el] of dagRij.current) { if (!el.isConnected) continue; if (el.getBoundingClientRect().top <= grens) k = kk; }
       setActiefK(k || groepen[0]?.x.k || null);
+      // Onthouden waar deze gebruiker zat: de dag bovenaan en hoe ver daaronder (per gebruiker en site, op dit toestel).
+      if (scrollKlaar.current && k) { const el = dagRij.current.get(k); const off = el ? Math.round(grens - el.getBoundingClientRect().top) : 0; try { window.localStorage.setItem(scrollSleutel, JSON.stringify({ k, off })); } catch { /* geen opslag */ } }
     });
   };
   // De dagstrook volgt mee met de dag bovenaan.
@@ -147,7 +150,16 @@ export default function TabPlanning({ f, planId, naar }) {
   const eerst = useRef(true);
   useEffect(() => {
     if (sub !== 'opbouw' || !hoogte) return;
-    if (eerst.current) { eerst.current = false; if (vandaagK) requestAnimationFrame(() => naarDag(vandaagK, false)); }
+    if (eerst.current) {
+      eerst.current = false;
+      // Terug naar waar je zat; nog niets onthouden (of die dag bestaat niet meer): naar vandaag als die in de planning valt.
+      let oud = null; try { oud = JSON.parse(window.localStorage.getItem(scrollSleutel) || 'null'); } catch { /* geen opslag */ }
+      requestAnimationFrame(() => {
+        if (oud?.k && dagRij.current.get(oud.k)?.isConnected) { naarDag(oud.k, false); const v = vak.current; if (v && oud.off > 0) v.scrollTop += oud.off; }
+        else if (vandaagK) naarDag(vandaagK, false);
+        setTimeout(() => { scrollKlaar.current = true; }, 300);
+      });
+    }
     opScroll();
   }, [sub, hoogte]);
   useEffect(() => {
