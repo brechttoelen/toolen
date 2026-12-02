@@ -71,7 +71,11 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
     const gz = (i, j) => fG(M.x(i), M.y(j)) + 0.004;
     // Onder een vak de grond van dat vak zelf (v.grondH): een vak met een vast peil (grondVlak) ligt vlak, en waar twee
     // buren op een andere hoogte aansluiten staat een muur (keermuur) in plaats van een helling.
-    const celH = (i, j, u, w) => { const v = st.vakken?.[sleutel(i, j)]; return (Array.isArray(v?.grondH) ? grondHoek(v, u, w) : fG(M.x(i + u), M.y(j + w))) + 0.004; };
+    // Naast de stelling loopt een vlak peil (grondVlak) door: de strook rond de stelling neemt het peil van het
+    // dichtste vak in dezelfde kolom (of rij), zodat een keermuur ook naast de brug een muur blijft.
+    const buurVlak = (i, j) => { for (let d = 1; d <= 4; d++) for (const [di, dj] of [[0, d], [0, -d], [d, 0], [-d, 0]]) { const n = st.vakken?.[sleutel(i + di, j + dj)]; if (n) return n.grondVlak != null ? Number(n.grondVlak) : null; } return null; };
+    const vlakMemo = new Map(); const vlakVan = (i, j) => { const k = sleutel(i, j); if (!vlakMemo.has(k)) vlakMemo.set(k, buurVlak(i, j)); return vlakMemo.get(k); };
+    const celH = (i, j, u, w) => { const v = st.vakken?.[sleutel(i, j)]; if (Array.isArray(v?.grondH)) return grondHoek(v, u, w) + 0.004; const bv = v ? null : vlakVan(i, j); return (bv != null ? bv : fG(M.x(i + u), M.y(j + w))) + 0.004; };
     const P3 = (i, j, z) => { const [x, y] = W(i, j); return [x, y, z]; };
     for (let i = ia; i < ib; i++) for (let j = ja; j < jb; j++) {
       const c = HOEKEN.map(([u, w]) => P3(i + u, j + w, celH(i, j, u, w)));
