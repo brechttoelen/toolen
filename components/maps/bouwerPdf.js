@@ -82,6 +82,9 @@ function maatlijn(doc, a, b, tekst, vert = false) {
 // Keten van maten langs een rand: posities in meter (oplopend), naar = meter → mm op de as.
 function keten(doc, pos, naar, vast, vert, eenheid, totaal = true) {
   if (pos.length < 2) return;
+  // Staan de maten te dicht op elkaar (lange constructie op kleine schaal), dan enkel de totale maat: een ketting
+  // van onleesbare cijfers zegt niets.
+  if (pos.length > 2 && pos.some((v, i) => i > 0 && Math.abs(naar(v) - naar(pos[i - 1])) < 5)) pos = [pos[0], pos[pos.length - 1]];
   const P = (v, off) => (vert ? [vast - off, naar(v)] : [naar(v), vast + off]);
   doc.setDrawColor(150, 158, 170); doc.setLineWidth(0.1);
   for (const v of pos) { const a = P(v, 0); const b = P(v, totaal ? 10 : 5); doc.line(a[0], a[1], b[0], b[1]); }
@@ -119,6 +122,7 @@ function zichtMetMaten(doc, T, rend, scene, groep, zicht, vak, { eenheid, hoogte
     const box = new T.Box3().setFromObject(groep); const grondV = as(new T.Vector3(0, 0, 0), o.op);
     const zs = uniek([0, ...(hoogtes || []), box.max.y].filter((z) => z >= 0 && z <= box.max.y + 0.001), 0.05);
     const naarV = (z) => y0 + o.ph / 2 - (grondV + z) * o.schaal;
+    if (zs.length > 3 && zs.some((z, i) => i > 0 && Math.abs(naarV(z) - naarV(zs[i - 1])) < 5)) { const dek = Math.max(...(hoogtes || [0]).filter((z) => z <= box.max.y + 0.001), 0); zs.splice(0, zs.length, ...uniek([0, dek, box.max.y], 0.05)); }
     if (zs.length >= 2) {
       doc.setDrawColor(150, 158, 170); doc.setLineWidth(0.1);
       for (const z of zs) doc.line(x0 - 1, naarV(z), x0 - 11, naarV(z));
@@ -127,6 +131,25 @@ function zichtMetMaten(doc, T, rend, scene, groep, zicht, vak, { eenheid, hoogte
     }
   }
   return o;
+}
+
+// Camera zo ver dat de hele groep net in beeld past (voor een breed beeld van een lange constructie).
+function passend(T, cam, groep, hoek, kantel, rand = 0.93) {
+  const box = new T.Box3().setFromObject(groep); const c = box.getCenter(new T.Vector3()); const r = box.getSize(new T.Vector3()).length() / 2;
+  const t = (hoek * Math.PI) / 180; const k = (kantel * Math.PI) / 180; const dir = new T.Vector3(Math.cos(k) * Math.sin(t), Math.sin(k), Math.cos(k) * Math.cos(t));
+  const hoeken = []; for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) hoeken.push(new T.Vector3(x, y, z));
+  const zet = (d, mid) => { cam.position.copy(mid).add(dir.clone().multiplyScalar(d)); cam.near = Math.max(0.1, d / 200); cam.far = d * 20 + r * 4; cam.lookAt(mid); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); };
+  const past = () => hoeken.every((h) => { const v = h.clone().project(cam); return Math.abs(v.x) <= rand && Math.abs(v.y) <= rand; });
+  let mid = c.clone(); let lo = r * 0.3; let hi = r * 12;
+  for (let ronde = 0; ronde < 3; ronde++) {
+    lo = r * 0.3; hi = r * 12; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; zet(m, mid); if (past()) hi = m; else lo = m; }
+    zet(hi, mid);
+    // Midden van het beeld op het midden van de geprojecteerde omtrek leggen, dan opnieuw passen.
+    const ps = hoeken.map((h) => h.clone().project(cam)); const mx = (Math.max(...ps.map((v) => v.x)) + Math.min(...ps.map((v) => v.x))) / 2; const my = (Math.max(...ps.map((v) => v.y)) + Math.min(...ps.map((v) => v.y))) / 2;
+    const halfH = Math.tan((cam.fov * Math.PI) / 360) * hi; const rechts = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0); const op = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+    mid = mid.clone().add(rechts.multiplyScalar(mx * halfH * cam.aspect)).add(op.multiplyScalar(my * halfH));
+  }
+  zet(hi, mid);
 }
 
 // soort: 'tent' | 'stelling'. maakGroep(T) → Promise<THREE.Group>. kenmerken: [[label, waarde]] voor het titelblok.
@@ -152,6 +175,34 @@ export async function bouwerPdf({ titel, sub = '', soort = 'tent', maakGroep, ho
       doc.text(`Indicatieve maattekening · maten in ${eenheid === 'mm' ? 'mm' : 'm'} · de plannen van de ${soort === 'stelling' ? 'stellingbouwer' : soort === 'truss' ? 'trussleverancier' : soort === 'container' ? 'unitleverancier' : 'tentbouwer'} zijn bindend · ${new Date().toLocaleDateString('nl-BE')}`, M, H - 7);
       doc.text('Toolen Maps', W - M, H - 7, { align: 'right' });
     };
+    // Lange stelling (een brug): eigen indeling zoals het plan van een stellingbouwer. Blad 1 grondplan en zijaanzicht
+    // over de volle breedte, blad 2 twee grote 3D-beelden, blad 3 de andere zijde en de kopse kanten.
+    const maat0 = new T.Box3().setFromObject(groep).getSize(new T.Vector3());
+    if (soort === 'stelling' && Math.max(maat0.x, maat0.z) > 3 * Math.min(maat0.x, maat0.z)) {
+      const langX = maat0.x >= maat0.z; const [lang1, lang2, kop1, kop2] = langX ? ['voor', 'achter', 'links', 'rechts'] : ['links', 'rechts', 'voor', 'achter'];
+      const naam = (z) => namen[z] || { voor: 'Vooraanzicht', achter: 'Achteraanzicht', links: 'Linkerzijde', rechts: 'Rechterzijde' }[z];
+      const kopN = (blad) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(14, 26, 51); doc.text(titel, M, M + 6); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(74, 90, 117); doc.text([sub, ...kenmerken.map(([k, v]) => `${k}: ${v}`)].filter(Boolean).join('  ·  '), M, M + 12); doc.text(`Blad ${blad}/3`, W - M, M + 6, { align: 'right' }); doc.setDrawColor(227, 232, 239); doc.setLineWidth(0.3); doc.line(M, M + 16, W - M, M + 16); doc.setFontSize(7.5); doc.setTextColor(132, 146, 168); doc.text(`Indicatieve maattekening · maten in ${eenheid === 'mm' ? 'mm' : 'm'} · de plannen van de stellingbouwer zijn bindend · ${new Date().toLocaleDateString('nl-BE')}`, M, H - 7); doc.text('Toolen Maps', W - M, H - 7, { align: 'right' }); };
+      const top = M + 22; const vol = W - 2 * M; const hoog = H - top - 16;
+      // 3D: wit, zonder grondvlak, de hele constructie beeldvullend, van beide kanten.
+      const bw = vol; const bh = (hoog - 8) / 2; const px = 3000; const py = Math.round((px * bh) / bw);
+      const cam3 = new T.PerspectiveCamera(24, bw / bh, 0.1, 4000); rend.setSize(px, py, false);
+      const drieën = [[langX ? 24 : 114, 20], [langX ? 204 : 294, 20]].map(([hk, kt]) => { passend(T, cam3, groep, hk, kt); rend.render(w3.scene, cam3); return rend.domElement.toDataURL('image/jpeg', 0.92); });
+      rend.shadowMap.enabled = false; rend.toneMapping = T.NoToneMapping;
+      kopN(1);
+      const h1 = hoog * 0.42;
+      zichtMetMaten(doc, T, rend, w3.scene, groep, 'boven', { x: M, y: top, w: vol, h: h1 }, { eenheid, titel: 'Grondplan', snede });
+      zichtMetMaten(doc, T, rend, w3.scene, groep, lang1, { x: M, y: top + h1 + 6, w: vol, h: hoog - h1 - 6 }, { eenheid, hoogtes, titel: naam(lang1) });
+      doc.addPage('a3', 'landscape'); kopN(2);
+      drieën.forEach((b, i) => { const y = top + i * (bh + 8); doc.addImage(b, 'JPEG', M, y, bw, bh, undefined, 'FAST'); doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(14, 26, 51); doc.text(i === 0 ? '3D, voorzijde' : '3D, achterzijde', M, y + 4); });
+      doc.addPage('a3', 'landscape'); kopN(3);
+      zichtMetMaten(doc, T, rend, w3.scene, groep, lang2, { x: M, y: top, w: vol, h: hoog * 0.5 }, { eenheid, hoogtes, titel: naam(lang2) });
+      const cw2 = (vol - 10) / 2; const y3 = top + hoog * 0.5 + 6;
+      zichtMetMaten(doc, T, rend, w3.scene, groep, kop1, { x: M, y: y3, w: cw2, h: hoog * 0.5 - 6 }, { eenheid, hoogtes, titel: naam(kop1) });
+      zichtMetMaten(doc, T, rend, w3.scene, groep, kop2, { x: M + cw2 + 10, y: y3, w: cw2, h: hoog * 0.5 - 6 }, { eenheid, hoogtes, titel: naam(kop2) });
+      w3.scene.traverse((o) => { o.geometry?.dispose?.(); });
+      doc.save(bestand || `${titel.replace(/[^\w\- ]+/g, '').trim() || 'bouwer'}.pdf`);
+      return;
+    }
     // Blad 1: 3D links, grondplan rechts, kenmerken onder de 3D.
     kop(1);
     const top = M + 22; const hoog = H - top - 18; const links = 200;
