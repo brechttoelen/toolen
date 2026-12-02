@@ -207,7 +207,6 @@ export default function TabPlanning({ f, planId, naar }) {
   const wieOpties = [...personen].sort((a, b) => (team.has(b.id) - team.has(a.id)) || a.naam.localeCompare(b.naam)).map((p) => ({ id: p.id, naam: p.naam, groep: team.has(p.id) ? 'Team van de site' : 'Anderen' }));
   const nNotities = (f.d.notities || []).filter((n) => n.tab === 'planning' && !n.klaar).length;
   const nFilters = [soort !== 'Alles', enkelOpen, !toonProg].filter(Boolean).length;
-  const pijl = <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
   const machBij = machineLabels(f);
   const lOpen = levOpen ? leveringen.find((x) => levOpen.startsWith(x.id)) || null : null;
@@ -263,10 +262,10 @@ export default function TabPlanning({ f, planId, naar }) {
   const rijVan = (r) => {
     if (r.soort === 'prog') return <tr key={`p${r.p.id}`} className="prog"><td /><td className="pf-uur">{r.uur || '–'}{uurKort(r.p.uur_tot) && <small>{uurKort(r.p.uur_tot)}</small>}</td><td colSpan={4}><span className="pf-soortik prog" aria-hidden="true" /><b>{r.p.wat}</b><small>Programma</small></td></tr>;
     if (r.soort === 'levering') {
-      const l = r.l; const lk = `${l.id}-${r.n || 0}`; const isOpen = levOpen === lk; const rs = regelsBij(l); const waar = levWaar(l);
+      const l = r.l; const lk = `${l.id}-${r.n || 0}`; const isOpen = levOpen === lk; const waar = levWaar(l);
       return [
-        <tr key={`l${lk}`} className={`${isOpen ? 'gekozen' : ''} ${l.status === 'klaar' ? 'klaar' : ''} ${soortKleur(f, 'Levering') ? `pf-soortrij ${soortVol(f, 'Levering') ? 'vol' : ''} ${soortVol(f, 'Levering') === 'beide' ? 'streep' : ''}` : ''}`} style={soortKleur(f, 'Levering') ? { '--soort': soortKleur(f, 'Levering') } : undefined}><td className="pf-pijlcel"><span className="pf-vakjes"><span /> {(rs.length > 0 || levItemIds(l).length > 0 || f.schrijven) ? <button className="pf-pijl" aria-expanded={isOpen} aria-label="Wat en waar tonen, met kaart en opmerking" onClick={() => { setOpen(null); setLevOpen(isOpen ? null : lk); }}>{pijl}</button> : <span />}</span></td><td className="pf-uur">{r.uur || '–'}{uurKort(l.uur_tot) && <small>{uurKort(l.uur_tot)}</small>}</td>
-          <td>{ik('Levering') || <span className={`pf-soortik ${l.werk ? 'werk' : 'lev'}`} aria-hidden="true" />}{naar ? <button className="pf-rijknop wat" title="Open de bestelling bij deze leverancier" onClick={() => naar('leveranciers', { lev: l.site_leverancier_id })}>{l.naam || levTitel(l)}</button> : <b>{l.naam || levTitel(l)}</b>}
+        <tr key={`l${lk}`} className={`${isOpen ? 'gekozen' : ''} ${l.status === 'klaar' ? 'klaar' : ''} ${soortKleur(f, 'Levering') ? `pf-soortrij ${soortVol(f, 'Levering') ? 'vol' : ''} ${soortVol(f, 'Levering') === 'beide' ? 'streep' : ''}` : ''}`} style={soortKleur(f, 'Levering') ? { '--soort': soortKleur(f, 'Levering') } : undefined}><td className="pf-pijlcel"><span className="pf-vakjes"><span /></span></td><td className="pf-uur">{r.uur || '–'}{uurKort(l.uur_tot) && <small>{uurKort(l.uur_tot)}</small>}</td>
+          <td><span className="pf-watkop">{ik('Levering') || <span className={`pf-soortik ${l.werk ? 'werk' : 'lev'}`} aria-hidden="true" />}<button className="pf-rijknop wat" aria-expanded={isOpen} title="Openen in het paneel" onClick={() => { setOpen(null); setLevOpen(isOpen ? null : lk); }}>{l.naam || levTitel(l)}</button></span>
             {(l.naam || l.wat || kanTotTekst(plan, l)) && <small style={{ color: 'var(--t-tekst)' }}>{[l.naam && levTitel(l), kanTotTekst(plan, l), l.wat].filter(Boolean).join(' · ')}</small>}
             {machBij.levering.get(l.id) && <small className="pf-machlabel" title="Machines voor deze regel (tab Machines)">{machBij.levering.get(l.id)}</small>}</td>
           <td>{waar || (levItemIds(l).length ? <span className="pf-stil">{levItemIds(l).length} {levItemIds(l).length === 1 ? 'item' : 'items'} op de kaart</span> : l.werk ? <span className="pf-stil">–</span> : <span className="pf-stil">Leverpunt ontbreekt</span>)}</td>
@@ -276,12 +275,12 @@ export default function TabPlanning({ f, planId, naar }) {
     }
     const { t, d } = r; const w = waarTekst(t, f); const wie = wieTekst(t, d, f);
     const meer = dagen.filter((x) => x.taak_id === t.id).length;
-    const ids = w.gekoppeld ? taakIds(t) : [];
+    
     return [
       <tr key={d.id} className={`${sel.has(d.id) || open === t.id ? 'gekozen' : ''} ${d.status === 'klaar' ? 'klaar' : ''} ${soortKleur(f, t.soort) ? `pf-soortrij ${soortVol(f, t.soort) ? 'vol' : ''} ${soortVol(f, t.soort) === 'beide' ? 'streep' : ''}` : ''}`} style={soortKleur(f, t.soort) ? { '--soort': soortKleur(f, t.soort) } : undefined}>
-        <td className="pf-pijlcel"><span className="pf-vakjes">{f.schrijven ? <input type="checkbox" checked={sel.has(d.id)} onChange={() => kies(d.id)} aria-label="Selecteren" /> : <span />}{ids.length > 0 || t.info ? <button className="pf-pijl" aria-expanded={open === t.id} aria-label="Openen in het paneel: wat, waar en info" title="Openen in het paneel: wat, waar en info" onClick={() => { setLevOpen(null); setOpen(open === t.id ? null : t.id); }}>{pijl}</button> : <span />}</span></td>
+        <td className="pf-pijlcel"><span className="pf-vakjes">{f.schrijven ? <input type="checkbox" checked={sel.has(d.id)} onChange={() => kies(d.id)} aria-label="Selecteren" /> : <span />}</span></td>
         <td className="pf-uur">{r.uur || '–'}{uurKort(d.uur_tot) && <small>{uurKort(d.uur_tot)}</small>}</td>
-        <td>{ik(t.soort) || <span className="pf-soortik taak" aria-hidden="true" />}<button className="pf-rijknop wat" onClick={() => setOpen(t.id)}>{t.titel}</button>
+        <td><span className="pf-watkop">{ik(t.soort) || <span className="pf-soortik taak" aria-hidden="true" />}<button className="pf-rijknop wat" onClick={() => { setLevOpen(null); setOpen(t.id); }}>{t.titel}</button></span>
           <small>{[t.soort, t.relatie === 'afbraak' && 'afbraak', meer > 1 && `${meer} dagen`, ...levBijTaak(t).map((l) => `met ${momentNaam(l).toLowerCase()} ${l.lev?.naam || ''}`.trim())].filter(Boolean).join(' · ')}</small>
           {machBij.taak.get(t.id) && <small className="pf-machlabel" title="Machines voor deze taak (tab Machines)">{machBij.taak.get(t.id)}</small>}</td>
         <td>{w.tekst ? <span className={w.verloren ? 'pf-let' : ''}>{w.tekst}{w.verloren && <small>koppeling met de kaart verloren</small>}</span> : <span className="pf-stil">–</span>}</td>

@@ -9,7 +9,7 @@ import { Paneel, Bewaarveld, Bewaartekst, StatusKeuze, STATUS_TAAK, Kiezer, Keuz
 import { dagLijst, dagNaam, canoniek, sleutel, uurKort, leesUur, wedstrijd, volgorde } from './dagen';
 import { opId, soortKleur, soortInst, soortSorteer } from './data';
 import { momentNaam, aantalTekst } from './bestelling';
-import { machineSoorten, toewijzingen, vrijVoorTaak, soortSleutel } from './machines';
+import { machineSoorten, toewijzingen, vrijVoorTaak, soortSleutel, machineLabels } from './machines';
 import RijKaart from './RijKaart';
 import { bevestig } from '../maps/dialoog';
 
@@ -136,12 +136,17 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
   return (
     <Paneel naast={naast} knoppen={(vorige || volgende) && <><button className="pf-sluit" onClick={vorige || undefined} disabled={!vorige} aria-label="Vorige taak">‹</button><button className="pf-sluit" onClick={volgende || undefined} disabled={!volgende} aria-label="Volgende taak">›</button></>} titel={t.titel} sub={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{soortKleur(f, t.soort) && !soortInst(f, t.soort).icoon && <i style={{ width: 9, height: 9, borderRadius: 2, background: soortKleur(f, t.soort) }} />}<SoortIcoon naam={soortInst(f, t.soort).icoon} kleur={soortKleur(f, t.soort) || undefined} maat={14} />{[t.soort, t.relatie === 'afbraak' ? 'Afbraak' : null].filter(Boolean).join(' · ') || 'Taak'}</span>} onSluit={onSluit}
       voet={<>{s && <button className="t-knop gevaar" onClick={verwijder}>Verwijderen</button>}<span style={{ flex: 1 }} /><button className="t-knop hoofd" onClick={onSluit}>Klaar</button></>}>
-      <div className="pf-blok"><b>Wat en waar</b>
-        {t.info && <div className="pf-rijinfo" style={{ margin: 0 }}>{t.info}</div>}
-        {s && <label className="pf-veld"><span className="t-label">Plaats · kies of typ een nieuwe (Tab of Enter)</span>
-          <Keuze waarde={null} opties={waarOpties} vrij tekst={t.waar_tekst || ''} label="Waar" leeg="Vrije tekst wissen" placeholder="Plaats, of een item, laag of groep op de kaart"
-            onChange={kiesWaar} onVrij={(v) => w({ waar_tekst: v || null })} style={{ width: '100%' }} /></label>}
-        {!s && t.waar_tekst && <div className="pf-stil">Plaats: <b style={{ color: 'var(--t-tekst)', fontWeight: 600 }}>{t.waar_tekst}</b></div>}
+      {/* Overzicht: wat, wanneer, wie en waar in één oogopslag; aanpassen gebeurt onder Instellen. */}
+      <dl className="pf-overz">
+        <div><dt>Wat</dt><dd><b>{t.titel}</b>{t.soort && <span className="sub">{t.soort}{t.relatie === 'afbraak' ? ' · afbraak' : ''}</span>}{t.info && <span className="info">{t.info}</span>}</dd></div>
+        <div><dt>Wanneer</dt><dd>{t.voorbereiding
+          ? (t.deadline_anker ? <span>Deadline {dagNaam(f.plan, t.deadline_anker, t.deadline_dag || 0)}</span> : <span className="leeg">Geen deadline</span>)
+          : dagen.length ? dagen.map((d) => <span key={d.id} className="dag"><b>{dagNaam(f.plan, d.anker, d.dag)}</b>{(d.uur_van || d.uur_tot) && <span>{[uurKort(d.uur_van), uurKort(d.uur_tot)].filter(Boolean).join(' – ')}</span>}<i className={`st ${d.status}`}>{{ open: 'Open', bevestigd: 'Bevestigd', klaar: 'Klaar' }[d.status] || d.status}</i></span>) : <span className="leeg">Nog geen dag</span>}</dd></div>
+        <div><dt>Wie</dt><dd>{(() => { const ver = personen.find((p) => p.id === t.wie_persoon_id)?.naam || t.wie_persoon_tekst; const uit = (f.d.leveranciers || []).find((l) => l.id === t.wie_leverancier_id)?.naam || t.wie_tekst; return ver || uit ? <>{ver && <span><b>{ver}</b><span className="sub">verantwoordelijk</span></span>}{uit && <span><b>{uit}</b><span className="sub">uitvoerder</span></span>}</> : <span className="leeg let">Niemand</span>; })()}</dd></div>
+        <div><dt>Waar</dt><dd>{t.waar_tekst || gloedIds.length ? <>{t.waar_tekst && <b>{t.waar_tekst}</b>}{gloedIds.length > 0 && <span className="sub">{gloedIds.length} {gloedIds.length === 1 ? 'item' : 'items'} op de kaart</span>}</> : <span className="leeg">Geen plaats</span>}</dd></div>
+        {machineLabels(f).taak.get(t.id) && <div><dt>Machines</dt><dd><span>{String(machineLabels(f).taak.get(t.id)).replace(/^Machines:\s*/i, '')}</span></dd></div>}
+      </dl>
+      <div className="pf-blok"><b>Op de kaart</b>
         {kaartIds.length > 0 && !kaartOpen && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={kaartIds} eigen zonderLijst focus={zweefPil?.ids || null} />}
         {kop.length > 0 && (() => {
           // Eén lijst: gelijke items samen op één regel met hun aantal. Klikken zoomt in (kaart ernaast of de minikaart).
@@ -181,6 +186,9 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
       </div>
       {instel && <>
       <div className="pf-sectie" ref={instelRef}>Instellen</div>
+      {s && <label className="pf-veld"><span className="t-label">Plaats · kies of typ een nieuwe (Tab of Enter)</span>
+          <Keuze waarde={null} opties={waarOpties} vrij tekst={t.waar_tekst || ''} label="Waar" leeg="Vrije tekst wissen" placeholder="Plaats, of een item, laag of groep op de kaart"
+            onChange={kiesWaar} onVrij={(v) => w({ waar_tekst: v || null })} style={{ width: '100%' }} /></label>}
       <div className="pf-blok">
         <label className="pf-veld"><span className="t-label">Taak</span><Bewaarveld klasse="t-veld" waarde={t.titel} uit={!s} label="Taak" onBewaar={(v) => v.trim() && w({ titel: v.trim() })} /></label>
         <div className="pf-velden">

@@ -619,3 +619,23 @@
 .pf-ooglijst .naam small { color: var(--t-tekst-2); font-size: 12px; }
 .pf-ooglijst .weg .naam span { color: var(--t-tekst-2); text-decoration: line-through; }
 .pf-ooglijst .oog:focus-visible, .pf-ooglijst .naam:focus-visible { outline: 2px solid var(--t-blauw-donker); outline-offset: -2px; }
+
+/* Titel met icoon op één regel in de planningstabel. */
+.pf-watkop { display: flex; align-items: baseline; gap: 0; }
+.pf-watkop .pf-soorticoon { align-self: center; }
+/* Overzicht bovenaan het taakpaneel: wat, wanneer, wie, waar. */
+.pf-overz { margin: 0; display: flex; flex-direction: column; border: 1px solid var(--t-rand); border-radius: 10px; overflow: hidden; }
+.pf-overz > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; padding: 10px 12px; border-top: 1px solid var(--t-rand); }
+.pf-overz > div:first-child { border-top: 0; }
+.pf-overz dt { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--t-tekst-2); padding-top: 2px; }
+.pf-overz dd { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; min-width: 0; }
+.pf-overz dd b { font-weight: 600; }
+.pf-overz .sub { color: var(--t-tekst-2); font-size: 12.5px; margin-left: 6px; }
+.pf-overz dd > b + .sub, .pf-overz dd > .sub:first-child { margin-left: 0; }
+.pf-overz .info { color: var(--t-tekst-2); font-size: 13px; white-space: pre-wrap; }
+.pf-overz .dag { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.pf-overz .st { font-style: normal; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--t-vlak, #EEF1F5); margin-left: auto; }
+.pf-overz .st.bevestigd { background: #E3F1E0; color: #2F6B2A; }
+.pf-overz .st.klaar { background: #111; color: #fff; }
+.pf-overz .leeg { color: var(--t-tekst-2); }
+.pf-overz .leeg.let { color: var(--t-let-op); }
