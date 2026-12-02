@@ -178,9 +178,47 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
     lijn([p[0], p[1], z], [q[0], q[1], z], '#9AA3AD', mini ? 0.7 : 1.1);
     if (!mini && uit.doel) uit.doel({ soort: 'hdiag', deel: dl.id, s: `${k1}|${k2}|${z}`, a: [p[0], p[1], z], b: [q[0], q[1], z] });
   }
+  // Schoorstaander van een steuntoren: op elke staanderlijn een schoor van de kop van de toren schuin omhoog naar
+  // de hoofdstaander (2 m hoger). Zo steunt de toren de stelling ernaast af, zoals op de plannen van de stellingbouwer.
+  {
+    const knMap = new Map((af.alleKnopen || []).map((n) => [sleutel(n.i, n.j), n])); const bijV = (i, j) => af.lijst.find((x) => x.i === i && x.j === j);
+    const gedaan = new Set();
+    for (const v of af.lijst) if (v.soort === 'toren') for (let k = 0; k < 4; k++) {
+      const [dx, dy] = RICHTING[k]; const nb = bijV(v.i + dx, v.j + dy);
+      if (!nb || nb.soort === 'toren' || nb.soort === 'trapblok') continue;
+      const zt = Number(v.h) - DEK_ROZET; const nbTop = Math.min(...HOEKEN.map(([u, w2]) => hoogteOp(nb, u, w2))) - DEK_ROZET;
+      const stijg = Math.min(2, Math.floor((nbTop - zt) * 2) / 2); if (stijg < 1) continue;
+      for (const c of RAND[k]) {
+        const [u, w2] = HOEKEN[c]; const bi = v.i + u; const bj = v.j + w2; // hoek aan de kant van de stelling
+        if (knMap.get(sleutel(bi, bj))?.weg) continue;
+        // Naar buiten tot de eerste lijn waar een staander staat (een brede toren zonder tussenlijn: de buitenste).
+        let n = 1; while (n < 4 && knMap.get(sleutel(bi - dx * n, bj - dy * n))?.weg && bijV(v.i - dx * n, v.j - dy * n)?.soort === 'toren') n++;
+        const oi = bi - dx * n; const oj = bj - dy * n; const buiten = knMap.get(sleutel(oi, oj)); if (!buiten || buiten.weg) continue;
+        const id = `${oi},${oj}>${bi},${bj}`; if (gedaan.has(id)) continue; gedaan.add(id);
+        const P = W(oi, oj); const Q = W(bi, bj); const L = Math.hypot(M.x(bi) - M.x(oi), M.y(bj) - M.y(oj));
+        stuk(`Schoor ${m2(L)} × ${m2(stijg)} m (steuntoren)`);
+        lijn([P[0], P[1], zt], [Q[0], Q[1], zt + stijg], '#9AA3AD', mini ? 0.7 : 1.1);
+      }
+    }
+  }
   // Ballast (Stelcon-platen) onderin elke steuntoren.
-  for (const v of af.lijst) if (v.soort === 'toren' && v.ballast !== false) stuk('Stelconplaat 1.360 kg (ballast)');
-  if (!mini) for (const v of af.lijst) if (v.soort === 'toren' && v.ballast !== false) {
+  // Een getal (v.ballast = 2) = zoveel Lego-betonblokken van 1.250 kg, in eender welk vak (ook in de stelling zelf,
+  // zoals de stellingbouwer ze onderin de torens van een brug legt).
+  const legoN = (v) => (typeof v.ballast === 'number' && v.ballast > 0 ? Math.round(v.ballast) : 0);
+  for (const v of af.lijst) { const n = legoN(v); if (!n) continue; stuk('Lego-betonblok 1.250 kg (ballast)', n);
+    if (mini) continue;
+    // Blokken van 1,6 × 0,8 × 0,4 m op liggers net boven de grond, twee naast elkaar per laag.
+    const g = grondVan(v) + 0.55; const bx = M.bx(v.i); const by = M.by(v.j); const langsX = bx >= by; const lu = Math.min(0.42, 0.8 / (langsX ? bx : by)); const bw = 0.4 / (langsX ? by : bx);
+    for (let q = 0; q < n; q++) {
+      const laag = Math.floor(q / 2); const kant = q % 2; const z0 = g + laag * 0.42; const z1 = z0 + 0.4; const m = 0.5 + (n === 1 ? 0 : (kant ? 0.21 : -0.21) * (0.8 / 0.42) * bw * 2.1 / 2);
+      const hoek = (du, dw) => (langsX ? W(v.i + 0.5 + du * lu, v.j + m + dw * bw) : W(v.i + m + dw * bw, v.j + 0.5 + du * lu));
+      const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([du, dw]) => hoek(du, dw));
+      for (let k = 0; k < 4; k++) { const a2 = c[k]; const b2 = c[(k + 1) % 4]; quad([[...a2, z0], [...b2, z0], [...b2, z1], [...a2, z1]], '#8C96A3', '#4B5563'); }
+      quad(c.map(([x, y]) => [x, y, z1]), '#AEB6C0', '#4B5563');
+    }
+  }
+  for (const v of af.lijst) if (v.soort === 'toren' && v.ballast !== false && !legoN(v)) stuk('Stelconplaat 1.360 kg (ballast)');
+  if (!mini) for (const v of af.lijst) if (v.soort === 'toren' && v.ballast !== false && !legoN(v)) {
     const g = grondVan(v); const c = [[0.15, 0.15], [0.85, 0.15], [0.85, 0.85], [0.15, 0.85]].map(([u, w2]) => W(v.i + u, v.j + w2)); const zt = g + 0.45;
     for (let k = 0; k < 4; k++) { const a = c[k]; const b = c[(k + 1) % 4]; quad([[...a, g + 0.05], [...b, g + 0.05], [...b, zt], [...a, zt]], '#7F93A8', '#4B5D73'); }
     quad(c.map(([x, y]) => [x, y, zt]), '#A9B8C8', '#4B5D73');
@@ -212,6 +250,8 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
   }
   // Per doorgang: de vrije ruimte als stippelkader (breedte × hoogte), met de maten voor de brandweer.
   for (const d of af.doorgangen) {
+    // Uit te vinken (st.geenZones): de groene zone en haar maat verdwijnen, een doorgang die niet past blijft rood staan.
+    if (stAlles.geenZones && !d.fout) continue;
     const j0 = d.rijen[0]; const j1 = d.rijen[d.rijen.length - 1] + 1; const z0 = d.g + 0.02; const z1 = d.g + d.H;
     // De vrije breedte ligt in het midden van de kolommen.
     // Gedraaide doorgang (langs x): de breedte ligt over de rijen, je loopt langs x.
