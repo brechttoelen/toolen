@@ -4,7 +4,7 @@
 // en ophalingen van leveranciers, en het programma van de wedstrijd.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { dagLijst, label, dagNaam, kanTotTekst, sleutel, uitSleutel, canoniek, uurKort, leesUur, wedstrijd, fase, FASE_NAAM } from './dagen';
-import { locatieTekst, momentNaam, momentDagen, bestelRijen } from './bestelling';
+import { locatieTekst, momentNaam, momentDagen, bestelRijen, aantalTekst } from './bestelling';
 import { machineLabels } from './machines';
 import { leveringInTaak } from './itemPlanning';
 import { StatusKeuze, STATUS_TAAK, Seg, Chips, Bewaarveld, TabNotities, DagKiezer, Keuze, Zoek, Paneel, SoortKleuren } from './gedeeld';
@@ -227,6 +227,19 @@ export default function TabPlanning({ f, planId, naar }) {
             })()}
             <label className="pf-rij" style={{ flexWrap: 'nowrap' }}><span className="pf-stil">Opmerking</span><Bewaarveld klasse="t-veld" style={{ flex: 1 }} waarde={l.wat || ''} uit={!f.schrijven} label="Opmerking bij dit moment" placeholder="bv. over de tramsporen" onBewaar={(v) => f.wijzig('leveringen', l.id, { wat: v.trim() || null })} /></label>
           </div>
+          {(() => {
+            // Wat de leverancier op dit moment brengt of ophaalt: de bestelregels van dit moment; hangt er geen enkele
+            // aan, dan de hele bestelling bij die leverancier als houvast.
+            const alle = (f.d.bestelregels || []).filter((x) => x.site_leverancier_id === l.site_leverancier_id && x.wat);
+            const lijst = rs.length ? rs : alle; if (!lijst.length) return null;
+            return (
+              <div className="pf-levlijst">
+                <b>{rs.length ? (l.soort === 'ophaling' ? 'Wat ze ophalen' : 'Wat ze leveren') : `Bestelling bij ${l.lev?.naam || 'deze leverancier'}`}</b>
+                {!rs.length && <span className="pf-stil pf-klein">Nog niets aan dit moment gekoppeld; dit is alles wat er bij hen besteld is.</span>}
+                <ul>{lijst.map((x) => <li key={x.id}><span className="n">{aantalTekst(x) || '–'}</span><span>{x.wat}{x.opmerking ? <small> · {x.opmerking}</small> : null}</span></li>)}</ul>
+              </div>
+            );
+          })()}
           {levItemIds(l).length > 0 && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={levItemIds(l)} details={regelDetails(l)} onSluit={() => setLevOpen(null)} />}
         </td></tr>,
       ];

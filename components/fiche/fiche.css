@@ -512,3 +512,11 @@
 
 .pf-pil.bewerk { padding: 0 6px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--t-blauw-donker); }
 .pf-pil.bewerk input { all: unset; font: inherit; width: 180px; height: 24px; color: var(--t-tekst, #1d1d1b); }
+
+/* Opengeklapte levering: wat de leverancier op dat moment brengt of ophaalt. */
+.pf-levlijst { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 10px; }
+.pf-levlijst b { font-size: 13px; font-weight: 600; }
+.pf-levlijst ul { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 24px; }
+.pf-levlijst li { display: flex; gap: 10px; font-size: 13.5px; padding: 3px 0; border-bottom: 1px solid var(--t-rand); }
+.pf-levlijst li .n { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--t-tekst-2); }
+.pf-levlijst li small { color: var(--t-tekst-2); }
