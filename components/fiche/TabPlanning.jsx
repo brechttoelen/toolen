@@ -37,6 +37,10 @@ export default function TabPlanning({ f, planId, naar }) {
   const [enkelOpen, setEnkelOpen] = useState(false);
   const [toonProg, setToonProg] = useState(true);
   const [legeDagen, setLegeDagen] = useState(true);
+  // Soortkleur als volle lichte rij in plaats van een streepje vooraan; onthouden op dit toestel.
+  const [rijVol, setRijVolRuw] = useState(false);
+  useEffect(() => { try { setRijVolRuw(window.localStorage.getItem('pf-soortvol') === '1'); } catch { /* geen opslag */ } }, []);
+  const setRijVol = (v) => { setRijVolRuw(v); try { window.localStorage.setItem('pf-soortvol', v ? '1' : '0'); } catch { /* geen opslag */ } };
   const [zoek, setZoek] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
   const [notOpen, setNotOpen] = useState(false);
@@ -237,7 +241,7 @@ export default function TabPlanning({ f, planId, naar }) {
           })()}
           </div>
           {levItemIds(l).length > 0 && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={levItemIds(l)} details={regelDetails(l)} eigen />}
-    <button className={`pf-instelknop ${levInstel ? 'open' : ''}`} aria-expanded={levInstel} onClick={() => setLevInstel(!levInstel)}>Instellen<span aria-hidden="true">{levInstel ? '▾' : '▴'}</span></button>
+    <button className={`pf-instelknop ${levInstel ? 'open' : ''}`} aria-expanded={levInstel} onClick={() => setLevInstel(!levInstel)}><span><span aria-hidden="true">✎</span> Instellen</span><span aria-hidden="true">{levInstel ? '▾' : '▴'}</span></button>
   </div>); };
   const rijVan = (r) => {
     if (r.soort === 'prog') return <tr key={`p${r.p.id}`} className="prog"><td /><td className="pf-uur">{r.uur || '–'}{uurKort(r.p.uur_tot) && <small>{uurKort(r.p.uur_tot)}</small>}</td><td colSpan={4}><span className="pf-soortik prog" aria-hidden="true" /><b>{r.p.wat}</b><small>Programma</small></td></tr>;
@@ -308,6 +312,7 @@ export default function TabPlanning({ f, planId, naar }) {
             <label className="pf-rij" style={{ gap: 8 }}><input type="checkbox" checked={legeDagen} onChange={() => setLegeDagen(!legeDagen)} /> Lege dagen tonen</label>
             {soorten.length > 1 && <>
               <span className="t-label" style={{ marginTop: 6 }} title={f.event ? `Geldt voor alle sites van ${f.event.naam}` : undefined}>Kleur per soort{f.event ? ' · voor heel het event' : ''}</span>
+              <label className="pf-rij" style={{ gap: 8 }}><input type="checkbox" checked={rijVol} onChange={() => setRijVol(!rijVol)} /> Hele rij licht inkleuren (geen streepje)</label>
               <SoortKleuren soorten={soorten.filter((x) => x !== 'Alles')} kleur={(x) => soortKleur(f, x)} uit={!f.schrijven} onKies={(x, k) => f.soortKleurZet(x, k)} />
             </>}
           </div>}
@@ -346,7 +351,7 @@ export default function TabPlanning({ f, planId, naar }) {
           })}
         </div>
         <div className="pf-tabvak pf-planvak" ref={vak} onScroll={opScroll}>
-          <table className="pf-tabel" style={{ minWidth: 860 }}>
+          <table className={`pf-tabel ${rijVol ? 'soortvol' : ''}`} style={{ minWidth: 860 }}>
             <thead><tr><th style={{ width: 52 }} /><th style={{ width: 64 }}>Uur</th><th>Wat</th><th style={{ width: '20%' }}>Waar</th><th style={{ width: '16%' }}>Wie</th><th style={{ width: 130 }}>Status</th></tr></thead>
             <tbody>
               {!groepen.length && <tr><td colSpan={6} className="pf-leeg">{filterAan ? 'Niets gevonden met deze filter.' : `Nog geen taken${f.schrijven ? '. Maak er een met + Taak.' : '.'}`}</td></tr>}

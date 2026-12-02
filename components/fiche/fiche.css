@@ -563,3 +563,12 @@
 .pf-waarlijst .ik:hover { background: rgba(0,0,0,.07); color: var(--t-tekst); }
 .pf-waarlijst .rij.bewerk { padding: 4px 8px; }
 .pf-waarlijst .rij.bewerk input { all: unset; flex: 1; font: inherit; font-size: 14px; height: 30px; padding: 0 6px; box-shadow: inset 0 0 0 1.5px var(--t-blauw-donker); border-radius: 6px; }
+
+/* Instellen-knop: zwart met potlood, valt op onderaan het paneel. */
+.pf-instelknop { background: #111; color: #fff; border-top: 0; margin: auto -8px -8px; border-radius: 10px; padding: 0 16px; height: 44px; bottom: -8px; box-shadow: 0 -6px 12px 6px #fff; }
+.pf-instelknop:hover, .pf-instelknop.open { background: #2a2a2a; }
+.pf-levpaneel .pf-instelknop { margin-top: auto; }
+/* Soortkleur als volle lichte rij (keuze in Filter). */
+.pf-tabel.soortvol tr.pf-soortrij > td { background: color-mix(in srgb, var(--soort) 13%, #fff); }
+.pf-tabel.soortvol tr.pf-soortrij > td:first-child { box-shadow: none; }
+.pf-tabel.soortvol tbody tr.pf-soortrij:hover td, .pf-tabel.soortvol tr.pf-soortrij.gekozen td { background: color-mix(in srgb, var(--soort) 24%, #fff); }

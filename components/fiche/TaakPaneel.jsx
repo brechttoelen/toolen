@@ -235,7 +235,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
       </div>
 
       </>}
-      <button className={`pf-instelknop ${instel ? 'open' : ''}`} aria-expanded={instel} onClick={() => { setInstel(!instel); if (!instel) setTimeout(() => instelRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }}>Instellen<span aria-hidden="true">{instel ? '▾' : '▴'}</span></button>
+      <button className={`pf-instelknop ${instel ? 'open' : ''}`} aria-expanded={instel} onClick={() => { setInstel(!instel); if (!instel) setTimeout(() => instelRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }}><span><span aria-hidden="true">✎</span> Instellen</span><span aria-hidden="true">{instel ? '▾' : '▴'}</span></button>
     </Paneel>
   );
 }
