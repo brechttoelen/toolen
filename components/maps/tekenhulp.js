@@ -200,12 +200,15 @@ export default function tekenhulp(ctx) {
 
     // Kader-selectie: gereedschap Kader, of Shift + slepen op een lege plek.
     let kader = null;
+    const klikKies = typeof window !== 'undefined' && window.parent !== window && new URLSearchParams(window.location.search).get('ingebed') === '1';
     const itemLagen = () => ['fm-sign', 'fm-punt', 'fm-tekst', 'fm-lijn-vol', 'fm-lijn-streep', 'fm-lijn-stip', 'fm-lijn-streeppunt', 'fm-stuk-vulling', 'fm-stuk-lijn-vol', 'fm-vulling', 'fm-patroon', 'fm-vloer', 'fm-vloer-lijn'].filter((l) => map.getLayer(l));
     const neer = (e) => {
       const g = st.current.gereedschap;
       if (e.originalEvent.button !== 0) return;
       if (g === 'verleng' || g === 'knip') return;
       const lasso = g === 'lasso';
+      // Ingebed naast de planning: gewoon klikken kiest een item en slepen verschuift de kaart; een lus enkel met Shift.
+      if (lasso && klikKies && !e.originalEvent.shiftKey) return;
       const kaderTool = g === 'kader' || lasso;
       if (!kaderTool && !(g === 'selecteer' && e.originalEvent.shiftKey)) return;
       if (!kaderTool && hitOp(map, e.point, st.current.items)) return; // Shift-klik op item: bijselecteren (slimSlepen)
@@ -261,6 +264,11 @@ export default function tekenhulp(ctx) {
     // Klikken bij verlengen en knippen.
     const klik = (e) => {
       const g = st.current.gereedschap;
+      if (g === 'lasso' && klikKies && !e.originalEvent.shiftKey) {
+        const it = hitOp(map, e.point, st.current.items);
+        if (it && bewerkbaarRef.current(it)) selecteerLijst(!st.current.iso && it.groep_id ? st.current.items.filter((x) => x.groep_id === it.groep_id && bewerkbaarRef.current(x)).map((x) => x.id) : [it.id], false);
+        return;
+      }
       const p = [e.lngLat.lng, e.lngLat.lat];
       if (g === 'verleng' && verlengRef.current) { if (Date.now() < (map._fmNegeerKlik || 0)) return; verlengMet(p); return; }
       if (g === 'knip' && knipRef.current) { const id = knipRef.current; setKnipId(null); hulpLeeg(); toonTip(''); knipLijn(id, p); }
