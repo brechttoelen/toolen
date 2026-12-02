@@ -466,11 +466,28 @@ export default function Editor({ planId }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Ingebed naast de planning (fiche › taak › Items aanduiden): de fiche blijft open en volgt mee via berichten.
   const ingebed = typeof window !== 'undefined' && window.parent !== window && new URLSearchParams(window.location.search).get('ingebed') === '1';
+  const toonTerug = useRef(null);
   const naarFiche = (soort, taak) => { try { window.parent.postMessage({ bron: 'toolen-kaart', soort, taak }, window.location.origin); } catch {} };
   useEffect(() => {
     if (!ingebed) return undefined;
     const op = (e) => {
-      if (e.origin !== window.location.origin || e.data?.bron !== 'toolen-fiche' || e.data.soort !== 'taak' || !e.data.id) return;
+      if (e.origin !== window.location.origin || e.data?.bron !== 'toolen-fiche') return;
+      // Zweven over een gekoppeld item in het taakpaneel: inzoomen en enkel dat item scherp; weg = terug naar het vorige beeld.
+      if (e.data.soort === 'toon') {
+        const map = mapRef.current; if (!map) return;
+        const ids = Array.isArray(e.data.ids) ? e.data.ids : null;
+        if (ids?.length) {
+          const k = geo.kader(st.current.items.filter((i) => ids.includes(i.id) && i.geometrie).map((i) => i.geometrie)); if (!k) return;
+          if (!toonTerug.current) toonTerug.current = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing() };
+          setFocusLijst({ ids: new Set(ids), label: e.data.label || 'Gekoppeld item', zweef: true });
+          if (k[0] === k[2] && k[1] === k[3]) map.easeTo({ center: [k[0], k[1]], zoom: Math.max(map.getZoom(), 19), duration: 400 }); else map.fitBounds([[k[0], k[1]], [k[2], k[3]]], { padding: 120, maxZoom: 20, duration: 400 });
+        } else {
+          setFocusLijst((fl) => (fl?.zweef ? null : fl));
+          if (toonTerug.current) { map.easeTo({ ...toonTerug.current, duration: 400 }); toonTerug.current = null; }
+        }
+        return;
+      }
+      if (e.data.soort !== 'taak' || !e.data.id) return;
       maps().from('taken').select('id, titel').eq('id', e.data.id).maybeSingle().then(({ data }) => { if (data) { setTaakDoel({ id: data.id, titel: data.titel, n: 0 }); setGereedschap('lasso'); } });
     };
     window.addEventListener('message', op); return () => window.removeEventListener('message', op);
@@ -5529,7 +5546,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               <button className="fm-knop zwart" onClick={() => kiesTool('element')}>Elementen openen</button>
             </div>
           )}
-          {focusLijst && !iso && (
+          {focusLijst && !focusLijst.zweef && !iso && (
             // Vanuit Leveranciers › Toewijzen: bovenaan, met de weg terug.
             <div className="fm-focusbalk" role="status">
               <button className="terug" onClick={naarToewijzen}>‹ Terug naar toewijzen</button>
@@ -5538,7 +5555,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             </div>
           )}
           {taakDoel && (
-            <div className="fm-focusbalk" role="status" style={{ top: focusLijst ? 56 : 12 }}>
+            <div className="fm-focusbalk" role="status" style={{ top: focusLijst && !focusLijst.zweef ? 56 : 12 }}>
               {!ingebed && <button className="terug" onClick={() => sluitTaakDoel(true)}>‹ Terug naar de planning</button>}
               <span className="tekst">{ingebed ? 'Klik een item aan of sleep er een lus rond: het hangt meteen aan ' : 'Duid items aan voor '}<b>{taakDoel.titel}</b>{taakDoel.n ? ` · ${taakDoel.n} gekoppeld` : ''}</span>
               {!ingebed && <button className="weg" disabled={!geselecteerd && !extra.length} onClick={koppelAanTaak}>Koppel selectie ({[geselecteerd, ...extra].filter(Boolean).length})</button>}
