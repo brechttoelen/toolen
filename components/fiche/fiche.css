@@ -647,3 +647,7 @@
 .pf-kaartknop:hover { background: var(--t-vlak, #F4F5F8); }
 .pf-kaartknop.open { background: var(--t-blauw-zacht); border-color: var(--t-blauw-donker); }
 .pf-kaartknop:focus-visible { outline: 2px solid var(--t-blauw-donker); outline-offset: 2px; }
+
+/* Soortenlijst in het filter: icoon en kleurblokje in dezelfde vaste kolom, naam er vlak naast. */
+.pf-ooglijst .naam .pf-soorticoon { flex: none; width: 18px; justify-content: center; overflow: visible; }
+.pf-ooglijst .naam i { margin: 0 4px; }
