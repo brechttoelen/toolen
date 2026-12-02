@@ -116,9 +116,10 @@ export function useFiche(planId) {
   planWijzigRef.current = planWijzig;
 
   // Kleuren per soort in de planning: op het event (geldt voor alle sites), anders op het plan.
-  const soortKleurZet = useCallback(async (soort, kleur) => {
+  // vol: true = de hele rij licht ingekleurd, false = een streepje vooraan; niet meegegeven = blijft zoals het was.
+  const soortKleurZet = useCallback(async (soort, kleur, vol) => {
     const k = String(soort || '').trim().toLowerCase(); if (!k) return false;
-    const pas = (oud) => { const n = { ...(oud || {}) }; if (kleur) n[k] = { kleur }; else delete n[k]; return n; };
+    const pas = (oud) => { const n = { ...(oud || {}) }; if (kleur) { const v = vol === undefined ? !!n[k]?.vol : !!vol; n[k] = v ? { kleur, vol: true } : { kleur }; } else delete n[k]; return n; };
     const ev = st.event;
     if (ev) {
       const nieuw = pas(ev.soortkleuren);
@@ -171,6 +172,11 @@ export const opId = (l) => new Map((l || []).map((x) => [x.id, x]));
 export const euro = (n) => (n == null || n === '' || !Number.isFinite(Number(n)) ? '–' : new Intl.NumberFormat('nl-BE', { style: 'currency', currency: 'EUR' }).format(Number(n)));
 export const getal = (s) => { if (s === '' || s == null) return null; let t = String(s).trim().replace(/[€\s]/g, ''); if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); const n = Number(t); return t !== '' && Number.isFinite(n) ? n : null; };
 export const getalTekst = (n) => (n == null ? '' : String(Number(n)).replace('.', ','));
+
+export function soortVol(f, soort) {
+  const k = String(soort || '').trim().toLowerCase(); if (!k) return false;
+  return !!(f.event?.soortkleuren || f.plan?.instellingen?.soortkleuren || {})[k]?.vol;
+}
 
 // Leverancier van een item: overschrijving > herkomst > leverancier van het element > standaard van het plan
 // per categorie (zoals het materiaalscherm).

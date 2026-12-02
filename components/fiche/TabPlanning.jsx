@@ -7,8 +7,8 @@ import { dagLijst, label, dagNaam, kanTotTekst, sleutel, uitSleutel, canoniek, u
 import { locatieTekst, momentNaam, momentDagen, bestelRijen, aantalTekst } from './bestelling';
 import { machineLabels } from './machines';
 import { leveringInTaak } from './itemPlanning';
-import { StatusKeuze, STATUS_TAAK, Seg, Chips, Bewaarveld, TabNotities, DagKiezer, Keuze, Zoek, Paneel, SoortKleuren } from './gedeeld';
-import { opId, soortKleur } from './data';
+import { StatusKeuze, STATUS_TAAK, Seg, Chips, Bewaarveld, TabNotities, DagKiezer, Keuze, Zoek, Paneel, SoortInstel } from './gedeeld';
+import { opId, soortKleur, soortVol } from './data';
 import TaakPaneel from './TaakPaneel';
 import { useUrlStaat } from '../urlStaat';
 import RijKaart from './RijKaart';
@@ -37,10 +37,7 @@ export default function TabPlanning({ f, planId, naar }) {
   const [enkelOpen, setEnkelOpen] = useState(false);
   const [toonProg, setToonProg] = useState(true);
   const [legeDagen, setLegeDagen] = useState(true);
-  // Soortkleur als volle lichte rij in plaats van een streepje vooraan; onthouden op dit toestel.
-  const [rijVol, setRijVolRuw] = useState(false);
-  useEffect(() => { try { setRijVolRuw(window.localStorage.getItem('pf-soortvol') === '1'); } catch { /* geen opslag */ } }, []);
-  const setRijVol = (v) => { setRijVolRuw(v); try { window.localStorage.setItem('pf-soortvol', v ? '1' : '0'); } catch { /* geen opslag */ } };
+  const [soortPop, setSoortPop] = useState(false); // pop-up: kleur en weergave per soort
   const [zoek, setZoek] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
   const [notOpen, setNotOpen] = useState(false);
@@ -248,7 +245,7 @@ export default function TabPlanning({ f, planId, naar }) {
     if (r.soort === 'levering') {
       const l = r.l; const lk = `${l.id}-${r.n || 0}`; const isOpen = levOpen === lk; const rs = regelsBij(l); const waar = levWaar(l);
       return [
-        <tr key={`l${lk}`} className={`${isOpen ? 'gekozen' : ''} ${l.status === 'klaar' ? 'klaar' : ''} ${soortKleur(f, 'Levering') ? 'pf-soortrij' : ''}`} style={soortKleur(f, 'Levering') ? { '--soort': soortKleur(f, 'Levering') } : undefined}><td className="pf-pijlcel"><span className="pf-vakjes"><span /> {(rs.length > 0 || levItemIds(l).length > 0 || f.schrijven) ? <button className="pf-pijl" aria-expanded={isOpen} aria-label="Wat en waar tonen, met kaart en opmerking" onClick={() => { setOpen(null); setLevOpen(isOpen ? null : lk); }}>{pijl}</button> : <span />}</span></td><td className="pf-uur">{r.uur || '–'}{uurKort(l.uur_tot) && <small>{uurKort(l.uur_tot)}</small>}</td>
+        <tr key={`l${lk}`} className={`${isOpen ? 'gekozen' : ''} ${l.status === 'klaar' ? 'klaar' : ''} ${soortKleur(f, 'Levering') ? `pf-soortrij ${soortVol(f, 'Levering') ? 'vol' : ''}` : ''}`} style={soortKleur(f, 'Levering') ? { '--soort': soortKleur(f, 'Levering') } : undefined}><td className="pf-pijlcel"><span className="pf-vakjes"><span /> {(rs.length > 0 || levItemIds(l).length > 0 || f.schrijven) ? <button className="pf-pijl" aria-expanded={isOpen} aria-label="Wat en waar tonen, met kaart en opmerking" onClick={() => { setOpen(null); setLevOpen(isOpen ? null : lk); }}>{pijl}</button> : <span />}</span></td><td className="pf-uur">{r.uur || '–'}{uurKort(l.uur_tot) && <small>{uurKort(l.uur_tot)}</small>}</td>
           <td><span className={`pf-soortik ${l.werk ? 'werk' : 'lev'}`} aria-hidden="true" />{naar ? <button className="pf-rijknop wat" title="Open de bestelling bij deze leverancier" onClick={() => naar('leveranciers', { lev: l.site_leverancier_id })}>{l.naam || levTitel(l)}</button> : <b>{l.naam || levTitel(l)}</b>}
             {(l.naam || l.wat || kanTotTekst(plan, l)) && <small style={{ color: 'var(--t-tekst)' }}>{[l.naam && levTitel(l), kanTotTekst(plan, l), l.wat].filter(Boolean).join(' · ')}</small>}
             {machBij.levering.get(l.id) && <small className="pf-machlabel" title="Machines voor deze regel (tab Machines)">{machBij.levering.get(l.id)}</small>}</td>
@@ -261,7 +258,7 @@ export default function TabPlanning({ f, planId, naar }) {
     const meer = dagen.filter((x) => x.taak_id === t.id).length;
     const tk = `t${d.id}`; const tOpen = levOpen === tk; const ids = w.gekoppeld ? taakIds(t) : [];
     return [
-      <tr key={d.id} className={`${sel.has(d.id) || open === t.id || tOpen ? 'gekozen' : ''} ${d.status === 'klaar' ? 'klaar' : ''} ${soortKleur(f, t.soort) ? 'pf-soortrij' : ''}`} style={soortKleur(f, t.soort) ? { '--soort': soortKleur(f, t.soort) } : undefined}>
+      <tr key={d.id} className={`${sel.has(d.id) || open === t.id || tOpen ? 'gekozen' : ''} ${d.status === 'klaar' ? 'klaar' : ''} ${soortKleur(f, t.soort) ? `pf-soortrij ${soortVol(f, t.soort) ? 'vol' : ''}` : ''}`} style={soortKleur(f, t.soort) ? { '--soort': soortKleur(f, t.soort) } : undefined}>
         <td className="pf-pijlcel"><span className="pf-vakjes">{f.schrijven ? <input type="checkbox" checked={sel.has(d.id)} onChange={() => kies(d.id)} aria-label="Selecteren" /> : <span />}{ids.length > 0 || t.info ? <button className="pf-pijl" aria-expanded={tOpen} aria-label={t.info ? 'Info tonen' : 'Toon op de kaart'} title={t.info ? 'Info tonen' : 'Toon op de kaart'} onClick={() => setLevOpen(tOpen ? null : tk)}>{pijl}</button> : <span />}</span></td>
         <td className="pf-uur">{r.uur || '–'}{uurKort(d.uur_tot) && <small>{uurKort(d.uur_tot)}</small>}</td>
         <td><span className="pf-soortik taak" aria-hidden="true" /><button className="pf-rijknop wat" onClick={() => setOpen(t.id)}>{t.titel}</button>
@@ -311,9 +308,7 @@ export default function TabPlanning({ f, planId, naar }) {
             <label className="pf-rij" style={{ gap: 8 }}><input type="checkbox" checked={toonProg} onChange={() => setToonProg(!toonProg)} /> Programma tonen</label>
             <label className="pf-rij" style={{ gap: 8 }}><input type="checkbox" checked={legeDagen} onChange={() => setLegeDagen(!legeDagen)} /> Lege dagen tonen</label>
             {soorten.length > 1 && <>
-              <span className="t-label" style={{ marginTop: 6 }} title={f.event ? `Geldt voor alle sites van ${f.event.naam}` : undefined}>Kleur per soort{f.event ? ' · voor heel het event' : ''}</span>
-              <label className="pf-rij" style={{ gap: 8 }}><input type="checkbox" checked={rijVol} onChange={() => setRijVol(!rijVol)} /> Hele rij licht inkleuren (geen streepje)</label>
-              <SoortKleuren soorten={soorten.filter((x) => x !== 'Alles')} kleur={(x) => soortKleur(f, x)} uit={!f.schrijven} onKies={(x, k) => f.soortKleurZet(x, k)} />
+              <button className="t-knop klein" style={{ marginTop: 6 }} onClick={() => { setSoortPop(true); }}>Kleur en weergave per soort…</button>
             </>}
           </div>}
         </span>
@@ -351,7 +346,7 @@ export default function TabPlanning({ f, planId, naar }) {
           })}
         </div>
         <div className="pf-tabvak pf-planvak" ref={vak} onScroll={opScroll}>
-          <table className={`pf-tabel ${rijVol ? 'soortvol' : ''}`} style={{ minWidth: 860 }}>
+          <table className="pf-tabel" style={{ minWidth: 860 }}>
             <thead><tr><th style={{ width: 52 }} /><th style={{ width: 64 }}>Uur</th><th>Wat</th><th style={{ width: '20%' }}>Waar</th><th style={{ width: '16%' }}>Wie</th><th style={{ width: 130 }}>Status</th></tr></thead>
             <tbody>
               {!groepen.length && <tr><td colSpan={6} className="pf-leeg">{filterAan ? 'Niets gevonden met deze filter.' : `Nog geen taken${f.schrijven ? '. Maak er een met + Taak.' : '.'}`}</td></tr>}
@@ -381,6 +376,7 @@ export default function TabPlanning({ f, planId, naar }) {
       {sub === 'voorbereiding' && <Voorbereiding f={f} onOpen={setOpen} />}
       {sub === 'programma' && <Programma f={f} />}
       {notOpen && !open && <Paneel naast titel="Notities" sub="Planning" onSluit={() => setNotOpen(false)}><TabNotities f={f} tab="planning" /></Paneel>}
+      {soortPop && <SoortInstel soorten={soorten.filter((x) => x !== 'Alles')} kleur={(x) => soortKleur(f, x)} vol={(x) => soortVol(f, x)} uit={!f.schrijven} sub={f.event ? `Geldt voor alle sites van ${f.event.naam}` : 'Geldt voor deze site'} onKies={(x, k, v) => f.soortKleurZet(x, k, v)} onSluit={() => setSoortPop(false)} />}
       {lOpen && !open && <Paneel naast titel={lOpen.naam || levTitel(lOpen)} sub={`${lOpen.soort === 'ophaling' ? 'Ophaling' : 'Levering'} · ${dagNaam(plan, lOpen.anker, lOpen.dag)}${lOpen.uur_van ? ` · ${uurKort(lOpen.uur_van)}` : ''}`} onSluit={() => setLevOpen(null)}
         voet={<><span style={{ flex: 1 }} /><button className="t-knop hoofd" onClick={() => setLevOpen(null)}>Klaar</button></>}>{levInhoud(lOpen)}</Paneel>}
       {open && <TaakPaneel naast f={f} taakId={open} onSluit={() => setOpen(null)} vorige={sub === 'opbouw' && taakVolg.indexOf(open) > 0 ? () => stapTaak(-1) : null} volgende={sub === 'opbouw' && taakVolg.indexOf(open) >= 0 && taakVolg.indexOf(open) < taakVolg.length - 1 ? () => stapTaak(1) : null} />}

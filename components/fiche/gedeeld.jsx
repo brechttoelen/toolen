@@ -254,6 +254,30 @@ export function SoortKleuren({ soorten, kleur, onKies, uit = false }) {
     </div>
   );
 }
+// Pop-up: kleur en weergave (streepje of volle rij) per soort in de planning.
+export function SoortInstel({ soorten, kleur, vol, uit = false, sub = '', onKies, onSluit }) {
+  useEffect(() => { const k = (e) => { if (e.key === 'Escape') onSluit(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onSluit]);
+  return (
+    <div className="pf-pop-achter" onClick={(e) => { if (e.target === e.currentTarget) onSluit(); }}>
+      <div className="pf-pop" role="dialog" aria-label="Kleur en weergave per soort">
+        <div className="pf-popkop"><div style={{ flex: 1 }}><h2>Kleur en weergave per soort</h2>{sub && <div className="pf-stil pf-klein">{sub}</div>}</div><button className="pf-sluit" onClick={onSluit} aria-label="Sluiten">✕</button></div>
+        <div className="pf-poplijf">
+          {soorten.map((x) => { const k = kleur(x); const v = vol(x); return (
+            <div key={x} className="pf-soortinstel">
+              <div className="voorbeeld" style={k ? (v ? { background: `color-mix(in srgb, ${k} 16%, #fff)` } : { boxShadow: `inset 5px 0 0 ${k}` }) : undefined}><b>{x}</b></div>
+              <KleurStalen waarde={k} uit={uit} label={`Kleur voor ${x}`} onKies={(c) => onKies(x, c, v)} />
+              <span className="pf-segment" role="radiogroup" aria-label={`Weergave voor ${x}`}>
+                <button type="button" role="radio" aria-checked={!v} className={!v ? 'aan' : ''} disabled={uit || !k} onClick={() => onKies(x, k, false)}>Streepje</button>
+                <button type="button" role="radio" aria-checked={v} className={v ? 'aan' : ''} disabled={uit || !k} onClick={() => onKies(x, k, true)}>Volle rij</button>
+              </span>
+            </div>
+          ); })}
+        </div>
+        <div className="pf-popvoet"><span style={{ flex: 1 }} /><button className="t-knop hoofd" onClick={onSluit}>Klaar</button></div>
+      </div>
+    </div>
+  );
+}
 export function KleurStalen({ waarde, onKies, uit = false, label = 'Kleur' }) {
   const eigen = !!waarde && !SOORT_KLEUREN.some(([c]) => c.toLowerCase() === String(waarde).toLowerCase());
   const [proef, setProef] = useState(null);

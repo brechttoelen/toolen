@@ -568,7 +568,22 @@
 .pf-instelknop { background: #111; color: #fff; border-top: 0; margin: auto -8px -8px; border-radius: 10px; padding: 0 16px; height: 44px; bottom: -8px; box-shadow: 0 -6px 12px 6px #fff; }
 .pf-instelknop:hover, .pf-instelknop.open { background: #2a2a2a; }
 .pf-levpaneel .pf-instelknop { margin-top: auto; }
-/* Soortkleur als volle lichte rij (keuze in Filter). */
-.pf-tabel.soortvol tr.pf-soortrij > td { background: color-mix(in srgb, var(--soort) 13%, #fff); }
-.pf-tabel.soortvol tr.pf-soortrij > td:first-child { box-shadow: none; }
-.pf-tabel.soortvol tbody tr.pf-soortrij:hover td, .pf-tabel.soortvol tr.pf-soortrij.gekozen td { background: color-mix(in srgb, var(--soort) 24%, #fff); }
+/* Soortkleur als volle lichte rij (per soort in te stellen). */
+.pf-tabel tr.pf-soortrij.vol > td { background: color-mix(in srgb, var(--soort) 13%, #fff); }
+.pf-tabel tr.pf-soortrij.vol > td:first-child { box-shadow: none; }
+.pf-tabel tbody tr.pf-soortrij.vol:hover td, .pf-tabel tr.pf-soortrij.vol.gekozen td { background: color-mix(in srgb, var(--soort) 24%, #fff); }
+/* Pop-up in het midden (kleur en weergave per soort). */
+.pf-pop-achter { position: fixed; inset: 0; z-index: 120; background: rgba(2,32,86,.28); display: grid; place-items: center; padding: 20px; }
+.pf-pop { width: 640px; max-width: 100%; max-height: 100%; background: #fff; border-radius: 14px; box-shadow: var(--t-schaduw-zweef); display: flex; flex-direction: column; overflow: hidden; }
+.pf-popkop { display: flex; gap: 12px; align-items: flex-start; padding: 18px 20px 14px; border-bottom: 1px solid var(--t-rand); }
+.pf-popkop h2 { margin: 0; font-family: var(--font-titel); font-stretch: 112%; font-size: 20px; font-weight: 700; }
+.pf-poplijf { overflow: auto; padding: 6px 20px; }
+.pf-popvoet { display: flex; padding: 12px 20px; border-top: 1px solid var(--t-rand); }
+.pf-soortinstel { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--t-rand); }
+.pf-soortinstel:first-child { border-top: 0; }
+.pf-soortinstel .voorbeeld { height: 38px; display: flex; align-items: center; padding: 0 12px; border: 1px solid var(--t-rand); border-radius: 8px; font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pf-segment { display: inline-flex; border: 1px solid var(--t-rand-sterk, #C9CFDA); border-radius: 8px; overflow: hidden; }
+.pf-segment button { all: unset; cursor: pointer; padding: 0 12px; height: 32px; font-size: 13px; display: grid; place-items: center; }
+.pf-segment button.aan { background: #111; color: #fff; font-weight: 600; }
+.pf-segment button:disabled { opacity: .4; cursor: default; }
+@media (max-width: 640px) { .pf-soortinstel { grid-template-columns: 1fr; gap: 8px; } }
