@@ -7,9 +7,10 @@ import { dagLijst, label, dagNaam, kanTotTekst, sleutel, uitSleutel, canoniek, u
 import { locatieTekst, momentNaam, momentDagen, bestelRijen, aantalTekst } from './bestelling';
 import { machineLabels } from './machines';
 import { leveringInTaak } from './itemPlanning';
-import { StatusKeuze, STATUS_TAAK, Seg, Chips, Bewaarveld, TabNotities, DagKiezer, Keuze, Zoek, Paneel, SoortInstel, SoortIcoon } from './gedeeld';
+import { StatusKeuze, STATUS_TAAK, Seg, Bewaarveld, TabNotities, DagKiezer, Keuze, Zoek, Paneel, SoortInstel, SoortIcoon } from './gedeeld';
 import { opId, soortKleur, soortVol, soortInst, soortSorteer } from './data';
 import TaakPaneel from './TaakPaneel';
+import { Icoon } from '../maps/iconen';
 import { useUrlStaat } from '../urlStaat';
 import RijKaart from './RijKaart';
 import { bevestig } from '../maps/dialoog';
@@ -322,7 +323,14 @@ export default function TabPlanning({ f, planId, naar }) {
           <button className={`t-knop ${nFilters ? 'aan' : ''}`} aria-expanded={filterOpen} onClick={() => setFilterOpen(!filterOpen)}>Filter{nFilters ? ` · ${nFilters}` : ''}</button>
           {filterOpen && <div className="pf-filterpop" role="dialog" aria-label="Filter" style={{ width: 360 }}>
             <span className="t-label">Soort</span>
-            <Chips waarde={soort} onChange={setSoort} opties={soorten.map((s) => [s, s])} />
+            <div className="pf-ooglijst">
+              {soorten.filter((x) => x !== 'Alles').map((x) => { const weg = soortWeg.has(x); const k = soortKleur(f, x); return (
+                <div key={x} className={`${weg ? 'weg' : ''} ${soort === x ? 'solo' : ''}`}>
+                  <button type="button" className="oog" aria-pressed={!weg} aria-label={weg ? `${x} tonen` : `${x} verbergen`} title={weg ? 'Tonen' : 'Verbergen'} onClick={() => { const n = new Set(soortWeg); if (weg) n.delete(x); else n.add(x); setSoortWeg(n); }}><Icoon naam={weg ? 'oogdicht' : 'oog'} maat={18} /></button>
+                  <button type="button" className="naam" aria-pressed={soort === x} title={soort === x ? 'Weer alle soorten tonen' : 'Enkel deze soort tonen'} onClick={() => setSoort(soort === x ? 'Alles' : x)}>{ik(x) || <i style={{ background: k || '#C9CFDA' }} />}<span>{x}</span>{soort === x && <small>enkel deze</small>}</button>
+                </div>
+              ); })}
+            </div>
             <label className="pf-rij" style={{ gap: 8 }}><input type="checkbox" checked={enkelOpen} onChange={() => setEnkelOpen(!enkelOpen)} /> Enkel wat nog open is</label>
             <label className="pf-rij" style={{ gap: 8 }}><input type="checkbox" checked={toonProg} onChange={() => setToonProg(!toonProg)} /> Programma tonen</label>
             <label className="pf-rij" style={{ gap: 8 }}><input type="checkbox" checked={legeDagen} onChange={() => setLegeDagen(!legeDagen)} /> Lege dagen tonen</label>

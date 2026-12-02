@@ -107,13 +107,17 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
   const groepen = [...new Set(f.items.map((i) => i.groep_id).filter(Boolean))];
   const laaggroepen = [...new Set(f.lagen.map((l) => l.map).filter(Boolean))];
   const koppel = (rij) => f.voegToe('taak_koppelingen', { taak_id: t.id, ...rij });
+  // Plaatsen die al in de planning gebruikt zijn (vrije tekst), om opnieuw te kiezen; een nieuwe typ je en bevestig je met Tab of Enter.
+  const plaatsen = [...new Set((f.d.taken || []).map((x) => (x.waar_tekst || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'nl'));
   const waarOpties = [
+    ...plaatsen.map((n) => ({ id: `plaats:${n}`, naam: n, groep: 'Plaats' })),
     ...f.lagen.map((l) => ({ id: `laag:${l.id}`, naam: l.naam, groep: 'Hele laag' })),
     ...laaggroepen.map((g) => ({ id: `map:${g}`, naam: g, groep: 'Laaggroep' })),
     ...groepen.map((g) => { const n = f.items.filter((i) => i.groep_id === g); return { id: `groep:${g}`, naam: `${n[0]?.naam || 'Groep'} (${n.length} items)`, groep: 'Groep op de kaart' }; }),
     ...f.items.filter((i) => i.naam && !kop.some((x) => x.item_id === i.id)).map((i) => ({ id: `item:${i.id}`, naam: i.naam, sub: laagMap.get(i.laag_id)?.naam || (i.vast ? 'Vast item van de locatie' : ''), groep: 'Item op de kaart' })),
   ];
   const kiesWaar = (id) => {
+    if (id && String(id).startsWith('plaats:')) { w({ waar_tekst: String(id).slice(7) }); return; }
     if (!id) return;
     const [soort, ...rest] = id.split(':'); const v = rest.join(':');
     if (soort === 'laag') koppel({ soort: 'laag', laag_id: v, label: laagMap.get(v)?.naam });
@@ -172,8 +176,8 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
       </div>
       {instel && <>
       <div className="pf-sectie" ref={instelRef}>Instellen</div>
-      {s && <label className="pf-veld"><span className="t-label">Waar · item, laag of groep zoeken, of een plaats typen</span>
-          <Keuze waarde={null} opties={waarOpties} vrij tekst={t.waar_tekst || ''} label="Waar" leeg="Vrije tekst wissen" placeholder="Zoek een item, laag of groep op de kaart, of typ een plaats"
+      {s && <label className="pf-veld"><span className="t-label">Waar · kies een plaats of typ een nieuwe (Tab of Enter voegt ze toe)</span>
+          <Keuze waarde={null} opties={waarOpties} vrij tekst={t.waar_tekst || ''} label="Waar" leeg="Vrije tekst wissen" placeholder="Plaats, of een item, laag of groep op de kaart"
             onChange={kiesWaar} onVrij={(v) => w({ waar_tekst: v || null })} style={{ width: '100%' }} /></label>}
       <div className="pf-blok">
         <label className="pf-veld"><span className="t-label">Taak</span><Bewaarveld klasse="t-veld" waarde={t.titel} uit={!s} label="Taak" onBewaar={(v) => v.trim() && w({ titel: v.trim() })} /></label>

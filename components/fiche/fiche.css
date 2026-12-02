@@ -604,3 +604,18 @@
 
 .pf-soorticoon { display: inline-flex; flex: none; vertical-align: -3px; margin-right: 6px; }
 .pf-icoonkeuze { max-height: 190px; overflow: auto; }
+
+/* Soorten in het filter: oogje om te tonen of verbergen (zoals bij lagen), naam = enkel deze soort. */
+.pf-ooglijst { display: flex; flex-direction: column; margin: 2px -6px 6px; }
+.pf-ooglijst > div { display: flex; align-items: center; border-radius: 8px; }
+.pf-ooglijst > div:hover, .pf-ooglijst > div.solo { background: var(--t-vlak, #F4F5F8); }
+.pf-ooglijst .oog { all: unset; cursor: pointer; width: 36px; height: 36px; display: grid; place-items: center; color: var(--t-tekst); border-radius: 8px; flex: none; }
+.pf-ooglijst .oog:hover { background: rgba(0,0,0,.07); }
+.pf-ooglijst .weg .oog { color: var(--t-tekst-2); opacity: .6; }
+.pf-ooglijst .naam { all: unset; cursor: pointer; flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 36px; padding-right: 8px; font-size: 14px; }
+.pf-ooglijst .naam i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.pf-ooglijst .naam .pf-soorticoon { margin: 0; }
+.pf-ooglijst .naam span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-ooglijst .naam small { color: var(--t-tekst-2); font-size: 12px; }
+.pf-ooglijst .weg .naam span { color: var(--t-tekst-2); text-decoration: line-through; }
+.pf-ooglijst .oog:focus-visible, .pf-ooglijst .naam:focus-visible { outline: 2px solid var(--t-blauw-donker); outline-offset: -2px; }
