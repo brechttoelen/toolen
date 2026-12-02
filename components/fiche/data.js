@@ -119,7 +119,7 @@ export function useFiche(planId) {
   // vol: true = de hele rij licht ingekleurd, false = een streepje vooraan; niet meegegeven = blijft zoals het was.
   const soortKleurZet = useCallback(async (soort, kleur, vol) => {
     const k = String(soort || '').trim().toLowerCase(); if (!k) return false;
-    const pas = (oud) => { const n = { ...(oud || {}) }; if (kleur) { const v = vol === undefined ? !!n[k]?.vol : !!vol; n[k] = v ? { kleur, vol: true } : { kleur }; } else delete n[k]; return n; };
+    const pas = (oud) => { const n = { ...(oud || {}) }; if (kleur) { const v = vol === undefined ? (n[k]?.vol ? (n[k]?.streep ? 'beide' : true) : false) : vol; n[k] = v === 'beide' ? { kleur, vol: true, streep: true } : v ? { kleur, vol: true } : { kleur }; } else delete n[k]; return n; };
     const ev = st.event;
     if (ev) {
       const nieuw = pas(ev.soortkleuren);
@@ -175,7 +175,8 @@ export const getalTekst = (n) => (n == null ? '' : String(Number(n)).replace('.'
 
 export function soortVol(f, soort) {
   const k = String(soort || '').trim().toLowerCase(); if (!k) return false;
-  return !!(f.event?.soortkleuren || f.plan?.instellingen?.soortkleuren || {})[k]?.vol;
+  const x = (f.event?.soortkleuren || f.plan?.instellingen?.soortkleuren || {})[k];
+  return x?.vol ? (x.streep ? 'beide' : true) : false; // false = streepje, true = volle rij, 'beide' = allebei
 }
 
 // Leverancier van een item: overschrijving > herkomst > leverancier van het element > standaard van het plan

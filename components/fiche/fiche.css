@@ -587,3 +587,6 @@
 .pf-segment button.aan { background: #111; color: #fff; font-weight: 600; }
 .pf-segment button:disabled { opacity: .4; cursor: default; }
 @media (max-width: 640px) { .pf-soortinstel { grid-template-columns: 1fr; gap: 8px; } }
+
+.pf-tabel tr.pf-soortrij.vol.streep > td:first-child { box-shadow: inset 5px 0 0 var(--soort); }
+.pf-pop { width: 720px; }

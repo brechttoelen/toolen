@@ -264,11 +264,12 @@ export function SoortInstel({ soorten, kleur, vol, uit = false, sub = '', onKies
         <div className="pf-poplijf">
           {soorten.map((x) => { const k = kleur(x); const v = vol(x); return (
             <div key={x} className="pf-soortinstel">
-              <div className="voorbeeld" style={k ? (v ? { background: `color-mix(in srgb, ${k} 16%, #fff)` } : { boxShadow: `inset 5px 0 0 ${k}` }) : undefined}><b>{x}</b></div>
+              <div className="voorbeeld" style={k ? { background: v ? `color-mix(in srgb, ${k} 16%, #fff)` : undefined, boxShadow: v === true ? undefined : `inset 5px 0 0 ${k}` } : undefined}><b>{x}</b></div>
               <KleurStalen waarde={k} uit={uit} label={`Kleur voor ${x}`} onKies={(c) => onKies(x, c, v)} />
               <span className="pf-segment" role="radiogroup" aria-label={`Weergave voor ${x}`}>
                 <button type="button" role="radio" aria-checked={!v} className={!v ? 'aan' : ''} disabled={uit || !k} onClick={() => onKies(x, k, false)}>Streepje</button>
-                <button type="button" role="radio" aria-checked={v} className={v ? 'aan' : ''} disabled={uit || !k} onClick={() => onKies(x, k, true)}>Volle rij</button>
+                <button type="button" role="radio" aria-checked={v === true} className={v === true ? 'aan' : ''} disabled={uit || !k} onClick={() => onKies(x, k, true)}>Volle rij</button>
+                <button type="button" role="radio" aria-checked={v === 'beide'} className={v === 'beide' ? 'aan' : ''} disabled={uit || !k} onClick={() => onKies(x, k, 'beide')}>Beide</button>
               </span>
             </div>
           ); })}
