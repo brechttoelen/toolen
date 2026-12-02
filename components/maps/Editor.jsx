@@ -467,6 +467,8 @@ export default function Editor({ planId }) {
   // Ingebed naast de planning (fiche › taak › Items aanduiden): de fiche blijft open en volgt mee via berichten.
   const ingebed = typeof window !== 'undefined' && window.parent !== window && new URLSearchParams(window.location.search).get('ingebed') === '1';
   const toonTerug = useRef(null);
+  const [eigenFiche, setEigenFiche] = useState(null); // ingebed: de items van de open taak, zoals de fiche ze kent (gele gloed)
+  useEffect(() => { if (ingebed && taakDoel?.id) { setEigenFiche(null); try { window.parent.postMessage({ bron: 'toolen-kaart', soort: 'hallo', taak: taakDoel.id }, window.location.origin); } catch {} } }, [ingebed, taakDoel?.id]);
   const naarFiche = (soort, taak) => { try { window.parent.postMessage({ bron: 'toolen-kaart', soort, taak }, window.location.origin); } catch {} };
   useEffect(() => {
     if (!ingebed) return undefined;
@@ -487,7 +489,7 @@ export default function Editor({ planId }) {
         }
         return;
       }
-      if (e.data.soort === 'ververs') { planningVerouderd(planId); return; }
+      if (e.data.soort === 'gloed') { setEigenFiche(new Set(Array.isArray(e.data.ids) ? e.data.ids : [])); return; }
       if (e.data.soort !== 'taak' || !e.data.id) return;
       maps().from('taken').select('id, titel').eq('id', e.data.id).maybeSingle().then(({ data }) => { if (data) { setTaakDoel({ id: data.id, titel: data.titel, n: 0 }); setGereedschap('lasso'); } });
     };
@@ -501,10 +503,12 @@ export default function Editor({ planId }) {
     // Naast de planning: wie een item aanklikt dat al aan de taak hangt, koppelt het weer los (aan/uit per klik).
     if (ingebed && !rijen.length && heeft.size) {
       const r = await maps().from('taak_koppelingen').delete().eq('taak_id', taakDoel.id).in('item_id', [...heeft]); if (r.error) { setMelding(foutTekst(r.error)); return; }
+      setEigenFiche((e0) => { const n = new Set(e0 || []); for (const x of heeft) n.delete(x); return n; });
       planningVerouderd(planId); setTaakDoel((t) => (t ? { ...t, n: Math.max(0, t.n - heeft.size) } : t)); naarFiche('gekoppeld', taakDoel.id);
       setMelding(`${heeft.size} ${heeft.size === 1 ? 'item' : 'items'} losgekoppeld van "${taakDoel.titel}".`); return;
     }
     if (rijen.length) { const r = await maps().from('taak_koppelingen').insert(rijen); if (r.error) { setMelding(foutTekst(r.error)); return; } }
+    if (ingebed && rijen.length) setEigenFiche((e0) => new Set([...(e0 || []), ...rijen.map((x) => x.item_id)]));
     planningVerouderd(planId);
     setTaakDoel((t) => (t ? { ...t, n: t.n + rijen.length } : t));
     if (ingebed) naarFiche('gekoppeld', taakDoel.id);
@@ -2245,13 +2249,15 @@ export default function Editor({ planId }) {
     const teken = () => {
       if (!map.isStyleLoaded?.()) return false;
       const feats = []; const eigenIds = []; const andereIds = [];
-      if (taakDoel && planningD) {
+      if (taakDoel && (planningD || eigenFiche)) {
         const sterkte = new Map();
-        for (const k of planningD.koppelingen || []) {
+        for (const k of planningD?.koppelingen || []) {
+          if (eigenFiche && k.taak_id === taakDoel.id) continue; // de fiche weet het recentst wat aan deze taak hangt
           const eigen = k.taak_id === taakDoel.id ? 2 : 1;
           const ids = k.item_id ? [k.item_id] : k.groep_id ? items.filter((i) => i.groep_id === k.groep_id).map((i) => i.id) : k.laag_id ? items.filter((i) => i.laag_id === k.laag_id).map((i) => i.id) : [];
           for (const id of ids) sterkte.set(id, Math.max(sterkte.get(id) || 0, eigen));
         }
+        for (const id of eigenFiche || []) sterkte.set(id, 2);
         for (const i of items) { const n = sterkte.get(i.id); if (n) (n === 2 ? eigenIds : andereIds).push(i.id); if (n && i.geometrie?.type === 'Point') feats.push({ type: 'Feature', properties: { eigen: n === 2 }, geometry: i.geometrie }); }
       }
       const data = { type: 'FeatureCollection', features: feats };
@@ -2273,7 +2279,7 @@ export default function Editor({ planId }) {
     if (teken()) return undefined;
     const t = setInterval(() => { if (teken()) clearInterval(t); }, 400);
     return () => clearInterval(t);
-  }, [taakDoel?.id, planningD, items]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [taakDoel?.id, planningD, items, eigenFiche]); // eslint-disable-line react-hooks/exhaustive-deps
   const planFocus = useMemo(() => {
     if (!planFilter || !planningD) return null;
     // Wat te plannen valt: elementen op de kaart; voor levering en ophaling enkel wat een leverancier heeft.

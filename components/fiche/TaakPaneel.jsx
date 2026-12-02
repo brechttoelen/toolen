@@ -28,13 +28,25 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
     const op = (e) => {
       if (e.origin !== window.location.origin || e.data?.bron !== 'toolen-kaart') return;
       if (e.data.soort === 'gekoppeld' && e.data.taak) ververs('taak_koppelingen', 'taak_id', e.data.taak);
+      if (e.data.soort === 'hallo') stuurGloed();
       if (e.data.soort === 'klaar') setKaartOpen(null);
     };
     window.addEventListener('message', op); return () => window.removeEventListener('message', op);
   }, [kaartOpen, ververs]);
-  // Koppelingen gewijzigd in het paneel (kruisje, zoekveld): de kaart ernaast ververst haar gele gloed.
-  const kopSleutel = (f.d.taak_koppelingen || []).filter((k) => k.taak_id === taakId).map((k) => k.id).join();
-  useEffect(() => { if (kaartOpen) kaartRef.current?.contentWindow?.postMessage({ bron: 'toolen-fiche', soort: 'ververs' }, window.location.origin); }, [kopSleutel, kaartOpen]);
+  // De kaart ernaast krijgt van hier welke items aan deze taak hangen (gele gloed): meteen bij elke wijziging in het
+  // paneel (kruisje, zoekveld) en wanneer de kaart erom vraagt ('hallo'), zonder zelf opnieuw op te halen.
+  const kopNu = (f.d.taak_koppelingen || []).filter((k) => k.taak_id === taakId);
+  const gloedIds = [...new Set(kopNu.flatMap((k) => (k.item_id ? [k.item_id] : k.laag_id ? f.items.filter((i) => i.laag_id === k.laag_id).map((i) => i.id) : k.soort === 'groep' && k.groep_id ? f.items.filter((i) => i.groep_id === k.groep_id).map((i) => i.id) : [])))];
+  const gloedRef = useRef(gloedIds); gloedRef.current = gloedIds;
+  const gloedSleutel = gloedIds.join();
+  const stuurGloed = () => kaartRef.current?.contentWindow?.postMessage({ bron: 'toolen-fiche', soort: 'gloed', ids: gloedRef.current }, window.location.origin);
+  useEffect(() => { if (kaartOpen) stuurGloed(); }, [gloedSleutel, kaartOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Zweven over een koppeling zoomt de kaart in (na een korte aarzeling); verdwijnt de koppeling, dan gaat de kaart terug.
+  const [zweefPil, setZweefPil] = useState(null); const zweefTimer = useRef(null);
+  const kopIds = kopNu.map((k) => k.id).join();
+  useEffect(() => { if (zweefPil && !kopIds.split(',').includes(zweefPil.id)) setZweefPil(null); }, [kopIds, zweefPil]);
+  useEffect(() => { if (kaartOpen) kaartRef.current?.contentWindow?.postMessage({ bron: 'toolen-fiche', soort: 'toon', ids: zweefPil?.ids || null, label: zweefPil?.label }, window.location.origin); }, [zweefPil?.id, kaartOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => clearTimeout(zweefTimer.current), []);
   useEffect(() => { if (kaartOpen && taakId && taakId !== kaartOpen) kaartRef.current?.contentWindow?.postMessage({ bron: 'toolen-fiche', soort: 'taak', id: taakId }, window.location.origin); }, [taakId, kaartOpen]);
   const dagen = (f.d.taak_dagen || []).filter((d) => d.taak_id === taakId).sort((a, b) => (a.anker === b.anker ? a.dag - b.dag : a.anker === 'start' ? -1 : 1));
   const kop = (f.d.taak_koppelingen || []).filter((k) => k.taak_id === taakId);
@@ -42,7 +54,6 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
   const s = f.schrijven;
   const w = (patch) => f.wijzig('taken', t.id, patch);
   const itemMap = opId(f.items); const laagMap = opId(f.lagen); const elMap = opId(f.elementen || []);
-  const naarKaart = (b) => { if (kaartOpen) kaartRef.current?.contentWindow?.postMessage({ bron: 'toolen-fiche', ...b }, window.location.origin); };
   const personen = [...(f.d.personen || [])].sort((a, b) => a.naam.localeCompare(b.naam));
   const team = (f.d.site_rollen || []).map((r) => personen.find((p) => p.id === r.persoon_id)).filter(Boolean);
   const andere = personen.filter((p) => !team.includes(p));
@@ -192,7 +203,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
           const ids = it ? [it.id] : k.laag_id ? f.items.filter((i) => i.laag_id === k.laag_id).map((i) => i.id) : k.soort === 'groep' && k.groep_id ? f.items.filter((i) => i.groep_id === k.groep_id).map((i) => i.id) : [];
           const naam = (it && (it.naam || elMap.get(it.element_id)?.naam || 'Zonder naam')) || (k.laag_id && `Laag ${laagMap.get(k.laag_id)?.naam || ''}`) || (k.laaggroep && `Laaggroep ${k.laaggroep}`) || (k.soort === 'groep' && `Groep ${k.label || ''}`) || null;
           if (it && hernoem?.id === k.id) return <span key={k.id} className="pf-pil bewerk"><input autoFocus value={hernoem.naam} placeholder={elMap.get(it.element_id)?.naam || 'Naam'} aria-label="Naam van het item" onChange={(e) => setHernoem({ id: k.id, naam: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); setHernoem(null); } }} onBlur={() => { const n = (hernoem?.naam || '').trim(); setHernoem(null); if (hernoem && n !== (it.naam || '')) { f.itemWijzig(it.id, { naam: n || null }); if (n) f.wijzig('taak_koppelingen', k.id, { label: n }); } }} /></span>;
-          return <span key={k.id} className={`pf-pil ${naam ? '' : 'let'}`} title={kaartOpen && ids.length ? 'Zweef om op de kaart in te zoomen' : undefined} onMouseEnter={() => ids.length && naarKaart({ soort: 'toon', ids, label: naam })} onMouseLeave={() => naarKaart({ soort: 'toon', ids: null })}>{naam || `${k.label || 'Koppeling'} · niet meer op de kaart`}{s && it && <button onClick={() => setHernoem({ id: k.id, naam: it.naam || '' })} aria-label="Naam geven" title="Naam geven of wijzigen">✎</button>}{s && <button onClick={() => f.wis('taak_koppelingen', k.id)} aria-label="Loskoppelen">✕</button>}</span>;
+          return <span key={k.id} className={`pf-pil ${naam ? '' : 'let'}`} title={kaartOpen && ids.length ? 'Zweef om op de kaart in te zoomen' : undefined} onMouseEnter={() => { clearTimeout(zweefTimer.current); if (ids.length && kaartOpen) zweefTimer.current = setTimeout(() => setZweefPil({ id: k.id, ids, label: naam }), 350); }} onMouseLeave={() => { clearTimeout(zweefTimer.current); setZweefPil(null); }}>{naam || `${k.label || 'Koppeling'} · niet meer op de kaart`}{s && it && <button onClick={() => setHernoem({ id: k.id, naam: it.naam || '' })} aria-label="Naam geven" title="Naam geven of wijzigen">✎</button>}{s && <button onClick={() => f.wis('taak_koppelingen', k.id)} aria-label="Loskoppelen">✕</button>}</span>;
         })}</div>}
         {kaartIds.length > 0 && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={kaartIds} eigen />}
         {s && f.plan?.id && <button className={`t-knop klein ${kaartOpen ? 'hoofd' : ''}`} onClick={() => (kaartOpen ? setKaartOpen(null) : setKaartOpen(t.id))} title="Opent de kaart naast de planning: wat je aanduidt, hangt aan deze taak. De planning blijft open.">{kaartOpen ? 'Kaart sluiten' : 'Items aanduiden op de kaart'}</button>}
