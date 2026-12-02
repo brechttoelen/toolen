@@ -2679,3 +2679,6 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 .fm-cb-legende span.ja, .fm-cb-legende span.nee { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid #1F2937; }
 .fm-cb-legende span.ja { background: #BBF7D0; } .fm-cb-legende span.nee { background: #FEE2E2; margin-left: 8px; }
 .fm-cb-plan-melding { position: absolute; top: 12px; right: 12px; max-width: 320px; margin: 0; }
+
+/* Ingebed naast de planning (fiche): enkel de kaart, zonder kop, gereedschap, laagkiezer of statusbalk. */
+.fm-ingebed .fm-topbalk, .fm-ingebed .fm-gereedschap, .fm-ingebed .fm-statusbalk, .fm-ingebed .fm-laagchip, .fm-ingebed .fm-chipstapel, .fm-ingebed .fm-leeg { display: none !important; }

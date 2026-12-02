@@ -234,6 +234,12 @@ export default function tekenhulp(ctx) {
       const k = kader; kader = null;
       map.dragPan.enable();
       map.getSource('fm-kader')?.setData({ type: 'FeatureCollection', features: [] });
+      // Lasso zonder slepen = een gewone klik: het item onder de muis (en zijn groep) selecteren.
+      if (!k.ring && k.vrij) {
+        const it = hitOp(map, k.a, st.current.items);
+        if (it && bewerkbaarRef.current(it)) { const ids = !st.current.iso && it.groep_id ? st.current.items.filter((x) => x.groep_id === it.groep_id && bewerkbaarRef.current(x)).map((x) => x.id) : [it.id]; selecteerLijst(ids, k.erbij); }
+        return;
+      }
       if (!k.ring) return;
       let vak = turf.polygon([k.ring]);
       // Een lus die zichzelf kruist: opsplitsen in geldige stukken.

@@ -486,6 +486,13 @@ export default function Editor({ planId }) {
     if (ingebed) naarFiche('gekoppeld', taakDoel.id);
     setMelding(rijen.length ? `${rijen.length} ${rijen.length === 1 ? 'item' : 'items'} gekoppeld aan "${taakDoel.titel}".` : 'Deze items hingen al aan de taak.');
   };
+  // Ingebed naast de planning: enkel de kaart (panelen dicht) en wat je aanklikt of omcirkelt hangt meteen aan de taak.
+  useEffect(() => { if (ingebed) setVolScherm(true); }, [ingebed]);
+  const koppelRef = useRef(null); koppelRef.current = koppelAanTaak;
+  useEffect(() => {
+    if (!ingebed || !taakDoel || (!geselecteerd && !extra.length)) return;
+    koppelRef.current().then(() => { setGeselecteerd(null); setExtra([]); });
+  }, [ingebed, taakDoel?.id, geselecteerd, extra]); // eslint-disable-line react-hooks/exhaustive-deps
   const sluitTaakDoel = (terug) => {
     if (ingebed) { naarFiche('klaar', taakDoel?.id); return; }
     const id = taakDoel?.id; setTaakDoel(null); setGereedschap('selecteer');
@@ -5059,7 +5066,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
   const snapAan = ['punten', 'lijnen', 'hoek', 'midden', 'grb'].filter((k) => snap[k]).length;
 
   return (
-    <div className="fm fm-editor" onClick={() => { if (menu) setMenu(null); if (uitklap) setUitklap(null); }}>
+    <div className={`fm fm-editor${ingebed ? ' fm-ingebed' : ''}`} onClick={() => { if (menu) setMenu(null); if (uitklap) setUitklap(null); }}>
       <header className={`fm-topbalk fm-wr-${werkruimte}`}>
         <a className="fm-terug" href={heeftModule('fiche') ? `/maps/${planId}/fiche` : '/maps/plannen'} aria-label={heeftModule('fiche') ? 'Terug naar de fiche' : 'Terug naar de plannen'} title={heeftModule('fiche') ? 'Terug naar de fiche' : 'Terug naar de plannen'}><Icoon naam="terug" /></a>
         <div className="fm-titel">
@@ -5533,9 +5540,9 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           {taakDoel && (
             <div className="fm-focusbalk" role="status" style={{ top: focusLijst ? 56 : 12 }}>
               {!ingebed && <button className="terug" onClick={() => sluitTaakDoel(true)}>‹ Terug naar de planning</button>}
-              <span className="tekst">Duid items aan voor <b>{taakDoel.titel}</b>{taakDoel.n ? ` · ${taakDoel.n} gekoppeld` : ''}</span>
-              <button className="weg" disabled={!geselecteerd && !extra.length} onClick={koppelAanTaak}>Koppel selectie ({[geselecteerd, ...extra].filter(Boolean).length})</button>
-              <button className="weg" onClick={() => sluitTaakDoel(false)}>Klaar</button>
+              <span className="tekst">{ingebed ? 'Klik een item aan of sleep er een lus rond: het hangt meteen aan ' : 'Duid items aan voor '}<b>{taakDoel.titel}</b>{taakDoel.n ? ` · ${taakDoel.n} gekoppeld` : ''}</span>
+              {!ingebed && <button className="weg" disabled={!geselecteerd && !extra.length} onClick={koppelAanTaak}>Koppel selectie ({[geselecteerd, ...extra].filter(Boolean).length})</button>}
+              {!ingebed && <button className="weg" onClick={() => sluitTaakDoel(false)}>Klaar</button>}
             </div>
           )}
           {planFilter && !focusLijst && !iso && (
