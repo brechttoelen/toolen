@@ -39,8 +39,12 @@ async function maakKaart(plan) {
   return { map, doos, klaar, markers: [], maplibregl, stijl };
 }
 
-export default function RijKaart({ plan, items, lagen = [], elementen = [], ids, onSluit, details = null }) {
+// eigen: een kaart voor dit blok alleen (het taakpaneel), zodat ze ook laadt terwijl de gedeelde kaart onder een rij openstaat.
+export default function RijKaart({ plan, items, lagen = [], elementen = [], ids, onSluit, details = null, eigen = false }) {
   const gast = useRef(null);
+  const kRef = useRef(null);
+  useEffect(() => () => { if (eigen && kRef.current) { try { kRef.current.map.remove(); } catch { /* al weg */ } kRef.current = null; } }, [eigen]);
+  const naamVan = (i) => i.naam || elementen.find((e) => e.id === i.element_id)?.naam || 'Zonder naam';
   const vak = useRef(null);
   // Bij het openen meeschuiven tot de onderkant van de luchtfoto in beeld staat.
   useEffect(() => { const t = setTimeout(() => vak.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60); return () => clearTimeout(t); }, [sleutelRef(ids)]);
@@ -48,14 +52,14 @@ export default function RijKaart({ plan, items, lagen = [], elementen = [], ids,
   const gekozen = useMemo(() => { const s = new Set(ids); return items.filter((i) => s.has(i.id) && i.geometrie?.type); }, [items, ids]);
   const sleutel = ids.join(',');
   // Lijst rechts: elementen met dezelfde naam samen, met hun aantal.
-  const lijst = useMemo(() => { const per = new Map(); for (const i of gekozen) { const k = `${i.velden?.binnen ? 'b' : 'u'}|${i.naam || ''}`; const g = per.get(k) || { i, n: 0, binnen: !!i.velden?.binnen }; g.n += 1; per.set(k, g); } return [...per.values()]; }, [gekozen]);
+  const lijst = useMemo(() => { const per = new Map(); for (const i of gekozen) { const k = `${i.velden?.binnen ? 'b' : 'u'}|${naamVan(i)}`; const g = per.get(k) || { i, n: 0, binnen: !!i.velden?.binnen }; g.n += 1; per.set(k, g); } return [...per.values()]; }, [gekozen]);
 
   useEffect(() => {
     let weg = false;
     (async () => {
       try {
-        if (!gedeeld) gedeeld = await maakKaart(plan);
-        const k = gedeeld; await k.klaar; if (weg || !gast.current) return;
+        if (eigen) { if (!kRef.current) kRef.current = await maakKaart(plan); } else { if (!gedeeld) gedeeld = await maakKaart(plan); kRef.current = gedeeld; }
+        const k = kRef.current; if (!k) return; await k.klaar; if (weg || !gast.current) return;
         gast.current.appendChild(k.doos); k.map.resize();
         const kies = new Set(ids);
         const lagenMap = new Map(lagen.map((l) => [l.id, l])); const elMap = new Map(elementen.map((e) => [e.id, e]));
@@ -90,17 +94,17 @@ export default function RijKaart({ plan, items, lagen = [], elementen = [], ids,
         setStand(p.length ? 'ok' : 'leeg');
       } catch (e) { console.error('kaart onder de rij', e); if (!weg) setStand('fout'); }
     })();
-    return () => { weg = true; if (gedeeld?.doos.parentNode) gedeeld.doos.parentNode.removeChild(gedeeld.doos); };
+    return () => { weg = true; const k = kRef.current; if (k?.doos.parentNode && (eigen || k.doos.parentNode === gast.current)) k.doos.parentNode.removeChild(k.doos); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sleutel]);
 
-  const naar = (i) => { const c = gedeeld?.plek?.get(i.id) || midden(i.geometrie); if (c && gedeeld) gedeeld.map.flyTo({ center: c, zoom: Math.max(gedeeld.map.getZoom(), 19), duration: 500 }); };
+  const naar = (i) => { const k = kRef.current; const c = k?.plek?.get(i.id) || midden(i.geometrie); if (c && k) k.map.flyTo({ center: c, zoom: Math.max(k.map.getZoom(), 19), duration: 500 }); };
   return (
     <div className="pf-rijkaart" ref={vak}>
       <div className="kaart" ref={gast}>{stand !== 'ok' && <span className="stand">{stand === 'laden' ? 'Kaart laden…' : stand === 'leeg' ? 'Deze regel heeft geen elementen met een plaats op de kaart.' : 'De kaart kon niet laden.'}</span>}</div>
       <div className="lijst">
         <div className="pf-rij" style={{ flexWrap: 'nowrap' }}><b style={{ flex: 1, fontWeight: 600 }}>{gekozen.length} {gekozen.length === 1 ? 'element' : 'elementen'}</b>{onSluit && <button className="pf-sluit" onClick={onSluit} aria-label="Kaart sluiten">✕</button>}</div>
-        <div className="namen">{lijst.map((x) => <button key={x.i.id} className="pf-lijstknop" onClick={() => naar(x.i)}><b>{x.n > 1 ? `${x.n} × ` : ''}{x.i.naam || 'Zonder naam'}</b>{details?.get(x.i.id) && <span className="detail">{details.get(x.i.id)}</span>}{x.binnen && <span>binnen · de opstelling staat in het binnenplan</span>}</button>)}</div>
+        <div className="namen">{lijst.map((x) => <button key={x.i.id} className="pf-lijstknop" onClick={() => naar(x.i)}><b>{x.n > 1 ? `${x.n} × ` : ''}{naamVan(x.i)}</b>{details?.get(x.i.id) && <span className="detail">{details.get(x.i.id)}</span>}{x.binnen && <span>binnen · de opstelling staat in het binnenplan</span>}</button>)}</div>
         {gekozen[0] && <a className="t-knop klein" href={`/maps/${plan.id}?item=${gekozen[0].id}`} style={{ textDecoration: 'none' }}>Open op de kaart</a>}
       </div>
     </div>
