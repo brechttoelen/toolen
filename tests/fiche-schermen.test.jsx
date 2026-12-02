@@ -58,8 +58,8 @@ describe('schermen van de fiche renderen zonder fouten', () => {
       });
     }
     it(`TaakPaneel${w ? '' : ' zonder wedstrijddag'}`, () => {
-      expect(renderToString(<TaakPaneel f={f} taakId={id(100)} onSluit={() => {}} />)).toContain('Plaatsen hekken');
-      expect(renderToString(<TaakPaneel f={f} taakId={id(101)} onSluit={() => {}} />)).toContain('Deadline');
+      expect(renderToString(<TaakPaneel f={f} taakId={id(100)} onSluit={() => {}} instelOpen />)).toContain('Plaatsen hekken');
+      expect(renderToString(<TaakPaneel f={f} taakId={id(101)} onSluit={() => {}} instelOpen />)).toContain('Deadline');
     });
   }
   it('planning toont taak, levering en programma op de juiste dag', () => {

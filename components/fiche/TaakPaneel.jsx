@@ -13,14 +13,14 @@ import { machineSoorten, toewijzingen, vrijVoorTaak, soortSleutel } from './mach
 import RijKaart from './RijKaart';
 import { bevestig } from '../maps/dialoog';
 
-export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige = null, volgende = null }) {
+export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige = null, volgende = null, instelOpen = false }) {
   const t = (f.d.taken || []).find((x) => x.id === taakId);
   const [extra, setExtra] = useState(null);   // 'dag' of 'reeks': het datumveld onder de knoppen
   const [extraDag, setExtraDag] = useState(null); // gekozen datum, nog niet bevestigd
   // De kaart naast de planning (iframe): aanduiden zonder de planning te verlaten. kaartOpen = de taak waarmee de
   // kaart geladen werd; wie daarna naar een andere taak bladert, stuurt de kaart een bericht in plaats van te herladen.
   const [kaartOpen, setKaartOpen] = useState(null);
-  const [instel, setInstel] = useState(false); const instelRef = useRef(null); // Instellen: dicht tot je de vaste knop onderaan gebruikt
+  const [instel, setInstel] = useState(instelOpen); const instelRef = useRef(null); // Instellen: dicht tot je de vaste knop onderaan gebruikt
   const [hernoem, setHernoem] = useState(null); // { id: koppeling, naam }: een gekoppeld item een naam geven
   const kaartRef = useRef(null);
   const ververs = f.ververs;
