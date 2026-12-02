@@ -80,7 +80,7 @@ export function Chips({ waarde, opties, onChange }) {
 // Eén keuzeveld voor de hele fiche: typen om te zoeken, pijltjes en Enter om te kiezen.
 //   opties: [{ id, naam, sub?, groep? }]. Met `vrij` mag je ook iets typen dat niet in de lijst staat (onVrij).
 //   Zonder `waarde` en met `tekst` toont het veld die vrije tekst.
-export function Keuze({ waarde, opties, onChange, leeg = 'Geen', label, uit = false, placeholder = 'Kies of typ…', vrij = false, tekst = '', onVrij, wisbaar = true, klasse = 't-veld', style, nieuw = '' }) {
+export function Keuze({ waarde, opties, onChange, leeg = 'Geen', label, uit = false, placeholder = 'Kies of typ…', vrij = false, tekst = '', onVrij, wisbaar = true, klasse = 't-veld', style, nieuw = '', bevestig = false }) {
   const gekozen = opties.find((o) => o.id === waarde) || null;
   const toon = gekozen ? gekozen.naam : (tekst || '');
   const [q, setQ] = useState(null);          // null = niet aan het typen
@@ -100,18 +100,26 @@ export function Keuze({ waarde, opties, onChange, leeg = 'Geen', label, uit = fa
     window.addEventListener('scroll', schuif, true); window.addEventListener('resize', plaats);
     return () => { window.removeEventListener('scroll', schuif, true); window.removeEventListener('resize', plaats); };
   }, [open]);
-  const kies = (o) => { sluit(); ref.current?.blur(); if (o) { if (o.id !== waarde) onChange(o.id); } else if (waarde || tekst) { if (waarde) onChange(null); if (vrij && tekst) onVrij?.(''); } };
+  // Kiezen uit de lijst haalt de focus weg; dat mag de half getypte tekst niet als nieuwe naam bewaren
+  // (zo ontstonden leveranciers als "d" en "d&" bij het zoeken naar D&D).
+  const kiest = useRef(false);
+  const zonderBewaren = () => { kiest.current = true; sluit(); ref.current?.blur(); kiest.current = false; };
+  // bevestig: een nieuwe naam ontstaat enkel met Enter of de regel "toevoegen" onderaan, nooit door weg te klikken.
+  const nieuweTekst = bevestig && vrij && (q || '').trim() && !opties.some((o) => o.naam.toLowerCase() === (q || '').trim().toLowerCase()) ? q.trim() : '';
+  const maakNieuw = () => { const t = nieuweTekst; zonderBewaren(); if (t) onVrij?.(t); };
+  const kies = (o) => { zonderBewaren(); if (o) { if (o.id !== waarde) onChange(o.id); } else if (waarde || tekst) { if (waarde) onChange(null); if (vrij && tekst) onVrij?.(''); } };
   const verlaat = () => {
+    if (kiest.current) return;
     if (q == null) return sluit();
     const t = q.trim();
     const exact = t && opties.find((o) => o.naam.toLowerCase() === t.toLowerCase());
     sluit();
-    if (exact) { if (exact.id !== waarde) onChange(exact.id); } else if (vrij && t !== toon) { if (waarde) onChange(null); onVrij?.(t); } else if (!t && (waarde || tekst)) kies(null);
+    if (exact) { if (exact.id !== waarde) onChange(exact.id); } else if (vrij && t !== toon) { if (bevestig && t) return; if (waarde) onChange(null); onVrij?.(t); } else if (!t && (waarde || tekst)) kies(null);
   };
   const toets = (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) doeOpen(); else setI((x) => Math.min(lijst.length - 1, x + 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setI((x) => Math.max(0, x - 1)); }
-    else if (e.key === 'Enter') { if (open && lijst[i] && (zoek || !vrij)) { e.preventDefault(); kies(lijst[i]); } else e.currentTarget.blur(); }
+    else if (e.key === 'Enter') { if (open && lijst[i] && (zoek || !vrij)) { e.preventDefault(); kies(lijst[i]); } else if (nieuweTekst) { e.preventDefault(); maakNieuw(); } else e.currentTarget.blur(); }
     else if (e.key === 'Escape') { if (open) { e.stopPropagation(); sluit(); e.currentTarget.blur(); } }
   };
   let vorigeGroep = null;
@@ -136,7 +144,7 @@ export function Keuze({ waarde, opties, onChange, leeg = 'Geen', label, uit = fa
           })}
           {/* nieuw (bv. "Nieuwe soort"): een knop om wat je typte als nieuwe keuze toe te voegen. */}
           {nieuw && vrij && zoek && !opties.some((o) => o.naam.toLowerCase() === zoek)
-            ? <button type="button" className="nieuw" onClick={() => { const t = q.trim(); sluit(); ref.current?.blur(); if (waarde) onChange(null); onVrij?.(t); }}>+ {nieuw} “{q.trim()}”</button>
+            ? <button type="button" className="nieuw" onClick={() => { const t = q.trim(); zonderBewaren(); if (waarde) onChange(null); onVrij?.(t); }}>+ {nieuw} “{q.trim()}”</button>
             : nieuw && vrij && !zoek ? <div className="niets">Typ een naam om een {nieuw.toLowerCase()} te maken</div> : <>
               {!lijst.length && <div className="niets">{vrij && zoek ? `Enter: “${q.trim()}” als vrije tekst` : 'Niets gevonden'}</div>}
               {vrij && zoek && lijst.length > 0 && !lijst.some((o) => o.naam.toLowerCase() === zoek) && <div className="niets">Tab: “{q.trim()}” als vrije tekst</div>}

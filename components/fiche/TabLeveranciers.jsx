@@ -228,7 +228,7 @@ export default function TabLeveranciers({ f }) {
         <button className={`t-knop ${notOpen ? 'aan' : ''}`} onClick={() => setNotOpen(!notOpen)}>Notities{nNotities ? ` · ${nNotities}` : ''}</button>
         {f.schrijven && <KnopPaneel label="+ Leverancier" hoofd rechts breed={340}>
           {(sluit) => <><span className="t-label">Leverancier toevoegen aan deze site</span>
-            <Keuze waarde={null} vrij label="Leverancier toevoegen" placeholder="Kies of typ een nieuwe naam" style={{ width: '100%' }}
+            <Keuze waarde={null} vrij bevestig nieuw="Nieuwe leverancier" label="Leverancier toevoegen" placeholder="Kies of typ een nieuwe naam" style={{ width: '100%' }}
               opties={f.d.leveranciers.filter((l) => !opSite.has(l.id) && !opKaart.has(l.id) && l.actief !== false).map((l) => ({ id: l.id, naam: l.naam, sub: l.categorieen?.join(', ') || '' }))}
               onChange={(v) => { if (v) { voegLevToe(v); sluit(); } }} onVrij={(v) => { if (v) { nieuweNaam(v); sluit(); } }} />
             <span className="pf-stil pf-klein">Wie materiaal op de kaart heeft, staat er al vanzelf.</span></>}

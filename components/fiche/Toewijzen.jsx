@@ -43,7 +43,7 @@ function LevKeuze({ waarde, namen, uit, onKies, label, breed = 200 }) {
   const inLijst = !!waarde && namen.includes(waarde);
   return (
     <span onClick={(e) => e.stopPropagation()} style={{ display: 'inline-flex', width: breed, maxWidth: '100%' }}>
-      <Keuze waarde={inLijst ? waarde : null} tekst={inLijst ? '' : (waarde || '')} opties={opties} vrij uit={uit} label={label} placeholder={ZONDER} leeg={ZONDER}
+      <Keuze waarde={inLijst ? waarde : null} tekst={inLijst ? '' : (waarde || '')} opties={opties} vrij bevestig nieuw="Nieuwe leverancier" uit={uit} label={label} placeholder={ZONDER} leeg={ZONDER}
         onChange={(v) => onKies(v || '')} onVrij={(t) => onKies(t || '')} style={{ width: '100%' }} />
     </span>
   );
