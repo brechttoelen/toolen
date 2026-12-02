@@ -76,7 +76,7 @@ export async function doekenBlad({ lijst, titel, sub = '', link = '', beelden = 
   // ---- Kop ----
   doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.setTextColor(14, 26, 51); doc.text(`Doeken · ${titel}`, M, M + 6);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(74, 90, 117);
-  doc.text([sub, `${lijst.length} ${lijst.length === 1 ? 'doek' : 'doeken'}`, `${nl(lijst.reduce((a, x) => a + x.plat.opp, 0))} m2`, new Date().toLocaleDateString('nl-BE')].filter(Boolean).join(' · '), M, M + 12);
+  doc.text([sub, `${lijst.length} ${lijst.length === 1 ? 'doek' : 'doeken'}`, (() => { const recht = lijst.reduce((a, x) => a + x.plat.L * x.plat.H, 0); const netto = lijst.reduce((a, x) => a + x.plat.opp, 0); return Math.abs(recht - netto) > 0.05 ? `${nl(recht)} m2 te drukken (breedte x hoogte), ${nl(netto)} m2 netto` : `${nl(recht)} m2`; })(), new Date().toLocaleDateString('nl-BE')].filter(Boolean).join(' · '), M, M + 12);
   let rechts = W - M;
   if (link) {
     try { const QR = (await import('qrcode')).default; const qr = await QR.toDataURL(link, { margin: 0, width: 240 }); doc.addImage(qr, 'PNG', W - M - 16, M - 2, 16, 16); rechts = W - M - 19; } catch { /* zonder QR */ }
@@ -176,15 +176,17 @@ export async function doekenBlad({ lijst, titel, sub = '', link = '', beelden = 
   // ---- Tabel ----
   const tx = W - M - tabelW; let ty = vy + 1;
   doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(74, 90, 117);
-  doc.text('Nr', tx, ty); doc.text('Breedte × hoogte', tx + 8, ty); doc.text('m2', tx + 44, ty); doc.text('Plaats · ontwerp', tx + 54, ty);
+  doc.text('Nr', tx, ty); doc.text('Breedte × hoogte', tx + 8, ty); doc.text('m2 (B x H)', tx + 40, ty); doc.text('netto', tx + 57, ty); doc.text('Plaats · ontwerp', tx + 68, ty);
   doc.setDrawColor(227, 232, 239); doc.setLineWidth(0.2); doc.line(tx, ty + 1.5, W - M, ty + 1.5); ty += 5.5;
   const stap = Math.min(5.2, (vh - 8) / lijst.length);
   doc.setFontSize(Math.max(5, Math.min(7.5, stap * 1.9)));
   for (const d of lijst) {
     doc.setFont('helvetica', 'bold'); doc.setTextColor(198, 40, 40); doc.text(String(d.nr), tx, ty);
     doc.setTextColor(14, 26, 51); doc.text(`${mm(d.plat.L)} × ${mm(d.plat.H)}${d.plat.schuin ? ' schuin' : ''}`, tx + 8, ty);
-    doc.setFont('helvetica', 'normal'); doc.text(nl(d.plat.opp, 2), tx + 44, ty);
-    doc.setTextColor(74, 90, 117); doc.text(doc.splitTextToSize([d.soort, d.kant, d.ontwerp].filter(Boolean).join(' · '), tabelW - 54)[0], tx + 54, ty);
+    // m2: de rechthoek breedte x hoogte (wat de drukker drukt en aanrekent); netto enkel als de vorm kleiner is.
+    doc.setFont('helvetica', 'bold'); doc.text(nl(d.plat.L * d.plat.H, 2), tx + 40, ty);
+    doc.setFont('helvetica', 'normal'); if (Math.abs(d.plat.L * d.plat.H - d.plat.opp) > 0.005) doc.text(nl(d.plat.opp, 2), tx + 57, ty);
+    doc.setTextColor(74, 90, 117); doc.text(doc.splitTextToSize([d.soort, d.kant, d.ontwerp].filter(Boolean).join(' · '), tabelW - 68)[0], tx + 68, ty);
     ty += stap;
   }
 
