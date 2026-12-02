@@ -2244,7 +2244,7 @@ export default function Editor({ planId }) {
     const map = mapRef.current; if (!map) return undefined;
     const teken = () => {
       if (!map.isStyleLoaded?.()) return false;
-      const feats = [];
+      const feats = []; const eigenIds = []; const andereIds = [];
       if (taakDoel && planningD) {
         const sterkte = new Map();
         for (const k of planningD.koppelingen || []) {
@@ -2252,17 +2252,21 @@ export default function Editor({ planId }) {
           const ids = k.item_id ? [k.item_id] : k.groep_id ? items.filter((i) => i.groep_id === k.groep_id).map((i) => i.id) : k.laag_id ? items.filter((i) => i.laag_id === k.laag_id).map((i) => i.id) : [];
           for (const id of ids) sterkte.set(id, Math.max(sterkte.get(id) || 0, eigen));
         }
-        for (const i of items) { const n = sterkte.get(i.id); if (!n || !i.geometrie?.type) continue; const g = i.geometrie; feats.push({ type: 'Feature', properties: { eigen: n === 2 }, geometry: g.type === 'Polygon' ? { type: 'LineString', coordinates: g.coordinates[0] } : g }); }
+        for (const i of items) { const n = sterkte.get(i.id); if (n) (n === 2 ? eigenIds : andereIds).push(i.id); if (n && i.geometrie?.type === 'Point') feats.push({ type: 'Feature', properties: { eigen: n === 2 }, geometry: i.geometrie }); }
       }
       const data = { type: 'FeatureCollection', features: feats };
+      // De lijnen en vlakken volgen de getekende vorm (bron fm-vormen: bochten, breedte), niet de ruwe basislijn.
+      const filt = (ids) => ['all', ['!=', ['geometry-type'], 'Point'], ['in', ['get', 'id'], ['literal', ids]]];
       try {
+        if (!map.getSource('fm-vormen')) return false;
         if (!map.getSource('fm-taakgloed')) {
-          if (!feats.length) return true;
+          if (!eigenIds.length && !andereIds.length) return true;
           map.addSource('fm-taakgloed', { type: 'geojson', data });
           const voor = ['fm-vulling', 'fm-lijn-vol', 'fm-punt'].find((l) => map.getLayer(l));
-          map.addLayer({ id: 'fm-taakgloed-lijn', type: 'line', source: 'fm-taakgloed', filter: ['!=', ['geometry-type'], 'Point'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#FFD400', 'line-width': ['case', ['get', 'eigen'], 16, 9], 'line-blur': ['case', ['get', 'eigen'], 6, 5], 'line-opacity': ['case', ['get', 'eigen'], 0.95, 0.55] } }, voor);
-          map.addLayer({ id: 'fm-taakgloed-punt', type: 'circle', source: 'fm-taakgloed', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-color': '#FFD400', 'circle-radius': ['case', ['get', 'eigen'], 18, 12], 'circle-blur': 0.6, 'circle-opacity': ['case', ['get', 'eigen'], 0.95, 0.55] } }, voor);
-        } else map.getSource('fm-taakgloed').setData(data);
+          const lijn = (id, ids, w, o) => map.addLayer({ id, type: 'line', source: 'fm-vormen', filter: filt(ids), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#FFD400', 'line-width': w, 'line-blur': 5, 'line-opacity': o } }, voor);
+          lijn('fm-taakgloed-ander', andereIds, 9, 0.55); lijn('fm-taakgloed-eigen', eigenIds, 15, 0.95);
+          map.addLayer({ id: 'fm-taakgloed-punt', type: 'circle', source: 'fm-taakgloed', paint: { 'circle-color': '#FFD400', 'circle-radius': ['case', ['get', 'eigen'], 18, 12], 'circle-blur': 0.6, 'circle-opacity': ['case', ['get', 'eigen'], 0.95, 0.55] } }, voor);
+        } else { map.getSource('fm-taakgloed').setData(data); map.setFilter('fm-taakgloed-ander', filt(andereIds)); map.setFilter('fm-taakgloed-eigen', filt(eigenIds)); }
       } catch { return false; }
       return true;
     };
