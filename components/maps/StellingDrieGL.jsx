@@ -353,6 +353,29 @@ export function omkader(T, w, g) {
   const sh = w.zon.shadow.camera; sh.left = -r * 1.4; sh.right = r * 1.4; sh.top = r * 1.4; sh.bottom = -r * 1.4; sh.near = 0.5; sh.far = r * 6; sh.updateProjectionMatrix();
   return { c, r };
 }
+// Camera zo ver dat de hele groep net in beeld past, met het midden van wat je ziet in het midden van het beeld.
+// Geeft het punt waar de camera naar kijkt (voor de draaibesturing). Een lange brug vult zo het beeld in plaats van
+// klein in een hoek te staan.
+export function passend(T, cam, groep, hoek, kantel, rand = 0.93, punten = null) {
+  const box = new T.Box3().setFromObject(groep); if (box.isEmpty()) return null;
+  const c = box.getCenter(new T.Vector3()); const r = Math.max(2, box.getSize(new T.Vector3()).length() / 2);
+  const t = (hoek * Math.PI) / 180; const k = (kantel * Math.PI) / 180; const dir = new T.Vector3(Math.cos(k) * Math.sin(t), Math.sin(k), Math.cos(k) * Math.cos(t));
+  // punten = echte punten van de constructie (strakker dan de omhullende doos bij een brug met een knik).
+  const hoeken = []; if (punten?.length) hoeken.push(...punten); else for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) hoeken.push(new T.Vector3(x, y, z));
+  const zet = (d, mid) => { cam.position.copy(mid).add(dir.clone().multiplyScalar(d)); cam.near = Math.max(0.1, d / 200); cam.far = d * 20 + r * 4; cam.lookAt(mid); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); };
+  const past = () => hoeken.every((h) => { const v = h.clone().project(cam); return Math.abs(v.x) <= rand && Math.abs(v.y) <= rand; });
+  let mid = c.clone(); let lo = r * 0.3; let hi = r * 12;
+  for (let ronde = 0; ronde < 3; ronde++) {
+    lo = r * 0.3; hi = r * 12; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; zet(m, mid); if (past()) hi = m; else lo = m; }
+    zet(hi, mid);
+    // Midden van het beeld op het midden van de geprojecteerde omtrek leggen, dan opnieuw passen.
+    const ps = hoeken.map((h) => h.clone().project(cam)); const mx = (Math.max(...ps.map((v) => v.x)) + Math.min(...ps.map((v) => v.x))) / 2; const my = (Math.max(...ps.map((v) => v.y)) + Math.min(...ps.map((v) => v.y))) / 2;
+    const halfH = Math.tan((cam.fov * Math.PI) / 360) * hi; const rechts = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0); const op = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+    mid = mid.clone().add(rechts.multiplyScalar(mx * halfH * cam.aspect)).add(op.multiplyScalar(my * halfH));
+  }
+  zet(hi, mid);
+  return mid;
+}
 export function standpunt(cam, c, r, hoek, kantel, f = 0.72) {
   const t = (hoek * Math.PI) / 180; const k = (kantel * Math.PI) / 180; const as = cam.aspect || 1; const d = (r / (Math.tan((cam.fov * Math.PI) / 360) * Math.min(1, as))) * (as < 1.2 ? Math.max(f, 0.95) : f);
   cam.position.set(c.x + d * Math.cos(k) * Math.sin(t), c.y + d * Math.sin(k), c.z + d * Math.cos(k) * Math.cos(t)); cam.near = d / 100; cam.far = d * 20; cam.lookAt(c); cam.updateProjectionMatrix();
@@ -431,9 +454,11 @@ export default function StellingDrieGL({ st, doekMap = new Map(), hoek = 35, kan
     if (a.groep) { scene.remove(a.groep); a.groep.traverse((o) => { o.geometry?.dispose?.(); }); }
     const g = bouw(T, sc); g.userData.herteken = a.teken; scene.add(g); a.groep = g; a.sc = sc;
     const { c, r } = omkader(T, a, g);
+    // Punten van de constructie (hoeken van de vlakken, hooguit ± 1500) om het beeld strak te passen.
+    const alle = sc.quads.flatMap((v) => v.pts || []); const stap = Math.max(1, Math.ceil(alle.length / 1500)); const omtrek = alle.filter((_, i) => i % stap === 0).map((q) => new T.Vector3(q[0], q[2], -q[1]));
     // Terug naar het geheel volgt altijd de huidige stelling; vanzelf enkel de eerste keer of als ze veel groter of
     // kleiner werd (bv. een ander type opgezet), anders blijft het standpunt staan terwijl je bouwt.
-    a.thuis = () => { standpunt(cam, c, r, hoek, kantel); ctl.target.copy(c); ctl.update(); a.teken(); };
+    a.thuis = () => { const mid = passend(T, cam, g, hoek, kantel, 0.9, omtrek); if (!mid) standpunt(cam, c, r, hoek, kantel); ctl.target.copy(mid || c); ctl.update(); a.teken(); };
     if (eerste.current || (a.vorigeR && (r > a.vorigeR * 1.6 || r < a.vorigeR / 1.6))) { eerste.current = false; a.thuis(); }
     a.vorigeR = r;
     a.teken();

@@ -2,7 +2,7 @@
 // aanzichten. Alles komt uit dezelfde 3D-scène als in de bouwer: orthografische zichten met maatlijnen die uit de
 // staanders (palen, spanten, stellingstaanders) volgen, plus de belangrijkste hoogtes.
 import { jsPDF } from 'jspdf';
-import { wereld, omkader, standpunt } from './StellingDrieGL';
+import { wereld, omkader, standpunt, passend } from './StellingDrieGL';
 
 const MM_PX = 6; // pixels per mm in de beelden (± 150 dpi)
 const fmt = (v, eenheid) => (eenheid === 'mm' ? String(Math.round(v * 1000)) : (Math.round(v * 100) / 100).toLocaleString('nl-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -131,25 +131,6 @@ function zichtMetMaten(doc, T, rend, scene, groep, zicht, vak, { eenheid, hoogte
     }
   }
   return o;
-}
-
-// Camera zo ver dat de hele groep net in beeld past (voor een breed beeld van een lange constructie).
-function passend(T, cam, groep, hoek, kantel, rand = 0.93) {
-  const box = new T.Box3().setFromObject(groep); const c = box.getCenter(new T.Vector3()); const r = box.getSize(new T.Vector3()).length() / 2;
-  const t = (hoek * Math.PI) / 180; const k = (kantel * Math.PI) / 180; const dir = new T.Vector3(Math.cos(k) * Math.sin(t), Math.sin(k), Math.cos(k) * Math.cos(t));
-  const hoeken = []; for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) hoeken.push(new T.Vector3(x, y, z));
-  const zet = (d, mid) => { cam.position.copy(mid).add(dir.clone().multiplyScalar(d)); cam.near = Math.max(0.1, d / 200); cam.far = d * 20 + r * 4; cam.lookAt(mid); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); };
-  const past = () => hoeken.every((h) => { const v = h.clone().project(cam); return Math.abs(v.x) <= rand && Math.abs(v.y) <= rand; });
-  let mid = c.clone(); let lo = r * 0.3; let hi = r * 12;
-  for (let ronde = 0; ronde < 3; ronde++) {
-    lo = r * 0.3; hi = r * 12; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; zet(m, mid); if (past()) hi = m; else lo = m; }
-    zet(hi, mid);
-    // Midden van het beeld op het midden van de geprojecteerde omtrek leggen, dan opnieuw passen.
-    const ps = hoeken.map((h) => h.clone().project(cam)); const mx = (Math.max(...ps.map((v) => v.x)) + Math.min(...ps.map((v) => v.x))) / 2; const my = (Math.max(...ps.map((v) => v.y)) + Math.min(...ps.map((v) => v.y))) / 2;
-    const halfH = Math.tan((cam.fov * Math.PI) / 360) * hi; const rechts = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0); const op = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
-    mid = mid.clone().add(rechts.multiplyScalar(mx * halfH * cam.aspect)).add(op.multiplyScalar(my * halfH));
-  }
-  zet(hi, mid);
 }
 
 // soort: 'tent' | 'stelling'. maakGroep(T) → Promise<THREE.Group>. kenmerken: [[label, waarde]] voor het titelblok.
