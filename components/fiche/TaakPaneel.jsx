@@ -20,6 +20,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
   // De kaart naast de planning (iframe): aanduiden zonder de planning te verlaten. kaartOpen = de taak waarmee de
   // kaart geladen werd; wie daarna naar een andere taak bladert, stuurt de kaart een bericht in plaats van te herladen.
   const [kaartOpen, setKaartOpen] = useState(null);
+  const [hernoem, setHernoem] = useState(null); // { id: koppeling, naam }: een gekoppeld item een naam geven
   const kaartRef = useRef(null);
   const ververs = f.ververs;
   useEffect(() => {
@@ -187,7 +188,8 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
           // Een item zonder eigen naam bestaat wel degelijk: de naam van zijn element, anders "Zonder naam".
           const ids = it ? [it.id] : k.laag_id ? f.items.filter((i) => i.laag_id === k.laag_id).map((i) => i.id) : k.soort === 'groep' && k.groep_id ? f.items.filter((i) => i.groep_id === k.groep_id).map((i) => i.id) : [];
           const naam = (it && (it.naam || elMap.get(it.element_id)?.naam || 'Zonder naam')) || (k.laag_id && `Laag ${laagMap.get(k.laag_id)?.naam || ''}`) || (k.laaggroep && `Laaggroep ${k.laaggroep}`) || (k.soort === 'groep' && `Groep ${k.label || ''}`) || null;
-          return <span key={k.id} className={`pf-pil ${naam ? '' : 'let'}`} title={kaartOpen && ids.length ? 'Zweef om op de kaart in te zoomen' : undefined} onMouseEnter={() => ids.length && naarKaart({ soort: 'toon', ids, label: naam })} onMouseLeave={() => naarKaart({ soort: 'toon', ids: null })}>{naam || `${k.label || 'Koppeling'} · niet meer op de kaart`}{s && <button onClick={() => f.wis('taak_koppelingen', k.id)} aria-label="Loskoppelen">✕</button>}</span>;
+          if (it && hernoem?.id === k.id) return <span key={k.id} className="pf-pil bewerk"><input autoFocus value={hernoem.naam} placeholder={elMap.get(it.element_id)?.naam || 'Naam'} aria-label="Naam van het item" onChange={(e) => setHernoem({ id: k.id, naam: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); setHernoem(null); } }} onBlur={() => { const n = (hernoem?.naam || '').trim(); setHernoem(null); if (hernoem && n !== (it.naam || '')) { f.itemWijzig(it.id, { naam: n || null }); if (n) f.wijzig('taak_koppelingen', k.id, { label: n }); } }} /></span>;
+          return <span key={k.id} className={`pf-pil ${naam ? '' : 'let'}`} title={kaartOpen && ids.length ? 'Zweef om op de kaart in te zoomen' : undefined} onMouseEnter={() => ids.length && naarKaart({ soort: 'toon', ids, label: naam })} onMouseLeave={() => naarKaart({ soort: 'toon', ids: null })}>{naam || `${k.label || 'Koppeling'} · niet meer op de kaart`}{s && it && <button onClick={() => setHernoem({ id: k.id, naam: it.naam || '' })} aria-label="Naam geven" title="Naam geven of wijzigen">✎</button>}{s && <button onClick={() => f.wis('taak_koppelingen', k.id)} aria-label="Loskoppelen">✕</button>}</span>;
         })}</div>}
         {kaartIds.length > 0 && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={kaartIds} />}
         {s && f.plan?.id && <button className={`t-knop klein ${kaartOpen ? 'hoofd' : ''}`} onClick={() => (kaartOpen ? setKaartOpen(null) : setKaartOpen(t.id))} title="Opent de kaart naast de planning: wat je aanduidt, hangt aan deze taak. De planning blijft open.">{kaartOpen ? 'Kaart sluiten' : 'Items aanduiden op de kaart'}</button>}

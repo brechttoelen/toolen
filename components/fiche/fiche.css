@@ -509,3 +509,6 @@
 .pf-kaartnaastkop { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--t-rand); font-size: 14px; }
 .pf-kaartnaastkop span { color: var(--t-tekst-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 900px) { .pf-kaartnaast, .pf-kaartnaast.naast { right: 0; } }
+
+.pf-pil.bewerk { padding: 0 6px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--t-blauw-donker); }
+.pf-pil.bewerk input { all: unset; font: inherit; width: 180px; height: 24px; color: var(--t-tekst, #1d1d1b); }
