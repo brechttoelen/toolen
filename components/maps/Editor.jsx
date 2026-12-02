@@ -47,7 +47,7 @@ import BibliotheekPaneel from './BibliotheekPaneel';
 import KaartBestellingen from '../fiche/KaartBestellingen';
 import { zetKaartStand } from '../fiche/kaartStand';
 import { leesLaagZicht, bewaarLaagZicht, metLaagZicht } from './laagZicht';
-import { usePlanning, planningVerouderd, zonder, SOORT_NAAM as PLAN_SOORT_NAAM } from '../fiche/itemPlanning';
+import { usePlanning, planningVerouderd, zonder, regelsVoor, SOORT_NAAM as PLAN_SOORT_NAAM } from '../fiche/itemPlanning';
 import Stuklijst, { berekenStuklijst } from './Stuklijst';
 import Eigenschappen, { PlanAlgemeen } from './Eigenschappen';
 import PopupInhoud, { NavKnoppen } from './PopupInhoud';
@@ -2257,6 +2257,8 @@ export default function Editor({ planId }) {
           const ids = k.item_id ? [k.item_id] : k.groep_id ? items.filter((i) => i.groep_id === k.groep_id).map((i) => i.id) : k.laag_id ? items.filter((i) => i.laag_id === k.laag_id).map((i) => i.id) : [];
           for (const id of ids) sterkte.set(id, Math.max(sterkte.get(id) || 0, eigen));
         }
+        // Ook wat via een levering, ophaling of bestelling gepland staat, telt als ingepland.
+        if (planningD && !planningD.fout) for (const i of items) if (!sterkte.has(i.id) && regelsVoor(planningD, [i]).length) sterkte.set(i.id, 1);
         for (const id of eigenFiche || []) sterkte.set(id, 2);
         for (const i of items) { const n = sterkte.get(i.id); if (n) (n === 2 ? eigenIds : andereIds).push(i.id); if (n && i.geometrie?.type === 'Point') feats.push({ type: 'Feature', properties: { eigen: n === 2 }, geometry: i.geometrie }); }
       }
@@ -2269,9 +2271,9 @@ export default function Editor({ planId }) {
           if (!eigenIds.length && !andereIds.length) return true;
           map.addSource('fm-taakgloed', { type: 'geojson', data });
           const voor = ['fm-vulling', 'fm-lijn-vol', 'fm-punt'].find((l) => map.getLayer(l));
-          const lijn = (id, ids, w, o) => map.addLayer({ id, type: 'line', source: 'fm-vormen', filter: filt(ids), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#FFD400', 'line-width': w, 'line-blur': 5, 'line-opacity': o } }, voor);
-          lijn('fm-taakgloed-ander', andereIds, 9, 0.55); lijn('fm-taakgloed-eigen', eigenIds, 15, 0.95);
-          map.addLayer({ id: 'fm-taakgloed-punt', type: 'circle', source: 'fm-taakgloed', paint: { 'circle-color': '#FFD400', 'circle-radius': ['case', ['get', 'eigen'], 18, 12], 'circle-blur': 0.6, 'circle-opacity': ['case', ['get', 'eigen'], 0.95, 0.55] } }, voor);
+          const lijn = (id, ids, w, o, kl) => map.addLayer({ id, type: 'line', source: 'fm-vormen', filter: filt(ids), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': kl, 'line-width': w, 'line-blur': 4, 'line-opacity': o } }, voor);
+          lijn('fm-taakgloed-ander', andereIds, 11, 0.8, '#22C55E'); lijn('fm-taakgloed-eigen', eigenIds, 15, 0.95, '#FFD400');
+          map.addLayer({ id: 'fm-taakgloed-punt', type: 'circle', source: 'fm-taakgloed', paint: { 'circle-color': ['case', ['get', 'eigen'], '#FFD400', '#22C55E'], 'circle-radius': ['case', ['get', 'eigen'], 18, 13], 'circle-blur': 0.5, 'circle-opacity': ['case', ['get', 'eigen'], 0.95, 0.8] } }, voor);
         } else { map.getSource('fm-taakgloed').setData(data); map.setFilter('fm-taakgloed-ander', filt(andereIds)); map.setFilter('fm-taakgloed-eigen', filt(eigenIds)); }
       } catch { return false; }
       return true;
@@ -5605,7 +5607,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           {taakDoel && (
             <div className="fm-focusbalk" role="status" style={{ top: focusLijst && !focusLijst.zweef ? 56 : 12 }}>
               {!ingebed && <button className="terug" onClick={() => sluitTaakDoel(true)}>‹ Terug naar de planning</button>}
-              <span className="tekst">{ingebed ? 'Klik aan of sleep een lus: het hangt meteen aan de taak (nog eens klikken = los). Geel = al gepland · ' : 'Duid items aan voor '}<b>{taakDoel.titel}</b>{taakDoel.n ? ` · ${taakDoel.n} gekoppeld` : ''}</span>
+              <span className="tekst">{ingebed ? <>Klik aan of sleep een lus (nog eens klikken = los) · <i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 5, background: '#FFD400', verticalAlign: 'middle' }} /> deze taak · <i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 5, background: '#22C55E', verticalAlign: 'middle' }} /> al elders gepland · </> : 'Duid items aan voor '}<b>{taakDoel.titel}</b>{taakDoel.n ? ` · ${taakDoel.n} gekoppeld` : ''}</span>
               {!ingebed && <button className="weg" disabled={!geselecteerd && !extra.length} onClick={koppelAanTaak}>Koppel selectie ({[geselecteerd, ...extra].filter(Boolean).length})</button>}
               {!ingebed && <button className="weg" onClick={() => sluitTaakDoel(false)}>Klaar</button>}
             </div>
