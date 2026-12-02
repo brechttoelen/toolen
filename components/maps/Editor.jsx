@@ -2258,7 +2258,7 @@ export default function Editor({ planId }) {
           for (const id of ids) sterkte.set(id, Math.max(sterkte.get(id) || 0, eigen));
         }
         // Ook wat via een levering, ophaling of bestelling gepland staat, telt als ingepland.
-        if (planningD && !planningD.fout) for (const i of items) if (!sterkte.has(i.id) && regelsVoor(planningD, [i]).length) sterkte.set(i.id, 1);
+        if (planningD && !planningD.fout) { const dAnder = eigenFiche ? { ...planningD, koppelingen: (planningD.koppelingen || []).filter((k) => k.taak_id !== taakDoel.id) } : planningD; for (const i of items) if (!sterkte.has(i.id) && regelsVoor(dAnder, [i]).length) sterkte.set(i.id, 1); }
         for (const id of eigenFiche || []) sterkte.set(id, 2);
         for (const i of items) { const n = sterkte.get(i.id); if (n) (n === 2 ? eigenIds : andereIds).push(i.id); if (n && i.geometrie?.type === 'Point') feats.push({ type: 'Feature', properties: { eigen: n === 2 }, geometry: i.geometrie }); }
       }
@@ -5607,7 +5607,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           {taakDoel && (
             <div className="fm-focusbalk" role="status" style={{ top: focusLijst && !focusLijst.zweef ? 56 : 12 }}>
               {!ingebed && <button className="terug" onClick={() => sluitTaakDoel(true)}>‹ Terug naar de planning</button>}
-              <span className="tekst">{ingebed ? <>Klik aan of sleep een lus (nog eens klikken = los) · <i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 5, background: '#FFD400', verticalAlign: 'middle' }} /> deze taak · <i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 5, background: '#22C55E', verticalAlign: 'middle' }} /> al elders gepland · </> : 'Duid items aan voor '}<b>{taakDoel.titel}</b>{taakDoel.n ? ` · ${taakDoel.n} gekoppeld` : ''}</span>
+              <span className="tekst">{ingebed ? <>Klik aan of sleep een lus (nog eens klikken = los) · <i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 5, background: '#FFD400', verticalAlign: 'middle' }} /> deze taak · <i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 5, background: '#22C55E', verticalAlign: 'middle' }} /> al elders gepland · </> : 'Duid items aan voor '}<b>{taakDoel.titel}</b>{ingebed && eigenFiche ? (eigenFiche.size ? ` · ${eigenFiche.size} gekoppeld` : '') : taakDoel.n ? ` · ${taakDoel.n} gekoppeld` : ''}</span>
               {!ingebed && <button className="weg" disabled={!geselecteerd && !extra.length} onClick={koppelAanTaak}>Koppel selectie ({[geselecteerd, ...extra].filter(Boolean).length})</button>}
               {!ingebed && <button className="weg" onClick={() => sluitTaakDoel(false)}>Klaar</button>}
             </div>
