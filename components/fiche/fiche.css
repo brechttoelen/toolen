@@ -581,7 +581,7 @@
 .pf-popvoet { display: flex; padding: 12px 20px; border-top: 1px solid var(--t-rand); }
 .pf-soortinstel { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--t-rand); }
 .pf-soortinstel:first-child { border-top: 0; }
-.pf-soortinstel .voorbeeld { height: 38px; display: flex; align-items: center; padding: 0 12px; border: 1px solid var(--t-rand); border-radius: 8px; font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pf-soortinstel .voorbeeld { height: 38px; display: flex; align-items: center; padding: 0 12px 0 14px; border: 1px solid var(--t-rand); border-radius: 0; font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pf-segment { display: inline-flex; border: 1px solid var(--t-rand-sterk, #C9CFDA); border-radius: 8px; overflow: hidden; }
 .pf-segment button { all: unset; cursor: pointer; padding: 0 12px; height: 32px; font-size: 13px; display: grid; place-items: center; }
 .pf-segment button.aan { background: #111; color: #fff; font-weight: 600; }
