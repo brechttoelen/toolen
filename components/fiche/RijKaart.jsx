@@ -40,7 +40,7 @@ async function maakKaart(plan) {
 }
 
 // eigen: een kaart voor dit blok alleen (het taakpaneel), zodat ze ook laadt terwijl de gedeelde kaart onder een rij openstaat.
-export default function RijKaart({ plan, items, lagen = [], elementen = [], ids, onSluit, details = null, eigen = false }) {
+export default function RijKaart({ plan, items, lagen = [], elementen = [], ids, onSluit, details = null, eigen = false, zonderLijst = false, focus = null }) {
   const gast = useRef(null);
   const kRef = useRef(null);
   useEffect(() => () => { if (eigen && kRef.current) { try { kRef.current.map.remove(); } catch { /* al weg */ } kRef.current = null; } }, [eigen]);
@@ -98,15 +98,23 @@ export default function RijKaart({ plan, items, lagen = [], elementen = [], ids,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sleutel]);
 
+  // focus: de kaart zoomt in op deze items (lijst buiten de kaart, bv. in het taakpaneel); leeg = terug naar alles.
+  const focusSleutel = focus ? focus.join(',') : '';
+  useEffect(() => {
+    const k = kRef.current; if (!k?.plek || stand !== 'ok') return;
+    const p = (focus && focus.length ? focus : ids).map((id) => k.plek.get(id)).filter(Boolean); if (!p.length) return;
+    const b = p.reduce((a, c) => [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[2], c[0]), Math.max(a[3], c[1])], [Infinity, Infinity, -Infinity, -Infinity]);
+    k.map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 70, maxZoom: focus && focus.length ? 20 : 19.5, duration: 400 });
+  }, [focusSleutel, stand]); // eslint-disable-line react-hooks/exhaustive-deps
   const naar = (i) => { const k = kRef.current; const c = k?.plek?.get(i.id) || midden(i.geometrie); if (c && k) k.map.flyTo({ center: c, zoom: Math.max(k.map.getZoom(), 19), duration: 500 }); };
   return (
-    <div className="pf-rijkaart" ref={vak}>
+    <div className={`pf-rijkaart ${zonderLijst ? 'kaal' : ''}`} ref={vak}>
       <div className="kaart" ref={gast}>{stand !== 'ok' && <span className="stand">{stand === 'laden' ? 'Kaart laden…' : stand === 'leeg' ? 'Deze regel heeft geen elementen met een plaats op de kaart.' : 'De kaart kon niet laden.'}</span>}</div>
-      <div className="lijst">
+      {!zonderLijst && <div className="lijst">
         <div className="pf-rij" style={{ flexWrap: 'nowrap' }}><b style={{ flex: 1, fontWeight: 600 }}>{gekozen.length} {gekozen.length === 1 ? 'element' : 'elementen'}</b>{onSluit && <button className="pf-sluit" onClick={onSluit} aria-label="Kaart sluiten">✕</button>}</div>
         <div className="namen">{lijst.map((x) => <button key={x.i.id} className="pf-lijstknop" onClick={() => naar(x.i)}><b>{x.n > 1 ? `${x.n} × ` : ''}{naamVan(x.i)}</b>{details?.get(x.i.id) && <span className="detail">{details.get(x.i.id)}</span>}{x.binnen && <span>binnen · de opstelling staat in het binnenplan</span>}</button>)}</div>
         {gekozen[0] && <a className="t-knop klein" href={`/maps/${plan.id}?item=${gekozen[0].id}`} style={{ textDecoration: 'none' }}>Open op de kaart</a>}
-      </div>
+      </div>}
     </div>
   );
 }

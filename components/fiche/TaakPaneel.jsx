@@ -45,7 +45,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
   // Klikken op een koppeling zoomt de kaart in (nog eens klikken = terug); verdwijnt de koppeling, dan gaat de kaart terug.
   const [zweefPil, setZweefPil] = useState(null);
   const kopIds = kopNu.map((k) => k.id).join();
-  useEffect(() => { if (zweefPil && !kopIds.split(',').includes(zweefPil.id)) setZweefPil(null); }, [kopIds, zweefPil]);
+  useEffect(() => { if (zweefPil && !zweefPil.ids.some((x) => gloedRef.current.includes(x))) setZweefPil(null); }, [kopIds, zweefPil]);
   useEffect(() => { if (kaartOpen) kaartRef.current?.contentWindow?.postMessage({ bron: 'toolen-fiche', soort: 'toon', ids: zweefPil?.ids || null, label: zweefPil?.label }, window.location.origin); }, [zweefPil?.id, kaartOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (kaartOpen && taakId && taakId !== kaartOpen) kaartRef.current?.contentWindow?.postMessage({ bron: 'toolen-fiche', soort: 'taak', id: taakId }, window.location.origin); }, [taakId, kaartOpen]);
   const dagen = (f.d.taak_dagen || []).filter((d) => d.taak_id === taakId).sort((a, b) => (a.anker === b.anker ? a.dag - b.dag : a.anker === 'start' ? -1 : 1));
@@ -133,15 +133,30 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
     <Paneel naast={naast} knoppen={(vorige || volgende) && <><button className="pf-sluit" onClick={vorige || undefined} disabled={!vorige} aria-label="Vorige taak">‹</button><button className="pf-sluit" onClick={volgende || undefined} disabled={!volgende} aria-label="Volgende taak">›</button></>} titel={t.titel} sub={[t.soort, t.relatie === 'afbraak' ? 'Afbraak' : null].filter(Boolean).join(' · ') || 'Taak'} onSluit={onSluit}
       voet={<>{s && <button className="t-knop gevaar" onClick={verwijder}>Verwijderen</button>}<span style={{ flex: 1 }} /><button className="t-knop hoofd" onClick={onSluit}>Klaar</button></>}>
       <div className="pf-blok"><b>Wat en waar</b>
-        {kop.length > 0 && <div className="pf-pillen">{kop.map((k) => {
-          const it = k.item_id ? itemMap.get(k.item_id) : null;
-          // Een item zonder eigen naam bestaat wel degelijk: de naam van zijn element, anders "Zonder naam".
-          const ids = it ? [it.id] : k.laag_id ? f.items.filter((i) => i.laag_id === k.laag_id).map((i) => i.id) : k.soort === 'groep' && k.groep_id ? f.items.filter((i) => i.groep_id === k.groep_id).map((i) => i.id) : [];
-          const naam = (it && (it.naam || elMap.get(it.element_id)?.naam || 'Zonder naam')) || (k.laag_id && `Laag ${laagMap.get(k.laag_id)?.naam || ''}`) || (k.laaggroep && `Laaggroep ${k.laaggroep}`) || (k.soort === 'groep' && `Groep ${k.label || ''}`) || null;
-          if (it && hernoem?.id === k.id) return <span key={k.id} className="pf-pil bewerk"><input autoFocus value={hernoem.naam} placeholder={elMap.get(it.element_id)?.naam || 'Naam'} aria-label="Naam van het item" onChange={(e) => setHernoem({ id: k.id, naam: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); setHernoem(null); } }} onBlur={() => { const n = (hernoem?.naam || '').trim(); setHernoem(null); if (hernoem && n !== (it.naam || '')) { f.itemWijzig(it.id, { naam: n || null }); if (n) f.wijzig('taak_koppelingen', k.id, { label: n }); } }} /></span>;
-          return <span key={k.id} className={`pf-pil ${naam ? '' : 'let'}`} title={kaartOpen && ids.length ? (zweefPil?.id === k.id ? 'Klik om terug uit te zoomen' : 'Klik om op de kaart in te zoomen') : undefined} style={kaartOpen && ids.length ? { cursor: 'pointer', boxShadow: zweefPil?.id === k.id ? 'inset 0 0 0 1.5px var(--t-blauw-donker)' : undefined } : undefined} onClick={(e) => { if (e.target.closest('button') || !kaartOpen || !ids.length) return; setZweefPil((z) => (z?.id === k.id ? null : { id: k.id, ids, label: naam })); }}>{naam || `${k.label || 'Koppeling'} · niet meer op de kaart`}{s && it && <button onClick={() => setHernoem({ id: k.id, naam: it.naam || '' })} aria-label="Naam geven" title="Naam geven of wijzigen">✎</button>}{s && <button onClick={() => f.wis('taak_koppelingen', k.id)} aria-label="Loskoppelen">✕</button>}</span>;
-        })}</div>}
-        {kaartIds.length > 0 && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={kaartIds} eigen />}
+        {kaartIds.length > 0 && !kaartOpen && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={kaartIds} eigen zonderLijst focus={zweefPil?.ids || null} />}
+        {kop.length > 0 && (() => {
+          // Eén lijst: gelijke items samen op één regel met hun aantal. Klikken zoomt in (kaart ernaast of de minikaart).
+          const groepen = new Map();
+          for (const k of kop) {
+            const it = k.item_id ? itemMap.get(k.item_id) : null;
+            const ids = it ? [it.id] : k.laag_id ? f.items.filter((i) => i.laag_id === k.laag_id).map((i) => i.id) : k.soort === 'groep' && k.groep_id ? f.items.filter((i) => i.groep_id === k.groep_id).map((i) => i.id) : [];
+            const naam = (it && (it.naam || elMap.get(it.element_id)?.naam || 'Zonder naam')) || (k.laag_id && `Laag ${laagMap.get(k.laag_id)?.naam || ''}`) || (k.laaggroep && `Laaggroep ${k.laaggroep}`) || (k.soort === 'groep' && `Groep ${k.label || ''}`) || null;
+            const sleutel = it ? `i|${naam}` : `k|${k.id}`;
+            const g = groepen.get(sleutel) || { id: sleutel, naam, kops: [], ids: [], it, verloren: !naam, label: k.label };
+            g.kops.push(k.id); g.ids.push(...ids); groepen.set(sleutel, g);
+          }
+          return <div className="pf-waarlijst">{[...groepen.values()].map((g) => {
+            const een = g.kops.length === 1 && g.it;
+            if (een && hernoem?.id === g.kops[0]) return <div key={g.id} className="rij bewerk"><input autoFocus value={hernoem.naam} placeholder={elMap.get(g.it.element_id)?.naam || 'Naam'} aria-label="Naam van het item" onChange={(e) => setHernoem({ id: g.kops[0], naam: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); setHernoem(null); } }} onBlur={() => { const n = (hernoem?.naam || '').trim(); setHernoem(null); if (hernoem && n !== (g.it.naam || '')) { f.itemWijzig(g.it.id, { naam: n || null }); if (n) f.wijzig('taak_koppelingen', g.kops[0], { label: n }); } }} /></div>;
+            return (
+              <div key={g.id} className={`rij ${g.verloren ? 'let' : ''} ${zweefPil?.id === g.id ? 'aan' : ''}`}>
+                <button className="naam" disabled={!g.ids.length} title={g.ids.length ? 'Tonen op de kaart' : undefined} onClick={() => setZweefPil((z) => (z?.id === g.id ? null : { id: g.id, ids: g.ids, label: g.naam }))}>{g.kops.length > 1 && <b>{g.kops.length} ×</b>}<span>{g.naam || `${g.label || 'Koppeling'} · niet meer op de kaart`}</span></button>
+                {s && een && <button className="ik" onClick={() => setHernoem({ id: g.kops[0], naam: g.it.naam || '' })} aria-label="Naam geven" title="Naam geven of wijzigen">✎</button>}
+                {s && <button className="ik" onClick={() => f.wis('taak_koppelingen', g.kops)} aria-label="Loskoppelen" title={g.kops.length > 1 ? `Alle ${g.kops.length} loskoppelen` : 'Loskoppelen'}>✕</button>}
+              </div>
+            );
+          })}</div>;
+        })()}
         {s && f.plan?.id && <button className={`t-knop klein ${kaartOpen ? 'hoofd' : ''}`} onClick={() => (kaartOpen ? setKaartOpen(null) : setKaartOpen(t.id))} title="Opent de kaart naast de planning: wat je aanduidt, hangt aan deze taak. De planning blijft open.">{kaartOpen ? 'Kaart sluiten' : 'Items aanduiden op de kaart'}</button>}
         {kaartOpen && typeof document !== 'undefined' && createPortal(
           <div className={`pf-kaartnaast ${naast ? 'naast' : ''}`}>
