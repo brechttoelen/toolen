@@ -254,27 +254,65 @@ export function SoortKleuren({ soorten, kleur, onKies, uit = false }) {
     </div>
   );
 }
-// Pop-up: kleur en weergave (streepje of volle rij) per soort in de planning.
-export function SoortInstel({ soorten, kleur, vol, uit = false, sub = '', onKies, onSluit }) {
+// Iconen per soort (lijnstijl, 24 px raster). De naam wordt bewaard bij de soort.
+export const SOORT_ICONEN = {
+  vrachtwagen: 'M3 7h10v9H3z M13 10h4l3 3v3h-7z M7 18.5a1.5 1.5 0 1 0 0-3a1.5 1.5 0 0 0 0 3z M17 18.5a1.5 1.5 0 1 0 0-3a1.5 1.5 0 0 0 0 3z',
+  camera: 'M4 8h3l1.5-2h7L17 8h3v10H4z M12 16a3 3 0 1 0 0-6a3 3 0 0 0 0 6z',
+  hek: 'M4 6v13 M9 6v13 M15 6v13 M20 6v13 M3 9h18 M3 16h18',
+  vlag: 'M5 21V4 M5 5h12l-2.5 3.5L17 12H5',
+  info: 'M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18z M12 11v6 M12 7.5v.5',
+  moersleutel: 'M14.5 6.5a4 4 0 0 0 5 5L11 20a2.1 2.1 0 0 1-3-3l8.5-8.5z M17 4l-2.5 2.5',
+  steiger: 'M5 21V3 M19 21V3 M5 7h14 M5 13h14 M5 19h14 M5 13l14-6 M5 19l14-6',
+  tent: 'M3 19L12 5l9 14z M12 5v14 M9 19l3-5l3 5',
+  bliksem: 'M13 3L5 13h6l-1 8l8-10h-6z',
+  fiets: 'M6 19a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7z M18 19a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7z M6 15.5l4-7h5l3 7 M10 8.5l2.5 7 M9 6h3',
+  kegel: 'M10 4h4l4 14H6z M8.3 10h7.4 M7 14.5h10 M4 20h16',
+  mensen: 'M9 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6z M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6 M17 11a2.5 2.5 0 1 0 0-5 M17 14c2.5 0 4.5 2 4.5 5',
+  vink: 'M4 12.5l5 5L20 6.5',
+  klok: 'M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18z M12 7v5l3.5 2',
+};
+export function SoortIcoon({ naam, kleur, maat = 16 }) {
+  const d = SOORT_ICONEN[naam]; if (!d) return null;
+  return <svg className="pf-soorticoon" width={maat} height={maat} viewBox="0 0 24 24" fill="none" stroke={kleur || 'currentColor'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+}
+// Pop-up: per soort kleur, weergave (streepje, volle rij of beide), icoon, tonen of verbergen, volgorde en naam.
+export function SoortInstel({ soorten, inst, vol, verborgen, vast = [], uit = false, sub = '', onKleur, onZet, onVerberg, onVolgorde, onHernoem, onSluit }) {
   useEffect(() => { const k = (e) => { if (e.key === 'Escape') onSluit(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onSluit]);
+  const [open, setOpen] = useState(null);
   return (
     <div className="pf-pop-achter" onClick={(e) => { if (e.target === e.currentTarget) onSluit(); }}>
-      <div className="pf-pop" role="dialog" aria-label="Kleur en weergave per soort">
-        <div className="pf-popkop"><div style={{ flex: 1 }}><h2>Kleur en weergave per soort</h2>{sub && <div className="pf-stil pf-klein">{sub}</div>}</div><button className="pf-sluit" onClick={onSluit} aria-label="Sluiten">✕</button></div>
+      <div className="pf-pop" role="dialog" aria-label="Soorten instellen">
+        <div className="pf-popkop"><div style={{ flex: 1 }}><h2>Soorten instellen</h2><div className="pf-stil pf-klein">Kleur, weergave, icoon, volgorde en naam. {sub}</div></div><button className="pf-sluit" onClick={onSluit} aria-label="Sluiten">✕</button></div>
         <div className="pf-poplijf">
-          {soorten.map((x) => { const k = kleur(x); const v = vol(x); return (
-            <div key={x} className="pf-soortinstel">
-              <div className="voorbeeld" style={k ? { background: v ? `color-mix(in srgb, ${k} 16%, #fff)` : undefined, boxShadow: v === true ? undefined : `inset 5px 0 0 ${k}` } : undefined}><b>{x}</b></div>
-              <KleurStalen waarde={k} uit={uit} label={`Kleur voor ${x}`} onKies={(c) => onKies(x, c, v)} />
-              <span className="pf-segment" role="radiogroup" aria-label={`Weergave voor ${x}`}>
-                <button type="button" role="radio" aria-checked={!v} className={!v ? 'aan' : ''} disabled={uit || !k} onClick={() => onKies(x, k, false)}>Streepje</button>
-                <button type="button" role="radio" aria-checked={v === true} className={v === true ? 'aan' : ''} disabled={uit || !k} onClick={() => onKies(x, k, true)}>Volle rij</button>
-                <button type="button" role="radio" aria-checked={v === 'beide'} className={v === 'beide' ? 'aan' : ''} disabled={uit || !k} onClick={() => onKies(x, k, 'beide')}>Beide</button>
-              </span>
+          {soorten.map((x, n) => { const e = inst(x); const k = e.kleur || null; const v = vol(x); const weg = verborgen.has(x); const isVast = vast.includes(x); return (
+            <div key={x} className={`pf-soortinstel ${weg ? 'weg' : ''}`}>
+              <div className="kop">
+                <span className="volg"><button type="button" disabled={uit || n === 0} onClick={() => onVolgorde(x, -1)} aria-label={`${x} hoger`} title="Hoger">▲</button><button type="button" disabled={uit || n === soorten.length - 1} onClick={() => onVolgorde(x, 1)} aria-label={`${x} lager`} title="Lager">▼</button></span>
+                <div className="voorbeeld" style={k ? { background: v ? `color-mix(in srgb, ${k} 16%, #fff)` : undefined, boxShadow: v === true ? undefined : `inset 5px 0 0 ${k}` } : undefined}>
+                  <SoortIcoon naam={e.icoon} kleur={k || undefined} />
+                  {isVast || uit ? <b>{x}</b> : <Bewaarveld klasse="naam" waarde={x} label={`Naam van de soort ${x}`} onBewaar={(nw) => nw.trim() && nw.trim() !== x && onHernoem(x, nw.trim())} />}
+                </div>
+                <button type="button" className={`oog ${weg ? 'uit' : ''}`} aria-pressed={!weg} onClick={() => onVerberg(x)} title={weg ? 'Verborgen in de planning op dit toestel: klik om te tonen' : 'Zichtbaar in de planning: klik om te verbergen'}>{weg ? 'Verborgen' : 'Zichtbaar'}</button>
+                <button type="button" className="t-knop klein" aria-expanded={open === x} onClick={() => setOpen(open === x ? null : x)}>{open === x ? 'Sluiten' : 'Aanpassen'}</button>
+              </div>
+              {open === x && <div className="detail">
+                <span className="t-label">Kleur</span><KleurStalen waarde={k} uit={uit} label={`Kleur voor ${x}`} onKies={(c) => onKleur(x, c, v)} />
+                <span className="t-label">Weergave</span>
+                <span className="pf-segment" role="radiogroup" aria-label={`Weergave voor ${x}`}>
+                  <button type="button" role="radio" aria-checked={!v} className={!v ? 'aan' : ''} disabled={uit || !k} onClick={() => onKleur(x, k, false)}>Streepje</button>
+                  <button type="button" role="radio" aria-checked={v === true} className={v === true ? 'aan' : ''} disabled={uit || !k} onClick={() => onKleur(x, k, true)}>Volle rij</button>
+                  <button type="button" role="radio" aria-checked={v === 'beide'} className={v === 'beide' ? 'aan' : ''} disabled={uit || !k} onClick={() => onKleur(x, k, 'beide')}>Beide</button>
+                </span>
+                <span className="t-label">Icoon</span>
+                <span className="pf-icoonkeuze" role="radiogroup" aria-label={`Icoon voor ${x}`}>
+                  <button type="button" role="radio" aria-checked={!e.icoon} className={!e.icoon ? 'aan' : ''} disabled={uit} onClick={() => onZet(x, { icoon: null })} title="Geen icoon">–</button>
+                  {Object.keys(SOORT_ICONEN).map((ic) => <button key={ic} type="button" role="radio" aria-checked={e.icoon === ic} className={e.icoon === ic ? 'aan' : ''} disabled={uit} onClick={() => onZet(x, { icoon: ic })} title={ic} aria-label={ic}><SoortIcoon naam={ic} maat={18} /></button>)}
+                </span>
+              </div>}
             </div>
           ); })}
         </div>
-        <div className="pf-popvoet"><span style={{ flex: 1 }} /><button className="t-knop hoofd" onClick={onSluit}>Klaar</button></div>
+        <div className="pf-popvoet"><span className="pf-stil pf-klein" style={{ flex: 1 }}>Een naam wijzigen past alle taken van die soort aan. Bestaat de nieuwe naam al, dan vallen de twee soorten samen.</span><button className="t-knop hoofd" onClick={onSluit}>Klaar</button></div>
       </div>
     </div>
   );

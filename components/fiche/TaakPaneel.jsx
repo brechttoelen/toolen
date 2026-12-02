@@ -5,9 +5,9 @@
 import { leveringUitTaak } from './itemPlanning';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Paneel, Bewaarveld, Bewaartekst, StatusKeuze, STATUS_TAAK, Kiezer, Keuze, DagKiezer } from './gedeeld';
+import { Paneel, Bewaarveld, Bewaartekst, StatusKeuze, STATUS_TAAK, Kiezer, Keuze, DagKiezer, SoortIcoon } from './gedeeld';
 import { dagLijst, dagNaam, canoniek, sleutel, uurKort, leesUur, wedstrijd, volgorde } from './dagen';
-import { opId } from './data';
+import { opId, soortKleur, soortInst, soortSorteer } from './data';
 import { momentNaam, aantalTekst } from './bestelling';
 import { machineSoorten, toewijzingen, vrijVoorTaak, soortSleutel } from './machines';
 import RijKaart from './RijKaart';
@@ -62,7 +62,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
   const soortNamen = new Map();
   for (const x of f.d.taken || []) { const n = String(x.soort || '').trim(); if (n && !soortNamen.has(n.toLowerCase())) soortNamen.set(n.toLowerCase(), n); }
   for (const k of Object.keys(f.event?.soortkleuren || f.plan?.instellingen?.soortkleuren || {})) if (k && !soortNamen.has(k)) soortNamen.set(k, k.charAt(0).toUpperCase() + k.slice(1));
-  const soortOpties = [...soortNamen.values()].sort((a, b) => a.localeCompare(b, 'nl')).map((n) => ({ id: n, naam: n }));
+  const soortOpties = soortSorteer(f, [...soortNamen.values()]).map((n) => ({ id: n, naam: n }));
   // Team van de site eerst, dan collega's (met een account of zonder leverancier), dan contacten van leveranciers.
   const levNaam = new Map((f.d.leveranciers || []).map((l) => [l.id, l.naam]));
   const persOpties = [...team.map((p) => ({ id: p.id, naam: p.naam, sub: p.functie || '', groep: 'Team van deze site' })),
@@ -130,7 +130,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
   };
 
   return (
-    <Paneel naast={naast} knoppen={(vorige || volgende) && <><button className="pf-sluit" onClick={vorige || undefined} disabled={!vorige} aria-label="Vorige taak">‹</button><button className="pf-sluit" onClick={volgende || undefined} disabled={!volgende} aria-label="Volgende taak">›</button></>} titel={t.titel} sub={[t.soort, t.relatie === 'afbraak' ? 'Afbraak' : null].filter(Boolean).join(' · ') || 'Taak'} onSluit={onSluit}
+    <Paneel naast={naast} knoppen={(vorige || volgende) && <><button className="pf-sluit" onClick={vorige || undefined} disabled={!vorige} aria-label="Vorige taak">‹</button><button className="pf-sluit" onClick={volgende || undefined} disabled={!volgende} aria-label="Volgende taak">›</button></>} titel={t.titel} sub={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{soortKleur(f, t.soort) && !soortInst(f, t.soort).icoon && <i style={{ width: 9, height: 9, borderRadius: 2, background: soortKleur(f, t.soort) }} />}<SoortIcoon naam={soortInst(f, t.soort).icoon} kleur={soortKleur(f, t.soort) || undefined} maat={14} />{[t.soort, t.relatie === 'afbraak' ? 'Afbraak' : null].filter(Boolean).join(' · ') || 'Taak'}</span>} onSluit={onSluit}
       voet={<>{s && <button className="t-knop gevaar" onClick={verwijder}>Verwijderen</button>}<span style={{ flex: 1 }} /><button className="t-knop hoofd" onClick={onSluit}>Klaar</button></>}>
       <div className="pf-blok"><b>Wat en waar</b>
         {kaartIds.length > 0 && !kaartOpen && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={kaartIds} eigen zonderLijst focus={zweefPil?.ids || null} />}

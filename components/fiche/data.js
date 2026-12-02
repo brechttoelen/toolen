@@ -119,7 +119,7 @@ export function useFiche(planId) {
   // vol: true = de hele rij licht ingekleurd, false = een streepje vooraan; niet meegegeven = blijft zoals het was.
   const soortKleurZet = useCallback(async (soort, kleur, vol) => {
     const k = String(soort || '').trim().toLowerCase(); if (!k) return false;
-    const pas = (oud) => { const n = { ...(oud || {}) }; if (kleur) { const v = vol === undefined ? (n[k]?.vol ? (n[k]?.streep ? 'beide' : true) : false) : vol; n[k] = v === 'beide' ? { kleur, vol: true, streep: true } : v ? { kleur, vol: true } : { kleur }; } else delete n[k]; return n; };
+    const pas = (oud) => { const n = { ...(oud || {}) }; if (kleur) { const v = vol === undefined ? (n[k]?.vol ? (n[k]?.streep ? 'beide' : true) : false) : vol; const rest = { ...(n[k] || {}) }; delete rest.kleur; delete rest.vol; delete rest.streep; n[k] = { ...rest, ...(v === 'beide' ? { kleur, vol: true, streep: true } : v ? { kleur, vol: true } : { kleur }) }; } else { const rest = { ...(n[k] || {}) }; delete rest.kleur; delete rest.vol; delete rest.streep; if (Object.keys(rest).length) n[k] = rest; else delete n[k]; } return n; };
     const ev = st.event;
     if (ev) {
       const nieuw = pas(ev.soortkleuren);
@@ -162,9 +162,32 @@ export function useFiche(planId) {
     return r.data;
   }, [meld]);
 
+  // Soortinstellingen (kleur, weergave, icoon, volgorde) als geheel aanpassen: pas(oud) geeft de nieuwe map terug.
+  const soortenWijzig = async (pas) => {
+    const ev = st.event;
+    if (ev) {
+      const nieuw = pas({ ...(ev.soortkleuren || {}) });
+      setSt((s) => ({ ...s, event: { ...s.event, soortkleuren: nieuw } }));
+      const r = await maps().from('events').update({ soortkleuren: nieuw }).eq('id', ev.id);
+      if (r.error) { meld(foutTekst(r.error)); laad(); return false; }
+      return true;
+    }
+    const inst = st.plan?.instellingen || {};
+    return planWijzigRef.current({ instellingen: { ...inst, soortkleuren: pas({ ...(inst.soortkleuren || {}) }) } });
+  };
+  // Eén eigenschap van een soort (icoon, volgorde); null of false haalt ze weg.
+  const soortZet = (soort, patch) => { const k = String(soort || '').trim().toLowerCase(); if (!k) return false; return soortenWijzig((m) => { const n = { ...(m[k] || {}), ...patch }; for (const x of Object.keys(n)) if (n[x] == null || n[x] === false) delete n[x]; if (Object.keys(n).length) m[k] = n; else delete m[k]; return m; }); };
+  // Een soort hernoemen: alle taken van deze site krijgen de nieuwe naam (bestaat die al, dan vallen ze samen).
+  const soortHernoem = async (oud, nieuw) => {
+    const naam = String(nieuw || '').trim(); const ko = String(oud || '').trim().toLowerCase(); const kn = naam.toLowerCase(); if (!naam || !ko || naam === oud) return false;
+    const ids = (st.d.taken || []).filter((t) => String(t.soort || '').trim().toLowerCase() === ko).map((t) => t.id);
+    if (ids.length) { const r = await maps().from('taken').update({ soort: naam }).in('id', ids); if (r.error) { meld(foutTekst(r.error)); return false; } zet('taken', (l) => l.map((t) => (ids.includes(t.id) ? { ...t, soort: naam } : t))); }
+    if (ko !== kn) await soortenWijzig((m) => { if (m[ko] && !m[kn]) m[kn] = m[ko]; delete m[ko]; return m; });
+    return ids.length;
+  };
   // Eén deel van een tabel opnieuw ophalen (bv. de koppelingen van één taak nadat de kaart ernaast ze wijzigde).
   const ververs = async (t, kolom, waarde) => { const r = await maps().from(t).select('*').eq(kolom, waarde); if (!r.error) zet(t, (rijen) => [...rijen.filter((x) => x[kolom] !== waarde), ...(r.data || []).filter((x) => !gewist.current.has(x.id))]); };
-  return { ...st, schrijven: magSchrijven(st.profiel), melding, meld, herlaad: laad, ververs, voegToe, wijzig, wis, planWijzig, itemWijzig, herkomstZet, soortKleurZet, rpc };
+  return { ...st, schrijven: magSchrijven(st.profiel), melding, meld, herlaad: laad, ververs, voegToe, wijzig, wis, planWijzig, itemWijzig, herkomstZet, soortKleurZet, soortenWijzig, soortZet, soortHernoem, rpc };
 }
 
 // Hulp: lijst → map op id.
@@ -173,6 +196,12 @@ export const euro = (n) => (n == null || n === '' || !Number.isFinite(Number(n))
 export const getal = (s) => { if (s === '' || s == null) return null; let t = String(s).trim().replace(/[€\s]/g, ''); if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); const n = Number(t); return t !== '' && Number.isFinite(n) ? n : null; };
 export const getalTekst = (n) => (n == null ? '' : String(Number(n)).replace('.', ','));
 
+export function soortInst(f, soort) {
+  const k = String(soort || '').trim().toLowerCase(); if (!k) return {};
+  return (f.event?.soortkleuren || f.plan?.instellingen?.soortkleuren || {})[k] || {};
+}
+// Soorten in de ingestelde volgorde (volgorde-nummer), daarna alfabetisch.
+export const soortSorteer = (f, lijst) => [...lijst].sort((a, b) => (soortInst(f, a).volgorde ?? 999) - (soortInst(f, b).volgorde ?? 999) || a.localeCompare(b, 'nl'));
 export function soortVol(f, soort) {
   const k = String(soort || '').trim().toLowerCase(); if (!k) return false;
   const x = (f.event?.soortkleuren || f.plan?.instellingen?.soortkleuren || {})[k];

@@ -579,14 +579,25 @@
 .pf-popkop h2 { margin: 0; font-family: var(--font-titel); font-stretch: 112%; font-size: 20px; font-weight: 700; }
 .pf-poplijf { overflow: auto; padding: 6px 20px; }
 .pf-popvoet { display: flex; padding: 12px 20px; border-top: 1px solid var(--t-rand); }
-.pf-soortinstel { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--t-rand); }
+.pf-soortinstel { padding: 10px 0; border-top: 1px solid var(--t-rand); display: flex; flex-direction: column; gap: 10px; }
 .pf-soortinstel:first-child { border-top: 0; }
-.pf-soortinstel .voorbeeld { height: 38px; display: flex; align-items: center; padding: 0 12px 0 14px; border: 1px solid var(--t-rand); border-radius: 0; font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.pf-segment { display: inline-flex; border: 1px solid var(--t-rand-sterk, #C9CFDA); border-radius: 8px; overflow: hidden; }
-.pf-segment button { all: unset; cursor: pointer; padding: 0 12px; height: 32px; font-size: 13px; display: grid; place-items: center; }
-.pf-segment button.aan { background: #111; color: #fff; font-weight: 600; }
-.pf-segment button:disabled { opacity: .4; cursor: default; }
-@media (max-width: 640px) { .pf-soortinstel { grid-template-columns: 1fr; gap: 8px; } }
+.pf-soortinstel.weg .voorbeeld { opacity: .45; }
+.pf-soortinstel .kop { display: flex; align-items: center; gap: 10px; }
+.pf-soortinstel .volg { display: flex; flex-direction: column; }
+.pf-soortinstel .volg button { all: unset; cursor: pointer; font-size: 9px; line-height: 1; padding: 4px 6px; color: var(--t-tekst-2); border-radius: 4px; }
+.pf-soortinstel .volg button:hover:not(:disabled) { background: rgba(0,0,0,.07); color: var(--t-tekst); }
+.pf-soortinstel .volg button:disabled { opacity: .25; cursor: default; }
+.pf-soortinstel .voorbeeld { flex: 1; min-width: 0; height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 14px; border: 1px solid var(--t-rand); border-radius: 0; font-size: 14px; }
+.pf-soortinstel .voorbeeld .naam { all: unset; flex: 1; min-width: 0; font: inherit; font-weight: 600; height: 30px; padding: 0 4px; border-radius: 4px; }
+.pf-soortinstel .voorbeeld .naam:focus { box-shadow: inset 0 0 0 1.5px var(--t-blauw-donker); background: #fff; }
+.pf-soortinstel .oog { all: unset; cursor: pointer; font-size: 12.5px; padding: 0 10px; height: 30px; border-radius: 15px; border: 1px solid var(--t-rand); display: grid; place-items: center; min-width: 74px; text-align: center; }
+.pf-soortinstel .oog.uit { background: #111; color: #fff; border-color: #111; }
+.pf-soortinstel .detail { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 10px 12px; align-items: center; padding: 4px 0 6px 34px; }
+.pf-icoonkeuze { display: flex; flex-wrap: wrap; gap: 4px; }
+.pf-icoonkeuze button { all: unset; cursor: pointer; width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--t-rand); display: grid; place-items: center; color: var(--t-tekst); }
+.pf-icoonkeuze button.aan { background: #111; color: #fff; border-color: #111; }
+.pf-soorticoon { flex: none; vertical-align: -3px; margin-right: 6px; }
+.pf-soortinstel .voorbeeld .pf-soorticoon, .pf-icoonkeuze .pf-soorticoon { margin: 0; vertical-align: 0; }
 
 .pf-tabel tr.pf-soortrij.vol.streep > td:first-child { box-shadow: inset 5px 0 0 var(--soort); }
 .pf-pop { width: 720px; }
