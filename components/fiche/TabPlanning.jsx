@@ -188,21 +188,14 @@ export default function TabPlanning({ f, planId, naar }) {
   const pijl = <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
   const machBij = machineLabels(f);
-  const rijVan = (r) => {
-    if (r.soort === 'prog') return <tr key={`p${r.p.id}`} className="prog"><td /><td className="pf-uur">{r.uur || '–'}{uurKort(r.p.uur_tot) && <small>{uurKort(r.p.uur_tot)}</small>}</td><td colSpan={4}><span className="pf-soortik prog" aria-hidden="true" /><b>{r.p.wat}</b><small>Programma</small></td></tr>;
-    if (r.soort === 'levering') {
-      const l = r.l; const lk = `${l.id}-${r.n || 0}`; const isOpen = levOpen === lk; const rs = regelsBij(l); const waar = levWaar(l);
-      return [
-        <tr key={`l${lk}`} className={`${isOpen ? 'gekozen' : ''} ${l.status === 'klaar' ? 'klaar' : ''} ${soortKleur(f, 'Levering') ? 'pf-soortrij' : ''}`} style={soortKleur(f, 'Levering') ? { '--soort': soortKleur(f, 'Levering') } : undefined}><td className="pf-pijlcel"><span className="pf-vakjes"><span /> {(rs.length > 0 || levItemIds(l).length > 0 || f.schrijven) ? <button className="pf-pijl" aria-expanded={isOpen} aria-label="Wat en waar tonen, met kaart en opmerking" onClick={() => setLevOpen(isOpen ? null : lk)}>{pijl}</button> : <span />}</span></td><td className="pf-uur">{r.uur || '–'}{uurKort(l.uur_tot) && <small>{uurKort(l.uur_tot)}</small>}</td>
-          <td><span className={`pf-soortik ${l.werk ? 'werk' : 'lev'}`} aria-hidden="true" />{naar ? <button className="pf-rijknop wat" title="Open de bestelling bij deze leverancier" onClick={() => naar('leveranciers', { lev: l.site_leverancier_id })}>{l.naam || levTitel(l)}</button> : <b>{l.naam || levTitel(l)}</b>}
-            {(l.naam || l.wat || kanTotTekst(plan, l)) && <small style={{ color: 'var(--t-tekst)' }}>{[l.naam && levTitel(l), kanTotTekst(plan, l), l.wat].filter(Boolean).join(' · ')}</small>}
-            {machBij.levering.get(l.id) && <small className="pf-machlabel" title="Machines voor deze regel (tab Machines)">{machBij.levering.get(l.id)}</small>}</td>
-          <td>{waar || (levItemIds(l).length ? <span className="pf-stil">{levItemIds(l).length} {levItemIds(l).length === 1 ? 'item' : 'items'} op de kaart</span> : l.werk ? <span className="pf-stil">–</span> : <span className="pf-stil">Leverpunt ontbreekt</span>)}</td>
-          <td>{l.lev?.naam && naar ? <button className="pf-link" onClick={() => naar('leveranciers', { lev: l.site_leverancier_id })}>{l.lev.naam}</button> : l.lev?.naam}</td>
-          <td><StatusKeuze waarde={l.status} opties={STATUS_TAAK} uit={!f.schrijven} label="Status levering" onChange={(v) => f.wijzig('leveringen', l.id, { status: v })} /></td></tr>,
-        isOpen && <tr key={`l${lk}-open`} className="pf-kaartrij"><td colSpan={6}>
+  const lOpen = levOpen ? leveringen.find((x) => levOpen.startsWith(x.id)) || null : null;
+  // Een levering of ophaling opent in het paneel rechts (zoals een taak): bovenaan wat en waar, daaronder instellen.
+  const levInhoud = (l) => { const rs = regelsBij(l); return (<div className="pf-levpaneel">
           <div className="pf-levopen">
           <div className="pf-momentopen">
+            <div className="pf-sectie">Instellen</div>
+            <label className="pf-rij" style={{ flexWrap: 'nowrap' }}><span className="pf-stil">Status</span><StatusKeuze waarde={l.status} opties={STATUS_TAAK} uit={!f.schrijven} label="Status levering" onChange={(v) => f.wijzig('leveringen', l.id, { status: v })} /></label>
+            <div className="pf-rij" style={{ flexWrap: 'nowrap' }}><span className="pf-stil">Wanneer</span><span>{dagNaam(plan, l.anker, l.dag)}{l.uur_van ? ` · ${uurKort(l.uur_van)}` : ''}{naar && <> · <button className="pf-link" onClick={() => naar('leveranciers', { lev: l.site_leverancier_id })}>aanpassen in de bestelling</button></>}</span></div>
             <label className="pf-rij" style={{ flexWrap: 'nowrap' }}><span className="pf-stil">Naam</span><Bewaarveld klasse="t-veld" style={{ flex: 1 }} waarde={l.naam || ''} uit={!f.schrijven} label="Naam in de planning" placeholder={`bv. Rijplaten Kinepolis (zonder naam: ${levTitel(l)})`} onBewaar={(v) => f.wijzig('leveringen', l.id, { naam: v.trim() || null })} /></label>
             {f.schrijven && (() => {
               // Samenvoegen: andere leveringen of ophalingen van dezelfde leverancier en soort worden één regel.
@@ -242,8 +235,20 @@ export default function TabPlanning({ f, planId, naar }) {
             );
           })()}
           </div>
-          {levItemIds(l).length > 0 && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={levItemIds(l)} details={regelDetails(l)} onSluit={() => setLevOpen(null)} />}
-        </td></tr>,
+          {levItemIds(l).length > 0 && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={levItemIds(l)} details={regelDetails(l)} eigen />}
+  </div>); };
+  const rijVan = (r) => {
+    if (r.soort === 'prog') return <tr key={`p${r.p.id}`} className="prog"><td /><td className="pf-uur">{r.uur || '–'}{uurKort(r.p.uur_tot) && <small>{uurKort(r.p.uur_tot)}</small>}</td><td colSpan={4}><span className="pf-soortik prog" aria-hidden="true" /><b>{r.p.wat}</b><small>Programma</small></td></tr>;
+    if (r.soort === 'levering') {
+      const l = r.l; const lk = `${l.id}-${r.n || 0}`; const isOpen = levOpen === lk; const rs = regelsBij(l); const waar = levWaar(l);
+      return [
+        <tr key={`l${lk}`} className={`${isOpen ? 'gekozen' : ''} ${l.status === 'klaar' ? 'klaar' : ''} ${soortKleur(f, 'Levering') ? 'pf-soortrij' : ''}`} style={soortKleur(f, 'Levering') ? { '--soort': soortKleur(f, 'Levering') } : undefined}><td className="pf-pijlcel"><span className="pf-vakjes"><span /> {(rs.length > 0 || levItemIds(l).length > 0 || f.schrijven) ? <button className="pf-pijl" aria-expanded={isOpen} aria-label="Wat en waar tonen, met kaart en opmerking" onClick={() => { setOpen(null); setLevOpen(isOpen ? null : lk); }}>{pijl}</button> : <span />}</span></td><td className="pf-uur">{r.uur || '–'}{uurKort(l.uur_tot) && <small>{uurKort(l.uur_tot)}</small>}</td>
+          <td><span className={`pf-soortik ${l.werk ? 'werk' : 'lev'}`} aria-hidden="true" />{naar ? <button className="pf-rijknop wat" title="Open de bestelling bij deze leverancier" onClick={() => naar('leveranciers', { lev: l.site_leverancier_id })}>{l.naam || levTitel(l)}</button> : <b>{l.naam || levTitel(l)}</b>}
+            {(l.naam || l.wat || kanTotTekst(plan, l)) && <small style={{ color: 'var(--t-tekst)' }}>{[l.naam && levTitel(l), kanTotTekst(plan, l), l.wat].filter(Boolean).join(' · ')}</small>}
+            {machBij.levering.get(l.id) && <small className="pf-machlabel" title="Machines voor deze regel (tab Machines)">{machBij.levering.get(l.id)}</small>}</td>
+          <td>{waar || (levItemIds(l).length ? <span className="pf-stil">{levItemIds(l).length} {levItemIds(l).length === 1 ? 'item' : 'items'} op de kaart</span> : l.werk ? <span className="pf-stil">–</span> : <span className="pf-stil">Leverpunt ontbreekt</span>)}</td>
+          <td>{l.lev?.naam && naar ? <button className="pf-link" onClick={() => naar('leveranciers', { lev: l.site_leverancier_id })}>{l.lev.naam}</button> : l.lev?.naam}</td>
+          <td><StatusKeuze waarde={l.status} opties={STATUS_TAAK} uit={!f.schrijven} label="Status levering" onChange={(v) => f.wijzig('leveringen', l.id, { status: v })} /></td></tr>,
       ];
     }
     const { t, d } = r; const w = waarTekst(t, f); const wie = wieTekst(t, d, f);
@@ -318,7 +323,7 @@ export default function TabPlanning({ f, planId, naar }) {
   );
 
   return (
-    <div className={`pf-plan ${open || notOpen ? 'met-paneel' : ''}`} ref={romp} style={sub === 'opbouw' && hoogte ? { height: hoogte } : undefined}>
+    <div className={`pf-plan ${open || notOpen || lOpen ? 'met-paneel' : ''}`} ref={romp} style={sub === 'opbouw' && hoogte ? { height: hoogte } : undefined}>
       {balk}
       {!wedstrijd(plan) && <div className="t-melding let-op">De wedstrijddag van deze site is nog niet ingesteld (tab Instellingen). Dagen staan voorlopig als D-2, D, D+1 zonder datum.</div>}
 
@@ -369,6 +374,8 @@ export default function TabPlanning({ f, planId, naar }) {
       {sub === 'voorbereiding' && <Voorbereiding f={f} onOpen={setOpen} />}
       {sub === 'programma' && <Programma f={f} />}
       {notOpen && !open && <Paneel naast titel="Notities" sub="Planning" onSluit={() => setNotOpen(false)}><TabNotities f={f} tab="planning" /></Paneel>}
+      {lOpen && !open && <Paneel naast titel={lOpen.naam || levTitel(lOpen)} sub={`${lOpen.soort === 'ophaling' ? 'Ophaling' : 'Levering'} · ${dagNaam(plan, lOpen.anker, lOpen.dag)}${lOpen.uur_van ? ` · ${uurKort(lOpen.uur_van)}` : ''}`} onSluit={() => setLevOpen(null)}
+        voet={<><span style={{ flex: 1 }} /><button className="t-knop hoofd" onClick={() => setLevOpen(null)}>Klaar</button></>}>{levInhoud(lOpen)}</Paneel>}
       {open && <TaakPaneel naast f={f} taakId={open} onSluit={() => setOpen(null)} vorige={sub === 'opbouw' && taakVolg.indexOf(open) > 0 ? () => stapTaak(-1) : null} volgende={sub === 'opbouw' && taakVolg.indexOf(open) >= 0 && taakVolg.indexOf(open) < taakVolg.length - 1 ? () => stapTaak(1) : null} />}
     </div>
   );

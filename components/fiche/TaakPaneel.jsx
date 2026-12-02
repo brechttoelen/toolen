@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { Paneel, Bewaarveld, Bewaartekst, StatusKeuze, STATUS_TAAK, Kiezer, Keuze, DagKiezer } from './gedeeld';
 import { dagLijst, dagNaam, canoniek, sleutel, uurKort, leesUur, wedstrijd, volgorde } from './dagen';
 import { opId } from './data';
-import { momentNaam } from './bestelling';
+import { momentNaam, aantalTekst } from './bestelling';
 import { machineSoorten, toewijzingen, vrijVoorTaak, soortSleutel } from './machines';
 import RijKaart from './RijKaart';
 import { bevestig } from '../maps/dialoog';
@@ -52,7 +52,8 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
   if (!t) return null;
   const s = f.schrijven;
   const w = (patch) => f.wijzig('taken', t.id, patch);
-  const itemMap = opId(f.items); const laagMap = opId(f.lagen); const elMap = opId(f.elementen || []);
+  const itemMap = opId(f.items); const laagMap = opId(f.lagen);
+  const slLevNaam = new Map((f.d.site_leveranciers || []).map((x) => [x.id, (f.d.leveranciers || []).find((y) => y.id === x.leverancier_id)?.naam])); const elMap = opId(f.elementen || []);
   const personen = [...(f.d.personen || [])].sort((a, b) => a.naam.localeCompare(b.naam));
   const team = (f.d.site_rollen || []).map((r) => personen.find((p) => p.id === r.persoon_id)).filter(Boolean);
   const andere = personen.filter((p) => !team.includes(p));
@@ -132,6 +133,36 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
   return (
     <Paneel naast={naast} knoppen={(vorige || volgende) && <><button className="pf-sluit" onClick={vorige || undefined} disabled={!vorige} aria-label="Vorige taak">‹</button><button className="pf-sluit" onClick={volgende || undefined} disabled={!volgende} aria-label="Volgende taak">›</button></>} titel={t.titel} sub={[t.soort, t.relatie === 'afbraak' ? 'Afbraak' : null].filter(Boolean).join(' · ') || 'Taak'} onSluit={onSluit}
       voet={<>{s && <button className="t-knop gevaar" onClick={verwijder}>Verwijderen</button>}<span style={{ flex: 1 }} /><button className="t-knop hoofd" onClick={onSluit}>Klaar</button></>}>
+      <div className="pf-blok"><b>Wat en waar</b>
+        {kop.length > 0 && <div className="pf-pillen">{kop.map((k) => {
+          const it = k.item_id ? itemMap.get(k.item_id) : null;
+          // Een item zonder eigen naam bestaat wel degelijk: de naam van zijn element, anders "Zonder naam".
+          const ids = it ? [it.id] : k.laag_id ? f.items.filter((i) => i.laag_id === k.laag_id).map((i) => i.id) : k.soort === 'groep' && k.groep_id ? f.items.filter((i) => i.groep_id === k.groep_id).map((i) => i.id) : [];
+          const naam = (it && (it.naam || elMap.get(it.element_id)?.naam || 'Zonder naam')) || (k.laag_id && `Laag ${laagMap.get(k.laag_id)?.naam || ''}`) || (k.laaggroep && `Laaggroep ${k.laaggroep}`) || (k.soort === 'groep' && `Groep ${k.label || ''}`) || null;
+          if (it && hernoem?.id === k.id) return <span key={k.id} className="pf-pil bewerk"><input autoFocus value={hernoem.naam} placeholder={elMap.get(it.element_id)?.naam || 'Naam'} aria-label="Naam van het item" onChange={(e) => setHernoem({ id: k.id, naam: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); setHernoem(null); } }} onBlur={() => { const n = (hernoem?.naam || '').trim(); setHernoem(null); if (hernoem && n !== (it.naam || '')) { f.itemWijzig(it.id, { naam: n || null }); if (n) f.wijzig('taak_koppelingen', k.id, { label: n }); } }} /></span>;
+          return <span key={k.id} className={`pf-pil ${naam ? '' : 'let'}`} title={kaartOpen && ids.length ? (zweefPil?.id === k.id ? 'Klik om terug uit te zoomen' : 'Klik om op de kaart in te zoomen') : undefined} style={kaartOpen && ids.length ? { cursor: 'pointer', boxShadow: zweefPil?.id === k.id ? 'inset 0 0 0 1.5px var(--t-blauw-donker)' : undefined } : undefined} onClick={(e) => { if (e.target.closest('button') || !kaartOpen || !ids.length) return; setZweefPil((z) => (z?.id === k.id ? null : { id: k.id, ids, label: naam })); }}>{naam || `${k.label || 'Koppeling'} · niet meer op de kaart`}{s && it && <button onClick={() => setHernoem({ id: k.id, naam: it.naam || '' })} aria-label="Naam geven" title="Naam geven of wijzigen">✎</button>}{s && <button onClick={() => f.wis('taak_koppelingen', k.id)} aria-label="Loskoppelen">✕</button>}</span>;
+        })}</div>}
+        {kaartIds.length > 0 && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={kaartIds} eigen />}
+        {s && f.plan?.id && <button className={`t-knop klein ${kaartOpen ? 'hoofd' : ''}`} onClick={() => (kaartOpen ? setKaartOpen(null) : setKaartOpen(t.id))} title="Opent de kaart naast de planning: wat je aanduidt, hangt aan deze taak. De planning blijft open.">{kaartOpen ? 'Kaart sluiten' : 'Items aanduiden op de kaart'}</button>}
+        {kaartOpen && typeof document !== 'undefined' && createPortal(
+          <div className={`pf-kaartnaast ${naast ? 'naast' : ''}`}>
+            <div className="pf-kaartnaastkop"><b>Items aanduiden</b><span>voor {t.titel}</span><span style={{ flex: 1 }} /><a className="t-knop klein" href={`/maps/${f.plan.id}?taak=${t.id}`} title="De kaart op het volledige scherm openen (je verlaat de planning)">Volledig scherm</a><button className="t-knop klein hoofd" onClick={() => setKaartOpen(null)}>Klaar</button></div>
+            <iframe ref={kaartRef} title="Kaart" src={`/maps/${f.plan.id}?taak=${kaartOpen}&ingebed=1`} />
+          </div>, document.body)}
+        {s && voorstel.length > 0 && <div className="pf-blok" style={{ gap: 4 }}><span className="pf-stil pf-klein">Voorstellen uit het plan op basis van de naam:</span>
+          {voorstel.map((i) => <button key={i.id} className="pf-lijstknop" onClick={() => koppel({ soort: 'item', item_id: i.id, label: i.naam })}><b>{i.naam}</b><span>{laagMap.get(i.laag_id)?.naam || (i.vast ? 'Vast item van de locatie' : '')}</span></button>)}</div>}
+        {s && <>
+          <Keuze waarde={null} opties={waarOpties} vrij tekst={t.waar_tekst || ''} label="Waar" leeg="Vrije tekst wissen" placeholder="Zoek een item, laag of groep op de kaart, of typ een plaats"
+            onChange={kiesWaar} onVrij={(v) => w({ waar_tekst: v || null })} style={{ width: '100%' }} />
+        </>}
+              {(f.d.leveringen || []).filter((l) => l.taak_id === t.id).map((l) => { const rs = (f.d.bestelregels || []).filter((r) => r.levering_id === l.id || r.ophaling_id === l.id); const lv = slLevNaam.get(l.site_leverancier_id); return (
+          <div key={l.id} className="pf-levblok">
+            <div className="kop"><span style={{ flex: 1 }}>{l.soort === 'ophaling' ? 'Ophaling' : 'Levering'} erbij{lv ? ` · ${lv}` : ''}</span>{s && <button className="t-knop klein" title="Toont de levering weer als aparte regel; ze blijft in de bestelling en de leverfiche" onClick={async () => { try { await leveringUitTaak(l.id); await f.herlaad(); } catch (e) { f.meld(e?.message || 'Mislukt.'); } }}>Losmaken</button>}</div>
+            {rs.length ? rs.map((r) => <div key={r.id}><b>{aantalTekst(r) ? `${aantalTekst(r)} × ` : ''}</b>{r.wat}</div>) : <span className="pf-stil">{l.naam || 'Nog geen bestelregels aan dit moment gekoppeld.'}</span>}
+          </div>
+        ); })}
+      </div>
+      <div className="pf-sectie">Instellen</div>
       <div className="pf-blok">
         <label className="pf-veld"><span className="t-label">Taak</span><Bewaarveld klasse="t-veld" waarde={t.titel} uit={!s} label="Taak" onBewaar={(v) => v.trim() && w({ titel: v.trim() })} /></label>
         <div className="pf-velden">
@@ -187,37 +218,10 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
         {!t.ouder_id && (afbraak
           ? <div className="pf-lijstknop" style={{ cursor: 'default', background: '#F7FBFF', borderColor: '#108AED' }}><b>{afbraak.titel}</b><span>Afbraak, gekoppeld aan deze taak</span></div>
           : null)}
-        {(f.d.leveringen || []).filter((l) => l.taak_id === t.id).map((l) => (
-          <div key={l.id} className="pf-lijstknop" style={{ cursor: 'default' }}><b>{l.naam || (l.soort === 'ophaling' ? 'Ophaling' : 'Levering')} staat mee op deze regel</b>
-            <span>Blijft in de bestelling en de leverfiche.{s && <> <button className="pf-link" onClick={async () => { try { await leveringUitTaak(l.id); await f.herlaad(); } catch (e) { f.meld(e?.message || 'Mislukt.'); } }}>Weer apart tonen</button></>}</span></div>
-        ))}
         <label className="pf-veld"><span className="t-label">Na levering</span>
           <Kiezer waarde={t.levering_id} opties={leveringen} leeg="Geen levering" uit={!s} label="Levering" onChange={(v) => w({ levering_id: v, relatie: v ? (t.relatie || 'plaatsing') : (t.relatie === 'plaatsing' ? null : t.relatie) })} /></label>
       </div>
 
-      <div className="pf-blok"><b>Waar</b>
-        {kop.length > 0 && <div className="pf-pillen">{kop.map((k) => {
-          const it = k.item_id ? itemMap.get(k.item_id) : null;
-          // Een item zonder eigen naam bestaat wel degelijk: de naam van zijn element, anders "Zonder naam".
-          const ids = it ? [it.id] : k.laag_id ? f.items.filter((i) => i.laag_id === k.laag_id).map((i) => i.id) : k.soort === 'groep' && k.groep_id ? f.items.filter((i) => i.groep_id === k.groep_id).map((i) => i.id) : [];
-          const naam = (it && (it.naam || elMap.get(it.element_id)?.naam || 'Zonder naam')) || (k.laag_id && `Laag ${laagMap.get(k.laag_id)?.naam || ''}`) || (k.laaggroep && `Laaggroep ${k.laaggroep}`) || (k.soort === 'groep' && `Groep ${k.label || ''}`) || null;
-          if (it && hernoem?.id === k.id) return <span key={k.id} className="pf-pil bewerk"><input autoFocus value={hernoem.naam} placeholder={elMap.get(it.element_id)?.naam || 'Naam'} aria-label="Naam van het item" onChange={(e) => setHernoem({ id: k.id, naam: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); setHernoem(null); } }} onBlur={() => { const n = (hernoem?.naam || '').trim(); setHernoem(null); if (hernoem && n !== (it.naam || '')) { f.itemWijzig(it.id, { naam: n || null }); if (n) f.wijzig('taak_koppelingen', k.id, { label: n }); } }} /></span>;
-          return <span key={k.id} className={`pf-pil ${naam ? '' : 'let'}`} title={kaartOpen && ids.length ? (zweefPil?.id === k.id ? 'Klik om terug uit te zoomen' : 'Klik om op de kaart in te zoomen') : undefined} style={kaartOpen && ids.length ? { cursor: 'pointer', boxShadow: zweefPil?.id === k.id ? 'inset 0 0 0 1.5px var(--t-blauw-donker)' : undefined } : undefined} onClick={(e) => { if (e.target.closest('button') || !kaartOpen || !ids.length) return; setZweefPil((z) => (z?.id === k.id ? null : { id: k.id, ids, label: naam })); }}>{naam || `${k.label || 'Koppeling'} · niet meer op de kaart`}{s && it && <button onClick={() => setHernoem({ id: k.id, naam: it.naam || '' })} aria-label="Naam geven" title="Naam geven of wijzigen">✎</button>}{s && <button onClick={() => f.wis('taak_koppelingen', k.id)} aria-label="Loskoppelen">✕</button>}</span>;
-        })}</div>}
-        {kaartIds.length > 0 && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={kaartIds} eigen />}
-        {s && f.plan?.id && <button className={`t-knop klein ${kaartOpen ? 'hoofd' : ''}`} onClick={() => (kaartOpen ? setKaartOpen(null) : setKaartOpen(t.id))} title="Opent de kaart naast de planning: wat je aanduidt, hangt aan deze taak. De planning blijft open.">{kaartOpen ? 'Kaart sluiten' : 'Items aanduiden op de kaart'}</button>}
-        {kaartOpen && typeof document !== 'undefined' && createPortal(
-          <div className={`pf-kaartnaast ${naast ? 'naast' : ''}`}>
-            <div className="pf-kaartnaastkop"><b>Items aanduiden</b><span>voor {t.titel}</span><span style={{ flex: 1 }} /><a className="t-knop klein" href={`/maps/${f.plan.id}?taak=${t.id}`} title="De kaart op het volledige scherm openen (je verlaat de planning)">Volledig scherm</a><button className="t-knop klein hoofd" onClick={() => setKaartOpen(null)}>Klaar</button></div>
-            <iframe ref={kaartRef} title="Kaart" src={`/maps/${f.plan.id}?taak=${kaartOpen}&ingebed=1`} />
-          </div>, document.body)}
-        {s && voorstel.length > 0 && <div className="pf-blok" style={{ gap: 4 }}><span className="pf-stil pf-klein">Voorstellen uit het plan op basis van de naam:</span>
-          {voorstel.map((i) => <button key={i.id} className="pf-lijstknop" onClick={() => koppel({ soort: 'item', item_id: i.id, label: i.naam })}><b>{i.naam}</b><span>{laagMap.get(i.laag_id)?.naam || (i.vast ? 'Vast item van de locatie' : '')}</span></button>)}</div>}
-        {s && <>
-          <Keuze waarde={null} opties={waarOpties} vrij tekst={t.waar_tekst || ''} label="Waar" leeg="Vrije tekst wissen" placeholder="Zoek een item, laag of groep op de kaart, of typ een plaats"
-            onChange={kiesWaar} onVrij={(v) => w({ waar_tekst: v || null })} style={{ width: '100%' }} />
-        </>}
-      </div>
     </Paneel>
   );
 }
