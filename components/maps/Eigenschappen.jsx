@@ -1,5 +1,6 @@
 'use client';
 
+import { PARKEERWIJZEN, HOEKEN, isVoertuig, stukMaat, rijMaat } from './parkeren';
 import MateriaalHierBlok from './MateriaalHierBlok';
 import { kanMateriaalHier } from './materiaalHier';
 import { DoekKnop } from './doekkiezer';
@@ -909,9 +910,9 @@ export default function Eigenschappen(props) {
         {matenTekst(m) && !parametrisch && !`${kern.groot || ''} ${kern.klein || ''}`.includes(matenTekst(m)) && <div style={{ fontSize: 13 }}>{matenTekst(m)}</div>}
         {parametrisch && (
           <div className="fm-raster3">
-            <Veld label="Breedte" eenheid="m" soort="number" waarde={geo.rond(p.breedte, 2)} uitgeschakeld={ro || !!el?.omtrek}
+            <Veld label="Breedte" eenheid="m" soort="number" waarde={geo.rond(p.breedte, 2)} uitgeschakeld={ro || !!el?.omtrek || !!p.parkeren}
               onBewaar={(v0) => { const v = snapB(v0); return v > 0 && onGeometrie(item.soort === 'rechthoek' ? geo.parametrischeVorm('rechthoek', { ...p, midden: p.midden || geo.middelpunt(g), breedte: v }) : geo.elementVeelhoek(p.midden || geo.middelpunt(g), v, p.diepte, p.rot || 0), { breedte: v }); }} />
-            <Veld label="Diepte" eenheid="m" soort="number" waarde={geo.rond(p.diepte, 2)} uitgeschakeld={ro || !!el?.omtrek}
+            <Veld label="Diepte" eenheid="m" soort="number" waarde={geo.rond(p.diepte, 2)} uitgeschakeld={ro || !!el?.omtrek || !!p.parkeren}
               onBewaar={(v0) => { const v = snapD(v0); return v > 0 && onGeometrie(item.soort === 'rechthoek' ? geo.parametrischeVorm('rechthoek', { ...p, midden: p.midden || geo.middelpunt(g), diepte: v }) : geo.elementVeelhoek(p.midden || geo.middelpunt(g), p.breedte, v, p.rot || 0), { diepte: v }); }} />
             <Veld label="Draaiing" eenheid="°" soort="number" waarde={geo.rond(p.rot || 0, 1)} uitgeschakeld={ro}
               onBewaar={(v) => onGeometrie(item.soort === 'rechthoek' ? geo.parametrischeVorm('rechthoek', { ...p, midden: p.midden || geo.middelpunt(g), rot: ((v % 360) + 360) % 360 }) : geo.elementVeelhoek(p.midden || geo.middelpunt(g), p.breedte, p.diepte, ((v % 360) + 360) % 360, el?.omtrek), { rot: ((v % 360) + 360) % 360 })} />
@@ -920,26 +921,49 @@ export default function Eigenschappen(props) {
         {item.soort === 'element' && el?.tekenwijze === 'schaal' && !el?.eigenschappen?.module && !el?.eigenschappen?.vakken_standaard && parametrisch && (() => {
           const n = Math.max(1, Math.round(Number(p.aantal) || 1));
           const tussen = Math.max(0, Number(p.tussen) || 0);
-          const stuk = (Number(p.breedte) - (n - 1) * tussen) / n;
-          // De linkerkant blijft staan; de rij groeit naar rechts. Tussenruimte = vrije ruimte tussen twee stukken.
-          const zetAantal = (n2, t2 = tussen) => {
+          const [L, W] = stukMaat(p);
+          const voertuig = isVoertuig(el);
+          const op = p.parkeren || 'achter';
+          const hoek = Number(p.hoek) || 45;
+          // De linkerkant blijft staan; de rij groeit naar rechts. Tussenruimte = vrije ruimte tussen twee stukken (langs de rij).
+          // Voertuigen: achter elkaar (langs), haaks of schuin (visgraad) parkeren.
+          const zetRij = ({ n2 = n, t2 = tussen, op2 = op, hoek2 = hoek, sp2 = !!p.spiegel } = {}) => {
             if (n2 < 1) return;
-            const B = stuk * n2 + (n2 - 1) * t2; const r = ((Number(p.rot) || 0) * Math.PI) / 180;
+            const { B, D } = rijMaat({ n: n2, t: t2, L, W, parkeren: op2, hoek: hoek2 });
+            const r = ((Number(p.rot) || 0) * Math.PI) / 180;
             const dx = (B - Number(p.breedte)) / 2;
             const mid0 = p.midden || geo.middelpunt(g);
             const mid = geo.verschuif({ type: 'Point', coordinates: mid0 }, dx * Math.cos(r), -dx * Math.sin(r)).coordinates;
-            onWijzig({ parameters: { ...p, midden: mid, breedte: B, aantal: n2 > 1 ? n2 : undefined, tussen: t2 > 0 ? t2 : undefined }, geometrie: geo.elementVeelhoek(mid, B, p.diepte, p.rot || 0, n2 > 1 ? null : el.omtrek) });
+            const schuin = op2 !== 'achter';
+            const np = { ...p, midden: mid, breedte: B, diepte: D, aantal: n2 > 1 ? n2 : undefined, tussen: t2 > 0 ? t2 : undefined, stuk_l: schuin ? L : undefined, stuk_w: schuin ? W : undefined, parkeren: schuin ? op2 : undefined, hoek: op2 === 'schuin' ? hoek2 : undefined, spiegel: schuin && sp2 ? true : undefined };
+            onWijzig({ parameters: np, geometrie: geo.elementVeelhoek(mid, B, D, p.rot || 0, n2 > 1 || schuin ? null : el.omtrek) });
           };
           return (
             <div className="fm-veld">Naast elkaar
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <div className="fm-stapper"><button disabled={ro || n <= 1} onClick={() => zetAantal(n - 1)}>−</button><span>{n}</span><button disabled={ro} onClick={() => zetAantal(n + 1)}>+</button></div>
+                <div className="fm-stapper"><button disabled={ro || n <= 1} onClick={() => zetRij({ n2: n - 1 })}>−</button><span>{n}</span><button disabled={ro} onClick={() => zetRij({ n2: n + 1 })}>+</button></div>
                 <span className="fm-sub">{n > 1 ? `telt als ${n} stuks` : 'één stuk'}</span>
               </div>
+              {voertuig && n > 1 && (
+                <div className="fm-opstelling">
+                  <span className="fm-sub">Parkeren</span>
+                  <div className="fm-segment" role="group" aria-label="Parkeren">
+                    {PARKEERWIJZEN.map(([k, t]) => <button key={k} type="button" disabled={ro} className={op === k ? 'aan' : ''} aria-pressed={op === k} onClick={() => zetRij({ op2: k })}>{t}</button>)}
+                  </div>
+                  {op === 'schuin' && (
+                    <div className="fm-segment" role="group" aria-label="Hoek">
+                      {HOEKEN.map((h) => <button key={h} type="button" disabled={ro} className={hoek === h ? 'aan' : ''} aria-pressed={hoek === h} onClick={() => zetRij({ hoek2: h })}>{h}°</button>)}
+                    </div>
+                  )}
+                  {op !== 'achter' && (
+                    <label className="fm-vink"><input type="checkbox" disabled={ro} checked={!!p.spiegel} onChange={(e) => zetRij({ sp2: e.target.checked })} />{op === 'schuin' ? 'Andere kant op hellen' : 'Neus naar de andere kant'}</label>
+                  )}
+                </div>
+              )}
               {n > 1 && (
                 <label className="fm-veld" style={{ marginTop: 6 }}>Tussenruimte (m)
                   <input key={`t${item.id}${tussen}`} type="number" min="0" step="0.1" defaultValue={tussen || ''} placeholder="0" disabled={ro} style={{ width: 90 }}
-                    onBlur={(e) => { const v = Math.max(0, Number(String(e.target.value).replace(',', '.')) || 0); if (Math.abs(v - tussen) > 1e-6) zetAantal(n, v); }}
+                    onBlur={(e) => { const v = Math.max(0, Number(String(e.target.value).replace(',', '.')) || 0); if (Math.abs(v - tussen) > 1e-6) zetRij({ t2: v }); }}
                     onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
                 </label>
               )}

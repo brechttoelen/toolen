@@ -1,6 +1,7 @@
 'use client';
 
 // Stijlen, standaardlagen en de omzetting van items naar kaartlagen.
+import { rijStukken, stukRing } from './parkeren';
 import { materiaalVan, materiaalTekst } from './materiaalHier';
 import { isLichtmast, lichtVlekken } from './licht';
 import { tekeningFeatures, trapFeatures, plaatser } from './tekening';
@@ -1626,11 +1627,14 @@ function tekenItem(it, { lagenMap, elementenMap, doek, toebehoren, doeknaam, hek
       const n = Number(it.parameters?.aantal) > 1 && it.parameters?.midden ? Math.round(Number(it.parameters.aantal)) : 1;
       if (n > 1) {
         // Rij: dezelfde tekening n keer naast elkaar.
-        const p0 = it.parameters; const tus = Math.max(0, Number(p0.tussen) || 0); const stuk = (Number(p0.breedte) - (n - 1) * tus) / n;
+        // Elk stuk op zijn eigen plaats en draaiing (achter elkaar, haaks of schuin geparkeerd).
+        const p0 = it.parameters;
         const T = plaatser(p0.midden, Number(p0.rot) || 0);
-        for (let i = 0; i < n && i < 200; i++) {
+        const stukken = rijStukken(p0);
+        for (let i = 0; i < stukken.length && i < 200; i++) {
+          const st = stukken[i];
           const tk = pasTekeningAan(el.eigenschappen.tekening, it, el, i);
-          const t = tekeningFeatures(tk, { id: it.id, parameters: { ...p0, midden: T([-Number(p0.breedte) / 2 + i * (stuk + tus) + stuk / 2, 0]), breedte: stuk } }, el, basis);
+          const t = tekeningFeatures(tk, { id: it.id, parameters: { ...p0, midden: T([st.x, st.y]), breedte: st.L, diepte: st.W, rot: (Number(p0.rot) || 0) + st.rot } }, el, basis);
           vormen.push(...t.vormen);
           if (s.tekening_tekst !== false) labels.push(...t.labels);
         }
@@ -1647,15 +1651,11 @@ function tekenItem(it, { lagenMap, elementenMap, doek, toebehoren, doeknaam, hek
       }
     } else {
       const mod = it.soort === 'element' ? modules(it, el) : null;
-      if (mod?.rij && mod.tussen > 0 && it.parameters?.midden) {
-        // Rij met tussenruimte: elk stuk apart, de omtrek blijft (bijna) onzichtbaar maar aanklikbaar.
+      if (mod?.rij && (mod.tussen > 0 || (it.parameters?.parkeren && it.parameters.parkeren !== 'achter')) && it.parameters?.midden) {
+        // Rij met tussenruimte of schuin/haaks geparkeerd: elk stuk apart, de omtrek blijft (bijna) onzichtbaar maar aanklikbaar.
         vormen.push({ type: 'Feature', geometry: g, properties: { ...basis, vuldekking: 0.01, dekking: 0 } });
-        const p0 = it.parameters; const T = plaatser(p0.midden, Number(p0.rot) || 0); const B = Number(p0.breedte); const D = mod.md;
-        for (let i = 0; i < mod.nx && i < 500; i++) {
-          const x0 = -B / 2 + i * (mod.mb + mod.tussen); const x1 = x0 + mod.mb;
-          const ring = [[x0, -D / 2], [x1, -D / 2], [x1, D / 2], [x0, D / 2], [x0, -D / 2]].map(T);
-          vormen.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] }, properties: basis });
-        }
+        const p0 = it.parameters; const T = plaatser(p0.midden, Number(p0.rot) || 0);
+        for (const st of rijStukken(p0)) vormen.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [stukRing(st).map(T)] }, properties: basis });
       } else {
         vormen.push({ type: 'Feature', geometry: g, properties: basis });
         if (mod && mod.stuks > 1) vormen.push(...naadFeatures(it, mod, basis));
