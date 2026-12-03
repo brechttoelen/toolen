@@ -26,10 +26,13 @@ describe('Eventdag op de gsm', () => {
   it('dagblad per plaats met kaartknop', () => {
     const h = renderToString(<Vandaag planId="p" profiel={{ id: 'u1' }} dag="start:-5" onDag={() => {}} onKiesPlan={() => {}} onKaart={() => {}} onNaarTodo={() => {}} />);
     expect(h).toContain('Inplantingskaart');
-    expect(h).toContain('3 taken, per plaats');
-    expect(h).toContain('Elektriciteit · 1');
-    expect(h).toContain('Parking ijssalon · 1');
-    expect(h).toContain('Algemeen · 1');
+    expect(h).toContain('3 taken op 2 plaatsen');
+    expect(h).toContain('Maandag 14 dec');
+    expect(h).toMatch(/<b class="n">Elektriciteit<\/b>/);
+    expect(h).toMatch(/<b class="n">Parking ijssalon<\/b>/);
+    expect(h).toMatch(/<b class="n">Algemeen<\/b>/);
+    expect(h).toContain('ed-strook');
+    expect(h).toContain('aria-haspopup="listbox"');
     expect(h).toContain('Generator 45 kVA');
     expect(h).not.toMatch(/waarschuwing|ontbreekt/i);
   });

@@ -35,7 +35,8 @@ export default function MobielApp({ huisstijl = null, modules = [] }) {
   const tabs = fiche ? TABS_FICHE : TABS;
   const eerste = tabs[0][0];
   const [tab, setTab] = useState(eerste);
-  const [dag, setDagSt] = useState(null); // sleutel van de dag (Eventdag en kaart samen)
+  const [dag, setDagSt] = useState(null); // sleutel van de dag in de Eventdag
+  const [kaartDag, setKaartDag] = useState(null); // dag op de kaart: standaard alle dagen
   const setDag = useCallback((k) => { setDagSt(k); zet(DAG_SLEUTEL, k); }, []);
   const [planId, setPlanId] = useState(null);
   const [doel, setDoel] = useState(null); // { punt } of { item } om naartoe te gaan op de kaart
@@ -98,20 +99,24 @@ export default function MobielApp({ huisstijl = null, modules = [] }) {
   }, []);
 
   const naar = useCallback((t) => {
+    if (t === 'kaart') setKaartDag(null);
     setTab((oud) => { if (oud !== t) history.pushState({ mbTab: t }, ''); return t; });
   }, []);
   const openPlan = useCallback((id, d = null) => {
     setPlanId((oud) => { if (oud !== id) setDag(null); return id; }); zet(PLAN_SLEUTEL, id); setDoel(d); naar(fiche && !d ? 'vandaag' : 'kaart');
   }, [naar, fiche, setDag]);
+  // Ander event kiezen in de Eventdag of To-do: op hetzelfde tabblad blijven.
+  const kiesPlan = useCallback((id) => { setPlanId((oud) => { if (oud !== id) setDag(null); return id; }); zet(PLAN_SLEUTEL, id); }, [setDag]);
   // Vanuit de Eventdag of een to-do naar de kaart: op die dag, en eventueel ingezoomd op items of een plek.
-  const naarKaart = useCallback((k, d = null) => { if (k !== undefined && k !== null) setDag(k); setDoel(d ? { ...d, t: Date.now() } : null); naar('kaart'); }, [naar, setDag]);
+  // Standaard alle dagen; enkel vanuit een taak of plaats (met items) de stand van die dag.
+  const naarKaart = useCallback((k, d = null) => { naar('kaart'); setKaartDag(d?.ids?.length && k ? k : null); setDoel(d ? { ...d, t: Date.now() } : null); }, [naar]);
 
   return (
     <div className="mb" ref={schilRef}>
-      {tab === 'vandaag' && <Vandaag planId={planId} profiel={profiel} dag={dag} onDag={setDag} onKiesPlan={() => naar('plannen')} onKaart={naarKaart} onNaarTodo={() => naar('todo')} />}
+      {tab === 'vandaag' && <Vandaag planId={planId} profiel={profiel} dag={dag} onDag={setDag} onPlan={kiesPlan} onKaart={naarKaart} onNaarTodo={() => naar('todo')} />}
       {tab === 'plannen' && <Start huisstijl={huisstijl} profiel={profiel} planId={planId} onPlan={openPlan} onMeer={() => naar('meer')} />}
-      {tab === 'kaart' && <Kaart planId={planId} profiel={profiel} doel={doel} onKiesPlan={() => naar('plannen')} dag={fiche ? dag : null} onDag={fiche ? setDag : undefined} />}
-      {tab === 'todo' && <Todo planId={planId} profiel={profiel} onKiesPlan={() => naar('plannen')} onKaart={naarKaart} onAantal={setAantalOpen} />}
+      {tab === 'kaart' && <Kaart planId={planId} profiel={profiel} doel={doel} onKiesPlan={() => naar('plannen')} dag={fiche ? kaartDag : null} onDag={fiche ? setKaartDag : undefined} />}
+      {tab === 'todo' && <Todo planId={planId} profiel={profiel} onPlan={kiesPlan} onKaart={naarKaart} onAantal={setAantalOpen} />}
       {tab === 'meer' && <Meer huisstijl={huisstijl} profiel={profiel} planId={planId} onDelen={() => openPlan(planId, { paneel: 'delen' })} />}
       <nav className="mb-tab hub" aria-label="Hoofdmenu" style={{ '--n': tabs.length }}>
         {tabs.map(([k, n, ic]) => (

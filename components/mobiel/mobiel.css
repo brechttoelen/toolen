@@ -1,7 +1,7 @@
 /* Toolen Maps op de gsm. Kleuren uit app/toolen.css (ook de huisstijl van de organisatie). */
 .mb { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--t-vlak); color: var(--t-tekst); font-family: var(--font-sans), system-ui, sans-serif; font-size: 15px; -webkit-tap-highlight-color: transparent; }
 .mb *, .mb *::before, .mb *::after { box-sizing: border-box; }
-.mb button, .mb input, .mb textarea, .mb select { font: inherit; color: inherit; }
+:where(.mb) button, :where(.mb) input, :where(.mb) textarea, :where(.mb) select { font: inherit; color: inherit; }
 
 /* Kop */
 .mb-kop { flex: none; min-height: calc(52px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0 16px; display: flex; align-items: center; gap: 12px; background: var(--t-navy); color: #fff; }

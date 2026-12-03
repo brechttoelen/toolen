@@ -9,6 +9,7 @@ import { Icoon } from '../maps/iconen';
 import { isoDag } from '../fiche/dagen';
 import { useDagData, laadTodos } from './dagData';
 import { verklein } from './foto';
+import EventKiezer from './EventKiezer';
 import './eventdag.css';
 
 const naamVan = (p) => p?.display_name || String(p?.email || '').replace(/@.*/, '') || 'Collega';
@@ -113,7 +114,7 @@ export function NieuweTodo({ planId, f, profiel, taak = null, items = [], punt =
   );
 }
 
-export default function Todo({ planId, profiel, onKiesPlan, onKaart, onAantal }) {
+export default function Todo({ planId, profiel, onPlan, onKaart, onAantal }) {
   const { f } = useDagData(planId);
   const [lijst, setLijst] = useState(null);
   const [toon, setToon] = useState('mij');
@@ -136,14 +137,11 @@ export default function Todo({ planId, profiel, onKiesPlan, onKaart, onAantal })
 
   return (
     <div className="ed">
-      <header className="ed-balk">
-        <button type="button" className="ed-event" onClick={onKiesPlan} aria-label="Ander event kiezen"><span className="blok" /><span className="naam">{f?.event?.naam || plan?.naam || (planId ? 'Laden…' : 'Kies een event')}</span><span className="pijl">▾</span></button>
-        <span className="vul" />
-      </header>
+      <header className="ed-balk"><span className="vul" /></header>
       <main className="ed-romp">
-        <div className="ed-datum">{new Date().toLocaleDateString('nl-BE', { weekday: 'short', day: 'numeric', month: 'short' })}</div>
-        <h1 className="ed-h1">To-do</h1>
-        {!planId && <><p className="ed-stil">Kies eerst een event.</p><button type="button" className="ed-knop" onClick={onKiesPlan}>Kies een event</button></>}
+        <h1 className="ed-h1" style={{ marginTop: 0 }}>To-do</h1>
+        <EventKiezer planId={planId} naam={[f?.event?.naam, plan?.naam !== f?.event?.naam ? plan?.naam : ''].filter(Boolean).join(' · ')} kleur={f?.event?.kleur} onKies={onPlan} />
+        {!planId && <p className="ed-stil">Kies een event.</p>}
         {planId && (
           <>
             <div className="ed-segment" role="group" aria-label="Welke to-do's">

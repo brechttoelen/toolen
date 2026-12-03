@@ -3,7 +3,7 @@
 // Eventdag: wat er vandaag (of op een gekozen dag) op het terrein gebeurt, per plaats.
 // Elke taak toont zoveel als er gekend is: items met aantallen en een zone op de kaart, anders de plaats,
 // anders enkel titel, uur en wie. Geen waarschuwingen: een taak zonder koppeling is gewoon een taak.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { maps, foutTekst, publiekeUrl } from '../maps/db';
 import { Icoon } from '../maps/iconen';
 import { dagInhoud, maakDagNr, levensVan, dagOpties as maakDagOpties, standaardDag } from '../fiche/dagStand';
@@ -11,6 +11,7 @@ import { datumVan, isoDag, FASE_NAAM, label as dagLabel } from '../fiche/dagen';
 import { SOORT_KLEUR } from '../fiche/itemPlanning';
 import { useDagData, laadTodos, laadWeer } from './dagData';
 import { NieuweTodo, TodoRij, isVoorMij } from './Todo';
+import EventKiezer from './EventKiezer';
 import './eventdag.css';
 
 const DAG = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
@@ -143,7 +144,33 @@ export function Taak({ r, f, profiel, todos, plan, dagK, onTerug, onKaart, onSta
   );
 }
 
-export default function Vandaag({ planId, profiel, dag, onDag, onKiesPlan, onKaart, onNaarTodo }) {
+const FASE_KLEUR = { opbouw: '#e8c9a8', wedstrijd: '#d94b06', afbraak: '#c9c9c9' };
+
+// Dagstrook zoals in Plandesk: tegels met weekdag, datum en een balkje in de kleur van de fase.
+function Dagstrook({ opties, k, plan, onDag }) {
+  const ref = useRef(null);
+  const vandaag = isoDag(new Date());
+  useEffect(() => { const el = ref.current?.querySelector('[aria-current="date"]'); el?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [k]);
+  return (
+    <div className="ed-strook" ref={ref} role="tablist" aria-label="Dagen">
+      {opties.map((o) => {
+        const d = o.datum ? new Date(o.datum) : null;
+        const aan = o.k === k;
+        const isVandaag = d && isoDag(d) === vandaag;
+        return (
+          <button key={o.k} type="button" role="tab" aria-selected={aan} aria-current={aan ? 'date' : undefined} className={aan ? 'aan' : ''} onClick={() => onDag(o.k)} aria-label={`${o.naam}${isVandaag ? ', vandaag' : ''}`}>
+            <span className="wd">{d ? KORT[d.getDay()] : FASE_NAAM[o.fase].slice(0, 3).toLowerCase()}</span>
+            <span className="nr">{d ? d.getDate() : dagLabel(plan, o.anker, o.dag)}</span>
+            <span className="fz" style={{ background: aan && o.fase !== 'wedstrijd' ? '#d94b06' : FASE_KLEUR[o.fase] }} />
+            <span className="vd">{isVandaag ? 'vandaag' : o.plus || o.min ? `+${o.plus}${o.min ? ` −${o.min}` : ''}` : ''}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function Vandaag({ planId, profiel, dag, onDag, onPlan, onKaart, onNaarTodo }) {
   const { f, fout, oud, zetDag } = useDagData(planId);
   const [todos, setTodos] = useState([]);
   const [open, setOpen] = useState(null); // id van een regel
@@ -193,7 +220,7 @@ export default function Vandaag({ planId, profiel, dag, onDag, onKiesPlan, onKaa
     return (
       <div className="ed">
         <header className="ed-balk"><span className="vul" /></header>
-        <main className="ed-romp"><h1 className="ed-h1" style={{ marginTop: 8 }}>Vandaag</h1><p className="ed-stil">Kies eerst een event om zijn dag te zien.</p><button type="button" className="ed-knop" onClick={onKiesPlan}>Kies een event</button></main>
+        <main className="ed-romp"><h1 className="ed-h1" style={{ marginTop: 0 }}>Vandaag</h1><EventKiezer planId={null} naam="" onKies={onPlan} /><p className="ed-stil">Kies een event om zijn dag te zien.</p></main>
       </div>
     );
   }
@@ -201,38 +228,31 @@ export default function Vandaag({ planId, profiel, dag, onDag, onKiesPlan, onKaa
   const r = open ? inhoud.regels.find((x) => x.id === open) : null;
   if (r && f) return <Taak r={r} f={f} profiel={profiel} todos={todos} plan={plan} dagK={k} onTerug={() => setOpen(null)} onKaart={onKaart} onStatus={zetStatus} onTodo={zetTodo} onTodoZet={zetTodo} />;
 
-  const i = opties.findIndex((o) => o.k === k);
-  const titel = vandaag ? 'Vandaag op het terrein' : datum ? `${DAG[datum.getDay()][0].toUpperCase()}${DAG[datum.getDay()].slice(1)} op het terrein` : 'Op het terrein';
-  const kop = [datum ? `${KORT[datum.getDay()]} ${datum.getDate()} ${MAAND[datum.getMonth()]}` : '', optie ? FASE_NAAM[optie.fase] : '', optie ? dagLabel(plan, optie.anker, optie.dag) : ''].filter(Boolean).join(' · ');
+  const titel = datum ? `${DAG[datum.getDay()][0].toUpperCase()}${DAG[datum.getDay()].slice(1)} ${datum.getDate()} ${MAAND[datum.getMonth()]}` : optie?.naam || '';
   const naam = [f?.event?.naam || plan.naam, f?.event?.naam && plan.naam !== f.event.naam ? plan.naam : ''].filter(Boolean).join(' · ');
 
+  const plaatsenTel = inhoud.plaatsen.filter((g) => g.naam !== 'Algemeen').length;
   return (
     <div className="ed">
       <header className="ed-balk">
-        <button type="button" className="ed-event" onClick={onKiesPlan} aria-label="Ander event kiezen"><span className="blok" /><span className="naam">{naam || 'Laden…'}</span><span className="pijl">▾</span></button>
         <span className="vul" />
         <button type="button" className="ed-ic" aria-label="Inplantingskaart" onClick={() => onKaart(k, null)}><Icoon naam="kaartblad" maat={23} /></button>
+        <button type="button" className="ed-ic" aria-label={`To-do${wachten.length ? `, ${wachten.length} voor jou` : ''}`} onClick={onNaarTodo}><Icoon naam="bel" maat={23} />{wachten.length > 0 && <span className="tel">{wachten.length}</span>}</button>
       </header>
       <main className="ed-romp">
+        <h1 className="ed-h1" style={{ marginTop: 0 }}>{vandaag ? 'Vandaag' : 'Eventdag'}</h1>
+        <EventKiezer planId={planId} naam={naam} kleur={f?.event?.kleur} onKies={onPlan} />
         {fout && <div className="ed-melding">{fout}</div>}
         {melding && <div className="ed-melding" role="status" onClick={() => setMelding('')}>{melding}</div>}
         {oud && <div className="ed-let klein">Geen verbinding: je ziet de stand van {new Date(oud).toLocaleString('nl-BE', { dateStyle: 'short', timeStyle: 'short' })}.</div>}
         {!f && !fout && <><div className="ed-skelet" style={{ height: 90 }} /><div className="ed-skelet" /><div className="ed-skelet" style={{ height: 220 }} /></>}
         {f && (
           <>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <div className="ed-datum" style={{ flex: 1 }}>{kop}</div>
-              {opties.length > 0 && (
-                <div className="ed-dagen">
-                  <button type="button" aria-label="Vorige dag" disabled={i <= 0} onClick={() => onDag(opties[i - 1].k)}>‹</button>
-                  <span className="ed-pil licht">Dag ▾<select value={k || ''} onChange={(e) => onDag(e.target.value)} aria-label="Kies een dag">
-                    {['opbouw', 'wedstrijd', 'afbraak'].map((fz) => { const l = opties.filter((o) => o.fase === fz); return l.length ? <optgroup key={fz} label={FASE_NAAM[fz]}>{l.map((o) => <option key={o.k} value={o.k}>{o.naam}</option>)}</optgroup> : null; })}
-                  </select></span>
-                  <button type="button" aria-label="Volgende dag" disabled={i >= opties.length - 1} onClick={() => onDag(opties[i + 1].k)}>›</button>
-                </div>
-              )}
+            {opties.length > 0 && <Dagstrook opties={opties} k={k} plan={plan} onDag={onDag} />}
+            <div className="ed-dagkop">
+              <div><b>{titel}</b><small>{inhoud.regels.length ? `${inhoud.regels.length} ${inhoud.regels.length === 1 ? 'taak' : 'taken'}${plaatsenTel ? ` op ${plaatsenTel} ${plaatsenTel === 1 ? 'plaats' : 'plaatsen'}` : ''}` : 'Niets gepland'}</small></div>
+              {optie && <span className={`ed-badge ${optie.fase}`}>{optie.fase === 'wedstrijd' ? 'Eventdag' : FASE_NAAM[optie.fase]} · {dagLabel(plan, optie.anker, optie.dag)}</span>}
             </div>
-            <h1 className="ed-h1">{titel}</h1>
             {wachten.length > 0 && <button type="button" className="ed-let" onClick={onNaarTodo}><span className="n">{wachten.length}</span><span className="t">{wachten.length === 1 ? 'to-do wacht' : "to-do's wachten"} op jou</span><span aria-hidden="true">›</span></button>}
             <button type="button" className="ed-kaartknop" onClick={() => onKaart(k, null)}>
               <span className="mini" aria-hidden="true">
@@ -240,17 +260,16 @@ export default function Vandaag({ planId, profiel, dag, onDag, onKiesPlan, onKaa
                 <i style={{ left: 18, top: 12, width: 12, height: 8, background: '#3B6FB6', boxShadow: '0 0 0 2px #FFC400' }} />
                 <i style={{ left: 40, top: 30, width: 8, height: 8, background: '#C0392B', boxShadow: '0 0 0 2px #FFC400' }} />
               </span>
-              <span className="t"><b>Inplantingskaart</b><small>{optie && (optie.plus || optie.min) ? `${optie.plus} erbij${optie.min ? ` · ${optie.min} weg` : ''} · zoals het terrein er dan bij staat` : 'Zoals het terrein er dan bij staat'}</small></span>
+              <span className="t"><b>Inplantingskaart</b><small>Het hele terrein · kies bovenaan een dag om de opbouw te zien</small></span>
               <span className="p" aria-hidden="true">›</span>
             </button>
             <Weer uren={weer} />
             <section className="ed-kaart" aria-label="Taken per plaats">
-              <div className="ed-kop"><h2>{inhoud.regels.length ? `${inhoud.regels.length} ${inhoud.regels.length === 1 ? 'taak' : 'taken'}, per plaats` : 'Taken'}</h2></div>
               {!opties.length && <p className="ed-stil">Er staat nog niets in de planning van dit event.</p>}
               {opties.length > 0 && !inhoud.regels.length && <p className="ed-stil">Niets gepland op deze dag.</p>}
               {inhoud.plaatsen.map((g) => (
                 <div key={g.naam} className="ed-plaats">
-                  <div className="ed-plaatskop"><span className="n">{g.naam} · {g.regels.length}</span>{g.zone.length > 0 && <button type="button" onClick={() => onKaart(k, { ids: g.zone })}><Icoon naam="locatie" maat={15} />op de kaart</button>}</div>
+                  <div className="ed-plaatskop"><b className="n">{g.naam}</b>{g.zone.length > 0 && <button type="button" onClick={() => onKaart(k, { ids: g.zone })}><Icoon naam="locatie" maat={15} />kaart</button>}<span className="tel">{g.regels.length}</span></div>
                   {g.regels.map((x) => <Rij key={x.id} r={x} kleur={kleur(x)} onOpen={(y) => setOpen(y.id)} />)}
                 </div>
               ))}

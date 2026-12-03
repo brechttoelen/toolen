@@ -25,7 +25,7 @@ async function laad(planId) {
     t('site_leveranciers', 'id, leverancier_id'),
     maps().from('leveranciers').select('id, naam, telefoon').eq('organisatie_id', org),
     maps().from('personen').select('id, naam, telefoon, user_id').eq('organisatie_id', org),
-    p.data.event_id ? maps().from('events').select('id, naam, datum, einddatum, soortkleuren').eq('id', p.data.event_id).maybeSingle() : Promise.resolve({ data: null }),
+    p.data.event_id ? maps().from('events').select('id, naam, datum, einddatum, kleur, soortkleuren').eq('id', p.data.event_id).maybeSingle() : Promise.resolve({ data: null }),
     t('site_rollen', 'persoon_id, rol'),
   ]);
   const fout = [it, lg, tk, td, kp].find((r) => r.error);
