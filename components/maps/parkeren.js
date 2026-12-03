@@ -116,9 +116,20 @@ export function lijnStukken(it, el) {
   const eigen = (rechts ? 1 : -1) * (p.spiegel ? -1 : 1) * g;
   // Wagens achter elkaar rijden mee in de tekenrichting; met spiegel de andere kant op.
   const omkeer = p.parkeren !== 'haaks' && p.parkeren !== 'schuin' && p.spiegel ? 180 : 0;
-  const uit = [];
-  for (let i = 0; i < n; i++) {
-    const s = ext / 2 + i * stap;
+  // In een bocht (vooral aan de binnenkant) kunnen wagens op de vaste stap elkaar raken: dan schuift de volgende wagen
+  // een stukje op tot hij vrij staat, met (bijna) dezelfde vrije ruimte als op een rechte lijn.
+  const t = Math.max(0, Number(p.tussen) || 0);
+  const vrij = 0.9 * (p.parkeren === 'schuin' ? t * Math.sin(rad(g)) : t);
+  const doos = (q, rot) => { const a = -rad(rot); return { q, ax: [Math.cos(a), Math.sin(a)], ay: [-Math.sin(a), Math.cos(a)], hx: L / 2 + vrij / 2, hy: W / 2 + vrij / 2 }; };
+  const raakt = (A, B) => {
+    for (const as of [A.ax, A.ay, B.ax, B.ay]) {
+      const proj = (D) => [Math.abs(D.ax[0] * as[0] + D.ax[1] * as[1]) * D.hx + Math.abs(D.ay[0] * as[0] + D.ay[1] * as[1]) * D.hy, D.q[0] * as[0] + D.q[1] * as[1]];
+      const [ra, ca] = proj(A); const [rb, cb] = proj(B);
+      if (Math.abs(ca - cb) >= ra + rb - 1e-6) return false;
+    }
+    return true;
+  };
+  const plek = (s) => {
     const sg = segs.find((x) => s <= x.s0 + x.len + 1e-6) || segs[segs.length - 1];
     const d = Math.min(sg.len, Math.max(0, s - sg.s0));
     const op = [sg.A[0] + sg.u[0] * d, sg.A[1] + sg.u[1] * d];
@@ -126,7 +137,17 @@ export function lijnStukken(it, el) {
     const m = afstand + D / 2;
     const q = [op[0] + nrm[0] * m, op[1] + nrm[1] * m];
     const richting = (-Math.atan2(sg.u[1], sg.u[0]) * 180) / Math.PI; // met de klok mee vanaf het oosten
-    uit.push({ midden: [c[0][0] + q[0] / mLng, c[0][1] + q[1] / mLat], rot: ((richting + eigen + omkeer) % 360 + 360) % 360, L, W });
+    const rot = ((richting + eigen + omkeer) % 360 + 360) % 360;
+    return { q, rot, doos: doos(q, rot) };
+  };
+  const uit = [];
+  let vorige = null; let s = ext / 2; let pogingen = 0;
+  while (s <= tot - ext / 2 + 1e-6 && uit.length < Math.max(n, 500) && pogingen < 20000) {
+    pogingen++;
+    const w = plek(s);
+    if (vorige && raakt(vorige.doos, w.doos)) { s += 0.05; continue; }
+    uit.push({ midden: [c[0][0] + w.q[0] / mLng, c[0][1] + w.q[1] / mLat], rot: w.rot, L, W });
+    vorige = w; s += stap;
   }
   return uit;
 }

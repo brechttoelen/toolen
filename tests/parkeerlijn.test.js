@@ -43,3 +43,12 @@ test('kaart en telling: één vlak per wagen', async () => {
   expect(n).toBe(9);
   expect(maten(it, auto).stuks).toBe(9);
 });
+
+test('binnenbocht: geen overlap tussen haakse wagens', async () => {
+  const pts = []; for (let i = 0; i <= 24; i++) { const a = (i / 24) * 180; pts.push(turf.destination([3, 51], 15, a, { units: 'meters' }).geometry.coordinates); }
+  const it = { soort: 'element', geometrie: { type: 'LineString', coordinates: pts }, parameters: { ...PARKEER_STANDAARD, parkeren: 'haaks', kant: 'rechts', tussen: 0.4 } };
+  const s = lijnStukken(it, el);
+  const ring = (w) => { const r = (-w.rot * Math.PI) / 180; const T = ([x, y]) => turf.destination(turf.destination(w.midden, x / 1000, 90 - (r * 180) / Math.PI, { units: 'kilometers' }).geometry.coordinates, y / 1000, -(r * 180) / Math.PI, { units: 'kilometers' }).geometry.coordinates; const c = [[-w.L / 2, -w.W / 2], [w.L / 2, -w.W / 2], [w.L / 2, w.W / 2], [-w.L / 2, w.W / 2]].map(T); return turf.polygon([[...c, c[0]]]); };
+  for (let i = 1; i < s.length; i++) expect(turf.booleanIntersects(ring(s[i - 1]), ring(s[i]))).toBe(false);
+  expect(s.length).toBeGreaterThan(5);
+});
