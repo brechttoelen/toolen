@@ -57,6 +57,16 @@ export function NieuweTodo({ planId, f, profiel, taak = null, items = [], punt =
   const [fout, setFout] = useState('');
   const input = useRef(null);
   useEffect(() => { if (metFoto) input.current?.click(); }, [metFoto]);
+  // Een eigen scherm: de terugknop van de gsm sluit het, zonder de app te verlaten.
+  const sluitRef = useRef(onSluit); sluitRef.current = onSluit;
+  const gepusht = useRef(false);
+  useEffect(() => {
+    history.pushState({ ...(history.state || {}), todoScherm: true }, ''); gepusht.current = true;
+    const terug = () => { gepusht.current = false; sluitRef.current(); };
+    window.addEventListener('popstate', terug);
+    return () => window.removeEventListener('popstate', terug);
+  }, []);
+  const sluit = () => { if (gepusht.current) history.back(); else onSluit(); };
   useEffect(() => () => { if (foto?.url) URL.revokeObjectURL(foto.url); }, [foto]);
 
   const personen = useMemo(() => {
@@ -81,34 +91,41 @@ export function NieuweTodo({ planId, f, profiel, taak = null, items = [], punt =
       const rij = { plan_id: planId, tekst: tekst.trim() || 'Foto', auteur_id: profiel?.id || null, auteur_naam: naamVan(profiel), foto_pad: pad, taak_id: taakId || null, voor_persoon_id: voor || null, dag: opDag || null, item_id: items.length === 1 ? items[0] : null, punt: punt || null };
       const r = await maps().from('opmerkingen').insert(rij).select('id, tekst, auteur_id, auteur_naam, status, punt, item_id, plan_id, taak_id, voor_persoon_id, foto_pad, dag, klaar_op, created_at').single();
       if (r.error) throw r.error;
+      if (gepusht.current) { gepusht.current = false; history.back(); }
       onKlaar(r.data);
     } catch (err) {
       setFout(!navigator.onLine ? 'Geen bereik: de to-do is niet bewaard. Probeer opnieuw met netwerk.' : foutTekst(err));
     } finally { setBezig(false); }
   };
 
+  const taakNaam = taak?.titel || null;
   return (
-    <div className="ed-blad-achter" onClick={(e) => { if (e.target === e.currentTarget) onSluit(); }}>
-      <div className="ed-blad ed" role="dialog" aria-label="Nieuwe to-do" style={{ flex: 'none' }}>
-        <div className="greep" />
-        <h2>Nieuwe to-do</h2>
+    <div className="ed ed-scherm" role="dialog" aria-modal="true" aria-label="Nieuwe to-do">
+      <header className="ed-balk"><button type="button" className="ed-terug" onClick={sluit}><Icoon naam="chevronlinks" maat={24} />Terug</button><span className="vul" /></header>
+      <main className="ed-romp ed-form">
+        {taakNaam && <div className="ed-datum">Bij {taakNaam}</div>}
+        <h1 className="ed-h1" style={{ marginTop: taakNaam ? -6 : 0 }}>Nieuwe to-do</h1>
         {fout && <div className="ed-melding">{fout}</div>}
-        <label>Wat moet er gebeuren?<textarea autoFocus={!metFoto} value={tekst} onChange={(e) => setTekst(e.target.value)} placeholder="Bv. extra banner op dit hek" /></label>
-        {foto ? (
-          <div className="fotovak"><img src={foto.url} alt="Gekozen foto" /><button type="button" aria-label="Foto weghalen" onClick={() => setFoto(null)}>✕</button></div>
-        ) : (
-          <button type="button" className="ed-knop licht" onClick={() => input.current?.click()}><Icoon naam="fotocamera" maat={20} />Foto toevoegen</button>
-        )}
-        <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { kies(e.target.files?.[0]); e.target.value = ''; }} />
-        <div className="ed-rij2">
-          <label style={{ flex: 1 }}>Voor wie<select value={voor} onChange={(e) => setVoor(e.target.value)}><option value="">Het team</option>{personen.map((p) => <option key={p.id} value={p.id}>{p.naam}</option>)}</select></label>
-          <label style={{ flex: 'none', width: 150 }}>Dag<input type="date" value={opDag} onChange={(e) => setOpDag(e.target.value)} style={{ height: 48, border: '1px solid var(--ed-rand)', borderRadius: 'var(--ed-hoek-klein)', padding: '0 10px', fontSize: 15 }} /></label>
-        </div>
-        <label>Bij taak<select value={taakId} onChange={(e) => setTaakId(e.target.value)}><option value="">Geen taak</option>{taken.map((t) => <option key={t.id} value={t.id}>{t.titel}</option>)}</select></label>
-        <div className="ed-rij2">
-          <button type="button" className="ed-knop licht" onClick={onSluit}>Annuleren</button>
-          <button type="button" className="ed-knop oranje" disabled={bezig || (!tekst.trim() && !foto)} onClick={bewaar}>{bezig ? 'Bewaren…' : 'Bewaren'}</button>
-        </div>
+        <section className="ed-kaart">
+          <label>Wat moet er gebeuren?<textarea autoFocus={!metFoto} value={tekst} onChange={(e) => setTekst(e.target.value)} placeholder="Bv. extra banner op dit hek" rows={3} /></label>
+        </section>
+        <section className="ed-kaart">
+          {foto ? (
+            <div className="fotovak"><img src={foto.url} alt="Gekozen foto" /><button type="button" aria-label="Foto weghalen" onClick={() => setFoto(null)}>✕</button></div>
+          ) : (
+            <button type="button" className="ed-fotoknop" onClick={() => input.current?.click()}><Icoon naam="fotocamera" maat={26} /><b>Foto toevoegen</b><small>Neem een foto of kies er een</small></button>
+          )}
+          <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { kies(e.target.files?.[0]); e.target.value = ''; }} />
+        </section>
+        <section className="ed-kaart">
+          <label>Voor wie<select value={voor} onChange={(e) => setVoor(e.target.value)}><option value="">Het team</option>{personen.map((p) => <option key={p.id} value={p.id}>{p.naam}</option>)}</select></label>
+          <label>Dag<input type="date" value={opDag} onChange={(e) => setOpDag(e.target.value)} /></label>
+          {!taak && <label>Bij taak<select value={taakId} onChange={(e) => setTaakId(e.target.value)}><option value="">Geen taak</option>{taken.map((t) => <option key={t.id} value={t.id}>{t.titel}</option>)}</select></label>}
+        </section>
+      </main>
+      <div className="ed-onder">
+        <button type="button" className="ed-knop licht" style={{ flex: '0 0 38%' }} onClick={sluit}>Annuleren</button>
+        <button type="button" className="ed-knop oranje" disabled={bezig || (!tekst.trim() && !foto)} onClick={bewaar}>{bezig ? 'Bewaren…' : 'Bewaren'}</button>
       </div>
     </div>
   );

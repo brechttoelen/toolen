@@ -8,7 +8,6 @@
   /* De onderste navigatie zweeft over de inhoud: ruimte laten, anders vallen knoppen erachter. */
   padding-bottom: var(--mb-tabh, 0px);
 }
-.ed-blad.ed { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 .ed button { cursor: pointer; }
 .ed-balk { flex: none; min-height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 6px 0 6px; display: flex; align-items: center; gap: 2px; background: #fff; border-bottom: 1px solid var(--ed-rand); }
 .ed-balk .vul { flex: 1; }
@@ -143,18 +142,6 @@
 .ed-nieuw .veld { flex: 1; height: 48px; border: 0; border-radius: var(--ed-hoek); background: var(--ed-grond); display: flex; align-items: center; gap: 8px; padding: 0 14px; font-size: 15px; color: var(--ed-zacht); text-align: left; }
 .ed-nieuw .veld svg { width: 20px; height: 20px; }
 
-/* Blad (nieuwe to-do) */
-.ed-blad-achter { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .35); display: flex; align-items: flex-end; }
-.ed-blad { width: 100%; max-height: 92%; overflow-y: auto; background: #fff; border-radius: 0 22px 0 0; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
-.ed-blad .greep { width: 40px; height: 4px; border-radius: 2px; background: #d0d0d0; margin: 0 auto 4px; }
-.ed-blad h2 { margin: 0; font-size: 20px; font-weight: 500; }
-.ed-blad textarea, .ed-blad select { width: 100%; border: 1px solid var(--ed-rand); border-radius: var(--ed-hoek-klein); padding: 10px 12px; font-size: 16px; background: #fff; color: var(--ed-tekst); }
-.ed-blad textarea { resize: none; min-height: 84px; }
-.ed-blad select { height: 48px; }
-.ed-blad label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ed-zacht); }
-.ed-blad .fotovak { position: relative; width: 100%; height: 160px; border-radius: var(--ed-hoek-klein); overflow: hidden; background: var(--ed-grond); }
-.ed-blad .fotovak img { width: 100%; height: 100%; object-fit: cover; }
-.ed-blad .fotovak button { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border-radius: 18px; border: 0; background: rgba(0, 0, 0, .6); color: #fff; font-size: 18px; }
 .ed-rij2 { display: flex; gap: 8px; }
 .ed-melding { padding: 10px 14px; border-radius: var(--ed-hoek); background: #fdecec; color: #8a1c1c; font-size: 14px; }
 .ed-leeg { padding: 28px 8px; text-align: center; color: var(--ed-zacht); }
@@ -241,3 +228,18 @@
 .ed-mwie svg { flex: none; color: var(--ed-zacht); }
 .ed-mwie .tt { flex: 1; min-width: 0; }
 .ed-mwie .p { flex: none; color: var(--ed-zachter); }
+
+/* Nieuwe to-do als eigen scherm (boven alles, ook boven de navigatie) */
+.ed-scherm { position: fixed; inset: 0; z-index: 50; padding-bottom: 0; }
+.ed-scherm .ed-onder { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+.ed-form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ed-zacht); }
+.ed-form label + label { margin-top: 12px; }
+.ed-form textarea, .ed-form select, .ed-form input[type="date"] { width: 100%; border: 1px solid var(--ed-rand); border-radius: var(--ed-hoek-klein); padding: 10px 12px; font-size: 16px; background: #fff; color: var(--ed-tekst); font-family: inherit; }
+.ed-form textarea { resize: none; min-height: 96px; }
+.ed-form select, .ed-form input[type="date"] { height: 48px; }
+.ed-form .fotovak { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: var(--ed-hoek-klein); overflow: hidden; background: var(--ed-grond); }
+.ed-form .fotovak img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ed-form .fotovak button { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; border-radius: 20px; border: 0; background: rgba(0, 0, 0, .6); color: #fff; font-size: 18px; }
+.ed-fotoknop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 120px; border: 1.5px dashed #c9c9c9; border-radius: var(--ed-hoek-klein); background: var(--ed-grond); color: var(--ed-tekst); }
+.ed-fotoknop b { font-weight: 500; font-size: 15px; }
+.ed-fotoknop small { font-size: 13px; color: var(--ed-zacht); }
