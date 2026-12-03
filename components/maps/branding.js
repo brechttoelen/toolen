@@ -10,7 +10,7 @@
 // door de collega), zonder plan_id staat het in de vaste FLCS-bibliotheek.
 import * as turf from '@turf/turf';
 import { isWand, wandFrames, wandPlekken, wandOntwerpen, zetWandPlek, wandPlekNaam, lengtesVanItem, wandStukken, naarMeterLijn } from './framewand';
-import { nadenVan, isTotem, isVlag, isVlagHek, totemPanelen, TOTEM_ZIJDEN, trussDoek, isFrame, isDrape, FRAME_ZIJDEN } from './stijl';
+import { nadenVan, isTotem, isVlag, isVlagHek, totemPanelen, TOTEM_ZIJDEN, trussDoek, isFrame, isDrape, FRAME_ZIJDEN , openingenVanItem } from './stijl';
 import { buig, elementVeelhoek } from './geo';
 
 export const DRAGERS = [
@@ -40,7 +40,7 @@ export function dragerVan(el) {
   return null;
 }
 
-export const aantalHekken = (it, el) => (it.geometrie?.type === 'LineString' ? Math.max(0, nadenVan(it.geometrie, el, it.parameters?.bogen, it.parameters?.openingen, it.parameters?.gat_dicht).length - 1) : 0);
+export const aantalHekken = (it, el) => (it.geometrie?.type === 'LineString' ? Math.max(0, nadenVan(it.geometrie, el, it.parameters?.bogen, openingenVanItem(it, el), it.parameters?.gat_dicht).length - 1) : 0);
 
 // De plekken van een item met hun ontwerp (null = nog leeg).
 export function plekkenVan(it, el) {
@@ -130,7 +130,7 @@ export function trefferBij({ items, elementenMap, lngLat, punt, project, drager,
       const q = turf.nearestPointOnLine(turf.lineString(g.coordinates), lngLat, { units: 'meters' });
       const afst = px(q.geometry.coordinates);
       if (afst > max || (beste && afst >= beste.afst)) continue;
-      const naden = nadenVan(it.geometrie, el, it.parameters?.bogen, it.parameters?.openingen, it.parameters?.gat_dicht);
+      const naden = nadenVan(it.geometrie, el, it.parameters?.bogen, openingenVanItem(it, el), it.parameters?.gat_dicht);
       if (naden.length < 2) continue;
       const begin = (naden.runs || []).map((r) => r.van || 0);
       const pos = (j) => (begin[naden[j].run] || 0) + naden[j].d;

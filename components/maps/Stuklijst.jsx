@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import * as turf from '@turf/turf';
 import { brugCfg, brugStukken } from './rennersbrug';
 import { isKabelcam, kabelcamInst } from './kabelcam';
-import { maten, toebehorenTelling, toebehorenVan, heeftFracties, fractiesVan, fractieVan, isTotem, isVlag, isVlagHek, totemPanelen, herkomstVan, trussDoek, tentVloerItem, modules, koordMaat, koordVan, aantalVlaggen, toebehorenNaam } from './stijl';
+import { maten, toebehorenTelling, toebehorenVan, heeftFracties, fractiesVan, fractieVan, isTotem, isVlag, isVlagHek, totemPanelen, herkomstVan, trussDoek, tentVloerItem, modules, koordMaat, koordVan, aantalVlaggen, toebehorenNaam , lintMeter } from './stijl';
 import { sb } from './db';
 import { getal, middelpunt, rond, lengte } from './geo';
 import { vergelijkCategorie } from './categorieen';
@@ -155,6 +155,11 @@ export function berekenStuklijst(items, elementen, lagen, actieveFase = null, st
       const r = perElement.get(sleutel) || { naam: [el.naam, it.velden?.variant, doekNaam].filter(Boolean).join(' · '), categorie: el.categorie, leverancier: hk, artikel_id: el.artikel_id || null, aantal: 0, meter: 0, tekenwijze: el.tekenwijze };
       // Vaste sleutel voor de bestelling in de fiche: element en variant, los van naam en leverancier.
       if (!r.bestel) Object.defineProperty(r, 'bestel', { value: `${el.id}|${it.velden?.variant || ''}${doekNaam ? `|doek:${doekNaam}` : ''}`, enumerable: false });
+      if (el.tekenwijze === 'lijn') {
+        // Nadarlint: het lint tussen de groepjes hekken telt als meters afzetlint.
+        const lm = lintMeter(it, el);
+        if (lm > 0) { const s6 = `lint|h:${hk}`; const r6 = perElement.get(s6) || { naam: 'Rood-wit afzetlint', categorie: el.categorie, leverancier: hk, artikel_id: null, aantal: 0, meter: 0, tekenwijze: 'lijn' }; r6.meter += lm; perElement.set(s6, r6); }
+      }
       if (el.tekenwijze === 'lijn' && isStellingBouw(it)) {
         // Stellingconstructie: één regel per soort stelling (maat, dekhoogte), geen onderdelen. Die verschillen
         // per leverancier en per constructie; de leverancier rekent ze zelf uit.

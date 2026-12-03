@@ -21,7 +21,7 @@ import { vraagTekst } from './dialoog';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { parcoursKant, andereKant, pootjesKant } from './hekzijde';
 import { isDeurElement, isPoortElement, deurLijnId, deurBreedte, schuifOpening, deurPlaats } from './deur';
-import { afstandVan, effectieveStijl, tekeningZijdig, maten, matenTekst, modules, KLEUREN, VULLINGEN, toebehorenTelling, toebehorenVan, toebehorenInst, driehoekPlekken, nadenVan, doekRuns, overlapVan, overlapKanten, overlapLangs, padMaat, isRijpad, verspringVan, heeftFracties, fractiesVan, toegelatenFracties, fractieVan, rijenVan, isTotem, isPaneel, isVlag, isVlagHek, isFrame, isDrape, totemPanelen, TOTEM_ZIJDEN, herkomstVan, trussDoek, zijdenVan, moduleMaat, hellingVan, inBanen, tentVloerItem, hulpKleur, toebehorenNaam, VOERTUIGKLEUREN } from './stijl';
+import { afstandVan, effectieveStijl, tekeningZijdig, maten, matenTekst, modules, KLEUREN, VULLINGEN, toebehorenTelling, toebehorenVan, toebehorenInst, driehoekPlekken, nadenVan, doekRuns, overlapVan, overlapKanten, overlapLangs, padMaat, isRijpad, verspringVan, heeftFracties, fractiesVan, toegelatenFracties, fractieVan, rijenVan, isTotem, isPaneel, isVlag, isVlagHek, isFrame, isDrape, totemPanelen, TOTEM_ZIJDEN, herkomstVan, trussDoek, zijdenVan, moduleMaat, hellingVan, inBanen, tentVloerItem, hulpKleur, toebehorenNaam, VOERTUIGKLEUREN , lintMeter, isHekElement , openingenVanItem } from './stijl';
 import { KAARTICONEN, IcoonSvg, IcoonKiezer, icoonNaam } from './kaarticonen';
 import { Snelstijlen, StijlVisueel } from './LijnStijl';
 import * as geo from './geo';
@@ -506,6 +506,28 @@ export default function Eigenschappen(props) {
           <label className="fm-vink" title="Elk hek staat op zijn volle maat. Blijft er op het einde een klein gat (minder dan 15% van een hek), dan sluit dit het met een extra hek dat over het vorige schuift."><input type="checkbox" checked={!!item.parameters?.gat_dicht} disabled={ro} onChange={(e) => onWijzig({ parameters: { ...(item.parameters || {}), gat_dicht: e.target.checked || undefined } })} />Klein gat op het einde dichten met een extra hek (dubbel)</label>
         </div>
       ),
+      // Nadarlint: om de zoveel hekken een stuk rood-wit lint (bv. 2 nadars, 5 m lint, 2 nadars, …).
+      item.soort === 'element' && el?.tekenwijze === 'lijn' && Number(el.eenheid_m) > 0 && g?.type === 'LineString' && isHekElement(el) && !el.eigenschappen?.volle_maat && (() => {
+        const li = item.parameters?.lint || null;
+        const zet = (x) => onWijzig({ parameters: { ...(item.parameters || {}), lint: x } });
+        const getalVeld = (sleutel, waarde, min, stap, breed) => (
+          <input key={`${sleutel}${item.id}${waarde}`} type="number" min={min} step={stap} defaultValue={waarde} disabled={ro} style={{ width: breed }}
+            onBlur={(e) => { const v = Math.max(min, Number(String(e.target.value).replace(',', '.')) || min); if (v !== waarde) zet({ ...li, [sleutel]: sleutel === 'hekken' ? Math.round(v) : v }); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+        );
+        const lm = li ? lintMeter(item, el) : 0;
+        return (
+          <div className="fm-veld" key="nadarlint">
+            <label className="fm-vink"><input type="checkbox" checked={!!li} disabled={ro} onChange={(e) => zet(e.target.checked ? { hekken: 2, meter: 5 } : undefined)} />Lint tussen de hekken</label>
+            {li && (
+              <div className="fm-lintrij">
+                <span>om de</span>{getalVeld('hekken', Number(li.hekken) || 2, 1, 1, 56)}<span>hekken</span>{getalVeld('meter', Number(li.meter) || 5, 0.5, 0.5, 64)}<span>m lint</span>
+              </div>
+            )}
+            {li && <span className="fm-sub">{lm > 0 ? `${geo.getal(lm)} m lint in totaal; op elk recht stuk eindigt de lijn met hekken.` : 'De lijn is te kort voor een stuk lint.'}</span>}
+          </div>
+        );
+      })(),
       item.soort === 'element' && el?.tekenwijze === 'lijn' && Number(el.eenheid_m) > 0 && g?.type === 'LineString' && toebehorenVan(el).length > 0 && (() => {
         const lijst = toebehorenVan(el);
         const t = toebehorenInst(item, el);
@@ -1604,7 +1626,7 @@ function PathfinderBlok({ item, items, onActie }) {
 // Per hek een doek uit de doekenbibliotheek van FLCS.
 function DoekPerHek({ item, el, doeken, elementenMap, onWijzig, penseel, onPenseel }) {
   const velden = item.velden || {};
-  const n = Math.max(0, nadenVan(item.geometrie, el, item.parameters?.bogen, item.parameters?.openingen, item.parameters?.gat_dicht).length - 1);
+  const n = Math.max(0, nadenVan(item.geometrie, el, item.parameters?.bogen, openingenVanItem(item, el), item.parameters?.gat_dicht).length - 1);
   const lijst = Array.from({ length: n }, (_, i) => (velden.doeken || [])[i] || null);
   const [van, setVan] = useState(1); const [tot, setTot] = useState(n); const [kies, setKies] = useState(doeken[0]?.id || '');
   const [patroon, setPatroon] = useState([]);
@@ -1658,7 +1680,7 @@ function DoekPerHek({ item, el, doeken, elementenMap, onWijzig, penseel, onPense
 
 // Pipe & drape: per sectie een gordijn (standaard) of een bedrukt doek.
 function DrapeDoeken({ item, el, doeken, elementenMap, onWijzig, schrijven }) {
-  const n = Math.max(0, nadenVan(item.geometrie, el, item.parameters?.bogen, item.parameters?.openingen, item.parameters?.gat_dicht).length - 1);
+  const n = Math.max(0, nadenVan(item.geometrie, el, item.parameters?.bogen, openingenVanItem(item, el), item.parameters?.gat_dicht).length - 1);
   if (!n) return null;
   const l = Array.from({ length: n }, (_, k) => (item.velden?.doeken || [])[k] || null);
   const zet = (nl) => onWijzig({ velden: { ...(item.velden || {}), doeken: nl.some(Boolean) ? nl : null } });

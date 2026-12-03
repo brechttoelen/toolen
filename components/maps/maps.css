@@ -2694,3 +2694,6 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 /* Voertuigen: parkeren achter elkaar, haaks of schuin (visgraad) */
 .fm-opstelling { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .fm-opstelling .fm-segment button { flex: 1; height: 32px; font-size: 12.5px; }
+
+/* Nadarlint: om de N hekken X m lint */
+.fm-lintrij { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; margin-top: 4px; }

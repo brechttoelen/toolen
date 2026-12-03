@@ -20,7 +20,7 @@ import Aanwezigen, { anderenUit, kleurVoor, SlotBanner } from './Aanwezigheid';
 import { ClaimKnop, geldigeClaim, nieuweClaim, ItemGeschiedenis, sindsVorigBezoek, Aankondiging } from './Werkverdeling';
 import { basisStijl, zetOndergrond, registreerProtocollen, ONDERGRONDEN, klapBronvermeldingIn, FOTO_VL, kiesFotoVl, SCHADUW, inVlaanderen } from './ondergronden';
 import { metTekeningen } from './tekeningen';
-import { stellingPunten, naadPlekken, toebehorenVan, kaartLagen, naarGeojson, zorgVoorPatronen, effectieveStijl, tekeningZijdig, maten, matenTekst, nadenVan, heeftFracties, toegelatenFracties, herkomstVan, paalVerdeling, paalPerPunt, hulplijnenVan, herschikKoord, koordVan, hekStuk, isHekElement, hekGespiegeld } from './stijl';
+import { stellingPunten, naadPlekken, toebehorenVan, kaartLagen, naarGeojson, zorgVoorPatronen, effectieveStijl, tekeningZijdig, maten, matenTekst, nadenVan, heeftFracties, toegelatenFracties, herkomstVan, paalVerdeling, paalPerPunt, hulplijnenVan, herschikKoord, koordVan, hekStuk, isHekElement, hekGespiegeld , openingenVanItem } from './stijl';
 import { bronBijwerken, bronVerberg, bronHerstel } from './kaartbron';
 import { FAMILIE_NAAM, familieVan, familieVanElement } from './familie';
 import FeedbackKnop, { zetFeedbackContext } from './Feedback';
@@ -4146,7 +4146,7 @@ export default function Editor({ planId }) {
       if (window.__FM_TEST) window.__FM_TEST.stuk = !!S.current;
       const a = S.current; const b = h && a && h.it.id === a.it.id ? h : null;
       if (a) {
-        const naden = nadenVan(a.it.geometrie, a.el, a.it.parameters?.bogen, a.it.parameters?.openingen, a.it.parameters?.gat_dicht);
+        const naden = nadenVan(a.it.geometrie, a.el, a.it.parameters?.bogen, openingenVanItem(a.it, a.el), a.it.parameters?.gat_dicht);
         const [i0, i1] = b ? [Math.min(a.plek, b.plek), Math.max(a.plek, b.plek)] : [a.plek, a.plek];
         for (let i = i0; i <= i1; i++) { const g = hekStuk(naden, i); if (g) f.push({ type: 'Feature', geometry: g, properties: { o: 0, weg: !brandPenseel.id } }); }
         f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: naden[a.plek].p }, properties: { o: 0, weg: false } });
@@ -4220,7 +4220,7 @@ export default function Editor({ planId }) {
       const el = it ? elementenMap.get(it.element_id) : null;
       const f = [];
       if (it && el && it.geometrie?.type === 'LineString') {
-        const naden = nadenVan(it.geometrie, el, it.parameters?.bogen, it.parameters?.openingen, it.parameters?.gat_dicht);
+        const naden = nadenVan(it.geometrie, el, it.parameters?.bogen, openingenVanItem(it, el), it.parameters?.gat_dicht);
         const tb = it.velden?.toebehoren?.[doekPenseel.tb] || {};
         for (const i of tb.plekken || []) {
           const g = hekStuk(naden, Number(i)); if (!g) continue;
@@ -4284,7 +4284,7 @@ export default function Editor({ planId }) {
       if (h && doekPenseel.modus === 'naad') { if (h.naden?.[h.j]) f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: h.naden[h.j].p }, properties: { o: 0, weg: false, p: true } }); }
       else if (h) {
         const el = elementenMap.get(h.it.element_id);
-        const naden = nadenVan(h.it.geometrie, el, h.it.parameters?.bogen, h.it.parameters?.openingen, h.it.parameters?.gat_dicht);
+        const naden = nadenVan(h.it.geometrie, el, h.it.parameters?.bogen, openingenVanItem(h.it, el), h.it.parameters?.gat_dicht);
         const [i0, i1] = bereik(h);
         const kant = S.current ? S.current.kant : h.kant;
         const weg = !zouAan(h.it, i0, i1, kant);
@@ -4310,7 +4310,7 @@ export default function Editor({ planId }) {
       const q = turf.nearestPointOnLine(turf.lineString(lijnG.coordinates), [e.lngLat.lng, e.lngLat.lat], { units: 'meters' });
       const pq = map.project(q.geometry.coordinates);
       if (Math.hypot(pq.x - e.point.x, pq.y - e.point.y) > 16) return null;
-      const naden = nadenVan(it.geometrie, el, it.parameters?.bogen, it.parameters?.openingen, it.parameters?.gat_dicht);
+      const naden = nadenVan(it.geometrie, el, it.parameters?.bogen, openingenVanItem(it, el), it.parameters?.gat_dicht);
       const begin = (naden.runs || []).map((r) => r.van || 0);
       const pos = (j) => begin[naden[j].run] + naden[j].d;
       const loc = q.properties.location;
