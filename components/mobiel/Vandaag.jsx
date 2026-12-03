@@ -10,7 +10,7 @@ import { dagInhoud, maakDagNr, levensVan, dagOpties as maakDagOpties, standaardD
 import { datumVan, isoDag, FASE_NAAM, label as dagLabel } from '../fiche/dagen';
 import { SOORT_KLEUR } from '../fiche/itemPlanning';
 import { useDagData, laadTodos, laadWeer, machinesVanTaak } from './dagData';
-import { NieuweTodo, TodoRij, isVoorMij } from './Todo';
+import { NieuweTodo, TodoRij, TodoScherm, isVoorMij, fotosVan } from './Todo';
 import EventKiezer from './EventKiezer';
 import { useScrollGeheugen } from './geheugen';
 import Dagstrook from './Dagstrook';
@@ -75,7 +75,7 @@ function Rij({ r, kleur, onOpen }) {
   );
 }
 
-export function Taak({ r, f, profiel, todos, plan, dagK, onTerug, onKaart, onStatus, onTodo, onTodoZet }) {
+export function Taak({ r, f, profiel, todos, plan, dagK, onTerug, onKaart, onStatus, onTodo, onTodoZet, onTodoOpen }) {
   const [nieuw, setNieuw] = useState(false);
   const rompRef = useScrollGeheugen(`taak|${r.id}`);
   const eigen = todos.filter((o) => o.taak_id && o.taak_id === r.taak?.id);
@@ -135,7 +135,7 @@ export function Taak({ r, f, profiel, todos, plan, dagK, onTerug, onKaart, onSta
         )}
         <section className="ed-kaart">
           <div className="ed-kop"><h2>To-do bij deze taak</h2><button type="button" onClick={() => setNieuw(true)}>+ Nieuw</button></div>
-          {eigen.length ? eigen.map((o) => <TodoRij key={o.id} o={o} f={f} profiel={profiel} onZet={onTodoZet} />) : <p className="ed-stil" style={{ margin: '4px 0' }}>Nog niets. Zie je iets dat moet gebeuren? Maak er een to-do van, met een foto.</p>}
+          {eigen.length ? eigen.map((o) => <TodoRij key={o.id} o={o} f={f} profiel={profiel} onZet={onTodoZet} onOpen={onTodoOpen} />) : <p className="ed-stil" style={{ margin: '4px 0' }}>Nog niets. Zie je iets dat moet gebeuren? Maak er een to-do van, met een foto.</p>}
         </section>
       </main>
       {r.dagRij && (
@@ -157,6 +157,7 @@ export default function Vandaag({ planId, profiel, dag, onDag, onPlan, onKaart, 
   // Scherm binnen Vandaag (in de geschiedenis, zodat terug werkt): 'taak:<regel>' of 'machines'.
   const open = sub?.startsWith('taak:') ? sub.slice(5) : null;
   const machines = sub === 'machines';
+  const todoId = sub?.startsWith('todo:') ? sub.slice(5) : null;
   const setOpen = (id) => onSub(id ? `taak:${id}` : null);
   const setMachines = (aan) => (aan ? onSub('machines') : onTerug());
   const [weer, setWeer] = useState(null);
@@ -201,7 +202,7 @@ export default function Vandaag({ planId, profiel, dag, onDag, onPlan, onKaart, 
   };
   const zetTodo = (o) => setTodos((l) => (l.some((y) => y.id === o.id) ? l.map((y) => (y.id === o.id ? o : y)) : [o, ...l]));
 
-  const rompRef = useScrollGeheugen(planId && !open && !machines && k ? `vandaag|${planId}|${k}` : null, !!f && !open && !machines);
+  const rompRef = useScrollGeheugen(planId && !open && !machines && !todoId && k ? `vandaag|${planId}|${k}` : null, !!f && !open && !machines && !todoId);
 
   if (!planId) {
     return (
@@ -213,10 +214,11 @@ export default function Vandaag({ planId, profiel, dag, onDag, onPlan, onKaart, 
   }
 
   const r = open ? inhoud.regels.find((x) => x.id === open) : null;
+  if (todoId) return <TodoScherm o={todos.find((x) => x.id === todoId) || null} f={f} profiel={profiel} planId={planId} onTerug={onTerug} onZet={(o, m) => { if (!m) zetTodo(o); }} onWaar={(o) => onKaart(null, o.punt ? { punt: o.punt, id: o.id } : { item: o.item_id })} />;
   if (machines && !r) {
     return <Machines planId={planId} opties={opties} k={k} onDag={onDag} onTerug={onTerug} onTaak={(id) => { const y = inhoud.regels.find((z) => z.taak?.id === id); if (y) setOpen(y.id); }} />;
   }
-  if (r && f) return <Taak r={r} f={f} profiel={profiel} todos={todos} plan={plan} dagK={k} onTerug={onTerug} onKaart={onKaart} onStatus={zetStatus} onTodo={zetTodo} onTodoZet={zetTodo} />;
+  if (r && f) return <Taak r={r} f={f} profiel={profiel} todos={todos} plan={plan} dagK={k} onTerug={onTerug} onKaart={onKaart} onStatus={zetStatus} onTodo={zetTodo} onTodoZet={zetTodo} onTodoOpen={(o) => onSub(`todo:${o.id}`)} />;
 
   const titel = datum ? `${DAG[datum.getDay()][0].toUpperCase()}${DAG[datum.getDay()].slice(1)} ${datum.getDate()} ${MAAND[datum.getMonth()]}` : optie?.naam || '';
   const naam = [f?.event?.naam || plan.naam, f?.event?.naam && plan.naam !== f.event.naam ? plan.naam : ''].filter(Boolean).join(' · ');
@@ -258,10 +260,10 @@ export default function Vandaag({ planId, profiel, dag, onDag, onPlan, onKaart, 
                 </div>
               ))}
             </section>
-            {todos.some((o) => o.foto_pad && o.status === 'open' && (!iso || !o.dag || o.dag === iso)) && (
+            {todos.some((o) => fotosVan(o).length && o.status === 'open' && (!iso || !o.dag || o.dag === iso)) && (
               <section className="ed-kaart">
                 <div className="ed-kop"><h2>Foto's van het terrein</h2><button type="button" onClick={onNaarTodo}>Alle to-do's ›</button></div>
-                <div style={{ display: 'flex', gap: 8, overflowX: 'auto' }}>{todos.filter((o) => o.foto_pad && o.status === 'open').slice(0, 8).map((o) => <a key={o.id} className="ed-foto" style={{ width: 72, height: 72 }} href={publiekeUrl(o.foto_pad)} target="_blank" rel="noreferrer"><img src={publiekeUrl(o.foto_pad)} alt={o.tekst} loading="lazy" /></a>)}</div>
+                <div style={{ display: 'flex', gap: 8, overflowX: 'auto' }}>{todos.filter((o) => fotosVan(o).length && o.status === 'open').slice(0, 8).map((o) => <button key={o.id} type="button" className="ed-foto" style={{ width: 72, height: 72, border: 0, padding: 0 }} onClick={() => onSub(`todo:${o.id}`)} aria-label={o.tekst}><img src={publiekeUrl(fotosVan(o)[0])} alt="" loading="lazy" /></button>)}</div>
               </section>
             )}
             <Weer uren={weer} />

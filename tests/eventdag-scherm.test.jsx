@@ -15,11 +15,11 @@ const f = {
     taak_koppelingen: [{ taak_id: 't1', laag_id: 'stroom' }], leveringen: [], taak_machines: [{ id: 'm1', taak_id: 't1', soort: 'Gator', nummer: '001' }],
   },
 };
-vi.mock('../components/maps/db', () => ({ maps: () => ({}), sb: () => ({}), BUCKET: 'maps', foutTekst: (e) => String(e?.message || e), publiekeUrl: (p) => `/b/${p}`, alles: async () => ({ data: [] }) }));
+vi.mock('../components/maps/db', () => ({ maps: () => ({}), sb: () => ({}), BUCKET: 'maps', foutTekst: (e) => String(e?.message || e), publiekeUrl: (p) => `/b/${p}`, alles: async () => ({ data: [] }), magSchrijven: () => false }));
 vi.mock('../components/mobiel/dagData', () => ({ useDagData: () => ({ f, fout: '', oud: null, herlaad: () => {}, zetDag: () => {} }), laadTodos: async () => [], laadWeer: async () => null, machinesVanTaak: (l, id) => (l || []).filter((m) => m.taak_id === id).map((m) => `${m.soort} ${m.nummer}`).join(' · ') }));
 
 import Vandaag, { Taak } from '../components/mobiel/Vandaag';
-import Todo, { TodoRij, NieuweTodo } from '../components/mobiel/Todo';
+import Todo, { TodoRij, NieuweTodo, TodoScherm } from '../components/mobiel/Todo';
 import { dagInhoud } from '../components/fiche/dagStand';
 
 describe('Eventdag op de gsm', () => {
@@ -52,5 +52,12 @@ describe('Eventdag op de gsm', () => {
     const rij = renderToString(<TodoRij o={o} f={f} profiel={{ id: 'u1' }} onWaar={() => {}} />);
     expect(rij).toContain('voor Lucas'); expect(rij).toContain('bij Uitrijden generatoren'); expect(rij).toContain('Generator 45 kVA'); expect(rij).toContain('/b/p/todo/x.jpg');
     expect(renderToString(<NieuweTodo planId="p" f={f} profiel={{ id: 'u1' }} onSluit={() => {}} onKlaar={() => {}} />)).toContain('Voor wie');
+  });
+  it('to-do-scherm met meerdere foto\'s', () => {
+    const o = { id: 'o2', tekst: 'Hek vastzetten', status: 'open', auteur_id: 'u1', foto_paden: ['p/todo/a.jpg', 'p/todo/b.jpg'], created_at: '2026-12-14T08:00:00Z' };
+    const h = renderToString(<TodoScherm o={o} f={f} profiel={{ id: 'u1' }} planId="p" onTerug={() => {}} onZet={() => {}} />);
+    expect(h).toContain('/b/p/todo/a.jpg'); expect(h).toContain('/b/p/todo/b.jpg'); expect(h).toContain('Foto nemen'); expect(h).toContain('Afvinken');
+    const ander = renderToString(<TodoScherm o={{ ...o, auteur_id: 'x' }} f={f} profiel={{ id: 'u2' }} planId="p" onTerug={() => {}} onZet={() => {}} />);
+    expect(ander).not.toContain('Foto nemen');
   });
 });

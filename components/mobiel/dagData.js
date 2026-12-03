@@ -71,7 +71,7 @@ export function useDagData(planId) {
 
 // To-do's van een plan (meldingen), nieuwste eerst.
 export async function laadTodos(planId) {
-  const r = await maps().from('opmerkingen').select('id, tekst, auteur_id, auteur_naam, status, punt, item_id, plan_id, taak_id, voor_persoon_id, foto_pad, dag, klaar_op, created_at').eq('plan_id', planId).order('created_at', { ascending: false }).limit(300);
+  const r = await maps().from('opmerkingen').select('id, tekst, auteur_id, auteur_naam, status, punt, item_id, plan_id, taak_id, voor_persoon_id, foto_pad, foto_paden, dag, klaar_op, created_at').eq('plan_id', planId).order('created_at', { ascending: false }).limit(300);
   if (r.error) throw r.error;
   return r.data || [];
 }

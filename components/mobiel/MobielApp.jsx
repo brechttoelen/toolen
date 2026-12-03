@@ -148,7 +148,7 @@ export default function MobielApp({ huisstijl = null, modules = [] }) {
       {tab === 'vandaag' && <Vandaag planId={planId} profiel={profiel} dag={dag} onDag={setDag} onPlan={kiesPlan} onKaart={naarKaart} onNaarTodo={() => naar('todo')} sub={sub} onSub={(x) => naar('vandaag', x)} onTerug={terugInApp} />}
       {tab === 'plannen' && <Start huisstijl={huisstijl} profiel={profiel} planId={planId} onPlan={openPlan} onMeer={() => naar('meer')} />}
       {tab === 'kaart' && <Kaart planId={planId} profiel={profiel} doel={doel} onKiesPlan={fiche ? terugInApp : () => naar('plannen')} dag={fiche ? kaartDag : null} onDag={fiche ? setKaartDag : undefined} />}
-      {tab === 'todo' && <Todo planId={planId} profiel={profiel} onPlan={kiesPlan} onKaart={naarKaart} onAantal={setAantalOpen} />}
+      {tab === 'todo' && <Todo planId={planId} profiel={profiel} onPlan={kiesPlan} onKaart={naarKaart} onAantal={setAantalOpen} sub={sub} onSub={(x) => naar('todo', x)} onTerug={terugInApp} />}
       {tab === 'meer' && <Meer huisstijl={huisstijl} profiel={profiel} planId={planId} onDelen={() => openPlan(planId, { paneel: 'delen' })} />}
       <nav className="mb-tab hub" aria-label="Hoofdmenu" style={{ '--n': tabs.length }}>
         {tabs.map(([k, n, ic]) => (
