@@ -295,3 +295,8 @@
 .ed-tekenpaneel .dikte.aan { background: rgba(255, 255, 255, .32); }
 .ed-pilknop { flex: none; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: #fff; color: #1d1d1b; font-size: 14px; font-weight: 500; }
 .ed-pilknop.rood { background: #E5484D; color: #fff; }
+
+/* Fotoknoppen onder de foto's: half-half over de volle breedte */
+.ed-fotoknoppen.klein { margin-top: 8px; }
+.ed-fotoknoppen.klein .erbij { flex-direction: row; gap: 8px; min-height: 52px; aspect-ratio: auto; border: 1.5px dashed #c9c9c9; border-radius: var(--ed-hoek-klein); background: var(--ed-grond); color: var(--ed-tekst); font-size: 14px; display: flex; align-items: center; justify-content: center; }
+.ed-fotoknoppen.klein .erbij b { font-weight: 500; }

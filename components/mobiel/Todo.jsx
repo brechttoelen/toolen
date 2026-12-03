@@ -107,14 +107,16 @@ function FotoKnoppen({ onKies, tegels = false, meteenCamera = false }) {
   );
 }
 
-/** Rooster van foto's, met de knoppen om er bij te nemen. Zonder foto's enkel twee grote knoppen. */
+/** Rooster van foto's, met eronder over de volle breedte de knoppen om er bij te nemen. Zonder foto's enkel twee grote knoppen. */
 function FotoRooster({ urls, mag, onOpen, onKies, meteenCamera = false }) {
   if (!urls.length) return mag ? <div className="ed-fotoknoppen"><FotoKnoppen onKies={onKies} meteenCamera={meteenCamera} /></div> : null;
   return (
-    <div className={`ed-rooster${urls.length === 1 ? ' een' : ''}`}>
-      {urls.map((u, n) => <button key={u} type="button" className="foto" onClick={() => onOpen(n)} aria-label={`Foto ${n + 1} openen`}><img src={u} alt="" loading="lazy" /></button>)}
-      {mag && <FotoKnoppen onKies={onKies} tegels />}
-    </div>
+    <>
+      <div className={`ed-rooster${urls.length === 1 ? ' een' : ''}`}>
+        {urls.map((u, n) => <button key={u} type="button" className="foto" onClick={() => onOpen(n)} aria-label={`Foto ${n + 1} openen`}><img src={u} alt="" loading="lazy" /></button>)}
+      </div>
+      {mag && <div className="ed-fotoknoppen klein"><FotoKnoppen onKies={onKies} tegels /></div>}
+    </>
   );
 }
 
