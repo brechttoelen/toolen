@@ -2682,3 +2682,11 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 
 /* Ingebed naast de planning (fiche): enkel de kaart, zonder kop, gereedschap, laagkiezer of statusbalk. */
 .fm-ingebed .fm-topbalk, .fm-ingebed .fm-gereedschap, .fm-ingebed .fm-statusbalk, .fm-ingebed .fm-laagchip, .fm-ingebed .fm-chipstapel, .fm-ingebed .fm-leeg { display: none !important; }
+
+/* Stand op een dag (bovenbalk): vorige, keuzelijst, volgende. */
+.fm-standkeuze { display: flex; align-items: center; gap: 2px; flex: none; }
+.fm-standkeuze select { height: 30px; max-width: 190px; font: inherit; font-size: 13px; padding: 0 6px; border: 1px solid var(--fm-rand2); border-radius: 6px; background: #fff; }
+.fm-standkeuze.aan select { background: #FFF6D6; border-color: #C99A00; font-weight: 600; }
+.fm-standkeuze .fm-knop { width: 26px; padding: 0; justify-content: center; }
+.fm-standchip i { display: inline-block; width: 9px; height: 9px; border-radius: 5px; margin-right: 4px; vertical-align: 0; }
+.fm-standchip i.geel { background: #FFC400; } .fm-standchip i.rood { background: #E5484D; }

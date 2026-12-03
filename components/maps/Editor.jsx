@@ -48,6 +48,7 @@ import KaartBestellingen from '../fiche/KaartBestellingen';
 import { zetKaartStand } from '../fiche/kaartStand';
 import { leesLaagZicht, bewaarLaagZicht, metLaagZicht } from './laagZicht';
 import { usePlanning, planningVerouderd, zonder, regelsVoor, SOORT_NAAM as PLAN_SOORT_NAAM } from '../fiche/itemPlanning';
+import { datumVan, dagLijst, dagNaam, fase as dagFase, FASE_NAAM, uitSleutel } from '../fiche/dagen';
 import Stuklijst, { berekenStuklijst } from './Stuklijst';
 import Eigenschappen, { PlanAlgemeen } from './Eigenschappen';
 import PopupInhoud, { NavKnoppen } from './PopupInhoud';
@@ -2242,7 +2243,7 @@ export default function Editor({ planId }) {
   }, [werkruimte, plan, items]);
   const gedimd = wrFocus && !toonAlles ? items.filter((i) => !i.verborgen && !wrFocus.has(i.id)).length : 0;
   const levStd = plan?.instellingen?.leveranciers || null;
-  const { d: planningD } = usePlanning(heeftModule('fiche') && (planFilter || taakDoel) ? planId : null);
+  const { d: planningD } = usePlanning(heeftModule('fiche') ? planId : null);
   // Items aanduiden voor een taak: gele gloed rond wat al in de planning zit (fel = deze taak, zacht = een andere taak).
   useEffect(() => {
     const map = mapRef.current; if (!map) return undefined;
@@ -2288,6 +2289,79 @@ export default function Editor({ planId }) {
     const kandidaten = items.filter((i) => i.element_id && !i.verborgen && !i.velden?.binnen && (!['levering', 'ophaling'].includes(planFilter) || herkomstVan(i, elementenMap.get(i.element_id), levStd)));
     return new Set(zonder(planningD, kandidaten, planFilter).map((i) => i.id));
   }, [planFilter, planningD, items, elementenMap, levStd]);
+  // Stand op een dag (keuze bovenaan): per item wanneer het er komt (levering of plaatsen) en weggaat (weghalen of
+  // ophaling), volgens de planning. Items van dezelfde groep of tent zonder eigen planning volgen hun groep.
+  const [standDag, setStandDag] = useState(null); // sleutel van een dag ('start:-5') of null = alles
+  const dagNr = useCallback((anker, dag) => { const d = datumVan(planningD?.plan || plan, anker, dag); return d ? Math.round(d.getTime() / 864e5) : (anker === 'einde' ? 100000 : 0) + (Number(dag) || 0); }, [planningD, plan]);
+  const levens = useMemo(() => {
+    if (!planningD || planningD.fout) return null;
+    const d = planningD; const taakVan = new Map(d.taken.map((t) => [t.id, t])); const dagenVan = new Map();
+    for (const x of d.dagen) { if (!dagenVan.has(x.taak_id)) dagenVan.set(x.taak_id, []); dagenVan.get(x.taak_id).push(x); }
+    const perGroep = new Map(); const perLaag = new Map(); const bij = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
+    for (const i of items) { if (i.groep_id) bij(perGroep, i.groep_id, i.id); if (i.laag_id) bij(perLaag, i.laag_id, i.id); }
+    const m = new Map();
+    const zet = (id, weg, nr) => { const lv = m.get(id) || { van: null, tot: null, bouw: new Set(), weg: new Set() }; if (weg) { lv.weg.add(nr); if (lv.tot == null || nr > lv.tot) lv.tot = nr; } else { lv.bouw.add(nr); if (lv.van == null || nr < lv.van) lv.van = nr; } m.set(id, lv); };
+    for (const k of d.koppelingen) {
+      const t = taakVan.get(k.taak_id); if (!t || t.relatie === 'vervolg') continue;
+      const ids = k.item_id ? [k.item_id] : k.groep_id ? perGroep.get(k.groep_id) || [] : k.laag_id ? perLaag.get(k.laag_id) || [] : [];
+      for (const dg of dagenVan.get(t.id) || []) { const nr = dagNr(dg.anker, dg.dag); for (const id of ids) zet(id, t.relatie === 'afbraak', nr); }
+    }
+    for (const l of d.leveringen) {
+      if (l.anker == null) continue; const nr = dagNr(l.anker, l.dag);
+      for (const id of [...(l.item_ids || []), ...(l.laag_ids || []).flatMap((x) => perLaag.get(x) || [])]) zet(id, l.soort === 'ophaling', nr);
+    }
+    // Zonder eigen planning: de groep (deuren, onderdelen) of de tent (vloerstukken) volgen.
+    for (const i of items) {
+      if (m.has(i.id)) continue;
+      const host = i.velden?.tentStuk?.tent && m.get(i.velden.tentStuk.tent);
+      const maat = host || (i.groep_id && (perGroep.get(i.groep_id) || []).map((x) => m.get(x)).find(Boolean));
+      if (maat) m.set(i.id, { ...maat, geerfd: true });
+    }
+    return m;
+  }, [planningD, items, dagNr]);
+  const standNr = standDag ? (() => { const x = uitSleutel(standDag); return dagNr(x.anker, x.dag); })() : null;
+  const staatOp = (lv, S) => { if (!lv) return true; const { van, tot } = lv; if (van != null && tot != null && van > tot) return S <= tot || S >= van; return !((van != null && S < van) || (tot != null && S > tot)); };
+  const dagOpties = useMemo(() => {
+    if (!planningD || planningD.fout) return [];
+    const gebruikt = [...planningD.dagen, ...planningD.leveringen.filter((l) => l.anker != null)].map((x) => ({ anker: x.anker, dag: x.dag }));
+    if (!gebruikt.length) return [];
+    const p = planningD.plan || plan;
+    return dagLijst(p, gebruikt).map((x) => {
+      const nr = dagNr(x.anker, x.dag); let plus = 0; let min = 0;
+      if (levens) for (const [, lv] of levens) { if (lv.geerfd) continue; if (lv.bouw.has(nr)) plus += 1; if (lv.weg.has(nr)) min += 1; }
+      return { k: x.k, naam: dagNaam(p, x.anker, x.dag), fase: dagFase(p, x.anker, x.dag), plus, min };
+    });
+  }, [planningD, levens, dagNr, plan]);
+  const standTel = useMemo(() => {
+    if (standNr == null || !levens) return null;
+    let staan = 0; let erbij = 0; let weg = 0; let los = 0;
+    for (const i of items) { if (i.velden?.binnen || !i.element_id && i.soort !== 'element') continue; const lv = levens.get(i.id); if (!lv) { los += 1; continue; } if (staatOp(lv, standNr)) staan += 1; if (lv.bouw.has(standNr)) erbij += 1; if (lv.weg.has(standNr)) weg += 1; }
+    return { staan, erbij, weg, los };
+  }, [standNr, levens, items]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Gloed op de gekozen dag: geel = wat die dag geleverd of geplaatst wordt, rood = wat die dag weggehaald of opgehaald wordt.
+  useEffect(() => {
+    const map = mapRef.current; if (!map || !kaartKlaar) return undefined;
+    const geel = []; const rood = []; const punten = [];
+    if (standNr != null && levens) for (const i of items) { const lv = levens.get(i.id); if (!lv) continue; const g = lv.bouw.has(standNr); const r = lv.weg.has(standNr); if (!g && !r) continue; (r ? rood : geel).push(i.id); if (i.geometrie?.type === 'Point') punten.push({ type: 'Feature', properties: { rood: r }, geometry: i.geometrie }); }
+    const filt = (ids) => ['all', ['!=', ['geometry-type'], 'Point'], ['in', ['get', 'id'], ['literal', ids]]];
+    const teken = () => {
+      try {
+        if (!map.getSource('fm-vormen')) return false;
+        const data = { type: 'FeatureCollection', features: punten };
+        if (!map.getSource('fm-daggloed')) {
+          if (!geel.length && !rood.length) return true;
+          map.addSource('fm-daggloed', { type: 'geojson', data });
+          const voor = ['fm-vulling', 'fm-lijn-vol', 'fm-punt'].find((l) => map.getLayer(l));
+          for (const [id, ids, kl] of [['fm-daggloed-geel', geel, '#FFC400'], ['fm-daggloed-rood', rood, '#E5484D']]) map.addLayer({ id, type: 'line', source: 'fm-vormen', filter: filt(ids), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': kl, 'line-width': 13, 'line-blur': 4, 'line-opacity': 0.9 } }, voor);
+          map.addLayer({ id: 'fm-daggloed-punt', type: 'circle', source: 'fm-daggloed', paint: { 'circle-color': ['case', ['get', 'rood'], '#E5484D', '#FFC400'], 'circle-radius': 16, 'circle-blur': 0.5, 'circle-opacity': 0.9 } }, voor);
+        } else { map.getSource('fm-daggloed').setData(data); map.setFilter('fm-daggloed-geel', filt(geel)); map.setFilter('fm-daggloed-rood', filt(rood)); }
+      } catch { return false; }
+      return true;
+    };
+    if (teken()) return undefined;
+    const t = setInterval(() => { if (teken()) clearInterval(t); }, 400);
+    return () => clearInterval(t);
+  }, [standNr, levens, items, kaartKlaar]);
   const hkFocus = useMemo(() => (focusLijst ? focusLijst.ids : planFocus ? planFocus : herkomstFilter ? new Set(items.filter((i) => i.element_id && herkomstVan(i, elementenMap.get(i.element_id), levStd) === herkomstFilter).map((i) => i.id)) : null), [focusLijst, planFocus, herkomstFilter, items, elementenMap, levStd]);
 
   // ---------- Kaart tekenen ----------
@@ -2300,11 +2374,14 @@ export default function Editor({ planId }) {
     // Binnenplan: enkel de inrichting van dat gebouw en die verdieping, met het gebouw zelf gedimd eronder.
     // Elders staat de inrichting van binnenplannen niet op de kaart.
     const basisItems = binnen ? items.filter((i) => i.id === binnen.host || inBinnen(i, binnen)) : items.filter((i) => !i.velden?.binnen);
-    const zichtbaar = [...(binnen ? [] : plekItems.map((x) => ({ ...x, stijl: { kleur: '#686D76', streep: 'streep', vuldekking: 0.08, ...(x.stijl || {}) } }))), ...basisItems.filter((i) => !isSign(i) && !isVerkeerBord(i))];
+    let zichtbaar = [...(binnen ? [] : plekItems.map((x) => ({ ...x, stijl: { kleur: '#686D76', streep: 'streep', vuldekking: 0.08, ...(x.stijl || {}) } }))), ...basisItems.filter((i) => !isSign(i) && !isVerkeerBord(i))];
+    // Stand op een dag: wat er nog niet staat of al weg is, verdwijnt; wat niet gepland is, dimt.
+    if (standNr != null && levens) zichtbaar = zichtbaar.filter((x) => !itemsMap.has(x.id) || staatOp(levens.get(x.id), standNr));
     // Focus: geïsoleerde groep, of de items van de werkruimte (de rest gedimd, blijft selecteerbaar).
     let focus = iso ? new Set(items.filter((x) => x.groep_id === iso).map((x) => x.id)) : binnen ? new Set(basisItems.filter((x) => x.id !== binnen.host).map((x) => x.id)) : null;
     if (!focus && hkFocus) focus = new Set([...hkFocus, geselecteerd, ...extra].filter(Boolean));
     if (!focus && wrFocus && !toonAlles) focus = new Set([...wrFocus, geselecteerd, ...extra].filter(Boolean));
+    if (!focus && standNr != null && levens) focus = new Set([...zichtbaar.filter((x) => levens.has(x.id)).map((x) => x.id), geselecteerd, ...extra].filter(Boolean));
     const { vormen, labels } = naarGeojson(zichtbaar, lagenMap, elementenMap, { verborgenLagen, actieveFase, verbergElementen: plan?.instellingen?.verborgen_elementen, verdieping: verdFilter, focus, hulplijnen: true });
     // Hulplijnen: tekenen klikt eraan vast.
     if (mapRef.current) mapRef.current._fmHulplijnen = zichtbaar.flatMap((it) => (it.parameters?.hulplijnen?.length ? hulplijnenVan(it).map((h) => h.geometrie) : []));
@@ -2322,7 +2399,7 @@ export default function Editor({ planId }) {
     // een verplaatst hek is een paar features weg en erbij, niet het hele plan opnieuw indexeren.
     bronBijwerken(map, 'fm-vormen', vormen);
     bronBijwerken(map, 'fm-labels', labels);
-  }, [items, lagenMap, elementenMap, verborgenLagen, actieveFase, selFocusSleutel, kaartKlaar, schrijven, plekItems, plan?.instellingen?.verborgen_elementen, verdFilter, iso, binnen, wrFocus, hkFocus, toonAlles, werkruimte, stroomRes]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [items, lagenMap, elementenMap, verborgenLagen, actieveFase, selFocusSleutel, kaartKlaar, schrijven, plekItems, plan?.instellingen?.verborgen_elementen, verdFilter, iso, binnen, wrFocus, hkFocus, toonAlles, werkruimte, stroomRes, standNr, levens]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (kaartKlaar) syncTd(); }, [lagen, actieveFase, kaartKlaar, syncTd, plan?.instellingen?.verborgen_elementen, iso]);
   // Na een (de)selectie: wat niet meer geselecteerd is, mag uit Terra Draw (even wachten tot de selectie rond is).
@@ -5145,6 +5222,19 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           onClaim={() => zetClaim(werkruimte, nieuweClaim(profiel.id, mijnNaam || 'Collega', kleurVoor(profiel.id)))}
           onVrij={() => { const c = geldigeClaim(plan.instellingen?.claims?.[werkruimte]); zetClaim(werkruimte, c?.uid === profiel?.id ? null : nieuweClaim(profiel.id, mijnNaam || 'Collega', kleurVoor(profiel.id))); }} />
         <ZoekBalk items={items} elementenMap={elementenMap} lagenMap={lagenMap} kaart={() => mapRef.current} onKiesItem={kiesItemOpKaart} />
+        {heeftModule('fiche') && dagOpties.length > 0 && (() => {
+          const i = dagOpties.findIndex((x) => x.k === standDag);
+          return (
+            <div className={`fm-standkeuze ${standDag ? 'aan' : ''}`} role="group" aria-label="Stand op een dag">
+              <button className="fm-knop" disabled={!standDag || i <= 0} onClick={() => setStandDag(dagOpties[i - 1].k)} aria-label="Vorige dag" title="Vorige dag">‹</button>
+              <select value={standDag || ''} onChange={(e) => setStandDag(e.target.value || null)} aria-label="Wat staat er op" title="Toon wat er op een dag staat, volgens de planning">
+                <option value="">Alle dagen</option>
+                {['opbouw', 'wedstrijd', 'afbraak'].map((fz) => { const l = dagOpties.filter((x) => x.fase === fz); return l.length ? <optgroup key={fz} label={FASE_NAAM[fz]}>{l.map((x) => <option key={x.k} value={x.k}>{x.naam}{x.plus || x.min ? `   +${x.plus}  −${x.min}` : ''}</option>)}</optgroup> : null; })}
+              </select>
+              <button className="fm-knop" disabled={i >= dagOpties.length - 1} onClick={() => setStandDag(dagOpties[i + 1].k)} aria-label="Volgende dag" title="Volgende dag">›</button>
+            </div>
+          );
+        })()}
         {schrijven && (
           <div className="fm-ongedaan" role="group" aria-label="Ongedaan maken en opnieuw">
             <button className="fm-knop" title="Ongedaan maken (Ctrl Z)" aria-label="Ongedaan maken" onClick={() => ongedaan(false)}><Icoon naam="ongedaan" maat={16} /></button>
@@ -5610,6 +5700,12 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               <span className="tekst">{ingebed ? <>Klik een item aan (nog eens klikken = los) · Shift + slepen = meerdere · <i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 5, background: '#FFD400', verticalAlign: 'middle' }} /> deze taak · <i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 5, background: '#22C55E', verticalAlign: 'middle' }} /> al elders gepland · </> : 'Duid items aan voor '}<b>{taakDoel.titel}</b>{ingebed && eigenFiche ? (eigenFiche.size ? ` · ${eigenFiche.size} gekoppeld` : '') : taakDoel.n ? ` · ${taakDoel.n} gekoppeld` : ''}</span>
               {!ingebed && <button className="weg" disabled={!geselecteerd && !extra.length} onClick={koppelAanTaak}>Koppel selectie ({[geselecteerd, ...extra].filter(Boolean).length})</button>}
               {!ingebed && <button className="weg" onClick={() => sluitTaakDoel(false)}>Klaar</button>}
+            </div>
+          )}
+          {standDag && standTel && !focusLijst && !planFilter && !herkomstFilter && !iso && !taakDoel && (
+            <div className="fm-wr-chip fm-standchip">
+              <span><b>{dagOpties.find((x) => x.k === standDag)?.naam}</b> · {standTel.staan} staan er{standTel.erbij ? <> · <i className="geel" />{standTel.erbij} erbij</> : null}{standTel.weg ? <> · <i className="rood" />{standTel.weg} weg</> : null}{standTel.los ? ` · ${standTel.los} niet gepland (grijs)` : ''}</span>
+              <button onClick={() => setStandDag(null)}>Alle dagen</button>
             </div>
           )}
           {planFilter && !focusLijst && !iso && (
