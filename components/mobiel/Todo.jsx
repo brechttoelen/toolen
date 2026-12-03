@@ -217,7 +217,16 @@ export function TodoScherm({ o, f, profiel, planId, onTerug, onZet, onWaar }) {
     setBezig(false);
   };
   const erbij = async (blobs) => { setBezig(true); try { const l = []; for (const b of blobs) l.push(await laadOp(planId || o.plan_id, b)); await bewaarFotos([...paden, ...l]); } catch (e) { setFout(foutTekst(e)); setBezig(false); } };
-  const getekend = async (i, blob) => { setTeken(null); setBezig(true); try { const p = await laadOp(planId || o.plan_id, blob); await bewaarFotos(paden.map((x, n) => (n === i ? p : x))); } catch (e) { setFout(foutTekst(e)); setBezig(false); } };
+  // Getekende foto: opladen en in de plaats van de oude zetten. Gooit een fout als het niet lukt, zodat het
+  // tekenscherm open blijft met de tekening erop.
+  const getekend = async (i, blob) => {
+    const p = await laadOp(planId || o.plan_id, blob);
+    const nieuw = paden.map((x, n) => (n === i ? p : x));
+    const r = await maps().rpc('todo_fotos', { p_id: o.id, p_paden: nieuw });
+    if (r.error || r.data === false) throw new Error(r.error ? foutTekst(r.error) : 'je mag deze to-do niet aanpassen');
+    onZet({ ...o, foto_paden: nieuw, foto_pad: nieuw[0] || null });
+    setTeken(null);
+  };
   const vink = async () => { setBezig(true); try { onZet(await zetStatus(o)); } catch (e) { setFout(e.message); } setBezig(false); };
 
   return (
