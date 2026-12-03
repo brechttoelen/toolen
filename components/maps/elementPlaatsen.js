@@ -2,6 +2,7 @@
 // Uit Editor.jsx gehaald: de body van een useEffect; Editor roept dit aan met zijn
 // state, refs en callbacks. Geeft de opruimfunctie terug.
 
+import { isVoertuig } from './parkeren';
 import * as geo from './geo';
 import { heeftFracties } from './stijl';
 import { isBouwElement, vraagBouwer } from './bouwerSignaal';
@@ -90,7 +91,7 @@ export default function elementPlaatsen(ctx) {
         if (it) naTekenenRef.current?.([it.id]);
         return;
       }
-      if (s.schrijven && s.gereedschap === 'element' && s.gekozenElement && s.gekozenElement.tekenwijze !== 'lijn' && !(s.gekozenElement.eigenschappen?.module && s.plaatLeg !== 'vak')) {
+      if (s.schrijven && s.gereedschap === 'element' && s.gekozenElement && s.gekozenElement.tekenwijze !== 'lijn' && !(s.gekozenElement.eigenschappen?.module && s.plaatLeg !== 'vak') && !(s.voertuigLeg === 'lijn' && isVoertuig(s.gekozenElement))) {
         const el = s.gekozenElement;
         const fr = heeftFracties(el) && s.plaatsFractie && !el.eigenschappen.vakken_standaard ? { velden: { fracties: Array(Math.max(1, s.elementAantal || 1)).fill(s.plaatsFractie) } } : {};
         // Voorbeeld lijnde zich uit tegen een rand: daar plaatsen.

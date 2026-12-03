@@ -1,5 +1,6 @@
 'use client';
 
+import { isVoertuig } from './parkeren';
 import dynamic from 'next/dynamic';
 import { heeftModule, nietInPakket } from './merk';
 const GEEN_DOEKEN = [];
@@ -233,6 +234,8 @@ export default function Editor({ planId }) {
   const [lijnStuks, setLijnStuks] = useState(null);
   // Rijplaten: in een vak slepen, of langs een lijn (dwars, in de lengte, of twee sporen).
   const [plaatLeg, setPlaatLeg] = useState('vak');
+  // Voertuigen: los plaatsen, of als parkeerrij langs een getekende lijn (straat).
+  const [voertuigLeg, setVoertuigLeg] = useState('los');
   const [plaatsFractie, setPlaatsFractie] = useState(null);
   useEffect(() => { setPlaatsFractie(null); }, [gekozenElement?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [doekPenseel, setDoekPenseel] = useState(null); // { itemId, doekId } om hekken op de kaart aan te klikken
@@ -379,7 +382,7 @@ export default function Editor({ planId }) {
 
   // Altijd verse waarden in kaart- en Terra Draw-handlers.
   const st = useRef({});
-  st.current = { mijnWp, binnen, doekPenseel, brandPenseel, vasthouden, items, lagen, elementen, gereedschap, gekozenElement, elementRot, elementAantal, lijnStuks, plaatLeg, plaatsFractie, actieveLaag, actieveFase, geselecteerd, schrijven, plan, fasen, snap, kalibratie, signZet, extra, plekItems, iso, vast, vastSel, werkruimte };
+  st.current = { mijnWp, binnen, doekPenseel, brandPenseel, vasthouden, items, lagen, elementen, gereedschap, gekozenElement, elementRot, elementAantal, lijnStuks, plaatLeg, voertuigLeg, plaatsFractie, actieveLaag, actieveFase, geselecteerd, schrijven, plan, fasen, snap, kalibratie, signZet, extra, plekItems, iso, vast, vastSel, werkruimte };
 
   const lagenMap = useMemo(() => new Map(lagen.map((l) => [l.id, l])), [lagen]);
   const [doeken, setDoeken] = useState([]);
@@ -1524,13 +1527,13 @@ export default function Editor({ planId }) {
     if (td) {
       let modus = TD_MODUS[gereedschap] || 'static';
       const perStuk = gekozenElement?.tekenwijze === 'lijn' && Number(gekozenElement.eenheid_m) > 0 && lijnStuks;
-      const alsLijn = ((gekozenElement?.tekenwijze === 'lijn' && !perStuk) || (gekozenElement?.eigenschappen?.module && plaatLeg !== 'vak')) && !isBouwElement(gekozenElement);
+      const alsLijn = ((gekozenElement?.tekenwijze === 'lijn' && !perStuk) || (gekozenElement?.eigenschappen?.module && plaatLeg !== 'vak') || (voertuigLeg === 'lijn' && isVoertuig(gekozenElement))) && !isBouwElement(gekozenElement);
       if (gereedschap === 'element') modus = alsLijn ? 'linestring' : 'static';
       try { td.setMode(modus); } catch {}
     }
-    zetCursor(map, 'gereedschap', gereedschap === 'element' && (gekozenElement?.tekenwijze !== 'lijn' || isBouwElement(gekozenElement)) && !(gekozenElement?.eigenschappen?.module && plaatLeg !== 'vak') ? 'crosshair' : ['punt', 'tekst', 'sector', 'veelhoek', 'ellips', 'meten', 'meten-vlak', 'maatlijn', 'knip', 'binnenlocatie', 'bouwer', 'lichtricht'].includes(gereedschap) ? 'crosshair' : '');
+    zetCursor(map, 'gereedschap', gereedschap === 'element' && (gekozenElement?.tekenwijze !== 'lijn' || isBouwElement(gekozenElement)) && !(gekozenElement?.eigenschappen?.module && plaatLeg !== 'vak') && !(voertuigLeg === 'lijn' && isVoertuig(gekozenElement)) ? 'crosshair' : ['punt', 'tekst', 'sector', 'veelhoek', 'ellips', 'meten', 'meten-vlak', 'maatlijn', 'knip', 'binnenlocatie', 'bouwer', 'lichtricht'].includes(gereedschap) ? 'crosshair' : '');
     setMelding(gereedschap === 'element' && !gekozenElement ? 'Kies links een element uit de bibliotheek' : '');
-  }, [gereedschap, gekozenElement, plaatLeg, lijnStuks]);
+  }, [gereedschap, gekozenElement, plaatLeg, voertuigLeg, lijnStuks]);
 
   // Klikken op de kaart: element plaatsen, of (alleen lezen) een item tonen.
   useEffect(() => elementPlaatsen(() => ({ binnenPlaatsRef, bouwerPlaatsRef, lichtRichtRef, plaatsSnapRef, zetDeurRef, elementItem, kaartKlaar, kalibreerKlik, laagVoorElement, maakItem, mapRef, naTekenenRef, negeerKlik, plaatsSjabloon, setExtra, setGereedschap, setGeselecteerd, st, tdFeature, tdRef, zetSignPunt })), [kaartKlaar, maakItem, elementItem, laagVoorElement, tdFeature]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -6112,7 +6115,13 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                   <span className="w">{elementRot}°</span>
                 </span>
               )}
-              {gekozenElement?.tekenwijze === 'schaal' && !gekozenElement.eigenschappen?.module && !gekozenElement.eigenschappen?.vakken_standaard && (
+              {isVoertuig(gekozenElement) && (
+                <span className="fm-plaatsrij fm-aantalkies" title="Los plaatsen, of een parkeerrij langs een lijn tekenen (volgt de bochten van de straat)"><span className="l">Plaatsen</span>
+                  <button className={voertuigLeg === 'los' ? 'aan' : ''} style={{ width: 'auto', padding: '0 8px' }} onClick={() => setVoertuigLeg('los')}>Los</button>
+                  <button className={voertuigLeg === 'lijn' ? 'aan' : ''} style={{ width: 'auto', padding: '0 8px' }} onClick={() => setVoertuigLeg('lijn')}>Langs een lijn</button>
+                </span>
+              )}
+              {gekozenElement?.tekenwijze === 'schaal' && !gekozenElement.eigenschappen?.module && !gekozenElement.eigenschappen?.vakken_standaard && !(voertuigLeg === 'lijn' && isVoertuig(gekozenElement)) && (
                 <span className="fm-plaatsrij fm-aantalkies" title="Hoeveel naast elkaar in één keer plaatsen (telt als zoveel stuks)"><span className="l">Naast elkaar</span>
                   {[1, 2, 3, 4, 5].map((n) => <button key={n} className={elementAantal === n ? 'aan' : ''} onClick={() => setElementAantal(n)}>{n}×</button>)}
                   <button title="Meer" onClick={() => setElementAantal((n) => Math.min(50, n + 1))}>+</button>

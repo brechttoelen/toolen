@@ -1,7 +1,7 @@
 'use client';
 
 // Stijlen, standaardlagen en de omzetting van items naar kaartlagen.
-import { rijStukken, stukRing } from './parkeren';
+import { rijStukken, stukRing, isParkeerlijn, lijnStukken } from './parkeren';
 import { materiaalVan, materiaalTekst } from './materiaalHier';
 import { isLichtmast, lichtVlekken } from './licht';
 import { tekeningFeatures, trapFeatures, plaatser } from './tekening';
@@ -570,6 +570,7 @@ export function maten(item, element) {
     { const lm = lintMeter(item, element); if (lm > 0) uit.lint_m = lm; }
     if (element?.eigenschappen?.fietsen_per_stuk > 0 && uit.stuks != null) uit.fietsen = uit.stuks * Number(element.eigenschappen.fietsen_per_stuk);
     if (element?.eigenschappen?.stapelbaar && uit.stuks != null) { const rj = rijenVan(item, element); if (rj > 1) { uit.stuks *= rj; uit.rijen = rj; } }
+    if (isParkeerlijn(item)) uit.stuks = lijnStukken(item, element).length;
     if (isRijpad(item, element)) {
       const pl = platen(item, element);
       uit.stuks = pl.stuks;
@@ -1447,6 +1448,23 @@ function tekenItem(it, { lagenMap, elementenMap, doek, toebehoren, doeknaam, hek
       vormen.push({ type: 'Feature', geometry: g, properties: { ...basis, dikte: nd, dikte_m: 0 } });
       labels.push({ type: 'Feature', geometry: { type: 'Point', coordinates: c[0] }, properties: { id: it.id, soort: 'pijl', kleur: s.kleur, rot: richtingBij(g, false), dikte: Math.max(1.6, nd), wit_rand: !!s.wit_rand } });
       labels.push({ type: 'Feature', geometry: { type: 'Point', coordinates: c[c.length - 1] }, properties: { id: it.id, soort: 'label', punt: false, label: it.naam || 'Notitie', kleur: s.kleur, tekstgrootte: Number(s.tekstgrootte) || 12, tekst_rot: 0, vet: !!s.vet, cursief: !!s.cursief, achtergrond: true, notitie: true } });
+      return;
+    }
+    // Parkeerrij langs een lijn: de lijn licht gestreept, elke wagen in de richting van de straat ter plaatse.
+    if (isParkeerlijn(it) && el) {
+      vormen.push({ type: 'Feature', geometry: g, properties: { ...basis, dekking: 0.6, dikte: 1, dikte_m: 0, streep: 'streep', wit_rand: false, patroon: '' } });
+      const tek = el.eigenschappen?.tekening;
+      for (const st of lijnStukken(it, el)) {
+        if (tek) {
+          const t = tekeningFeatures(pasTekeningAan(tek, it, el), { id: it.id, parameters: { ...it.parameters, midden: st.midden, breedte: st.L, diepte: st.W, rot: st.rot } }, el, basis);
+          vormen.push(...t.vormen);
+          if (s.tekening_tekst !== false) labels.push(...t.labels);
+        } else {
+          const T = plaatser(st.midden, st.rot);
+          const ring = [[-st.L / 2, -st.W / 2], [st.L / 2, -st.W / 2], [st.L / 2, st.W / 2], [-st.L / 2, st.W / 2], [-st.L / 2, -st.W / 2]].map(T);
+          vormen.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] }, properties: { ...basis, vorm: 'vlak', dikte_m: 0 } });
+        }
+      }
       return;
     }
     const plaatItem = it.soort === 'element' && el?.eigenschappen?.module && (vorm === 'lijn' || (vorm === 'vlak' && it.parameters?.midden && it.parameters?.breedte && !modules(it, el)?.rij));

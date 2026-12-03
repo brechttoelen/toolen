@@ -67,3 +67,66 @@ export function stukRing(s) {
   const pts = [[-s.L / 2, -s.W / 2], [s.L / 2, -s.W / 2], [s.L / 2, s.W / 2], [-s.L / 2, s.W / 2], [-s.L / 2, -s.W / 2]];
   return pts.map(([x, y]) => [s.x + x * c + y * si, s.y - x * si + y * c]);
 }
+
+// ---------- Parkeerrij langs een getekende lijn (straat die niet recht loopt) ----------
+// item.parameters: parkeerlijn: true, parkeren, hoek, spiegel, tussen, kant ('rechts' | 'links' van de
+// tekenrichting), afstand (m tussen de lijn en de wagens), stuk_l/stuk_w (maat van één wagen; anders die
+// van het element). Elke wagen volgt de richting van de lijn ter hoogte van zijn midden.
+export const isParkeerlijn = (it) => it?.soort === 'element' && !!it?.parameters?.parkeerlijn && it?.geometrie?.type === 'LineString';
+
+export const PARKEER_STANDAARD = { parkeerlijn: true, parkeren: 'achter', hoek: 45, tussen: 0.8, kant: 'rechts', afstand: 0.3 };
+
+/** Stap langs de lijn en breedte langs de lijn van één wagen, voor elke opstelling. */
+export function lijnMaat(p, L, W) {
+  const t = Math.max(0, Number(p.tussen) || 0);
+  if (p.parkeren === 'haaks') return { stap: W + t, ext: W, D: L };
+  if (p.parkeren === 'schuin') {
+    const a = rad(Math.min(85, Math.max(10, Number(p.hoek) || 45)));
+    return { stap: W / Math.sin(a) + t, ext: L * Math.cos(a) + W * Math.sin(a), D: L * Math.sin(a) + W * Math.cos(a) };
+  }
+  return { stap: L + t, ext: L, D: W };
+}
+
+/**
+ * Wagens langs de lijn: [{ midden: [lng, lat], rot, L, W }]; rot in graden met de klok mee (0 = voorkant naar het oosten).
+ * el: het voertuig (voor de standaardmaat).
+ */
+export function lijnStukken(it, el) {
+  const c = it?.geometrie?.coordinates || [];
+  if (c.length < 2) return [];
+  const p = it.parameters || {};
+  const L = Number(p.stuk_l) || Number(el?.breedte_m) || 4.5;
+  const W = Number(p.stuk_w) || Number(el?.diepte_m) || 1.9;
+  const { stap, ext, D } = lijnMaat(p, L, W);
+  // Lokaal in meter rond het eerste punt.
+  const lat0 = c[0][1]; const mLat = 110574; const mLng = 111320 * Math.cos((lat0 * Math.PI) / 180);
+  const P = c.map(([x, y]) => [(x - c[0][0]) * mLng, (y - c[0][1]) * mLat]);
+  const segs = []; let tot = 0;
+  for (let k = 0; k < P.length - 1; k++) {
+    const dx = P[k + 1][0] - P[k][0]; const dy = P[k + 1][1] - P[k][1]; const len = Math.hypot(dx, dy);
+    if (len < 0.01) continue;
+    segs.push({ A: P[k], u: [dx / len, dy / len], len, s0: tot }); tot += len;
+  }
+  if (!segs.length || tot < ext - 0.01) return [];
+  const n = Math.min(500, Math.floor((tot - ext) / stap + 1e-6) + 1);
+  const rechts = (p.kant || 'rechts') !== 'links';
+  const afstand = Math.max(0, Number(p.afstand) || 0);
+  // Draaiing binnen de rij (zoals rijStukken): rechts van de lijn kantelt de neus naar rechts (met de klok mee).
+  const g = p.parkeren === 'haaks' ? 90 : p.parkeren === 'schuin' ? Math.min(85, Math.max(10, Number(p.hoek) || 45)) : 0;
+  const eigen = (rechts ? 1 : -1) * (p.spiegel ? -1 : 1) * g;
+  // Wagens achter elkaar rijden mee in de tekenrichting; met spiegel de andere kant op.
+  const omkeer = p.parkeren !== 'haaks' && p.parkeren !== 'schuin' && p.spiegel ? 180 : 0;
+  const uit = [];
+  for (let i = 0; i < n; i++) {
+    const s = ext / 2 + i * stap;
+    const sg = segs.find((x) => s <= x.s0 + x.len + 1e-6) || segs[segs.length - 1];
+    const d = Math.min(sg.len, Math.max(0, s - sg.s0));
+    const op = [sg.A[0] + sg.u[0] * d, sg.A[1] + sg.u[1] * d];
+    const nrm = rechts ? [sg.u[1], -sg.u[0]] : [-sg.u[1], sg.u[0]];
+    const m = afstand + D / 2;
+    const q = [op[0] + nrm[0] * m, op[1] + nrm[1] * m];
+    const richting = (-Math.atan2(sg.u[1], sg.u[0]) * 180) / Math.PI; // met de klok mee vanaf het oosten
+    uit.push({ midden: [c[0][0] + q[0] / mLng, c[0][1] + q[1] / mLat], rot: ((richting + eigen + omkeer) % 360 + 360) % 360, L, W });
+  }
+  return uit;
+}

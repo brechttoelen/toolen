@@ -1,6 +1,6 @@
 'use client';
 
-import { PARKEERWIJZEN, HOEKEN, isVoertuig, stukMaat, rijMaat } from './parkeren';
+import { PARKEERWIJZEN, HOEKEN, isVoertuig, stukMaat, rijMaat, isParkeerlijn, lijnStukken } from './parkeren';
 import MateriaalHierBlok from './MateriaalHierBlok';
 import { kanMateriaalHier } from './materiaalHier';
 import { DoekKnop } from './doekkiezer';
@@ -940,6 +940,46 @@ export default function Eigenschappen(props) {
               onBewaar={(v) => onGeometrie(item.soort === 'rechthoek' ? geo.parametrischeVorm('rechthoek', { ...p, midden: p.midden || geo.middelpunt(g), rot: ((v % 360) + 360) % 360 }) : geo.elementVeelhoek(p.midden || geo.middelpunt(g), p.breedte, p.diepte, ((v % 360) + 360) % 360, el?.omtrek), { rot: ((v % 360) + 360) % 360 })} />
           </div>
         )}
+        {isParkeerlijn(item) && (() => {
+          // Parkeerrij langs een getekende lijn: de wagens volgen de bochten van de straat.
+          const op = p.parkeren || 'achter';
+          const hoek = Number(p.hoek) || 45;
+          const zet = (x) => onWijzig({ parameters: { ...p, ...x } });
+          const n = lijnStukken(item, el).length;
+          const getalVeld = (label, sleutel, standaard, stap = 0.1) => (
+            <label className="fm-veld">{label}
+              <input key={`${sleutel}${item.id}${p[sleutel]}`} type="number" min="0" step={stap} defaultValue={p[sleutel] ?? standaard} disabled={ro} style={{ width: 90 }}
+                onBlur={(e) => { const v = Math.max(0, Number(String(e.target.value).replace(',', '.')) || 0); if (Math.abs(v - (Number(p[sleutel]) || 0)) > 1e-6) zet({ [sleutel]: v }); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+            </label>
+          );
+          return (
+            <div className="fm-veld">Parkeerrij langs de lijn
+              <span className="fm-sub">{n} wagens · {geo.getal(geo.lengte(g))} m lijn · versleep de knooppunten om de straat te volgen</span>
+              <div className="fm-opstelling">
+                <div className="fm-segment" role="group" aria-label="Parkeren">
+                  {PARKEERWIJZEN.map(([k, t]) => <button key={k} type="button" disabled={ro} className={op === k ? 'aan' : ''} aria-pressed={op === k} onClick={() => zet({ parkeren: k })}>{t}</button>)}
+                </div>
+                {op === 'schuin' && (
+                  <div className="fm-segment" role="group" aria-label="Hoek">
+                    {HOEKEN.map((h) => <button key={h} type="button" disabled={ro} className={hoek === h ? 'aan' : ''} aria-pressed={hoek === h} onClick={() => zet({ hoek: h })}>{h}°</button>)}
+                  </div>
+                )}
+                <div className="fm-segment" role="group" aria-label="Kant van de lijn">
+                  {[['links', 'Links van de lijn'], ['rechts', 'Rechts van de lijn']].map(([k, t]) => <button key={k} type="button" disabled={ro} className={(p.kant || 'rechts') === k ? 'aan' : ''} aria-pressed={(p.kant || 'rechts') === k} onClick={() => zet({ kant: k })}>{t}</button>)}
+                </div>
+                <span className="fm-sub">Links en rechts gezien in de tekenrichting</span>
+                <label className="fm-vink"><input type="checkbox" disabled={ro} checked={!!p.spiegel} onChange={(e) => zet({ spiegel: e.target.checked || undefined })} />{op === 'schuin' ? 'Andere kant op hellen' : op === 'haaks' ? 'Neus naar de andere kant' : 'Andere rijrichting'}</label>
+              </div>
+              <div className="fm-raster2" style={{ marginTop: 6 }}>
+                {getalVeld('Afstand tot de lijn (m)', 'afstand', 0.3)}
+                {getalVeld('Tussenruimte (m)', 'tussen', 0.8)}
+                {getalVeld('Lengte wagen (m)', 'stuk_l', Number(el?.breedte_m) || 4.5)}
+                {getalVeld('Breedte wagen (m)', 'stuk_w', Number(el?.diepte_m) || 1.9)}
+              </div>
+            </div>
+          );
+        })()}
         {item.soort === 'element' && el?.tekenwijze === 'schaal' && !el?.eigenschappen?.module && !el?.eigenschappen?.vakken_standaard && parametrisch && (() => {
           const n = Math.max(1, Math.round(Number(p.aantal) || 1));
           const tussen = Math.max(0, Number(p.tussen) || 0);

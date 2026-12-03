@@ -9,6 +9,7 @@ import {
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
 import * as geo from './geo';
 import { platen, padMaat, haaks } from './stijl';
+import { isVoertuig, lijnStukken, PARKEER_STANDAARD } from './parkeren';
 import { TD_MODUS, KNOOP_PX } from './gereedschap';
 import { bboxVan } from './controle';
 
@@ -214,6 +215,9 @@ export default function terraDrawStart(ctx) {
         const n = Math.round(L / e); const rest = L - n * e;
         const vol = elL.eigenschappen?.lengte_snap === 'vol';
         setMelding(`${geo.getal(L)} m · ${Math.max(1, n)} stuks${Math.abs(rest) < Math.min(0.5, e * 0.15) ? ' ✓ past' : ` · ${rest > 0 ? '+' : ''}${geo.getal(rest)} m`}${vol ? ' · enkel volledige stuks' : ''}`);
+      } else if (g2.type === 'LineString' && g2.coordinates.length >= 2 && st.current.gereedschap === 'element' && st.current.voertuigLeg === 'lijn' && isVoertuig(st.current.gekozenElement)) {
+        const n = lijnStukken({ soort: 'element', geometrie: g2, parameters: PARKEER_STANDAARD }, st.current.gekozenElement).length;
+        setMelding(`${geo.getal(geo.lengte(g2))} m · ${n} wagens achter elkaar · na het tekenen kies je haaks of schuin`);
       } else if (g2.type === 'LineString' && g2.coordinates.length >= 2 && st.current.gereedschap === 'element' && st.current.gekozenElement?.eigenschappen?.module) {
         const el = st.current.gekozenElement; const leg = st.current.plaatLeg === 'vak' ? 'dwars' : st.current.plaatLeg;
         const nep = { soort: 'element', geometrie: g2, parameters: { leg, rijen: 1 } };
@@ -318,7 +322,9 @@ export default function terraDrawStart(ctx) {
       } else if (mode === 'linestring' && g === 'maatlijn') {
         nieuw = { soort: 'lijn', naam: null, geometrie: f.geometry, stijl: { maatlijn: true, kleur: '#1d1d1b', dikte: 1, label: false } };
       } else if (mode === 'linestring') {
-        if (g === 'element' && el?.eigenschappen?.module) {
+        if (g === 'element' && st.current.voertuigLeg === 'lijn' && isVoertuig(el)) {
+          nieuw = { soort: 'element', element_id: el.id, laag_id: laagVoorElement(el), geometrie: f.geometry, parameters: { ...PARKEER_STANDAARD } };
+        } else if (g === 'element' && el?.eigenschappen?.module) {
           const leg = st.current.plaatLeg === 'vak' ? 'dwars' : st.current.plaatLeg;
           nieuw = { soort: 'element', element_id: el.id, laag_id: laagVoorElement(el), geometrie: el.eigenschappen?.strak ? haaks(f.geometry) : f.geometry, parameters: { leg, rijen: 1, ...(leg === 'sporen' ? { tussen: 1.2 } : {}) } };
         } else if (g === 'element' && el?.tekenwijze === 'lijn') {
