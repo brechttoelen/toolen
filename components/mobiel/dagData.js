@@ -14,7 +14,7 @@ async function laad(planId) {
   if (!p.data) throw new Error('Dit plan bestaat niet (meer).');
   const org = p.data.organisatie_id;
   const t = (naam, velden = '*') => alles(() => maps().from(naam).select(velden).eq('plan_id', planId));
-  const [it, lg, bib, tk, td, kp, lv, sl, lev, ps, ev, ro] = await Promise.all([
+  const [it, lg, bib, tk, td, kp, lv, sl, lev, ps, ev, ro, tm] = await Promise.all([
     alles(() => maps().from('items').select('id, naam, element_id, laag_id, groep_id, verborgen, binnen:velden->binnen').eq('plan_id', planId)),
     maps().from('lagen').select('id, naam, kleur').eq('plan_id', planId),
     maps().rpc('plan_bibliotheek', { p_plan: planId }).select('id, naam'),
@@ -27,6 +27,7 @@ async function laad(planId) {
     maps().from('personen').select('id, naam, telefoon, user_id').eq('organisatie_id', org),
     p.data.event_id ? maps().from('events').select('id, naam, datum, einddatum, kleur, soortkleuren').eq('id', p.data.event_id).maybeSingle() : Promise.resolve({ data: null }),
     t('site_rollen', 'persoon_id, rol'),
+    t('taak_machines', 'id, taak_id, levering_id, soort, nummer'),
   ]);
   const fout = [it, lg, tk, td, kp].find((r) => r.error);
   if (fout) throw fout.error;
@@ -34,7 +35,7 @@ async function laad(planId) {
     plan: p.data, event: ev.data || null,
     items: (it.data || []).map((i) => ({ ...i, velden: i.binnen ? { binnen: i.binnen } : null })),
     lagen: lg.data || [], elementen: bib.error ? [] : bib.data || [],
-    d: { taken: tk.data || [], taak_dagen: td.data || [], taak_koppelingen: kp.data || [], leveringen: lv.data || [], site_leveranciers: sl.data || [], leveranciers: lev.data || [], personen: ps.data || [], site_rollen: ro.data || [] },
+    d: { taken: tk.data || [], taak_dagen: td.data || [], taak_koppelingen: kp.data || [], leveringen: lv.data || [], site_leveranciers: sl.data || [], leveranciers: lev.data || [], personen: ps.data || [], site_rollen: ro.data || [], taak_machines: tm.data || [] },
   };
 }
 
@@ -85,4 +86,11 @@ export async function laadWeer(centrum, datum) {
   const j = await r.json();
   const h = j.hourly; if (!h?.time?.length) return null;
   return h.time.map((t, i) => ({ uur: Number(t.slice(11, 13)), temp: h.temperature_2m[i], kans: h.precipitation_probability?.[i] ?? null, mm: h.precipitation?.[i] ?? 0, code: h.weather_code[i], wind: h.wind_speed_10m[i], stoot: h.wind_gusts_10m[i], richting: h.wind_direction_10m[i] }));
+}
+
+// Korte tekst van de machines van een taak ("Gator 001, 002 · Manitou 003").
+export function machinesVanTaak(taakMachines, taakId) {
+  const per = new Map();
+  for (const m of taakMachines || []) { if (m.taak_id !== taakId) continue; if (!per.has(m.soort)) per.set(m.soort, []); per.get(m.soort).push(m.nummer || ''); }
+  return [...per].map(([so, nrs]) => { const n = nrs.filter(Boolean).sort(); return `${so}${n.length ? ` ${n.join(', ')}` : nrs.length > 1 ? ` × ${nrs.length}` : ''}`; }).join(' · ');
 }

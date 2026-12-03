@@ -12,11 +12,11 @@ const f = {
     personen: [{ id: 'lucas', naam: 'Lucas', telefoon: '0470 00 00 00', user_id: 'u1' }], leveranciers: [], site_leveranciers: [], site_rollen: [],
     taken: [{ id: 't1', titel: 'Uitrijden generatoren', soort: 'Opbouw' }, { id: 't2', titel: 'Herassen rond brug' }, { id: 't3', titel: 'Afspuiten', waar_tekst: 'Parking ijssalon', wie_persoon_id: 'lucas' }],
     taak_dagen: [{ id: 'd1', taak_id: 't1', anker: 'start', dag: -5, status: 'open' }, { id: 'd2', taak_id: 't2', anker: 'start', dag: -5, status: 'klaar' }, { id: 'd3', taak_id: 't3', anker: 'start', dag: -5, status: 'open' }],
-    taak_koppelingen: [{ taak_id: 't1', laag_id: 'stroom' }], leveringen: [],
+    taak_koppelingen: [{ taak_id: 't1', laag_id: 'stroom' }], leveringen: [], taak_machines: [{ id: 'm1', taak_id: 't1', soort: 'Gator', nummer: '001' }],
   },
 };
 vi.mock('../components/maps/db', () => ({ maps: () => ({}), sb: () => ({}), BUCKET: 'maps', foutTekst: (e) => String(e?.message || e), publiekeUrl: (p) => `/b/${p}`, alles: async () => ({ data: [] }) }));
-vi.mock('../components/mobiel/dagData', () => ({ useDagData: () => ({ f, fout: '', oud: null, herlaad: () => {}, zetDag: () => {} }), laadTodos: async () => [], laadWeer: async () => null }));
+vi.mock('../components/mobiel/dagData', () => ({ useDagData: () => ({ f, fout: '', oud: null, herlaad: () => {}, zetDag: () => {} }), laadTodos: async () => [], laadWeer: async () => null, machinesVanTaak: (l, id) => (l || []).filter((m) => m.taak_id === id).map((m) => `${m.soort} ${m.nummer}`).join(' · ') }));
 
 import Vandaag, { Taak } from '../components/mobiel/Vandaag';
 import Todo, { TodoRij, NieuweTodo } from '../components/mobiel/Todo';
@@ -40,7 +40,7 @@ describe('Eventdag op de gsm', () => {
     const { regels } = dagInhoud(f, 'start:-5');
     const p = { onTerug() {}, onKaart() {}, onStatus() {}, onTodo() {}, onTodoZet() {} };
     const met = renderToString(<Taak r={regels.find((r) => r.taak.id === 't1')} f={f} profiel={{ id: 'u1' }} todos={[]} plan={f.plan} dagK="start:-5" {...p} />);
-    expect(met).toContain('Wat · 2 stuks'); expect(met).toContain('Klaar melden'); expect(met).toContain('Open de inplantingskaart');
+    expect(met).toContain('Wat · 2 stuks'); expect(met).toContain('Gator 001'); expect(met).toContain('Klaar melden'); expect(met).toContain('Open de inplantingskaart');
     const plek = renderToString(<Taak r={regels.find((r) => r.taak.id === 't3')} f={f} profiel={{ id: 'u1' }} todos={[]} plan={f.plan} dagK="start:-5" {...p} />);
     expect(plek).toContain('Navigeer met Google Maps'); expect(plek).toContain('Bel Lucas');
     const niets = renderToString(<Taak r={regels.find((r) => r.taak.id === 't2')} f={f} profiel={{ id: 'u1' }} todos={[]} plan={f.plan} dagK="start:-5" {...p} />);

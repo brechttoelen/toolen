@@ -23,6 +23,8 @@
 .ed-terug svg { width: 24px; height: 24px; }
 
 .ed-romp { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+/* Kinderen van de romp nooit laten krimpen (anders worden dagstrook en chips platgedrukt bij een lange pagina). */
+.ed-romp > * { flex-shrink: 0; }
 .ed-datum { font-size: 13px; letter-spacing: .3px; color: var(--ed-zacht); text-transform: uppercase; }
 .ed-h1 { margin: -6px 0 0; font-size: 30px; font-weight: 500; letter-spacing: -.01em; line-height: 1.15; }
 .ed-h1.kl { font-size: 26px; }
@@ -205,3 +207,37 @@
 .ed-badge { flex: none; margin-top: 3px; padding: 2px 9px; border-radius: 10px; font-size: 12px; font-weight: 500; background: #f6ece2; color: #8a5a2b; }
 .ed-badge.wedstrijd { background: #fef2ec; color: var(--ed-oranje); }
 .ed-badge.afbraak { background: #ececec; color: var(--ed-zacht); }
+
+/* Rijknop (bv. Machines) */
+.ed-rijknop { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 14px; border: 0; border-radius: var(--ed-hoek); background: #fff; color: var(--ed-tekst); text-align: left; }
+.ed-rijknop .b { flex: none; width: 44px; height: 44px; border-radius: var(--ed-hoek-klein); background: var(--ed-grond); display: flex; align-items: center; justify-content: center; }
+.ed-rijknop .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ed-rijknop b { font-size: 16px; font-weight: 500; }
+.ed-rijknop small { font-size: 13px; color: var(--ed-zacht); }
+.ed-rijknop .p { color: var(--ed-zachter); font-size: 18px; }
+
+/* Machines */
+.ed-mchips { display: flex; gap: 6px; margin: 0 -16px; padding: 0 16px 2px; overflow-x: auto; scrollbar-width: none; }
+.ed-mchips::-webkit-scrollbar { display: none; }
+.ed-mchips a { flex: none; display: flex; flex-direction: column; padding: 8px 12px; border-radius: 0 10px 0 10px; background: #fff; color: var(--ed-tekst); text-decoration: none; min-width: 88px; }
+.ed-mchips a b { font-size: 14px; font-weight: 500; white-space: nowrap; }
+.ed-mchips a span { font-size: 12.5px; color: var(--ed-groen); }
+.ed-mchips a.vol span { color: var(--ed-zacht); }
+.ed-mchips a.te span { color: #b42318; font-weight: 500; }
+.ed-mtel { font-size: 13px; font-weight: 500; padding: 2px 9px; border-radius: 10px; background: #e8f1e6; color: var(--ed-groen); }
+.ed-mtel.vol { background: var(--ed-grond); color: var(--ed-zacht); }
+.ed-mtel.te { background: #fdecec; color: #b42318; }
+.ed-macc { margin-left: 18px; }
+.ed-mrij { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--ed-lijn); }
+.ed-mrij .nr { flex: none; width: 44px; height: 28px; border-radius: 0 7px 0 7px; background: var(--ed-tekst); color: #fff; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center; }
+.ed-mrij.weg { opacity: .5; }
+.ed-mrij.weg .nr { background: #c9c9c9; }
+.ed-mrij .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding-top: 3px; }
+.ed-mrij .t small { font-size: 12.5px; color: var(--ed-zacht); }
+.ed-mrij .t small.let { color: var(--ed-let-tekst); }
+.ed-mrij .vrij { font-weight: 500; color: var(--ed-groen); }
+.ed-mwie { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 0; text-align: left; color: var(--ed-tekst); }
+.ed-mwie .tt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ed-mwie b { font-weight: 500; }
+.ed-mwie small { font-size: 13px; color: var(--ed-zacht); }
+.ed-mwie .p { flex: none; color: var(--ed-zachter); }

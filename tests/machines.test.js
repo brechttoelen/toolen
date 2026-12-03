@@ -84,3 +84,16 @@ test('machines: een accessoire staat vlak onder zijn machine, met eigen volgnumm
   expect(s.find((x) => x.naam === 'Gator diesel').accessoires.map((x) => x.naam)).toEqual(['Trekhaak']);
   expect(s.find((x) => x.naam === 'Zeil').bij).toBeUndefined();
 });
+
+test('machines op de gsm: per dag wie welk toestel heeft en wat vrij is', async () => {
+  const { machinesOpDag } = await import('../components/mobiel/Machines');
+  const ff = f();
+  const op9 = machinesOpDag(ff, dagRang(plan, 'start', -9));
+  expect(op9).toHaveLength(1);
+  expect(op9[0]).toMatchObject({ beschikbaar: 3, gebruikt: 3 });
+  expect(op9[0].rijen.map((r) => [r.nummer, r.wie.map((w) => w.bij.titel)])).toEqual([['001', ['Opbouw VIP']], ['002', ['Opbouw VIP']], ['003', ['Hekwerken']]]);
+  const op10 = machinesOpDag(ff, dagRang(plan, 'start', -10));
+  expect(op10[0].gebruikt).toBe(2); expect(op10[0].rijen[2]).toMatchObject({ nummer: '003', op: true, wie: [] });
+  // Voor de levering: niet op de site, en zonder toewijzingen valt de soort weg.
+  expect(machinesOpDag(ff, dagRang(plan, 'start', -25))).toEqual([]);
+});

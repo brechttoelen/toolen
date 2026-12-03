@@ -3,15 +3,19 @@
 // Eventdag: wat er vandaag (of op een gekozen dag) op het terrein gebeurt, per plaats.
 // Elke taak toont zoveel als er gekend is: items met aantallen en een zone op de kaart, anders de plaats,
 // anders enkel titel, uur en wie. Geen waarschuwingen: een taak zonder koppeling is gewoon een taak.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { maps, foutTekst, publiekeUrl } from '../maps/db';
 import { Icoon } from '../maps/iconen';
 import { dagInhoud, maakDagNr, levensVan, dagOpties as maakDagOpties, standaardDag } from '../fiche/dagStand';
 import { datumVan, isoDag, FASE_NAAM, label as dagLabel } from '../fiche/dagen';
 import { SOORT_KLEUR } from '../fiche/itemPlanning';
-import { useDagData, laadTodos, laadWeer } from './dagData';
+import { useDagData, laadTodos, laadWeer, machinesVanTaak } from './dagData';
 import { NieuweTodo, TodoRij, isVoorMij } from './Todo';
 import EventKiezer from './EventKiezer';
+import Dagstrook from './Dagstrook';
+import dynamic from 'next/dynamic';
+
+const Machines = dynamic(() => import('./Machines'), { ssr: false });
 import './eventdag.css';
 
 const DAG = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
@@ -101,6 +105,7 @@ export function Taak({ r, f, profiel, todos, plan, dagK, onTerug, onKaart, onSta
             <div className="ed-kv"><dt>Wie</dt><dd>{r.wie.join(', ') || 'Nog niemand'}</dd></div>
             <div className="ed-kv"><dt>Plaats</dt><dd>{r.plaats || 'Geen plaats'}{r.ids.length ? ` · ${r.ids.length} ${r.ids.length === 1 ? 'item' : 'items'}` : ''}</dd></div>
             {r.met.length > 0 && <div className="ed-kv"><dt>Met</dt><dd>{r.met.join(', ')}</dd></div>}
+            {r.taak && machinesVanTaak(f.d.taak_machines, r.taak.id) && <div className="ed-kv"><dt>Machines</dt><dd>{machinesVanTaak(f.d.taak_machines, r.taak.id)}</dd></div>}
             {r.info && <div className="ed-kv"><dt>Info</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{r.info}</dd></div>}
           </dl>
         </section>
@@ -144,36 +149,11 @@ export function Taak({ r, f, profiel, todos, plan, dagK, onTerug, onKaart, onSta
   );
 }
 
-const FASE_KLEUR = { opbouw: '#e8c9a8', wedstrijd: '#d94b06', afbraak: '#c9c9c9' };
-
-// Dagstrook zoals in Plandesk: tegels met weekdag, datum en een balkje in de kleur van de fase.
-function Dagstrook({ opties, k, plan, onDag }) {
-  const ref = useRef(null);
-  const vandaag = isoDag(new Date());
-  useEffect(() => { const el = ref.current?.querySelector('[aria-current="date"]'); el?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [k]);
-  return (
-    <div className="ed-strook" ref={ref} role="tablist" aria-label="Dagen">
-      {opties.map((o) => {
-        const d = o.datum ? new Date(o.datum) : null;
-        const aan = o.k === k;
-        const isVandaag = d && isoDag(d) === vandaag;
-        return (
-          <button key={o.k} type="button" role="tab" aria-selected={aan} aria-current={aan ? 'date' : undefined} className={aan ? 'aan' : ''} onClick={() => onDag(o.k)} aria-label={`${o.naam}${isVandaag ? ', vandaag' : ''}`}>
-            <span className="wd">{d ? KORT[d.getDay()] : FASE_NAAM[o.fase].slice(0, 3).toLowerCase()}</span>
-            <span className="nr">{d ? d.getDate() : dagLabel(plan, o.anker, o.dag)}</span>
-            <span className="fz" style={{ background: aan && o.fase !== 'wedstrijd' ? '#d94b06' : FASE_KLEUR[o.fase] }} />
-            <span className="vd">{isVandaag ? 'vandaag' : o.plus || o.min ? `+${o.plus}${o.min ? ` −${o.min}` : ''}` : ''}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 export default function Vandaag({ planId, profiel, dag, onDag, onPlan, onKaart, onNaarTodo }) {
   const { f, fout, oud, zetDag } = useDagData(planId);
   const [todos, setTodos] = useState([]);
   const [open, setOpen] = useState(null); // id van een regel
+  const [machines, setMachines] = useState(false);
   const [weer, setWeer] = useState(null);
   const [melding, setMelding] = useState('');
 
@@ -226,6 +206,9 @@ export default function Vandaag({ planId, profiel, dag, onDag, onPlan, onKaart, 
   }
 
   const r = open ? inhoud.regels.find((x) => x.id === open) : null;
+  if (machines && !r) {
+    return <Machines planId={planId} opties={opties} k={k} onDag={onDag} onTerug={() => setMachines(false)} onTaak={(id) => { const y = inhoud.regels.find((z) => z.taak?.id === id); if (y) setOpen(y.id); }} />;
+  }
   if (r && f) return <Taak r={r} f={f} profiel={profiel} todos={todos} plan={plan} dagK={k} onTerug={() => setOpen(null)} onKaart={onKaart} onStatus={zetStatus} onTodo={zetTodo} onTodoZet={zetTodo} />;
 
   const titel = datum ? `${DAG[datum.getDay()][0].toUpperCase()}${DAG[datum.getDay()].slice(1)} ${datum.getDate()} ${MAAND[datum.getMonth()]}` : optie?.naam || '';
@@ -264,6 +247,17 @@ export default function Vandaag({ planId, profiel, dag, onDag, onPlan, onKaart, 
               <span className="p" aria-hidden="true">›</span>
             </button>
             <Weer uren={weer} />
+            {(() => {
+              const ids = new Set(inhoud.regels.map((y) => y.taak?.id).filter(Boolean));
+              const n = (f.d.taak_machines || []).filter((m) => ids.has(m.taak_id)).length;
+              return (
+                <button type="button" className="ed-rijknop" onClick={() => setMachines(true)}>
+                  <span className="b"><Icoon naam="vrachtwagen" maat={22} /></span>
+                  <span className="t"><b>Machines</b><small>{n ? `${n} gereserveerd door taken van deze dag` : 'Wat er op de site staat en wat vrij is'}</small></span>
+                  <span className="p">›</span>
+                </button>
+              );
+            })()}
             <section className="ed-kaart" aria-label="Taken per plaats">
               {!opties.length && <p className="ed-stil">Er staat nog niets in de planning van dit event.</p>}
               {opties.length > 0 && !inhoud.regels.length && <p className="ed-stil">Niets gepland op deze dag.</p>}
