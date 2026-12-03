@@ -393,6 +393,16 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel }) {
     klaar();
   });
   const splits = () => metBezig(async () => { let n = 0; for (const x of gekozen) n += await splitsPerLocatie(f, sl, x); f.meld(n ? `${n} regels gemaakt, één per laag.` : 'Niets te splitsen: het materiaal ligt in één laag, of de regel staat niet op de kaart.'); klaar(); });
+  // Loskoppelen van de kaart: de regel houdt het aantal dat er nu staat en loopt niet meer mee met de kaart.
+  const koppelLos = () => metBezig(async () => {
+    const echt = gekozen.filter((x) => !x.virtueel && (x.r.kaart_sleutel || x.r.kaart_naam));
+    const virt = gekozen.filter((x) => x.virtueel).length;
+    if (!echt.length) { f.meld(virt ? 'Deze regels komen rechtstreeks uit de kaart: haal het materiaal daar weg of geef het een andere leverancier.' : 'Geen van deze regels is aan de kaart gekoppeld.'); return; }
+    if (!(await bevestig(`${echt.length} ${echt.length === 1 ? 'regel' : 'regels'} loskoppelen van de kaart? Ze houden hun aantal en lopen niet meer mee. Staat het materiaal nog op de kaart, dan komt het daar als aparte regel bij.`, { ok: 'Loskoppelen' }))) return;
+    for (const x of echt) await f.wijzig('bestelregels', x.r.id, { kaart_naam: null, kaart_sleutel: null, aantal: x.r.aantal ?? x.geplaatst ?? null });
+    f.meld(`${echt.length} ${echt.length === 1 ? 'regel' : 'regels'} losgekoppeld van de kaart${virt ? ` (${virt} uit de kaart overgeslagen)` : ''}.`);
+    klaar();
+  });
   const wisGekozen = () => metBezig(async () => {
     const echt = gekozen.filter((x) => !x.virtueel);
     if (!echt.length) { f.meld('Deze regels komen uit de kaart: haal het materiaal daar weg of geef het een andere leverancier.'); return; }
@@ -512,6 +522,7 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel }) {
             <span className="sep" />
             <button className="pf-bknop" title="Regels dupliceren" onClick={dupliceer}>Dupliceer</button>
             <button className="pf-bknop" title="Eén regel per laag waar het materiaal ligt" onClick={splits}>Splits</button>
+            <button className="pf-bknop" title="Niet meer laten meelopen met de kaart; het aantal blijft staan" onClick={koppelLos}>Loskoppelen</button>
             <div className="pf-vul" />
             <button className="pf-bknop" title="Regels wissen" onClick={wisGekozen}>Wis</button>
             <button className="pf-bknop" onClick={klaar} aria-label="Selectie opheffen">✕</button>
