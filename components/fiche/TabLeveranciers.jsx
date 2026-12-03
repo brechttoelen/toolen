@@ -15,6 +15,7 @@ import { STATUS_LEV, EENHEDEN, materiaalVan, leveranciersOpKaart, betrokken, mat
 import { maakXlsx, bewaarBestand } from '../maps/tabelExport';
 import { maps } from '../maps/db';
 import { bevestig } from '../maps/dialoog';
+import { GEEN_LEV } from '../maps/stijl';
 import RijKaart from './RijKaart';
 import { leverlijstRijen } from '../maps/Stuklijst';
 
@@ -393,14 +394,28 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel }) {
     klaar();
   });
   const splits = () => metBezig(async () => { let n = 0; for (const x of gekozen) n += await splitsPerLocatie(f, sl, x); f.meld(n ? `${n} regels gemaakt, één per laag.` : 'Niets te splitsen: het materiaal ligt in één laag, of de regel staat niet op de kaart.'); klaar(); });
-  // Loskoppelen van de kaart: de regel houdt het aantal dat er nu staat en loopt niet meer mee met de kaart.
+  // Loskoppelen van de kaart.
+  //  - Een bestelregel: houdt het aantal dat nu op de kaart staat en loopt niet meer mee.
+  //  - Een regel die rechtstreeks uit de kaart komt: de items op de kaart horen niet meer bij deze leverancier
+  //    (ze blijven staan, zonder leverancier; standaard van het element wordt 'geen leverancier').
   const koppelLos = () => metBezig(async () => {
     const echt = gekozen.filter((x) => !x.virtueel && (x.r.kaart_sleutel || x.r.kaart_naam));
-    const virt = gekozen.filter((x) => x.virtueel).length;
-    if (!echt.length) { f.meld(virt ? 'Deze regels komen rechtstreeks uit de kaart: haal het materiaal daar weg of geef het een andere leverancier.' : 'Geen van deze regels is aan de kaart gekoppeld.'); return; }
-    if (!(await bevestig(`${echt.length} ${echt.length === 1 ? 'regel' : 'regels'} loskoppelen van de kaart? Ze houden hun aantal en lopen niet meer mee. Staat het materiaal nog op de kaart, dan komt het daar als aparte regel bij.`, { ok: 'Loskoppelen' }))) return;
+    const virt = gekozen.filter((x) => x.virtueel && x.ids?.length);
+    const nItems = new Set(virt.flatMap((x) => [...x.ids])).size;
+    if (!echt.length && !virt.length) { f.meld('Geen van deze regels is aan de kaart gekoppeld.'); return; }
+    const delen = [
+      echt.length ? `${echt.length} ${echt.length === 1 ? 'regel houdt haar' : 'regels houden hun'} aantal en ${echt.length === 1 ? 'loopt' : 'lopen'} niet meer mee met de kaart` : '',
+      nItems ? `${nItems} ${nItems === 1 ? 'item' : 'items'} op de kaart ${nItems === 1 ? 'hoort' : 'horen'} niet meer bij ${lev.naam} (${nItems === 1 ? 'het blijft' : 'ze blijven'} staan, zonder leverancier)` : '',
+    ].filter(Boolean);
+    if (!(await bevestig(`Loskoppelen? ${delen.join('; ')}.`, { ok: 'Loskoppelen' }))) return;
     for (const x of echt) await f.wijzig('bestelregels', x.r.id, { kaart_naam: null, kaart_sleutel: null, aantal: x.r.aantal ?? x.geplaatst ?? null });
-    f.meld(`${echt.length} ${echt.length === 1 ? 'regel' : 'regels'} losgekoppeld van de kaart${virt ? ` (${virt} uit de kaart overgeslagen)` : ''}.`);
+    if (nItems) {
+      const elVan = new Map((f.elementen || []).map((e) => [e.id, e]));
+      const metStandaard = []; const zonder = [];
+      for (const id of new Set(virt.flatMap((x) => [...x.ids]))) { const it = f.items.find((y) => y.id === id); (elVan.get(it?.element_id)?.leverancier ? metStandaard : zonder).push(id); }
+      await f.herkomstZet([[GEEN_LEV, metStandaard], ['', zonder]]);
+    }
+    f.meld(`Losgekoppeld: ${delen.join('; ')}.`);
     klaar();
   });
   const wisGekozen = () => metBezig(async () => {
