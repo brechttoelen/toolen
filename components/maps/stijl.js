@@ -368,6 +368,49 @@ export function haaks(g) {
   }
   return { type: 'LineString', coordinates: uit.map(([x, y]) => [c[0][0] + x / mLng, c[0][1] + y / mLat]) };
 }
+// Rijpad: de getekende lijn met afgeronde hoeken (straal R, kleiner als de stukken te kort zijn).
+// Geeft punt(s) en richting(s0, s1) op afstand s langs het afgeronde pad (lokale meter).
+const hoekVerschil = (x, y) => { let d = y - x; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+export const bochtStraal = (item, el) => {
+  const v = item?.parameters?.bocht_r;
+  if (v != null && v !== '') return Math.max(0, Number(v) || 0);
+  const { a, W } = padMaat(item, el);
+  return geoRond(Math.max(1.5 * W, 1.5 * a, 3));
+};
+const geoRond = (x) => Math.round(x * 10) / 10;
+export function rondePad(P, R) {
+  const pts = [P[0]];
+  for (let k = 1; k < P.length - 1; k++) {
+    const A = P[k - 1]; const V = P[k]; const B = P[k + 1];
+    const l1 = Math.hypot(V[0] - A[0], V[1] - A[1]); const l2 = Math.hypot(B[0] - V[0], B[1] - V[1]);
+    if (l1 < 0.01 || l2 < 0.01) continue;
+    const u1 = [(V[0] - A[0]) / l1, (V[1] - A[1]) / l1]; const u2 = [(B[0] - V[0]) / l2, (B[1] - V[1]) / l2];
+    const th = Math.acos(Math.max(-1, Math.min(1, u1[0] * u2[0] + u1[1] * u2[1])));
+    if (th < 0.02) { pts.push(V); continue; }
+    // Raaklengte; het eerste/laatste stuk mag helemaal, de andere elk voor de helft gebruikt worden.
+    const max1 = k === 1 ? l1 : l1 / 2; const max2 = k === P.length - 2 ? l2 : l2 / 2;
+    const d = Math.min(R * Math.tan(Math.min(th, 2.9) / 2), max1, max2);
+    const p1 = [V[0] - u1[0] * d, V[1] - u1[1] * d]; const p2 = [V[0] + u2[0] * d, V[1] + u2[1] * d];
+    const n = Math.max(4, Math.ceil(th / 0.08));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n; const m = 1 - t;
+      pts.push([m * m * p1[0] + 2 * m * t * V[0] + t * t * p2[0], m * m * p1[1] + 2 * m * t * V[1] + t * t * p2[1]]);
+    }
+  }
+  pts.push(P[P.length - 1]);
+  const cum = [0];
+  for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+  const len = cum[cum.length - 1];
+  const punt = (s) => {
+    // Voorbij het einde: in de richting van het laatste stuk verder (de laatste plaat mag uitsteken).
+    let k = 1; while (k < pts.length - 1 && cum[k] < s) k++;
+    if (s < 0) k = 1;
+    const seg = cum[k] - cum[k - 1] || 1; const t = (s - cum[k - 1]) / seg;
+    return [pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * t, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * t];
+  };
+  const richting = (s0, s1) => { const a = punt(s0); const b = punt(s1); return Math.atan2(b[1] - a[1], b[0] - a[0]); };
+  return { pts, len, punt, richting };
+}
 // Elke plaat als ring (lengte/breedtegraad). Overlappende platen liggen over elkaar.
 export function platen(item, el) {
   const p = item.parameters || {};
@@ -392,6 +435,48 @@ export function platen(item, el) {
     // Vloeren (strak): haakse hoek. Het inkomende stuk loopt door tot de buitenkant en vult het hoekvak,
     // het volgende stuk begint pas daarna. Niets ligt over elkaar.
     const strak = !!el.eigenschappen?.strak;
+    const haaksPad = strak || el.eigenschappen?.materiaal === 'beton';
+    // Stalen/kunststof rijplaten: bochten afronden en de platen als een waaier langs de boog leggen
+    // (binnenkant schuift over elkaar, buitenkant sluit aan). Bochtstraal 0 = de oude scherpe hoek.
+    const R = bochtStraal(item, el);
+    if (!haaksPad && R > 0) {
+      const pad = rondePad(L, R);
+      const lenPad = pad.len;
+      const verband = (p.verspringend ?? el.eigenschappen?.verspringend_standaard) && banen.length > 1;
+      const vs = verband ? verspringVan(item, el) : 0;
+      const stap0 = Math.max(0.05, a - oPad);
+      let s0 = 0; let i = 0;
+      while (ringen.length < MAX_PLATEN) {
+        // Stap korter in een bocht, zodat de buitenrand van de platen blijft aansluiten.
+        let stap = stap0;
+        for (let k = 0; k < 2; k++) {
+          const d = Math.abs(hoekVerschil(pad.richting(s0, s0 + a), pad.richting(s0 + stap, s0 + stap + a)));
+          stap = Math.max(stap0 * 0.35, stap0 - (W / 2) * d);
+        }
+        const A0 = pad.punt(s0); const A1 = pad.punt(s0 + a);
+        const dx = A1[0] - A0[0]; const dy = A1[1] - A0[1]; const ln = Math.hypot(dx, dy) || 1;
+        const u = [dx / ln, dy / ln]; const nrm = [-u[1], u[0]];
+        const C = [(A0[0] + A1[0]) / 2, (A0[1] + A1[1]) / 2];
+        const pt = (x, t) => W_([C[0] + u[0] * x + nrm[0] * t, C[1] + u[1] * x + nrm[1] * t]);
+        const oneven = verband && i % 2 === 1;
+        const lijst = oneven && !(vs > 0)
+          ? Array.from({ length: banen.length + 1 }, (_, r) => [Math.max(-W / 2, -W / 2 - w / 2 + r * w), Math.min(W / 2, -W / 2 + w / 2 + r * w)]).filter(([t0, t1]) => t1 - t0 >= 0.05)
+          : banen.map((b) => [b - w / 2 + (oneven ? vs : 0), b + w / 2 + (oneven ? vs : 0)]);
+        for (const [t0, t1] of lijst) {
+          if (t1 - t0 < w - 0.05) halve += 1;
+          ringen.push([pt(-a / 2, t0), pt(a / 2, t0), pt(a / 2, t1), pt(-a / 2, t1), pt(-a / 2, t0)]);
+          if (el.eigenschappen?.tekening) {
+            const hoekGr = (Math.atan2(u[1], u[0]) * 180) / Math.PI;
+            const dw = (p.leg || 'dwars') === 'dwars';
+            stukken.push({ midden: pt(0, (t0 + t1) / 2), rot: -hoekGr + (dw ? 90 : 0), breedte: dw ? w : a, diepte: dw ? a : w });
+          }
+        }
+        i++;
+        if (s0 + a >= lenPad - 0.03) break;
+        s0 += stap;
+      }
+      return { ringen, stuks: ringen.length, halve, stukken };
+    }
     const ext = (s1, s2) => { const t = hoek(s1, s2); return t < 0.09 ? 0 : (W / 2) * Math.min(1.5, Math.tan(t / 2)); };
     segs.forEach((sg, k) => {
       const t0 = hoek(segs[k - 1], sg); const t1 = hoek(sg, segs[k + 1]);

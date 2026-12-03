@@ -21,7 +21,7 @@ import { vraagTekst } from './dialoog';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { parcoursKant, andereKant, pootjesKant } from './hekzijde';
 import { isDeurElement, isPoortElement, deurLijnId, deurBreedte, schuifOpening, deurPlaats } from './deur';
-import { afstandVan, effectieveStijl, tekeningZijdig, maten, matenTekst, modules, KLEUREN, VULLINGEN, toebehorenTelling, toebehorenVan, toebehorenInst, driehoekPlekken, nadenVan, doekRuns, overlapVan, overlapKanten, overlapLangs, padMaat, isRijpad, verspringVan, heeftFracties, fractiesVan, toegelatenFracties, fractieVan, rijenVan, isTotem, isPaneel, isVlag, isVlagHek, isFrame, isDrape, totemPanelen, TOTEM_ZIJDEN, herkomstVan, trussDoek, zijdenVan, moduleMaat, hellingVan, inBanen, tentVloerItem, hulpKleur, toebehorenNaam, VOERTUIGKLEUREN , lintMeter, isHekElement , openingenVanItem } from './stijl';
+import { afstandVan, effectieveStijl, tekeningZijdig, maten, matenTekst, modules, KLEUREN, VULLINGEN, toebehorenTelling, toebehorenVan, toebehorenInst, driehoekPlekken, nadenVan, doekRuns, overlapVan, overlapKanten, overlapLangs, padMaat, isRijpad, bochtStraal, verspringVan, heeftFracties, fractiesVan, toegelatenFracties, fractieVan, rijenVan, isTotem, isPaneel, isVlag, isVlagHek, isFrame, isDrape, totemPanelen, TOTEM_ZIJDEN, herkomstVan, trussDoek, zijdenVan, moduleMaat, hellingVan, inBanen, tentVloerItem, hulpKleur, toebehorenNaam, VOERTUIGKLEUREN , lintMeter, isHekElement , openingenVanItem } from './stijl';
 import { KAARTICONEN, IcoonSvg, IcoonKiezer, icoonNaam } from './kaarticonen';
 import { Snelstijlen, StijlVisueel } from './LijnStijl';
 import * as geo from './geo';
@@ -1173,8 +1173,11 @@ export default function Eigenschappen(props) {
                   <Veld label="Overlap korte zijde" eenheid="cm" soort="number" waarde={Math.round(okant.kort * 100)} uitgeschakeld={ro} onBewaar={(v) => zet({ overlap: undefined, overlap_lang: okant.lang, overlap_kort: Math.max(0, Number(v) || 0) / 100 })} />
                 </div>
               )}
+              {!el.eigenschappen?.strak && el.eigenschappen?.materiaal !== 'beton' && (
+                <Veld label="Bochtstraal (0 = scherpe hoek)" eenheid="m" soort="number" waarde={bochtStraal(item, el)} uitgeschakeld={ro} onBewaar={(v) => zet({ bocht_r: Math.max(0, Number(v) || 0) })} />
+              )}
               <div style={{ fontSize: 12, fontWeight: 600 }}>{m.stuks} platen · pad {geo.getal(pm.W)} m breed · {geo.getal(m.lengte)} m lang{ton(m.stuks)}</div>
-              <div style={{ fontSize: 12, color: '#686D76' }}>{el.eigenschappen?.strak ? 'Vloer: panelen sluiten strak aan, hoeken haaks. Teken het pad met rechte hoeken (houd Shift voor 15°-stappen).' : 'In een bocht lopen de platen iets door, zodat de buitenkant bedekt blijft.'}</div>
+              <div style={{ fontSize: 12, color: '#686D76' }}>{el.eigenschappen?.strak ? 'Vloer: panelen sluiten strak aan, hoeken haaks. Teken het pad met rechte hoeken (houd Shift voor 15°-stappen).' : (bochtStraal(item, el) > 0 ? 'Elke hoek wordt een ronde bocht: de platen liggen als een waaier, binnenkant over elkaar, buitenkant sluit aan. Grotere straal = ruimere bocht.' : 'Scherpe hoek: in een bocht lopen de platen iets door, zodat de buitenkant bedekt blijft.')}</div>
             </div>
           );
         })()}
