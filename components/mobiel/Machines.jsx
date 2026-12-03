@@ -9,6 +9,7 @@ import { machineSoorten, toewijzingen, beschikbaarOp, opSite, soortSleutel, dagR
 import { uitSleutel, datumVan } from '../fiche/dagen';
 import { Icoon } from '../maps/iconen';
 import Dagstrook from './Dagstrook';
+import { useScrollGeheugen } from './geheugen';
 import './eventdag.css';
 
 const KORT = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
@@ -44,6 +45,7 @@ export default function Machines({ planId, opties, k, onDag, onTerug, onTaak }) 
   const plan = f.plan || {};
   const x = k ? uitSleutel(k) : null;
   const rang = x ? dagRang(plan, x.anker, x.dag) : null;
+  const rompRef = useScrollGeheugen(k ? `machines|${planId}|${k}` : null, !f.laden);
   const groepen = useMemo(() => (f.plan && rang != null ? machinesOpDag(f, rang) : []), [f.plan, f.d, f.items, f.elementen, rang]); // eslint-disable-line react-hooks/exhaustive-deps
   const datum = x ? datumVan(plan, x.anker, x.dag) : null;
   const titel = datum ? `${DAG[datum.getDay()]} ${datum.getDate()} ${MAAND[datum.getMonth()]}` : '';
@@ -53,7 +55,7 @@ export default function Machines({ planId, opties, k, onDag, onTerug, onTaak }) 
   return (
     <div className="ed">
       <header className="ed-balk"><button type="button" className="ed-terug" onClick={onTerug}><Icoon naam="chevronlinks" maat={24} />Terug</button><span className="vul" /></header>
-      <main className="ed-romp">
+      <main className="ed-romp" ref={rompRef}>
         <h1 className="ed-h1" style={{ marginTop: 0 }}>Machines</h1>
         {opties.length > 0 && <Dagstrook opties={opties} k={k} plan={plan} onDag={onDag} />}
         {f.fout && <div className="ed-melding">{f.fout}</div>}

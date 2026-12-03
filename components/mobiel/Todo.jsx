@@ -10,6 +10,7 @@ import { isoDag } from '../fiche/dagen';
 import { useDagData, laadTodos } from './dagData';
 import { verklein } from './foto';
 import EventKiezer from './EventKiezer';
+import { useScrollGeheugen } from './geheugen';
 import './eventdag.css';
 
 const naamVan = (p) => p?.display_name || String(p?.email || '').replace(/@.*/, '') || 'Collega';
@@ -134,9 +135,11 @@ export function NieuweTodo({ planId, f, profiel, taak = null, items = [], punt =
 export default function Todo({ planId, profiel, onPlan, onKaart, onAantal }) {
   const { f } = useDagData(planId);
   const [lijst, setLijst] = useState(null);
-  const [toon, setToon] = useState('mij');
+  const [toon, setToonSt] = useState(() => { try { return localStorage.getItem('fm-mob-todo-toon') || 'mij'; } catch { return 'mij'; } });
+  const setToon = (x) => { setToonSt(x); try { localStorage.setItem('fm-mob-todo-toon', x); } catch { /* */ } };
   const [nieuw, setNieuw] = useState(false);
   const [fout, setFout] = useState('');
+  const rompRef = useScrollGeheugen(planId ? `todo|${planId}|${toon}` : null, lijst !== null);
 
   useEffect(() => {
     if (!planId) return;
@@ -155,7 +158,7 @@ export default function Todo({ planId, profiel, onPlan, onKaart, onAantal }) {
   return (
     <div className="ed">
       <header className="ed-balk"><span className="vul" /></header>
-      <main className="ed-romp">
+      <main className="ed-romp" ref={rompRef}>
         <h1 className="ed-h1" style={{ marginTop: 0 }}>To-do</h1>
         <EventKiezer planId={planId} naam={[f?.event?.naam, plan?.naam !== f?.event?.naam ? plan?.naam : ''].filter(Boolean).join(' · ')} kleur={f?.event?.kleur} onKies={onPlan} />
         {!planId && <p className="ed-stil">Kies een event.</p>}

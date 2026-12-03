@@ -12,6 +12,7 @@ import { SOORT_KLEUR } from '../fiche/itemPlanning';
 import { useDagData, laadTodos, laadWeer, machinesVanTaak } from './dagData';
 import { NieuweTodo, TodoRij, isVoorMij } from './Todo';
 import EventKiezer from './EventKiezer';
+import { useScrollGeheugen } from './geheugen';
 import Dagstrook from './Dagstrook';
 import dynamic from 'next/dynamic';
 
@@ -76,6 +77,7 @@ function Rij({ r, kleur, onOpen }) {
 
 export function Taak({ r, f, profiel, todos, plan, dagK, onTerug, onKaart, onStatus, onTodo, onTodoZet }) {
   const [nieuw, setNieuw] = useState(false);
+  const rompRef = useScrollGeheugen(`taak|${r.id}`);
   const eigen = todos.filter((o) => o.taak_id && o.taak_id === r.taak?.id);
   const personen = f.d.personen;
   const tel = (() => {
@@ -91,7 +93,7 @@ export function Taak({ r, f, profiel, todos, plan, dagK, onTerug, onKaart, onSta
   return (
     <div className="ed">
       <header className="ed-balk"><button type="button" className="ed-terug" onClick={onTerug}><Icoon naam="chevronlinks" maat={24} />Terug</button><span className="vul" /></header>
-      <main className="ed-romp">
+      <main className="ed-romp" ref={rompRef}>
         <div className="ed-datum">{[r.label, r.plaats].filter(Boolean).join(' · ')}</div>
         <h1 className="ed-h1 kl">{r.titel}</h1>
         {r.dagRij && (
@@ -149,11 +151,14 @@ export function Taak({ r, f, profiel, todos, plan, dagK, onTerug, onKaart, onSta
   );
 }
 
-export default function Vandaag({ planId, profiel, dag, onDag, onPlan, onKaart, onNaarTodo }) {
+export default function Vandaag({ planId, profiel, dag, onDag, onPlan, onKaart, onNaarTodo, sub = null, onSub, onTerug }) {
   const { f, fout, oud, zetDag } = useDagData(planId);
   const [todos, setTodos] = useState([]);
-  const [open, setOpen] = useState(null); // id van een regel
-  const [machines, setMachines] = useState(false);
+  // Scherm binnen Vandaag (in de geschiedenis, zodat terug werkt): 'taak:<regel>' of 'machines'.
+  const open = sub?.startsWith('taak:') ? sub.slice(5) : null;
+  const machines = sub === 'machines';
+  const setOpen = (id) => onSub(id ? `taak:${id}` : null);
+  const setMachines = (aan) => (aan ? onSub('machines') : onTerug());
   const [weer, setWeer] = useState(null);
   const [melding, setMelding] = useState('');
 
@@ -196,6 +201,8 @@ export default function Vandaag({ planId, profiel, dag, onDag, onPlan, onKaart, 
   };
   const zetTodo = (o) => setTodos((l) => (l.some((y) => y.id === o.id) ? l.map((y) => (y.id === o.id ? o : y)) : [o, ...l]));
 
+  const rompRef = useScrollGeheugen(planId && !open && !machines && k ? `vandaag|${planId}|${k}` : null, !!f && !open && !machines);
+
   if (!planId) {
     return (
       <div className="ed">
@@ -207,9 +214,9 @@ export default function Vandaag({ planId, profiel, dag, onDag, onPlan, onKaart, 
 
   const r = open ? inhoud.regels.find((x) => x.id === open) : null;
   if (machines && !r) {
-    return <Machines planId={planId} opties={opties} k={k} onDag={onDag} onTerug={() => setMachines(false)} onTaak={(id) => { const y = inhoud.regels.find((z) => z.taak?.id === id); if (y) setOpen(y.id); }} />;
+    return <Machines planId={planId} opties={opties} k={k} onDag={onDag} onTerug={onTerug} onTaak={(id) => { const y = inhoud.regels.find((z) => z.taak?.id === id); if (y) setOpen(y.id); }} />;
   }
-  if (r && f) return <Taak r={r} f={f} profiel={profiel} todos={todos} plan={plan} dagK={k} onTerug={() => setOpen(null)} onKaart={onKaart} onStatus={zetStatus} onTodo={zetTodo} onTodoZet={zetTodo} />;
+  if (r && f) return <Taak r={r} f={f} profiel={profiel} todos={todos} plan={plan} dagK={k} onTerug={onTerug} onKaart={onKaart} onStatus={zetStatus} onTodo={zetTodo} onTodoZet={zetTodo} />;
 
   const titel = datum ? `${DAG[datum.getDay()][0].toUpperCase()}${DAG[datum.getDay()].slice(1)} ${datum.getDate()} ${MAAND[datum.getMonth()]}` : optie?.naam || '';
   const naam = [f?.event?.naam || plan.naam, f?.event?.naam && plan.naam !== f.event.naam ? plan.naam : ''].filter(Boolean).join(' · ');
@@ -222,7 +229,7 @@ export default function Vandaag({ planId, profiel, dag, onDag, onPlan, onKaart, 
         <button type="button" className="ed-ic" aria-label="Inplantingskaart" onClick={() => onKaart(k, null)}><Icoon naam="kaartblad" maat={23} /></button>
         <button type="button" className="ed-ic" aria-label={`To-do${wachten.length ? `, ${wachten.length} voor jou` : ''}`} onClick={onNaarTodo}><Icoon naam="bel" maat={23} />{wachten.length > 0 && <span className="tel">{wachten.length}</span>}</button>
       </header>
-      <main className="ed-romp">
+      <main className="ed-romp" ref={rompRef}>
         <h1 className="ed-h1" style={{ marginTop: 0 }}>{vandaag ? 'Vandaag' : 'Eventdag'}</h1>
         <EventKiezer planId={planId} naam={naam} kleur={f?.event?.kleur} onKies={onPlan} />
         {fout && <div className="ed-melding">{fout}</div>}
@@ -246,7 +253,6 @@ export default function Vandaag({ planId, profiel, dag, onDag, onPlan, onKaart, 
               <span className="t"><b>Inplantingskaart</b><small>Het hele terrein · kies bovenaan een dag om de opbouw te zien</small></span>
               <span className="p" aria-hidden="true">›</span>
             </button>
-            <Weer uren={weer} />
             {(() => {
               const ids = new Set(inhoud.regels.map((y) => y.taak?.id).filter(Boolean));
               const n = (f.d.taak_machines || []).filter((m) => ids.has(m.taak_id)).length;
@@ -274,6 +280,7 @@ export default function Vandaag({ planId, profiel, dag, onDag, onPlan, onKaart, 
                 <div style={{ display: 'flex', gap: 8, overflowX: 'auto' }}>{todos.filter((o) => o.foto_pad && o.status === 'open').slice(0, 8).map((o) => <a key={o.id} className="ed-foto" style={{ width: 72, height: 72 }} href={publiekeUrl(o.foto_pad)} target="_blank" rel="noreferrer"><img src={publiekeUrl(o.foto_pad)} alt={o.tekst} loading="lazy" /></a>)}</div>
               </section>
             )}
+            <Weer uren={weer} />
           </>
         )}
       </main>

@@ -207,7 +207,10 @@ export default function Kaart({ planId, profiel, doel, onKiesPlan, dag = null, o
     kiesFotoVl(data.plan.instellingen);
     const start = data.plan.basiskaart || 'luchtfoto';
     setOndergrond(start);
-    const map = new maplibregl.Map({ container: kaartRef.current, style: basisStijl(start, data.plan.centrum), center: data.plan.centrum || [4.4, 50.9], zoom: Number(data.plan.zoom) || 17, maxZoom: 21, dragRotate: false, pitchWithRotate: false, attributionControl: false });
+    // Waar je de vorige keer keek op dit plan (positie en zoom), anders het midden van het plan.
+    const zichtSleutel = `fm-mob-zicht-${data.plan.id}`;
+    const zicht = leesJson(zichtSleutel, null);
+    const map = new maplibregl.Map({ container: kaartRef.current, style: basisStijl(start, data.plan.centrum), center: zicht?.c || data.plan.centrum || [4.4, 50.9], zoom: zicht?.z || Number(data.plan.zoom) || 17, maxZoom: 21, dragRotate: false, pitchWithRotate: false, attributionControl: false });
     // Bronvermelding linksonder: rechtsonder staat het gereedschap.
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
     klapBronvermeldingIn(map);
@@ -233,7 +236,7 @@ export default function Kaart({ planId, profiel, doel, onKiesPlan, dag = null, o
       map.addLayer({ id: 'mb-ik', type: 'circle', source: 'mb-ik', paint: { 'circle-radius': 8, 'circle-color': '#108AED', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
       setKlaar(true);
       const k = kader(itemsRef.current.map((i) => i.geometrie));
-      if (k && !data.plan.centrum) map.fitBounds(k, { padding: 40, maxZoom: 18, duration: 0 });
+      if (k && !data.plan.centrum && !zicht) map.fitBounds(k, { padding: 40, maxZoom: 18, duration: 0 });
     });
     map.on('move', () => { if (verplRef.current) toonVoorbeeldRef.current?.(); });
     map.on('click', (e) => {
@@ -263,6 +266,7 @@ export default function Kaart({ planId, profiel, doel, onKiesPlan, dag = null, o
       const it = hitOp(map, e.point, itemsRef.current);
       if (it) { setGekozen(it.id); setPaneel('item'); setGroot(false); } else if (paneelRef.current === 'item' || paneelRef.current === 'punt') { setGekozen(null); setPaneel(null); }
     });
+    map.on('moveend', () => { const c = map.getCenter(); zetJson(zichtSleutel, { c: [Number(c.lng.toFixed(6)), Number(c.lat.toFixed(6))], z: Number(map.getZoom().toFixed(2)) }); });
     mapRef.current = map;
     return () => { map.remove(); mapRef.current = null; setKlaar(false); };
   }, [data?.plan?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- enkel een nieuwe kaart bij een ander plan, niet bij elke wijziging

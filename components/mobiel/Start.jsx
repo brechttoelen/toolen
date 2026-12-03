@@ -8,6 +8,7 @@ import { OrgLogo, MetToolen } from '../Huisstijl';
 import { Ic } from './iconen';
 import { initialen } from './MobielApp';
 import { SkeletKaarten } from '../Skelet';
+import { useScrollGeheugen } from './geheugen';
 
 const vandaag = () => new Date().toISOString().slice(0, 10);
 const datum = (d) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
@@ -24,6 +25,7 @@ export default function Start({ huisstijl, profiel, planId, onPlan, onMeer }) {
   const [fout, setFout] = useState('');
   const [zoek, setZoek] = useState('');
   const [alle, setAlle] = useState(false);
+  const rompRef = useScrollGeheugen('plannen', events !== null);
 
   useEffect(() => {
     (async () => {
@@ -74,7 +76,7 @@ export default function Start({ huisstijl, profiel, planId, onPlan, onMeer }) {
         <span style={{ flex: 1 }} />
         <button type="button" className="mb-avatar" aria-label="Account en meer" onClick={onMeer}>{profiel ? initialen(profiel) : ''}</button>
       </header>
-      <main className="mb-inhoud">
+      <main className="mb-inhoud" ref={rompRef}>
         <div className="mb-pad">
           <label className="mb-zoek"><Ic.zoek /><input type="search" placeholder="Zoek een plan of event" value={zoek} onChange={(e) => setZoek(e.target.value)} aria-label="Zoeken" /></label>
           {fout && <div className="mb-melding">{fout}</div>}
