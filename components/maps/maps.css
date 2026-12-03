@@ -2697,3 +2697,7 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 
 /* Nadarlint: om de N hekken X m lint */
 .fm-lintrij { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; margin-top: 4px; }
+
+/* Deellink met productieplanning: dagkoppen en taken zonder items op de kaart */
+.fm-deel-dagkop { padding: 10px 12px 4px; font-size: 12px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--t-tekst-2, #5c5c5c); border-top: 1px solid var(--t-rand, #e5e5e5); margin-top: 4px; }
+.fm-deel-moment.zonder { cursor: default; opacity: .85; }

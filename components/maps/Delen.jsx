@@ -253,6 +253,7 @@ export default function Delen({
                         <label key={k} className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={link.opties?.[k] !== false && (k === 'pdf' || !!link.opties?.[k])} onChange={(e) => zetOptie(k, e.target.checked)} />{t}</label>
                       ))}
                       {heeftModule('stroom') && <label className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={!!link.opties?.stroom} onChange={(e) => zetOptie('stroom', e.target.checked)} />Stroompunten en aansluitschema</label>}
+                      {heeftModule('fiche') && <label className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={!!link.opties?.planning} onChange={(e) => zetOptie('planning', e.target.checked)} />Productieplanning zien (taken en leveringen per dag, met waar en wie)</label>}
                     </div>
                     <div className="fm-dl-velden">
                       <label><span className="t-label">Taal</span>

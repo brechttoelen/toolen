@@ -119,12 +119,13 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     const tijd = (m) => { const d = datumVan(pp, m.anker, m.dag); return (d ? d.getTime() : (m.anker === 'einde' ? 1e15 : 0) + m.dag * 864e5) + (m.uur_van ? Number(String(m.uur_van).slice(0, 2)) * 36e5 + Number(String(m.uur_van).slice(3, 5)) * 6e4 : 0); };
     // Enkel de items die deze link toont.
     const zicht = new Set((data?.items || []).map((i) => i.id));
-    return (planning?.momenten || []).map((m) => ({ ...m, item_ids: (m.item_ids || []).filter((id) => zicht.has(id)) })).filter((m) => m.item_ids.length).sort((a, b) => tijd(a) - tijd(b))
+    return (planning?.momenten || []).map((m) => ({ ...m, item_ids: (m.item_ids || []).filter((id) => zicht.has(id)) })).filter((m) => m.item_ids.length || planning?.volledig).sort((a, b) => tijd(a) - tijd(b))
       .map((m) => ({ ...m, soortNaam: [MOMENT_NAAM[m.soort] && !m.met?.length ? MOMENT_NAAM[m.soort] : null, ...(m.met || []).map((x) => MOMENT_NAAM[x] || x)].filter(Boolean).join(' en ') || MOMENT_NAAM[m.soort] || m.soort,
         // Voor de leverancier: gewoon de datum en het uur, zonder D-dag.
         // Kort voor de lijst: "do 4 – vr 12 feb · 08:00".
         wanneerKort: `${(() => { const dt = datumVan(pp, m.anker, m.dag); const n = Math.max(1, Number(m.dagen) || 1); const tot = n > 1 ? datumVan(pp, m.anker, (Number(m.dag) || 0) + n - 1) : null; if (!dt) return dagNaam(pp, m.anker, m.dag); if (!tot) return datumTekst(dt); return `${dt.getMonth() === tot.getMonth() ? datumTekst(dt).split(' ').slice(0, 2).join(' ') : datumTekst(dt)} – ${datumTekst(tot)}`; })()}${m.uur_van ? ` · ${uurKort(m.uur_van)}` : ''}`,
         vrij: !!m.vrije_dag && (Number(m.dagen) || 1) > 1,
+        dagKop: (() => { const dt = datumVan(pp, m.anker, m.dag); return dt ? dt.toLocaleDateString('nl-BE', { weekday: 'long', day: 'numeric', month: 'long' }) : dagNaam(pp, m.anker, m.dag); })(),
         wanneer: `${(() => { const dt = datumVan(pp, m.anker, m.dag); const n = Math.max(1, Number(m.dagen) || 1); const tot = n > 1 ? datumVan(pp, m.anker, (Number(m.dag) || 0) + n - 1) : null; return dt ? (tot && m.vrije_dag ? `tussen ${datumTekst(dt)} en ${datumTekst(tot)}` : `${datumTekst(dt)}${tot ? ` t/m ${datumTekst(tot)}` : ''}`) : dagNaam(pp, m.anker, m.dag); })()}${m.uur_van ? ` · ${uurKort(m.uur_van)}` : ''}`, // Levering of ophaling met een eigen naam, of een taak waar de levering mee op de regel staat: de soort erachter.
         naam: m.titel && ['levering', 'ophaling'].includes(m.soort) ? `${m.titel} · ${MOMENT_NAAM[m.soort]}` : m.titel && m.met?.length ? `${m.titel} · ${m.met.map((x) => MOMENT_NAAM[x] || x).join(' en ')}` : m.titel || MOMENT_NAAM[m.soort] || m.soort }));
   }, [planning, data]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -354,7 +355,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
         <select aria-label="Ondergrond" value={ondergrond} onChange={(e) => setOndergrond(e.target.value)} style={{ height: 30, border: 0, padding: '0 8px', flex: '1 1 140px', maxWidth: 220 }}>
           <option value="luchtfoto">{t.kaart}</option><option value="luchtfoto_straten">{t.kaart} + {t.straat.toLowerCase()}</option><option value="lijntekening">{t.lijn}</option><option value="stratenkaart">{t.straat}</option>
         </select>
-        {momenten.length > 0 && <button className="fm-knop klein" aria-pressed={toonMomenten} onClick={() => { setToonMomenten((x) => !x); setToonLagen(false); if (gsm) { setToonLijst(false); setGekozen(null); } }}>Leveringen{moment ? ' · 1 gekozen' : ''}</button>}
+        {momenten.length > 0 && <button className="fm-knop klein" aria-pressed={toonMomenten} onClick={() => { setToonMomenten((x) => !x); setToonLagen(false); if (gsm) { setToonLijst(false); setGekozen(null); } }}>{planning?.volledig ? 'Planning' : 'Leveringen'}{moment ? ' · 1 gekozen' : ''}</button>}
         {!sd && opties.materialen !== false && materialen.length > 0 && <button className="fm-knop klein" aria-pressed={toonLijst} onClick={() => { setToonLijst((x) => !x); if (gsm) { setToonLagen(false); setGekozen(null); } }}>{t.materialen}</button>}
         <button className="fm-knop klein" aria-pressed={meet} onClick={() => { setMeet((x) => !x); setMeetPunten([]); setVpModus(false); setGekozen(null); setVpKeuze(null); if (gsm) { setToonLagen(false); setToonLijst(false); } }}>📏 {(MEET_TEKST[taal] || MEET_TEKST.nl).knop}</button>
         {opties.opmerkingen && <button className="fm-knop klein" aria-pressed={vpModus} title={(VP_TEKST[taal] || VP_TEKST.nl).uitleg} onClick={() => { setVpModus((x) => !x); setVpPlek(null); setMeet(false); setGekozen(null); if (gsm) { setToonLagen(false); setToonLijst(false); } }}>📍 {(VP_TEKST[taal] || VP_TEKST.nl).knop}</button>}
@@ -419,9 +420,16 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
         {sd && toonStroom && !toonLagen && <StroomDeel sd={sd} map={mapRef.current} items={items} gsm={gsm} onSluit={() => setToonStroom(false)} onBinnen={(id) => setBinnenOpen(id)} />}
         {momenten.length > 0 && toonMomenten && (
           <div className="fm-zwevend fm-deel-lagenpaneel fm-deel-momenten">
-            <div className="fm-deel-lagenkop"><strong>Leveringen en ophalingen</strong><button className="fm-x" aria-label="Dichtklappen" onClick={() => setToonMomenten(false)}>×</button></div>
+            <div className="fm-deel-lagenkop"><strong>{planning?.volledig ? 'Productieplanning' : 'Leveringen en ophalingen'}</strong><button className="fm-x" aria-label="Dichtklappen" onClick={() => setToonMomenten(false)}>×</button></div>
             <button className="fm-deel-moment" aria-pressed={!moment} onClick={() => { setMoment(''); setGekozen(null); }}><span className="tekst"><b>Alles tonen</b></span></button>
-            {momenten.map((m) => (<Fragment key={m.id}>
+            {momenten.map((m, mi) => (<Fragment key={m.id}>
+              {planning?.volledig && (mi === 0 || momenten[mi - 1].dagKop !== m.dagKop) && <div className="fm-deel-dagkop">{m.dagKop}</div>}
+              {planning?.volledig && !m.item_ids.length ? (
+                <div className="fm-deel-moment zonder">
+                  <span className="bol" aria-hidden="true" style={{ background: '#9CA3AF' }} />
+                  <span className="tekst"><b>{m.uur_van ? uurKort(m.uur_van) : 'Hele dag'}{m.status === 'klaar' ? ' ✓' : ''} · {m.naam}</b><small>{[m.label, m.waar, m.wie, m.wat].filter(Boolean).join(' · ')}</small></span>
+                </div>
+              ) : (
               <button className="fm-deel-moment" aria-pressed={moment === m.id} onClick={() => {
                 const uit = moment === m.id;
                 setMoment(uit ? '' : m.id); setGekozen(null); if (gsm) setToonMomenten(false);
@@ -431,9 +439,12 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
                 if (b && mapRef.current) mapRef.current.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: gsm ? 50 : { top: 70, bottom: 70, left: 340, right: 70 }, maxZoom: 19, duration: 600 });
               }}>
                 <span className="bol" aria-hidden="true" style={{ background: m.soort === 'ophaling' || m.soort === 'weghalen' ? '#7C3AED' : '#D97706' }} />
-                <span className="tekst"><b>{m.wanneerKort}{m.status === 'klaar' ? ' ✓' : ''}</b><small>{m.soortNaam}{m.titel ? ` · ${m.titel}` : ''}</small>{m.vrij && <small>Dag vrij te kiezen in deze periode</small>}</span>
+                {planning?.volledig
+                  ? <span className="tekst"><b>{m.uur_van ? uurKort(m.uur_van) : 'Hele dag'}{m.status === 'klaar' ? ' ✓' : ''} · {m.naam}</b><small>{[m.label || m.soortNaam, m.waar, m.wie, m.wat].filter(Boolean).join(' · ')}</small>{m.vrij && <small>Dag vrij te kiezen in deze periode</small>}</span>
+                  : <span className="tekst"><b>{m.wanneerKort}{m.status === 'klaar' ? ' ✓' : ''}</b><small>{m.soortNaam}{m.titel ? ` · ${m.titel}` : ''}</small>{m.vrij && <small>Dag vrij te kiezen in deze periode</small>}</span>}
                 <span className="aantal">{m.item_ids.length}</span>
               </button>
+              )}
               {/* Gekozen moment: wat er in totaal in zit, per materiaal. */}
               {moment === m.id && materialen.length > 0 && (
                 <div className="fm-deel-momentinhoud">
