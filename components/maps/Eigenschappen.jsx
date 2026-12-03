@@ -966,9 +966,9 @@ export default function Eigenschappen(props) {
                 <div className="fm-stapper"><button disabled={ro || n <= 1} onClick={() => zetRij({ n2: n - 1 })}>−</button><span>{n}</span><button disabled={ro} onClick={() => zetRij({ n2: n + 1 })}>+</button></div>
                 <span className="fm-sub">{n > 1 ? `telt als ${n} stuks` : 'één stuk'}</span>
               </div>
-              {voertuig && n > 1 && (
+              {voertuig && (
                 <div className="fm-opstelling">
-                  <span className="fm-sub">Parkeren</span>
+                  <span className="fm-sub">Parkeren{n === 1 ? ' · kies hoe ze naast elkaar komen, en zet er met + wagens bij' : ''}</span>
                   <div className="fm-segment" role="group" aria-label="Parkeren">
                     {PARKEERWIJZEN.map(([k, t]) => <button key={k} type="button" disabled={ro} className={op === k ? 'aan' : ''} aria-pressed={op === k} onClick={() => zetRij({ op2: k })}>{t}</button>)}
                   </div>
