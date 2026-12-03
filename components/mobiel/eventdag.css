@@ -48,14 +48,6 @@
 .ed-let .t { flex: 1; }
 .ed-let.klein { min-height: 0; font-size: 13.5px; }
 
-/* Grote zwarte knop naar de inplantingskaart */
-.ed-kaartknop { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; border: 0; border-radius: var(--ed-hoek); background: var(--ed-tekst); color: #fff; text-align: left; }
-.ed-kaartknop .mini { flex: none; width: 64px; height: 52px; border-radius: var(--ed-hoek-klein); background: #c9d6b9; position: relative; overflow: hidden; }
-.ed-kaartknop .mini i { position: absolute; display: block; }
-.ed-kaartknop .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.ed-kaartknop b { font-size: 16px; font-weight: 500; }
-.ed-kaartknop small { font-size: 13px; opacity: .75; }
-.ed-kaartknop .p { font-size: 20px; }
 .ed-knop { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; border: 0; border-radius: var(--ed-hoek); background: var(--ed-tekst); color: #fff; font-size: 15px; font-weight: 500; text-decoration: none; }
 .ed-knop svg { width: 20px; height: 20px; }
 .ed-knop.licht { background: #fff; color: var(--ed-tekst); border: 1px solid var(--ed-rand); }
@@ -195,13 +187,6 @@
 .ed-badge.wedstrijd { background: #fef2ec; color: var(--ed-oranje); }
 .ed-badge.afbraak { background: #ececec; color: var(--ed-zacht); }
 
-/* Rijknop (bv. Machines) */
-.ed-rijknop { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 14px; border: 0; border-radius: var(--ed-hoek); background: #fff; color: var(--ed-tekst); text-align: left; }
-.ed-rijknop .b { flex: none; width: 44px; height: 44px; border-radius: var(--ed-hoek-klein); background: var(--ed-grond); display: flex; align-items: center; justify-content: center; }
-.ed-rijknop .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.ed-rijknop b { font-size: 16px; font-weight: 500; }
-.ed-rijknop small { font-size: 13px; color: var(--ed-zacht); }
-.ed-rijknop .p { color: var(--ed-zachter); font-size: 18px; }
 
 /* Machines */
 .ed-mchips { display: flex; gap: 6px; margin: 0 -16px; padding: 0 16px 2px; overflow-x: auto; scrollbar-width: none; }
@@ -243,3 +228,10 @@
 .ed-fotoknop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 120px; border: 1.5px dashed #c9c9c9; border-radius: var(--ed-hoek-klein); background: var(--ed-grond); color: var(--ed-tekst); }
 .ed-fotoknop b { font-weight: 500; font-size: 15px; }
 .ed-fotoknop small { font-size: 13px; color: var(--ed-zacht); }
+
+/* Twee compacte knoppen naast elkaar (Inplantingskaart, Machines) */
+.ed-knoppen2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ed-tegel { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border: 0; border-radius: var(--ed-hoek); background: #fff; color: var(--ed-tekst); text-align: left; }
+.ed-tegel b { font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-tegel svg { flex: none; }
+.ed-tegel.donker { background: var(--ed-tekst); color: #fff; }

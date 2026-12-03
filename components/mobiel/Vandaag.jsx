@@ -244,26 +244,10 @@ export default function Vandaag({ planId, profiel, dag, onDag, onPlan, onKaart, 
               {optie && <span className={`ed-badge ${optie.fase}`}>{optie.fase === 'wedstrijd' ? 'Eventdag' : FASE_NAAM[optie.fase]} · {dagLabel(plan, optie.anker, optie.dag)}</span>}
             </div>
             {wachten.length > 0 && <button type="button" className="ed-let" onClick={onNaarTodo}><span className="n">{wachten.length}</span><span className="t">{wachten.length === 1 ? 'to-do wacht' : "to-do's wachten"} op jou</span><span aria-hidden="true">›</span></button>}
-            <button type="button" className="ed-kaartknop" onClick={() => onKaart(k, null)}>
-              <span className="mini" aria-hidden="true">
-                <i style={{ left: -6, top: 22, width: 80, height: 7, background: '#E8E2D4', transform: 'rotate(-14deg)' }} />
-                <i style={{ left: 18, top: 12, width: 12, height: 8, background: '#3B6FB6', boxShadow: '0 0 0 2px #FFC400' }} />
-                <i style={{ left: 40, top: 30, width: 8, height: 8, background: '#C0392B', boxShadow: '0 0 0 2px #FFC400' }} />
-              </span>
-              <span className="t"><b>Inplantingskaart</b><small>Het hele terrein · kies bovenaan een dag om de opbouw te zien</small></span>
-              <span className="p" aria-hidden="true">›</span>
-            </button>
-            {(() => {
-              const ids = new Set(inhoud.regels.map((y) => y.taak?.id).filter(Boolean));
-              const n = (f.d.taak_machines || []).filter((m) => ids.has(m.taak_id)).length;
-              return (
-                <button type="button" className="ed-rijknop" onClick={() => setMachines(true)}>
-                  <span className="b"><Icoon naam="vrachtwagen" maat={22} /></span>
-                  <span className="t"><b>Machines</b><small>{n ? `${n} gereserveerd door taken van deze dag` : 'Wat er op de site staat en wat vrij is'}</small></span>
-                  <span className="p">›</span>
-                </button>
-              );
-            })()}
+            <div className="ed-knoppen2">
+              <button type="button" className="ed-tegel donker" onClick={() => onKaart(k, null)}><Icoon naam="kaartblad" maat={22} /><b>Inplantingskaart</b></button>
+              <button type="button" className="ed-tegel" onClick={() => setMachines(true)}><Icoon naam="machine" maat={22} /><b>Machines</b></button>
+            </div>
             <section className="ed-kaart" aria-label="Taken per plaats">
               {!opties.length && <p className="ed-stil">Er staat nog niets in de planning van dit event.</p>}
               {opties.length > 0 && !inhoud.regels.length && <p className="ed-stil">Niets gepland op deze dag.</p>}
