@@ -131,8 +131,8 @@ export function tentMaten(it, el) {
   const pb = Number(p.breedte) || Number(el?.breedte_m) || 5; const pd = Number(p.diepte) || Number(el?.diepte_m) || 5;
   // Een kadertent of booghal ligt als vak in de lengte: breedte van het item = lengte, diepte = overspanning.
   const L = pb; const B = pd;
-  // Kadertent / booghal: travees; pagodes koppelen in een rij (één puntdak per module).
-  const modul = type === 'kader' || type === 'boog' || type === 'pagode';
+  // Kadertent / booghal: travees; pagodes en vouwtenten (pop-ups) naast elkaar in een rij (één puntdak per module).
+  const modul = type === 'kader' || type === 'boog' || type === 'pagode' || type === 'vouw';
   const travee = modul ? Number(el?.breedte_m) || 5 : L;
   const n = Math.max(1, Math.round(L / travee));
   const vorm = type === 'boog' && isArk(el) ? 'ark' : null;
@@ -145,7 +145,7 @@ export function tentMaten(it, el) {
     : type === 'boog' ? zijH + B * 0.148
       : type === 'pagode' ? zijH + Math.min(B, L / n) * 0.48
         // Vouwtent (easy-up): de punt staat duidelijk boven de rand, ± 1 m bij 3 × 3 m.
-        : zijH + Math.min(B, L) * 0.3;
+        : zijH + Math.min(B, L / n) * 0.3;
   return { type, vorm, L, B, travee: L / n, n, zijH, nok: Math.round(nok * 100) / 100 };
 }
 
@@ -322,7 +322,8 @@ export function dakHoogte(m, x, y) {
     const f = d >= a ? (half - d) * Math.tan(al) : (half - a) * Math.tan(al) + (Math.sqrt(Math.max(0, R * R - d * d)) - R * Math.cos(al));
     return m.zijH + f * k;
   }
-  const xl = m.type === 'pagode' ? x - Math.min(m.n - 1, Math.floor(x / m.travee)) * m.travee : x; const lx = m.type === 'pagode' ? m.travee : m.L;
+  const perModule = m.type === 'pagode' || m.type === 'vouw';
+  const xl = perModule ? x - Math.min(m.n - 1, Math.floor(x / m.travee)) * m.travee : x; const lx = perModule ? m.travee : m.L;
   const t = Math.max(Math.abs(xl - lx / 2) / (lx / 2), Math.abs(y - m.B / 2) / (m.B / 2));
   return m.zijH + (m.nok - m.zijH) * (1 - t);
 }
@@ -339,6 +340,7 @@ export function tentTelling(it, el, open = new Set(), groep = null) {
   else if (m.type === 'stretch') { bij(`Mast ${r2(m.nok)} m`, stretchMasten(m, t).length); const pl = stretchPalen(m, t).length; bij('Randpaal', pl); bij('Spanband + grondanker', pl + stretchMasten(m, t).length * 2 + Object.values(t.grond || {}).filter(Boolean).length * Math.round(m.L / PAAL_AFSTAND)); }
   else if (m.type === 'sail') { bij(`Houten middenmast ${r2(m.nok)} m`, sailPieken(m, t).length); const n = sailOmtrek(m).length - 1; bij(`Houten zijpaal ${r2(m.zijH)} m`, n); bij('Scheerlijn + haring', n); }
   else if (m.type === 'pagode') { bij(`Pagode ${r2(m.travee)} × ${r2(m.B)} m`, m.n); bij('Staander', 2 * (m.n + 1)); if (m.n > 1) bij('Regengoot tussen pagodes', m.n - 1); }
+  else if (m.type === 'vouw') { if (m.n > 1) bij(`Vouwtent ${r2(m.travee)} × ${r2(m.B)} m (los, naast elkaar)`, m.n); bij('Staander', 4 * m.n); }
   else bij('Staander', 4);
   for (const s of tentSegmenten(m, t)) {
     if (open.has(s.key) && !t.wanden?.[s.key]) { bij('Koppeling met regengoot'); continue; }
@@ -462,7 +464,7 @@ export function naastTent(it, el, z, langs, diep) {
 // Maten van een nieuwe tent tegen zijde z: langs de lange zijde even lang (in traveeën), tegen een gevel in het verlengde.
 export function tentErnaast(it, el, el2, z) {
   const m = tentMaten(it, el); const t2 = tentTypeVan(el2); const travee = Number(el2?.breedte_m) || 5; const diep2 = Number(el2?.diepte_m) || 5;
-  const modul = t2 === 'kader' || t2 === 'boog' || t2 === 'pagode';
+  const modul = t2 === 'kader' || t2 === 'boog' || t2 === 'pagode' || t2 === 'vouw';
   if (z === 'L' || z === 'R') { const L2 = modul ? Math.max(1, Math.round(m.L / travee)) * travee : travee; return { ...naastTent(it, el, z, L2, diep2), breedte: L2, diepte: diep2 }; }
   // Gevel: de nieuwe tent ligt in het verlengde (zijn lengte langs x), even breed als zijn eigen overspanning.
   const L2 = modul ? 2 * travee : travee; const n = naastTent(it, el, z, diep2, L2);
