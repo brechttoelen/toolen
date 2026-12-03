@@ -288,7 +288,6 @@ export default function Todo({ planId, profiel, onPlan, onKaart, onAantal, sub =
 
   return (
     <div className="ed">
-      <header className="ed-balk"><span className="vul" /></header>
       <main className="ed-romp" ref={rompRef}>
         <h1 className="ed-h1" style={{ marginTop: 0 }}>To-do</h1>
         <EventKiezer planId={planId} naam={[f?.event?.naam, plan?.naam !== f?.event?.naam ? plan?.naam : ''].filter(Boolean).join(' · ')} kleur={f?.event?.kleur} onKies={onPlan} />

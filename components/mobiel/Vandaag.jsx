@@ -207,7 +207,6 @@ export default function Vandaag({ planId, profiel, dag, onDag, onPlan, onKaart, 
   if (!planId) {
     return (
       <div className="ed">
-        <header className="ed-balk"><span className="vul" /></header>
         <main className="ed-romp"><h1 className="ed-h1" style={{ marginTop: 0 }}>Vandaag</h1><EventKiezer planId={null} naam="" onKies={onPlan} /><p className="ed-stil">Kies een event om zijn dag te zien.</p></main>
       </div>
     );
@@ -226,11 +225,6 @@ export default function Vandaag({ planId, profiel, dag, onDag, onPlan, onKaart, 
   const plaatsenTel = inhoud.plaatsen.filter((g) => g.naam !== 'Algemeen').length;
   return (
     <div className="ed">
-      <header className="ed-balk">
-        <span className="vul" />
-        <button type="button" className="ed-ic" aria-label="Inplantingskaart" onClick={() => onKaart(k, null)}><Icoon naam="kaartblad" maat={23} /></button>
-        <button type="button" className="ed-ic" aria-label={`To-do${wachten.length ? `, ${wachten.length} voor jou` : ''}`} onClick={onNaarTodo}><Icoon naam="bel" maat={23} />{wachten.length > 0 && <span className="tel">{wachten.length}</span>}</button>
-      </header>
       <main className="ed-romp" ref={rompRef}>
         <h1 className="ed-h1" style={{ marginTop: 0 }}>{vandaag ? 'Vandaag' : 'Eventdag'}</h1>
         <EventKiezer planId={planId} naam={naam} kleur={f?.event?.kleur} onKies={onPlan} />
