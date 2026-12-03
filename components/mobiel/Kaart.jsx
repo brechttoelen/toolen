@@ -3,6 +3,8 @@
 // Kaart op de gsm: plan bekijken met gps en zoeken, item aantikken voor info.
 // Ter plaatse: melden op een plek, foto op de plek, meten en (zelf aan te zetten) je plek delen met je ploeg.
 import { usePlanning, kortPerItem } from '../fiche/itemPlanning';
+import { maakDagNr, levensVan, staatOp, dagOpties as maakDagOpties } from '../fiche/dagStand';
+import { uitSleutel } from '../fiche/dagen';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import '../maps/kaartwerker';
@@ -28,6 +30,7 @@ const Groot3D = dynamic(() => import('../maps/drie3d').then((m) => m.Groot3D), {
 const BinnenScherm = dynamic(() => import('../maps/BinnenScherm'), { ssr: false });
 import { kleurVoor } from '../maps/Aanwezigheid';
 import { Ic } from './iconen';
+import { verklein } from './foto';
 import { initialen } from './MobielApp';
 import { ToolenTeken } from '../ToolenLogo';
 
@@ -73,18 +76,7 @@ async function verstuurVerplaatsingen() {
 // Verplaatsen kan voor alles behalve lijnen (hekken, kabels, parcours): die volgen de weg en verschuif je op een computer.
 export const magVerplaatsen = (it) => !!it?.geometrie && it.geometrie.type !== 'LineString' && !it.vergrendeld && !it.velden?.binnen;
 
-// Foto verkleinen tot max. 2000 px (JPEG), zo gaat een melding ook met weinig bereik door.
-async function verklein(bestand) {
-  try {
-    const bmp = await createImageBitmap(bestand);
-    const s = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
-    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    return await new Promise((ok) => c.toBlob((b) => ok(b || bestand), 'image/jpeg', 0.82));
-  } catch { return bestand; }
-}
-
-export default function Kaart({ planId, profiel, doel, onKiesPlan }) {
+export default function Kaart({ planId, profiel, doel, onKiesPlan, dag = null, onDag }) {
   const { d: planningD } = usePlanning(planId || null);
   const kaartRef = useRef(null);
   const mapRef = useRef(null);
@@ -186,6 +178,17 @@ export default function Kaart({ planId, profiel, doel, onKiesPlan }) {
   const elMap = useMemo(() => new Map((data?.elementen || []).map((e) => [e.id, e])), [data]);
   const items = useMemo(() => (data?.items || []).filter((i) => !i.verborgen), [data]);
   itemsRef.current = items;
+  // Stand op een dag (vanuit de Eventdag of de keuze bovenaan): wat er die dag staat, erbij komt (geel) en weggaat (rood).
+  const dagNr = useMemo(() => maakDagNr(planningD?.plan || data?.plan || {}), [planningD, data]);
+  const levens = useMemo(() => (planningD && !planningD.fout ? levensVan(planningD, items, dagNr) : null), [planningD, items, dagNr]);
+  const opties = useMemo(() => maakDagOpties(planningD, planningD?.plan || data?.plan || {}, levens, dagNr), [planningD, data, levens, dagNr]);
+  const standNr = dag && levens ? (() => { const x = uitSleutel(dag); return dagNr(x.anker, x.dag); })() : null;
+  const stand = useMemo(() => {
+    if (standNr == null) return null;
+    const geel = []; const rood = []; const grijs = [];
+    for (const i of items) { const lv = levens.get(i.id); if (!lv) { if (i.element_id) grijs.push(i.id); continue; } if (lv.weg.has(standNr)) rood.push(i.id); else if (lv.bouw.has(standNr)) geel.push(i.id); }
+    return { geel, rood, grijs };
+  }, [standNr, levens, items]);
   const zichtbaar = useMemo(() => items.filter((i) => !verborgen.has(i.laag_id) && (!fase || !i.fase_ids?.length || i.fase_ids.includes(fase))), [items, verborgen, fase]);
   const naamItem = useCallback((i) => i?.naam || elMap.get(i?.element_id)?.naam || ({ lijn: 'Lijn', vlak: 'Vlak', punt: 'Punt', tekst: 'Tekst' })[i?.soort] || 'Item', [elMap]);
   const item = gekozen ? items.find((x) => x.id === gekozen) : null;
@@ -267,11 +270,31 @@ export default function Kaart({ planId, profiel, doel, onKiesPlan }) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !klaar || !data) return;
-    const { vormen, labels } = naarGeojson(items.filter((i) => !i.velden?.binnen), lagenMap, elMap, { verborgenLagen: verborgen, actieveFase: fase || null, verbergElementen: data.plan?.instellingen?.verborgen_elementen });
+    const opKaart = items.filter((i) => !i.velden?.binnen && (standNr == null || staatOp(levens.get(i.id), standNr)));
+    const { vormen, labels } = naarGeojson(opKaart, lagenMap, elMap, { verborgenLagen: verborgen, actieveFase: fase || null, verbergElementen: data.plan?.instellingen?.verborgen_elementen, focus: standNr != null && levens.size ? new Set(opKaart.filter((x) => levens.has(x.id)).map((x) => x.id)) : null });
     zorgVoorPatronen(map, vormen.features, labels.features);
     map.getSource('fm-vormen')?.setData(vormen);
     map.getSource('fm-labels')?.setData(labels);
-  }, [items, lagenMap, elMap, verborgen, fase, klaar, data]);
+  }, [items, lagenMap, elMap, verborgen, fase, klaar, data, standNr, levens]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !klaar) return;
+    const filt = (ids) => ['all', ['!=', ['geometry-type'], 'Point'], ['in', ['get', 'id'], ['literal', ids]]];
+    const punten = [];
+    if (stand) for (const i of items) { const r = stand.rood.includes(i.id); if ((r || stand.geel.includes(i.id)) && i.geometrie?.type === 'Point') punten.push({ type: 'Feature', properties: { rood: r }, geometry: i.geometrie }); }
+    const data2 = { type: 'FeatureCollection', features: punten };
+    try {
+      if (!map.getSource('mb-daggloed')) {
+        map.addSource('mb-daggloed', { type: 'geojson', data: data2 });
+        const voor = ['fm-vulling', 'fm-lijn-vol', 'fm-punt'].find((l) => map.getLayer(l));
+        for (const [id, kl] of [['mb-daggloed-geel', '#FFC400'], ['mb-daggloed-rood', '#E5484D']]) map.addLayer({ id, type: 'line', source: 'fm-vormen', filter: filt([]), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': kl, 'line-width': 13, 'line-blur': 4, 'line-opacity': 0.9 } }, voor);
+        map.addLayer({ id: 'mb-daggloed-punt', type: 'circle', source: 'mb-daggloed', paint: { 'circle-color': ['case', ['get', 'rood'], '#E5484D', '#FFC400'], 'circle-radius': 16, 'circle-blur': 0.5, 'circle-opacity': 0.9 } }, voor);
+      } else map.getSource('mb-daggloed').setData(data2);
+      map.setFilter('mb-daggloed-geel', filt(stand?.geel || []));
+      map.setFilter('mb-daggloed-rood', filt(stand?.rood || []));
+      for (const l of ['fm-vulling', 'fm-lijn-vol', 'fm-punt']) if (map.getLayer(l)) { const t = map.getLayer(l).type; const prop = t === 'fill' ? 'fill-opacity' : t === 'line' ? 'line-opacity' : t === 'circle' ? 'circle-opacity' : null; if (prop) { const oud = map.__dagOrig?.[l] ?? map.getPaintProperty(l, prop); map.__dagOrig = { ...(map.__dagOrig || {}), [l]: oud }; map.setPaintProperty(l, prop, stand?.grijs.length ? ['case', ['in', ['get', 'id'], ['literal', stand.grijs]], 0.25, oud ?? 1] : (oud ?? 1)); } }
+    } catch { /* stijl nog niet klaar: volgende keer */ }
+  }, [stand, items, klaar, ondergrond]);
 
   useEffect(() => { if (mapRef.current && klaar && ondergrond) zetOndergrond(mapRef.current, ondergrond); }, [ondergrond, klaar]);
   useEffect(() => { const m = mapRef.current; if (m && klaar) { zorgVoorVeldpuntLagen(m); zetVeldpunten(m, veldpunten.filter((o) => o.status === 'open')); } }, [veldpunten, klaar, ondergrond]);
@@ -293,6 +316,11 @@ export default function Kaart({ planId, profiel, doel, onKiesPlan }) {
   useEffect(() => {
     if (!klaar || !doel) return;
     const map = mapRef.current;
+    if (doel.ids?.length) {
+      const k = kader(doel.ids.map((id) => itemsRef.current.find((x) => x.id === id)?.geometrie));
+      if (k) map.fitBounds([[k[0], k[1]], [k[2], k[3]]], { padding: { top: 140, bottom: 120, left: 40, right: 40 }, maxZoom: 19.5, duration: 600 });
+      if (doel.ids.length === 1) { setGekozen(doel.ids[0]); setPaneel('item'); }
+    }
     if (doel.item) { const it = itemsRef.current.find((x) => x.id === doel.item); if (it) { setGekozen(it.id); setPaneel('item'); map.easeTo({ center: middelpunt(it.geometrie), zoom: Math.max(map.getZoom(), 18.5) }); } }
     if (doel.punt) { map.easeTo({ center: doel.punt, zoom: Math.max(map.getZoom(), 18.5) }); if (doel.id) { setPuntKeuze(doel.id); setPaneel('punt'); } }
     if (doel.paneel === 'delen' && magSchrijven(profiel)) openDelen();
@@ -594,7 +622,13 @@ export default function Kaart({ planId, profiel, doel, onKiesPlan }) {
       <header className="mb-kop terug">
         <button type="button" className="mb-terug" aria-label="Terug naar de plannen" onClick={onKiesPlan}><Ic.terug /></button>
         <h1>{plan?.naam || 'Plan laden…'}</h1>
-        {fasen.length > 0 && (
+        {opties.length > 0 && onDag && (
+          <select className="mb-kopknop" value={dag || ''} onChange={(e) => onDag(e.target.value || null)} aria-label="Stand op een dag">
+            <option value="">Alle dagen</option>
+            {opties.map((o) => <option key={o.k} value={o.k}>{o.naam}</option>)}
+          </select>
+        )}
+        {!dag && fasen.length > 0 && (
           <select className="mb-kopknop" value={fase} onChange={(e) => setFase(e.target.value)} aria-label="Fase">
             <option value="">Alle fasen</option>
             {fasen.map((f) => <option key={f.id} value={f.id}>{f.naam}</option>)}
@@ -622,6 +656,17 @@ export default function Kaart({ planId, profiel, doel, onKiesPlan }) {
             )}
           </div>
         )}
+        {!paneel && stand && !z && (() => {
+          const i = opties.findIndex((o) => o.k === dag);
+          return (
+            <div className="mb-zweef mb-dagstand" style={{ left: 'var(--mb-rand)', right: 'var(--mb-rand)', top: 68 }}>
+              <button type="button" aria-label="Vorige dag" disabled={i <= 0} onClick={() => onDag(opties[i - 1].k)}>‹</button>
+              <span><b>{opties[i]?.naam}</b><small><i className="geel" />{stand.geel.length} erbij{stand.rood.length ? <> · <i className="rood" />{stand.rood.length} weg</> : null}</small></span>
+              <button type="button" aria-label="Volgende dag" disabled={i >= opties.length - 1} onClick={() => onDag(opties[i + 1].k)}>›</button>
+              <button type="button" aria-label="Alle dagen tonen" onClick={() => onDag(null)}>✕</button>
+            </div>
+          );
+        })()}
         {paneel === 'melden' && <div className="mb-zweef mb-hint">Tik op de kaart om de plek te kiezen.</div>}
         {paneel === 'verplaats' && (
           <>

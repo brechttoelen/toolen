@@ -5,14 +5,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import '../maps/maps.css';
 import './mobiel.css';
-import { wieBenIk, maps } from '../maps/db';
-import { Ic } from './iconen';
+import { wieBenIk } from '../maps/db';
+import { Icoon } from '../maps/iconen';
 import Start from './Start';
 import Kaart from './Kaart';
-import Meldingen from './Meldingen';
+import Todo from './Todo';
+import Vandaag from './Vandaag';
 import Meer from './Meer';
+import './eventdag.css';
 
-const TABS = [['plannen', 'Plannen'], ['kaart', 'Kaart'], ['meldingen', 'Meldingen'], ['meer', 'Meer']];
+// Met de projectfiche (planning) opent de app op de Eventdag: wat er vandaag op het terrein gebeurt.
+const TABS_FICHE = [['vandaag', 'Vandaag', 'kalender'], ['kaart', 'Kaart', 'kaartblad'], ['todo', 'To-do', 'vink'], ['plannen', 'Events', 'plan'], ['meer', 'Meer', 'meer']];
+const TABS = [['plannen', 'Plannen', 'plan'], ['kaart', 'Kaart', 'kaartblad'], ['todo', 'To-do', 'vink'], ['meer', 'Meer', 'meer']];
 const PLAN_SLEUTEL = 'fm-mob-plan';
 const lees = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const zet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* */ } };
@@ -23,9 +27,16 @@ export const initialen = (p) => {
   return ((d[0]?.[0] || '?') + (d[1]?.[0] || '')).toUpperCase();
 };
 
-/** @param {{ huisstijl?: any }} props */
-export default function MobielApp({ huisstijl = null }) {
-  const [tab, setTab] = useState('plannen');
+const DAG_SLEUTEL = 'fm-mob-dag';
+
+/** @param {{ huisstijl?: any, modules?: string[] }} props */
+export default function MobielApp({ huisstijl = null, modules = [] }) {
+  const fiche = modules.includes('fiche');
+  const tabs = fiche ? TABS_FICHE : TABS;
+  const eerste = tabs[0][0];
+  const [tab, setTab] = useState(eerste);
+  const [dag, setDagSt] = useState(null); // sleutel van de dag (Eventdag en kaart samen)
+  const setDag = useCallback((k) => { setDagSt(k); zet(DAG_SLEUTEL, k); }, []);
   const [planId, setPlanId] = useState(null);
   const [doel, setDoel] = useState(null); // { punt } of { item } om naartoe te gaan op de kaart
   const [profiel, setProfiel] = useState(null);
@@ -72,40 +83,42 @@ export default function MobielApp({ huisstijl = null }) {
 
   useEffect(() => {
     setPlanId(lees(PLAN_SLEUTEL));
+    setDagSt(lees(DAG_SLEUTEL));
     try { sessionStorage.removeItem('fm-volledig'); } catch { /* */ }
     wieBenIk().then((p) => { setProfiel(p); try { if (p) localStorage.setItem('fm-mob-ik', JSON.stringify(p)); } catch { /* */ } }).catch(() => {
       try { setProfiel(JSON.parse(lees('fm-mob-ik') || 'null')); } catch { /* */ }
     });
-    maps().from('opmerkingen').select('id', { count: 'exact', head: true }).eq('status', 'open').then(({ count }) => setAantalOpen(count || 0), () => {});
     // Service worker: app en kaarttegels offline (dezelfde als de opbouwmodus).
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/maps-sw.js', { scope: '/maps/' }).catch(() => {});
     // Terugknop van de gsm: terug naar het vorige tabblad.
     const terug = (e) => { const t = e.state?.mbTab; if (t) setTab(t); };
     window.addEventListener('popstate', terug);
-    history.replaceState({ mbTab: 'plannen' }, '');
+    history.replaceState({ mbTab: eerste }, '');
     return () => window.removeEventListener('popstate', terug);
   }, []);
 
   const naar = useCallback((t) => {
     setTab((oud) => { if (oud !== t) history.pushState({ mbTab: t }, ''); return t; });
   }, []);
-  const openPlan = useCallback((id, d = null) => { setPlanId(id); zet(PLAN_SLEUTEL, id); setDoel(d); naar('kaart'); }, [naar]);
+  const openPlan = useCallback((id, d = null) => {
+    setPlanId((oud) => { if (oud !== id) setDag(null); return id; }); zet(PLAN_SLEUTEL, id); setDoel(d); naar(fiche && !d ? 'vandaag' : 'kaart');
+  }, [naar, fiche, setDag]);
+  // Vanuit de Eventdag of een to-do naar de kaart: op die dag, en eventueel ingezoomd op items of een plek.
+  const naarKaart = useCallback((k, d = null) => { if (k !== undefined && k !== null) setDag(k); setDoel(d ? { ...d, t: Date.now() } : null); naar('kaart'); }, [naar, setDag]);
 
   return (
     <div className="mb" ref={schilRef}>
+      {tab === 'vandaag' && <Vandaag planId={planId} profiel={profiel} dag={dag} onDag={setDag} onKiesPlan={() => naar('plannen')} onKaart={naarKaart} onNaarTodo={() => naar('todo')} />}
       {tab === 'plannen' && <Start huisstijl={huisstijl} profiel={profiel} planId={planId} onPlan={openPlan} onMeer={() => naar('meer')} />}
-      {tab === 'kaart' && <Kaart planId={planId} profiel={profiel} doel={doel} onKiesPlan={() => naar('plannen')} />}
-      {tab === 'meldingen' && <Meldingen profiel={profiel} onOpen={openPlan} onAantal={setAantalOpen} />}
+      {tab === 'kaart' && <Kaart planId={planId} profiel={profiel} doel={doel} onKiesPlan={() => naar('plannen')} dag={fiche ? dag : null} onDag={fiche ? setDag : undefined} />}
+      {tab === 'todo' && <Todo planId={planId} profiel={profiel} onKiesPlan={() => naar('plannen')} onKaart={naarKaart} onAantal={setAantalOpen} />}
       {tab === 'meer' && <Meer huisstijl={huisstijl} profiel={profiel} planId={planId} onDelen={() => openPlan(planId, { paneel: 'delen' })} />}
-      <nav className="mb-tab" aria-label="Hoofdmenu">
-        {TABS.map(([k, n]) => {
-          const I = Ic[k];
-          return (
-            <button key={k} type="button" className={tab === k ? 'aan' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => naar(k)}>
-              <I />{n}{k === 'meldingen' && aantalOpen > 0 && <span className="tel">{aantalOpen > 99 ? '99+' : aantalOpen}</span>}
-            </button>
-          );
-        })}
+      <nav className="mb-tab hub" aria-label="Hoofdmenu" style={{ '--n': tabs.length }}>
+        {tabs.map(([k, n, ic]) => (
+          <button key={k} type="button" className={tab === k ? 'aan' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => naar(k)}>
+            <Icoon naam={ic} maat={24} />{n}{k === 'todo' && aantalOpen > 0 && <span className="tel">{aantalOpen > 99 ? '99+' : aantalOpen}</span>}
+          </button>
+        ))}
       </nav>
     </div>
   );

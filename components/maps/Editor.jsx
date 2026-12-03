@@ -47,8 +47,9 @@ import BibliotheekPaneel from './BibliotheekPaneel';
 import KaartBestellingen from '../fiche/KaartBestellingen';
 import { zetKaartStand } from '../fiche/kaartStand';
 import { leesLaagZicht, bewaarLaagZicht, metLaagZicht } from './laagZicht';
+import { levensVan, staatOp, dagOpties as dagOpties_ } from '../fiche/dagStand';
 import { usePlanning, planningVerouderd, zonder, regelsVoor, SOORT_NAAM as PLAN_SOORT_NAAM } from '../fiche/itemPlanning';
-import { datumVan, dagLijst, dagNaam, fase as dagFase, FASE_NAAM, uitSleutel } from '../fiche/dagen';
+import { datumVan, FASE_NAAM, uitSleutel } from '../fiche/dagen';
 import Stuklijst, { berekenStuklijst } from './Stuklijst';
 import Eigenschappen, { PlanAlgemeen } from './Eigenschappen';
 import PopupInhoud, { NavKnoppen } from './PopupInhoud';
@@ -2293,45 +2294,9 @@ export default function Editor({ planId }) {
   // ophaling), volgens de planning. Items van dezelfde groep of tent zonder eigen planning volgen hun groep.
   const [standDag, setStandDag] = useState(null); // sleutel van een dag ('start:-5') of null = alles
   const dagNr = useCallback((anker, dag) => { const d = datumVan(planningD?.plan || plan, anker, dag); return d ? Math.round(d.getTime() / 864e5) : (anker === 'einde' ? 100000 : 0) + (Number(dag) || 0); }, [planningD, plan]);
-  const levens = useMemo(() => {
-    if (!planningD || planningD.fout) return null;
-    const d = planningD; const taakVan = new Map(d.taken.map((t) => [t.id, t])); const dagenVan = new Map();
-    for (const x of d.dagen) { if (!dagenVan.has(x.taak_id)) dagenVan.set(x.taak_id, []); dagenVan.get(x.taak_id).push(x); }
-    const perGroep = new Map(); const perLaag = new Map(); const bij = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
-    for (const i of items) { if (i.groep_id) bij(perGroep, i.groep_id, i.id); if (i.laag_id) bij(perLaag, i.laag_id, i.id); }
-    const m = new Map();
-    const zet = (id, weg, nr) => { const lv = m.get(id) || { van: null, tot: null, bouw: new Set(), weg: new Set() }; if (weg) { lv.weg.add(nr); if (lv.tot == null || nr > lv.tot) lv.tot = nr; } else { lv.bouw.add(nr); if (lv.van == null || nr < lv.van) lv.van = nr; } m.set(id, lv); };
-    for (const k of d.koppelingen) {
-      const t = taakVan.get(k.taak_id); if (!t || t.relatie === 'vervolg') continue;
-      const ids = k.item_id ? [k.item_id] : k.groep_id ? perGroep.get(k.groep_id) || [] : k.laag_id ? perLaag.get(k.laag_id) || [] : [];
-      for (const dg of dagenVan.get(t.id) || []) { const nr = dagNr(dg.anker, dg.dag); for (const id of ids) zet(id, t.relatie === 'afbraak', nr); }
-    }
-    for (const l of d.leveringen) {
-      if (l.anker == null) continue; const nr = dagNr(l.anker, l.dag);
-      for (const id of [...(l.item_ids || []), ...(l.laag_ids || []).flatMap((x) => perLaag.get(x) || [])]) zet(id, l.soort === 'ophaling', nr);
-    }
-    // Zonder eigen planning: de groep (deuren, onderdelen) of de tent (vloerstukken) volgen.
-    for (const i of items) {
-      if (m.has(i.id)) continue;
-      const host = i.velden?.tentStuk?.tent && m.get(i.velden.tentStuk.tent);
-      const maat = host || (i.groep_id && (perGroep.get(i.groep_id) || []).map((x) => m.get(x)).find(Boolean));
-      if (maat) m.set(i.id, { ...maat, geerfd: true });
-    }
-    return m;
-  }, [planningD, items, dagNr]);
+  const levens = useMemo(() => levensVan(planningD, items, dagNr), [planningD, items, dagNr]);
   const standNr = standDag ? (() => { const x = uitSleutel(standDag); return dagNr(x.anker, x.dag); })() : null;
-  const staatOp = (lv, S) => { if (!lv) return true; const { van, tot } = lv; if (van != null && tot != null && van > tot) return S <= tot || S >= van; return !((van != null && S < van) || (tot != null && S > tot)); };
-  const dagOpties = useMemo(() => {
-    if (!planningD || planningD.fout) return [];
-    const gebruikt = [...planningD.dagen, ...planningD.leveringen.filter((l) => l.anker != null)].map((x) => ({ anker: x.anker, dag: x.dag }));
-    if (!gebruikt.length) return [];
-    const p = planningD.plan || plan;
-    return dagLijst(p, gebruikt).map((x) => {
-      const nr = dagNr(x.anker, x.dag); let plus = 0; let min = 0;
-      if (levens) for (const [, lv] of levens) { if (lv.geerfd) continue; if (lv.bouw.has(nr)) plus += 1; if (lv.weg.has(nr)) min += 1; }
-      return { k: x.k, naam: dagNaam(p, x.anker, x.dag), fase: dagFase(p, x.anker, x.dag), plus, min };
-    });
-  }, [planningD, levens, dagNr, plan]);
+  const dagOpties = useMemo(() => dagOpties_(planningD, planningD?.plan || plan, levens, dagNr), [planningD, levens, dagNr, plan]);
   const standTel = useMemo(() => {
     if (standNr == null || !levens) return null;
     let staan = 0; let erbij = 0; let weg = 0; let los = 0;
