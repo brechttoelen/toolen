@@ -29,12 +29,14 @@ export function machinesOpDag(f, rang) {
   }).filter((g) => g.beschikbaar > 0 || g.gebruikt > 0);
 }
 
+// Eén reservatie onder een toestel: de taak (of levering) met uur en wie. Tikken opent de taak.
 function Toewijzing({ x, rang, onTaak }) {
   const d = x.dagen.find((y) => y.rang === rang);
   const tijd = d && (d.van != null || d.tot != null) ? `${uur(d.van)}${d.tot != null ? `–${uur(d.tot)}` : ''}` : '';
-  const sub = [tijd, x.wie].filter(Boolean).join(' · ');
-  const inhoud = <span className="tt"><b>{x.bij?.titel || x.m.label || 'Gereserveerd'}</b>{sub && <small>{sub}</small>}</span>;
-  return x.t && onTaak ? <button type="button" className="ed-mwie" onClick={() => onTaak(x.t.id)}>{inhoud}<span className="p">›</span></button> : <span className="ed-mwie">{inhoud}</span>;
+  const tekst = [x.bij?.titel || x.m.label || 'Gereserveerd', tijd, x.wie].filter(Boolean).join(' · ');
+  return x.t && onTaak
+    ? <button type="button" className="ed-mwie" onClick={() => onTaak(x.t.id)}><Icoon naam="taak" maat={15} /><span className="tt">{tekst}</span><span className="p">›</span></button>
+    : <span className="ed-mwie"><Icoon naam="taak" maat={15} /><span className="tt">{tekst}</span></span>;
 }
 
 export default function Machines({ planId, opties, k, onDag, onTerug, onTaak }) {
@@ -79,11 +81,10 @@ export default function Machines({ planId, opties, k, onDag, onTerug, onTaak }) 
                   </div>
                   {g.rijen.map((r) => (
                     <div key={r.nummer} className={`ed-mrij${!r.op && !r.wie.length ? ' weg' : ''}`}>
-                      <span className="nr">{r.nummer}</span>
                       <span className="t">
-                        {r.wie.length ? r.wie.map((w) => <Toewijzing key={w.m.id} x={w} rang={rang} onTaak={onTaak} />)
-                          : r.op ? <span className="vrij">Vrij</span>
-                            : <span className="ed-stil" style={{ fontSize: 13.5 }}>Niet op de site{r.eenheid.van != null && rang < r.eenheid.van ? ` · komt ${kort(plan, r.eenheid.van)}` : r.eenheid.tot != null && rang > r.eenheid.tot ? ` · weg sinds ${kort(plan, r.eenheid.tot + 1)}` : ''}</span>}
+                        <span className="kop"><b>{g.soort.naam} {r.nummer}</b>{!r.wie.length && (r.op ? <span className="vrij">Vrij</span> : <span className="niet">Niet op de site</span>)}</span>
+                        {r.wie.map((w) => <Toewijzing key={w.m.id} x={w} rang={rang} onTaak={onTaak} />)}
+                        {!r.op && !r.wie.length && (r.eenheid.van != null && rang < r.eenheid.van ? <small>komt {kort(plan, r.eenheid.van)}</small> : r.eenheid.tot != null && rang > r.eenheid.tot ? <small>weg sinds {kort(plan, r.eenheid.tot + 1)}</small> : null)}
                         {r.wie.length > 0 && !r.op && <small className="let">Volgens de bestelling niet op de site deze dag</small>}
                         {r.eenheid.regel?.lev?.naam && (r.op || r.wie.length > 0) && <small>{r.eenheid.regel.lev.naam}{r.eenheid.van != null || r.eenheid.tot != null ? ` · ${r.eenheid.van != null ? kort(plan, r.eenheid.van) : '…'} – ${r.eenheid.tot != null ? kort(plan, r.eenheid.tot) : '…'}` : ''}</small>}
                       </span>
@@ -91,8 +92,7 @@ export default function Machines({ planId, opties, k, onDag, onTerug, onTaak }) 
                   ))}
                   {g.zonderNr.length > 0 && (
                     <div className="ed-mrij">
-                      <span className="nr">–</span>
-                      <span className="t">{g.zonderNr.map((w) => <Toewijzing key={w.m.id} x={w} rang={rang} onTaak={onTaak} />)}<small>nog geen toestel gekozen</small></span>
+                      <span className="t"><span className="kop"><b>{g.soort.naam}</b><span className="niet">{g.zonderNr.length} zonder toestel</span></span>{g.zonderNr.map((w) => <Toewijzing key={w.m.id} x={w} rang={rang} onTaak={onTaak} />)}</span>
                     </div>
                   )}
                 </section>
