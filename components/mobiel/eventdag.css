@@ -303,3 +303,14 @@
 
 /* Schermen zonder bovenbalk: ruimte voor de statusbalk van de gsm */
 .ed > .ed-romp:first-child { padding-top: calc(18px + env(safe-area-inset-top)); }
+
+/* Meer */
+.ed-meer-rij { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 0; border: 0; border-top: 1px solid var(--ed-lijn); background: none; text-align: left; color: var(--ed-tekst); }
+.ed-kaart > .ed-meer-rij:first-child { border-top: 0; }
+.ed-meer-rij .b { flex: none; width: 44px; height: 44px; border-radius: var(--ed-hoek-klein); background: var(--ed-grond); display: flex; align-items: center; justify-content: center; }
+.ed-meer-rij .b.accent { background: var(--ed-tekst); color: #fff; }
+.ed-meer-rij .b.ik { font-size: 14px; font-weight: 600; }
+.ed-meer-rij .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ed-meer-rij .t b { font-weight: 500; font-size: 15.5px; }
+.ed-meer-rij .t small { font-size: 13px; color: var(--ed-zacht); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-meer-rij .p { color: var(--ed-zachter); }

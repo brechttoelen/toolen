@@ -1,12 +1,15 @@
 'use client';
 
-// Meer: op het beginscherm zetten (een knop, nooit een pop-up), opbouwmodus, account en de volledige versie.
+// Meer: op het beginscherm zetten (een knop, nooit een pop-up), deellinks, naar een computer sturen en afmelden.
+// Enkel wat op de gsm goed werkt; schermen voor de computer (opbouwmodus, instellingen, account, volledige versie) niet.
 import { useEffect, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { centraalAdres } from '@/lib/adres';
 import { MetToolen } from '../Huisstijl';
 import { Ic } from './iconen';
 import { initialen } from './MobielApp';
+import { Icoon } from '../maps/iconen';
+import './eventdag.css';
 
 // Android/Chrome geeft een installatievraag die we bewaren tot iemand op de knop tikt.
 let bewaardeVraag = null;
@@ -48,9 +51,7 @@ export default function Meer({ huisstijl, profiel, planId, onDelen }) {
       await navigator.clipboard.writeText(url); setMelding('Link gekopieerd. Plak hem in een mail aan jezelf.');
     } catch { /* geannuleerd */ }
   };
-  const volledig = () => { try { sessionStorage.setItem('fm-volledig', '1'); } catch { /* */ } location.href = '/maps'; };
   const afmelden = async () => { await supabaseBrowser().auth.signOut(); location.href = centraalAdres('/login'); };
-  const beheerder = profiel?.role === 'admin';
 
   if (uitleg) {
     return (
@@ -84,63 +85,32 @@ export default function Meer({ huisstijl, profiel, planId, onDelen }) {
     );
   }
 
+  const rij = (ic, titel, sub, klik, accent = false) => (
+    <button type="button" className="ed-meer-rij" onClick={klik}>
+      <span className={`b${accent ? ' accent' : ''}`}><Icoon naam={ic} maat={22} /></span>
+      <span className="t"><b>{titel}</b>{sub && <small>{sub}</small>}</span>
+      <span className="p" aria-hidden="true">›</span>
+    </button>
+  );
   return (
-    <>
-      <header className="mb-kop"><h1>Meer</h1></header>
-      <main className="mb-inhoud">
-        <div className="mb-pad">
-          {melding && <div className="mb-melding ok" role="status">{melding}</div>}
-          <div className="mb-lijst">
-            {!geinstalleerd && (
-              <button type="button" className="mb-rij licht" onClick={installeer}>
-                <span className="mb-blok blauw"><Ic.thuis /></span>
-                <span><b>Zet Toolen op je beginscherm</b><small>Opent als app, ook zonder bereik</small></span>
-                <span className="mb-pijl">›</span>
-              </button>
-            )}
-            {planId && (
-              <a className="mb-rij" href={`/maps/${planId}/opbouw`}>
-                <span className="mb-blok"><Ic.opbouw /></span>
-                <span><b>Opbouwmodus</b><small>Afvinken per item en zone offline bewaren</small></span>
-                <span className="mb-pijl">›</span>
-              </a>
-            )}
-            {planId && (profiel?.role === 'admin' || profiel?.role === 'editor') && (
-              <button type="button" className="mb-rij" onClick={onDelen}>
-                <span className="mb-blok"><Ic.deel /></span>
-                <span><b>Deellinks</b><small>Van het laatst geopende plan</small></span>
-                <span className="mb-pijl">›</span>
-              </button>
-            )}
-            <button type="button" className="mb-rij" onClick={naarComputer}>
-              <span className="mb-blok"><Ic.scherm /></span>
-              <span><b>Open op een computer</b><small>Stuur de link naar jezelf</small></span>
-              <span className="mb-pijl">›</span>
-            </button>
-            {beheerder && (
-              <a className="mb-rij" href="/instellingen">
-                <span className="mb-blok"><Ic.wie /></span>
-                <span><b>Mensen uitnodigen</b><small>In de instellingen</small></span>
-                <span className="mb-pijl">›</span>
-              </a>
-            )}
+    <div className="ed">
+      <main className="ed-romp">
+        <h1 className="ed-h1" style={{ marginTop: 0 }}>Meer</h1>
+        {melding && <div className="ed-let klein" role="status">{melding}</div>}
+        <section className="ed-kaart dun">
+          {!geinstalleerd && rij('beginscherm', 'Zet Toolen op je beginscherm', 'Opent als app, ook zonder bereik', installeer, true)}
+          {planId && (profiel?.role === 'admin' || profiel?.role === 'editor') && rij('link', 'Deellinks', 'Van het laatst geopende plan', onDelen)}
+          {rij('laptop', 'Open op een computer', 'Stuur de link naar jezelf', naarComputer)}
+        </section>
+        <section className="ed-kaart dun">
+          <div className="ed-meer-rij stil">
+            <span className="b ik">{profiel ? initialen(profiel) : ''}</span>
+            <span className="t"><b>{profiel?.display_name || 'Aangemeld'}</b>{profiel?.email && <small>{profiel.email}</small>}</span>
           </div>
-          <div className="mb-lijst">
-            <a className="mb-rij" href={centraalAdres('/account')}>
-              <span className="mb-blok" style={{ fontSize: 13, fontWeight: 600 }}>{profiel ? initialen(profiel) : <Ic.account />}</span>
-              <span><b>{profiel?.display_name || profiel?.email || 'Account'}</b><small>Account en tweestapsverificatie</small></span>
-              <span className="mb-pijl">›</span>
-            </a>
-            <button type="button" className="mb-rij" onClick={volledig}>
-              <span className="mb-blok"><Ic.plannen /></span>
-              <span><b>Volledige versie</b><small>Tekenen en bouwers, beter op een computer</small></span>
-              <span className="mb-pijl">›</span>
-            </button>
-            <button type="button" className="mb-rij" onClick={afmelden}><span style={{ color: 'var(--t-tekst-2)' }}>Afmelden</span></button>
-          </div>
-          {huisstijl && <div className="mb-voet"><MetToolen huisstijl={huisstijl} /></div>}
-        </div>
+          <button type="button" className="ed-meer-rij" onClick={afmelden}><span className="t"><b style={{ fontWeight: 400, color: 'var(--ed-zacht)' }}>Afmelden</b></span></button>
+        </section>
+        {huisstijl && <div className="mb-voet"><MetToolen huisstijl={huisstijl} /></div>}
       </main>
-    </>
+    </div>
   );
 }
