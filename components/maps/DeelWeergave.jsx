@@ -96,8 +96,10 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/maps-sw.js', { scope: '/maps/' }).catch(() => {});
     const init = (d) => {
       if (d.link?.opties?.leverancier && d.link.opties.leverancier_alles) {
+        // Leverancier met het hele plan: standaard zijn materiaallijst open, niet de lagen.
         setHerkomst(d.link.opties.leverancier);
-        if (typeof window !== 'undefined' && window.innerWidth > 640) setToonLijst(true);
+        setToonLijst(true); setToonLagen(false);
+        if (typeof window !== 'undefined' && window.innerWidth <= 640) setToonMomenten(false);
       }
       setOndergrond(bewaard.current?.o || d.plan.basiskaart || 'luchtfoto');
       if (Array.isArray(bewaard.current?.v)) setVerborgen(new Set(bewaard.current.v));
