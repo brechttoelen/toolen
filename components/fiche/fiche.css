@@ -673,3 +673,11 @@
 .pf-teamlijst li { display: flex; align-items: center; gap: 8px; background: #F3F4F6; border-radius: 8px; padding: 4px 8px; }
 .pf-teamlijst .n { flex: 1; font-weight: 600; min-width: 0; }
 @media (max-width: 700px) { .pf-teamblok { grid-template-columns: 1fr; } }
+.pf-veldlabel { display: grid; gap: 4px; min-width: 0; }
+.pf-chipveld { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 42px; padding: 5px 8px; border: 1px solid #D1D5DB; border-radius: 8px; background: #fff; }
+.pf-chipveld:focus-within { border-color: var(--t-blauw); box-shadow: 0 0 0 3px rgba(16, 138, 237, .15); }
+.pf-chipveld.uit { background: #F9FAFB; }
+.pf-chip2 { display: inline-flex; align-items: center; gap: 4px; background: #EEF2F7; border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 13.5px; font-weight: 600; }
+.pf-chip2 button { all: unset; cursor: pointer; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; color: #6B7280; }
+.pf-chip2 button:hover { background: #D1D5DB; color: #111827; }
+.pf-chipin, .pf-chipveld .pf-chipin { border: 0 !important; outline: none; box-shadow: none !important; background: transparent; flex: 1 1 140px; min-width: 120px; padding: 4px 2px; font: inherit; }

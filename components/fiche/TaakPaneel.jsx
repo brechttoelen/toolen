@@ -198,38 +198,35 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
         <div className="pf-velden">
           <label><span className="t-label">Soort</span><Keuze waarde={soortOpties.some((o) => o.id === t.soort) ? t.soort : null} opties={soortOpties} vrij nieuw="Nieuwe soort" tekst={t.soort || ''} uit={!s} label="Soort" leeg="Geen soort" placeholder="Kies een soort of typ een nieuwe" style={{ width: '100%' }}
             onChange={(v) => w({ soort: v || null })} onVrij={(v) => w({ soort: v.trim() || null })} /></label>
-          <label><span className="t-label">Verantwoordelijk</span><Keuze waarde={t.wie_persoon_id} opties={persOpties} vrij tekst={t.wie_persoon_tekst || ''} uit={!s} label="Verantwoordelijke" leeg="Niemand" placeholder="Typ om te zoeken, of een vrije naam" style={{ width: '100%' }}
-            onChange={(v) => w(v ? { wie_persoon_id: v, wie_persoon_tekst: null } : { wie_persoon_id: null })} onVrij={(v) => w({ wie_persoon_tekst: v || null })} /></label>
+          <div className="pf-veldlabel" style={{ gridColumn: '1 / -1' }}><span className="t-label">Verantwoordelijk</span>
+            {(() => {
+              // Eén veld, meer namen: de eerste staat op de taak zelf, de andere in team (rol verantwoordelijk).
+              const lijst = teamVan(t);
+              const eerste = t.wie_persoon_id || t.wie_persoon_tekst ? [{ p: t.wie_persoon_id, n: t.wie_persoon_tekst, eerste: true }] : [];
+              const alle = [...eerste, ...lijst.map((x, i) => ({ ...x, i })).filter((x) => x.rol === 'verantwoordelijk')];
+              const weg = (x) => {
+                if (!x.eerste) return zetTeam(lijst.filter((_, j) => j !== x.i));
+                const vlg = alle.find((y) => !y.eerste);
+                if (!vlg) return w({ wie_persoon_id: null, wie_persoon_tekst: null });
+                w({ wie_persoon_id: vlg.p || null, wie_persoon_tekst: vlg.p ? null : vlg.n, team: lijst.filter((_, j) => j !== vlg.i) });
+              };
+              const bij = (v, vrij) => {
+                if (!v) return;
+                if (!alle.length) return w(vrij ? { wie_persoon_id: null, wie_persoon_tekst: v } : { wie_persoon_id: v, wie_persoon_tekst: null });
+                zetTeam([...lijst, { p: vrij ? null : v, n: vrij ? v : null, rol: 'verantwoordelijk', aantal: null }]);
+              };
+              return (
+                <div className={`pf-chipveld ${!s ? 'uit' : ''}`}>
+                  {alle.map((x) => <span key={x.eerste ? 'e' : x.i} className="pf-chip2">{teamNaam({ ...x, aantal: null }, persMap) || '?'}{s && <button aria-label="Weghalen" onClick={() => weg(x)}>×</button>}</span>)}
+                  {s && <Keuze key={alle.length} waarde={null} klasse="pf-chipin" wisbaar={false} opties={persOpties.filter((o) => !alle.some((x) => x.p === o.id))} vrij label="Verantwoordelijke toevoegen" leeg=""
+                    placeholder={alle.length ? '+ nog iemand' : 'Typ een naam'} style={{ flex: '1 1 120px', minWidth: 120 }} onChange={(v) => bij(v, false)} onVrij={(v) => bij(v?.trim(), true)} />}
+                  {!s && !alle.length && <span className="pf-stil">Niemand</span>}
+                </div>
+              );
+            })()}
+          </div>
         </div>
-        {(() => {
-          // Meer verantwoordelijken en wie er meehelpt (bv. Teun + 4 vrijwilligers).
-          const lijst = teamVan(t);
-          const voegToe = (rol, v, vrij) => { if (!v) return; zetTeam([...lijst, { p: vrij ? null : v, n: vrij ? v : null, rol, aantal: null }]); };
-          const rij = (x, i) => (
-            <li key={i}>
-              <span className="n">{teamNaam({ ...x, aantal: null }, persMap) || '?'}</span>
-              {x.rol !== 'verantwoordelijk' && <input className="t-veld" type="number" min="1" style={{ width: 64 }} aria-label="Aantal" title="Aantal (bv. 4 vrijwilligers)" disabled={!s}
-                defaultValue={x.aantal || ''} placeholder="1" onBlur={(e) => { const a = Math.max(0, parseInt(e.target.value, 10) || 0); if ((a || null) !== (x.aantal || null)) zetTeam(lijst.map((y, j) => (j === i ? { ...y, aantal: a > 1 ? a : null } : y))); }} />}
-              {s && <button className="pf-link" aria-label="Weghalen" onClick={() => zetTeam(lijst.filter((_, j) => j !== i))}>✕</button>}
-            </li>
-          );
-          const ver = lijst.map((x, i) => [x, i]).filter(([x]) => x.rol === 'verantwoordelijk');
-          const mee = lijst.map((x, i) => [x, i]).filter(([x]) => x.rol !== 'verantwoordelijk');
-          return (
-            <div className="pf-teamblok">
-              {(ver.length > 0 || s) && <div><span className="t-label">Ook verantwoordelijk</span>
-                {ver.length > 0 && <ul className="pf-teamlijst">{ver.map(([x, i]) => rij(x, i))}</ul>}
-                {s && <Keuze key={`v${ver.length}`} waarde={null} opties={persOpties.filter((o) => o.id !== t.wie_persoon_id && !lijst.some((x) => x.p === o.id))} vrij label="Nog een verantwoordelijke" leeg="" placeholder="+ Nog een verantwoordelijke" style={{ width: '100%' }}
-                  onChange={(v) => voegToe('verantwoordelijk', v, false)} onVrij={(v) => voegToe('verantwoordelijk', v?.trim(), true)} />}
-              </div>}
-              {(mee.length > 0 || s) && <div><span className="t-label">Met wie · persoon, groep of aantal (bv. Vrijwilligers × 4)</span>
-                {mee.length > 0 && <ul className="pf-teamlijst">{mee.map(([x, i]) => rij(x, i))}</ul>}
-                {s && <Keuze key={`m${mee.length}`} waarde={null} opties={[{ id: 'Vrijwilligers', naam: 'Vrijwilligers', groep: 'Groep' }, ...persOpties.filter((o) => o.id !== t.wie_persoon_id && !lijst.some((x) => x.p === o.id))]} vrij label="Met wie" leeg="" placeholder="+ Iemand of een groep erbij" style={{ width: '100%' }}
-                  onChange={(v) => voegToe('mee', v, v === 'Vrijwilligers')} onVrij={(v) => voegToe('mee', v?.trim(), true)} />}
-              </div>}
-            </div>
-          );
-        })()}
+        <MetWie t={t} s={s} persMap={persMap} collegas={[...team, ...andere.filter((p) => !p.leverancier_id)]} zetTeam={zetTeam} />
         <div className="pf-velden">
           <label style={{ gridColumn: '1 / -1' }}><span className="t-label">Uitvoerder · leverancier of vrije tekst</span>
             <Keuze waarde={t.wie_leverancier_id} opties={levOpties} vrij tekst={t.wie_tekst || ''} uit={!s} label="Uitvoerder" placeholder="Kies een leverancier of typ (bv. Team Wevelgem, 4 CW)" leeg="Geen uitvoerder"
@@ -341,3 +338,36 @@ function MachineBlok({ f, t, s }) {
     </div>
   );
 }
+
+// Met wie: vrij invullen, bv. "4 vrijwilligers", "Jan", "Team Wevelgem × 3". Een naam van een collega wordt gekoppeld.
+function MetWie({ t, s, persMap, collegas, zetTeam }) {
+  const [tekst, setTekst] = useState('');
+  const lijst = teamVan(t);
+  const mee = lijst.map((x, i) => ({ ...x, i })).filter((x) => x.rol !== 'verantwoordelijk');
+  const lees = (v) => {
+    const r = String(v || '').trim(); if (!r) return null;
+    let m = r.match(/^(\d+)\s*[x×]?\s+(.+)$/i); if (m) return { aantal: Number(m[1]), naam: m[2].trim() };
+    m = r.match(/^(.+?)\s*[x×]\s*(\d+)$/i); if (m) return { aantal: Number(m[2]), naam: m[1].trim() };
+    return { aantal: null, naam: r };
+  };
+  const voeg = (v) => {
+    const x = lees(v); if (!x) return;
+    const p = collegas.find((c) => c.naam.toLowerCase() === x.naam.toLowerCase());
+    zetTeam([...lijst, { p: p?.id || null, n: p ? null : x.naam, rol: 'mee', aantal: x.aantal > 1 ? x.aantal : null }]);
+    setTekst('');
+  };
+  const id = `metwie-${t.id}`;
+  return (
+    <div className="pf-veldlabel"><span className="t-label">Met wie</span>
+      <div className={`pf-chipveld ${!s ? 'uit' : ''}`}>
+        {mee.map((x) => <span key={x.i} className="pf-chip2">{teamNaam(x, persMap) || '?'}{s && <button aria-label="Weghalen" onClick={() => zetTeam(lijst.filter((_, j) => j !== x.i))}>×</button>}</span>)}
+        {s && <input className="pf-chipin" list={id} value={tekst} placeholder={mee.length ? '+ nog iemand' : 'bv. 4 vrijwilligers, Jan, Teun'} aria-label="Met wie"
+          onChange={(e) => setTekst(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); voeg(tekst); } else if (e.key === 'Backspace' && !tekst && mee.length) zetTeam(lijst.filter((_, j) => j !== mee[mee.length - 1].i)); }}
+          onBlur={() => tekst.trim() && voeg(tekst)} />}
+        {!s && !mee.length && <span className="pf-stil">Niemand</span>}
+      </div>
+      <datalist id={id}>{['Vrijwilligers', ...collegas.map((c) => c.naam)].map((n) => <option key={n} value={n} />)}</datalist>
+    </div>
+  );
+}
+

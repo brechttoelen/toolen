@@ -8,7 +8,7 @@ export const teamVan = (t) => (Array.isArray(t?.team) ? t.team : []);
 export function teamNaam(x, personen) {
   const naam = (x.p && personen.get(x.p)?.naam) || x.n || '';
   const a = Number(x.aantal) || 0;
-  return a > 1 ? `${a} ${(naam || 'personen').replace(/^[A-Z]/, (c) => (x.p ? c : c.toLowerCase()))}` : naam;
+  return a > 1 ? `${a} ${naam || 'personen'}` : naam;
 }
 
 /** { ver: [namen], mee: [namen], aantal: totaal aantal mensen } */
