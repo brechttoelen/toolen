@@ -134,7 +134,7 @@ export default function TabPlanning({ f, planId, naar }) {
   const perDag = new Map(lijst.map((x) => [x.k, []]));
   for (const r of rijen) (perDag.get(r.k) || perDag.set(r.k, []).get(r.k)).push(r);
   const filterAan = soort !== 'Alles' || enkelOpen || !toonProg || !!q;
-  // Volle soorten (bv. Beschikbaarheid, Info): meer dan één op dezelfde dag = één balk met alles erin.
+  // Balk-soorten (bv. Beschikbaarheid, Info): alles van die soort op een dag in één smalle balk, ook als het er maar één is.
   const samenVol = (rs) => {
     const per = new Map();
     const inBalk = (sn) => soortBalk(soortInst(f, sn), soortVol(f, sn));
@@ -142,7 +142,7 @@ export default function TabPlanning({ f, planId, naar }) {
     const uit = []; const gedaan = new Set();
     for (const r of rs) {
       const lijstVol = r.soort === 'taak' && r.t.soort ? per.get(r.t.soort) : null;
-      if (lijstVol && lijstVol.length > 1) { if (gedaan.has(r.t.soort)) continue; gedaan.add(r.t.soort); uit.push({ soort: 'volgroep', k: r.k, uur: r.uur, naam: r.t.soort, rijen: lijstVol }); continue; }
+      if (lijstVol && lijstVol.length) { if (gedaan.has(r.t.soort)) continue; gedaan.add(r.t.soort); uit.push({ soort: 'volgroep', k: r.k, uur: r.uur, naam: r.t.soort, rijen: lijstVol }); continue; }
       uit.push(r);
     }
     // Volle soorten (beschikbaarheid, info, externe events) bovenaan de dag: het is context, geen werk.
@@ -419,8 +419,8 @@ export default function TabPlanning({ f, planId, naar }) {
         <tr key={`vg${r.naam}${r.k}`} className="pf-soortrij vol pf-volgroep" style={soortKleur(f, r.naam) ? { '--soort': soortKleur(f, r.naam) } : undefined}>
           <td colSpan={6}><span className="pf-volgroepin">
             <span className="kop">{ik(r.naam)}<b>{r.naam}</b></span>
-            <span className="items">{r.rijen.map((x) => <button key={`${x.d.id}${x.vervolg ? 'v' : ''}`} className={`pf-volitem ${x.d.status === 'klaar' ? 'klaar' : ''}`} onClick={() => { setLevOpen(null); setOpen(x.t.id); }}>{x.t.titel.replace(new RegExp(`^(start\\s+)?${r.naam}\\s*`, 'i'), '') || x.t.titel}{x.vervolg ? <small> tot {uurKort(x.d.uur_tot)}</small> : x.uur ? <small> {x.uur}{uurKort(x.d.uur_tot) ? `–${uurKort(x.d.uur_tot)}` : ''}</small> : ''}</button>)}</span>
-            <span className="n">{r.rijen.length}</span>
+            <span className="items">{r.rijen.map((x) => <button key={`${x.d.id}${x.vervolg ? 'v' : ''}`} className={`pf-volitem ${x.d.status === 'klaar' ? 'klaar' : ''}`} onClick={() => { setLevOpen(null); setOpen(x.t.id); }}>{x.t.titel.replace(new RegExp(`^(start\\s+)?${r.naam}\\s*`, 'i'), '') || x.t.titel}{x.vervolg ? <small> nog tot {uurKort(x.d.uur_tot)}</small> : x.uur ? <small> {x.uur}{uurKort(x.d.uur_tot) ? `–${uurKort(x.d.uur_tot)}` : ''}</small> : ''}</button>)}</span>
+            {r.rijen.length > 1 && <span className="n">{r.rijen.length}</span>}
           </span></td>
         </tr>
       );
