@@ -30,8 +30,6 @@ export default function TabContacten({ f, naar }) {
   const rolVan = new Map(rollen.map((r) => [r.persoon_id, r]));
   const [zoek, setZoek] = useState('');
   const [nieuw, setNieuw] = useState({}); // per groep: invulrij voor een nieuwe persoon
-  const [partner, setPartner] = useState('');
-  const [kies, setKies] = useState('');
 
   // Eigen organisatie: personen zonder firma of van een firma met soort 'eigen'.
   const isEigen = (lid) => !lid || lev.get(lid)?.soort === 'eigen';
@@ -113,19 +111,8 @@ export default function TabContacten({ f, naar }) {
     if (p && g.eigen) await f.voegToe('site_rollen', { persoon_id: p.id, rol: x.rol.trim() || null, toegang: 'geen', volgorde: rollen.length });
     setNieuw({ ...nieuw, [k]: null });
   };
-  // Iemand die al bestaat in het team van deze site zetten.
-  const kandidaten = kies.trim() ? (f.d.personen || []).filter((p) => !rolVan.has(p.id) && p.naam.toLowerCase().includes(kies.trim().toLowerCase())).slice(0, 6) : [];
-  const inTeamZetten = async (p) => { await f.voegToe('site_rollen', { persoon_id: p.id, rol: null, toegang: p.user_id ? 'lid' : 'geen', volgorde: rollen.length }); setKies(''); };
 
   const zetExtra = (lijst) => f.planWijzig({ instellingen: { ...(f.plan.instellingen || {}), contacten_extra: lijst } });
-  const voegPartnerToe = async (naam) => {
-    const n = String(naam || '').trim(); if (!n) return;
-    let l = (f.d.leveranciers || []).find((x) => x.naam.trim().toLowerCase() === n.toLowerCase());
-    if (!l) l = await f.voegToe('leveranciers', { naam: n, organisatie_id: f.plan.organisatie_id, soort: 'partner' });
-    if (!l) return;
-    if (!extra.includes(l.id)) await zetExtra([...extra, l.id]);
-    setPartner(''); setNieuw((x) => ({ ...x, [l.id]: { ...LEEG } }));
-  };
   const maakFirma = async (n) => { const l = await f.voegToe('leveranciers', { naam: n, organisatie_id: f.plan.organisatie_id, soort: 'extern' }); if (l) f.meld(`${n} staat nu in de contacten.`); };
 
   // Export: dezelfde lijst, groepen als tussenkop.
@@ -233,6 +220,60 @@ export default function TabContacten({ f, naar }) {
     </Paneel>
   );
 
+  // Toevoegen: één zijpaneel voor een persoon bij een firma, een nieuwe firma of partner, of iemand van ons team.
+  const [nc, setNc] = useState(null);
+  const ONS = eigenLev?.naam ? `Ons team · ${eigenLev.naam}` : 'Ons team';
+  const nieuwPaneel = () => {
+    const x = nc || {}; const zet2 = (k, v) => setNc({ ...x, [k]: v });
+    const orgNaam = x.org.trim();
+    const isOns = orgNaam === ONS;
+    const bestaand = !isOns && orgNaam ? (f.d.leveranciers || []).find((l) => l.naam.trim().toLowerCase() === orgNaam.toLowerCase()) : null;
+    const opLijst = bestaand && waarom.has(bestaand.id);
+    const bestaandPers = x.naam.trim().length > 1 ? (f.d.personen || []).filter((p) => p.naam.toLowerCase().includes(x.naam.trim().toLowerCase()) && (!bestaand || p.leverancier_id === bestaand.id)).slice(0, 5) : [];
+    const bewaar2 = async () => {
+      if (!x.naam.trim() && !orgNaam) return;
+      let levId = isOns ? (eigenLev?.id || null) : bestaand?.id || null;
+      if (!isOns && orgNaam && !bestaand) { const l = await f.voegToe('leveranciers', { naam: orgNaam, organisatie_id: f.plan.organisatie_id, soort: 'partner' }); if (!l) return; levId = l.id; }
+      const patch = {};
+      if (!isOns && levId && !waarom.has(levId)) patch.contacten_extra = [...extra, levId];
+      if (!isOns && levId && x.cat) patch.contact_categorie = { ...(inst.contact_categorie || {}), [levId]: x.cat };
+      let p = null;
+      if (x.naam.trim()) {
+        p = await f.voegToe('personen', { naam: x.naam.trim(), functie: isOns ? null : x.rol.trim() || null, telefoon: x.telefoon.trim() || null, email: x.email.trim() || null, leverancier_id: levId, organisatie_id: f.plan.organisatie_id });
+        if (!p) return;
+        if (isOns) await f.voegToe('site_rollen', { persoon_id: p.id, rol: x.rol.trim() || null, toegang: 'geen', volgorde: rollen.length });
+        if (x.ster) patch.contacten_ster = [...sterren, p.id];
+      }
+      if (Object.keys(patch).length) await zetInst(patch);
+      f.meld(x.naam.trim() ? `${x.naam.trim()} toegevoegd${orgNaam ? ` bij ${isOns ? 'ons team' : orgNaam}` : ''}.` : `${orgNaam} staat in de contacten.`);
+      setNc({ ...x, naam: '', rol: '', telefoon: '', email: '', ster: false });
+    };
+    return (
+      <Paneel titel="Contact toevoegen" sub="Persoon, firma of partner" onSluit={() => setOpen(null)}
+        voet={<><button className="t-knop" onClick={() => setOpen(null)}>Klaar</button><span style={{ flex: 1 }} /><button className="t-knop hoofd" disabled={!x.naam.trim() && !orgNaam} onClick={bewaar2}>{x.naam.trim() ? 'Toevoegen' : 'Firma toevoegen'}</button></>}>
+        <div className="pf-blok"><b>Organisatie</b>
+          <label className="pf-veld"><span className="t-label">Firma, dienst of ons team</span>
+            <input className="t-veld" autoFocus list="pf-orgs3" value={x.org} onChange={(e) => zet2('org', e.target.value)} placeholder="bv. UCI, Politie Oostende, To-be seen" /></label>
+          <datalist id="pf-orgs3"><option value={ONS} />{(f.d.leveranciers || []).filter((l) => !isEigen(l.id)).map((l) => <option key={l.id} value={l.naam} />)}</datalist>
+          {orgNaam && !isOns && <span className="pf-stil pf-klein">{opLijst ? `Staat al in de contacten, bij ${catVan(bestaand.id)}.` : bestaand ? 'Bestaat al, komt nu ook in de contacten van deze site.' : 'Nieuwe firma of partner.'}</span>}
+          {orgNaam && !isOns && !opLijst && <label className="pf-veld"><span className="t-label">Categorie</span>
+            <select className="t-veld" value={x.cat || (bestaand ? catVan(bestaand.id) : 'Partners')} onChange={(e) => zet2('cat', e.target.value)}>{cats.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>}
+        </div>
+        <div className="pf-blok"><b>Persoon</b>
+          <div className="pf-velden">
+            <label className="pf-veld"><span className="t-label">Naam</span><input className="t-veld" value={x.naam} onChange={(e) => zet2('naam', e.target.value)} /></label>
+            <label className="pf-veld"><span className="t-label">{isOns ? 'Rol op deze site' : 'Functie'}</span><input className="t-veld" value={x.rol} onChange={(e) => zet2('rol', e.target.value)} /></label>
+            <label className="pf-veld"><span className="t-label">Telefoon</span><input className="t-veld" value={x.telefoon} onChange={(e) => zet2('telefoon', e.target.value)} /></label>
+            <label className="pf-veld"><span className="t-label">E-mail</span><input className="t-veld" type="email" value={x.email} onChange={(e) => zet2('email', e.target.value)} /></label>
+          </div>
+          <label className="pf-rij" style={{ gap: 8 }}><input type="checkbox" checked={!!x.ster} onChange={(e) => zet2('ster', e.target.checked)} /> Sleutelcontact</label>
+          {bestaandPers.length > 0 && <div className="pf-stil pf-klein">Bestaat al: {bestaandPers.map((p) => <button key={p.id} className="pf-link" style={{ marginRight: 8 }} onClick={async () => { if (isOns || !p.leverancier_id || isEigen(p.leverancier_id)) { if (!rolVan.has(p.id)) await f.voegToe('site_rollen', { persoon_id: p.id, rol: x.rol.trim() || null, toegang: 'geen', volgorde: rollen.length }); f.meld(`${p.naam} staat in ons team.`); } else setOpen({ soort: 'persoon', id: p.id }); }}>{p.naam}{p.leverancier_id ? ` · ${lev.get(p.leverancier_id)?.naam || ''}` : ''}</button>)}</div>}
+          <span className="pf-stil pf-klein">Laat de naam leeg om enkel de firma toe te voegen.</span>
+        </div>
+      </Paneel>
+    );
+  };
+
   const firmaPaneel = () => {
     const g = groepen.find((x) => x.id === open.id) || (open.id === 'eigen' ? null : null);
     if (!g) return null;
@@ -320,7 +361,8 @@ export default function TabContacten({ f, naar }) {
           <Zoek waarde={zoek} onChange={setZoek} placeholder="Zoek naam, rol of firma" />
           <button className="t-knop klein" onClick={naarExcel}>Excel</button>
           <button className="t-knop klein" onClick={naarPdf}>PDF</button>
-          {s && <button className="t-knop klein hoofd" onClick={() => setOpen({ soort: 'delen' })}>Delen</button>}
+          {s && <button className="t-knop klein" onClick={() => setOpen({ soort: 'delen' })}>Delen</button>}
+          {s && <button className="t-knop klein hoofd" onClick={() => { setNc({ org: '', naam: '', rol: '', telefoon: '', email: '', cat: '', ster: false }); setOpen({ soort: 'nieuw' }); }}>+ Toevoegen</button>}
         </div>
         {s && losseNamen.length > 0 && (
           <div className="t-melding" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
@@ -359,23 +401,12 @@ export default function TabContacten({ f, naar }) {
             </tbody>
           </table>
         </div>
-        {s && <div className="pf-rij" style={{ gap: 18, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-          <div className="pf-rij" style={{ position: 'relative' }}>
-            <Zoek waarde={kies} onChange={setKies} placeholder="Bestaand contact in het siteteam zetten" />
-            {kandidaten.map((p) => <button key={p.id} className="pf-chip" onClick={() => inTeamZetten(p)}>{p.naam}{p.leverancier_id ? ` · ${lev.get(p.leverancier_id)?.naam || ''}` : ''}</button>)}
-          </div>
-          <div className="pf-rij">
-            <input className="t-veld" style={{ width: 260 }} value={partner} onChange={(e) => setPartner(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && voegPartnerToe(partner)} list="pf-orgs2" placeholder="Firma of dienst toevoegen, bv. To-be seen" aria-label="Firma of dienst toevoegen" />
-            <datalist id="pf-orgs2">{(f.d.leveranciers || []).filter((l) => !waarom.has(l.id) && !isEigen(l.id)).map((l) => <option key={l.id} value={l.naam} />)}</datalist>
-            <button className="t-knop" onClick={() => voegPartnerToe(partner)}>Toevoegen</button>
-            <span className="pf-stil pf-klein">Ook wie niet levert, zoals een veiligheidspartner of een stedelijke dienst. Kies daarna de categorie.</span>
-          </div>
-        </div>}
       </section>
       <TabNotities f={f} tab="contacten" />
       {open?.soort === 'firma' && firmaPaneel()}
       {open?.soort === 'persoon' && persoonPaneel()}
       {open?.soort === 'delen' && delenPaneel()}
+      {open?.soort === 'nieuw' && nieuwPaneel()}
     </div>
   );
 }
