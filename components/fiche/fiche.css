@@ -804,3 +804,4 @@
 .pf-paneellijst { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
 .pf-paneellijst small { color: var(--t-tekst-2); font-weight: 400; }
 .pf-overz dd a { color: var(--t-tekst); }
+.pf-paneelromp > .pf-overz, .pf-paneelromp > .pf-blok, .pf-paneelromp > .pf-sectie { flex-shrink: 0; }
