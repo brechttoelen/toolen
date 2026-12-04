@@ -857,3 +857,6 @@
 .pf-contacttabel td.pf-naamkol { padding-left: 12px !important; }
 .pf-persoonnaam.hoofd { font-weight: 600; }
 .pf-contactacties .pf-ster { font-size: 15px; }
+/* Contacten: categoriebalk blijft donker bij hover (zoals de dagbalk in de planning); zonder kolomtitels staat ze bovenaan vast. */
+.pf-tabel tbody tr.pf-contactcat:hover td { background: #0B1F3F; }
+.pf-contactscroll tr.pf-contactcat td { top: 0; }

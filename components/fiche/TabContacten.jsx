@@ -462,7 +462,7 @@ export default function TabContacten({ f, naar }) {
         </div>
         <div className="pf-tabvak pf-contactscroll" style={{ border: 0 }}>
           <table className="pf-tabel pf-contacttabel" style={{ minWidth: 1000 }}>
-            <thead><tr><th style={{ width: '18%' }}>Organisatie</th><th style={{ width: '17%' }}>Naam</th><th style={{ width: '18%' }}>Rol</th><th style={{ width: 175 }}>Telefoon</th><th>E-mail</th><th style={{ width: 96 }}>Toegang</th><th style={{ width: 96 }} /></tr></thead>
+            <colgroup><col style={{ width: '18%' }} /><col style={{ width: '17%' }} /><col style={{ width: '18%' }} /><col style={{ width: 175 }} /><col /><col style={{ width: 96 }} /><col style={{ width: 96 }} /></colgroup>
             <tbody>
               {!zicht.length && <tr><td colSpan={7} className="pf-leeg">Niets gevonden.</td></tr>}
               {zicht.map((g, gi) => [

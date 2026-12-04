@@ -106,9 +106,23 @@ export function useFiche(planId) {
   }, [meld, laad]);
 
   const planWijzigRef = useRef(null);
+  const planRef = useRef(null);
+  planRef.current = st.plan;
   const planWijzig = useCallback(async (patch) => {
-    setSt((s) => ({ ...s, plan: { ...s.plan, ...patch } }));
-    const r = await maps().from('plannen').update(patch).eq('id', planId).select().single();
+    // instellingen is één json-kolom die meerdere schermen en mensen tegelijk wijzigen. Stuur niet blind het hele
+    // object terug (dat wist wat iemand anders intussen bewaarde): neem enkel de sleutels die hier veranderden,
+    // en zet die op de laatste stand uit de databank.
+    let p = patch;
+    if (patch.instellingen && typeof patch.instellingen === 'object') {
+      const lokaal = planRef.current?.instellingen || {};
+      const gewijzigd = Object.keys({ ...lokaal, ...patch.instellingen }).filter((k) => JSON.stringify(lokaal[k]) !== JSON.stringify(patch.instellingen[k]));
+      const { data: vers } = await maps().from('plannen').select('instellingen').eq('id', planId).maybeSingle();
+      const basis = { ...(vers?.instellingen || lokaal) };
+      for (const k of gewijzigd) { if (patch.instellingen[k] === undefined) delete basis[k]; else basis[k] = patch.instellingen[k]; }
+      p = { ...patch, instellingen: basis };
+    }
+    setSt((s) => ({ ...s, plan: { ...s.plan, ...p } }));
+    const r = await maps().from('plannen').update(p).eq('id', planId).select().single();
     if (r.error) { meld(foutTekst(r.error)); laad(); return false; }
     setSt((s) => ({ ...s, plan: r.data }));
     return true;
