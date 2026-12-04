@@ -180,7 +180,7 @@ export default function TabContacten({ f, naar }) {
       <tr key={`${sl ? 's' : g.id}${p.id}`} className={`pf-persoonrij ${i === 0 ? 'pf-firmaeerste' : ''} ${!sl && i === span - 1 ? 'pf-firmalaatste' : ''}`}>
         <td className="pf-sterkol">{s ? <button className={`pf-ster ${sterren.includes(p.id) ? 'aan' : ''}`} onClick={() => zetSter(p.id)} aria-pressed={sterren.includes(p.id)} title={sterren.includes(p.id) ? 'Geen sleutelcontact meer' : 'Sleutelcontact: bovenaan de lijst en de PDF'}>★</button> : sterren.includes(p.id) && <span className="pf-ster aan">★</span>}</td>
         {(i === 0 || sl) && <td className="pf-orgkol" rowSpan={sl ? 1 : span}>{firmaKnop(g, true)}</td>}
-        <td><button className="pf-persoonnaam" onClick={() => setOpen({ soort: 'persoon', id: p.id })}>{p.naam}</button></td>
+        <td className="pf-naamkol"><button className="pf-persoonnaam" onClick={() => setOpen({ soort: 'persoon', id: p.id })}>{p.naam}</button></td>
         <td>{veld(p, 'rol', 'Rol', r?.rol || (r ? '' : p.functie), (v) => zetRol(p, v))}</td>
         <td style={{ whiteSpace: 'nowrap' }}>{s ? veld(p, 'telefoon', 'Telefoon', p.telefoon) : p.telefoon && <a href={telLink(p.telefoon)}>{p.telefoon}</a>}</td>
         <td>{s ? veld(p, 'email', 'E-mail', p.email) : p.email && <a href={`mailto:${p.email}`}>{p.email}</a>}</td>
