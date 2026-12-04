@@ -824,7 +824,6 @@
 .pf-tabel tr.pf-firmakop .pf-firmanaam { font-weight: 700; font-size: 13.5px; color: #0B1F3F; }
 .pf-tabel tr.pf-firmakop small { color: var(--t-tekst-2); font-size: 12px; }
 .pf-contacttabel tr.pf-persoonrij > td { border-top: 0 !important; padding-top: 2px; padding-bottom: 2px; }
-.pf-contacttabel tr.pf-persoonrij > td:nth-child(2) { padding-left: 18px; }
 .pf-contacttabel tr.pf-persoonrij:last-child > td, .pf-contacttabel tr.pf-persoonrij:has(+ tr.pf-firmakop) > td, .pf-contacttabel tr.pf-persoonrij:has(+ tr.pf-contactcat) > td { padding-bottom: 8px; }
 .pf-slorg { color: var(--t-tekst-2); font-size: 12px; }
 /* Contacten: firma op elke regel in de eerste kolom; lijn enkel tussen firma's. */
@@ -855,3 +854,6 @@
 .pf-contactscroll .pf-tabel thead th { position: sticky; top: 0; z-index: 4; }
 .pf-contactscroll tr.pf-contactcat td { position: sticky; top: 33px; z-index: 3; }
 .pf-losmenu .pf-levpop { right: 0; left: auto; min-width: 320px; }
+.pf-contacttabel td.pf-naamkol { padding-left: 12px !important; }
+.pf-persoonnaam.hoofd { font-weight: 600; }
+.pf-contactacties .pf-ster { font-size: 15px; }
