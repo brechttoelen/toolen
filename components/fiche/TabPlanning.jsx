@@ -7,7 +7,7 @@ import { dagLijst, label, dagNaam, kanTotTekst, kanTot, sleutel, uitSleutel, can
 import { locatieTekst, momentNaam, momentDagen, bestelRijen, aantalTekst, dagVerschil } from './bestelling';
 import { machineLabels } from './machines';
 import { leveringInTaak, STANDAARD_DAG } from './itemPlanning';
-import { StatusKeuze, STATUS_TAAK, Seg, Bewaarveld, TabNotities, DagKiezer, Keuze, Zoek, Paneel, SoortInstel, SoortIcoon } from './gedeeld';
+import { StatusKeuze, STATUS_TAAK, Seg, Bewaarveld, TabNotities, DagKiezer, Keuze, Zoek, Paneel, SoortInstel, SoortIcoon, soortBalk } from './gedeeld';
 import { opId, soortKleur, soortVol, soortInst, soortSorteer } from './data';
 import TaakPaneel from './TaakPaneel';
 import { Icoon } from '../maps/iconen';
@@ -112,6 +112,11 @@ export default function TabPlanning({ f, planId, naar }) {
     if (t.voorbereiding || !(soort === 'Alles' || t.soort === soort) || (t.soort && soortWeg.has(t.soort)) || (enkelOpen && d.status === 'klaar')) continue;
     if (q && !past(t.titel, t.info, t.soort, waarTekst(t, f).tekst, wieTekst(t, d, f))) continue;
     rijen.push({ soort: 'taak', k, uur: uurKort(d.uur_van), d, t });
+    // Over middernacht (tot-uur vóór het van-uur, bv. 22:30 – 04:00): ook op de volgende dag, tot het einduur.
+    if (d.uur_van && d.uur_tot && uurKort(d.uur_tot) < uurKort(d.uur_van)) {
+      const c2 = canoniek(plan, c.anker, c.dag + 1);
+      rijen.push({ soort: 'taak', k: sleutel(c2.anker, c2.dag), uur: '00:00', d, t, vervolg: true });
+    }
   }
   // Een opbouw of afbraak over meerdere dagen staat op elke dag van de periode.
   // Levering die samen met een taak op één regel staat (taak_id): de taak toont ze, geen eigen regel.
@@ -132,7 +137,8 @@ export default function TabPlanning({ f, planId, naar }) {
   // Volle soorten (bv. Beschikbaarheid, Info): meer dan één op dezelfde dag = één balk met alles erin.
   const samenVol = (rs) => {
     const per = new Map();
-    for (const r of rs) if (r.soort === 'taak' && r.t.soort && soortVol(f, r.t.soort)) { if (!per.has(r.t.soort)) per.set(r.t.soort, []); per.get(r.t.soort).push(r); }
+    const inBalk = (sn) => soortBalk(soortInst(f, sn), soortVol(f, sn));
+    for (const r of rs) if (r.soort === 'taak' && r.t.soort && inBalk(r.t.soort)) { if (!per.has(r.t.soort)) per.set(r.t.soort, []); per.get(r.t.soort).push(r); }
     const uit = []; const gedaan = new Set();
     for (const r of rs) {
       const lijstVol = r.soort === 'taak' && r.t.soort ? per.get(r.t.soort) : null;
@@ -140,7 +146,7 @@ export default function TabPlanning({ f, planId, naar }) {
       uit.push(r);
     }
     // Volle soorten (beschikbaarheid, info, externe events) bovenaan de dag: het is context, geen werk.
-    const bovenaan = (r) => r.soort === 'volgroep' || (r.soort === 'taak' && r.t.soort && soortVol(f, r.t.soort));
+    const bovenaan = (r) => r.soort === 'volgroep' || (r.soort === 'taak' && r.t.soort && inBalk(r.t.soort));
     return [...uit.filter(bovenaan), ...uit.filter((r) => !bovenaan(r))];
   };
   const groepen = lijst.map((x) => ({ x, rijen: samenVol((perDag.get(x.k) || []).sort(opUur)) })).filter((g) => g.rijen.length || (legeDagen && !filterAan));
@@ -414,7 +420,7 @@ export default function TabPlanning({ f, planId, naar }) {
         <tr key={`vg${r.naam}${r.k}`} className="pf-soortrij vol pf-volgroep" style={soortKleur(f, r.naam) ? { '--soort': soortKleur(f, r.naam) } : undefined}>
           <td colSpan={6}><span className="pf-volgroepin">
             <span className="kop">{ik(r.naam)}<b>{r.naam}</b></span>
-            <span className="items">{r.rijen.map((x) => <button key={x.d.id} className={`pf-volitem ${x.d.status === 'klaar' ? 'klaar' : ''}`} onClick={() => { setLevOpen(null); setOpen(x.t.id); }}>{x.t.titel.replace(new RegExp(`^(start\\s+)?${r.naam}\\s*`, 'i'), '') || x.t.titel}{x.uur ? <small> {x.uur}</small> : ''}</button>)}</span>
+            <span className="items">{r.rijen.map((x) => <button key={`${x.d.id}${x.vervolg ? 'v' : ''}`} className={`pf-volitem ${x.d.status === 'klaar' ? 'klaar' : ''}`} onClick={() => { setLevOpen(null); setOpen(x.t.id); }}>{x.t.titel.replace(new RegExp(`^(start\\s+)?${r.naam}\\s*`, 'i'), '') || x.t.titel}{x.vervolg ? <small> tot {uurKort(x.d.uur_tot)}</small> : x.uur ? <small> {x.uur}{uurKort(x.d.uur_tot) ? `–${uurKort(x.d.uur_tot)}` : ''}</small> : ''}</button>)}</span>
             <span className="n">{r.rijen.length}</span>
           </span></td>
         </tr>
@@ -427,7 +433,7 @@ export default function TabPlanning({ f, planId, naar }) {
         <tr key={`l${lk}`} className={`${isOpen ? 'gekozen' : ''} ${l.status === 'klaar' ? 'klaar' : ''} ${soortKleur(f, 'Levering') ? `pf-soortrij ${soortVol(f, 'Levering') ? 'vol' : ''} ${soortVol(f, 'Levering') === 'beide' ? 'streep' : ''}` : ''}`} style={soortKleur(f, 'Levering') ? { '--soort': soortKleur(f, 'Levering') } : undefined}><td className="pf-pijlcel"><span className="pf-vakjes"><span /></span></td><td className="pf-uur">{r.uur || '–'}{uurKort(l.uur_tot) && <small>{uurKort(l.uur_tot)}</small>}</td>
           <td><span className="pf-watkop">{ik('Levering') || <span className={`pf-soortik ${l.werk ? 'werk' : 'lev'}`} aria-hidden="true" />}<button className="pf-rijknop wat" aria-expanded={isOpen} title="Openen in het paneel" onClick={() => { setOpen(null); setLevOpen(isOpen ? null : lk); }}>{l.naam || levTitel(l)}</button></span>
             {(l.naam || l.wat || kanTotTekst(plan, l)) && <small style={{ color: 'var(--t-tekst)' }}>{[l.naam && levTitel(l), kanTotTekst(plan, l), l.wat].filter(Boolean).join(' · ')}</small>}
-            {machBij.levering.get(l.id) && <small className="pf-machlabel" title="Machines voor deze regel (tab Machines)">{machBij.levering.get(l.id)}</small>}</td>
+            </td>
           <td>{waar || (levItemIds(l).length ? <span className="pf-stil">{levItemIds(l).length} {levItemIds(l).length === 1 ? 'item' : 'items'} op de kaart</span> : l.werk ? <span className="pf-stil">–</span> : <span className="pf-stil">Leverpunt ontbreekt</span>)}</td>
           <td>{l.lev?.naam && naar ? <button className="pf-link" onClick={() => naar('leveranciers', { lev: l.site_leverancier_id })}>{l.lev.naam}</button> : l.lev?.naam}</td>
           <td><StatusKeuze waarde={l.status} opties={STATUS_TAAK} uit={!f.schrijven} label="Status levering" onChange={(v) => f.wijzig('leveringen', l.id, { status: v })} /></td></tr>,
@@ -437,12 +443,12 @@ export default function TabPlanning({ f, planId, naar }) {
     const meer = dagen.filter((x) => x.taak_id === t.id).length;
     
     return [
-      <tr key={d.id} className={`${sel.has(d.id) || open === t.id ? 'gekozen' : ''} ${d.status === 'klaar' ? 'klaar' : ''} ${soortKleur(f, t.soort) ? `pf-soortrij ${soortVol(f, t.soort) ? 'vol' : ''} ${soortVol(f, t.soort) === 'beide' ? 'streep' : ''}` : ''}`} style={soortKleur(f, t.soort) ? { '--soort': soortKleur(f, t.soort) } : undefined}>
+      <tr key={`${d.id}${r.vervolg ? 'v' : ''}`} className={`${r.vervolg ? 'vervolg' : ''} ${sel.has(d.id) || open === t.id ? 'gekozen' : ''} ${d.status === 'klaar' ? 'klaar' : ''} ${soortKleur(f, t.soort) ? `pf-soortrij ${soortVol(f, t.soort) ? 'vol' : ''} ${soortVol(f, t.soort) === 'beide' ? 'streep' : ''}` : ''}`} style={soortKleur(f, t.soort) ? { '--soort': soortKleur(f, t.soort) } : undefined}>
         <td className="pf-pijlcel"><span className="pf-vakjes">{f.schrijven ? <input type="checkbox" checked={sel.has(d.id)} onChange={() => kies(d.id)} aria-label="Selecteren" /> : <span />}</span></td>
-        <td className="pf-uur">{r.uur || '–'}{uurKort(d.uur_tot) && <small>{uurKort(d.uur_tot)}</small>}</td>
+        <td className="pf-uur">{r.vervolg ? <><small>vervolg</small>tot {uurKort(d.uur_tot)}</> : <>{r.uur || '–'}{uurKort(d.uur_tot) && <small>{uurKort(d.uur_tot)}{uurKort(d.uur_tot) < (r.uur || '') ? ' +1' : ''}</small>}</>}</td>
         <td><span className="pf-watkop">{ik(t.soort) || <span className="pf-soortik taak" aria-hidden="true" />}<button className="pf-rijknop wat" onClick={() => { setLevOpen(null); setOpen(t.id); }}>{t.titel}</button></span>
           <small>{[t.soort, t.relatie === 'afbraak' && 'afbraak', meer > 1 && `${meer} dagen`, ...levBijTaak(t).map((l) => `met ${momentNaam(l).toLowerCase()} ${l.lev?.naam || ''}`.trim())].filter(Boolean).join(' · ')}</small>
-          {machBij.taak.get(t.id) && <small className="pf-machlabel" title="Machines voor deze taak (tab Machines)">{machBij.taak.get(t.id)}</small>}</td>
+          </td>
         <td>{w.tekst ? <span className={w.verloren ? 'pf-let' : ''}>{w.tekst}{w.verloren && <small>koppeling met de kaart verloren</small>}</span> : <span className="pf-stil">–</span>}</td>
         <td className={wie ? '' : 'pf-let'}>{wie || 'Niemand'}</td>
         <td><StatusKeuze waarde={d.status} opties={STATUS_TAAK} label={`Status van ${t.titel}`} uit={!f.schrijven}

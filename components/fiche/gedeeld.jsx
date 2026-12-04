@@ -264,6 +264,9 @@ export function SoortIcoon({ naam, kleur, maat = 16 }) {
   return <span className="pf-soorticoon" style={{ color: kleur || undefined }}><Icoon naam={ICOON_ALIAS[naam] || naam} maat={maat} /></span>;
 }
 // Pop-up: per soort kleur, weergave (streepje, volle rij of beide), icoon, tonen of verbergen, volgorde en naam.
+// Samen in één balk per dag: ingesteld, anders standaard voor soorten met een volle rij.
+export const soortBalk = (inst, vol) => (inst?.balk ?? !!vol);
+
 export function SoortInstel({ soorten, inst, vol, verborgen, vast = [], uit = false, sub = '', onKleur, onZet, onVerberg, onVolgorde, onHernoem, onSluit }) {
   useEffect(() => { const k = (e) => { if (e.key === 'Escape') onSluit(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onSluit]);
   const [open, setOpen] = useState(null);
@@ -290,6 +293,13 @@ export function SoortInstel({ soorten, inst, vol, verborgen, vast = [], uit = fa
                   <button type="button" role="radio" aria-checked={!v} className={!v ? 'aan' : ''} disabled={uit || !k} onClick={() => onKleur(x, k, false)}>Streepje</button>
                   <button type="button" role="radio" aria-checked={v === true} className={v === true ? 'aan' : ''} disabled={uit || !k} onClick={() => onKleur(x, k, true)}>Volle rij</button>
                   <button type="button" role="radio" aria-checked={v === 'beide'} className={v === 'beide' ? 'aan' : ''} disabled={uit || !k} onClick={() => onKleur(x, k, 'beide')}>Beide</button>
+                </span>
+                <span className="t-label">Per dag</span>
+                <span className="pf-segment" role="radiogroup" aria-label={`Per dag voor ${x}`}>
+                  {(() => { const balk = soortBalk(e, v); return <>
+                    <button type="button" role="radio" aria-checked={!balk} className={!balk ? 'aan' : ''} disabled={uit} onClick={() => onZet(x, { balk: false })}>Elk apart</button>
+                    <button type="button" role="radio" aria-checked={balk} className={balk ? 'aan' : ''} disabled={uit} onClick={() => onZet(x, { balk: true })} title="Alles van deze soort op dezelfde dag samen in één balk, bovenaan de dag">Samen in één balk, bovenaan</button>
+                  </>; })()}
                 </span>
                 <span className="t-label">Icoon</span>
                 <span className="pf-icoonkeuze" role="radiogroup" aria-label={`Icoon voor ${x}`}>
