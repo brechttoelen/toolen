@@ -650,25 +650,25 @@ function Voorbereiding({ f, onOpen }) {
 
 function Programma({ f }) {
   const { plan } = f;
-  const lijst = [...(f.d.programma || [])].sort((a, b) => (a.anker === b.anker ? a.dag - b.dag : a.anker === 'start' ? -1 : 1) || String(a.uur_van || '99').localeCompare(String(b.uur_van || '99')));
-  const w = wedstrijd(plan);
-  const dagOpties = w ? Array.from({ length: w.lengte }, (_, i) => i) : [0];
-  const [nieuw, setNieuw] = useState({ dag: 0, uur: '', wat: '' });
+  const lijst = [...(f.d.programma || [])].sort((a, b) => volgorde(plan, a, b) || String(a.uur_van || '99').localeCompare(String(b.uur_van || '99')));
+  const [nieuw, setNieuw] = useState({ anker: 'start', dag: 0, uur: '', wat: '' });
   const toe = async () => {
     if (!nieuw.wat.trim()) return;
     const u = leesUur(nieuw.uur);
-    await f.voegToe('programma', { anker: 'start', dag: Number(nieuw.dag) || 0, uur_van: u, wat: nieuw.wat.trim() });
+    if (nieuw.uur && !u) return f.meld('Uur niet herkend, bv. 14:10');
+    const c = canoniek(plan, nieuw.anker, nieuw.dag);
+    await f.voegToe('programma', { anker: c.anker, dag: c.dag, uur_van: u, wat: nieuw.wat.trim() });
     setNieuw({ ...nieuw, uur: '', wat: '' });
   };
   return <>
-    <div className="t-melding">Het programma van de wedstrijd, op uur gesorteerd. Het staat ook in de dagplanning (Programma tonen).</div>
+    <div className="t-melding">Het programma en de side events, op datum en uur. Kies gerust een dag voor de wedstrijd. Alles staat ook in de dagplanning (Programma tonen).</div>
     <div className="pf-tabvak"><table className="pf-tabel">
-      <thead><tr>{dagOpties.length > 1 && <th style={{ width: 110 }}>Dag</th>}<th style={{ width: 90 }}>Uur</th><th>Wat</th><th style={{ width: 90 }} /></tr></thead>
+      <thead><tr><th style={{ width: 190 }}>Datum</th><th style={{ width: 90 }}>Uur</th><th>Wat</th><th style={{ width: 90 }} /></tr></thead>
       <tbody>
         {!lijst.length && <tr><td colSpan={4} className="pf-leeg">Nog geen programma.</td></tr>}
         {lijst.map((p) => (
           <tr key={p.id}>
-            {dagOpties.length > 1 && <td>{label(plan, p.anker, p.dag)}</td>}
+            <td><DagKiezer plan={plan} anker={p.anker} dag={p.dag} uit={!f.schrijven} label="Datum" onChange={(x) => { if (!x) return; const c = canoniek(plan, x.anker, x.dag); f.wijzig('programma', p.id, { anker: c.anker, dag: c.dag }); }} /></td>
             <td><Bewaarveld waarde={uurKort(p.uur_van)} uit={!f.schrijven} label="Uur" klasse="pf-cel" onBewaar={(v) => { const u = leesUur(v); if (v && !u) return f.meld('Uur niet herkend, bv. 14:10'); f.wijzig('programma', p.id, { uur_van: u }); }} /></td>
             <td><Bewaarveld waarde={p.wat} uit={!f.schrijven} label="Wat" onBewaar={(v) => v.trim() && f.wijzig('programma', p.id, { wat: v.trim() })} /></td>
             <td>{f.schrijven && <button className="t-knop klein stil" onClick={() => f.wis('programma', p.id)}>Verwijderen</button>}</td>
@@ -676,7 +676,7 @@ function Programma({ f }) {
         ))}
       </tbody>
       {f.schrijven && <tfoot><tr>
-        {dagOpties.length > 1 && <td><select className="t-veld" style={{ height: 30 }} value={nieuw.dag} onChange={(e) => setNieuw({ ...nieuw, dag: e.target.value })} aria-label="Dag">{dagOpties.map((i) => <option key={i} value={i}>{label(plan, 'start', i)}</option>)}</select></td>}
+        <td><DagKiezer plan={plan} anker={nieuw.anker} dag={nieuw.dag} label="Datum" onChange={(x) => x && setNieuw({ ...nieuw, anker: x.anker, dag: x.dag })} /></td>
         <td><input className="t-veld" style={{ height: 30, width: 70 }} value={nieuw.uur} onChange={(e) => setNieuw({ ...nieuw, uur: e.target.value })} placeholder="14:10" aria-label="Uur" /></td>
         <td><input className="t-veld" style={{ height: 30, width: '100%', boxSizing: 'border-box' }} value={nieuw.wat} onChange={(e) => setNieuw({ ...nieuw, wat: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && toe()} placeholder="Start Women Elite" aria-label="Wat" /></td>
         <td><button className="t-knop klein hoofd" onClick={toe}>Toevoegen</button></td>
