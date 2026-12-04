@@ -666,3 +666,10 @@
 .pf-teplannen li .t { flex: 1; display: grid; min-width: 0; }
 .pf-teplannen li small { color: #6B7280; }
 .pf-soortik.oph { background: #7C3AED; border-radius: 50%; }
+/* Taak: team (meer verantwoordelijken, met wie) */
+.pf-teamblok { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pf-teamblok > div { display: grid; gap: 6px; align-content: start; }
+.pf-teamlijst { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.pf-teamlijst li { display: flex; align-items: center; gap: 8px; background: #F3F4F6; border-radius: 8px; padding: 4px 8px; }
+.pf-teamlijst .n { flex: 1; font-weight: 600; min-width: 0; }
+@media (max-width: 700px) { .pf-teamblok { grid-template-columns: 1fr; } }

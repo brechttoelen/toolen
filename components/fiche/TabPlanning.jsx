@@ -14,11 +14,16 @@ import { Icoon } from '../maps/iconen';
 import { useUrlStaat } from '../urlStaat';
 import RijKaart from './RijKaart';
 import { bevestig } from '../maps/dialoog';
+import { wieKort, teamVan } from './team';
 
 const opUur = (a, b) => String(a.uur || '99').localeCompare(String(b.uur || '99'));
 
 export function wieTekst(t, d, f) {
   const p = opId(f.d.personen); const l = opId(f.d.leveranciers);
+  if (!d?.uitvoerder_persoon_id && teamVan(t).length) {
+    const k = wieKort(t, p); const heeftVer = !!(t.wie_persoon_id || t.wie_persoon_tekst || teamVan(t).some((x) => x.rol === 'verantwoordelijk'));
+    return heeftVer ? k : [l.get(t.wie_leverancier_id)?.naam || t.wie_tekst, k].filter(Boolean).join(' ');
+  }
   return p.get(d?.uitvoerder_persoon_id)?.naam || p.get(t.wie_persoon_id)?.naam || t.wie_persoon_tekst || l.get(t.wie_leverancier_id)?.naam || t.wie_tekst || '';
 }
 export function waarTekst(t, f) {

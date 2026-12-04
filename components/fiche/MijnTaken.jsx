@@ -19,10 +19,13 @@ export default function MijnTaken() {
     const p = await maps().from('personen').select('id').eq('user_id', ik.id);
     const ids = (p.data || []).map((x) => x.id);
     if (!ids.length) { setSt({ laden: false, fout: '', rijen: [], plannen: new Map(), geenPersoon: true }); return; }
-    const [d1, t1] = await Promise.all([
+    // Ook taken waar ik in het team sta (mee verantwoordelijk of ik help mee).
+    const [d1, t0, ...tTeam] = await Promise.all([
       maps().from('taak_dagen').select('*').in('uitvoerder_persoon_id', ids),
       maps().from('taken').select('*').in('wie_persoon_id', ids),
+      ...ids.map((id) => maps().from('taken').select('*').contains('team', [{ p: id }])),
     ]);
+    const t1 = { error: t0.error || tTeam.find((x) => x.error)?.error || null, data: [...new Map([...(t0.data || []), ...tTeam.flatMap((x) => x.data || [])].map((t) => [t.id, t])).values()] };
     if (d1.error || t1.error) { setSt({ laden: false, fout: foutTekst(d1.error || t1.error), rijen: [], plannen: new Map() }); return; }
     const extra = t1.data?.length ? await maps().from('taak_dagen').select('*').in('taak_id', t1.data.map((t) => t.id)) : { data: [] };
     const dagen = new Map([...(d1.data || []), ...(extra.data || [])].map((d) => [d.id, d]));
