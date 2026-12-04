@@ -167,6 +167,9 @@ export default function Eigenschappen(props) {
   const eigenStijl = item.stijl && Object.keys(item.stijl).some((k) => !WEERGAVE.includes(k));
   const velden = item.velden || {};
   const zetVeld = (k, v) => onWijzig({ velden: { ...velden, [k]: v } });
+  // Items met een bouwer (tent, container, stelling, truss, wand): de 3D-render staat bij de bouwer.
+  const lijnG = item.geometrie?.type === 'LineString';
+  const heeftBouwer = !!el && ((item.parameters?.midden && (isTentBouw(el) || isContainerDeel(el))) || (lijnG && (el.eigenschappen?.stelling || isWand(el) || (el.tekenwijze === 'lijn' && /truss/i.test(el.categorie || '')))));
   const tekening = item.soort === 'element' ? el?.eigenschappen?.tekening : null;
   // Vlakvullend element: maten springen naar een veelvoud van één stuk.
   const modMaat = (as) => { if (!el?.eigenschappen?.module) return null; const r = Number(p.module_rot) === 90; return Number(as === 'b' ? (r ? el.diepte_m : el.breedte_m) : (r ? el.breedte_m : el.diepte_m)) || null; };
@@ -742,6 +745,11 @@ export default function Eigenschappen(props) {
         {isContainerDeel(el) && item.parameters?.midden && <ContainerBlok it={item} el={el} items={items} elementen={elementen} elementenMap={elementenMap} schrijven={schrijven} onActie={onActie} />}
         {isTentBouw(el) && item.parameters?.midden && <TentBlok it={item} el={el} doeken={alleDoeken} items={items} elementen={elementen} elementenMap={elementenMap} schrijven={schrijven} onZet={(tent) => onWijzig({ velden: { ...(item.velden || {}), tent } })} onVloer={(id) => onWijzig({ velden: { ...(item.velden || {}), vloer: id || null } })} onActie={onActie} />}
         {el && el.eigenschappen?.stelling3d && !isStellingBouw(item) && <Vaste3D item={item} el={el} />}
+        {heeftBouwer && (!ro || velden.renders?.length > 0) && (
+          <div className="fm-sectie fm-renderbouwer"><div className="fm-kop">3D-render{velden.renders?.length > 1 ? `s · ${velden.renders.length}` : ''}</div>
+            <RendersBewerken renders={velden.renders} ro={ro} onZet={(l) => zetVeld('renders', l)} />
+          </div>
+        )}
         {el && el.eigenschappen?.stelling && item.geometrie?.type === 'LineString' && <StellingBlok it={item} el={el} doeken={alleDoeken} schrijven={schrijven} onZet={(stelling, extra) => onWijzig({ velden: { ...(item.velden || {}), stelling, ...(extra || {}) } })} />}
         {el && el.tekenwijze === 'lijn' && /truss/i.test(el.categorie || '') && !isWand(el) && !el.eigenschappen?.stelling && item.geometrie?.type === 'LineString' && <TrussBlok it={item} el={el} doeken={trussDoeken} schrijven={schrijven} onZet={(truss, g) => onWijzig({ velden: { ...(item.velden || {}), truss }, ...(g ? { geometrie: g } : {}) })} />}
         {isWand(el) && item.geometrie?.type === 'LineString' && (() => {
@@ -1347,7 +1355,7 @@ export default function Eigenschappen(props) {
         </Blok>
       )}
       {heeftModule('fiche') && item.plan_id && <FicheItemBlok item={item} plan={plan} schrijven={schrijven} groepAantal={groepAantal} groepNaam={groepNaam} />}
-      {item.soort !== 'tekst' && item.soort !== 'notitie' && (!ro || velden.renders?.length > 0) && (
+      {item.soort !== 'tekst' && item.soort !== 'notitie' && !heeftBouwer && (!ro || velden.renders?.length > 0) && (
         <Blok titel={`3D-renders${velden.renders?.length ? ` · ${velden.renders.length}` : ''}`} open={!!velden.renders?.length}>
           <RendersBewerken renders={velden.renders} ro={ro} onZet={(l) => zetVeld('renders', l)} />
         </Blok>
