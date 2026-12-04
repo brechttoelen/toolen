@@ -805,3 +805,7 @@
 .pf-paneellijst small { color: var(--t-tekst-2); font-weight: 400; }
 .pf-overz dd a { color: var(--t-tekst); }
 .pf-paneelromp > .pf-overz, .pf-paneelromp > .pf-blok, .pf-paneelromp > .pf-sectie { flex-shrink: 0; }
+/* Contacten: smalle categoriekop. */
+.pf-tabel tr.pf-contactcat td { padding: 4px 12px !important; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; line-height: 1.4; }
+.pf-tabel tr.pf-contactcat:not(:first-child) td { border-top-width: 14px; }
+.pf-tabel tr.pf-contactcat td span { font-size: 11px; }
