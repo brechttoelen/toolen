@@ -41,7 +41,7 @@ export function Bewaartekst({ waarde, onBewaar, placeholder = '', label, uit = f
 }
 
 export function Paneel({ titel, sub, onSluit, children, voet, naast = false, knoppen = null }) {
-  useEffect(() => { const k = (e) => { if (e.key === 'Escape') onSluit(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onSluit]);
+  useEffect(() => { const k = (e) => { if (e.key !== 'Escape' || e.defaultPrevented) return; const el = e.target; if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) { el.blur?.(); return; } onSluit(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onSluit]);
   return (
     <div className={`pf-achter ${naast ? 'naast' : ''}`} onClick={(e) => { if (e.target === e.currentTarget) onSluit(); }}>
       <aside className="pf-paneel" role="dialog" aria-label={titel}>
