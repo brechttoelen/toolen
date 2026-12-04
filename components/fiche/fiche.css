@@ -833,3 +833,9 @@
 .pf-contacttabel tr.pf-persoonrij.pf-firmaeerste > td { border-top: 1px solid #DDE2EA !important; }
 .pf-contacttabel tr.pf-contactcat + tr.pf-persoonrij > td { border-top: 0 !important; }
 .pf-contacttabel tr.pf-persoonrij .pf-firmanaam { font-weight: 600; color: #0B1F3F; }
+.pf-firmacel { display: flex; flex-direction: column; min-width: 0; }
+.pf-firmacel small { color: var(--t-tekst-2); font-size: 11.5px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-catrij { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+.pf-catpijlen { display: flex; flex-direction: column; }
+.pf-catpijlen button { border: 0; background: none; font-size: 9px; line-height: 1; padding: 1px 4px; color: var(--t-tekst-2); cursor: pointer; }
+.pf-catpijlen button:disabled { opacity: .3; cursor: default; }

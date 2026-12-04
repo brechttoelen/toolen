@@ -50,7 +50,7 @@ export default function TabContacten({ f, naar }) {
 
   // Groepen: eerst ons team, dan de firma's alfabetisch.
   const q = zoek.trim().toLowerCase();
-  const past = (p, g) => !q || g.naam.toLowerCase().includes(q) || `${p.naam} ${p.functie || ''} ${rolVan.get(p.id)?.rol || ''} ${p.telefoon || ''} ${p.email || ''}`.toLowerCase().includes(q);
+  const past = (p, g) => !q || g.naam.toLowerCase().includes(q) || String(f.plan.instellingen?.contact_wat?.[g.id] || '').toLowerCase().includes(q) || `${p.naam} ${p.functie || ''} ${rolVan.get(p.id)?.rol || ''} ${p.telefoon || ''} ${p.email || ''}`.toLowerCase().includes(q);
   const eigenPers = rollen.filter((r) => isEigen(pers.get(r.persoon_id)?.leverancier_id)).sort((a, b) => a.volgorde - b.volgorde).map((r) => pers.get(r.persoon_id)).filter(Boolean);
   const inst = f.plan.instellingen || {};
   const cats = Array.isArray(inst.contact_categorieen) && inst.contact_categorieen.length ? inst.contact_categorieen : STANDAARD_CAT;
@@ -66,12 +66,27 @@ export default function TabContacten({ f, naar }) {
     }
     zetInst({ contact_categorie: { ...(inst.contact_categorie || {}), [id]: v } });
   };
-  const beheerCats = async () => {
-    const t = await vraagTekst('Categorieën, één per regel. De volgorde is de volgorde in de lijst.', cats.join('\n'), { titel: 'Categorieën', ok: 'Bewaren', lang: true });
-    if (t == null) return;
-    const lijst = [...new Set(t.split('\n').map((x) => x.trim()).filter(Boolean))];
-    if (lijst.length) zetInst({ contact_categorieen: lijst });
+  // Categorieën beheren: hernoemen (firma's gaan mee), volgorde, weghalen (firma's naar de eerste categorie), toevoegen.
+  const hernoemCat = (oud, nieuwN) => {
+    const n = nieuwN.trim(); if (!n || n === oud) return;
+    if (cats.includes(n)) return f.meld(`${n} bestaat al.`);
+    const map = Object.fromEntries(Object.entries(inst.contact_categorie || {}).map(([k, v]) => [k, v === oud ? n : v]));
+    // Firma's die impliciet in deze categorie zaten (standaard Leveranciers of Partners), krijgen de nieuwe naam expliciet.
+    for (const g of groepen) if (!g.eigen && g.cat === oud) map[g.id] = n;
+    zetInst({ contact_categorieen: cats.map((c) => (c === oud ? n : c)), contact_categorie: map });
   };
+  const schuifCat = (c, d) => { const l = [...cats]; const i = l.indexOf(c); const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; zetInst({ contact_categorieen: l }); };
+  const wisCat = async (c) => {
+    const n = groepen.filter((g) => g.cat === c).length;
+    const rest = cats.filter((x) => x !== c);
+    if (!rest.length) return;
+    if (n && !(await bevestig(`${c} weghalen? ${n} ${n === 1 ? 'firma gaat' : "firma's gaan"} naar ${rest[0]}.`, { ok: 'Weghalen' }))) return;
+    const map = Object.fromEntries(Object.entries(inst.contact_categorie || {}).map(([k, v]) => [k, v === c ? rest[0] : v]));
+    for (const g of groepen) if (!g.eigen && g.cat === c) map[g.id] = rest[0];
+    zetInst({ contact_categorieen: rest, contact_categorie: map });
+  };
+  const [nieuweCat, setNieuweCat] = useState('');
+  const beheerCats = () => setOpen({ soort: 'cats' });
   const catVolg = (c) => { const i = cats.indexOf(c); return i < 0 ? 999 : i; };
   const groepen = [
     { id: 'eigen', naam: eigenLev?.naam || 'Eigen organisatie', cat: 'Ons team', lev: eigenLev?.id || null, w: [], p: eigenPers, eigen: true },
@@ -124,7 +139,7 @@ export default function TabContacten({ f, naar }) {
     for (const g of groepen.filter((x) => cat === 'Alles' || x.cat === cat)) {
       if (g.cat !== vorige) { rijen.push([g.cat, '', '', '', '', '', '']); vorige = g.cat; }
       if (!g.p.length) rijen.push(['', '', '', '', g.naam, g.cat, '']);
-      for (const p of g.p) { const r = rolVan.get(p.id); rijen.push([p.naam, r?.rol || p.functie || '', p.telefoon || '', p.email || '', g.naam, g.cat, r ? TOEGANG[r.toegang] || '' : '']); }
+      for (const p of g.p) { const r = rolVan.get(p.id); rijen.push([p.naam, r?.rol || p.functie || '', p.telefoon || '', p.email || '', watVan(g.id) ? `${g.naam} (${watVan(g.id)})` : g.naam, g.cat, r ? TOEGANG[r.toegang] || '' : '']); }
     }
     return rijen;
   };
@@ -153,7 +168,7 @@ export default function TabContacten({ f, naar }) {
     return (
       <tr key={`${sl ? 's' : g.id}${p.id}`} className={`pf-persoonrij ${i === 0 ? 'pf-firmaeerste' : ''}`}>
         <td className="pf-sterkol">{s ? <button className={`pf-ster ${sterren.includes(p.id) ? 'aan' : ''}`} onClick={() => zetSter(p.id)} aria-pressed={sterren.includes(p.id)} title={sterren.includes(p.id) ? 'Geen sleutelcontact meer' : 'Sleutelcontact: bovenaan de lijst en de PDF'}>★</button> : sterren.includes(p.id) && <span className="pf-ster aan">★</span>}</td>
-        <td className="pf-orgkol">{firmaKnop(g)}</td>
+        <td className="pf-orgkol">{firmaKnop(g, i === 0 || sl)}</td>
         <td><button className="pf-persoonnaam" onClick={() => setOpen({ soort: 'persoon', id: p.id })}>{p.naam}</button></td>
         <td>{veld(p, 'rol', 'Rol', r?.rol || (r ? '' : p.functie), (v) => zetRol(p, v))}</td>
         <td style={{ whiteSpace: 'nowrap' }}>{s ? veld(p, 'telefoon', 'Telefoon', p.telefoon) : p.telefoon && <a href={telLink(p.telefoon)}>{p.telefoon}</a>}</td>
@@ -168,7 +183,9 @@ export default function TabContacten({ f, naar }) {
       </tr>
     );
   };
-  const firmaKnop = (g) => <button className="pf-firmanaam" onClick={() => setOpen({ soort: 'firma', id: g.id })} title={g.w.length ? `Op de lijst omdat: ${g.w.join(', ')}` : g.naam}>{g.naam}</button>;
+  // Wat een firma doet op deze site (instellingen.contact_wat), als tweede regel onder de naam.
+  const watVan = (id) => inst.contact_wat?.[id] || '';
+  const firmaKnop = (g, metWat = false) => <span className="pf-firmacel"><button className="pf-firmanaam" onClick={() => setOpen({ soort: 'firma', id: g.id })} title={g.w.length ? `Op de lijst omdat: ${g.w.join(', ')}` : g.naam}>{g.naam}</button>{metWat && watVan(g.id) && <small>{watVan(g.id)}</small>}</span>;
 
   // Taken waar een firma of persoon bij betrokken is, op dag gesorteerd zoals de planning.
   const takenVan = (pred) => (f.d.taken || []).filter(pred).slice(0, 12);
@@ -220,6 +237,27 @@ export default function TabContacten({ f, naar }) {
   // Toevoegen: één zijpaneel voor een persoon bij een firma, een nieuwe firma of partner, of iemand van ons team.
   const [nc, setNc] = useState(null);
   const ONS = eigenLev?.naam ? `Ons team · ${eigenLev.naam}` : 'Ons team';
+  const catsPaneel = () => (
+    <Paneel titel="Categorieën" sub="Groepen in de contactenlijst" onSluit={() => setOpen(null)} voet={<><span style={{ flex: 1 }} /><button className="t-knop hoofd" onClick={() => setOpen(null)}>Klaar</button></>}>
+      <div className="pf-blok"><b>Ons team</b><span className="pf-stil pf-klein">Staat altijd bovenaan.</span></div>
+      <div className="pf-blok">
+        {cats.map((c, i) => (
+          <div key={c} className="pf-catrij">
+            <span className="pf-catpijlen"><button disabled={i === 0} onClick={() => schuifCat(c, -1)} aria-label={`${c} hoger`}>▲</button><button disabled={i === cats.length - 1} onClick={() => schuifCat(c, 1)} aria-label={`${c} lager`}>▼</button></span>
+            <Bewaarveld klasse="t-veld" waarde={c} label={`Naam van ${c}`} onBewaar={(v) => hernoemCat(c, v)} />
+            <span className="pf-stil pf-klein" style={{ whiteSpace: 'nowrap' }}>{groepen.filter((g) => g.cat === c).length} firma&apos;s</span>
+            <button className="pf-link pf-stil" disabled={cats.length < 2} onClick={() => wisCat(c)}>weghalen</button>
+          </div>
+        ))}
+        <div className="pf-rij" style={{ gap: 8 }}>
+          <input className="t-veld" style={{ flex: 1 }} value={nieuweCat} onChange={(e) => setNieuweCat(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && nieuweCat.trim() && !cats.includes(nieuweCat.trim())) { zetInst({ contact_categorieen: [...cats, nieuweCat.trim()] }); setNieuweCat(''); } }} placeholder="Nieuwe categorie, bv. Catering" aria-label="Nieuwe categorie" />
+          <button className="t-knop" disabled={!nieuweCat.trim() || cats.includes(nieuweCat.trim())} onClick={() => { zetInst({ contact_categorieen: [...cats, nieuweCat.trim()] }); setNieuweCat(''); }}>Toevoegen</button>
+        </div>
+        <span className="pf-stil pf-klein">Een firma zet je in een categorie via haar paneel: klik op de naam van de firma.</span>
+      </div>
+    </Paneel>
+  );
+
   const nieuwPaneel = () => {
     const x = nc || {}; const zet2 = (k, v) => setNc({ ...x, [k]: v });
     const orgNaam = x.org.trim();
@@ -283,12 +321,16 @@ export default function TabContacten({ f, naar }) {
         voet={<>{s && extra.includes(g.id) && <button className="t-knop gevaar" onClick={() => { zetExtra(extra.filter((x) => x !== g.id)); setOpen(null); }}>Weghalen uit de contacten</button>}<span style={{ flex: 1 }} /><button className="t-knop hoofd" onClick={() => setOpen(null)}>Klaar</button></>}>
         <dl className="pf-overz">
           <div><dt>Categorie</dt><dd><b>{g.cat}</b>{g.w.length > 0 && <span className="sub">op de lijst: {g.w.join(', ')}</span>}</dd></div>
+          {!g.eigen && <div><dt>Doet</dt><dd>{watVan(g.id) || <span className="leeg let">Nog niet ingevuld</span>}</dd></div>}
           <div><dt>Contacten</dt><dd>{alle.length ? <span className="pf-paneellijst">{alle.map((p) => <button key={p.id} className="pf-link" onClick={() => setOpen({ soort: 'persoon', id: p.id })}>{p.naam}{(rolVan.get(p.id)?.rol || p.functie) && <small> · {rolVan.get(p.id)?.rol || p.functie}</small>}</button>)}</span> : <span className="leeg let">Nog geen contactpersoon</span>}</dd></div>
           {!g.eigen && <div><dt>Taken</dt><dd>{takenLijst(ts)}</dd></div>}
           {!g.eigen && sl && <div><dt>Leverancier</dt><dd><span>{nLev ? `${nLev} ${nLev === 1 ? 'levering of ophaling' : 'leveringen en ophalingen'}` : 'Nog geen leveringen'}</span>{naar && <button className="pf-link" onClick={() => naar('leveranciers')}>Naar Leveranciers ›</button>}</dd></div>}
         </dl>
         {s && <>
           <div className="pf-sectie">Instellen</div>
+          {!g.eigen && <div className="pf-blok"><b>Wat doen ze op deze site?</b>
+            <Bewaarveld klasse="t-veld" waarde={watVan(g.id)} label="Wat doet deze firma" placeholder="bv. Shuttlebussen, Tribunes en podia, Veiligheid" onBewaar={(v) => zetInst({ contact_wat: { ...(inst.contact_wat || {}), [g.id]: v.trim() || undefined } })} />
+          </div>}
           {!g.eigen && <div className="pf-blok"><b>Categorie</b>
             <select className="t-veld" style={{ width: '100%' }} value={g.cat} onChange={(e) => kiesCat(g.id, e.target.value)} aria-label="Categorie">{[...new Set([...cats, g.cat])].map((c) => <option key={c} value={c}>{c}</option>)}<option value="__nieuw">Nieuwe categorie…</option></select>
           </div>}
@@ -381,7 +423,7 @@ export default function TabContacten({ f, naar }) {
               {!zicht.length && <tr><td colSpan={8} className="pf-leeg">Niets gevonden.</td></tr>}
               {zicht.map((g, gi) => [
                 (gi === 0 || zicht[gi - 1].cat !== g.cat) && <tr key={`c${g.cat}`} className="pf-contactcat"><td colSpan={8}>{g.cat}<span>{catTel.get(g.cat) || 0}</span></td></tr>,
-                !g.p.length && !nieuw[g.id] && <tr key={`l${g.id}`} className="pf-persoonrij pf-firmaeerste"><td /><td className="pf-orgkol">{firmaKnop(g)}</td><td colSpan={2} className="pf-stil">{g.eigen ? 'Nog niemand van ons team op deze site.' : 'Nog geen contactpersoon'}{s && <> · <button className="pf-link" onClick={() => setNieuw({ ...nieuw, [g.id]: { ...LEEG } })}>toevoegen</button></>}</td><td colSpan={4} /></tr>,
+                !g.p.length && !nieuw[g.id] && <tr key={`l${g.id}`} className="pf-persoonrij pf-firmaeerste"><td /><td className="pf-orgkol">{firmaKnop(g, true)}</td><td colSpan={2} className="pf-stil">{g.eigen ? 'Nog niemand van ons team op deze site.' : 'Nog geen contactpersoon'}{s && <> · <button className="pf-link" onClick={() => setNieuw({ ...nieuw, [g.id]: { ...LEEG } })}>toevoegen</button></>}</td><td colSpan={4} /></tr>,
                 ...g.p.map((p, i) => persoonRij(p, g, i)),
                 s && nieuw[g.id] && (
                   <tr key={`n${g.id}`} className={`pf-contactnieuw ${g.p.length ? '' : 'pf-firmaeerste'}`}>
@@ -404,6 +446,7 @@ export default function TabContacten({ f, naar }) {
       {open?.soort === 'persoon' && persoonPaneel()}
       {open?.soort === 'delen' && delenPaneel()}
       {open?.soort === 'nieuw' && nieuwPaneel()}
+      {open?.soort === 'cats' && catsPaneel()}
     </div>
   );
 }
