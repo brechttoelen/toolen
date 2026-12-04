@@ -685,3 +685,4 @@
 .pf-wordtlev { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid #FDE7C2; background: #FFFBF3; border-radius: 10px; margin-top: 8px; }
 .pf-levgelijk > * { order: 0 !important; }
 .pf-levgelijk .pf-levwanneer { margin-bottom: 8px; }
+.pf-overz .pf-infotekst { white-space: pre-wrap; color: var(--t-tekst, #111827); line-height: 1.45; }

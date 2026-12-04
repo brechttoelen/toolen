@@ -178,7 +178,8 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
       {/* Overzicht: wat, wanneer, wie en waar in één oogopslag; aanpassen gebeurt onder Instellen. */}
       {!nieuw && <>
       <dl className="pf-overz">
-        <div><dt>Wat</dt><dd><b>{t.titel}</b>{t.soort && <span className="sub">{t.soort}{t.relatie === 'afbraak' ? ' · afbraak' : ''}</span>}{t.info && <span className="info">{t.info}</span>}</dd></div>
+        <div><dt>Wat</dt><dd><b>{t.titel}</b>{t.soort && <span className="sub">{t.soort}{t.relatie === 'afbraak' ? ' · afbraak' : ''}</span>}</dd></div>
+        {t.info && <div><dt>Info</dt><dd><span className="pf-infotekst">{t.info}</span></dd></div>}
         <div><dt>Wanneer</dt><dd>{t.voorbereiding
           ? (t.deadline_anker ? <span>Deadline {dagNaam(f.plan, t.deadline_anker, t.deadline_dag || 0)}</span> : <span className="leeg">Geen deadline</span>)
           : dagen.length ? dagen.map((d) => <span key={d.id} className="dag"><b>{dagNaam(f.plan, d.anker, d.dag)}</b>{(d.uur_van || d.uur_tot) && <span>{[uurKort(d.uur_van), uurKort(d.uur_tot)].filter(Boolean).join(' – ')}</span>}<i className={`st ${d.status}`}>{{ open: 'Open', bevestigd: 'Bevestigd', klaar: 'Klaar' }[d.status] || d.status}</i></span>) : <span className="leeg">Nog geen dag</span>}</dd></div>
