@@ -863,3 +863,4 @@
 .pf-contactvak .pf-contactbalk { border: 0; padding: 0 0 4px; min-height: 0; border-radius: 0; }
 .pf-contactbalk .pf-zoek { flex: 0 1 260px; }
 .pf-cfilter .pf-ooglijst .naam small { margin-left: auto; }
+.pf-teplannen .pf-koppel { display: block; margin-top: 3px; height: 24px; font: inherit; font-size: 11.5px; color: var(--t-tekst-2); border: 1px solid var(--t-rand); border-radius: 6px; background-color: #fff; max-width: 210px; }

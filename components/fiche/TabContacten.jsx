@@ -14,6 +14,7 @@ import { losseLeveranciers } from './bestelling';
 import { teamVan, inTeam, levInTaak } from './team';
 import { maakXlsx, maakPdf, bewaarBestand } from '../maps/tabelExport';
 import { Icoon } from '../maps/iconen';
+import { telNorm } from './telefoon';
 import { Bewaarveld, Zoek, TabNotities, Paneel } from './gedeeld';
 import { maps, foutTekst } from '../maps/db';
 import { bevestig, toonTekst, vraagTekst } from '../maps/dialoog';
@@ -48,7 +49,8 @@ export default function TabContacten({ f, naar }) {
   for (const r of rollen) zet(pers.get(r.persoon_id)?.leverancier_id, 'team');
   // Namen op de kaart die nog geen firma in de stamlijst zijn.
   const negeer = Array.isArray(f.plan.instellingen?.contacten_negeer) ? f.plan.instellingen.contacten_negeer : [];
-  const losseNamen = losseLeveranciers(f).filter((n) => !negeer.includes(n) && !(f.d.leveranciers || []).some((l) => l.naam.trim().toLowerCase() === n.toLowerCase()));
+  const alias = f.plan.instellingen?.contacten_alias || {};
+  const losseNamen = losseLeveranciers(f).filter((n) => !negeer.includes(n) && !alias[n] && !(f.d.leveranciers || []).some((l) => l.naam.trim().toLowerCase() === n.toLowerCase()));
   const [losOpen, setLosOpen] = useState(false);
   useEffect(() => { if (!losOpen) return undefined; const weg = (e) => { if (!e.target.closest?.('.pf-losmenu')) setLosOpen(false); }; document.addEventListener('mousedown', weg); return () => document.removeEventListener('mousedown', weg); }, [losOpen]);
   // De lijst schuift binnen het vak; kop, filters en kolomtitels blijven staan (zoals in de planning).
@@ -142,7 +144,7 @@ export default function TabContacten({ f, naar }) {
 
   const bewaarNieuw = async (g, k = g.id) => {
     const x = nieuw[k]; if (!x?.naam.trim()) { setNieuw({ ...nieuw, [k]: null }); return; }
-    const p = await f.voegToe('personen', { naam: x.naam.trim(), functie: g.eigen ? null : x.rol.trim() || null, telefoon: x.telefoon.trim() || null, email: x.email.trim() || null, leverancier_id: g.eigen ? (g.lev || null) : g.lev, organisatie_id: f.plan.organisatie_id });
+    const p = await f.voegToe('personen', { naam: x.naam.trim(), functie: g.eigen ? null : x.rol.trim() || null, telefoon: telNorm(x.telefoon.trim()) || null, email: x.email.trim() || null, leverancier_id: g.eigen ? (g.lev || null) : g.lev, organisatie_id: f.plan.organisatie_id });
     if (p && g.eigen) await f.voegToe('site_rollen', { persoon_id: p.id, rol: x.rol.trim() || null, toegang: 'geen', volgorde: rollen.length });
     setNieuw({ ...nieuw, [k]: null });
   };
@@ -168,7 +170,7 @@ export default function TabContacten({ f, naar }) {
   const naarPdf = () => bewaarBestand(maakPdf({ titel: `Contacten · ${f.plan.naam}`, regels: [f.event?.naam || ''], rijen: exportRijen().map((r) => [r[0], r[1], r[4], r[2], r[3]]), breedtes: [2.2, 2.4, 2, 1.7, 3], liggend: true }), `${bestand}.pdf`);
 
   const veld = (p, k, label, waarde, onBewaar) => (
-    <Bewaarveld waarde={waarde || ''} uit={!s} label={`${label} van ${p.naam}`} klasse="pf-cel breed" placeholder={s ? label : ''} onBewaar={onBewaar || ((v) => f.wijzig('personen', p.id, { [k]: v.trim() || (k === 'naam' ? p.naam : null) }))} />
+    <Bewaarveld waarde={waarde || ''} uit={!s} label={`${label} van ${p.naam}`} klasse="pf-cel breed" placeholder={s ? label : ''} onBewaar={onBewaar || ((v) => f.wijzig('personen', p.id, { [k]: (k === 'telefoon' ? telNorm(v.trim()) : v.trim()) || (k === 'naam' ? p.naam : null) }))} />
   );
 
   // Filter per categorie (zoals een crew list: snel naar één afdeling) en sleutelcontacten bovenaan.
@@ -300,7 +302,7 @@ export default function TabContacten({ f, naar }) {
       if (!isOns && levId && x.cat) patch.contact_categorie = { ...(inst.contact_categorie || {}), [levId]: x.cat };
       let p = null;
       if (x.naam.trim()) {
-        p = await f.voegToe('personen', { naam: x.naam.trim(), functie: isOns ? null : x.rol.trim() || null, telefoon: x.telefoon.trim() || null, email: x.email.trim() || null, leverancier_id: levId, organisatie_id: f.plan.organisatie_id });
+        p = await f.voegToe('personen', { naam: x.naam.trim(), functie: isOns ? null : x.rol.trim() || null, telefoon: telNorm(x.telefoon.trim()) || null, email: x.email.trim() || null, leverancier_id: levId, organisatie_id: f.plan.organisatie_id });
         if (!p) return;
         if (isOns) await f.voegToe('site_rollen', { persoon_id: p.id, rol: x.rol.trim() || null, toegang: 'geen', volgorde: rollen.length });
         if (x.ster) patch.contacten_ster = [...sterren, p.id];
@@ -424,7 +426,7 @@ export default function TabContacten({ f, naar }) {
           </div>
           <div className="pf-blok"><b>Bereik</b>
             <div className="pf-velden">
-              {vd('telefoon', 'Telefoon', p.telefoon, (v) => f.wijzig('personen', p.id, { telefoon: v.trim() || null }))}
+              {vd('telefoon', 'Telefoon', p.telefoon, (v) => f.wijzig('personen', p.id, { telefoon: telNorm(v.trim()) || null }))}
               {vd('email', 'E-mail', p.email, (v) => f.wijzig('personen', p.id, { email: v.trim() || null }))}
             </div>
           </div>
@@ -464,10 +466,14 @@ export default function TabContacten({ f, naar }) {
           {s && losseNamen.length > 0 && (
             <span className="pf-levmenu pf-losmenu">
               <button className={`t-knop ${losOpen ? 'aan' : ''}`} aria-expanded={losOpen} title="Leveranciers op de kaart die nog niet in de contacten staan" onClick={() => setLosOpen(!losOpen)}>Nog niet in de contacten <span className="pf-tpbol">{losseNamen.length}</span></button>
-              {losOpen && <div className="pf-levpop" role="dialog" aria-label="Nog niet in de contacten">
+              {losOpen && <div className="pf-levpop pf-teplannen" role="dialog" aria-label="Nog niet in de contacten">
                 <span className="pf-stil pf-klein">Staan op de kaart als leverancier, maar nog niet in de contacten.</span>
                 <ul>{losseNamen.map((n) => (
-                  <li key={n}><span className="t"><b>{n}</b></span>
+                  <li key={n}><span className="t"><b>{n}</b>
+                    <select className="pf-koppel" value="" onChange={(e) => e.target.value && zetInst({ contacten_alias: { ...(f.plan.instellingen?.contacten_alias || {}), [n]: e.target.value } })} aria-label={`${n} koppelen aan een bestaande firma`}>
+                      <option value="">of hoort bij een bestaande firma…</option>
+                      {[...(f.d.leveranciers || [])].sort((a2, b2) => a2.naam.localeCompare(b2.naam, 'nl')).map((l) => <option key={l.id} value={l.id}>{l.naam}</option>)}
+                    </select></span>
                     <button className="t-knop klein hoofd" onClick={() => maakFirma(n)}>Toevoegen</button>
                     <button className="t-knop klein stil" title="Niet nodig in de contacten" aria-label={`${n} negeren`} onClick={() => zetInst({ contacten_negeer: [...negeer, n] })}>✕</button>
                   </li>))}</ul>
