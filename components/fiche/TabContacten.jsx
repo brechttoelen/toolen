@@ -165,9 +165,9 @@ export default function TabContacten({ f, naar }) {
     return (
       <tr key={`${sl ? 's' : g.id}${p.id}`} className={i === 0 ? 'pf-firmaeerste' : ''}>
         <td className="pf-sterkol">{s ? <button className={`pf-ster ${sterren.includes(p.id) ? 'aan' : ''}`} onClick={() => zetSter(p.id)} aria-pressed={sterren.includes(p.id)} title={sterren.includes(p.id) ? 'Geen sleutelcontact meer' : 'Sleutelcontact: bovenaan de lijst en de PDF'}>★</button> : sterren.includes(p.id) && <span className="pf-ster aan">★</span>}</td>
+        <td className="pf-orgkol">{(i === 0 || sl) && firmaKnop(g)}</td>
         <td><button className="pf-persoonnaam" onClick={() => setOpen({ soort: 'persoon', id: p.id })}>{p.naam}</button></td>
         <td>{veld(p, 'rol', 'Rol', r?.rol || (r ? '' : p.functie), (v) => zetRol(p, v))}</td>
-        <td className="pf-orgkol">{(i === 0 || sl) && firmaKnop(g)}</td>
         <td style={{ whiteSpace: 'nowrap' }}>{s ? veld(p, 'telefoon', 'Telefoon', p.telefoon) : p.telefoon && <a href={telLink(p.telefoon)}>{p.telefoon}</a>}</td>
         <td>{s ? veld(p, 'email', 'E-mail', p.email) : p.email && <a href={`mailto:${p.email}`}>{p.email}</a>}</td>
         <td><select className={`pf-toegang ${r && r.toegang !== 'geen' ? 'aan' : ''}`} value={r?.toegang || 'geen'} disabled={!s} onChange={(e) => zetToegang(p, e.target.value)} title={TOEGANG_UITLEG[r?.toegang || 'geen']} aria-label={`Toegang van ${p.naam}`}>
@@ -329,7 +329,7 @@ export default function TabContacten({ f, naar }) {
         </div>
         <div className="pf-tabvak" style={{ maxHeight: 'none', border: 0 }}>
           <table className="pf-tabel pf-contacttabel" style={{ minWidth: 1000 }}>
-            <thead><tr><th style={{ width: 28 }} /><th style={{ width: '16%' }}>Naam</th><th style={{ width: '17%' }}>Rol</th><th style={{ width: '15%' }}>Organisatie</th><th style={{ width: 175 }}>Telefoon</th><th>E-mail</th><th style={{ width: 96 }}>Toegang</th><th style={{ width: 74 }} /></tr></thead>
+            <thead><tr><th style={{ width: 28 }} /><th style={{ width: '16%' }}>Organisatie</th><th style={{ width: '16%' }}>Naam</th><th style={{ width: '16%' }}>Rol</th><th style={{ width: 175 }}>Telefoon</th><th>E-mail</th><th style={{ width: 96 }}>Toegang</th><th style={{ width: 74 }} /></tr></thead>
             <tbody>
               {sleutel.length > 0 && [
                 <tr key="cs" className="pf-contactcat sleutel"><td colSpan={8}>★ Sleutelcontacten<span>{sleutel.length}</span></td></tr>,
@@ -338,14 +338,14 @@ export default function TabContacten({ f, naar }) {
               {!zicht.length && <tr><td colSpan={8} className="pf-leeg">Niets gevonden.</td></tr>}
               {zicht.map((g, gi) => [
                 (gi === 0 || zicht[gi - 1].cat !== g.cat) && <tr key={`c${g.cat}`} className="pf-contactcat"><td colSpan={8}>{g.cat}<span>{catTel.get(g.cat) || 0}</span></td></tr>,
-                !g.p.length && !nieuw[g.id] && <tr key={`l${g.id}`} className="pf-firmaeerste"><td /><td colSpan={2} className="pf-stil">{g.eigen ? 'Nog niemand van ons team op deze site.' : 'Nog geen contactpersoon'}{s && <> · <button className="pf-link" onClick={() => setNieuw({ ...nieuw, [g.id]: { ...LEEG } })}>toevoegen</button></>}</td><td className="pf-orgkol">{firmaKnop(g)}</td><td colSpan={4} /></tr>,
+                !g.p.length && !nieuw[g.id] && <tr key={`l${g.id}`} className="pf-firmaeerste"><td /><td className="pf-orgkol">{firmaKnop(g)}</td><td colSpan={2} className="pf-stil">{g.eigen ? 'Nog niemand van ons team op deze site.' : 'Nog geen contactpersoon'}{s && <> · <button className="pf-link" onClick={() => setNieuw({ ...nieuw, [g.id]: { ...LEEG } })}>toevoegen</button></>}</td><td colSpan={4} /></tr>,
                 ...g.p.map((p, i) => persoonRij(p, g, i)),
                 s && nieuw[g.id] && (
                   <tr key={`n${g.id}`} className={`pf-contactnieuw ${g.p.length ? '' : 'pf-firmaeerste'}`}>
                     <td />
+                    <td className="pf-orgkol pf-stil">{g.naam}</td>
                     {['naam', 'rol'].map((k) => <td key={k}><input className="t-veld" style={{ width: '100%', height: 30, boxSizing: 'border-box' }} placeholder={{ naam: 'Naam', rol: g.eigen ? 'Rol op deze site' : 'Functie' }[k]} value={nieuw[g.id][k]} autoFocus={k === 'naam'}
                       onChange={(e) => setNieuw({ ...nieuw, [g.id]: { ...nieuw[g.id], [k]: e.target.value } })} onKeyDown={(e) => { if (e.key === 'Escape') setNieuw({ ...nieuw, [g.id]: null }); if (e.key === 'Enter') bewaarNieuw(g); }} aria-label={k} /></td>)}
-                    <td className="pf-orgkol pf-stil">{g.naam}</td>
                     {['telefoon', 'email'].map((k) => <td key={k}><input className="t-veld" style={{ width: '100%', height: 30, boxSizing: 'border-box' }} placeholder={{ telefoon: 'Telefoon', email: 'E-mail' }[k]} value={nieuw[g.id][k]}
                       onChange={(e) => setNieuw({ ...nieuw, [g.id]: { ...nieuw[g.id], [k]: e.target.value } })} onKeyDown={(e) => { if (e.key === 'Escape') setNieuw({ ...nieuw, [g.id]: null }); if (e.key === 'Enter') bewaarNieuw(g); }} aria-label={k} /></td>)}
                     <td colSpan={2}><span className="pf-rij" style={{ gap: 4, flexWrap: 'nowrap' }}><button className="t-knop klein hoofd" onClick={() => bewaarNieuw(g)}>Bewaren</button><button className="t-knop klein stil" onClick={() => setNieuw({ ...nieuw, [g.id]: null })} aria-label="Annuleren">×</button></span></td>

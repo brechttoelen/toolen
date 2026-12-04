@@ -811,3 +811,5 @@
 .pf-tabel tr.pf-contactcat td span { font-size: 11px; }
 .pf-cdeel td a { color: inherit; } @media (max-width: 640px) { .pf-cdeel table, .pf-cdeel tbody, .pf-cdeel tr, .pf-cdeel td { display: block; } .pf-cdeel thead { display: none; } .pf-cdeel tr { padding: 8px 0; border-bottom: 1px solid #E5E8EE; } .pf-cdeel td { border: 0 !important; padding: 1px 0 !important; } }
 .pf-deellink { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--t-rand); } .pf-deellink small { display: block; color: var(--t-tekst-2); font-size: 12px; } .pf-deellink b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Contacten: firma voorop; volgende personen van dezelfde firma ingesprongen met een lijntje. */
+.pf-contacttabel tbody tr:not(.pf-firmaeerste):not(.pf-contactcat) td.pf-orgkol { border-left: 2px solid #DDE2EA; }
