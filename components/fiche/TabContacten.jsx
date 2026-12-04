@@ -7,7 +7,7 @@
 // Firma's komen er vanzelf bij: materiaal op de kaart, afspraak in de fiche, uitvoerder van een taak.
 // Partners die niet leveren (bv. een veiligheidspartner) voeg je zelf toe (plan.instellingen.contacten_extra).
 // Export naar Excel en PDF.
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { opId } from './data';
 import { leveranciersOpKaart, betrokken } from './TabLeveranciers';
 import { losseLeveranciers } from './bestelling';
@@ -186,6 +186,49 @@ export default function TabContacten({ f, naar }) {
   const takenVan = (pred) => (f.d.taken || []).filter(pred).slice(0, 12);
   const takenLijst = (ts) => ts.length ? <span className="pf-paneellijst">{ts.map((t) => <span key={t.id}>{t.titel}{t.soort && <small> · {t.soort}</small>}</span>)}</span> : <span className="leeg">Geen</span>;
 
+  // Live link met de contactenlijst (zonder login). Standaard enkel de sleutelcontacten.
+  const [links, setLinks] = useState(null);
+  const [deelKeuze, setDeelKeuze] = useState({ alles: false, cats: [], sleutel: true });
+  const laadLinks = () => maps().from('deel_links').select('id, token, naam, opties, keer_geopend, created_at').eq('plan_id', f.plan.id).is('ingetrokken_op', null).not('opties->contacten', 'is', null).order('created_at', { ascending: false }).then(({ data }) => setLinks(data || []));
+  useEffect(() => { if (open?.soort === 'delen') laadLinks(); }, [open?.soort]); // eslint-disable-line react-hooks/exhaustive-deps
+  const adresVan = (t) => `${typeof window !== 'undefined' ? window.location.origin : ''}/d/c/${t}`;
+  const maakLink = async () => {
+    const k = deelKeuze;
+    const c = { categorieen: k.alles ? null : [...k.cats, ...(k.sleutel ? ['Sleutelcontacten'] : [])], enkel_sleutel: !k.alles && !k.cats.length && k.sleutel };
+    if (!k.alles && !k.cats.length && !k.sleutel) return f.meld('Kies wat de link toont.');
+    const naam = k.alles ? 'Alle contacten' : [k.sleutel && 'Sleutelcontacten', ...k.cats].filter(Boolean).join(', ');
+    const { data, error } = await maps().from('deel_links').insert({ plan_id: f.plan.id, organisatie_id: f.plan.organisatie_id, naam: `Contacten · ${naam}`, live: true, laag_ids: [], opties: { contacten: c } }).select('token').single();
+    if (error) return f.meld(foutTekst(error));
+    await laadLinks();
+    try { await navigator.clipboard.writeText(adresVan(data.token)); f.meld('Link gekopieerd.'); } catch { await toonTekst('Link naar de contacten', adresVan(data.token), 'Deellink'); }
+  };
+  const trekIn = async (l) => { if (!(await bevestig(`De link "${l.naam}" intrekken? Wie hem heeft, ziet de contacten niet meer.`, { ok: 'Intrekken', gevaar: true }))) return; await maps().from('deel_links').update({ ingetrokken_op: new Date().toISOString() }).eq('id', l.id); laadLinks(); };
+  const delenPaneel = () => (
+    <Paneel titel="Contacten delen" sub="Live link, zonder login" onSluit={() => setOpen(null)} voet={<><span style={{ flex: 1 }} /><button className="t-knop hoofd" onClick={() => setOpen(null)}>Klaar</button></>}>
+      <div className="pf-blok"><b>Wat toont de link?</b>
+        <label className="pf-rij" style={{ gap: 8 }}><input type="checkbox" checked={deelKeuze.alles} onChange={(e) => setDeelKeuze({ ...deelKeuze, alles: e.target.checked })} /> Alle contacten</label>
+        {!deelKeuze.alles && <>
+          <label className="pf-rij" style={{ gap: 8 }}><input type="checkbox" checked={deelKeuze.sleutel} onChange={(e) => setDeelKeuze({ ...deelKeuze, sleutel: e.target.checked })} /> Sleutelcontacten ({sterren.length})</label>
+          {['Ons team', ...cats].map((c) => <label key={c} className="pf-rij" style={{ gap: 8 }}><input type="checkbox" checked={deelKeuze.cats.includes(c)} onChange={(e) => setDeelKeuze({ ...deelKeuze, cats: e.target.checked ? [...deelKeuze.cats, c] : deelKeuze.cats.filter((x) => x !== c) })} /> {c} ({catTel.get(c) || 0})</label>)}
+        </>}
+        <span className="pf-stil pf-klein">Wie de link heeft, ziet namen, telefoonnummers en e-mails. Deel enkel wat nodig is.</span>
+        <button className="t-knop hoofd" style={{ alignSelf: 'flex-start' }} onClick={maakLink}>Link maken en kopiëren</button>
+      </div>
+      <div className="pf-blok"><b>Gedeelde links</b>
+        {links === null && <span className="pf-stil">Laden…</span>}
+        {links && !links.length && <span className="pf-stil">Nog geen links.</span>}
+        {links && links.map((l) => (
+          <div key={l.id} className="pf-deellink">
+            <div style={{ flex: 1, minWidth: 0 }}><b>{String(l.naam || '').replace(/^Contacten · /, '')}</b><small>{new Date(l.created_at).toLocaleDateString('nl-BE')} · {l.keer_geopend || 0}× geopend</small></div>
+            <button className="t-knop klein" onClick={async () => { try { await navigator.clipboard.writeText(adresVan(l.token)); f.meld('Link gekopieerd.'); } catch { toonTekst('Link', adresVan(l.token), 'Deellink'); } }}>Kopieer</button>
+            <a className="t-knop klein" href={adresVan(l.token)} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>Open</a>
+            <button className="t-knop klein stil" onClick={() => trekIn(l)}>Intrekken</button>
+          </div>
+        ))}
+      </div>
+    </Paneel>
+  );
+
   const firmaPaneel = () => {
     const g = groepen.find((x) => x.id === open.id) || (open.id === 'eigen' ? null : null);
     if (!g) return null;
@@ -273,6 +316,7 @@ export default function TabContacten({ f, naar }) {
           <Zoek waarde={zoek} onChange={setZoek} placeholder="Zoek naam, rol of firma" />
           <button className="t-knop klein" onClick={naarExcel}>Excel</button>
           <button className="t-knop klein" onClick={naarPdf}>PDF</button>
+          {s && <button className="t-knop klein hoofd" onClick={() => setOpen({ soort: 'delen' })}>Delen</button>}
         </div>
         {s && losseNamen.length > 0 && (
           <div className="t-melding" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
@@ -327,6 +371,7 @@ export default function TabContacten({ f, naar }) {
       <TabNotities f={f} tab="contacten" />
       {open?.soort === 'firma' && firmaPaneel()}
       {open?.soort === 'persoon' && persoonPaneel()}
+      {open?.soort === 'delen' && delenPaneel()}
     </div>
   );
 }
