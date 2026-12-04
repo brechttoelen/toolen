@@ -13,6 +13,7 @@ import { leveranciersOpKaart, betrokken } from './TabLeveranciers';
 import { losseLeveranciers } from './bestelling';
 import { teamVan, inTeam, levInTaak } from './team';
 import { maakXlsx, maakPdf, bewaarBestand } from '../maps/tabelExport';
+import { Icoon } from '../maps/iconen';
 import { Bewaarveld, Zoek, TabNotities, Paneel } from './gedeeld';
 import { maps, foutTekst } from '../maps/db';
 import { bevestig, toonTekst, vraagTekst } from '../maps/dialoog';
@@ -420,7 +421,7 @@ export default function TabContacten({ f, naar }) {
     <div className="pf-romp">
       <section className="pf-kaart">
         <div className="pf-kaartkop" style={{ gap: 10, flexWrap: 'wrap' }}>
-          <h2 style={{ flex: 1 }}>Contacten</h2>{s && <button className="pf-link pf-stil" onClick={beheerCats}>Categorieën</button>}<span className="pf-stil">{aantal} {aantal === 1 ? 'persoon' : 'personen'}</span>
+          <h2 style={{ flex: 1 }}>Contacten</h2><span className="pf-stil">{aantal} {aantal === 1 ? 'persoon' : 'personen'}</span>
           <Zoek waarde={zoek} onChange={setZoek} placeholder="Zoek naam, rol of firma" />
           <button className="t-knop klein" onClick={naarExcel}>Excel</button>
           <button className="t-knop klein" onClick={naarPdf}>PDF</button>
@@ -435,6 +436,7 @@ export default function TabContacten({ f, naar }) {
         )}
         <div className="pf-rij pf-catfilter">
           {['Alles', ...new Set(groepen.map((g) => g.cat))].map((c) => <button key={c} className={`pf-chip ${cat === c ? 'aan' : ''}`} onClick={() => setCat(c)}>{c}<small>{c === 'Alles' ? aantal : catTel.get(c) || 0}</small></button>)}
+          {s && <button className="pf-catbeheer" onClick={beheerCats} title="Categorieën hernoemen, ordenen, toevoegen of weghalen"><Icoon naam="instellingen" maat={14} />Categorieën beheren</button>}
         </div>
         <div className="pf-tabvak" style={{ maxHeight: 'none', border: 0 }}>
           <table className="pf-tabel pf-contacttabel" style={{ minWidth: 1000 }}>

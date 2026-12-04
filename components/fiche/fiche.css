@@ -846,3 +846,5 @@
 .pf-contacttabel tr.pf-contactcat + tr > td { border-top: 0 !important; }
 .pf-contacttabel tr.pf-persoonrij:hover > td:not(.pf-orgkol) { background: #F7F9FC; }
 .pf-contacttabel td.pf-naamkol { padding-left: 12px; }
+.pf-catbeheer { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; border: 1px dashed #B9C3D4; background: #fff; border-radius: 16px; padding: 5px 12px; font: inherit; font-size: 12.5px; color: #2F5BD3; cursor: pointer; }
+.pf-catbeheer:hover { border-style: solid; background: #F5F8FE; }
