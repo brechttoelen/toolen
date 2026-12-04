@@ -582,8 +582,8 @@ export default function TabPlanning({ f, planId, naar }) {
                     const kl = soortKleur(f, pd.t.soort) || '#E8862A';
                     return (
                       <tr key={`p${pd.t.id}${x.k}`} className="pf-periodrij"><td colSpan={6}>
-                        <button className="pf-periodeband" style={{ '--pk': kl }} onClick={() => { setLevOpen(null); setOpen(pd.t.id); }} title={pd.t.info || undefined}>
-                          <span className="ik" aria-hidden="true">{ik(pd.t.soort) || <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4l9 16H3zM12 10v4M12 17h.01" /></svg>}</span>
+                        <button className={`pf-periodeband ${soortVol(f, pd.t.soort) ? '' : 'geenvol'} ${soortVol(f, pd.t.soort) === true ? 'geenstreep' : ''}`} style={{ '--pk': kl }} onClick={() => { setLevOpen(null); setOpen(pd.t.id); }} title={pd.t.info || undefined}>
+                          <span className="ik" aria-hidden="true">{ik(pd.t.soort)}</span>
                           <b>{pd.t.titel}</b>
                           {pd.t.waar_tekst && <span className="waar">{pd.t.waar_tekst.replace(/^[^·]*·\s*/, '')}</span>}
                           <span className="pf-vul" />

@@ -689,7 +689,7 @@
 /* Planning: periode als band boven de dag (bv. een wegafsluiting) */
 .pf-tabel tr.pf-periodrij td, tr.pf-periodrij td { padding: 0 !important; background: transparent; border-top: 1px solid var(--t-rand); }
 .pf-periodeband { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 14px 7px 12px; cursor: pointer; font-size: 13.5px;
-  background: color-mix(in srgb, var(--pk) 11%, #fff); border-left: 4px solid var(--pk); color: #3B1D08; }
+  background: color-mix(in srgb, var(--pk) 11%, #fff); border-left: 4px solid var(--pk); color: color-mix(in srgb, var(--pk) 25%, #111); }
 .pf-periodeband:hover { background: color-mix(in srgb, var(--pk) 18%, #fff); }
 .pf-periodeband:focus-visible { outline: 2px solid var(--t-blauw); outline-offset: -2px; }
 .pf-periodeband .waar { color: color-mix(in srgb, var(--pk) 45%, #374151); }
@@ -732,3 +732,6 @@
 .pf-segment button.aan::before { content: '✓'; font-size: 12px; }
 .pf-segment button:disabled { opacity: .45; cursor: default; }
 .pf-segment button:focus-visible { outline: 2px solid #3B82F6; outline-offset: 1px; }
+/* Periodeband volgt de weergave van zijn soort: streepje, volle rij of beide. */
+.pf-periodeband.geenvol { background: #fff; }
+.pf-periodeband.geenstreep { border-left-color: transparent; }
