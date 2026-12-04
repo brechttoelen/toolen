@@ -153,7 +153,7 @@ export default function TabPlanning({ f, planId, naar }) {
   };
   const periodeOp = (x) => perioden.filter((pd) => volgorde(plan, pd.van, x) <= 0 && volgorde(plan, x, pd.tot) <= 0
     && (soort === 'Alles' || pd.t.soort === soort) && !(pd.t.soort && soortWeg.has(pd.t.soort)) && (!q || past(pd.t.titel, pd.t.info, pd.t.waar_tekst)));
-  const groepen = lijst.map((x) => ({ x, rijen: samenVol((perDag.get(x.k) || []).sort(opUur)) })).filter((g) => g.rijen.length || (pagina && periodeOp(g.x).length) || (legeDagen && !filterAan));
+  const groepen = lijst.map((x) => ({ x, rijen: samenVol((perDag.get(x.k) || []).sort(opUur)) })).filter((g) => g.rijen.length || periodeOp(g.x).length || (legeDagen && !filterAan));
   const openOp = (r) => (r.soort === 'taak' && r.d.status !== 'klaar') || (r.soort === 'levering' && r.l.status !== 'klaar') || (r.soort === 'volgroep' && r.rijen.some((x) => x.d.status !== 'klaar'));
   const takenTotaal = rijen.filter((r) => r.soort === 'taak');
   const nOpen = takenTotaal.filter((r) => r.d.status !== 'klaar').length;
