@@ -813,3 +813,8 @@
 .pf-deellink { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--t-rand); } .pf-deellink small { display: block; color: var(--t-tekst-2); font-size: 12px; } .pf-deellink b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Contacten: firma voorop; volgende personen van dezelfde firma ingesprongen met een lijntje. */
 .pf-contacttabel tbody tr:not(.pf-firmaeerste):not(.pf-contactcat) td.pf-orgkol { border-left: 2px solid #DDE2EA; }
+/* Firma op elke regel: de eerste vet, de volgende licht. Firma's om beurten met een lichte achtergrond. */
+.pf-contacttabel tbody tr:not(.pf-firmaeerste):not(.pf-contactcat) td.pf-orgkol { border-left: 0; }
+.pf-contacttabel tr.pf-firmavolg .pf-firmanaam { font-weight: 400; color: #8A93A3; }
+.pf-contacttabel tr.pf-firmazebra > td { background: #F6F8FB; }
+.pf-contacttabel tr.pf-firmaeerste > td { border-top: 1px solid #DDE2EA !important; }
