@@ -417,22 +417,39 @@ export default function TabPlanning({ f, planId, naar }) {
       <button className={`pf-instelknop ${levInstel ? 'open' : ''}`} aria-expanded={levInstel} onClick={() => setLevInstel(!levInstel)}><span><span aria-hidden="true">✎</span> Instellen</span><span aria-hidden="true">{levInstel ? '▾' : '▴'}</span></button>
     </div>);
   };
+  // Uurcel: begin en einde onder elkaar; een uur dat op een andere dag valt staat lichter. Geen uur = leeg.
+  const uurCel = (van, tot, vanLicht = false, totLicht = false) => (
+    <td className="pf-uur">{van && <span className={vanLicht ? 'pf-uurlicht' : ''}>{van}</span>}{tot && <small className={totLicht ? 'pf-uurlicht' : ''}>{tot}</small>}</td>
+  );
+  const soortKlas = (sn) => (soortKleur(f, sn) ? `pf-soortrij ${soortVol(f, sn) ? 'vol' : ''} ${soortVol(f, sn) === 'beide' ? 'streep' : ''}` : '');
+  // Smalle rij in de kolommen van de tabel (balk-soorten en perioden): icoon, uur, soort + wat, waar, wie, rechts een korte noot.
+  const bandRij = ({ key, sn, kop, uur, titel, waar, wie, noot, klaar, onKlik, eerste = true, laatste = true, extraKlas = '' }) => (
+    <tr key={key} className={`pf-bandrij ${eerste ? 'eerste' : ''} ${laatste ? 'laatste' : ''} ${klaar ? 'klaar' : ''} ${soortKlas(sn)} ${extraKlas}`} style={soortKleur(f, sn) ? { '--soort': soortKleur(f, sn) } : undefined} onClick={onKlik}>
+      <td className="pf-pijlcel"><span className="pf-bandik">{eerste && ik(sn)}</span></td>
+      {uur}
+      <td><span className="pf-bandwat"><span className="pf-bandsoort">{kop}</span><button className="pf-rijknop wat" onClick={(e) => { e.stopPropagation(); onKlik(); }}>{titel}</button></span></td>
+      <td>{waar || ''}</td>
+      <td>{wie || ''}</td>
+      <td className="pf-bandnoot">{noot || ''}</td>
+    </tr>
+  );
   const rijVan = (r) => {
     if (r.soort === 'volgroep') {
-      return (
-        <tr key={`vg${r.naam}${r.k}`} className="pf-soortrij vol pf-volgroep" style={soortKleur(f, r.naam) ? { '--soort': soortKleur(f, r.naam) } : undefined}>
-          <td colSpan={6}><span className="pf-volgroepin">
-            <span className="kop">{ik(r.naam)}<b>{r.naam}</b></span>
-            <span className="items">{r.rijen.map((x) => <button key={`${x.d.id}${x.vervolg ? 'v' : ''}`} className={`pf-volitem ${x.d.status === 'klaar' ? 'klaar' : ''}`} onClick={() => { setLevOpen(null); setOpen(x.t.id); }}>{x.t.titel.replace(new RegExp(`^(start\\s+)?${r.naam}\\s*`, 'i'), '') || x.t.titel}{x.vervolg ? <small> nog tot {uurKort(x.d.uur_tot)}</small> : x.uur ? <small> {x.uur}{uurKort(x.d.uur_tot) ? `–${uurKort(x.d.uur_tot)}` : ''}</small> : ''}</button>)}</span>
-            {r.rijen.length > 1 && <span className="n">{r.rijen.length}</span>}
-          </span></td>
-        </tr>
-      );
+      return r.rijen.map((x, i) => {
+        const tot = uurKort(x.d.uur_tot); const nacht = !!(x.d.uur_van && tot && tot < uurKort(x.d.uur_van));
+        return bandRij({
+          key: `vg${x.d.id}${x.vervolg ? 'v' : ''}${r.k}`, sn: r.naam, kop: i === 0 ? r.naam : '', eerste: i === 0, laatste: i === r.rijen.length - 1, klaar: x.d.status === 'klaar',
+          uur: uurCel(uurKort(x.d.uur_van), tot, !!x.vervolg, nacht && !x.vervolg),
+          titel: x.t.titel.replace(new RegExp(`^(start\\s+)?${r.naam}\\s*`, 'i'), '') || x.t.titel,
+          waar: waarTekst(x.t, f).tekst, wie: wieTekst(x.t, x.d, f),
+          onKlik: () => { setLevOpen(null); setOpen(x.t.id); },
+        });
+      });
     }
     if (r.soort === 'levering') {
       const l = r.l; const lk = `${l.id}-${r.n || 0}`; const isOpen = levOpen === lk; const waar = levWaar(l);
       return [
-        <tr key={`l${lk}`} className={`${isOpen ? 'gekozen' : ''} ${l.status === 'klaar' ? 'klaar' : ''} ${soortKleur(f, 'Levering') ? `pf-soortrij ${soortVol(f, 'Levering') ? 'vol' : ''} ${soortVol(f, 'Levering') === 'beide' ? 'streep' : ''}` : ''}`} style={soortKleur(f, 'Levering') ? { '--soort': soortKleur(f, 'Levering') } : undefined}><td className="pf-pijlcel"><span className="pf-vakjes"><span /></span></td><td className="pf-uur">{r.uur || '–'}{uurKort(l.uur_tot) && <small>{uurKort(l.uur_tot)}</small>}</td>
+        <tr key={`l${lk}`} className={`${isOpen ? 'gekozen' : ''} ${l.status === 'klaar' ? 'klaar' : ''} ${soortKleur(f, 'Levering') ? `pf-soortrij ${soortVol(f, 'Levering') ? 'vol' : ''} ${soortVol(f, 'Levering') === 'beide' ? 'streep' : ''}` : ''}`} style={soortKleur(f, 'Levering') ? { '--soort': soortKleur(f, 'Levering') } : undefined}><td className="pf-pijlcel"><span className="pf-vakjes"><span /></span></td>{uurCel(r.uur, uurKort(l.uur_tot))}
           <td><span className="pf-watkop">{ik('Levering') || <span className={`pf-soortik ${l.werk ? 'werk' : 'lev'}`} aria-hidden="true" />}<button className="pf-rijknop wat" aria-expanded={isOpen} title="Openen in het paneel" onClick={() => { setOpen(null); setLevOpen(isOpen ? null : lk); }}>{l.naam || levTitel(l)}</button></span>
             {(l.naam || l.wat || kanTotTekst(plan, l)) && <small style={{ color: 'var(--t-tekst)' }}>{[l.naam && levTitel(l), kanTotTekst(plan, l), l.wat].filter(Boolean).join(' · ')}</small>}
             </td>
@@ -447,7 +464,7 @@ export default function TabPlanning({ f, planId, naar }) {
     return [
       <tr key={`${d.id}${r.vervolg ? 'v' : ''}`} className={`${r.vervolg ? 'vervolg' : ''} ${sel.has(d.id) || open === t.id ? 'gekozen' : ''} ${d.status === 'klaar' ? 'klaar' : ''} ${soortKleur(f, t.soort) ? `pf-soortrij ${soortVol(f, t.soort) ? 'vol' : ''} ${soortVol(f, t.soort) === 'beide' ? 'streep' : ''}` : ''}`} style={soortKleur(f, t.soort) ? { '--soort': soortKleur(f, t.soort) } : undefined}>
         <td className="pf-pijlcel"><span className="pf-vakjes">{f.schrijven ? <input type="checkbox" checked={sel.has(d.id)} onChange={() => kies(d.id)} aria-label="Selecteren" /> : <span />}</span></td>
-        <td className="pf-uur">{r.vervolg ? <><small>vervolg</small>tot {uurKort(d.uur_tot)}</> : <>{r.uur || '–'}{uurKort(d.uur_tot) && <small>{uurKort(d.uur_tot)}{uurKort(d.uur_tot) < (r.uur || '') ? ' +1' : ''}</small>}</>}</td>
+        {r.vervolg ? uurCel(uurKort(d.uur_van), uurKort(d.uur_tot), true, false) : uurCel(r.uur, uurKort(d.uur_tot), false, !!(r.uur && uurKort(d.uur_tot) && uurKort(d.uur_tot) < r.uur))}
         <td><span className="pf-watkop">{ik(t.soort) || <span className="pf-soortik taak" aria-hidden="true" />}<button className="pf-rijknop wat" onClick={() => { setLevOpen(null); setOpen(t.id); }}>{t.titel}</button></span>
           <small>{[t.soort, t.relatie === 'afbraak' && 'afbraak', meer > 1 && `${meer} dagen`, ...levBijTaak(t).map((l) => `met ${momentNaam(l).toLowerCase()} ${l.lev?.naam || ''}`.trim())].filter(Boolean).join(' · ')}</small>
           </td>
@@ -579,18 +596,13 @@ export default function TabPlanning({ f, planId, naar }) {
                     const n = lijst.findIndex((y) => y.k === sleutel(pd.tot.anker, pd.tot.dag)) - lijst.findIndex((y) => y.k === sleutel(pd.van.anker, pd.van.dag)) + 1;
                     const i = lijst.findIndex((y) => y.k === x.k) - lijst.findIndex((y) => y.k === sleutel(pd.van.anker, pd.van.dag)) + 1;
                     const eerste = sleutel(pd.van.anker, pd.van.dag) === x.k; const laatste = sleutel(pd.tot.anker, pd.tot.dag) === x.k;
-                    const kl = soortKleur(f, pd.t.soort) || '#E8862A';
-                    return (
-                      <tr key={`p${pd.t.id}${x.k}`} className="pf-periodrij"><td colSpan={6}>
-                        <button className={`pf-periodeband ${soortVol(f, pd.t.soort) ? '' : 'geenvol'} ${soortVol(f, pd.t.soort) === true ? 'geenstreep' : ''}`} style={{ '--pk': kl }} onClick={() => { setLevOpen(null); setOpen(pd.t.id); }} title={pd.t.info || undefined}>
-                          <span className="ik" aria-hidden="true">{ik(pd.t.soort)}</span>
-                          <b>{pd.t.titel}</b>
-                          {pd.t.waar_tekst && <span className="waar">{pd.t.waar_tekst.replace(/^[^·]*·\s*/, '')}</span>}
-                          <span className="pf-vul" />
-                          <span className="wanneer">{eerste ? `vanaf ${pd.vanUur || 'begin dag'}` : laatste ? `tot ${pd.totUur || 'einde dag'}` : `tot ${dagNaam(plan, pd.tot.anker, pd.tot.dag)}${pd.totUur ? ` ${pd.totUur}` : ''}`}{n > 1 ? ` · dag ${i} van ${n}` : ''}</span>
-                        </button>
-                      </td></tr>
-                    );
+                    return bandRij({
+                      key: `p${pd.t.id}${x.k}`, sn: pd.t.soort, kop: pd.t.soort || '', klaar: false,
+                      uur: uurCel(pd.vanUur, pd.totUur, !eerste, !laatste),
+                      titel: pd.t.titel, waar: pd.t.waar_tekst ? pd.t.waar_tekst.replace(/^[^·]*·\s*/, '') : '', wie: wieTekst(pd.t, pd.d0, f),
+                      noot: n > 1 ? `dag ${i} van ${n}${laatste ? '' : ` · tot ${dagNaam(plan, pd.tot.anker, pd.tot.dag)}`}` : '',
+                      onKlik: () => { setLevOpen(null); setOpen(pd.t.id); }, extraKlas: 'pf-periode2',
+                    });
                   }),
                   ...rs.map(rijVan),
                 ];

@@ -735,3 +735,17 @@
 /* Periodeband volgt de weergave van zijn soort: streepje, volle rij of beide. */
 .pf-periodeband.geenvol { background: #fff; }
 .pf-periodeband.geenstreep { border-left-color: transparent; }
+
+/* Smalle rijen in de kolommen: balk-soorten (Info, Beschikbaarheid …) en perioden (Verkeer). */
+.pf-tabel tr.pf-bandrij { cursor: pointer; }
+.pf-tabel tr.pf-bandrij > td { padding-top: 6px !important; padding-bottom: 6px !important; vertical-align: top; }
+.pf-tabel tr.pf-bandrij:not(.eerste) > td { border-top: 0 !important; padding-top: 0 !important; }
+.pf-tabel tr.pf-bandrij:not(.laatste) > td { padding-bottom: 3px !important; }
+.pf-bandik { display: inline-flex; padding-left: 10px; }
+.pf-bandwat { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.pf-bandsoort { flex: none; width: 128px; font-weight: 600; color: var(--t-tekst); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-tabel tr.pf-bandrij .pf-rijknop.wat { font-weight: 400; }
+.pf-tabel tr.pf-bandrij.pf-periode2 .pf-rijknop.wat { font-weight: 600; }
+.pf-tabel td.pf-bandnoot { color: var(--t-tekst-2); font-size: 12.5px; white-space: nowrap; text-align: right; }
+.pf-tabel tr.pf-bandrij.klaar .pf-rijknop.wat { text-decoration: line-through; opacity: .7; }
+.pf-tabel td.pf-uur .pf-uurlicht { color: #A3ABB8; }
