@@ -215,7 +215,7 @@ export default function TabContacten({ f }) {
         </div>
         <div className="pf-tabvak" style={{ maxHeight: 'none', border: 0 }}>
           <table className="pf-tabel pf-contacttabel" style={{ minWidth: 1000 }}>
-            <thead><tr><th style={{ width: 28 }} /><th style={{ width: '16%' }}>Naam</th><th style={{ width: '17%' }}>Rol</th><th style={{ width: '15%' }}>Organisatie</th><th style={{ width: 150 }}>Telefoon</th><th>E-mail</th><th style={{ width: 96 }}>Toegang</th><th style={{ width: 74 }} /></tr></thead>
+            <thead><tr><th style={{ width: 28 }} /><th style={{ width: '16%' }}>Naam</th><th style={{ width: '17%' }}>Rol</th><th style={{ width: '15%' }}>Organisatie</th><th style={{ width: 175 }}>Telefoon</th><th>E-mail</th><th style={{ width: 96 }}>Toegang</th><th style={{ width: 74 }} /></tr></thead>
             <tbody>
               {sleutel.length > 0 && [
                 <tr key="cs" className="pf-contactcat sleutel"><td colSpan={8}>★ Sleutelcontacten<span>{sleutel.length}</span></td></tr>,
