@@ -686,3 +686,14 @@
 .pf-levgelijk > * { order: 0 !important; }
 .pf-levgelijk .pf-levwanneer { margin-bottom: 8px; }
 .pf-overz .pf-infotekst { white-space: pre-wrap; color: var(--t-tekst, #111827); line-height: 1.45; }
+/* Planning: periode als band boven de dag (bv. een wegafsluiting) */
+.pf-tabel tr.pf-periodrij td, tr.pf-periodrij td { padding: 3px 10px !important; background: transparent; border: 0; }
+.pf-periodeband { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 13px;
+  background: color-mix(in srgb, var(--pk) 10%, #fff); border: 1px solid color-mix(in srgb, var(--pk) 35%, #fff); border-left: 4px solid var(--pk); color: #111827; }
+.pf-periodeband:hover { background: color-mix(in srgb, var(--pk) 16%, #fff); }
+.pf-periodeband:focus-visible { outline: 2px solid var(--t-blauw); outline-offset: 1px; }
+.pf-periodeband .waar { color: #4B5563; }
+.pf-periodeband .wanneer { color: #4B5563; white-space: nowrap; font-size: 12.5px; }
+.pf-periodeband .ik { display: inline-flex; color: var(--pk); }
+.pf-periodevelden { display: grid; grid-template-columns: minmax(0, 1fr) 90px minmax(0, 1fr) 90px; gap: 8px; margin-bottom: 8px; }
+.pf-periodevelden label { display: grid; gap: 4px; min-width: 0; }

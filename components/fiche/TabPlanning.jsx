@@ -3,7 +3,7 @@
 // Planning van de site: taken per dag (een taak kan op meerdere dagen staan), leveringen
 // en ophalingen van leveranciers, en het programma van de wedstrijd.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { dagLijst, label, dagNaam, kanTotTekst, kanTot, sleutel, uitSleutel, canoniek, uurKort, leesUur, wedstrijd, fase, FASE_NAAM } from './dagen';
+import { dagLijst, label, dagNaam, kanTotTekst, kanTot, sleutel, uitSleutel, canoniek, uurKort, leesUur, wedstrijd, fase, FASE_NAAM, volgorde } from './dagen';
 import { locatieTekst, momentNaam, momentDagen, bestelRijen, aantalTekst, dagVerschil } from './bestelling';
 import { machineLabels } from './machines';
 import { leveringInTaak, STANDAARD_DAG } from './itemPlanning';
@@ -88,7 +88,13 @@ export default function TabPlanning({ f, planId, naar }) {
   const levTitel = (l) => `${momentNaam(l)}${l.werk && slMap.get(l.site_leverancier_id)?.wat ? ` ${slMap.get(l.site_leverancier_id).wat}` : ''} · ${l.lev?.naam || 'leverancier'}`;
 
   // Alle dagen van de eerste tot de laatste, in één doorlopende lijst.
-  const lijst = useMemo(() => dagLijst(plan, [...dagen, ...leveringen.flatMap((l) => momentDagen(plan, l)), ...programma, { anker: 'start', dag: 0 }]), [plan, dagen, leveringen, programma]);
+  // Perioden (bv. een wegafsluiting): één taak met een begin (eerste dag + uur) en een einde (periode); staat als band op elke dag.
+  const perioden = taken.filter((t) => t.periode && !t.voorbereiding).map((t) => {
+    const d0 = dagen.filter((d) => d.taak_id === t.id).sort((a, b) => volgorde(plan, a, b))[0]; if (!d0) return null;
+    const van = canoniek(plan, d0.anker, d0.dag); const tot = canoniek(plan, t.periode.tot_anker || van.anker, t.periode.tot_dag ?? van.dag);
+    return { t, d0, van, tot, vanUur: uurKort(d0.uur_van), totUur: uurKort(t.periode.tot_uur) };
+  }).filter(Boolean);
+  const lijst = useMemo(() => dagLijst(plan, [...dagen, ...leveringen.flatMap((l) => momentDagen(plan, l)), ...programma, ...perioden.map((x) => x.tot), { anker: 'start', dag: 0 }]), [plan, dagen, leveringen, programma, perioden.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const vandaagK = lijst.find((x) => x.datum && x.datum.toDateString() === new Date().toDateString())?.k || null;
   const wedK = sleutel(canoniek(plan, 'start', 0).anker, canoniek(plan, 'start', 0).dag);
 
@@ -102,6 +108,7 @@ export default function TabPlanning({ f, planId, naar }) {
   for (const d of dagen) {
     const c = canoniek(plan, d.anker, d.dag); const k = sleutel(c.anker, c.dag);
     const t = takenMap.get(d.taak_id);
+    if (t.periode) continue; // staat als band boven de dag
     if (t.voorbereiding || !(soort === 'Alles' || t.soort === soort) || (t.soort && soortWeg.has(t.soort)) || (enkelOpen && d.status === 'klaar')) continue;
     if (q && !past(t.titel, t.info, t.soort, waarTekst(t, f).tekst, wieTekst(t, d, f))) continue;
     rijen.push({ soort: 'taak', k, uur: uurKort(d.uur_van), d, t });
@@ -526,6 +533,24 @@ export default function TabPlanning({ f, planId, naar }) {
                       {f.schrijven && <button className="pf-link" onClick={() => nieuweTaak(x.k)}>+ taak op deze dag</button>}
                     </span>
                   </td></tr>,
+                  ...perioden.filter((pd) => volgorde(plan, pd.van, x) <= 0 && volgorde(plan, x, pd.tot) <= 0
+                    && (soort === 'Alles' || pd.t.soort === soort) && !(pd.t.soort && soortWeg.has(pd.t.soort)) && (!q || past(pd.t.titel, pd.t.info, pd.t.waar_tekst))).map((pd) => {
+                    const n = lijst.findIndex((y) => y.k === sleutel(pd.tot.anker, pd.tot.dag)) - lijst.findIndex((y) => y.k === sleutel(pd.van.anker, pd.van.dag)) + 1;
+                    const i = lijst.findIndex((y) => y.k === x.k) - lijst.findIndex((y) => y.k === sleutel(pd.van.anker, pd.van.dag)) + 1;
+                    const eerste = sleutel(pd.van.anker, pd.van.dag) === x.k; const laatste = sleutel(pd.tot.anker, pd.tot.dag) === x.k;
+                    const kl = soortKleur(f, pd.t.soort) || '#B45309';
+                    return (
+                      <tr key={`p${pd.t.id}${x.k}`} className="pf-periodrij"><td colSpan={6}>
+                        <button className="pf-periodeband" style={{ '--pk': kl }} onClick={() => { setLevOpen(null); setOpen(pd.t.id); }} title={pd.t.info || undefined}>
+                          <span className="ik" aria-hidden="true">{ik(pd.t.soort) || '▮'}</span>
+                          <b>{pd.t.titel}</b>
+                          {pd.t.waar_tekst && <span className="waar">{pd.t.waar_tekst}</span>}
+                          <span className="pf-vul" />
+                          <span className="wanneer">{eerste ? `vanaf ${pd.vanUur || 'begin dag'}` : laatste ? `tot ${pd.totUur || 'einde dag'}` : 'hele dag'}{n > 1 ? ` · dag ${i} van ${n}` : ''}</span>
+                        </button>
+                      </td></tr>
+                    );
+                  }),
                   ...rs.map(rijVan),
                 ];
               })}

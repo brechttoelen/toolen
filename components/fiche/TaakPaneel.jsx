@@ -182,6 +182,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
         {t.info && <div><dt>Info</dt><dd><span className="pf-infotekst">{t.info}</span></dd></div>}
         <div><dt>Wanneer</dt><dd>{t.voorbereiding
           ? (t.deadline_anker ? <span>Deadline {dagNaam(f.plan, t.deadline_anker, t.deadline_dag || 0)}</span> : <span className="leeg">Geen deadline</span>)
+          : t.periode && dagen[0] ? <span className="dag"><b>{dagNaam(f.plan, dagen[0].anker, dagen[0].dag)}</b>{dagen[0].uur_van && <span>{uurKort(dagen[0].uur_van)}</span>}<span>t/m</span><b>{dagNaam(f.plan, t.periode.tot_anker, t.periode.tot_dag)}</b>{t.periode.tot_uur && <span>{uurKort(t.periode.tot_uur)}</span>}</span>
           : dagen.length ? dagen.map((d) => <span key={d.id} className="dag"><b>{dagNaam(f.plan, d.anker, d.dag)}</b>{(d.uur_van || d.uur_tot) && <span>{[uurKort(d.uur_van), uurKort(d.uur_tot)].filter(Boolean).join(' – ')}</span>}<i className={`st ${d.status}`}>{{ open: 'Open', bevestigd: 'Bevestigd', klaar: 'Klaar' }[d.status] || d.status}</i></span>) : <span className="leeg">Nog geen dag</span>}</dd></div>
         <div><dt>Wie</dt><dd>{(() => { const wv = wieVan(t, persMap); const uit = (f.d.leveranciers || []).find((l) => l.id === t.wie_leverancier_id)?.naam || t.wie_tekst; return wv.ver.length || wv.mee.length || uit ? <>{wv.ver.length > 0 && <span><b>{wv.ver.join(', ')}</b><span className="sub">verantwoordelijk</span></span>}{wv.mee.length > 0 && <span><b>{wv.mee.join(', ')}</b><span className="sub">helpt mee</span></span>}{uit && <span><b>{uit}</b><span className="sub">uitvoerder</span></span>}{wv.aantal > 1 && <span className="sub">{wv.aantal} personen</span>}</> : <span className="leeg let">Niemand</span>; })()}</dd></div>
         <div><dt>Waar</dt><dd>{t.waar_tekst || gloedIds.length ? <>{t.waar_tekst && <b>{t.waar_tekst}</b>}{gloedIds.length > 0 && <span className="sub">{gloedIds.length} {gloedIds.length === 1 ? 'item' : 'items'} op de kaart</span>}</> : <span className="leeg">Geen plaats</span>}</dd></div>
@@ -255,6 +256,24 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
         </div>
       ) : (
         <div className="pf-blok"><b>Wanneer</b>
+          {t.periode && dagen[0] ? (() => {
+            // Periode: van (eerste dag + uur) tot en met (dag + uur). Staat als band op elke dag in de planning.
+            const d = dagen[0]; const pe = t.periode;
+            return (<>
+              <div className="pf-periodevelden">
+                <label><span className="t-label">Van</span><DagKiezer plan={f.plan} anker={d.anker} dag={d.dag} uit={!s} metLabel={false} label="Van" onChange={(x) => zetDag(d, x)} /></label>
+                <label><span className="t-label">Uur</span><Bewaarveld klasse="t-veld" waarde={uurKort(d.uur_van)} uit={!s} label="Van uur" placeholder="08:00" onBewaar={(v) => { const u = leesUur(v); if (v && !u) return f.meld('Uur niet herkend, bv. 08:00'); f.wijzig('taak_dagen', d.id, { uur_van: u }); }} /></label>
+                <label><span className="t-label">Tot en met</span><DagKiezer plan={f.plan} anker={pe.tot_anker} dag={pe.tot_dag} uit={!s} metLabel={false} label="Tot en met" min={{ anker: d.anker, dag: d.dag }} onChange={(x) => { if (!x) return; const c = canoniek(f.plan, x.anker, x.dag); w({ periode: { ...pe, tot_anker: c.anker, tot_dag: c.dag } }); }} /></label>
+                <label><span className="t-label">Uur</span><Bewaarveld klasse="t-veld" waarde={uurKort(pe.tot_uur)} uit={!s} label="Tot uur" placeholder="18:00" onBewaar={(v) => { const u = leesUur(v); if (v && !u) return f.meld('Uur niet herkend, bv. 18:00'); w({ periode: { ...pe, tot_uur: u } }); }} /></label>
+              </div>
+              <div className="pf-rij" style={{ gap: 6 }}>
+                <StatusKeuze waarde={d.status} opties={STATUS_TAAK} uit={!s} label="Status" onChange={(v) => f.wijzig('taak_dagen', d.id, { status: v, klaar_op: v === 'klaar' ? new Date().toISOString() : null })} />
+                <span className="pf-stil pf-klein">Staat als band op elke dag van de periode.</span>
+                <span className="pf-vul" />
+                {s && <button className="pf-link pf-klein" onClick={() => w({ periode: null })}>Geen periode</button>}
+              </div>
+            </>);
+          })() : <>
           {dagen.map((d) => (
             <div key={d.id} className="pf-dagregel">
               <DagKiezer plan={f.plan} anker={d.anker} dag={d.dag} uit={!s} label="Dag" onChange={(x) => zetDag(d, x)} />
@@ -269,6 +288,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
             <button className={`t-knop klein ${extra === 'dag' ? 'aan' : ''}`} onClick={() => setExtra(extra === 'dag' ? null : 'dag')}>+ Dag</button>
             {dagen.length > 0 && <button className={`t-knop klein ${extra === 'reeks' ? 'aan' : ''}`} onClick={() => setExtra(extra === 'reeks' ? null : 'reeks')}>Reeks tot…</button>}
             {!t.ouder_id && !afbraak && <button className="t-knop klein" onClick={maakAfbraak}>Afbraak toevoegen</button>}
+            {dagen.length === 1 && <button className="t-knop klein" title="Van een dag en uur tot een dag en uur, bv. een wegafsluiting" onClick={() => { const d = dagen[0]; const c = canoniek(f.plan, d.anker, (Number(d.dag) || 0) + 1); w({ periode: { tot_anker: c.anker, tot_dag: c.dag, tot_uur: null } }); }}>Periode…</button>}
             <span className="pf-vul" />
             <button className="pf-link pf-klein" onClick={() => w({ voorbereiding: true })}>Zonder dag</button>
           </div>}
@@ -277,6 +297,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
             <DagKiezer plan={f.plan} leeg anker={extraDag?.anker} dag={extraDag?.dag} metLabel={false} label={extra === 'dag' ? 'Dag toevoegen' : 'Reeks tot en met'} style={{ flex: 1 }} onChange={(x) => setExtraDag(x || null)} />
             <button className="t-knop klein hoofd" disabled={!extraDag} onClick={async () => { const x = extraDag; if (!x) return; if (extra === 'dag') await voegDagToe(x); else await reeks(x); setExtra(null); setExtraDag(null); }}>{extra === 'dag' ? 'Toevoegen' : 'Reeks maken'}</button>
             <button className="t-knop klein" onClick={() => { setExtra(null); setExtraDag(null); }}>Annuleren</button></div>}
+          </>}
         </div>
       )}
 
