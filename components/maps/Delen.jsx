@@ -270,6 +270,14 @@ export default function Delen({
                           </select>
                         </label>
                       )}
+                      {heeftModule('leveranciers') && link.opties?.leverancier && (
+                        <label><span className="t-label">Wat ziet {link.opties.leverancier}?</span>
+                          <select className="t-veld" disabled={!schrijven} value={link.opties?.leverancier_alles ? 'alles' : 'enkel'} onChange={(e) => zetOptie('leverancier_alles', e.target.value === 'alles' || null)}>
+                            <option value="enkel">Enkel zijn materiaal op de kaart</option>
+                            <option value="alles">Het hele plan, zijn materiaal gemarkeerd en in een lijst om op in te zoomen</option>
+                          </select>
+                        </label>
+                      )}
                     </div>
                   </section>
                 </div>

@@ -65,6 +65,8 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
   const [planning, setPlanning] = useState(null);
   const [moment, setMoment] = useState('');
   const [toonLijst, setToonLijst] = useState(false);
+  // Link van een leverancier met het hele plan: zijn materiaal staat gemarkeerd en in de lijst; klik = inzoomen op die stuks.
+  const [matKies, setMatKies] = useState(null); // { k, ids }
   const [toonLagen, setToonLagen] = useState(() => typeof window === 'undefined' || window.innerWidth > 640);
   // Leveringen en ophalingen: vast paneel links (op gsm een onderblad), open bij het laden op een groot scherm.
   const [toonMomenten, setToonMomenten] = useState(() => typeof window === 'undefined' || window.innerWidth > 640);
@@ -100,6 +102,10 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
       } else if (d) { try { localStorage.setItem(sleutel, JSON.stringify({ op: Date.now(), d })); } catch {} }
       if (!d) { setData(null); onData?.(null); return; }
       setData(d); onData?.(d);
+      if (d.link?.opties?.leverancier && d.link.opties.leverancier_alles) {
+        setHerkomst(d.link.opties.leverancier);
+        if (typeof window !== 'undefined' && window.innerWidth > 640) setToonLijst(true);
+      }
       setOndergrond(bewaard.current?.o || d.plan.basiskaart || 'luchtfoto');
       if (Array.isArray(bewaard.current?.v)) setVerborgen(new Set(bewaard.current.v));
       if (bewaard.current?.binnen) setBinnenOpen(bewaard.current.binnen);
@@ -240,7 +246,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     // Filter "Geleverd door": die items scherp, de rest gedimd.
     // Aangeklikt item met een levering of ophaling: alles wat mee in die levering zit licht op.
     const samen = gekozen ? new Set(momenten.filter((m) => m.item_ids.includes(gekozen)).flatMap((m) => m.item_ids)) : null;
-    const focus = samen && samen.size > 1 ? samen : herkomst ? new Set(items.filter((i) => i.herkomst === herkomst).map((i) => i.id)) : null;
+    const focus = matKies ? matKies.ids : samen && samen.size > 1 ? samen : herkomst ? new Set(items.filter((i) => i.herkomst === herkomst).map((i) => i.id)) : null;
     const { vormen, labels } = naarGeojson(items.filter((i) => !i.velden?.binnen), lagenMap, elementenMap, { verborgenLagen: verborgen, verbergElementen: data?.plan?.instellingen?.verborgen_elementen, focus });
     zorgVoorPatronen(map, vormen.features, labels.features);
     map.getSource('fm-vormen')?.setData(vormen);
@@ -250,7 +256,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
       return { type: 'Feature', geometry: { type: 'Point', coordinates: x.parameters?.midden || [(k[0] + k[2]) / 2, (k[1] + k[3]) / 2] }, properties: { host: x.id, t: `▦ ${x.naam || elementenMap.get(x.element_id)?.naam || 'Binnenplan'}` } };
     });
     map.getSource('fm-binnen')?.setData({ type: 'FeatureCollection', features: bf });
-  }, [items, lagenMap, elementenMap, verborgen, klaar, herkomst, binnenHosts, gekozen, momenten]);
+  }, [items, lagenMap, elementenMap, verborgen, klaar, herkomst, binnenHosts, gekozen, momenten, matKies]);
 
   useEffect(() => { if (mapRef.current && klaar) zetOndergrond(mapRef.current, ondergrond); }, [ondergrond, klaar]);
   useEffect(() => { if (mapRef.current && klaar) { zorgVoorVeldpuntLagen(mapRef.current); zetVeldpunten(mapRef.current, vpLijst, vpModus ? vpPlek : null); } }, [vpLijst, vpPlek, vpModus, klaar, ondergrond]);
@@ -403,16 +409,28 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
           <div className="fm-zwevend fm-deel-matpaneel" style={{ right: 12, top: 12, width: 320, maxWidth: 'calc(100% - 24px)', maxHeight: 'calc(100% - 80px)', overflowY: 'auto', padding: 10 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
               <strong style={{ fontSize: 14 }}>{t.materialen}{herkomst ? ` · ${herkomst}` : ''}</strong>
-              <button className="fm-knop klein" onClick={() => setToonLijst(false)} aria-label="Sluiten">×</button>
+              <span style={{ display: 'flex', gap: 4 }}>{matKies && <button className="fm-knop klein" onClick={() => setMatKies(null)}>Alles tonen</button>}<button className="fm-knop klein" onClick={() => setToonLijst(false)} aria-label="Sluiten">×</button></span>
             </div>
             <table className="fm-tabel">
               <tbody>
-                {materialen.filter((e) => !herkomst || e.leverancier === herkomst).map((e) => (
-                  <tr key={`${e.naam}|${e.leverancier}`}>
-                    <td>{e.naam}{!herkomst && e.leverancier && <div className="fm-sub">{t.herkomst}: {e.leverancier}</div>}{e.tekenwijze === 'lijn' && e.meter > 0 && <div className="fm-sub">{Math.round(e.meter)} m</div>}</td>
+                {materialen.filter((e) => !herkomst || e.leverancier === herkomst).map((e) => {
+                  const k = `${e.naam}|${e.leverancier}`; const aan = matKies?.k === k;
+                  const ids = e.ids ? [...e.ids] : [];
+                  const kies = () => {
+                    if (aan || !ids.length) { setMatKies(null); return; }
+                    setMatKies({ k, ids: new Set(ids) }); setGekozen(null);
+                    const b = bbox((data?.items || []).filter((i) => e.ids.has(i.id) && !i.velden?.binnen).map((i) => i.geometrie));
+                    if (b && mapRef.current) mapRef.current.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: gsm ? 50 : { top: 70, bottom: 70, left: 70, right: 360 }, maxZoom: 19, duration: 600 });
+                    if (gsm) setToonLijst(false);
+                  };
+                  return (
+                  <tr key={k} className={`fm-deel-matrij${aan ? ' aan' : ''}`} role={ids.length ? 'button' : undefined} tabIndex={ids.length ? 0 : undefined} aria-pressed={ids.length ? aan : undefined}
+                    title={ids.length ? (aan ? 'Toon alles' : 'Inzoomen op deze stuks') : undefined} onClick={ids.length ? kies : undefined} onKeyDown={(ev) => { if (ids.length && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); kies(); } }}>
+                    <td>{ids.length > 0 && <span className="fm-deel-matpijl" aria-hidden="true">⌖</span>}{e.naam}{!herkomst && e.leverancier && <div className="fm-sub">{t.herkomst}: {e.leverancier}</div>}{e.tekenwijze === 'lijn' && e.meter > 0 && <div className="fm-sub">{Math.round(e.meter)} m</div>}</td>
                     <td className="getal">{e.aantal || ''}</td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

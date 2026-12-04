@@ -2701,3 +2701,10 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 /* Deellink met productieplanning: dagkoppen en taken zonder items op de kaart */
 .fm-deel-dagkop { padding: 10px 12px 4px; font-size: 12px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--t-tekst-2, #5c5c5c); border-top: 1px solid var(--t-rand, #e5e5e5); margin-top: 4px; }
 .fm-deel-moment.zonder { cursor: default; opacity: .85; }
+
+/* Deellink: materiaallijst waarop je klikt om in te zoomen */
+.fm-deel-matrij[role="button"] { cursor: pointer; }
+.fm-deel-matrij[role="button"]:hover td { background: #F3F4F6; }
+.fm-deel-matrij.aan td { background: #E8F3FE; }
+.fm-deel-matrij[role="button"]:focus-visible { outline: 2px solid var(--t-blauw, #108AED); outline-offset: -2px; }
+.fm-deel-matpijl { display: inline-block; width: 16px; margin-right: 4px; color: var(--t-blauw, #108AED); }
