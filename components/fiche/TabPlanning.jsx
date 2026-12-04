@@ -232,6 +232,13 @@ export default function TabPlanning({ f, planId, naar }) {
   const [nieuwId, setNieuwId] = useState(null); // net gemaakte taak: opent meteen in Instellen
   const [levMenu, setLevMenu] = useState(null); // 'levering' | 'ophaling' | null
   useEffect(() => {
+    if (!tpOpen) return undefined;
+    const weg = (e) => { if (!e.target.closest?.('.pf-tpmenu')) setTpOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') setTpOpen(false); };
+    document.addEventListener('mousedown', weg); window.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', weg); window.removeEventListener('keydown', esc); };
+  }, [tpOpen]);
+  useEffect(() => {
     if (!levMenu) return undefined;
     const weg = (e) => { if (!e.target.closest?.('.pf-levmenu') && !e.target.closest?.('.pf-keuzelijst, [role="listbox"]')) setLevMenu(null); };
     const esc = (e) => { if (e.key === 'Escape') setLevMenu(null); };
@@ -430,6 +437,25 @@ export default function TabPlanning({ f, planId, naar }) {
       </>}
       <div className="pf-vul" />
       {sub === 'opbouw' && <span className="pf-stil pf-klein pf-telling">{takenTotaal.length} taken · {nOpen} open</span>}
+      {sub === 'opbouw' && teplannen.length > 0 && (
+        <span className="pf-levmenu pf-tpmenu">
+          <button className={`t-knop ${tpOpen ? 'aan' : ''}`} aria-expanded={tpOpen} title="Leveranciers met materiaal maar zonder levering of ophaling" onClick={() => setTpOpen(!tpOpen)}>Nog in te plannen <span className="pf-tpbol">{teplannen.length}</span></button>
+          {tpOpen && <div className="pf-levpop pf-teplannen" role="dialog" aria-label="Nog in te plannen">
+            <span className="pf-stil pf-klein">Materiaal in de bestelling of op de kaart, maar nog geen levering of ophaling.</span>
+            <ul>
+              {teplannen.map((x) => (
+                <li key={x.sk}>
+                  <span className={`pf-soortik ${x.soort === 'ophaling' ? 'oph' : 'lev'}`} aria-hidden="true" />
+                  <span className="t"><b>{x.soort === 'ophaling' ? 'Ophaling' : 'Levering'} · {x.lv.naam}</b>
+                    <small>{x.rijen.length} {x.rijen.length === 1 ? 'regel' : 'regels'}{x.ids.length ? ` · ${x.ids.length} op de kaart` : ''}</small></span>
+                  {f.schrijven && <button className="t-knop klein hoofd" onClick={() => { setTpOpen(false); planIn(x); }}>Inplannen</button>}
+                  {f.schrijven && <button className="t-knop klein stil" title="Niet nodig voor deze site (enkel voor jou op dit toestel)" aria-label="Niet nodig" onClick={() => verbergTp(x.sk)}>✕</button>}
+                </li>
+              ))}
+            </ul>
+          </div>}
+        </span>
+      )}
       <button className={`t-knop ${notOpen ? 'aan' : ''}`} onClick={() => setNotOpen(!notOpen)}>Notities{nNotities ? ` · ${nNotities}` : ''}</button>
       {sub === 'opbouw' && f.schrijven && levKeuzes.length > 0 && (
         <span className="pf-levmenu">
@@ -452,27 +478,6 @@ export default function TabPlanning({ f, planId, naar }) {
       {!wedstrijd(plan) && <div className="t-melding let-op">De wedstrijddag van deze site is nog niet ingesteld (tab Instellingen). Dagen staan voorlopig als D-2, D, D+1 zonder datum.</div>}
 
       {sub === 'opbouw' && <>
-        {teplannen.length > 0 && (
-          <div className="pf-teplannen">
-            <button className="pf-tpkop" aria-expanded={tpOpen} onClick={() => setTpOpen(!tpOpen)}>
-              <span className="pf-tpbol" aria-hidden="true">{teplannen.length}</span>
-              <b>Nog in te plannen</b>
-              <span className="pf-stil">{[...new Set(teplannen.map((x) => x.lv.naam))].slice(0, 3).join(', ')}{new Set(teplannen.map((x) => x.lv.naam)).size > 3 ? ' …' : ''}</span>
-              <span className="pf-vul" /><span aria-hidden="true">{tpOpen ? '▾' : '▸'}</span>
-            </button>
-            {tpOpen && <ul>
-              {teplannen.map((x) => (
-                <li key={x.sk}>
-                  <span className={`pf-soortik ${x.soort === 'ophaling' ? 'oph' : 'lev'}`} aria-hidden="true" />
-                  <span className="t"><b>{x.soort === 'ophaling' ? 'Ophaling' : 'Levering'} · {x.lv.naam}</b>
-                    <small>{x.rijen.length} {x.rijen.length === 1 ? 'regel' : 'regels'} in de bestelling{x.ids.length ? ` · ${x.ids.length} op de kaart` : ''}</small></span>
-                  {f.schrijven && <button className="t-knop klein hoofd" onClick={() => planIn(x)}>Inplannen</button>}
-                  {f.schrijven && <button className="t-knop klein stil" title="Niet nodig voor deze site (enkel voor jou op dit toestel)" onClick={() => verbergTp(x.sk)}>Niet nodig</button>}
-                </li>
-              ))}
-            </ul>}
-          </div>
-        )}
         {filterAan && <div className="pf-chiprij">
           {q && <button className="pf-chip aan" onClick={() => setZoek('')}>“{zoek.trim()}” ✕</button>}
           {soort !== 'Alles' && <button className="pf-chip aan" onClick={() => setSoort('Alles')}>{soort} ✕</button>}
