@@ -49,6 +49,19 @@ export function leveranciersOpKaart(f) {
   opKaartCache.set(f.items, uit);
   return uit;
 }
+// Namen van leveranciers op de kaart (zoals ze in de materiaallijst staan), ook als er nog geen firma voor bestaat.
+const losCache = new WeakMap();
+export function losseLeveranciers(f) {
+  if (losCache.has(f.items)) return losCache.get(f.items);
+  const els = new Map((f.elementen || []).map((e) => [e.id, e]));
+  const lagen = new Map((f.lagen || []).map((l) => [l.id, l]));
+  let rijen = [];
+  try { rijen = berekenStuklijst(f.items.filter((i) => !i.vast), els, lagen, null, f.plan?.instellingen?.leveranciers || {}).elementen || []; } catch { rijen = []; }
+  const n = new Map(); for (const r of rijen) { const v = String(r.leverancier || '').trim(); if (v && !n.has(v.toLowerCase())) n.set(v.toLowerCase(), v); }
+  const uit = [...n.values()].sort((a, b) => a.localeCompare(b, 'nl'));
+  losCache.set(f.items, uit);
+  return uit;
+}
 // Een leverancier op de site is 'betrokken' als er meer is dan een automatische toevoeging.
 export function betrokken(f, x, opKaart = leveranciersOpKaart(f)) {
   return opKaart.has(x.leverancier_id) || x.status !== 'nog_niets' || !!(x.wat || x.materiaal || x.opmerking || x.aanspreekpunt_id || x.vastgezet_op)

@@ -754,3 +754,11 @@
 .pf-tabel tr.pf-bandrij td.pf-uur small { display: inline; font-size: inherit; }
 .pf-tabel tr.pf-bandrij td.pf-uur span + small::before { content: '–'; color: var(--t-tekst-2); }
 .pf-tabel tr.pf-bandrij > td { line-height: 1.3; }
+
+/* Contacten: één lijst per organisatie. */
+.pf-tabel tr.pf-contactgroep td { background: #F3F5F8; padding-top: 9px !important; padding-bottom: 9px !important; border-top: 1px solid var(--t-rand); }
+.pf-tabel tr.pf-contactgroep b { font-size: 14px; }
+.pf-contacttabel td { vertical-align: middle; }
+.pf-contacttabel .pf-cel.breed { height: 30px; text-align: left; }
+.pf-contacttabel .pf-toegang { height: 30px; width: 100%; }
+.pf-tabel tr.pf-contactnieuw td { background: #FBFCFD; }
