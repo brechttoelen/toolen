@@ -723,3 +723,12 @@
 /* Ademruimte tussen de dagen */
 .pf-tabel tr.pf-dagruimte td { height: 32px; padding: 0 !important; background: var(--t-vlak, #F4F6F9) !important; border: 0 !important; box-shadow: none !important; }
 .pf-tabel tbody tr.pf-dagruimte:hover td { background: var(--t-vlak, #F4F6F9) !important; }
+
+/* Keuzes in Soorten instellen: duidelijk wat gekozen is. */
+.pf-segment { display: inline-flex; flex-wrap: wrap; background: #EEF1F5; border-radius: 10px; padding: 3px; gap: 2px; }
+.pf-segment button { font: inherit; font-size: 13px; border: 0; background: transparent; color: #4B5563; padding: 5px 12px; border-radius: 7px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.pf-segment button:hover:not(:disabled):not(.aan) { background: rgba(255,255,255,.6); color: var(--t-tekst); }
+.pf-segment button.aan { background: #0B1F3F; color: #fff; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.pf-segment button.aan::before { content: '✓'; font-size: 12px; }
+.pf-segment button:disabled { opacity: .45; cursor: default; }
+.pf-segment button:focus-visible { outline: 2px solid #3B82F6; outline-offset: 1px; }
