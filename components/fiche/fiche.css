@@ -721,5 +721,5 @@
 .pf-meerpop button { font: inherit; text-align: left; background: none; border: 0; padding: 8px 10px; border-radius: 6px; cursor: pointer; color: var(--t-tekst); }
 .pf-meerpop button:hover { background: #F3F4F6; }
 /* Ademruimte tussen de dagen */
-.pf-tabel tr.pf-dagruimte td { height: 18px; padding: 0 !important; background: var(--t-vlak, #F4F6F9) !important; border: 0 !important; box-shadow: none !important; }
+.pf-tabel tr.pf-dagruimte td { height: 32px; padding: 0 !important; background: var(--t-vlak, #F4F6F9) !important; border: 0 !important; box-shadow: none !important; }
 .pf-tabel tbody tr.pf-dagruimte:hover td { background: var(--t-vlak, #F4F6F9) !important; }
