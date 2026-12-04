@@ -178,7 +178,14 @@ export default function TabContacten({ f, naar }) {
   const sterren = Array.isArray(inst.contacten_ster) ? inst.contacten_ster : [];
   const zetSter = (pid) => zetInst({ contacten_ster: sterren.includes(pid) ? sterren.filter((x) => x !== pid) : [...sterren, pid] });
   const catTel = new Map(); for (const g of groepen) catTel.set(g.cat, (catTel.get(g.cat) || 0) + g.p.length);
-  const zicht = groepen.filter((g) => cat === 'Alles' || g.cat === cat);
+  const [catWeg, setCatWeg] = useState([]);
+  const [enkelHoofd, setEnkelHoofd] = useState(false);
+  const [filtOpen, setFiltOpen] = useState(false);
+  useEffect(() => { if (!filtOpen) return undefined; const weg = (e) => { if (!e.target.closest?.('.pf-cfilter')) setFiltOpen(false); }; document.addEventListener('mousedown', weg); return () => document.removeEventListener('mousedown', weg); }, [filtOpen]);
+  const nFilt = (cat !== 'Alles' ? 1 : 0) + catWeg.length + (enkelHoofd ? 1 : 0);
+  const zicht = groepen.filter((g) => (cat === 'Alles' || g.cat === cat) && !catWeg.includes(g.cat))
+    .map((g) => (enkelHoofd ? { ...g, p: g.p.filter((p) => sterren.includes(p.id)) } : g)).filter((g) => !enkelHoofd || g.p.length);
+  const aantalZicht = zicht.reduce((n, g) => n + g.p.length, 0);
 
   const telLink = (t) => `tel:${String(t).replace(/[^+\d]/g, '')}`;
 
@@ -435,12 +442,28 @@ export default function TabContacten({ f, naar }) {
   return (
     <div className="pf-romp">
       <section className="pf-kaart pf-contactvak" style={{ height: `calc(100vh - ${kopH + 32}px)` }}>
-        <div className="pf-kaartkop" style={{ gap: 10, flexWrap: 'wrap' }}>
-          <h2 style={{ flex: 1 }}>Contacten</h2><span className="pf-stil">{aantal} {aantal === 1 ? 'persoon' : 'personen'}</span>
+        <div className="pf-planbalk pf-contactbalk">
           <Zoek waarde={zoek} onChange={setZoek} placeholder="Zoek naam, rol of firma" />
+          <span className="pf-filterwrap pf-cfilter">
+            <button className={`t-knop ${nFilt ? 'aan' : ''}`} aria-expanded={filtOpen} onClick={() => setFiltOpen(!filtOpen)}>Filter{nFilt ? ` · ${nFilt}` : ''}</button>
+            {filtOpen && <div className="pf-filterpop" role="dialog" aria-label="Filter" style={{ width: 340 }}>
+              <span className="t-label">Categorie</span>
+              <div className="pf-ooglijst">
+                {['Ons team', ...cats].filter((c) => catTel.has(c)).map((c) => { const weg = catWeg.includes(c); return (
+                  <div key={c} className={`${weg ? 'weg' : ''} ${cat === c ? 'solo' : ''}`}>
+                    <button type="button" className="oog" aria-pressed={!weg} aria-label={weg ? `${c} tonen` : `${c} verbergen`} title={weg ? 'Tonen' : 'Verbergen'} onClick={() => setCatWeg(weg ? catWeg.filter((x) => x !== c) : [...catWeg, c])}><Icoon naam={weg ? 'oogdicht' : 'oog'} maat={18} /></button>
+                    <button type="button" className="naam" aria-pressed={cat === c} title={cat === c ? 'Weer alle categorieën tonen' : 'Enkel deze categorie tonen'} onClick={() => setCat(cat === c ? 'Alles' : c)}><span>{c}</span><small>{cat === c ? 'enkel deze' : catTel.get(c) || 0}</small></button>
+                  </div>
+                ); })}
+              </div>
+              <label className="pf-rij" style={{ gap: 8 }}><input type="checkbox" checked={enkelHoofd} onChange={() => setEnkelHoofd(!enkelHoofd)} /> Enkel hoofdcontacten</label>
+              {s && <button className="t-knop klein" style={{ marginTop: 6 }} onClick={() => { setFiltOpen(false); beheerCats(); }}><Icoon naam="instellingen" maat={14} /> Categorieën beheren…</button>}
+            </div>}
+          </span>
+          <span className="pf-stil pf-klein">{aantalZicht} van {aantal}</span>
           {s && losseNamen.length > 0 && (
             <span className="pf-levmenu pf-losmenu">
-              <button className={`t-knop klein ${losOpen ? 'aan' : ''}`} aria-expanded={losOpen} title="Leveranciers op de kaart die nog niet in de contacten staan" onClick={() => setLosOpen(!losOpen)}>Nog niet in de contacten <span className="pf-tpbol">{losseNamen.length}</span></button>
+              <button className={`t-knop ${losOpen ? 'aan' : ''}`} aria-expanded={losOpen} title="Leveranciers op de kaart die nog niet in de contacten staan" onClick={() => setLosOpen(!losOpen)}>Nog niet in de contacten <span className="pf-tpbol">{losseNamen.length}</span></button>
               {losOpen && <div className="pf-levpop" role="dialog" aria-label="Nog niet in de contacten">
                 <span className="pf-stil pf-klein">Staan op de kaart als leverancier, maar nog niet in de contacten.</span>
                 <ul>{losseNamen.map((n) => (
@@ -451,14 +474,11 @@ export default function TabContacten({ f, naar }) {
               </div>}
             </span>
           )}
-          <button className="t-knop klein" onClick={naarExcel}>Excel</button>
-          <button className="t-knop klein" onClick={naarPdf}>PDF</button>
-          {s && <button className="t-knop klein" onClick={() => setOpen({ soort: 'delen' })}>Delen</button>}
-          {s && <button className="t-knop klein hoofd" onClick={() => { setNc({ org: '', naam: '', rol: '', telefoon: '', email: '', cat: '', ster: false }); setOpen({ soort: 'nieuw' }); }}>+ Toevoegen</button>}
-        </div>
-        <div className="pf-rij pf-catfilter">
-          {['Alles', ...new Set(groepen.map((g) => g.cat))].map((c) => <button key={c} className={`pf-chip ${cat === c ? 'aan' : ''}`} onClick={() => setCat(c)}>{c}<small>{c === 'Alles' ? aantal : catTel.get(c) || 0}</small></button>)}
-          {s && <button className="pf-catbeheer" onClick={beheerCats} title="Categorieën hernoemen, ordenen, toevoegen of weghalen"><Icoon naam="instellingen" maat={14} />Categorieën beheren</button>}
+          <div className="pf-vul" />
+          <button className="t-knop" onClick={naarExcel}>Excel</button>
+          <button className="t-knop" onClick={naarPdf}>PDF</button>
+          {s && <button className="t-knop" onClick={() => setOpen({ soort: 'delen' })}>Delen</button>}
+          {s && <button className="t-knop hoofd" onClick={() => { setNc({ org: '', naam: '', rol: '', telefoon: '', email: '', cat: '', ster: false }); setOpen({ soort: 'nieuw' }); }}>+ Toevoegen</button>}
         </div>
         <div className="pf-tabvak pf-contactscroll" style={{ border: 0 }}>
           <table className="pf-tabel pf-contacttabel" style={{ minWidth: 1000 }}>

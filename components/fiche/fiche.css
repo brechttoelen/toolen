@@ -860,3 +860,6 @@
 /* Contacten: categoriebalk blijft donker bij hover (zoals de dagbalk in de planning); zonder kolomtitels staat ze bovenaan vast. */
 .pf-tabel tbody tr.pf-contactcat:hover td { background: #0B1F3F; }
 .pf-contactscroll tr.pf-contactcat td { top: 0; }
+.pf-contactvak .pf-contactbalk { border: 0; padding: 0 0 4px; min-height: 0; border-radius: 0; }
+.pf-contactbalk .pf-zoek { flex: 0 1 260px; }
+.pf-cfilter .pf-ooglijst .naam small { margin-left: auto; }
