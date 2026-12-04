@@ -11,11 +11,11 @@ import { useState } from 'react';
 import { opId } from './data';
 import { leveranciersOpKaart, betrokken } from './TabLeveranciers';
 import { losseLeveranciers } from './bestelling';
-import { teamVan } from './team';
+import { teamVan, inTeam, levInTaak } from './team';
 import { maakXlsx, maakPdf, bewaarBestand } from '../maps/tabelExport';
-import { Bewaarveld, Zoek, TabNotities } from './gedeeld';
+import { Bewaarveld, Zoek, TabNotities, Paneel } from './gedeeld';
 import { maps, foutTekst } from '../maps/db';
-import { bevestig, toonTekst, vraagTekst, useSluitBuiten } from '../maps/dialoog';
+import { bevestig, toonTekst, vraagTekst } from '../maps/dialoog';
 
 const TOEGANG = { geen: 'Geen', deellink: 'Deellink', lezer: 'Lezer', lid: 'Lid' };
 const TOEGANG_UITLEG = { lid: 'Logt in, plaats in het pakket', lezer: 'Gsm, kan eigen taken afvinken, gratis', deellink: 'Link met zijn taken, zonder login', geen: 'Enkel in de lijst' };
@@ -23,7 +23,7 @@ const LEEG = { naam: '', rol: '', telefoon: '', email: '' };
 // Categorieën van firma's op de site; de lijst en de keuze per firma staan in plan.instellingen.
 const STANDAARD_CAT = ['Leveranciers', 'Partners', 'Stedelijke diensten', 'Hulpdiensten', 'Pers'];
 
-export default function TabContacten({ f }) {
+export default function TabContacten({ f, naar }) {
   const s = f.schrijven;
   const pers = opId(f.d.personen); const lev = opId(f.d.leveranciers);
   const rollen = f.d.site_rollen || [];
@@ -107,11 +107,11 @@ export default function TabContacten({ f }) {
   };
   const uitTeam = async (p) => { const r = rolVan.get(p.id); if (r && await bevestig(`${p.naam} uit het team van deze site halen? Het contact blijft bewaard.`, { ok: 'Weghalen' })) f.wis('site_rollen', r.id); };
 
-  const bewaarNieuw = async (g) => {
-    const x = nieuw[g.id]; if (!x?.naam.trim()) { setNieuw({ ...nieuw, [g.id]: null }); return; }
+  const bewaarNieuw = async (g, k = g.id) => {
+    const x = nieuw[k]; if (!x?.naam.trim()) { setNieuw({ ...nieuw, [k]: null }); return; }
     const p = await f.voegToe('personen', { naam: x.naam.trim(), functie: g.eigen ? null : x.rol.trim() || null, telefoon: x.telefoon.trim() || null, email: x.email.trim() || null, leverancier_id: g.eigen ? (g.lev || null) : g.lev, organisatie_id: f.plan.organisatie_id });
     if (p && g.eigen) await f.voegToe('site_rollen', { persoon_id: p.id, rol: x.rol.trim() || null, toegang: 'geen', volgorde: rollen.length });
-    setNieuw({ ...nieuw, [g.id]: null });
+    setNieuw({ ...nieuw, [k]: null });
   };
   // Iemand die al bestaat in het team van deze site zetten.
   const kandidaten = kies.trim() ? (f.d.personen || []).filter((p) => !rolVan.has(p.id) && p.naam.toLowerCase().includes(kies.trim().toLowerCase())).slice(0, 6) : [];
@@ -151,8 +151,8 @@ export default function TabContacten({ f }) {
 
   // Filter per categorie (zoals een crew list: snel naar één afdeling) en sleutelcontacten bovenaan.
   const [cat, setCat] = useState('Alles');
-  const [menu, setMenu] = useState(null);
-  useSluitBuiten(!!menu, () => setMenu(null));
+  // Klik op een firma of persoon: zijpaneel met overzicht en Instellen, zoals een taak in de planning.
+  const [open, setOpen] = useState(null); // { soort: 'firma' | 'persoon', id }
   const sterren = Array.isArray(inst.contacten_ster) ? inst.contacten_ster : [];
   const zetSter = (pid) => zetInst({ contacten_ster: sterren.includes(pid) ? sterren.filter((x) => x !== pid) : [...sterren, pid] });
   const catTel = new Map(); for (const g of groepen) catTel.set(g.cat, (catTel.get(g.cat) || 0) + g.p.length);
@@ -165,7 +165,7 @@ export default function TabContacten({ f }) {
     return (
       <tr key={`${sl ? 's' : g.id}${p.id}`} className={i === 0 ? 'pf-firmaeerste' : ''}>
         <td className="pf-sterkol">{s ? <button className={`pf-ster ${sterren.includes(p.id) ? 'aan' : ''}`} onClick={() => zetSter(p.id)} aria-pressed={sterren.includes(p.id)} title={sterren.includes(p.id) ? 'Geen sleutelcontact meer' : 'Sleutelcontact: bovenaan de lijst en de PDF'}>★</button> : sterren.includes(p.id) && <span className="pf-ster aan">★</span>}</td>
-        <td>{veld(p, 'naam', 'Naam', p.naam)}</td>
+        <td><button className="pf-persoonnaam" onClick={() => setOpen({ soort: 'persoon', id: p.id })}>{p.naam}</button></td>
         <td>{veld(p, 'rol', 'Rol', r?.rol || (r ? '' : p.functie), (v) => zetRol(p, v))}</td>
         <td className="pf-orgkol">{(i === 0 || sl) && firmaKnop(g)}</td>
         <td style={{ whiteSpace: 'nowrap' }}>{s ? veld(p, 'telefoon', 'Telefoon', p.telefoon) : p.telefoon && <a href={telLink(p.telefoon)}>{p.telefoon}</a>}</td>
@@ -180,20 +180,90 @@ export default function TabContacten({ f }) {
       </tr>
     );
   };
-  // Firmanaam: klik voor categorie, contact toevoegen of weghalen.
-  const firmaKnop = (g) => (
-    <span className="pf-firma">
-      <button className="pf-firmanaam" data-menuknop disabled={!s} onClick={() => setMenu(menu === g.id ? null : g.id)} title={g.w.length ? `Op de lijst omdat: ${g.w.join(', ')}` : g.naam}>{g.naam}{s && <span aria-hidden="true"> ▾</span>}</button>
-      {menu === g.id && (
-        <span className="pf-firmamenu" data-menuknop>
-          {!g.eigen && <label><span>Categorie</span><select value={g.cat} onChange={(e) => { kiesCat(g.id, e.target.value); setMenu(null); }}>{[...new Set([...cats, g.cat])].map((c) => <option key={c} value={c}>{c}</option>)}<option value="__nieuw">Nieuwe categorie…</option></select></label>}
-          <button onClick={() => { setNieuw({ ...nieuw, [g.id]: { ...LEEG } }); setMenu(null); }}>{g.eigen ? '+ Teamlid' : '+ Contactpersoon'}</button>
-          {extra.includes(g.id) && <button onClick={() => { zetExtra(extra.filter((x) => x !== g.id)); setMenu(null); }}>Weghalen uit de contacten</button>}
-          {g.w.length > 0 && <small>Op de lijst: {g.w.join(', ')}</small>}
-        </span>
-      )}
-    </span>
-  );
+  const firmaKnop = (g) => <button className="pf-firmanaam" onClick={() => setOpen({ soort: 'firma', id: g.id })} title={g.w.length ? `Op de lijst omdat: ${g.w.join(', ')}` : g.naam}>{g.naam}</button>;
+
+  // Taken waar een firma of persoon bij betrokken is, op dag gesorteerd zoals de planning.
+  const takenVan = (pred) => (f.d.taken || []).filter(pred).slice(0, 12);
+  const takenLijst = (ts) => ts.length ? <span className="pf-paneellijst">{ts.map((t) => <span key={t.id}>{t.titel}{t.soort && <small> · {t.soort}</small>}</span>)}</span> : <span className="leeg">Geen</span>;
+
+  const firmaPaneel = () => {
+    const g = groepen.find((x) => x.id === open.id) || (open.id === 'eigen' ? null : null);
+    if (!g) return null;
+    const ts = g.eigen ? [] : takenVan((t) => levInTaak(t, g.id));
+    const sl = (f.d.site_leveranciers || []).find((x) => x.leverancier_id === g.id);
+    const nLev = sl ? (f.d.leveringen || []).filter((l) => l.site_leverancier_id === sl.id).length : 0;
+    const alle = g.eigen ? g.p : (f.d.personen || []).filter((x) => x.leverancier_id === g.id);
+    return (
+      <Paneel titel={g.naam} sub={g.cat} onSluit={() => setOpen(null)}
+        voet={<>{s && extra.includes(g.id) && <button className="t-knop gevaar" onClick={() => { zetExtra(extra.filter((x) => x !== g.id)); setOpen(null); }}>Weghalen uit de contacten</button>}<span style={{ flex: 1 }} /><button className="t-knop hoofd" onClick={() => setOpen(null)}>Klaar</button></>}>
+        <dl className="pf-overz">
+          <div><dt>Categorie</dt><dd><b>{g.cat}</b>{g.w.length > 0 && <span className="sub">op de lijst: {g.w.join(', ')}</span>}</dd></div>
+          <div><dt>Contacten</dt><dd>{alle.length ? <span className="pf-paneellijst">{alle.map((p) => <button key={p.id} className="pf-link" onClick={() => setOpen({ soort: 'persoon', id: p.id })}>{p.naam}{(rolVan.get(p.id)?.rol || p.functie) && <small> · {rolVan.get(p.id)?.rol || p.functie}</small>}</button>)}</span> : <span className="leeg let">Nog geen contactpersoon</span>}</dd></div>
+          {!g.eigen && <div><dt>Taken</dt><dd>{takenLijst(ts)}</dd></div>}
+          {!g.eigen && sl && <div><dt>Leverancier</dt><dd><span>{nLev ? `${nLev} ${nLev === 1 ? 'levering of ophaling' : 'leveringen en ophalingen'}` : 'Nog geen leveringen'}</span>{naar && <button className="pf-link" onClick={() => naar('leveranciers')}>Naar Leveranciers ›</button>}</dd></div>}
+        </dl>
+        {s && <>
+          <div className="pf-sectie">Instellen</div>
+          {!g.eigen && <div className="pf-blok"><b>Categorie</b>
+            <select className="t-veld" style={{ width: '100%' }} value={g.cat} onChange={(e) => kiesCat(g.id, e.target.value)} aria-label="Categorie">{[...new Set([...cats, g.cat])].map((c) => <option key={c} value={c}>{c}</option>)}<option value="__nieuw">Nieuwe categorie…</option></select>
+          </div>}
+          <div className="pf-blok"><b>{g.eigen ? 'Teamlid toevoegen' : 'Contactpersoon toevoegen'}</b>
+            {(() => { const pk = `p:${g.id}`; const x = nieuw[pk] || LEEG; const zet2 = (k, v) => setNieuw({ ...nieuw, [pk]: { ...x, [k]: v } }); return (
+              <div className="pf-velden">
+                <input className="t-veld" placeholder="Naam" value={x.naam} onChange={(e) => zet2('naam', e.target.value)} aria-label="Naam" />
+                <input className="t-veld" placeholder={g.eigen ? 'Rol op deze site' : 'Functie'} value={x.rol} onChange={(e) => zet2('rol', e.target.value)} aria-label="Rol" />
+                <input className="t-veld" placeholder="Telefoon" value={x.telefoon} onChange={(e) => zet2('telefoon', e.target.value)} aria-label="Telefoon" />
+                <input className="t-veld" placeholder="E-mail" value={x.email} onChange={(e) => zet2('email', e.target.value)} aria-label="E-mail" />
+                <button className="t-knop hoofd" style={{ gridColumn: '1 / -1', justifySelf: 'start' }} disabled={!x.naam.trim()} onClick={() => bewaarNieuw(g, pk)}>Toevoegen</button>
+              </div>
+            ); })()}
+          </div>
+        </>}
+      </Paneel>
+    );
+  };
+
+  const persoonPaneel = () => {
+    const p = pers.get(open.id); if (!p) return null;
+    const r = rolVan.get(p.id);
+    const g = groepen.find((x) => x.p.some((y) => y.id === p.id));
+    const ts = takenVan((t) => t.wie_persoon_id === p.id || inTeam(t, p.id) || (f.d.taak_dagen || []).some((d) => d.taak_id === t.id && d.uitvoerder_persoon_id === p.id));
+    const vd = (k, label, w, onB) => <label className="pf-veld"><span className="t-label">{label}</span><Bewaarveld klasse="t-veld" waarde={w || ''} uit={!s} label={label} onBewaar={onB} /></label>;
+    return (
+      <Paneel titel={p.naam} sub={g ? `${g.cat} · ${g.naam}` : (p.leverancier_id && lev.get(p.leverancier_id)?.naam) || ''} onSluit={() => setOpen(null)}
+        voet={<>{s && r && <button className="t-knop gevaar" onClick={async () => { await uitTeam(p); }}>Uit het siteteam</button>}<span style={{ flex: 1 }} /><button className="t-knop hoofd" onClick={() => setOpen(null)}>Klaar</button></>}>
+        <dl className="pf-overz">
+          <div><dt>Rol</dt><dd>{r?.rol || p.functie ? <b>{r?.rol || p.functie}</b> : <span className="leeg">Geen rol</span>}{r?.rol && p.functie && r.rol !== p.functie && <span className="sub">functie: {p.functie}</span>}</dd></div>
+          <div><dt>Bereik</dt><dd>{p.telefoon || p.email ? <>{p.telefoon && <a href={telLink(p.telefoon)}>{p.telefoon}</a>}{p.email && <a href={`mailto:${p.email}`}>{p.email}</a>}</> : <span className="leeg let">Geen telefoon of e-mail</span>}</dd></div>
+          <div><dt>Toegang</dt><dd><span>{r ? TOEGANG[r.toegang] : 'Geen'}</span><span className="sub">{TOEGANG_UITLEG[r?.toegang || 'geen']}</span></dd></div>
+          <div><dt>Taken</dt><dd>{takenLijst(ts)}</dd></div>
+          {g && <div><dt>Organisatie</dt><dd><button className="pf-link" onClick={() => setOpen({ soort: 'firma', id: g.id })}>{g.naam} ›</button></dd></div>}
+        </dl>
+        {s && <>
+          <div className="pf-sectie">Instellen</div>
+          <div className="pf-blok"><b>Wie</b>
+            {vd('naam', 'Naam', p.naam, (v) => v.trim() && f.wijzig('personen', p.id, { naam: v.trim() }))}
+            <div className="pf-velden">
+              {r && vd('rol', 'Rol op deze site', r.rol, (v) => f.wijzig('site_rollen', r.id, { rol: v.trim() || null }))}
+              {vd('functie', 'Functie', p.functie, (v) => f.wijzig('personen', p.id, { functie: v.trim() || null }))}
+            </div>
+          </div>
+          <div className="pf-blok"><b>Bereik</b>
+            <div className="pf-velden">
+              {vd('telefoon', 'Telefoon', p.telefoon, (v) => f.wijzig('personen', p.id, { telefoon: v.trim() || null }))}
+              {vd('email', 'E-mail', p.email, (v) => f.wijzig('personen', p.id, { email: v.trim() || null }))}
+            </div>
+          </div>
+          <div className="pf-blok"><b>Op deze site</b>
+            <label className="pf-veld"><span className="t-label">Toegang</span>
+              <select className="t-veld" style={{ width: '100%' }} value={r?.toegang || 'geen'} onChange={(e) => zetToegang(p, e.target.value)} aria-label="Toegang">
+                {(p.user_id ? ['geen', 'lezer', 'lid'] : ['geen', 'deellink', 'lezer']).map((k) => <option key={k} value={k}>{TOEGANG[k]} · {TOEGANG_UITLEG[k]}</option>)}</select></label>
+            <label className="pf-rij" style={{ gap: 8 }}><input type="checkbox" checked={sterren.includes(p.id)} onChange={() => zetSter(p.id)} /> Sleutelcontact (bovenaan de lijst en de PDF)</label>
+          </div>
+        </>}
+      </Paneel>
+    );
+  };
 
   return (
     <div className="pf-romp">
@@ -255,6 +325,8 @@ export default function TabContacten({ f }) {
         </div>}
       </section>
       <TabNotities f={f} tab="contacten" />
+      {open?.soort === 'firma' && firmaPaneel()}
+      {open?.soort === 'persoon' && persoonPaneel()}
     </div>
   );
 }

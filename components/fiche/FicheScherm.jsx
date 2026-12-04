@@ -62,7 +62,7 @@ export default function FicheScherm({ planId }) {
       {actief === 'laadlijst' && <TabLaadlijst f={f} />}
       {actief === 'catering' && <TabCatering f={f} />}
       {actief === 'budget' && <TabBudget f={f} />}
-      {actief === 'contacten' && <TabContacten f={f} />}
+      {actief === 'contacten' && <TabContacten f={f} naar={naar} />}
       {actief === 'locaties' && <TabLocaties f={f} />}
       {actief === 'mobiliteit' && <TabMobiliteit f={f} />}
       {actief === 'notities' && <TabNotitiesPagina f={f} naar={naar} />}
