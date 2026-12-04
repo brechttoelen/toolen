@@ -210,27 +210,12 @@ export default function TabPlanning({ f, planId, naar }) {
     if (d) { setNieuwId(t.id); setOpen(t.id); }
   };
 
-  // Levering of ophaling rechtstreeks in de planning: kies de leverancier, de regel opent in het paneel.
-  const nieuweLevering = async (waarde) => {
-    const [soortL, levId] = waarde.split(':'); if (!levId) return;
-    const x = uitSleutel(actiefK || vandaagK || wedK || sleutel('start', soortL === 'ophaling' ? 0 : -2));
-    let sl = (f.d.site_leveranciers || []).find((r) => r.leverancier_id === levId);
-    if (!sl) sl = await f.voegToe('site_leveranciers', { leverancier_id: levId });
-    if (!sl) return;
-    const l = await f.voegToe('leveringen', { site_leverancier_id: sl.id, soort: soortL, anker: x.anker, dag: x.dag, dagen: 1, vrije_dag: false });
-    if (l) { setOpen(null); setLevOpen(l.id); setLevInstel(false); }
-  };
-  const levKeuzes = [...(f.d.leveranciers || [])].sort((a, b) => {
-    const op = (x) => ((f.d.site_leveranciers || []).some((r) => r.leverancier_id === x.id) ? 0 : 1);
-    return op(a) - op(b) || a.naam.localeCompare(b.naam, 'nl');
-  });
 
   // Nog in te plannen: leveranciers met materiaal (bestelling of kaart) maar zonder levering of ophaling.
   // Niets verschijnt vanzelf in de planning; hier maak je de regel met één klik.
   const [tpWeg, setTpWeg] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem(`pf-tp-weg-${plan.id}`) || '[]')); } catch { return new Set(); } });
   const [tpOpen, setTpOpen] = useState(false);
   const [nieuwId, setNieuwId] = useState(null); // net gemaakte taak: opent meteen in Instellen
-  const [levMenu, setLevMenu] = useState(null); // 'levering' | 'ophaling' | null
   useEffect(() => {
     if (!tpOpen) return undefined;
     const weg = (e) => { if (!e.target.closest?.('.pf-tpmenu')) setTpOpen(false); };
@@ -238,13 +223,6 @@ export default function TabPlanning({ f, planId, naar }) {
     document.addEventListener('mousedown', weg); window.addEventListener('keydown', esc);
     return () => { document.removeEventListener('mousedown', weg); window.removeEventListener('keydown', esc); };
   }, [tpOpen]);
-  useEffect(() => {
-    if (!levMenu) return undefined;
-    const weg = (e) => { if (!e.target.closest?.('.pf-levmenu') && !e.target.closest?.('.pf-keuzelijst, [role="listbox"]')) setLevMenu(null); };
-    const esc = (e) => { if (e.key === 'Escape') setLevMenu(null); };
-    document.addEventListener('mousedown', weg); window.addEventListener('keydown', esc);
-    return () => { document.removeEventListener('mousedown', weg); window.removeEventListener('keydown', esc); };
-  }, [levMenu]);
   const teplannen = useMemo(() => {
     const uit = [];
     for (const sl of f.d.site_leveranciers || []) {
@@ -493,17 +471,6 @@ export default function TabPlanning({ f, planId, naar }) {
         </span>
       )}
       <button className={`t-knop ${notOpen ? 'aan' : ''}`} onClick={() => setNotOpen(!notOpen)}>Notities{nNotities ? ` · ${nNotities}` : ''}</button>
-      {sub === 'opbouw' && f.schrijven && levKeuzes.length > 0 && (
-        <span className="pf-levmenu">
-          <button className={`t-knop ${levMenu ? 'aan' : ''}`} aria-expanded={!!levMenu} onClick={() => setLevMenu(levMenu ? null : 'levering')}>+ Levering</button>
-          {levMenu && <div className="pf-levpop" role="dialog" aria-label="Levering of ophaling toevoegen">
-            <Seg waarde={levMenu} onChange={setLevMenu} label="Soort" opties={[['levering', 'Levering'], ['ophaling', 'Ophaling']]} />
-            <Keuze waarde={null} label="Leverancier" leeg="Kies een leverancier" placeholder="Zoek een leverancier…" style={{ width: '100%' }}
-              opties={levKeuzes.map((x) => ({ id: x.id, naam: x.naam, groep: (f.d.site_leveranciers || []).some((r) => r.leverancier_id === x.id) ? 'Op deze site' : 'Andere leveranciers' }))}
-              onChange={(v) => { if (!v) return; const sk = levMenu; setLevMenu(null); nieuweLevering(`${sk}:${v}`); }} />
-          </div>}
-        </span>
-      )}
       {sub === 'opbouw' && f.schrijven && <button className="t-knop hoofd" onClick={() => nieuweTaak()}>+ Taak</button>}
     </div>
   );
