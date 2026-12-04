@@ -3,10 +3,10 @@
 // Planning van de site: taken per dag (een taak kan op meerdere dagen staan), leveringen
 // en ophalingen van leveranciers, en het programma van de wedstrijd.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { dagLijst, label, dagNaam, kanTotTekst, sleutel, uitSleutel, canoniek, uurKort, leesUur, wedstrijd, fase, FASE_NAAM } from './dagen';
-import { locatieTekst, momentNaam, momentDagen, bestelRijen, aantalTekst } from './bestelling';
+import { dagLijst, label, dagNaam, kanTotTekst, kanTot, sleutel, uitSleutel, canoniek, uurKort, leesUur, wedstrijd, fase, FASE_NAAM } from './dagen';
+import { locatieTekst, momentNaam, momentDagen, bestelRijen, aantalTekst, dagVerschil } from './bestelling';
 import { machineLabels } from './machines';
-import { leveringInTaak } from './itemPlanning';
+import { leveringInTaak, STANDAARD_DAG } from './itemPlanning';
 import { StatusKeuze, STATUS_TAAK, Seg, Bewaarveld, TabNotities, DagKiezer, Keuze, Zoek, Paneel, SoortInstel, SoortIcoon } from './gedeeld';
 import { opId, soortKleur, soortVol, soortInst, soortSorteer } from './data';
 import TaakPaneel from './TaakPaneel';
@@ -202,6 +202,52 @@ export default function TabPlanning({ f, planId, naar }) {
     if (d) setOpen(t.id);
   };
 
+  // Levering of ophaling rechtstreeks in de planning: kies de leverancier, de regel opent in het paneel.
+  const nieuweLevering = async (waarde) => {
+    const [soortL, levId] = waarde.split(':'); if (!levId) return;
+    const x = uitSleutel(actiefK || vandaagK || wedK || sleutel('start', soortL === 'ophaling' ? 0 : -2));
+    let sl = (f.d.site_leveranciers || []).find((r) => r.leverancier_id === levId);
+    if (!sl) sl = await f.voegToe('site_leveranciers', { leverancier_id: levId });
+    if (!sl) return;
+    const l = await f.voegToe('leveringen', { site_leverancier_id: sl.id, soort: soortL, anker: x.anker, dag: x.dag, dagen: 1, vrije_dag: false });
+    if (l) { setOpen(null); setLevOpen(l.id); setLevInstel(false); }
+  };
+  const levKeuzes = [...(f.d.leveranciers || [])].sort((a, b) => {
+    const op = (x) => ((f.d.site_leveranciers || []).some((r) => r.leverancier_id === x.id) ? 0 : 1);
+    return op(a) - op(b) || a.naam.localeCompare(b.naam, 'nl');
+  });
+
+  // Nog in te plannen: leveranciers met materiaal (bestelling of kaart) maar zonder levering of ophaling.
+  // Niets verschijnt vanzelf in de planning; hier maak je de regel met één klik.
+  const [tpWeg, setTpWeg] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem(`pf-tp-weg-${plan.id}`) || '[]')); } catch { return new Set(); } });
+  const [tpOpen, setTpOpen] = useState(false);
+  const teplannen = useMemo(() => {
+    const uit = [];
+    for (const sl of f.d.site_leveranciers || []) {
+      const lv = levMap.get(sl.leverancier_id); if (!lv) continue;
+      let rijen = []; try { rijen = bestelRijen(f, sl).rijen.filter((x) => !x.vrij); } catch { continue; }
+      if (!rijen.length) continue;
+      for (const soortL of ['levering', 'ophaling']) {
+        if ((f.d.leveringen || []).some((l) => l.site_leverancier_id === sl.id && l.soort === soortL)) continue;
+        const sk = `${sl.id}:${soortL}`; if (tpWeg.has(sk)) continue;
+        const ids = [...new Set(rijen.flatMap((x) => [...(x.ids || [])]))];
+        uit.push({ sk, sl, lv, soort: soortL, rijen, ids });
+      }
+    }
+    return uit.sort((a, b) => a.lv.naam.localeCompare(b.lv.naam, 'nl') || (a.soort === 'levering' ? -1 : 1));
+  }, [f.d.site_leveranciers, f.d.leveringen, f.d.bestelregels, f.items, tpWeg]); // eslint-disable-line react-hooks/exhaustive-deps
+  const verbergTp = (sk) => { const n = new Set(tpWeg); n.add(sk); setTpWeg(n); try { localStorage.setItem(`pf-tp-weg-${plan.id}`, JSON.stringify([...n])); } catch {} };
+  const planIn = async (x) => {
+    const c = uitSleutel(STANDAARD_DAG[x.soort]);
+    const l = await f.voegToe('leveringen', { site_leverancier_id: x.sl.id, soort: x.soort, anker: c.anker, dag: c.dag, dagen: 1, vrije_dag: false, item_ids: x.ids });
+    if (!l) return;
+    const veld = x.soort === 'ophaling' ? 'ophaling_id' : 'levering_id';
+    const echt = x.rijen.filter((r) => !r.virtueel && !r.r[veld]).map((r) => r.r.id);
+    if (echt.length) await f.wijzig('bestelregels', echt, { [veld]: l.id });
+    setOpen(null); setLevOpen(l.id); setLevInstel(false);
+    f.meld(`${x.soort === 'ophaling' ? 'Ophaling' : 'Levering'} van ${x.lv.naam} staat op ${dagNaam(plan, c.anker, c.dag)}. Kies de juiste dag en het uur in het paneel.`);
+  };
+
   const personen = f.d.personen || [];
   const team = new Set((f.d.site_rollen || []).map((r) => r.persoon_id));
   const wieOpties = [...personen].sort((a, b) => (team.has(b.id) - team.has(a.id)) || a.naam.localeCompare(b.naam)).map((p) => ({ id: p.id, naam: p.naam, groep: team.has(p.id) ? 'Team van de site' : 'Anderen' }));
@@ -213,10 +259,29 @@ export default function TabPlanning({ f, planId, naar }) {
   // Een levering of ophaling opent in het paneel rechts (zoals een taak): bovenaan wat en waar, daaronder instellen.
   const levInhoud = (l) => { const rs = regelsBij(l); return (<div className="pf-levpaneel">
           <div className="pf-levopen">
+          {(() => {
+            // Wanneer: hier aanpasbaar, net als op de kaart. Wat eraan hangt (bestelregels, items op de kaart) schuift mee.
+            const tot = kanTot(l);
+            const zetDag = (x) => {
+              if (!x) return; const c = canoniek(plan, x.anker, x.dag);
+              f.wijzig('leveringen', l.id, { anker: c.anker, dag: c.dag });
+            };
+            const zetTot = (x) => {
+              if (!x) return f.wijzig('leveringen', l.id, { dagen: 1, vrije_dag: false });
+              const n = dagVerschil(plan, { anker: l.anker, dag: l.dag }, x) + 1;
+              f.wijzig('leveringen', l.id, n > 1 ? { dagen: n, vrije_dag: true } : { dagen: 1, vrije_dag: false });
+            };
+            return (
+              <div className="pf-levwanneer">
+                <label><span className="t-label">{l.soort === 'ophaling' ? 'Ophalen op' : 'Leveren op'}</span><DagKiezer plan={plan} anker={l.anker} dag={l.dag} uit={!f.schrijven} metLabel={false} label="Dag" onChange={zetDag} /></label>
+                <label><span className="t-label">Uur</span><Bewaarveld klasse="t-veld" waarde={uurKort(l.uur_van)} uit={!f.schrijven} label="Uur" placeholder="08:00" onBewaar={(v) => { const u = leesUur(v); if (v && !u) return f.meld('Uur niet herkend, bv. 08:00'); f.wijzig('leveringen', l.id, { uur_van: u }); }} /></label>
+                <label><span className="t-label">Kan tot en met (vrij)</span><DagKiezer plan={plan} leeg anker={tot?.anker ?? null} dag={tot?.dag ?? null} uit={!f.schrijven} metLabel={false} label="Kan tot en met" min={{ anker: l.anker, dag: (Number(l.dag) || 0) + 1 }} onChange={zetTot} /></label>
+              </div>
+            );
+          })()}
           {levInstel && <div className="pf-momentopen">
             <div className="pf-sectie">Instellen</div>
             <label className="pf-rij" style={{ flexWrap: 'nowrap' }}><span className="pf-stil">Status</span><StatusKeuze waarde={l.status} opties={STATUS_TAAK} uit={!f.schrijven} label="Status levering" onChange={(v) => f.wijzig('leveringen', l.id, { status: v })} /></label>
-            <div className="pf-rij" style={{ flexWrap: 'nowrap' }}><span className="pf-stil">Wanneer</span><span>{dagNaam(plan, l.anker, l.dag)}{l.uur_van ? ` · ${uurKort(l.uur_van)}` : ''}{naar && <> · <button className="pf-link" onClick={() => naar('leveranciers', { lev: l.site_leverancier_id })}>aanpassen in de bestelling</button></>}</span></div>
             <label className="pf-rij" style={{ flexWrap: 'nowrap' }}><span className="pf-stil">Naam</span><Bewaarveld klasse="t-veld" style={{ flex: 1 }} waarde={l.naam || ''} uit={!f.schrijven} label="Naam in de planning" placeholder={`bv. Rijplaten Kinepolis (zonder naam: ${levTitel(l)})`} onBewaar={(v) => f.wijzig('leveringen', l.id, { naam: v.trim() || null })} /></label>
             {f.schrijven && (() => {
               // Samenvoegen: andere leveringen of ophalingen van dezelfde leverancier en soort worden één regel.
@@ -241,6 +306,14 @@ export default function TabPlanning({ f, planId, naar }) {
               );
             })()}
             <label className="pf-rij" style={{ flexWrap: 'nowrap' }}><span className="pf-stil">Opmerking</span><Bewaarveld klasse="t-veld" style={{ flex: 1 }} waarde={l.wat || ''} uit={!f.schrijven} label="Opmerking bij dit moment" placeholder="bv. over de tramsporen" onBewaar={(v) => f.wijzig('leveringen', l.id, { wat: v.trim() || null })} /></label>
+            {f.schrijven && <div className="pf-rij"><button className="t-knop klein gevaar" onClick={async () => {
+              const n = rs.length; const ni = levItemIds(l).length;
+              if (!(await bevestig(`${momentNaam(l)} verwijderen?${n || ni ? ` ${[n ? `${n} bestelregel${n === 1 ? '' : 's'}` : '', ni ? `${ni} item${ni === 1 ? '' : 's'} op de kaart` : ''].filter(Boolean).join(' en ')} ${n + ni === 1 ? 'is' : 'zijn'} dan niet meer ingepland.` : ''}`, { ok: 'Verwijderen', gevaar: true }))) return;
+              const a = rs.filter((r) => r.levering_id === l.id).map((r) => r.id); const b = rs.filter((r) => r.ophaling_id === l.id).map((r) => r.id);
+              if (a.length) await f.wijzig('bestelregels', a, { levering_id: null });
+              if (b.length) await f.wijzig('bestelregels', b, { ophaling_id: null });
+              await f.wis('leveringen', l.id); setLevOpen(null);
+            }}>Verwijderen uit de planning</button></div>}
           </div>}
           {(() => {
             // Wat de leverancier op dit moment brengt of ophaalt: de bestelregels van dit moment; hangt er geen enkele
@@ -341,6 +414,13 @@ export default function TabPlanning({ f, planId, naar }) {
       <div className="pf-vul" />
       {sub === 'opbouw' && <span className="pf-stil pf-klein pf-telling">{takenTotaal.length} taken · {nOpen} open</span>}
       <button className={`t-knop ${notOpen ? 'aan' : ''}`} onClick={() => setNotOpen(!notOpen)}>Notities{nNotities ? ` · ${nNotities}` : ''}</button>
+      {sub === 'opbouw' && f.schrijven && levKeuzes.length > 0 && (
+        <select className="t-knop pf-levnieuw" value="" aria-label="Levering of ophaling toevoegen" onChange={(e) => nieuweLevering(e.target.value)}>
+          <option value="">+ Levering</option>
+          <optgroup label="Levering van">{levKeuzes.map((x) => <option key={`l${x.id}`} value={`levering:${x.id}`}>{x.naam}</option>)}</optgroup>
+          <optgroup label="Ophaling door">{levKeuzes.map((x) => <option key={`o${x.id}`} value={`ophaling:${x.id}`}>{x.naam}</option>)}</optgroup>
+        </select>
+      )}
       {sub === 'opbouw' && f.schrijven && <button className="t-knop hoofd" onClick={() => nieuweTaak()}>+ Taak</button>}
     </div>
   );
@@ -351,6 +431,27 @@ export default function TabPlanning({ f, planId, naar }) {
       {!wedstrijd(plan) && <div className="t-melding let-op">De wedstrijddag van deze site is nog niet ingesteld (tab Instellingen). Dagen staan voorlopig als D-2, D, D+1 zonder datum.</div>}
 
       {sub === 'opbouw' && <>
+        {teplannen.length > 0 && (
+          <div className="pf-teplannen">
+            <button className="pf-tpkop" aria-expanded={tpOpen} onClick={() => setTpOpen(!tpOpen)}>
+              <span className="pf-tpbol" aria-hidden="true">{teplannen.length}</span>
+              <b>Nog in te plannen</b>
+              <span className="pf-stil">{[...new Set(teplannen.map((x) => x.lv.naam))].slice(0, 3).join(', ')}{new Set(teplannen.map((x) => x.lv.naam)).size > 3 ? ' …' : ''}</span>
+              <span className="pf-vul" /><span aria-hidden="true">{tpOpen ? '▾' : '▸'}</span>
+            </button>
+            {tpOpen && <ul>
+              {teplannen.map((x) => (
+                <li key={x.sk}>
+                  <span className={`pf-soortik ${x.soort === 'ophaling' ? 'oph' : 'lev'}`} aria-hidden="true" />
+                  <span className="t"><b>{x.soort === 'ophaling' ? 'Ophaling' : 'Levering'} · {x.lv.naam}</b>
+                    <small>{x.rijen.length} {x.rijen.length === 1 ? 'regel' : 'regels'} in de bestelling{x.ids.length ? ` · ${x.ids.length} op de kaart` : ''}</small></span>
+                  {f.schrijven && <button className="t-knop klein hoofd" onClick={() => planIn(x)}>Inplannen</button>}
+                  {f.schrijven && <button className="t-knop klein stil" title="Niet nodig voor deze site (enkel voor jou op dit toestel)" onClick={() => verbergTp(x.sk)}>Niet nodig</button>}
+                </li>
+              ))}
+            </ul>}
+          </div>
+        )}
         {filterAan && <div className="pf-chiprij">
           {q && <button className="pf-chip aan" onClick={() => setZoek('')}>“{zoek.trim()}” ✕</button>}
           {soort !== 'Alles' && <button className="pf-chip aan" onClick={() => setSoort('Alles')}>{soort} ✕</button>}

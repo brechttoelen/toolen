@@ -517,6 +517,8 @@
 /* Opengeklapte levering: links wat de leverancier brengt of ophaalt, rechts de velden van dit moment. */
 .pf-levopen { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: start; padding: 14px 16px 14px 52px; }
 .pf-levopen > :only-child { grid-column: 1 / -1; max-width: 620px; }
+.pf-levwanneer { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); gap: 10px; max-width: 620px; }
+.pf-levwanneer label { display: grid; gap: 4px; min-width: 0; }
 .pf-levopen .pf-momentopen { order: 2; padding: 0; gap: 10px; }
 .pf-levopen .pf-momentopen .pf-rij { flex-direction: column; align-items: stretch; gap: 3px; }
 .pf-levopen .pf-momentopen .pf-rij .t-veld { flex: none !important; width: 100%; box-sizing: border-box; }
@@ -652,3 +654,14 @@
 /* Soortenlijst in het filter: icoon en kleurblokje in dezelfde vaste kolom, naam er vlak naast. */
 .pf-ooglijst .naam .pf-soorticoon { flex: none; width: 18px; justify-content: center; overflow: visible; }
 .pf-ooglijst .naam i { margin: 0 4px; }
+.pf-levnieuw { width: auto; cursor: pointer; }
+/* Planning: nog in te plannen */
+.pf-teplannen { border: 1px solid #FDE7C2; background: #FFFBF3; border-radius: 10px; margin: 0 0 10px; }
+.pf-tpkop { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; cursor: pointer; font-size: 13.5px; }
+.pf-tpkop:focus-visible { outline: 2px solid var(--t-blauw); outline-offset: -2px; border-radius: 10px; }
+.pf-tpbol { min-width: 22px; height: 22px; border-radius: 11px; background: #D97706; color: #fff; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; padding: 0 6px; }
+.pf-teplannen ul { list-style: none; margin: 0; padding: 0 12px 10px; display: grid; gap: 6px; }
+.pf-teplannen li { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #F3E3C6; border-radius: 8px; padding: 7px 10px; }
+.pf-teplannen li .t { flex: 1; display: grid; min-width: 0; }
+.pf-teplannen li small { color: #6B7280; }
+.pf-soortik.oph { background: #7C3AED; border-radius: 50%; }

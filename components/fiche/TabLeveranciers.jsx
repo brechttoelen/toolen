@@ -291,11 +291,20 @@ export default function TabLeveranciers({ f }) {
 
 // Dag en uren van een levering of ophaling kiezen. Met een wedstrijddag kies je een datum (bewaard tegenover
 // de wedstrijd, zodat ze meeschuift naar een volgende editie); zonder kies je een dag uit de lijst.
-function MomentVelden({ f, soort, waarde, onChange }) {
+function MomentVelden({ f, soort, waarde, onChange, bestaande = [] }) {
   const einde = soort === 'ophaling';
   const laatste = { anker: waarde.anker, dag: (Number(waarde.dag) || 0) + Math.max(1, waarde.dagen || 1) - 1 };
+  // Eerst: bij een levering of ophaling die al in de planning staat. Enkel voor een nieuwe kies je hier dag en uur.
+  const kies = bestaande.length > 0 && (
+    <select className="t-veld" style={{ flex: '1 1 260px' }} value={waarde.id || ''} aria-label={`Bij welke ${soort}`} onChange={(e) => onChange({ ...waarde, id: e.target.value || null })}>
+      <option value="">Nieuwe {soort}: dag en uur hieronder</option>
+      <optgroup label={`Al in de planning`}>{bestaande.map((l) => <option key={l.id} value={l.id}>{l.naam ? `${l.naam} · ` : ''}{momentKort(f.plan, l)}</option>)}</optgroup>
+    </select>
+  );
+  if (waarde.id) return <div className="pf-rij" style={{ gap: 6 }}>{kies}<span className="pf-stil pf-klein">Dag en uur verzet je in de planning of op de kaart.</span></div>;
   return (
     <div className="pf-rij" style={{ gap: 6 }}>
+      {kies}
       <Seg waarde={waarde.werk ? 'werk' : 'slot'} onChange={(v) => onChange({ ...waarde, werk: v === 'werk' })} label={einde ? 'Ophaling of afbraak' : 'Levering of opbouw'}
         opties={einde ? [['slot', 'Ophaling'], ['werk', 'Afbraak']] : [['slot', 'Levering'], ['werk', 'Opbouw']]} />
       <DagKiezer plan={f.plan} anker={waarde.anker} dag={waarde.dag} label={`Dag ${soort}`} metLabel={false} onChange={(x) => onChange({ ...waarde, ...x })} />
@@ -356,13 +365,15 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel }) {
 
   const startActie = (a, rijen = gekozen) => {
     const eerste = rijen[0]?.r;
-    const uit = (l, std) => (l ? { anker: l.anker, dag: l.dag, van: uurKort(l.uur_van), tot: uurKort(l.uur_tot), werk: !!l.werk, dagen: Number(l.dagen) || 1, vrij: !!l.vrije_dag } : std);
+    const uit = (l, std) => (l ? { id: l.id, anker: l.anker, dag: l.dag, van: uurKort(l.uur_van), tot: uurKort(l.uur_tot), werk: !!l.werk, dagen: Number(l.dagen) || 1, vrij: !!l.vrije_dag } : std);
     if (a === 'levering' || a === 'periode') setMLev(uit(lvMap.get(eerste?.levering_id), { anker: 'start', dag: -1, van: '', tot: '', werk: false, dagen: 1 }));
     if (a === 'ophaling' || a === 'periode') setMOph(uit(lvMap.get(eerste?.ophaling_id), { anker: 'einde', dag: 1, van: '', tot: '', werk: false, dagen: 1 }));
     setTekst(a === 'locatie' ? locatieTekst(f, eerste || {}) : a === 'groep' ? eerste?.groep || '' : a === 'opmerking' ? eerste?.opmerking || '' : '');
     setActie(a);
   };
-  const moment = (m) => { const van = leesUur(m.van), tot = leesUur(m.tot); if ((m.van && !van) || (m.tot && !tot)) { f.meld('Uur niet herkend, bv. 08:00'); return undefined; } return { anker: m.anker, dag: m.dag, uur_van: van, uur_tot: tot, werk: !!m.werk, dagen: Math.max(1, m.dagen || 1), vrije_dag: !!m.vrij && !m.werk && (m.dagen || 1) > 1 }; };
+  const momentenVan = (soort) => (f.d.leveringen || []).filter((l) => l.site_leverancier_id === sl.id && l.soort === soort)
+    .sort((a, b2) => (a.anker === b2.anker ? a.dag - b2.dag : a.anker === 'start' ? -1 : 1));
+  const moment = (m) => { if (m.id) return { id: m.id }; const van = leesUur(m.van), tot = leesUur(m.tot); if ((m.van && !van) || (m.tot && !tot)) { f.meld('Uur niet herkend, bv. 08:00'); return undefined; } return { anker: m.anker, dag: m.dag, uur_van: van, uur_tot: tot, werk: !!m.werk, dagen: Math.max(1, m.dagen || 1), vrije_dag: !!m.vrij && !m.werk && (m.dagen || 1) > 1 }; };
   const pasToe = (wat) => metBezig(async () => {
     const regels = await echteRegels(gekozen); if (!regels.length) return;
     const ids = regels.map((r) => r.id);
@@ -544,8 +555,8 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel }) {
           </div>
           {actie && (
           <div className="pf-actie">
-            {(actie === 'levering' || actie === 'periode') && <MomentVelden f={f} soort="levering" waarde={mLev} onChange={setMLev} />}
-            {(actie === 'ophaling' || actie === 'periode') && <MomentVelden f={f} soort="ophaling" waarde={mOph} onChange={setMOph} />}
+            {(actie === 'levering' || actie === 'periode') && <MomentVelden f={f} soort="levering" waarde={mLev} onChange={setMLev} bestaande={momentenVan('levering')} />}
+            {(actie === 'ophaling' || actie === 'periode') && <MomentVelden f={f} soort="ophaling" waarde={mOph} onChange={setMOph} bestaande={momentenVan('ophaling')} />}
             {(actie === 'locatie' || actie === 'groep' || actie === 'opmerking') && (
               <input className="t-veld" style={{ flex: '1 1 260px' }} autoFocus value={tekst} onChange={(e) => setTekst(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && pasToe(actie)}
                 list={actie === 'locatie' ? `${lijstId}-lagen` : actie === 'groep' ? `${lijstId}-groepen` : undefined}

@@ -228,7 +228,8 @@ const zelfdeUur = (a, b) => uurKort(a) === uurKort(b);
 export async function zetMoment(f, sl, regels, soort, m) {
   const veld = soort === 'ophaling' ? 'ophaling_id' : 'levering_id';
   let id = null;
-  if (m) {
+  if (m?.id) id = m.id; // een bestaande levering of ophaling (uit de planning of de kaart)
+  else if (m) {
     const c = canoniek(f.plan, m.anker, m.dag);
     const werk = !!m.werk; const dagen = Math.max(1, Number(m.dagen) || 1);
     const bestaand = (f.d.leveringen || []).find((l) => l.site_leverancier_id === sl.id && l.soort === soort && !!l.werk === werk && (Number(l.dagen) || 1) === dagen && !!l.vrije_dag === (!!m.vrije_dag && dagen > 1) && zelfdeUur(l.uur_van, m.uur_van) && zelfdeUur(l.uur_tot, m.uur_tot)

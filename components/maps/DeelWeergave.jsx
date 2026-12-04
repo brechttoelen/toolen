@@ -94,14 +94,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     // Offline in het veld: de laatst geladen stand bewaren en tonen als het netwerk wegvalt.
     const sleutel = `fm-deel-${token}${deel ? `:${deel}` : ''}`;
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/maps-sw.js', { scope: '/maps/' }).catch(() => {});
-    sb().schema('maps').rpc('deel_link_lezen', deel ? { p_token: token, p_deel: deel } : { p_token: token }).then(({ data: d0, error }) => {
-      let d = d0;
-      if (error) {
-        let c = null; try { c = JSON.parse(localStorage.getItem(sleutel) || 'null'); } catch {}
-        if (c?.d) { d = c.d; setOffline(c.op); } else { setData(null); console.warn('deel_link_lezen', error); return; }
-      } else if (d) { try { localStorage.setItem(sleutel, JSON.stringify({ op: Date.now(), d })); } catch {} }
-      if (!d) { setData(null); onData?.(null); return; }
-      setData(d); onData?.(d);
+    const init = (d) => {
       if (d.link?.opties?.leverancier && d.link.opties.leverancier_alles) {
         setHerkomst(d.link.opties.leverancier);
         if (typeof window !== 'undefined' && window.innerWidth > 640) setToonLijst(true);
@@ -110,6 +103,19 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
       if (Array.isArray(bewaard.current?.v)) setVerborgen(new Set(bewaard.current.v));
       if (bewaard.current?.binnen) setBinnenOpen(bewaard.current.binnen);
       if (typeof document !== 'undefined') document.title = `${d.plan.naam} · ${getOrganisatie()?.huisstijl?.toolen_verbergen ? (getOrganisatie()?.huisstijl?.kort || getOrganisatie()?.naam) : 'Toolen Maps'}`;
+    };
+    // Snel openen: de laatst bewaarde stand meteen tonen, de verse stand vervangt ze zodra ze binnen is.
+    let toonde = false;
+    try { const c = JSON.parse(localStorage.getItem(sleutel) || 'null'); if (c?.d && Date.now() - c.op < 7 * 864e5) { setData(c.d); onData?.(c.d); init(c.d); toonde = true; } } catch {}
+    sb().schema('maps').rpc('deel_link_lezen', deel ? { p_token: token, p_deel: deel } : { p_token: token }).then(({ data: d0, error }) => {
+      let d = d0;
+      if (error) {
+        let c = null; try { c = JSON.parse(localStorage.getItem(sleutel) || 'null'); } catch {}
+        if (c?.d) { d = c.d; setOffline(c.op); } else { setData(null); console.warn('deel_link_lezen', error); return; }
+      } else if (d) { try { localStorage.setItem(sleutel, JSON.stringify({ op: Date.now(), d })); } catch {} }
+      if (!d) { setData(null); onData?.(null); return; }
+      setData(d); onData?.(d);
+      if (!(toonde && !error)) init(d); // bij de bewaarde stand liep dit al
     });
   }, [token, deel]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -155,9 +161,9 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     const vEl = new Set([...(o.verberg_elementen || []), ...(data?.plan?.instellingen?.verborgen_elementen || [])]);
     const vSo = new Set(o.verberg_soorten || []);
     const vIt = new Set(o.verberg_items || []);
-    // Gekozen levering of ophaling: enkel de items van dat moment.
-    return (data?.items || []).filter((i) => !vIt.has(i.id) && (i.element_id ? !vEl.has(i.element_id) : !vSo.has(i.soort)) && (!momentIds || momentIds.has(i.id)));
-  }, [data, momentIds]);
+    // Een gekozen levering of ophaling filtert niet meer: de rest blijft staan (gedimd), dat moment licht op.
+    return (data?.items || []).filter((i) => !vIt.has(i.id) && (i.element_id ? !vEl.has(i.element_id) : !vSo.has(i.soort)));
+  }, [data]);
   const itemsRef = useRef(items); itemsRef.current = items;
   // Deellink "Stroom": stroompunten met per punt het dossier.
   const sd = useStroomDossier(data, items, elementenMap);
@@ -246,7 +252,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     // Filter "Geleverd door": die items scherp, de rest gedimd.
     // Aangeklikt item met een levering of ophaling: alles wat mee in die levering zit licht op.
     const samen = gekozen ? new Set(momenten.filter((m) => m.item_ids.includes(gekozen)).flatMap((m) => m.item_ids)) : null;
-    const focus = matKies ? matKies.ids : samen && samen.size > 1 ? samen : herkomst ? new Set(items.filter((i) => i.herkomst === herkomst).map((i) => i.id)) : null;
+    const focus = matKies ? matKies.ids : momentIds && momentIds.size ? momentIds : samen && samen.size > 1 ? samen : herkomst ? new Set(items.filter((i) => i.herkomst === herkomst).map((i) => i.id)) : null;
     const { vormen, labels } = naarGeojson(items.filter((i) => !i.velden?.binnen), lagenMap, elementenMap, { verborgenLagen: verborgen, verbergElementen: data?.plan?.instellingen?.verborgen_elementen, focus });
     zorgVoorPatronen(map, vormen.features, labels.features);
     map.getSource('fm-vormen')?.setData(vormen);
@@ -256,7 +262,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
       return { type: 'Feature', geometry: { type: 'Point', coordinates: x.parameters?.midden || [(k[0] + k[2]) / 2, (k[1] + k[3]) / 2] }, properties: { host: x.id, t: `▦ ${x.naam || elementenMap.get(x.element_id)?.naam || 'Binnenplan'}` } };
     });
     map.getSource('fm-binnen')?.setData({ type: 'FeatureCollection', features: bf });
-  }, [items, lagenMap, elementenMap, verborgen, klaar, herkomst, binnenHosts, gekozen, momenten, matKies]);
+  }, [items, lagenMap, elementenMap, verborgen, klaar, herkomst, binnenHosts, gekozen, momenten, matKies, momentIds]);
 
   useEffect(() => { if (mapRef.current && klaar) zetOndergrond(mapRef.current, ondergrond); }, [ondergrond, klaar]);
   useEffect(() => { if (mapRef.current && klaar) { zorgVoorVeldpuntLagen(mapRef.current); zetVeldpunten(mapRef.current, vpLijst, vpModus ? vpPlek : null); } }, [vpLijst, vpPlek, vpModus, klaar, ondergrond]);
