@@ -71,6 +71,17 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
     if (!sl) return;
     const d0 = dagen[0];
     const titel = String(t.titel || '').trim();
+    // Hing er al een levering van die soort mee aan deze taak (samengevoegd)? Dan wordt dat de levering: geen tweede regel.
+    const al = (f.d.leveringen || []).find((x) => x.taak_id === t.id && x.soort === wordtLev);
+    if (al) {
+      await f.wijzig('leveringen', al.id, { taak_id: null, ...(titel && !/^nieuwe taak$/i.test(titel) ? { naam: titel } : {}), item_ids: [...new Set([...(al.item_ids || []), ...gloedIds])],
+        ...(d0 ? { anker: d0.anker, dag: d0.dag, uur_van: d0.uur_van || al.uur_van || null } : {}), ...(t.waar_tekst && !al.wat ? { wat: t.waar_tekst } : {}) });
+      const kIds0 = (f.d.taak_koppelingen || []).filter((k) => k.taak_id === t.id).map((k) => k.id);
+      if (kIds0.length) await f.wis('taak_koppelingen', kIds0);
+      if (dagen.length) await f.wis('taak_dagen', dagen.map((d) => d.id));
+      await f.wis('taken', t.id);
+      onLevering(al.id); return;
+    }
     const l = await f.voegToe('leveringen', { site_leverancier_id: sl.id, soort: wordtLev, anker: d0?.anker || (wordtLev === 'ophaling' ? 'einde' : 'start'), dag: d0?.dag ?? (wordtLev === 'ophaling' ? 2 : -2),
       uur_van: d0?.uur_van || null, dagen: 1, vrije_dag: false, naam: titel && !/^nieuwe taak$/i.test(titel) ? titel : null, wat: t.info || t.waar_tekst || null, item_ids: gloedIds });
     if (!l) return;

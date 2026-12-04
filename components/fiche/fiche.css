@@ -683,3 +683,5 @@
 .pf-chip2 button:hover { background: #D1D5DB; color: #111827; }
 .pf-chipin, .pf-chipveld .pf-chipin { border: 0 !important; outline: none; box-shadow: none !important; background: transparent; flex: 1 1 140px; min-width: 120px; padding: 4px 2px; font: inherit; }
 .pf-wordtlev { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid #FDE7C2; background: #FFFBF3; border-radius: 10px; margin-top: 8px; }
+.pf-levgelijk > * { order: 0 !important; }
+.pf-levgelijk .pf-levwanneer { margin-bottom: 8px; }
