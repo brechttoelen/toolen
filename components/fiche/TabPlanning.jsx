@@ -15,18 +15,18 @@ import { useUrlStaat } from '../urlStaat';
 import RijKaart from './RijKaart';
 import { bevestig } from '../maps/dialoog';
 import { herkomstVan } from '../maps/stijl';
-import { wieVan, teamVan } from './team';
+import { wieVan, teamVan, uitvoerdersVan } from './team';
 
 const opUur = (a, b) => String(a.uur || '99').localeCompare(String(b.uur || '99'));
 
 export function wieTekst(t, d, f) {
   const p = opId(f.d.personen); const l = opId(f.d.leveranciers);
-  // In de lijst enkel de eerste verantwoordelijke; de rest als "+3" (alles staat in het paneel).
+  // In de lijst enkel de eerste naam; de rest als "+3" (alles staat in het paneel).
   if (!d?.uitvoerder_persoon_id && teamVan(t).length) {
-    const wv = wieVan(t, p); const lev = l.get(t.wie_leverancier_id)?.naam || t.wie_tekst;
-    const eerste = wv.ver[0] || lev || wv.mee[0] || '';
-    const rest = wv.aantal - (wv.ver[0] ? 1 : 0) - (!wv.ver[0] && !lev && wv.mee[0] ? 1 : 0);
-    return rest > 0 ? `${eerste} +${rest}` : eerste;
+    const wv = wieVan(t, p); const uit = uitvoerdersVan(t, l);
+    const eerste = wv.ver[0] || uit[0] || wv.mee[0] || '';
+    const totaal = wv.aantal + uit.length;
+    return totaal > 1 ? `${eerste} +${totaal - 1}` : eerste;
   }
   return p.get(d?.uitvoerder_persoon_id)?.naam || p.get(t.wie_persoon_id)?.naam || t.wie_persoon_tekst || l.get(t.wie_leverancier_id)?.naam || t.wie_tekst || '';
 }

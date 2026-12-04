@@ -1,6 +1,7 @@
 // Wie bij een taak: de verantwoordelijke(n) en wie er meehelpt.
 // De eerste verantwoordelijke staat in wie_persoon_id / wie_persoon_tekst; extra verantwoordelijken en helpers in team:
 //   [{ p: persoon-id | null, n: vrije naam | null, rol: 'verantwoordelijk' | 'mee', aantal: getal | null }]
+// Extra uitvoerende firma's (de eerste staat in wie_leverancier_id / wie_tekst): { l: leverancier-id | null, n: vrije naam | null, rol: 'uitvoerder' }
 
 export const teamVan = (t) => (Array.isArray(t?.team) ? t.team : []);
 
@@ -15,7 +16,7 @@ export function teamNaam(x, personen) {
 export function wieVan(t, personen) {
   const eerste = (t?.wie_persoon_id && personen.get(t.wie_persoon_id)?.naam) || t?.wie_persoon_tekst || '';
   const ver = [eerste, ...teamVan(t).filter((x) => x.rol === 'verantwoordelijk').map((x) => teamNaam(x, personen))].filter(Boolean);
-  const meeRijen = teamVan(t).filter((x) => x.rol !== 'verantwoordelijk');
+  const meeRijen = teamVan(t).filter((x) => x.rol !== 'verantwoordelijk' && x.rol !== 'uitvoerder');
   const mee = meeRijen.map((x) => teamNaam(x, personen)).filter(Boolean);
   const aantal = ver.length + meeRijen.reduce((s, x) => s + Math.max(1, Number(x.aantal) || 1), 0);
   return { ver, mee, aantal };
@@ -47,3 +48,11 @@ export function onthoudNaam(naam) {
     localStorage.setItem(SLEUTEL, JSON.stringify([v, ...l].slice(0, 200)));
   } catch { /* geen opslag */ }
 }
+
+/** Uitvoerende firma's: de eerste (wie_leverancier_id of wie_tekst) en de extra in team (rol uitvoerder). */
+export function uitvoerdersVan(t, leveranciers) {
+  const naam = (l, n) => (l && leveranciers.get(l)?.naam) || n || '';
+  return [naam(t?.wie_leverancier_id, t?.wie_tekst), ...teamVan(t).filter((x) => x.rol === 'uitvoerder').map((x) => naam(x.l, x.n))].filter(Boolean);
+}
+/** Doet deze leverancier mee aan de taak (als eerste of extra uitvoerder)? */
+export const levInTaak = (t, levId) => !!levId && (t?.wie_leverancier_id === levId || teamVan(t).some((x) => x.rol === 'uitvoerder' && x.l === levId));

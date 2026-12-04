@@ -749,3 +749,8 @@
 .pf-tabel td.pf-bandnoot { color: var(--t-tekst-2); font-size: 12.5px; white-space: nowrap; text-align: right; }
 .pf-tabel tr.pf-bandrij.klaar .pf-rijknop.wat { text-decoration: line-through; opacity: .7; }
 .pf-tabel td.pf-uur .pf-uurlicht { color: #A3ABB8; }
+/* Balk- en periodeRijen blijven smal: begin en einde op één lijn. */
+.pf-tabel tr.pf-bandrij td.pf-uur { white-space: nowrap; }
+.pf-tabel tr.pf-bandrij td.pf-uur small { display: inline; font-size: inherit; }
+.pf-tabel tr.pf-bandrij td.pf-uur span + small::before { content: '–'; color: var(--t-tekst-2); }
+.pf-tabel tr.pf-bandrij > td { line-height: 1.3; }
