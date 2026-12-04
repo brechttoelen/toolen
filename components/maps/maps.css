@@ -2719,3 +2719,17 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 .fm-deel-levsoort:hover, .fm-deel-levstuk:hover { background: #E5E7EB; }
 .fm-deel-levsoort[aria-pressed="true"], .fm-deel-levstuk[aria-pressed="true"] { background: #E8F3FE; color: #0B4F8A; }
 .fm-deel-levsoort:focus-visible, .fm-deel-levstuk:focus-visible { outline: 2px solid var(--t-blauw, #108AED); outline-offset: -2px; }
+
+/* Topbalk compact: iconen waar het kan, smalle knoppen. Uitleg staat in de tooltips. */
+.fm-topbalk { gap: 6px; }
+.fm-topbalk .fm-knop { height: 30px; padding: 0 9px; font-size: 12.5px; }
+.fm-topbalk .fm-ongedaan .fm-knop, .fm-topbalk .fm-ikoon, .fm-topbalk .fm-standkeuze > .fm-knop { width: 30px; padding: 0; justify-content: center; }
+.fm-topbalk .fm-weergaveknop .lbl, .fm-topbalk .fm-feedbackknop .lbl { display: none; }
+.fm-topbalk .fm-weergaveknop { gap: 4px; padding: 0 7px; }
+.fm-topbalk .fm-bewaard { height: 30px; padding: 0 9px; }
+.fm-topbalk .fm-bewaard small { display: none; }
+.fm-topbalk .fm-titel { flex: 0 1 200px; }
+.fm-topbalk .fm-titel strong { font-size: 13.5px; }
+.fm-topbalk .fm-zoek { flex: 0 1 170px; }
+.fm-topbalk .fm-standkeuze select { max-width: 130px; }
+.fm-topbalk .fm-knop.rood { padding: 0 14px; }

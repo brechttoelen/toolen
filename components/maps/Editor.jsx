@@ -5181,9 +5181,9 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
     <div className={`fm fm-editor${ingebed ? ' fm-ingebed' : ''}`} onClick={() => { if (menu) setMenu(null); if (uitklap) setUitklap(null); }}>
       <header className={`fm-topbalk fm-wr-${werkruimte}`}>
         <a className="fm-terug" href={heeftModule('fiche') ? `/maps/${planId}/fiche` : '/maps/plannen'} aria-label={heeftModule('fiche') ? 'Terug naar de fiche' : 'Terug naar de plannen'} title={heeftModule('fiche') ? 'Terug naar de fiche' : 'Terug naar de plannen'}><Icoon naam="terug" /></a>
-        <div className="fm-titel">
-          <small style={{ display: 'flex', alignItems: 'center', gap: 6 }}>{planEvent && <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: planEvent.kleur, flex: 'none' }} />}{planEvent?.naam || plan.editie_naam || 'Eventplan'}{plan.locatie ? ` · ${plan.locatie}` : ''}</small>
-          <strong>{plan.naam}</strong>
+        {/* Enkel de naam van de site; het event staat in de tooltip en als kleurtje. */}
+        <div className="fm-titel" title={[planEvent?.naam || plan.editie_naam, plan.locatie].filter(Boolean).join(' · ') || undefined}>
+          <strong style={{ display: 'flex', alignItems: 'center', gap: 7 }}>{planEvent && <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: planEvent.kleur, flex: 'none' }} />}<span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{plan.naam}</span></strong>
         </div>
         <WerkruimteBalk actief={werkruimte} onKies={kiesWerkruimte} badges={{ veiligheid: brandFouten }} />
         <ClaimKnop wr={wr} claim={plan.instellingen?.claims?.[werkruimte]} mijnUid={profiel?.id} schrijven={schrijven}
@@ -5216,7 +5216,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           const fn = actieveFase ? fasen.find((f) => f.id === actieveFase)?.naam : null;
           return (
             <div style={{ position: 'relative' }}>
-              <button data-menuknop className={`fm-knop fm-weergaveknop${filter ? ' filter' : ''}`} aria-expanded={menu === 'weergave'} title="Ondergrond, fase en verdieping"
+              <button data-menuknop className={`fm-knop fm-weergaveknop${filter ? ' filter' : ''}`} aria-expanded={menu === 'weergave'} aria-label="Weergave" title={`Weergave: ${[ONDERGRONDEN[plan.basiskaart]?.naam, fn].filter(Boolean).join(' · ')} (ondergrond, fase en verdieping)`}
                 onClick={(e) => { e.stopPropagation(); setMenu(menu === 'weergave' ? null : 'weergave'); }}>
                 <Icoon naam="lagen" maat={15} /><span className="lbl">{fn || ONDERGRONDEN[plan.basiskaart]?.naam || 'Weergave'}</span>{filter > 0 && <em>{filter}</em>}<Icoon naam="pijlomlaag" maat={12} />
               </button>
@@ -5297,7 +5297,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           </button>
           {menu === 'versie' && (
             <div className="fm-menu" style={{ right: 0, top: 34, minWidth: 230 }} onClick={(e) => e.stopPropagation()}>
-              <div className="fm-ctxkop">{bewaarStatus === 'Niet bewaard' ? 'Een wijziging is niet bewaard. Controleer je verbinding.' : bewaarStatus === 'Wacht op verbinding' ? 'Je bent offline. Je wijzigingen staan klaar en worden bewaard zodra je weer verbinding hebt.' : verbinding === 'live' ? 'Elke wijziging wordt meteen bewaard. Live: je ziet wat collega\'s doen.' : 'Elke wijziging wordt meteen bewaard. De live verbinding is weg; wijzigingen van collega\'s verschijnen zodra ze terug is.'}</div>
+              <div className="fm-ctxkop"><b>Versie {plan.versie}{plan.status === 'definitief' ? ' · definitief' : ''}</b><br />{bewaarStatus === 'Niet bewaard' ? 'Een wijziging is niet bewaard. Controleer je verbinding.' : bewaarStatus === 'Wacht op verbinding' ? 'Je bent offline. Je wijzigingen staan klaar en worden bewaard zodra je weer verbinding hebt.' : verbinding === 'live' ? 'Elke wijziging wordt meteen bewaard. Live: je ziet wat collega\'s doen.' : 'Elke wijziging wordt meteen bewaard. De live verbinding is weg; wijzigingen van collega\'s verschijnen zodra ze terug is.'}</div>
               {schrijven && <button onClick={() => { setMenu(null); versieBewaren(); }}>Versie bewaren<small>Een vast moment om naar terug te keren</small></button>}
               <button onClick={() => { setMenu(null); toonPlan('geschiedenis'); }}>Alle versies</button>
             </div>
@@ -5305,9 +5305,8 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
         </div>
         <FeedbackKnop />
         <button className="fm-knop fm-ikoon" title="Volledig scherm: panelen verbergen" aria-label="Volledig scherm" aria-pressed={volScherm} onClick={() => setVolScherm((v) => !v)}><Icoon naam="scherm" maat={16} /></button>
-        {heeftModule('fiche') && <a className="fm-knop" href={`/maps/${planId}/fiche`} title="Projectfiche van deze site: planning, leveranciers, laadlijst, catering, budget" style={{ textDecoration: 'none' }}>Fiche</a>}
         <span className="fm-scheiding" aria-hidden />
-        <button className="fm-knop rood" title="Deellinks en PDF's per ontvanger, en snel exporteren" onClick={() => setDialoog('delen')}>{exportBezig || <><span className="fm-lang">Delen en exporteren</span><span className="fm-kort">Delen</span></>}</button>
+        <button className="fm-knop rood" title="Deellinks en PDF's per ontvanger, en snel exporteren" onClick={() => setDialoog('delen')}>{exportBezig || <>Delen</>}</button>
       </header>
 
       <div className="fm-romp">
