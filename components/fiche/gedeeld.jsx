@@ -21,13 +21,13 @@ export function StatusKeuze({ waarde, opties, onChange, label, uit = false }) {
 }
 
 // Tekstveld dat pas bewaart bij verlaten of Enter (geen schrijfactie per toets).
-export function Bewaarveld({ waarde, onBewaar, klasse = 'pf-cel breed', placeholder = '', label, uit = false, type = 'text', style }) {
+export function Bewaarveld({ waarde, onBewaar, klasse = 'pf-cel breed', placeholder = '', label, uit = false, type = 'text', style, selecteer = false }) {
   const [v, setV] = useState(waarde ?? '');
   const vorige = useRef(waarde ?? '');
   useEffect(() => { setV(waarde ?? ''); vorige.current = waarde ?? ''; }, [waarde]);
   const bewaar = () => { if (String(v) !== String(vorige.current)) { vorige.current = v; onBewaar(v); } };
   return (
-    <input className={klasse} type={type} value={v} placeholder={placeholder} aria-label={label} disabled={uit} style={style}
+    <input className={klasse} type={type} value={v} placeholder={placeholder} aria-label={label} disabled={uit} style={style} autoFocus={selecteer} onFocus={selecteer ? (e) => e.target.select() : undefined}
       onChange={(e) => setV(e.target.value)} onBlur={bewaar}
       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setV(vorige.current); e.currentTarget.blur(); } }} />
   );

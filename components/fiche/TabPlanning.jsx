@@ -14,15 +14,18 @@ import { Icoon } from '../maps/iconen';
 import { useUrlStaat } from '../urlStaat';
 import RijKaart from './RijKaart';
 import { bevestig } from '../maps/dialoog';
-import { wieKort, teamVan } from './team';
+import { wieVan, teamVan } from './team';
 
 const opUur = (a, b) => String(a.uur || '99').localeCompare(String(b.uur || '99'));
 
 export function wieTekst(t, d, f) {
   const p = opId(f.d.personen); const l = opId(f.d.leveranciers);
+  // In de lijst enkel de eerste verantwoordelijke; de rest als "+3" (alles staat in het paneel).
   if (!d?.uitvoerder_persoon_id && teamVan(t).length) {
-    const k = wieKort(t, p); const heeftVer = !!(t.wie_persoon_id || t.wie_persoon_tekst || teamVan(t).some((x) => x.rol === 'verantwoordelijk'));
-    return heeftVer ? k : [l.get(t.wie_leverancier_id)?.naam || t.wie_tekst, k].filter(Boolean).join(' ');
+    const wv = wieVan(t, p); const lev = l.get(t.wie_leverancier_id)?.naam || t.wie_tekst;
+    const eerste = wv.ver[0] || lev || wv.mee[0] || '';
+    const rest = wv.aantal - (wv.ver[0] ? 1 : 0) - (!wv.ver[0] && !lev && wv.mee[0] ? 1 : 0);
+    return rest > 0 ? `${eerste} +${rest}` : eerste;
   }
   return p.get(d?.uitvoerder_persoon_id)?.naam || p.get(t.wie_persoon_id)?.naam || t.wie_persoon_tekst || l.get(t.wie_leverancier_id)?.naam || t.wie_tekst || '';
 }
@@ -204,7 +207,7 @@ export default function TabPlanning({ f, planId, naar }) {
     const t = await f.voegToe('taken', { titel: 'Nieuwe taak', soort: soort !== 'Alles' && soort !== 'Levering' ? soort : null });
     if (!t) return;
     const d = await f.voegToe('taak_dagen', { taak_id: t.id, anker: x?.anker || 'start', dag: x?.dag ?? 0 });
-    if (d) setOpen(t.id);
+    if (d) { setNieuwId(t.id); setOpen(t.id); }
   };
 
   // Levering of ophaling rechtstreeks in de planning: kies de leverancier, de regel opent in het paneel.
@@ -226,6 +229,7 @@ export default function TabPlanning({ f, planId, naar }) {
   // Niets verschijnt vanzelf in de planning; hier maak je de regel met één klik.
   const [tpWeg, setTpWeg] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem(`pf-tp-weg-${plan.id}`) || '[]')); } catch { return new Set(); } });
   const [tpOpen, setTpOpen] = useState(false);
+  const [nieuwId, setNieuwId] = useState(null); // net gemaakte taak: opent meteen in Instellen
   const [levMenu, setLevMenu] = useState(null); // 'levering' | 'ophaling' | null
   useEffect(() => {
     if (!levMenu) return undefined;
@@ -526,7 +530,7 @@ export default function TabPlanning({ f, planId, naar }) {
       ); })()}
       {lOpen && !open && <Paneel naast titel={lOpen.naam || levTitel(lOpen)} sub={`${lOpen.soort === 'ophaling' ? 'Ophaling' : 'Levering'} · ${dagNaam(plan, lOpen.anker, lOpen.dag)}${lOpen.uur_van ? ` · ${uurKort(lOpen.uur_van)}` : ''}`} onSluit={() => setLevOpen(null)}
         voet={<><span style={{ flex: 1 }} /><button className="t-knop hoofd" onClick={() => setLevOpen(null)}>Klaar</button></>}>{levInhoud(lOpen)}</Paneel>}
-      {open && <TaakPaneel naast f={f} taakId={open} onSluit={() => setOpen(null)} vorige={sub === 'opbouw' && taakVolg.indexOf(open) > 0 ? () => stapTaak(-1) : null} volgende={sub === 'opbouw' && taakVolg.indexOf(open) >= 0 && taakVolg.indexOf(open) < taakVolg.length - 1 ? () => stapTaak(1) : null} />}
+      {open && <TaakPaneel key={open} naast f={f} taakId={open} instelOpen={open === nieuwId} nieuw={open === nieuwId} onLevering={(lid) => { setOpen(null); setNieuwId(null); setLevOpen(lid); setLevInstel(false); f.meld('Omgezet: deze regel is nu een levering of ophaling van die leverancier.'); }} onSluit={() => { setOpen(null); setNieuwId(null); }} vorige={sub === 'opbouw' && taakVolg.indexOf(open) > 0 ? () => stapTaak(-1) : null} volgende={sub === 'opbouw' && taakVolg.indexOf(open) >= 0 && taakVolg.indexOf(open) < taakVolg.length - 1 ? () => stapTaak(1) : null} />}
     </div>
   );
 }
