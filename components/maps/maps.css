@@ -2814,3 +2814,6 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 .fm-dl-eigen.aan button { color: #fff; font-weight: 600; }
 .fm-dl-eigen.aan button.weg { color: #9FB0C8; }
 .fm-dl-profielen .fm-dl-nieuwprofiel { display: inline-flex; align-items: center; gap: 5px; border: 1px dashed #B9C3D4; background: #fff; color: #2F5BD3; }
+.fm-dl-register > *, .fm-dl-detail > * { flex-shrink: 0; }
+.fm-dl-kop > .t-knop.hoofd { flex: none; width: auto; }
+.fm-dl-filters .fm-dl-zoek { flex: 0 1 200px; }
