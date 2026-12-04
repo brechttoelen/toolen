@@ -265,7 +265,7 @@ export function SoortIcoon({ naam, kleur, maat = 16 }) {
 }
 // Pop-up: per soort kleur, weergave (streepje, volle rij of beide), icoon, tonen of verbergen, volgorde en naam.
 // Samen in één balk per dag: ingesteld, anders standaard voor soorten met een volle rij.
-export const soortBalk = (inst, vol) => (inst?.balk ?? !!vol);
+export const soortBalk = (inst, vol) => (inst?.balk === 'nee' ? false : (inst?.balk ?? !!vol));
 
 export function SoortInstel({ soorten, inst, vol, verborgen, vast = [], uit = false, sub = '', onKleur, onZet, onVerberg, onVolgorde, onHernoem, onSluit }) {
   useEffect(() => { const k = (e) => { if (e.key === 'Escape') onSluit(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onSluit]);
@@ -297,7 +297,7 @@ export function SoortInstel({ soorten, inst, vol, verborgen, vast = [], uit = fa
                 <span className="t-label">Per dag</span>
                 <span className="pf-segment" role="radiogroup" aria-label={`Per dag voor ${x}`}>
                   {(() => { const balk = soortBalk(e, v); return <>
-                    <button type="button" role="radio" aria-checked={!balk} className={!balk ? 'aan' : ''} disabled={uit} onClick={() => onZet(x, { balk: false })}>Elk apart</button>
+                    <button type="button" role="radio" aria-checked={!balk} className={!balk ? 'aan' : ''} disabled={uit} onClick={() => onZet(x, { balk: 'nee' })}>Elk apart</button>
                     <button type="button" role="radio" aria-checked={balk} className={balk ? 'aan' : ''} disabled={uit} onClick={() => onZet(x, { balk: true })} title="Alles van deze soort op dezelfde dag samen in één balk, bovenaan de dag">Samen in één balk, bovenaan</button>
                   </>; })()}
                 </span>
