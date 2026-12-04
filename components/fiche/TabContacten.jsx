@@ -15,11 +15,13 @@ import { teamVan } from './team';
 import { maakXlsx, maakPdf, bewaarBestand } from '../maps/tabelExport';
 import { Bewaarveld, Zoek, TabNotities } from './gedeeld';
 import { maps, foutTekst } from '../maps/db';
-import { bevestig, toonTekst } from '../maps/dialoog';
+import { bevestig, toonTekst, vraagTekst } from '../maps/dialoog';
 
 const TOEGANG = { geen: 'Geen', deellink: 'Deellink', lezer: 'Lezer', lid: 'Lid' };
 const TOEGANG_UITLEG = { lid: 'Logt in, plaats in het pakket', lezer: 'Gsm, kan eigen taken afvinken, gratis', deellink: 'Link met zijn taken, zonder login', geen: 'Enkel in de lijst' };
 const LEEG = { naam: '', rol: '', telefoon: '', email: '' };
+// Categorieën van firma's op de site; de lijst en de keuze per firma staan in plan.instellingen.
+const STANDAARD_CAT = ['Leveranciers', 'Partners', 'Stedelijke diensten', 'Hulpdiensten', 'Pers'];
 
 export default function TabContacten({ f }) {
   const s = f.schrijven;
@@ -52,10 +54,32 @@ export default function TabContacten({ f }) {
   const q = zoek.trim().toLowerCase();
   const past = (p, g) => !q || g.naam.toLowerCase().includes(q) || `${p.naam} ${p.functie || ''} ${rolVan.get(p.id)?.rol || ''} ${p.telefoon || ''} ${p.email || ''}`.toLowerCase().includes(q);
   const eigenPers = rollen.filter((r) => isEigen(pers.get(r.persoon_id)?.leverancier_id)).sort((a, b) => a.volgorde - b.volgorde).map((r) => pers.get(r.persoon_id)).filter(Boolean);
+  const inst = f.plan.instellingen || {};
+  const cats = Array.isArray(inst.contact_categorieen) && inst.contact_categorieen.length ? inst.contact_categorieen : STANDAARD_CAT;
+  const catVan = (id) => inst.contact_categorie?.[id] || (extra.includes(id) || lev.get(id)?.soort === 'partner' ? 'Partners' : 'Leveranciers');
+  const zetInst = (patch) => f.planWijzig({ instellingen: { ...(f.plan.instellingen || {}), ...patch } });
+  const kiesCat = async (id, v) => {
+    if (v === '__nieuw') {
+      const n = (await vraagTekst('Naam van de nieuwe categorie', '', { titel: 'Categorie', ok: 'Toevoegen' }))?.trim();
+      if (!n) return;
+      if (!cats.includes(n)) await zetInst({ contact_categorieen: [...cats, n], contact_categorie: { ...(inst.contact_categorie || {}), [id]: n } });
+      else await zetInst({ contact_categorie: { ...(inst.contact_categorie || {}), [id]: n } });
+      return;
+    }
+    zetInst({ contact_categorie: { ...(inst.contact_categorie || {}), [id]: v } });
+  };
+  const beheerCats = async () => {
+    const t = await vraagTekst('Categorieën, één per regel. De volgorde is de volgorde in de lijst.', cats.join('\n'), { titel: 'Categorieën', ok: 'Bewaren', lang: true });
+    if (t == null) return;
+    const lijst = [...new Set(t.split('\n').map((x) => x.trim()).filter(Boolean))];
+    if (lijst.length) zetInst({ contact_categorieen: lijst });
+  };
+  const catVolg = (c) => { const i = cats.indexOf(c); return i < 0 ? 999 : i; };
   const groepen = [
-    { id: 'eigen', naam: eigenLev?.naam ? `Ons team · ${eigenLev.naam}` : 'Ons team', lev: eigenLev?.id || null, w: [], p: eigenPers, eigen: true },
+    { id: 'eigen', naam: eigenLev?.naam || 'Eigen organisatie', cat: 'Ons team', lev: eigenLev?.id || null, w: [], p: eigenPers, eigen: true },
     ...[...waarom.keys()].map((id) => ({ id, naam: lev.get(id).naam, lev: id, w: [...waarom.get(id)], p: (f.d.personen || []).filter((x) => x.leverancier_id === id).sort((a, b) => (rolVan.has(b.id) - rolVan.has(a.id)) || a.naam.localeCompare(b.naam, 'nl')) }))
-      .sort((a, b) => a.naam.localeCompare(b.naam, 'nl')),
+      .map((g) => ({ ...g, cat: catVan(g.id) }))
+      .sort((a, b) => catVolg(a.cat) - catVolg(b.cat) || a.cat.localeCompare(b.cat, 'nl') || a.naam.localeCompare(b.naam, 'nl')),
   ].map((g) => ({ ...g, p: g.p.filter((p) => past(p, g)) })).filter((g) => !q || g.p.length || g.naam.toLowerCase().includes(q));
   const aantal = groepen.reduce((n, g) => n + g.p.length, 0);
 
@@ -106,10 +130,10 @@ export default function TabContacten({ f }) {
 
   // Export: dezelfde lijst, groepen als tussenkop.
   const exportRijen = () => {
-    const rijen = [['Naam', 'Rol', 'Telefoon', 'E-mail', 'Organisatie', 'Toegang']];
+    const rijen = [['Naam', 'Rol', 'Telefoon', 'E-mail', 'Organisatie', 'Categorie', 'Toegang']];
     for (const g of groepen) {
-      rijen.push([`${g.naam}${g.w.length ? ` (${g.w.join(', ')})` : ''}`, '', '', '', '', '']);
-      for (const p of g.p) { const r = rolVan.get(p.id); rijen.push([p.naam, r?.rol || p.functie || '', p.telefoon || '', p.email || '', g.eigen ? (eigenLev?.naam || 'Eigen organisatie') : g.naam, r ? TOEGANG[r.toegang] || '' : '']); }
+      rijen.push([`${g.cat} · ${g.naam}`, '', '', '', '', '', '']);
+      for (const p of g.p) { const r = rolVan.get(p.id); rijen.push([p.naam, r?.rol || p.functie || '', p.telefoon || '', p.email || '', g.naam, g.cat, r ? TOEGANG[r.toegang] || '' : '']); }
     }
     return rijen;
   };
@@ -125,7 +149,7 @@ export default function TabContacten({ f }) {
     <div className="pf-romp">
       <section className="pf-kaart">
         <div className="pf-kaartkop" style={{ gap: 10, flexWrap: 'wrap' }}>
-          <h2 style={{ flex: 1 }}>Contacten</h2><span className="pf-stil">{aantal} {aantal === 1 ? 'persoon' : 'personen'}</span>
+          <h2 style={{ flex: 1 }}>Contacten</h2>{s && <button className="pf-link pf-stil" onClick={beheerCats}>Categorieën</button>}<span className="pf-stil">{aantal} {aantal === 1 ? 'persoon' : 'personen'}</span>
           <Zoek waarde={zoek} onChange={setZoek} placeholder="Zoek naam, rol of firma" />
           <button className="t-knop klein" onClick={naarExcel}>Excel</button>
           <button className="t-knop klein" onClick={naarPdf}>PDF</button>
@@ -140,9 +164,12 @@ export default function TabContacten({ f }) {
           <table className="pf-tabel pf-contacttabel" style={{ minWidth: 960 }}>
             <thead><tr><th style={{ width: '19%' }}>Naam</th><th style={{ width: '21%' }}>Rol</th><th style={{ width: 160 }}>Telefoon</th><th>E-mail</th><th style={{ width: 130 }}>Toegang</th><th style={{ width: 70 }} /></tr></thead>
             <tbody>
-              {groepen.map((g) => [
+              {groepen.map((g, gi) => [
+                (gi === 0 || groepen[gi - 1].cat !== g.cat) && <tr key={`c${g.cat}`} className="pf-contactcat"><td colSpan={6}>{g.cat}<span>{groepen.filter((x) => x.cat === g.cat).reduce((n, x) => n + x.p.length, 0)}</span></td></tr>,
                 <tr key={`k${g.id}`} className="pf-contactgroep"><td colSpan={6}><span className="pf-rij" style={{ gap: 10, flexWrap: 'nowrap' }}>
-                  <b>{g.naam}</b>{g.w.length > 0 && <span className="pf-stil pf-klein">{g.w.join(' · ')}</span>}<span style={{ flex: 1 }} />
+                  <b title={g.w.length ? `Op de lijst omdat: ${g.w.join(', ')}` : undefined}>{g.naam}</b><span style={{ flex: 1 }} />
+                  {s && !g.eigen && <select className="pf-catkeuze" value={g.cat} onChange={(e) => kiesCat(g.id, e.target.value)} aria-label={`Categorie van ${g.naam}`}>
+                    {[...new Set([...cats, g.cat])].map((c) => <option key={c} value={c}>{c}</option>)}<option value="__nieuw">Nieuwe categorie…</option></select>}
                   {s && !nieuw[g.id] && <button className="pf-link" onClick={() => setNieuw({ ...nieuw, [g.id]: { ...LEEG } })}>{g.eigen ? '+ teamlid' : '+ contact'}</button>}
                   {s && extra.includes(g.id) && <button className="pf-link pf-stil" onClick={() => zetExtra(extra.filter((x) => x !== g.id))} title="Partner weghalen uit de contacten van deze site">weghalen</button>}
                 </span></td></tr>,
@@ -181,10 +208,10 @@ export default function TabContacten({ f }) {
             {kandidaten.map((p) => <button key={p.id} className="pf-chip" onClick={() => inTeamZetten(p)}>{p.naam}{p.leverancier_id ? ` · ${lev.get(p.leverancier_id)?.naam || ''}` : ''}</button>)}
           </div>
           <div className="pf-rij">
-            <input className="t-veld" style={{ width: 260 }} value={partner} onChange={(e) => setPartner(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && voegPartnerToe(partner)} list="pf-orgs2" placeholder="Partner toevoegen, bv. To-be seen" aria-label="Partner toevoegen" />
+            <input className="t-veld" style={{ width: 260 }} value={partner} onChange={(e) => setPartner(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && voegPartnerToe(partner)} list="pf-orgs2" placeholder="Firma of dienst toevoegen, bv. To-be seen" aria-label="Firma of dienst toevoegen" />
             <datalist id="pf-orgs2">{(f.d.leveranciers || []).filter((l) => !waarom.has(l.id) && !isEigen(l.id)).map((l) => <option key={l.id} value={l.naam} />)}</datalist>
             <button className="t-knop" onClick={() => voegPartnerToe(partner)}>Toevoegen</button>
-            <span className="pf-stil pf-klein">Ook wie niet levert, zoals een veiligheidspartner.</span>
+            <span className="pf-stil pf-klein">Ook wie niet levert, zoals een veiligheidspartner of een stedelijke dienst. Kies daarna de categorie.</span>
           </div>
         </div>}
       </section>

@@ -762,3 +762,8 @@
 .pf-contacttabel .pf-cel.breed { height: 30px; text-align: left; }
 .pf-contacttabel .pf-toegang { height: 30px; width: 100%; }
 .pf-tabel tr.pf-contactnieuw td { background: #FBFCFD; }
+.pf-tabel tr.pf-contactcat td { background: #0B1F3F; color: #fff; font-weight: 700; font-size: 13px; letter-spacing: .02em; padding: 8px 12px !important; }
+.pf-tabel tr.pf-contactcat td span { margin-left: 8px; font-weight: 500; color: #9FB0C8; }
+.pf-tabel tr.pf-contactcat:not(:first-child) td { border-top: 18px solid #fff; }
+.pf-tabel tr.pf-contactgroep td { background: #F3F5F8; }
+.pf-catkeuze { height: 26px; font: inherit; font-size: 12px; border: 1px solid var(--t-rand-2); border-radius: 6px; background-color: #fff; color: var(--t-tekst-2); padding-left: 8px; }
