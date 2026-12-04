@@ -2806,3 +2806,11 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
   .fm-dl-rij { grid-template-columns: 26px minmax(0, 1fr) 96px 52px; }
   .fm-dl-rij > :nth-child(5), .fm-dl-rij > :nth-child(6) { display: none; }
 }
+.fm-dl-eigen { display: inline-flex; align-items: stretch; border-radius: 8px; background: #EEF1F5; overflow: hidden; }
+.fm-dl-eigen button { border: 0; background: none; padding: 6px 4px 6px 11px; font: inherit; font-size: 12.5px; cursor: pointer; color: #0B1F3F; }
+.fm-dl-eigen button.weg { padding: 0 8px 0 4px; color: #8A93A3; display: inline-flex; align-items: center; }
+.fm-dl-eigen button.weg:hover { color: #C0392B; }
+.fm-dl-eigen.aan { background: #0B1F3F; }
+.fm-dl-eigen.aan button { color: #fff; font-weight: 600; }
+.fm-dl-eigen.aan button.weg { color: #9FB0C8; }
+.fm-dl-profielen .fm-dl-nieuwprofiel { display: inline-flex; align-items: center; gap: 5px; border: 1px dashed #B9C3D4; background: #fff; color: #2F5BD3; }

@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
 import { heeftModule } from './merk';
 import { maps, foutTekst, publiekeUrl } from './db';
-import { bevestig, toonTekst } from './dialoog';
+import { bevestig, toonTekst, vraagTekst } from './dialoog';
 import { startExport, EXPORT_KANAAL } from './planLaden';
 import { heeft3d } from './drie3d';
 import { bestandsnaam } from './uitvoer';
@@ -91,7 +91,7 @@ export default function Delen({
     return data;
   };
   const zetOnderdelen = (lijst) => link && bewaar(link.id, rijMetOnderdelen(link, lijst, lagen));
-  const zetOptie = (k, v) => link && bewaar(link.id, { opties: { ...(link.opties || {}), [k]: v } });
+  const zetOptie = (k, v) => link && bewaar(link.id, { opties: { ...(link.opties || {}), [k]: v, profiel: null } });
   const publiceer = async (naam) => {
     const { data, error } = await maps().from('versies').insert({ plan_id: plan.id, versie: plan.versie || 1, opmerking: `Gedeeld met ${naam}`, momentopname: { items, lagen, fasen } }).select('id, versie, created_at').single();
     if (error) { setFout(foutTekst(error)); return null; }
@@ -99,8 +99,12 @@ export default function Delen({
     return data.id;
   };
 
+  // Eigen profielen van de organisatie (maps.deel_profielen): naam + opties.
+  const [eigen, setEigen] = useState([]);
+  useEffect(() => { maps().from('deel_profielen').select('id, naam, opties').eq('organisatie_id', plan.organisatie_id).order('naam').then(({ data }) => setEigen(data || []), () => {}); }, [plan.organisatie_id]);
   const maak = async (naam, soort) => {
-    const s = soortenVoorPakket().find((x) => x.id === soort) || soortenVoorPakket()[0];
+    const ep = eigen.find((x) => `e:${x.id}` === soort);
+    const s = ep ? { id: ep.naam, opties: { ...ep.opties, profiel: ep.id } } : soortenVoorPakket().find((x) => x.id === soort) || soortenVoorPakket()[0];
     const versie_id = await publiceer(naam); if (!versie_id) return;
     const onderdeel = { id: nieuwId(), soort: 'plan', naam: plan.naam };
     const rij = { plan_id: plan.id, naam, live: false, versie_id, ...rijMetOnderdelen({ opties: { ...s.opties, taal: 'nl', ontvanger: { soort: s.id } } }, [onderdeel], lagen) };
@@ -189,7 +193,7 @@ export default function Delen({
   const PROFIEL = { Leverancier: 'Leverancier', Werkplek: 'Team', 'Stad & hulpdienst': 'Hulpdiensten', Publiek: 'Publiek', Team: 'Team' };
   const zetProfiel = (naam) => {
     const so = soortenVoorPakket().find((x) => x.id === PROFIEL[naam]); if (!so || !link) return;
-    bewaar(link.id, { opties: { ...(link.opties || {}), ...so.opties, ontvanger: { ...(link.opties?.ontvanger || {}), soort: naam === 'Werkplek' ? 'Werkplek' : so.id } } });
+    bewaar(link.id, { opties: { ...(link.opties || {}), ...so.opties, profiel: null, ontvanger: { ...(link.opties?.ontvanger || {}), soort: naam === 'Werkplek' ? 'Werkplek' : so.id } } });
   };
   const profielNu = link ? (Object.keys(PROFIEL).find((k) => (k === 'Werkplek' ? link.opties?.ontvanger?.soort === 'Werkplek' : PROFIEL[k] === link.opties?.ontvanger?.soort && k !== 'Werkplek')) || null) : null;
   const pil = (tekst, soort = '') => <span className={`fm-dl-pil ${soort}`}>{tekst}</span>;
@@ -293,7 +297,7 @@ export default function Delen({
         </main>
 
         <aside className="fm-dl-detail">
-          {nieuw && <NieuweOntvanger onMaak={maak} onAnnuleer={() => setNieuw(false)} />}
+          {nieuw && <NieuweOntvanger eigen={eigen} onMaak={maak} onAnnuleer={() => setNieuw(false)} />}
           {!nieuw && !kies && <div className="fm-dl-uitleg"><h2>Kies een link</h2><p>Links zie je wie wat van dit plan krijgt. Klik op een ontvanger om te zien wat hij ziet en mag, of maak een nieuwe link.</p></div>}
           {!nieuw && gekozenAnder && (
             <div className="fm-dl-ander">
@@ -366,8 +370,26 @@ export default function Delen({
               {schrijven && (
                 <section className="fm-dl-kaart">
                   <div className="fm-dl-kaartkop"><h3>Profiel</h3></div>
-                  <div className="fm-dl-profielen">{Object.keys(PROFIEL).filter((k) => soortenVoorPakket().some((x) => x.id === PROFIEL[k])).map((k) => <button key={k} className={profielNu === k ? 'aan' : ''} aria-pressed={profielNu === k} onClick={() => zetProfiel(k)}>{k}</button>)}</div>
-                  <p className="fm-sub" style={{ margin: 0 }}>Zet in één klik wat hij ziet en mag. Fijner instellen kan onder Meer opties.</p>
+                  <div className="fm-dl-profielen">
+                    {Object.keys(PROFIEL).filter((k) => soortenVoorPakket().some((x) => x.id === PROFIEL[k])).map((k) => <button key={k} className={!link.opties?.profiel && profielNu === k ? 'aan' : ''} aria-pressed={!link.opties?.profiel && profielNu === k} onClick={() => zetProfiel(k)}>{k}</button>)}
+                    {eigen.map((ep) => (
+                      <span key={ep.id} className={`fm-dl-eigen${link.opties?.profiel === ep.id ? ' aan' : ''}`}>
+                        <button aria-pressed={link.opties?.profiel === ep.id} onClick={() => bewaar(link.id, { opties: { ...(link.opties || {}), ...ep.opties, profiel: ep.id, ontvanger: { ...(link.opties?.ontvanger || {}), soort: ep.naam } } })}>{ep.naam}</button>
+                        <button className="weg" title={`Profiel ${ep.naam} verwijderen`} aria-label={`Profiel ${ep.naam} verwijderen`} onClick={async () => { if (!await bevestig(`Profiel "${ep.naam}" verwijderen? Links die het gebruiken, houden hun instellingen.`, { ok: 'Verwijderen', gevaar: true })) return; const { error } = await maps().from('deel_profielen').delete().eq('id', ep.id); if (error) return setFout(foutTekst(error)); setEigen((x) => x.filter((y) => y.id !== ep.id)); }}><Icoon naam="prullenbak" maat={12} /></button>
+                      </span>
+                    ))}
+                    <button className="fm-dl-nieuwprofiel" onClick={async () => {
+                      const n = (await vraagTekst('Naam van het profiel, bv. Signalisatiefirma of Pers. Het bewaart wat deze link nu mag en ziet.', '', { titel: 'Profiel bewaren', ok: 'Bewaren' }))?.trim();
+                      if (!n) return;
+                      const o = link.opties || {};
+                      const opties = Object.fromEntries(['notities', 'opmerkingen', 'attesten', 'materialen', 'pdf', 'stroom', 'planning', 'taal', 'leverancier_alles'].filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+                      const { data, error } = await maps().from('deel_profielen').insert({ organisatie_id: plan.organisatie_id, naam: n, opties }).select('id, naam, opties').single();
+                      if (error) return setFout(foutTekst(error));
+                      setEigen((x) => [...x, data].sort((a2, b2) => a2.naam.localeCompare(b2.naam, 'nl')));
+                      bewaar(link.id, { opties: { ...o, profiel: data.id, ontvanger: { ...(o.ontvanger || {}), soort: n } } });
+                    }}><Icoon naam="plus" maat={12} />Profiel bewaren</button>
+                  </div>
+                  <p className="fm-sub" style={{ margin: 0 }}>Zet in één klik wat hij ziet en mag. Stel iets fijner in onder Meer opties en bewaar het als eigen profiel, voor deze en volgende links.</p>
                 </section>
               )}
               <section className="fm-dl-kaart" aria-labelledby="dl-inhoud">
@@ -495,8 +517,8 @@ export default function Delen({
   return typeof document !== 'undefined' ? createPortal(scherm, document.body) : scherm;
 }
 
-function NieuweOntvanger({ onMaak, onAnnuleer }) {
-  const soorten = soortenVoorPakket();
+function NieuweOntvanger({ eigen = [], onMaak, onAnnuleer }) {
+  const soorten = [...soortenVoorPakket(), ...eigen.map((x) => ({ id: `e:${x.id}`, naam: x.naam, uitleg: 'Eigen profiel' }))];
   const [naam, setNaam] = useState('');
   const [soort, setSoort] = useState(soorten[0].id);
   const [bezig, setBezig] = useState(false);
@@ -508,7 +530,7 @@ function NieuweOntvanger({ onMaak, onAnnuleer }) {
       <div>
         <span className="t-label">Wie is het</span>
         <div className="fm-dl-soorten">
-          {soorten.map((x) => <button type="button" key={x.id} aria-pressed={soort === x.id} className={soort === x.id ? 'aan' : ''} onClick={() => setSoort(x.id)}>{x.id}</button>)}
+          {soorten.map((x) => <button type="button" key={x.id} aria-pressed={soort === x.id} className={soort === x.id ? 'aan' : ''} onClick={() => setSoort(x.id)}>{x.naam || x.id}</button>)}
         </div>
         <p className="fm-sub" style={{ margin: '6px 0 0' }}>{s?.uitleg}. Achteraf aan te passen.</p>
       </div>
