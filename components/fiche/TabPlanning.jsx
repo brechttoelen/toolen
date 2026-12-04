@@ -139,7 +139,9 @@ export default function TabPlanning({ f, planId, naar }) {
       if (lijstVol && lijstVol.length > 1) { if (gedaan.has(r.t.soort)) continue; gedaan.add(r.t.soort); uit.push({ soort: 'volgroep', k: r.k, uur: r.uur, naam: r.t.soort, rijen: lijstVol }); continue; }
       uit.push(r);
     }
-    return uit;
+    // Volle soorten (beschikbaarheid, info, externe events) bovenaan de dag: het is context, geen werk.
+    const bovenaan = (r) => r.soort === 'volgroep' || (r.soort === 'taak' && r.t.soort && soortVol(f, r.t.soort));
+    return [...uit.filter(bovenaan), ...uit.filter((r) => !bovenaan(r))];
   };
   const groepen = lijst.map((x) => ({ x, rijen: samenVol((perDag.get(x.k) || []).sort(opUur)) })).filter((g) => g.rijen.length || (legeDagen && !filterAan));
   const openOp = (r) => (r.soort === 'taak' && r.d.status !== 'klaar') || (r.soort === 'levering' && r.l.status !== 'klaar') || (r.soort === 'volgroep' && r.rijen.some((x) => x.d.status !== 'klaar'));
@@ -552,11 +554,12 @@ export default function TabPlanning({ f, planId, naar }) {
             <thead><tr><th style={{ width: 52 }} /><th style={{ width: 64 }}>Uur</th><th>Wat</th><th style={{ width: '20%' }}>Waar</th><th style={{ width: '16%' }}>Wie</th><th style={{ width: 130 }}>Status</th></tr></thead>
             <tbody>
               {!groepen.length && <tr><td colSpan={6} className="pf-leeg">{filterAan ? 'Niets gevonden met deze filter.' : `Nog geen taken${f.schrijven ? '. Maak er een met + Taak.' : '.'}`}</td></tr>}
-              {groepen.map(({ x, rijen: rs }) => {
+              {groepen.map(({ x, rijen: rs }, gi) => {
                 const ids = rs.filter((r) => r.soort === 'taak').map((r) => r.d.id);
                 const alle = ids.length > 0 && ids.every((id) => sel.has(id));
                 const o = rs.filter(openOp).length; const fs = fase(plan, x.anker, x.dag);
                 return [
+                  gi > 0 && <tr key={`s${x.k}`} className="pf-dagruimte" aria-hidden="true"><td colSpan={6} /></tr>,
                   <tr key={`g${x.k}`} ref={(el) => { if (el) dagRij.current.set(x.k, el); else dagRij.current.delete(x.k); }} className={`groep dag ${fs} ${rs.length ? '' : 'leeg'} ${x.k === vandaagK ? 'vandaag' : ''}`}><td colSpan={6}>
                     <span className="pf-dagkop">
                       <span className="pf-dagvak">{f.schrijven && ids.length > 0 && <input type="checkbox" checked={alle} onChange={() => setSel((s) => { const n = new Set(s); ids.forEach((id) => (alle ? n.delete(id) : n.add(id))); return n; })} aria-label="Hele dag selecteren" />}</span>
