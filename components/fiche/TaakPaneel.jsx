@@ -13,7 +13,7 @@ import { machineSoorten, toewijzingen, vrijVoorTaak, soortSleutel, machineLabels
 import RijKaart from './RijKaart';
 import { Icoon } from '../maps/iconen';
 import { bevestig } from '../maps/dialoog';
-import { teamVan, wieVan, teamNaam } from './team';
+import { teamVan, wieVan, teamNaam, getypteNamen, onthoudNaam } from './team';
 
 export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige = null, volgende = null, instelOpen = false, nieuw = false, onLevering = null }) {
   const t = (f.d.taken || []).find((x) => x.id === taakId);
@@ -300,18 +300,18 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
               return (
                 <div className={`pf-chipveld ${!s ? 'uit' : ''}`}>
                   {alle.map((x) => <span key={x.eerste ? 'e' : x.i} className="pf-chip2">{teamNaam({ ...x, aantal: null }, persMap) || '?'}{s && <button aria-label="Weghalen" onClick={() => weg(x)}>×</button>}</span>)}
-                  {s && <Keuze key={alle.length} waarde={null} klasse="pf-chipin" wisbaar={false} opties={persOpties.filter((o) => !alle.some((x) => x.p === o.id))} vrij label="Verantwoordelijke toevoegen" leeg=""
-                    placeholder={alle.length ? '+ nog iemand' : 'Typ een naam'} style={{ flex: '1 1 120px', minWidth: 120 }} onChange={(v) => bij(v, false)} onVrij={(v) => bij(v?.trim(), true)} />}
+                  {s && <Keuze key={alle.length} waarde={null} klasse="pf-chipin" wisbaar={false} opties={[...persOpties.filter((o) => !alle.some((x) => x.p === o.id)), ...getypteNamen(f.d.taken).filter((n) => !alle.some((x) => !x.p && x.n === n) && !persOpties.some((o) => o.naam.toLowerCase() === n.toLowerCase())).map((n) => ({ id: `n:${n}`, naam: n, groep: 'Eerder getypt' }))]} vrij label="Verantwoordelijke toevoegen" leeg=""
+                    placeholder={alle.length ? '+ nog iemand' : 'Typ een naam'} style={{ flex: '1 1 120px', minWidth: 120 }} onChange={(v) => (String(v || '').startsWith('n:') ? bij(v.slice(2), true) : bij(v, false))} onVrij={(v) => { onthoudNaam(v); bij(v?.trim(), true); }} />}
                   {!s && !alle.length && <span className="pf-stil">Niemand</span>}
                 </div>
               );
             })()}
           </div>
-        <MetWie t={t} s={s} persMap={persMap} collegas={[...team, ...andere.filter((p) => !p.leverancier_id)]} zetTeam={zetTeam} />
+        <MetWie t={t} s={s} persMap={persMap} collegas={[...team, ...andere.filter((p) => !p.leverancier_id)]} zetTeam={zetTeam} getypt={getypteNamen(f.d.taken)} />
         <div className="pf-velden">
           <label style={{ gridColumn: '1 / -1' }}><span className="t-label">Uitvoerder · leverancier of vrije tekst</span>
-            <Keuze waarde={t.wie_leverancier_id} opties={levOpties} vrij tekst={t.wie_tekst || ''} uit={!s} label="Uitvoerder" placeholder="Kies een leverancier of typ (bv. Team Wevelgem, 4 CW)" leeg="Geen uitvoerder"
-              onChange={(v) => w(v ? { wie_leverancier_id: v, wie_tekst: null } : { wie_leverancier_id: null })} onVrij={(v) => w({ wie_tekst: v || null })} style={{ width: '100%' }} /></label>
+            <Keuze waarde={t.wie_leverancier_id} opties={[...levOpties, ...[...new Set((f.d.taken || []).map((x) => String(x.wie_tekst || '').trim()).filter(Boolean))].filter((n) => n !== t.wie_tekst).sort((a, b) => a.localeCompare(b, 'nl')).map((n) => ({ id: `n:${n}`, naam: n, groep: 'Eerder getypt' }))]} vrij tekst={t.wie_tekst || ''} uit={!s} label="Uitvoerder" placeholder="Kies een leverancier of typ (bv. Team Wevelgem, 4 CW)" leeg="Geen uitvoerder"
+              onChange={(v) => w(String(v || '').startsWith('n:') ? { wie_leverancier_id: null, wie_tekst: v.slice(2) } : v ? { wie_leverancier_id: v, wie_tekst: null } : { wie_leverancier_id: null })} onVrij={(v) => w({ wie_tekst: v || null })} style={{ width: '100%' }} /></label>
         </div>
       </div>
 
@@ -394,7 +394,7 @@ function MachineBlok({ f, t, s }) {
 }
 
 // Met wie: vrij invullen, bv. "4 vrijwilligers", "Jan", "Team Wevelgem × 3". Een naam van een collega wordt gekoppeld.
-function MetWie({ t, s, persMap, collegas, zetTeam }) {
+function MetWie({ t, s, persMap, collegas, zetTeam, getypt = [] }) {
   const [tekst, setTekst] = useState('');
   const lijst = teamVan(t);
   const mee = lijst.map((x, i) => ({ ...x, i })).filter((x) => x.rol !== 'verantwoordelijk');
@@ -407,6 +407,7 @@ function MetWie({ t, s, persMap, collegas, zetTeam }) {
   const voeg = (v) => {
     const x = lees(v); if (!x) return;
     const p = collegas.find((c) => c.naam.toLowerCase() === x.naam.toLowerCase());
+    if (!p) onthoudNaam(x.naam);
     zetTeam([...lijst, { p: p?.id || null, n: p ? null : x.naam, rol: 'mee', aantal: x.aantal > 1 ? x.aantal : null }]);
     setTekst('');
   };
@@ -420,7 +421,7 @@ function MetWie({ t, s, persMap, collegas, zetTeam }) {
           onBlur={() => tekst.trim() && voeg(tekst)} />}
         {!s && !mee.length && <span className="pf-stil">Niemand</span>}
       </div>
-      <datalist id={id}>{['Vrijwilligers', ...collegas.map((c) => c.naam)].map((n) => <option key={n} value={n} />)}</datalist>
+      <datalist id={id}>{[...new Set(['Vrijwilligers', ...collegas.map((c) => c.naam), ...getypt])].map((n) => <option key={n} value={n} />)}</datalist>
     </div>
   );
 }

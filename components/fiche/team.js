@@ -29,3 +29,21 @@ export function wieKort(t, personen) {
 
 /** Hoort deze persoon bij de taak (verantwoordelijk of mee)? */
 export const inTeam = (t, persoonId) => !!persoonId && (t?.wie_persoon_id === persoonId || teamVan(t).some((x) => x.p === persoonId));
+
+// Namen die je zelf typte (geen persoon in de app): onthouden als suggestie.
+// Uit alle taken van de site, plus wat je op dit toestel ooit typte (ook op andere sites).
+const SLEUTEL = 'pf-getypte-namen';
+export function getypteNamen(taken = []) {
+  const n = new Map();
+  const zet = (x) => { const v = String(x || '').trim(); if (v && v.length < 60 && !n.has(v.toLowerCase())) n.set(v.toLowerCase(), v); };
+  for (const t of taken) { zet(t.wie_persoon_tekst); for (const x of teamVan(t)) if (!x.p) zet(x.n); }
+  try { for (const v of JSON.parse(localStorage.getItem(SLEUTEL) || '[]')) zet(v); } catch { /* geen opslag */ }
+  return [...n.values()].sort((a, b) => a.localeCompare(b, 'nl'));
+}
+export function onthoudNaam(naam) {
+  const v = String(naam || '').trim(); if (!v) return;
+  try {
+    const l = JSON.parse(localStorage.getItem(SLEUTEL) || '[]').filter((x) => x.toLowerCase() !== v.toLowerCase());
+    localStorage.setItem(SLEUTEL, JSON.stringify([v, ...l].slice(0, 200)));
+  } catch { /* geen opslag */ }
+}
