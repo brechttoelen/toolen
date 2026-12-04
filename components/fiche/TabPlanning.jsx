@@ -300,7 +300,6 @@ export default function TabPlanning({ f, planId, naar }) {
   const nNotities = (f.d.notities || []).filter((n) => n.tab === 'planning' && !n.klaar).length;
   const nFilters = [soort !== 'Alles', enkelOpen, !toonProg].filter(Boolean).length;
 
-  const machBij = machineLabels(f);
   const lOpen = levOpen ? leveringen.find((x) => levOpen.startsWith(x.id)) || null : null;
   // Een levering of ophaling opent in het paneel rechts (zoals een taak): bovenaan wat en waar, daaronder instellen.
   // Wisselen tussen levering en taak: een andere soort dan Levering of Ophaling maakt er een taak van.
