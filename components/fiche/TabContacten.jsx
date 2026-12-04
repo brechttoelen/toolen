@@ -340,8 +340,8 @@ export default function TabContacten({ f, naar }) {
         </dl>
         {s && <>
           <div className="pf-sectie">Instellen</div>
-          {!g.eigen && <div className="pf-blok"><b>Naam van de firma</b>
-            <Bewaarveld klasse="t-veld" waarde={g.naam} label="Naam van de firma" onBewaar={async (v) => { const n = v.trim(); if (!n || n === g.naam) return; if ((f.d.leveranciers || []).some((l) => l.id !== g.id && l.naam.trim().toLowerCase() === n.toLowerCase())) return f.meld(`${n} bestaat al. Zet de personen over via hun paneel.`); await f.wijzig('leveranciers', g.id, { naam: n }); }} />
+          {g.lev && <div className="pf-blok"><b>{g.eigen ? 'Naam van onze organisatie' : 'Naam van de firma'}</b>
+            <Bewaarveld klasse="t-veld" waarde={g.naam} label="Naam van de firma" onBewaar={async (v) => { const n = v.trim(); if (!n || n === g.naam) return; if ((f.d.leveranciers || []).some((l) => l.id !== g.lev && l.naam.trim().toLowerCase() === n.toLowerCase())) return f.meld(`${n} bestaat al. Zet de personen over via hun paneel.`); await f.wijzig('leveranciers', g.lev, { naam: n }); }} />
             <span className="pf-stil pf-klein">Geldt overal waar deze firma voorkomt, ook bij andere events.</span>
           </div>}
           {!g.eigen && <div className="pf-blok"><b>Wat doen ze op deze site?</b>
@@ -388,11 +388,19 @@ export default function TabContacten({ f, naar }) {
             {vd('naam', 'Naam', p.naam, (v) => v.trim() && f.wijzig('personen', p.id, { naam: v.trim() }))}
             <label className="pf-veld"><span className="t-label">Organisatie</span>
               <select className="t-veld" style={{ width: '100%' }} value={p.leverancier_id || ''} onChange={async (e) => {
-                const nl = e.target.value || null;
+                let nl = e.target.value || null;
+                if (nl === '__nieuw') {
+                  const n = (await vraagTekst('Naam van de nieuwe firma', '', { titel: 'Nieuwe firma', ok: 'Toevoegen' }))?.trim();
+                  if (!n) return;
+                  const best = (f.d.leveranciers || []).find((l) => l.naam.trim().toLowerCase() === n.toLowerCase());
+                  const l = best || await f.voegToe('leveranciers', { naam: n, organisatie_id: f.plan.organisatie_id, soort: 'partner' });
+                  if (!l) return; nl = l.id;
+                }
                 if (!(await f.wijzig('personen', p.id, { leverancier_id: nl }))) return;
                 if (nl && !isEigen(nl) && !waarom.has(nl)) await zetInst({ contacten_extra: [...extra, nl] });
               }} aria-label="Organisatie">
                 <option value="">Geen firma</option>
+                <option value="__nieuw">+ Nieuwe firma…</option>
                 {[...(f.d.leveranciers || [])].sort((a, b) => a.naam.localeCompare(b.naam, 'nl')).map((l) => <option key={l.id} value={l.id}>{l.naam}{waarom.has(l.id) ? '' : ' (nog niet in de contacten)'}</option>)}
               </select></label>
             <div className="pf-velden">
