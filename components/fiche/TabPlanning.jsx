@@ -14,6 +14,7 @@ import { Icoon } from '../maps/iconen';
 import { useUrlStaat } from '../urlStaat';
 import RijKaart from './RijKaart';
 import { bevestig } from '../maps/dialoog';
+import { herkomstVan } from '../maps/stijl';
 import { wieVan, teamVan } from './team';
 
 const opUur = (a, b) => String(a.uur || '99').localeCompare(String(b.uur || '99'));
@@ -224,27 +225,36 @@ export default function TabPlanning({ f, planId, naar }) {
     return () => { document.removeEventListener('mousedown', weg); window.removeEventListener('keydown', esc); };
   }, [tpOpen]);
   const teplannen = useMemo(() => {
+    // Licht gehouden (dit loopt bij elke wijziging): per leverancier enkel de bestelregels tellen en de items op de kaart
+    // via hun herkomst, in één doorloop over de kaart.
+    const els = new Map((f.elementen || []).map((e) => [e.id, e]));
+    const opKaart = new Map();
+    for (const i of f.items || []) {
+      if (!i.element_id) continue;
+      const h = herkomstVan(i, els.get(i.element_id)).toLowerCase(); if (!h) continue;
+      if (!opKaart.has(h)) opKaart.set(h, []); opKaart.get(h).push(i.id);
+    }
     const uit = [];
     for (const sl of f.d.site_leveranciers || []) {
       const lv = levMap.get(sl.leverancier_id); if (!lv) continue;
-      let rijen = []; try { rijen = bestelRijen(f, sl).rijen.filter((x) => !x.vrij); } catch { continue; }
-      if (!rijen.length) continue;
+      const regels = (f.d.bestelregels || []).filter((r) => r.site_leverancier_id === sl.id && r.wat);
+      const ids = opKaart.get(lv.naam.toLowerCase()) || [];
+      if (!regels.length && !ids.length) continue;
       for (const soortL of ['levering', 'ophaling']) {
         if ((f.d.leveringen || []).some((l) => l.site_leverancier_id === sl.id && l.soort === soortL)) continue;
         const sk = `${sl.id}:${soortL}`; if (tpWeg.has(sk)) continue;
-        const ids = [...new Set(rijen.flatMap((x) => [...(x.ids || [])]))];
-        uit.push({ sk, sl, lv, soort: soortL, rijen, ids });
+        uit.push({ sk, sl, lv, soort: soortL, regels, ids });
       }
     }
     return uit.sort((a, b) => a.lv.naam.localeCompare(b.lv.naam, 'nl') || (a.soort === 'levering' ? -1 : 1));
-  }, [f.d.site_leveranciers, f.d.leveringen, f.d.bestelregels, f.items, tpWeg]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [f.d.site_leveranciers, f.d.leveringen, f.d.bestelregels, f.items, f.elementen, tpWeg]); // eslint-disable-line react-hooks/exhaustive-deps
   const verbergTp = (sk) => { const n = new Set(tpWeg); n.add(sk); setTpWeg(n); try { localStorage.setItem(`pf-tp-weg-${plan.id}`, JSON.stringify([...n])); } catch {} };
   const planIn = async (x) => {
     const c = uitSleutel(STANDAARD_DAG[x.soort]);
     const l = await f.voegToe('leveringen', { site_leverancier_id: x.sl.id, soort: x.soort, anker: c.anker, dag: c.dag, dagen: 1, vrije_dag: false, item_ids: x.ids });
     if (!l) return;
     const veld = x.soort === 'ophaling' ? 'ophaling_id' : 'levering_id';
-    const echt = x.rijen.filter((r) => !r.virtueel && !r.r[veld]).map((r) => r.r.id);
+    const echt = x.regels.filter((r) => !r[veld]).map((r) => r.id);
     if (echt.length) await f.wijzig('bestelregels', echt, { [veld]: l.id });
     setOpen(null); setLevOpen(l.id); setLevInstel(false);
     f.meld(`${x.soort === 'ophaling' ? 'Ophaling' : 'Levering'} van ${x.lv.naam} staat op ${dagNaam(plan, c.anker, c.dag)}. Kies de juiste dag en het uur in het paneel.`);
@@ -461,7 +471,7 @@ export default function TabPlanning({ f, planId, naar }) {
                 <li key={x.sk}>
                   <span className={`pf-soortik ${x.soort === 'ophaling' ? 'oph' : 'lev'}`} aria-hidden="true" />
                   <span className="t"><b>{x.soort === 'ophaling' ? 'Ophaling' : 'Levering'} · {x.lv.naam}</b>
-                    <small>{x.rijen.length} {x.rijen.length === 1 ? 'regel' : 'regels'}{x.ids.length ? ` · ${x.ids.length} op de kaart` : ''}</small></span>
+                    <small>{x.regels.length ? `${x.regels.length} ${x.regels.length === 1 ? 'regel' : 'regels'}` : 'geen bestelregels'}{x.ids.length ? ` · ${x.ids.length} op de kaart` : ''}</small></span>
                   {f.schrijven && <button className="t-knop klein hoofd" onClick={() => { setTpOpen(false); planIn(x); }}>Inplannen</button>}
                   {f.schrijven && <button className="t-knop klein stil" title="Niet nodig voor deze site (enkel voor jou op dit toestel)" aria-label="Niet nodig" onClick={() => verbergTp(x.sk)}>✕</button>}
                 </li>
