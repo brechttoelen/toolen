@@ -301,6 +301,11 @@ export function SoortInstel({ soorten, inst, vol, verborgen, vast = [], uit = fa
                     <button type="button" role="radio" aria-checked={balk} className={balk ? 'aan' : ''} disabled={uit} onClick={() => onZet(x, { balk: true })} title="Alles van deze soort op dezelfde dag samen in één balk, bovenaan de dag">Samen in één balk, bovenaan</button>
                   </>; })()}
                 </span>
+                <span className="t-label">Pagina</span>
+                <span className="pf-segment" role="radiogroup" aria-label={`Pagina voor ${x}`}>
+                  <button type="button" role="radio" aria-checked={!e.pagina} className={!e.pagina ? 'aan' : ''} disabled={uit} onClick={() => onZet(x, { pagina: null })}>Enkel in de planning</button>
+                  <button type="button" role="radio" aria-checked={!!e.pagina} className={e.pagina ? 'aan' : ''} disabled={uit} onClick={() => onZet(x, { pagina: true })} title="Een eigen pagina naast Opbouw tot afbraak, per dag. Staat ook nog in de planning.">Ook een eigen pagina</button>
+                </span>
                 <span className="t-label">Icoon</span>
                 <span className="pf-icoonkeuze" role="radiogroup" aria-label={`Icoon voor ${x}`}>
                   <button type="button" role="radio" aria-checked={!e.icoon} className={!e.icoon ? 'aan' : ''} disabled={uit} onClick={() => onZet(x, { icoon: null })} title="Geen icoon">–</button>

@@ -1,7 +1,7 @@
 'use client';
 
 // Planning van de site: taken per dag (een taak kan op meerdere dagen staan), leveringen
-// en ophalingen van leveranciers, en het programma van de wedstrijd.
+// en ophalingen van leveranciers; soorten met een eigen pagina (bv. Programma) staan per dag op hun eigen tab.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { dagLijst, label, dagNaam, kanTotTekst, kanTot, sleutel, uitSleutel, canoniek, uurKort, leesUur, wedstrijd, fase, FASE_NAAM, volgorde } from './dagen';
 import { locatieTekst, momentNaam, momentDagen, bestelRijen, aantalTekst, dagVerschil } from './bestelling';
@@ -37,15 +37,19 @@ export function waarTekst(t, f) {
   return { tekst: namen.length ? namen.join(', ') : (t.waar_tekst || ''), verloren: k.some((x) => !x.item_id && !x.laag_id && !x.laaggroep && x.soort !== 'groep'), gekoppeld: k.length > 0 };
 }
 
-const ONDERDEEL_GELDIG = (v) => ['opbouw', 'voorbereiding', 'programma'].includes(v);
+const ONDERDEEL_GELDIG = (v) => ['opbouw', 'voorbereiding'].includes(v) || /^s:./.test(v || '') || v === 'programma';
 
 export default function TabPlanning({ f, planId, naar }) {
   const { plan } = f;
   // In de adresbalk: ?onderdeel=voorbereiding|programma en ?taak=<id> (open taak). Vorige sluit de taak weer.
-  const [sub, setSub] = useUrlStaat('onderdeel', 'opbouw', { geldig: ONDERDEEL_GELDIG });
-  const [soort, setSoort] = useState('Alles');
+  const [subRuw, setSub] = useUrlStaat('onderdeel', 'opbouw', { geldig: ONDERDEEL_GELDIG });
+  // Soort met een eigen pagina (bv. Programma, Verkeer): dezelfde dagplanning, enkel die soort.
+  const sub = subRuw === 'programma' ? 's:Programma' : subRuw;
+  const pagina = sub.startsWith('s:') ? sub.slice(2) : null;
+  const lijstWeer = sub === 'opbouw' || !!pagina;
+  const [soortKeuze, setSoort] = useState('Alles');
+  const soort = pagina || soortKeuze;
   const [enkelOpen, setEnkelOpen] = useState(false);
-  const [toonProg, setToonProg] = useState(true);
   const [legeDagen, setLegeDagen] = useState(true);
   const [soortPop, setSoortPop] = useState(false); // pop-up: soorten instellen
   // Verborgen soorten: een weergavekeuze op dit toestel (niet voor het hele event).
@@ -70,7 +74,6 @@ export default function TabPlanning({ f, planId, naar }) {
   const dagen = (f.d.taak_dagen || []).filter((d) => takenMap.has(d.taak_id));
   const slMap = opId(f.d.site_leveranciers); const levMap = opId(f.d.leveranciers);
   const leveringen = (f.d.leveringen || []).map((l) => ({ ...l, lev: levMap.get(slMap.get(l.site_leverancier_id)?.leverancier_id) }));
-  const programma = f.d.programma || [];
   // Wat en waar van een levering uit de bestelregels die ernaar verwijzen.
   const regelsBij = (l) => (f.d.bestelregels || []).filter((r) => r.levering_id === l.id || r.ophaling_id === l.id);
   const regelTekst = (l) => { const rs = regelsBij(l); return rs.map((r) => `${r.aantal != null ? `${Number(r.aantal)} × ` : ''}${r.wat}`).join(' · '); };
@@ -94,10 +97,12 @@ export default function TabPlanning({ f, planId, naar }) {
     const van = canoniek(plan, d0.anker, d0.dag); const tot = canoniek(plan, t.periode.tot_anker || van.anker, t.periode.tot_dag ?? van.dag);
     return { t, d0, van, tot, vanUur: uurKort(d0.uur_van), totUur: uurKort(t.periode.tot_uur) };
   }).filter(Boolean);
-  const lijst = useMemo(() => dagLijst(plan, [...dagen, ...leveringen.flatMap((l) => momentDagen(plan, l)), ...programma, ...perioden.map((x) => x.tot), { anker: 'start', dag: 0 }]), [plan, dagen, leveringen, programma, perioden.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lijst = useMemo(() => dagLijst(plan, [...dagen, ...leveringen.flatMap((l) => momentDagen(plan, l)), ...perioden.map((x) => x.tot), { anker: 'start', dag: 0 }]), [plan, dagen, leveringen, perioden.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const vandaagK = lijst.find((x) => x.datum && x.datum.toDateString() === new Date().toDateString())?.k || null;
   const wedK = sleutel(canoniek(plan, 'start', 0).anker, canoniek(plan, 'start', 0).dag);
 
+  // Soorten met een eigen pagina (Soorten instellen › Eigen pagina).
+  const paginas = soortSorteer(f, Object.keys(f.event?.soortkleuren || {}).map((x) => [...new Set(taken.map((t) => t.soort).filter(Boolean)), 'Programma'].find((n) => n.toLowerCase() === x) || x).filter((n) => soortInst(f, n).pagina));
   const soorten = ['Alles', ...soortSorteer(f, [...new Set([...taken.map((t) => t.soort).filter(Boolean), ...(leveringen.length ? ['Levering'] : [])])])];
   // Icoon van een soort (ingesteld in Soorten instellen), in de kleur van de soort.
   const ik = (x) => (soortInst(f, x).icoon ? <SoortIcoon naam={soortInst(f, x).icoon} kleur={soortKleur(f, x) || undefined} /> : null);
@@ -127,15 +132,12 @@ export default function TabPlanning({ f, planId, naar }) {
     if ((enkelOpen && l.status === 'klaar') || (q && !past(l.naam, levTitel(l), l.wat, levWaar(l), regelTekst(l)))) continue;
     momentDagen(plan, l).forEach((c, n, alle) => rijen.push({ soort: 'levering', k: sleutel(c.anker, c.dag), uur: uurKort(l.uur_van), l, n, van: alle.length }));
   }
-  if (toonProg && soort === 'Alles') for (const p of programma) {
-    if (q && !past(p.wat)) continue;
-    const c = canoniek(plan, p.anker, p.dag); rijen.push({ soort: 'prog', k: sleutel(c.anker, c.dag), uur: uurKort(p.uur_van), p });
-  }
   const perDag = new Map(lijst.map((x) => [x.k, []]));
   for (const r of rijen) (perDag.get(r.k) || perDag.set(r.k, []).get(r.k)).push(r);
-  const filterAan = soort !== 'Alles' || enkelOpen || !toonProg || !!q;
+  const filterAan = soort !== 'Alles' || enkelOpen || !!q;
   // Balk-soorten (bv. Beschikbaarheid, Info): alles van die soort op een dag in één smalle balk, ook als het er maar één is.
   const samenVol = (rs) => {
+    if (pagina) return rs;
     const per = new Map();
     const inBalk = (sn) => soortBalk(soortInst(f, sn), soortVol(f, sn));
     for (const r of rs) if (r.soort === 'taak' && r.t.soort && inBalk(r.t.soort)) { if (!per.has(r.t.soort)) per.set(r.t.soort, []); per.get(r.t.soort).push(r); }
@@ -149,14 +151,16 @@ export default function TabPlanning({ f, planId, naar }) {
     const bovenaan = (r) => r.soort === 'volgroep' || (r.soort === 'taak' && r.t.soort && inBalk(r.t.soort));
     return [...uit.filter(bovenaan), ...uit.filter((r) => !bovenaan(r))];
   };
-  const groepen = lijst.map((x) => ({ x, rijen: samenVol((perDag.get(x.k) || []).sort(opUur)) })).filter((g) => g.rijen.length || (legeDagen && !filterAan));
+  const periodeOp = (x) => perioden.filter((pd) => volgorde(plan, pd.van, x) <= 0 && volgorde(plan, x, pd.tot) <= 0
+    && (soort === 'Alles' || pd.t.soort === soort) && !(pd.t.soort && soortWeg.has(pd.t.soort)) && (!q || past(pd.t.titel, pd.t.info, pd.t.waar_tekst)));
+  const groepen = lijst.map((x) => ({ x, rijen: samenVol((perDag.get(x.k) || []).sort(opUur)) })).filter((g) => g.rijen.length || (pagina && periodeOp(g.x).length) || (legeDagen && !filterAan));
   const openOp = (r) => (r.soort === 'taak' && r.d.status !== 'klaar') || (r.soort === 'levering' && r.l.status !== 'klaar') || (r.soort === 'volgroep' && r.rijen.some((x) => x.d.status !== 'klaar'));
   const takenTotaal = rijen.filter((r) => r.soort === 'taak');
   const nOpen = takenTotaal.filter((r) => r.d.status !== 'klaar').length;
 
   // Hoogte: het scherm vult de rest van het venster, de tabel scrolt binnenin.
   useLayoutEffect(() => {
-    if (sub !== 'opbouw') return undefined;
+    if (!lijstWeer) return undefined;
     const meet = () => { if (romp.current) setHoogte(Math.max(360, window.innerHeight - romp.current.getBoundingClientRect().top)); };
     meet(); window.addEventListener('resize', meet); return () => window.removeEventListener('resize', meet);
   }, [sub]);
@@ -186,7 +190,7 @@ export default function TabPlanning({ f, planId, naar }) {
   // Bij het openen: naar vandaag als die in de planning valt, anders bovenaan.
   const eerst = useRef(true);
   useEffect(() => {
-    if (sub !== 'opbouw' || !hoogte) return;
+    if (!lijstWeer || !hoogte) return;
     if (eerst.current) {
       eerst.current = false;
       // Terug naar waar je zat; nog niets onthouden (of die dag bestaat niet meer): naar vandaag als die in de planning valt.
@@ -298,7 +302,7 @@ export default function TabPlanning({ f, planId, naar }) {
   const team = new Set((f.d.site_rollen || []).map((r) => r.persoon_id));
   const wieOpties = [...personen].sort((a, b) => (team.has(b.id) - team.has(a.id)) || a.naam.localeCompare(b.naam)).map((p) => ({ id: p.id, naam: p.naam, groep: team.has(p.id) ? 'Team van de site' : 'Anderen' }));
   const nNotities = (f.d.notities || []).filter((n) => n.tab === 'planning' && !n.klaar).length;
-  const nFilters = [soort !== 'Alles', enkelOpen, !toonProg].filter(Boolean).length;
+  const nFilters = [soortKeuze !== 'Alles' && !pagina, enkelOpen].filter(Boolean).length;
 
   const lOpen = levOpen ? leveringen.find((x) => levOpen.startsWith(x.id)) || null : null;
   // Een levering of ophaling opent in het paneel rechts (zoals een taak): bovenaan wat en waar, daaronder instellen.
@@ -425,7 +429,6 @@ export default function TabPlanning({ f, planId, naar }) {
         </tr>
       );
     }
-    if (r.soort === 'prog') return <tr key={`p${r.p.id}`} className="prog"><td /><td className="pf-uur">{r.uur || '–'}{uurKort(r.p.uur_tot) && <small>{uurKort(r.p.uur_tot)}</small>}</td><td colSpan={4}><span className="pf-soortik prog" aria-hidden="true" /><b>{r.p.wat}</b><small>Programma</small></td></tr>;
     if (r.soort === 'levering') {
       const l = r.l; const lk = `${l.id}-${r.n || 0}`; const isOpen = levOpen === lk; const waar = levWaar(l);
       return [
@@ -458,7 +461,7 @@ export default function TabPlanning({ f, planId, naar }) {
 
   const taakVolg = [...new Set(groepen.flatMap((g) => g.rijen).filter((r) => r.soort === 'taak').map((r) => r.t.id))];
   const stapTaak = (n) => { const i = taakVolg.indexOf(open); const v = taakVolg[i + n]; if (v) setOpen(v, { vervang: true }); };
-  const balk = selIds.length > 0 && f.schrijven && sub === 'opbouw' ? (
+  const balk = selIds.length > 0 && f.schrijven && lijstWeer ? (
     <div className="pf-planbalk sel" role="toolbar" aria-label="Acties op de selectie">
       <b>{selIds.length} geselecteerd</b>
       {STATUS_TAAK.map(([k, n]) => <button key={k} className="pf-bknop" onClick={() => bulk.status(k)}>{n}</button>)}
@@ -475,8 +478,8 @@ export default function TabPlanning({ f, planId, naar }) {
     </div>
   ) : (
     <div className="pf-planbalk">
-      <Seg waarde={sub} onChange={setSub} label="Onderdeel" opties={[['opbouw', 'Opbouw tot afbraak'], ['voorbereiding', 'Voorbereiding'], ['programma', 'Programma']]} />
-      {sub === 'opbouw' && <>
+      <Seg waarde={sub} onChange={(v) => { setSub(v); setSel(new Set()); }} label="Onderdeel" opties={[['opbouw', 'Opbouw tot afbraak'], ...paginas.map((x) => [`s:${x}`, x]), ['voorbereiding', 'Voorbereiding']]} />
+      {lijstWeer && <>
         <Zoek waarde={zoek} onChange={setZoek} placeholder="Zoek taak, wie of waar" />
         <span className="pf-filterwrap" ref={filterRef}>
           <button className={`t-knop ${nFilters ? 'aan' : ''}`} aria-expanded={filterOpen} onClick={() => setFilterOpen(!filterOpen)}>Filter{nFilters ? ` · ${nFilters}` : ''}</button>
@@ -491,7 +494,6 @@ export default function TabPlanning({ f, planId, naar }) {
               ); })}
             </div>
             <label className="pf-rij" style={{ gap: 8 }}><input type="checkbox" checked={enkelOpen} onChange={() => setEnkelOpen(!enkelOpen)} /> Enkel wat nog open is</label>
-            <label className="pf-rij" style={{ gap: 8 }}><input type="checkbox" checked={toonProg} onChange={() => setToonProg(!toonProg)} /> Programma tonen</label>
             <label className="pf-rij" style={{ gap: 8 }}><input type="checkbox" checked={legeDagen} onChange={() => setLegeDagen(!legeDagen)} /> Lege dagen tonen</label>
             {soorten.length > 1 && <>
               <button className="t-knop klein" style={{ marginTop: 6 }} onClick={() => { setSoortPop(true); }}>Soorten instellen…</button>
@@ -501,7 +503,7 @@ export default function TabPlanning({ f, planId, naar }) {
         {vandaagK && <span className="pf-knoppen"><button className="t-knop" onClick={() => naarDag(vandaagK)}>Vandaag</button></span>}
       </>}
       <div className="pf-vul" />
-      {sub === 'opbouw' && teplannen.length > 0 && (
+      {lijstWeer && teplannen.length > 0 && (
         <span className="pf-levmenu pf-tpmenu">
           <button className={`t-knop ${tpOpen ? 'aan' : ''}`} aria-expanded={tpOpen} title="Leveranciers met materiaal maar zonder levering of ophaling" onClick={() => setTpOpen(!tpOpen)}>Nog in te plannen <span className="pf-tpbol">{teplannen.length}</span></button>
           {tpOpen && <div className="pf-levpop pf-teplannen" role="dialog" aria-label="Nog in te plannen">
@@ -523,27 +525,26 @@ export default function TabPlanning({ f, planId, naar }) {
       <span className="pf-levmenu pf-meermenu">
         <button className={`t-knop ${meerOpen || notOpen ? 'aan' : ''}`} aria-expanded={meerOpen} aria-label="Meer" title="Meer" onClick={() => setMeerOpen(!meerOpen)}>⋯{nNotities ? <span className="pf-tpbol" style={{ marginLeft: 6, background: '#6B7280' }}>{nNotities}</span> : null}</button>
         {meerOpen && <div className="pf-levpop pf-meerpop" role="menu">
-          {sub === 'opbouw' && <button role="menuitem" onClick={() => { setMeerOpen(false); naarDag(wedK); }}>Naar de wedstrijd</button>}
+          {lijstWeer && <button role="menuitem" onClick={() => { setMeerOpen(false); naarDag(wedK); }}>Naar de wedstrijd</button>}
           <button role="menuitem" onClick={() => { setMeerOpen(false); setNotOpen(!notOpen); }}>Notities{nNotities ? ` · ${nNotities} open` : ''}</button>
-          {sub === 'opbouw' && <span className="pf-stil pf-klein" style={{ padding: '4px 10px' }}>{takenTotaal.length} taken · {nOpen} open</span>}
+          {lijstWeer && <span className="pf-stil pf-klein" style={{ padding: '4px 10px' }}>{takenTotaal.length} taken · {nOpen} open</span>}
         </div>}
       </span>
-      {sub === 'opbouw' && f.schrijven && <button className="t-knop hoofd" onClick={() => nieuweTaak()}>+ Taak</button>}
+      {lijstWeer && f.schrijven && <button className="t-knop hoofd" onClick={() => nieuweTaak()}>+ Taak</button>}
     </div>
   );
 
   return (
-    <div className={`pf-plan ${open || notOpen || lOpen ? 'met-paneel' : ''}`} ref={romp} style={sub === 'opbouw' && hoogte ? { height: hoogte } : undefined}>
+    <div className={`pf-plan ${open || notOpen || lOpen ? 'met-paneel' : ''}`} ref={romp} style={lijstWeer && hoogte ? { height: hoogte } : undefined}>
       {balk}
       {!wedstrijd(plan) && <div className="t-melding let-op">De wedstrijddag van deze site is nog niet ingesteld (tab Instellingen). Dagen staan voorlopig als D-2, D, D+1 zonder datum.</div>}
 
-      {sub === 'opbouw' && <>
+      {lijstWeer && <>
         {filterAan && <div className="pf-chiprij">
           {q && <button className="pf-chip aan" onClick={() => setZoek('')}>“{zoek.trim()}” ✕</button>}
-          {soort !== 'Alles' && <button className="pf-chip aan" onClick={() => setSoort('Alles')}>{soort} ✕</button>}
+          {!pagina && soort !== 'Alles' && <button className="pf-chip aan" onClick={() => setSoort('Alles')}>{soort} ✕</button>}
           {soortWeg.size > 0 && <button className="pf-chip aan" title={`Verborgen: ${[...soortWeg].join(', ')}. Klik om alles weer te tonen.`} onClick={() => setSoortWeg(new Set())}>{soortWeg.size} {soortWeg.size === 1 ? 'soort' : 'soorten'} verborgen ✕</button>}
           {enkelOpen && <button className="pf-chip aan" onClick={() => setEnkelOpen(false)}>Enkel open ✕</button>}
-          {!toonProg && <button className="pf-chip aan" onClick={() => setToonProg(true)}>Zonder programma ✕</button>}
         </div>}
         <div className="pf-dagstrook" ref={strook} role="tablist" aria-label="Spring naar een dag" onWheel={(e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && strook.current) strook.current.scrollLeft += e.deltaY; }}>
           {lijst.map((x) => {
@@ -574,8 +575,7 @@ export default function TabPlanning({ f, planId, naar }) {
                       {f.schrijven && <button className="pf-dagplus" onClick={() => nieuweTaak(x.k)}>+ taak</button>}
                     </span>
                   </td></tr>,
-                  ...perioden.filter((pd) => volgorde(plan, pd.van, x) <= 0 && volgorde(plan, x, pd.tot) <= 0
-                    && (soort === 'Alles' || pd.t.soort === soort) && !(pd.t.soort && soortWeg.has(pd.t.soort)) && (!q || past(pd.t.titel, pd.t.info, pd.t.waar_tekst))).map((pd) => {
+                  ...periodeOp(x).map((pd) => {
                     const n = lijst.findIndex((y) => y.k === sleutel(pd.tot.anker, pd.tot.dag)) - lijst.findIndex((y) => y.k === sleutel(pd.van.anker, pd.van.dag)) + 1;
                     const i = lijst.findIndex((y) => y.k === x.k) - lijst.findIndex((y) => y.k === sleutel(pd.van.anker, pd.van.dag)) + 1;
                     const eerste = sleutel(pd.van.anker, pd.van.dag) === x.k; const laatste = sleutel(pd.tot.anker, pd.tot.dag) === x.k;
@@ -602,7 +602,6 @@ export default function TabPlanning({ f, planId, naar }) {
       </>}
 
       {sub === 'voorbereiding' && <Voorbereiding f={f} onOpen={setOpen} />}
-      {sub === 'programma' && <Programma f={f} />}
       {notOpen && !open && <Paneel naast titel="Notities" sub="Planning" onSluit={() => setNotOpen(false)}><TabNotities f={f} tab="planning" /></Paneel>}
       {soortPop && (() => { const lijst = soorten.filter((x) => x !== 'Alles'); return (
         <SoortInstel soorten={lijst} inst={(x) => soortInst(f, x)} vol={(x) => soortVol(f, x)} verborgen={soortWeg} vast={['Levering']} uit={!f.schrijven} sub={f.event ? `Geldt voor alle sites van ${f.event.naam}.` : 'Geldt voor deze site.'}
@@ -614,7 +613,7 @@ export default function TabPlanning({ f, planId, naar }) {
       ); })()}
       {lOpen && !open && <Paneel naast titel={lOpen.naam || levTitel(lOpen)} sub={`${lOpen.soort === 'ophaling' ? 'Ophaling' : 'Levering'} · ${dagNaam(plan, lOpen.anker, lOpen.dag)}${lOpen.uur_van ? ` · ${uurKort(lOpen.uur_van)}` : ''}`} onSluit={() => setLevOpen(null)}
         voet={<><span style={{ flex: 1 }} /><button className="t-knop hoofd" onClick={() => setLevOpen(null)}>Klaar</button></>}>{levInhoud(lOpen)}</Paneel>}
-      {open && <TaakPaneel key={open} naast f={f} taakId={open} instelOpen={open === nieuwId} nieuw={open === nieuwId} onLevering={(lid) => { setOpen(null); setNieuwId(null); setLevOpen(lid); setLevInstel(false); f.meld('Omgezet: deze regel is nu een levering of ophaling van die leverancier.'); }} onSluit={() => { setOpen(null); setNieuwId(null); }} vorige={sub === 'opbouw' && taakVolg.indexOf(open) > 0 ? () => stapTaak(-1) : null} volgende={sub === 'opbouw' && taakVolg.indexOf(open) >= 0 && taakVolg.indexOf(open) < taakVolg.length - 1 ? () => stapTaak(1) : null} />}
+      {open && <TaakPaneel key={open} naast f={f} taakId={open} instelOpen={open === nieuwId} nieuw={open === nieuwId} onLevering={(lid) => { setOpen(null); setNieuwId(null); setLevOpen(lid); setLevInstel(false); f.meld('Omgezet: deze regel is nu een levering of ophaling van die leverancier.'); }} onSluit={() => { setOpen(null); setNieuwId(null); }} vorige={lijstWeer && taakVolg.indexOf(open) > 0 ? () => stapTaak(-1) : null} volgende={lijstWeer && taakVolg.indexOf(open) >= 0 && taakVolg.indexOf(open) < taakVolg.length - 1 ? () => stapTaak(1) : null} />}
     </div>
   );
 }
@@ -648,39 +647,3 @@ function Voorbereiding({ f, onOpen }) {
   </>;
 }
 
-function Programma({ f }) {
-  const { plan } = f;
-  const lijst = [...(f.d.programma || [])].sort((a, b) => volgorde(plan, a, b) || String(a.uur_van || '99').localeCompare(String(b.uur_van || '99')));
-  const [nieuw, setNieuw] = useState({ anker: 'start', dag: 0, uur: '', wat: '' });
-  const toe = async () => {
-    if (!nieuw.wat.trim()) return;
-    const u = leesUur(nieuw.uur);
-    if (nieuw.uur && !u) return f.meld('Uur niet herkend, bv. 14:10');
-    const c = canoniek(plan, nieuw.anker, nieuw.dag);
-    await f.voegToe('programma', { anker: c.anker, dag: c.dag, uur_van: u, wat: nieuw.wat.trim() });
-    setNieuw({ ...nieuw, uur: '', wat: '' });
-  };
-  return <>
-    <div className="t-melding">Het programma en de side events, op datum en uur. Kies gerust een dag voor de wedstrijd. Alles staat ook in de dagplanning (Programma tonen).</div>
-    <div className="pf-tabvak"><table className="pf-tabel">
-      <thead><tr><th style={{ width: 190 }}>Datum</th><th style={{ width: 90 }}>Uur</th><th>Wat</th><th style={{ width: 90 }} /></tr></thead>
-      <tbody>
-        {!lijst.length && <tr><td colSpan={4} className="pf-leeg">Nog geen programma.</td></tr>}
-        {lijst.map((p) => (
-          <tr key={p.id}>
-            <td><DagKiezer plan={plan} anker={p.anker} dag={p.dag} uit={!f.schrijven} label="Datum" onChange={(x) => { if (!x) return; const c = canoniek(plan, x.anker, x.dag); f.wijzig('programma', p.id, { anker: c.anker, dag: c.dag }); }} /></td>
-            <td><Bewaarveld waarde={uurKort(p.uur_van)} uit={!f.schrijven} label="Uur" klasse="pf-cel" onBewaar={(v) => { const u = leesUur(v); if (v && !u) return f.meld('Uur niet herkend, bv. 14:10'); f.wijzig('programma', p.id, { uur_van: u }); }} /></td>
-            <td><Bewaarveld waarde={p.wat} uit={!f.schrijven} label="Wat" onBewaar={(v) => v.trim() && f.wijzig('programma', p.id, { wat: v.trim() })} /></td>
-            <td>{f.schrijven && <button className="t-knop klein stil" onClick={() => f.wis('programma', p.id)}>Verwijderen</button>}</td>
-          </tr>
-        ))}
-      </tbody>
-      {f.schrijven && <tfoot><tr>
-        <td><DagKiezer plan={plan} anker={nieuw.anker} dag={nieuw.dag} label="Datum" onChange={(x) => x && setNieuw({ ...nieuw, anker: x.anker, dag: x.dag })} /></td>
-        <td><input className="t-veld" style={{ height: 30, width: 70 }} value={nieuw.uur} onChange={(e) => setNieuw({ ...nieuw, uur: e.target.value })} placeholder="14:10" aria-label="Uur" /></td>
-        <td><input className="t-veld" style={{ height: 30, width: '100%', boxSizing: 'border-box' }} value={nieuw.wat} onChange={(e) => setNieuw({ ...nieuw, wat: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && toe()} placeholder="Start Women Elite" aria-label="Wat" /></td>
-        <td><button className="t-knop klein hoofd" onClick={toe}>Toevoegen</button></td>
-      </tr></tfoot>}
-    </table></div>
-  </>;
-}
