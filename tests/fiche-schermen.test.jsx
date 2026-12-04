@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 
 vi.mock('../components/maps/db', () => ({ maps: () => ({}), sb: () => ({}), foutTekst: (e) => String(e?.message || e), wieBenIk: async () => null, magSchrijven: () => true }));
-vi.mock('../components/maps/dialoog', () => ({ bevestig: async () => true, vraagTekst: async () => 'x', toonTekst: async () => {}, AppDialogen: () => null }));
+vi.mock('../components/maps/dialoog', () => ({ bevestig: async () => true, vraagTekst: async () => 'x', toonTekst: async () => {}, AppDialogen: () => null, useSluitBuiten: () => {} }));
 
 import TabPlanning from '../components/fiche/TabPlanning';
 import TaakPaneel from '../components/fiche/TaakPaneel';

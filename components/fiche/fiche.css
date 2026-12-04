@@ -767,3 +767,33 @@
 .pf-tabel tr.pf-contactcat:not(:first-child) td { border-top: 18px solid #fff; }
 .pf-tabel tr.pf-contactgroep td { background: #F3F5F8; }
 .pf-catkeuze { height: 26px; font: inherit; font-size: 12px; border: 1px solid var(--t-rand-2); border-radius: 6px; background-color: #fff; color: var(--t-tekst-2); padding-left: 8px; }
+/* Contacten als crew list: categorie als kop, één rij per persoon, organisatie als kolom. */
+.pf-catfilter { gap: 6px; }
+.pf-catfilter .pf-chip small { margin-left: 6px; opacity: .6; font-size: 11px; }
+.pf-contacttabel tbody tr > td { padding-top: 5px; padding-bottom: 5px; }
+.pf-contacttabel tbody tr:not(.pf-firmaeerste):not(.pf-contactcat) > td { border-top-color: transparent; }
+.pf-tabel tr.pf-contactcat.sleutel td { background: #FFF6DB; color: #7A5A00; }
+.pf-tabel tr.pf-contactcat.sleutel td span { color: #B08A2E; }
+.pf-sterkol { text-align: center; padding-left: 4px !important; padding-right: 0 !important; }
+.pf-ster { border: 0; background: none; padding: 0; font-size: 14px; line-height: 1; color: #D5D9E0; cursor: pointer; }
+.pf-ster:hover { color: #E0B33A; }
+.pf-ster.aan { color: #E0A800; }
+.pf-orgkol { font-weight: 600; }
+.pf-firma { position: relative; display: inline-block; max-width: 100%; }
+.pf-firmanaam { border: 0; background: none; padding: 2px 0; font: inherit; font-weight: 600; color: var(--t-tekst); cursor: pointer; text-align: left; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-firmanaam span { color: var(--t-tekst-2); font-size: 10px; }
+.pf-firmanaam:disabled { cursor: default; }
+.pf-firmamenu { position: absolute; z-index: 40; top: calc(100% + 4px); left: 0; min-width: 230px; background: #fff; border: 1px solid var(--t-rand); border-radius: 10px; box-shadow: 0 10px 28px rgba(11,31,63,.16); padding: 8px; display: flex; flex-direction: column; gap: 4px; font-weight: 400; }
+.pf-firmamenu label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--t-tekst-2); padding: 2px 4px 6px; }
+.pf-firmamenu select { height: 30px; font: inherit; font-size: 13px; color: var(--t-tekst); border: 1px solid var(--t-rand-2); border-radius: 6px; background-color: #fff; padding-left: 8px; }
+.pf-firmamenu > button { border: 0; background: none; text-align: left; font: inherit; font-size: 13px; padding: 7px 6px; border-radius: 6px; cursor: pointer; color: var(--t-tekst); }
+.pf-firmamenu > button:hover { background: #F3F5F8; }
+.pf-firmamenu small { color: var(--t-tekst-2); padding: 4px 6px 0; font-size: 11.5px; }
+.pf-contacttabel select.pf-toegang { height: 28px; width: 100%; border: 1px solid transparent; border-radius: 6px; background-color: transparent; font: inherit; font-size: 12.5px; color: var(--t-tekst-2); padding-left: 6px; cursor: pointer; }
+.pf-contacttabel select.pf-toegang:hover { border-color: var(--t-rand-2); }
+.pf-contacttabel select.pf-toegang.aan { background-color: #E8EEF8; color: #0B1F3F; font-weight: 600; }
+.pf-contactacties { display: inline-flex; gap: 10px; align-items: center; }
+.pf-contactacties a, .pf-contactacties button { color: var(--t-tekst-2); border: 0; background: none; padding: 2px; cursor: pointer; display: inline-flex; font-size: 15px; line-height: 1; }
+.pf-contactacties a:hover, .pf-contactacties button:hover { color: #0B1F3F; }
+.pf-contacttabel .pf-cel::placeholder { color: transparent; }
+.pf-contacttabel tr:hover .pf-cel::placeholder, .pf-contacttabel .pf-cel:focus::placeholder { color: #B5BCC7; }
