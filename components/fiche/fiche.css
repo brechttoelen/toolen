@@ -818,3 +818,12 @@
 .pf-contacttabel tr.pf-firmavolg .pf-firmanaam { font-weight: 400; color: #8A93A3; }
 .pf-contacttabel tr.pf-firmazebra > td { background: #F6F8FB; }
 .pf-contacttabel tr.pf-firmaeerste > td { border-top: 1px solid #DDE2EA !important; }
+/* Contacten: firma als kop boven haar regels, personen ingesprongen eronder. */
+.pf-tabel tr.pf-firmakop td { padding: 10px 12px 4px !important; border-top: 1px solid #DDE2EA !important; background: #fff; }
+.pf-tabel tr.pf-contactcat + tr.pf-firmakop td { border-top: 0 !important; }
+.pf-tabel tr.pf-firmakop .pf-firmanaam { font-weight: 700; font-size: 13.5px; color: #0B1F3F; }
+.pf-tabel tr.pf-firmakop small { color: var(--t-tekst-2); font-size: 12px; }
+.pf-contacttabel tr.pf-persoonrij > td { border-top: 0 !important; padding-top: 2px; padding-bottom: 2px; }
+.pf-contacttabel tr.pf-persoonrij > td:nth-child(2) { padding-left: 18px; }
+.pf-contacttabel tr.pf-persoonrij:last-child > td, .pf-contacttabel tr.pf-persoonrij:has(+ tr.pf-firmakop) > td, .pf-contacttabel tr.pf-persoonrij:has(+ tr.pf-contactcat) > td { padding-bottom: 8px; }
+.pf-slorg { color: var(--t-tekst-2); font-size: 12px; }
