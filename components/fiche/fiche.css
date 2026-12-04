@@ -654,7 +654,8 @@
 /* Soortenlijst in het filter: icoon en kleurblokje in dezelfde vaste kolom, naam er vlak naast. */
 .pf-ooglijst .naam .pf-soorticoon { flex: none; width: 18px; justify-content: center; overflow: visible; }
 .pf-ooglijst .naam i { margin: 0 4px; }
-.pf-levnieuw { width: auto; cursor: pointer; }
+.pf-levmenu { position: relative; display: inline-flex; }
+.pf-levpop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 300px; display: grid; gap: 8px; padding: 10px; background: #fff; border: 1px solid #E5E7EB; border-radius: 10px; box-shadow: 0 10px 30px rgba(15, 23, 42, .14); }
 /* Planning: nog in te plannen */
 .pf-teplannen { border: 1px solid #FDE7C2; background: #FFFBF3; border-radius: 10px; margin: 0 0 10px; }
 .pf-tpkop { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; cursor: pointer; font-size: 13.5px; }

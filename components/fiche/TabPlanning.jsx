@@ -221,6 +221,14 @@ export default function TabPlanning({ f, planId, naar }) {
   // Niets verschijnt vanzelf in de planning; hier maak je de regel met één klik.
   const [tpWeg, setTpWeg] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem(`pf-tp-weg-${plan.id}`) || '[]')); } catch { return new Set(); } });
   const [tpOpen, setTpOpen] = useState(false);
+  const [levMenu, setLevMenu] = useState(null); // 'levering' | 'ophaling' | null
+  useEffect(() => {
+    if (!levMenu) return undefined;
+    const weg = (e) => { if (!e.target.closest?.('.pf-levmenu') && !e.target.closest?.('.pf-keuzelijst, [role="listbox"]')) setLevMenu(null); };
+    const esc = (e) => { if (e.key === 'Escape') setLevMenu(null); };
+    document.addEventListener('mousedown', weg); window.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', weg); window.removeEventListener('keydown', esc); };
+  }, [levMenu]);
   const teplannen = useMemo(() => {
     const uit = [];
     for (const sl of f.d.site_leveranciers || []) {
@@ -415,11 +423,15 @@ export default function TabPlanning({ f, planId, naar }) {
       {sub === 'opbouw' && <span className="pf-stil pf-klein pf-telling">{takenTotaal.length} taken · {nOpen} open</span>}
       <button className={`t-knop ${notOpen ? 'aan' : ''}`} onClick={() => setNotOpen(!notOpen)}>Notities{nNotities ? ` · ${nNotities}` : ''}</button>
       {sub === 'opbouw' && f.schrijven && levKeuzes.length > 0 && (
-        <select className="t-knop pf-levnieuw" value="" aria-label="Levering of ophaling toevoegen" onChange={(e) => nieuweLevering(e.target.value)}>
-          <option value="">+ Levering</option>
-          <optgroup label="Levering van">{levKeuzes.map((x) => <option key={`l${x.id}`} value={`levering:${x.id}`}>{x.naam}</option>)}</optgroup>
-          <optgroup label="Ophaling door">{levKeuzes.map((x) => <option key={`o${x.id}`} value={`ophaling:${x.id}`}>{x.naam}</option>)}</optgroup>
-        </select>
+        <span className="pf-levmenu">
+          <button className={`t-knop ${levMenu ? 'aan' : ''}`} aria-expanded={!!levMenu} onClick={() => setLevMenu(levMenu ? null : 'levering')}>+ Levering</button>
+          {levMenu && <div className="pf-levpop" role="dialog" aria-label="Levering of ophaling toevoegen">
+            <Seg waarde={levMenu} onChange={setLevMenu} label="Soort" opties={[['levering', 'Levering'], ['ophaling', 'Ophaling']]} />
+            <Keuze waarde={null} label="Leverancier" leeg="Kies een leverancier" placeholder="Zoek een leverancier…" style={{ width: '100%' }}
+              opties={levKeuzes.map((x) => ({ id: x.id, naam: x.naam, groep: (f.d.site_leveranciers || []).some((r) => r.leverancier_id === x.id) ? 'Op deze site' : 'Andere leveranciers' }))}
+              onChange={(v) => { if (!v) return; const sk = levMenu; setLevMenu(null); nieuweLevering(`${sk}:${v}`); }} />
+          </div>}
+        </span>
       )}
       {sub === 'opbouw' && f.schrijven && <button className="t-knop hoofd" onClick={() => nieuweTaak()}>+ Taak</button>}
     </div>

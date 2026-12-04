@@ -150,6 +150,32 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     const its = (data.items || []).filter((i) => !momentIds || momentIds.has(i.id)).map((i) => ({ ...i, velden: { ...(i.velden || {}), herkomst: i.herkomst && i.herkomst !== '-' ? i.herkomst : null } }));
     return berekenStuklijst(its, els, new Map()).elementen;
   }, [data, momentIds]);
+  // Link van een leverancier met het hele plan: zijn materiaal stuk per stuk, per soort (klik = inzoomen op dat stuk).
+  const levAlles = !!(data?.link?.opties?.leverancier && data.link.opties.leverancier_alles);
+  const levGroepen = useMemo(() => {
+    if (!levAlles) return [];
+    const lev = data.link.opties.leverancier;
+    const els = new Map((data.elementen || []).map((e) => [e.id, e]));
+    const lagen = new Map((data.lagen || []).map((l) => [l.id, l.naam]));
+    const per = new Map();
+    for (const i of data.items || []) {
+      if (i.herkomst !== lev || !i.element_id || i.velden?.binnen) continue;
+      // "(Triledgy)" achter de naam is overbodig in de lijst van Triledgy zelf.
+      const naam = (els.get(i.element_id)?.naam || 'Materiaal').replace(new RegExp(`\\s*\\(${lev.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)\\s*$`, 'i'), '');
+      if (!per.has(naam)) per.set(naam, []);
+      per.get(naam).push(i);
+    }
+    return [...per].map(([naam, its]) => {
+      const nr = new Map();
+      const stuks = its.map((i) => {
+        const ln = lagen.get(i.laag_id) || '';
+        if (i.naam) return { i, t: i.naam, sub: ln };
+        const k = (nr.get(ln) || 0) + 1; nr.set(ln, k);
+        return { i, t: `${ln || naam} · ${k}`, sub: '' };
+      }).sort((a, b) => a.t.localeCompare(b.t, 'nl', { numeric: true }));
+      return { naam, stuks };
+    }).sort((a, b) => b.stuks.length - a.stuks.length || a.naam.localeCompare(b.naam, 'nl'));
+  }, [data, levAlles]);
   const herkomsten = useMemo(() => {
     const m = new Map(); for (const i of data?.items || []) if (i.herkomst) m.set(i.herkomst, (m.get(i.herkomst) || 0) + 1);
     return [...m].sort((a, b) => a[0].localeCompare(b[0], 'nl'));
@@ -368,7 +394,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
           <option value="luchtfoto">{t.kaart}</option><option value="luchtfoto_straten">{t.kaart} + {t.straat.toLowerCase()}</option><option value="lijntekening">{t.lijn}</option><option value="stratenkaart">{t.straat}</option>
         </select>
         {momenten.length > 0 && <button className="fm-knop klein" aria-pressed={toonMomenten} onClick={() => { setToonMomenten((x) => !x); setToonLagen(false); if (gsm) { setToonLijst(false); setGekozen(null); } }}>{planning?.volledig ? 'Planning' : 'Leveringen'}{moment ? ' · 1 gekozen' : ''}</button>}
-        {!sd && opties.materialen !== false && materialen.length > 0 && <button className="fm-knop klein" aria-pressed={toonLijst} onClick={() => { setToonLijst((x) => !x); if (gsm) { setToonLagen(false); setGekozen(null); } }}>{t.materialen}</button>}
+        {!sd && (opties.materialen !== false || levGroepen.length > 0) && (materialen.length > 0 || levGroepen.length > 0) && <button className="fm-knop klein" aria-pressed={toonLijst} onClick={() => { setToonLijst((x) => !x); if (gsm) { setToonLagen(false); setGekozen(null); } }}>{t.materialen}</button>}
         <button className="fm-knop klein" aria-pressed={meet} onClick={() => { setMeet((x) => !x); setMeetPunten([]); setVpModus(false); setGekozen(null); setVpKeuze(null); if (gsm) { setToonLagen(false); setToonLijst(false); } }}>📏 {(MEET_TEKST[taal] || MEET_TEKST.nl).knop}</button>
         {opties.opmerkingen && <button className="fm-knop klein" aria-pressed={vpModus} title={(VP_TEKST[taal] || VP_TEKST.nl).uitleg} onClick={() => { setVpModus((x) => !x); setVpPlek(null); setMeet(false); setGekozen(null); if (gsm) { setToonLagen(false); setToonLijst(false); } }}>📍 {(VP_TEKST[taal] || VP_TEKST.nl).knop}</button>}
         {sd && <button className="fm-knop klein" aria-pressed={toonStroom} onClick={() => { setToonStroom((x) => !x); if (gsm) { setToonLagen(false); setToonLijst(false); setGekozen(null); } }}>⚡ Stroompunten</button>}
@@ -411,7 +437,33 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
             </div>
           );
         })()}
-        {toonLijst && opties.materialen !== false && (
+        {toonLijst && levGroepen.length > 0 && (() => {
+          const zoom = (ids, k) => {
+            const set = new Set(ids);
+            if (matKies?.k === k) { setMatKies(null); return; }
+            setMatKies({ k, ids: set }); setGekozen(null);
+            const b = bbox((data?.items || []).filter((i) => set.has(i.id)).map((i) => i.geometrie));
+            if (b && mapRef.current) mapRef.current.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: gsm ? 60 : { top: 80, bottom: 80, left: toonMomenten ? 360 : 80, right: 380 }, maxZoom: set.size === 1 ? 19.5 : 19, duration: 600 });
+            if (gsm) setToonLijst(false);
+          };
+          return (
+            <div className="fm-zwevend fm-deel-matpaneel fm-deel-levlijst">
+              <div className="fm-deel-lagenkop"><strong>{t.materialen} · {opties.leverancier}</strong>
+                <span style={{ display: 'flex', gap: 4 }}>{matKies && <button className="fm-knop klein" onClick={() => setMatKies(null)}>Alles tonen</button>}<button className="fm-x" aria-label="Sluiten" onClick={() => setToonLijst(false)}>×</button></span></div>
+              {levGroepen.map((g) => (
+                <div key={g.naam} className="fm-deel-levgroep">
+                  <button className="fm-deel-levsoort" aria-pressed={matKies?.k === `g:${g.naam}`} onClick={() => zoom(g.stuks.map((x) => x.i.id), `g:${g.naam}`)}>
+                    <span>{g.naam}</span><span className="aantal">{g.stuks.length}</span></button>
+                  {g.stuks.map((x) => (
+                    <button key={x.i.id} className="fm-deel-levstuk" aria-pressed={matKies?.k === x.i.id} onClick={() => zoom([x.i.id], x.i.id)}>
+                      <span className="fm-deel-matpijl" aria-hidden="true">⌖</span><span className="t">{x.t}{x.sub && <small>{x.sub}</small>}</span></button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          );
+        })()}
+        {toonLijst && !levGroepen.length && opties.materialen !== false && (
           <div className="fm-zwevend fm-deel-matpaneel" style={{ right: 12, top: 12, width: 320, maxWidth: 'calc(100% - 24px)', maxHeight: 'calc(100% - 80px)', overflowY: 'auto', padding: 10 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
               <strong style={{ fontSize: 14 }}>{t.materialen}{herkomst ? ` · ${herkomst}` : ''}</strong>
