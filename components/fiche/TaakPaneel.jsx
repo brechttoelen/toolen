@@ -323,6 +323,8 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
               };
               const bij = (v, vrij) => {
                 if (!v) return;
+                // Getypte naam die al als contact bestaat (zelfde naam, één persoon): meteen aan dat contact koppelen.
+                if (vrij) { const zelfde = (f.d.personen || []).filter((p) => p.naam.trim().toLowerCase() === String(v).trim().toLowerCase()); if (zelfde.length === 1) { v = zelfde[0].id; vrij = false; } }
                 if (!alle.length) return w(vrij ? { wie_persoon_id: null, wie_persoon_tekst: v } : { wie_persoon_id: v, wie_persoon_tekst: null });
                 zetTeam([...lijst, { p: vrij ? null : v, n: vrij ? v : null, rol: 'verantwoordelijk', aantal: null }]);
               };
@@ -353,6 +355,8 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
               };
               const bij = (v, vrij) => {
                 if (!v) return;
+                // Getypte naam die al als contact bestaat (zelfde naam, één persoon): meteen aan dat contact koppelen.
+                if (vrij) { const zelfde = (f.d.personen || []).filter((p) => p.naam.trim().toLowerCase() === String(v).trim().toLowerCase()); if (zelfde.length === 1) { v = zelfde[0].id; vrij = false; } }
                 if (alle.some((x) => (vrij ? !x.l && x.n === v : x.l === v))) return;
                 if (!alle.length) return w(vrij ? { wie_leverancier_id: null, wie_tekst: v } : { wie_leverancier_id: v, wie_tekst: null });
                 zetTeam([...lijst, vrij ? { l: null, n: v, rol: 'uitvoerder' } : { l: v, n: null, rol: 'uitvoerder' }]);
