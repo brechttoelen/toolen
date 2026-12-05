@@ -9,7 +9,7 @@
 //   herinneringen: plannen.instellingen.voorbereiding_herinneren (mail, zie /api/platform/voorbereiding)
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { datumVan, wedstrijd } from './dagen';
-import { Keuze, Zoek, Seg, StatusKeuze, Bewaarveld, Paneel } from './gedeeld';
+import { Keuze, Zoek, Seg, StatusKeuze, Bewaarveld, Bewaartekst, Paneel } from './gedeeld';
 import { opId } from './data';
 import { wieVan, teamVan, inTeam } from './team';
 import { Icoon } from '../maps/iconen';
@@ -23,6 +23,7 @@ const nieuwId = () => Math.random().toString(36).slice(2, 9);
 const DAG = 86400000;
 const nul = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 const korteDatum = (d) => d.toLocaleDateString('nl-BE', { weekday: 'short', day: 'numeric', month: 'short' });
+const linkNaam = (u) => { try { const x = new URL(u); const bestand = decodeURIComponent(x.pathname.split('/').filter(Boolean).pop() || ''); return `${x.hostname.replace(/^www\./, '')}${bestand ? ` · ${bestand}` : ''}`; } catch { return u; } };
 const stStatus = (t) => (t.status === 'bevestigd' ? 'bezig' : t.status || 'open');
 
 // Deadline als datum en aantal dagen vanaf vandaag (negatief = te laat).
@@ -165,7 +166,7 @@ export function useVoorbereiding({ f, actief, onOpen, onNieuw }) {
             {stp.length > 0 && <span className={stp.every((x) => x.klaar) ? 'ok' : ''}><Icoon naam="vink" maat={12} />{stp.filter((x) => x.klaar).length}/{stp.length}</span>}
             {st === 'wacht' && <span className="wacht">Wacht op {t.wacht_op || 'extern'}{t.wacht_sinds ? ` · ${sindsTekst(t.wacht_sinds)}` : ''}</span>}
             {nb > 0 && <span><Icoon naam="document" maat={12} />{nb}</span>}
-            {t.info && <span className="info">{t.info}</span>}
+            {t.info && <span className="info">{t.info.replace(/https?:\/\/[^\s<>"]+/g, linkNaam)}</span>}
           </span>
         </td>
         <td className="thema">{t.soort || <span className="pf-stil">–</span>}</td>
@@ -320,7 +321,12 @@ export function VoorbereidingBlokken({ f, t, w }) {
     if (!(await bevestig(`Bijlage "${b.naam}" verwijderen?`, { ok: 'Verwijderen', gevaar: true }))) return;
     await w({ bijlagen: bl.filter((x) => x.pad !== b.pad) }); sb().storage.from(BUCKET).remove([b.pad]);
   };
+  const links = String(t.info || '').match(/https?:\/\/[^\s<>"]+/g) || [];
   return <>
+    <div className="pf-blok"><b>Info</b>
+      <Bewaartekst waarde={t.info || ''} uit={!s} label="Info" placeholder="Notities, afspraken, links…" rijen={3} onBewaar={(v) => w({ info: v.trim() || null })} />
+      {links.length > 0 && <div className="pf-bijlagen">{links.map((u) => <div key={u} className="rij"><Icoon naam="document" maat={14} /><a href={u} target="_blank" rel="noreferrer" title={u}>{linkNaam(u)}</a></div>)}</div>}
+    </div>
     <div className="pf-blok"><b>Status</b>
       <div className="pf-velden">
         <label><span className="t-label">Status</span><StatusKeuze waarde={st} opties={VB_STATUS} uit={!s} label="Status" onChange={zetStatus} /></label>

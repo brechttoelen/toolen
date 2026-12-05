@@ -905,3 +905,5 @@
 .pf-overlijst label.aan { border-color: var(--t-blauw); background: #F3F7FF; }
 .pf-overlijst label span { display: flex; flex-direction: column; }
 .pf-overlijst small { color: var(--t-tekst-2); font-size: 12px; }
+.pf-vbrij td.wat .pf-rijknop { overflow-wrap: anywhere; }
+.pf-paneel h2, .pf-paneelkop h2 { overflow-wrap: anywhere; }

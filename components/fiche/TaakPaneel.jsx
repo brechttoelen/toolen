@@ -184,7 +184,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
       {!nieuw && <>
       <dl className="pf-overz">
         <div><dt>Wat</dt><dd><b>{t.titel}</b>{t.soort && <span className="sub">{t.soort}{t.relatie === 'afbraak' ? ' · afbraak' : ''}</span>}</dd></div>
-        {t.info && <div><dt>Info</dt><dd><span className="pf-infotekst">{t.info}</span></dd></div>}
+        {t.info && !t.voorbereiding && <div><dt>Info</dt><dd><span className="pf-infotekst">{t.info}</span></dd></div>}
         <div><dt>Wanneer</dt><dd>{t.voorbereiding
           ? (t.deadline_anker ? <span>Deadline {dagNaam(f.plan, t.deadline_anker, t.deadline_dag || 0)}{(() => { const o = deadlineVan(f, t)?.over; return o == null || t.status === 'klaar' ? null : <span className={`sub ${o < 0 ? 'let' : ''}`}>{o === 0 ? 'vandaag' : o > 0 ? `over ${o} ${o === 1 ? 'dag' : 'dagen'}` : `${-o} ${o === -1 ? 'dag' : 'dagen'} te laat`}</span>; })()}</span> : <span className="leeg">Geen deadline</span>)
           : t.periode && dagen[0] ? <span className="dag"><b>{dagNaam(f.plan, dagen[0].anker, dagen[0].dag)}</b>{dagen[0].uur_van && <span>{uurKort(dagen[0].uur_van)}</span>}<span>t/m</span><b>{dagNaam(f.plan, t.periode.tot_anker, t.periode.tot_dag)}</b>{t.periode.tot_uur && <span>{uurKort(t.periode.tot_uur)}</span>}</span>
@@ -253,7 +253,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
             </div>
           </div>
         )}
-        <label className="pf-veld"><span className="t-label">Info</span><Bewaartekst waarde={t.info || ''} uit={!s} label="Info" onBewaar={(v) => w({ info: v.trim() || null })} rijen={2} /></label>
+        {!t.voorbereiding && <label className="pf-veld"><span className="t-label">Info</span><Bewaartekst waarde={t.info || ''} uit={!s} label="Info" onBewaar={(v) => w({ info: v.trim() || null })} rijen={2} /></label>}
       </div>
 
       {t.voorbereiding ? (
