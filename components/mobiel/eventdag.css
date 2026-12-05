@@ -386,3 +386,8 @@
 .mb:has(.mb-tab.hub) { --mb-tabh: calc(60px + var(--mb-onder)); }
 .mb.toets:has(.mb-tab.hub) { --mb-tabh: 0px; }
 .mb.toets .ed:not(.ed-scherm) > .ed-onder { bottom: 8px; }
+
+/* Kaart: het itempaneel loopt door tot de onderrand; de zwevende balk ligt erover (zoals de Hub),
+   in plaats van een paneel dat op de balk eindigt met de kaart ernaast. */
+.mb:has(.mb-tab.hub) .mb-paneel { bottom: 0; padding-bottom: calc(var(--mb-tabh) + 4px); max-height: calc(100% - 72px); }
+.mb:has(.mb-tab.hub) .mb-paneel.groot { max-height: calc(100% - 12px); }
