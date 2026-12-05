@@ -243,3 +243,10 @@ html:has(.mb) { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-ac
 .mb-dagstand i.rood { background: #E5484D; box-shadow: 0 0 6px #E5484D; }
 .mb-dagstand button { flex: none; width: 40px; height: 40px; border: 0; background: none; font-size: 22px; color: var(--t-tekst); cursor: pointer; }
 .mb-dagstand button:disabled { opacity: .3; }
+
+/* Eén kop voor de hele app: wit, zoals de FLCS Hub en de Eventdag (geen balk in de huisstijlkleur meer). */
+.mb-kop { background: #fff; color: #1d1d1b; border-bottom: 1px solid #e5e5e5; }
+.mb-kop.terug { padding-left: 4px; }
+.mb-terug { width: 44px; background: none; color: #1d1d1b; }
+.mb-avatar { background: #1d1d1b; color: #fff; }
+.mb-kopknop { border-color: #e5e5e5; background: #fff; color: #1d1d1b; }

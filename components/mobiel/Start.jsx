@@ -72,7 +72,7 @@ export default function Start({ huisstijl, profiel, planId, onPlan, onMeer }) {
   return (
     <>
       <header className="mb-kop">
-        {eigen ? <OrgLogo huisstijl={huisstijl} donker hoogte={30} /> : <ToolenWoordmerk op="navy" product="maps" grootte={18} />}
+        {eigen ? <OrgLogo huisstijl={huisstijl} hoogte={30} /> : <ToolenWoordmerk op="licht" product="maps" grootte={18} />}
         <span style={{ flex: 1 }} />
         <button type="button" className="mb-avatar" aria-label="Account en meer" onClick={onMeer}>{profiel ? initialen(profiel) : ''}</button>
       </header>
