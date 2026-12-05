@@ -907,3 +907,14 @@
 .pf-overlijst small { color: var(--t-tekst-2); font-size: 12px; }
 .pf-vbrij td.wat .pf-rijknop { overflow-wrap: anywhere; }
 .pf-paneel h2, .pf-paneelkop h2 { overflow-wrap: anywhere; }
+.pf-blokkop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pf-blokkop > b { font-size: 14px; font-weight: 600; }
+.pf-infoveld { width: 100%; box-sizing: border-box; padding: 8px; resize: vertical; font: inherit; }
+.pf-infolees { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.5; padding: 8px 10px; border: 1px solid transparent; border-radius: 6px; background: var(--t-vlak); }
+.pf-infolees.kan { cursor: text; }
+.pf-infolees.kan:hover { border-color: var(--t-rand); }
+.pf-infolink { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border: 1px solid var(--t-rand); border-radius: 4px; background: #fff; color: var(--t-blauw); text-decoration: none; font-size: 13px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.pf-infolink:hover { border-color: var(--t-blauw); }
+.pf-stappen .rij.nieuw .t-veld { border-style: dashed; }
+.pf-infoveld { overflow: auto; resize: none; line-height: 1.45; }
+.pf-infolinks { display: flex; flex-wrap: wrap; gap: 6px; }

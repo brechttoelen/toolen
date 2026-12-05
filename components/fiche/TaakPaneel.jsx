@@ -3,7 +3,7 @@
 // Een taak openen: titel, soort, wie, dagen (reeks en losse dagen, elk met uur, status en uitvoerder),
 // afbraak, levering waar ze bij hoort, en waar op de kaart (item, groep, laag, laaggroep).
 import { contactFirmas } from './TabContacten';
-import { VoorbereidingBlokken, VB_STATUS, deadlineVan } from './Voorbereiding';
+import { VoorbereidingBlokken, deadlineVan } from './Voorbereiding';
 import { leveringUitTaak } from './itemPlanning';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -189,9 +189,8 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
           ? (t.deadline_anker ? <span>Deadline {dagNaam(f.plan, t.deadline_anker, t.deadline_dag || 0)}{(() => { const o = deadlineVan(f, t)?.over; return o == null || t.status === 'klaar' ? null : <span className={`sub ${o < 0 ? 'let' : ''}`}>{o === 0 ? 'vandaag' : o > 0 ? `over ${o} ${o === 1 ? 'dag' : 'dagen'}` : `${-o} ${o === -1 ? 'dag' : 'dagen'} te laat`}</span>; })()}</span> : <span className="leeg">Geen deadline</span>)
           : t.periode && dagen[0] ? <span className="dag"><b>{dagNaam(f.plan, dagen[0].anker, dagen[0].dag)}</b>{dagen[0].uur_van && <span>{uurKort(dagen[0].uur_van)}</span>}<span>t/m</span><b>{dagNaam(f.plan, t.periode.tot_anker, t.periode.tot_dag)}</b>{t.periode.tot_uur && <span>{uurKort(t.periode.tot_uur)}</span>}</span>
           : dagen.length ? dagen.map((d) => <span key={d.id} className="dag"><b>{dagNaam(f.plan, d.anker, d.dag)}</b>{(d.uur_van || d.uur_tot) && <span>{[uurKort(d.uur_van), uurKort(d.uur_tot)].filter(Boolean).join(' – ')}</span>}<i className={`st ${d.status}`}>{{ open: 'Open', bevestigd: 'Bevestigd', klaar: 'Klaar' }[d.status] || d.status}</i></span>) : <span className="leeg">Nog geen dag</span>}</dd></div>
-        {t.voorbereiding && <div><dt>Status</dt><dd><b>{(VB_STATUS.find(([k]) => k === (t.status === 'bevestigd' ? 'bezig' : t.status)) || VB_STATUS[0])[1]}</b>{t.status === 'wacht' && t.wacht_op && <span className="sub">bij {t.wacht_op}</span>}{Array.isArray(t.stappen) && t.stappen.length > 0 && <span className="sub">{t.stappen.filter((x) => x.klaar).length}/{t.stappen.length} stappen</span>}</dd></div>}
         <div><dt>Wie</dt><dd>{(() => { const wv = wieVan(t, persMap); const uit = uitvoerdersVan(t, opId(f.d.leveranciers || [])).join(', '); return wv.ver.length || wv.mee.length || uit ? <>{wv.ver.length > 0 && <span><b>{wv.ver.join(', ')}</b><span className="sub">verantwoordelijk</span></span>}{wv.mee.length > 0 && <span><b>{wv.mee.join(', ')}</b><span className="sub">helpt mee</span></span>}{uit && <span><b>{uit}</b><span className="sub">uitvoerder</span></span>}{wv.aantal > 1 && <span className="sub">{wv.aantal} personen</span>}</> : <span className="leeg let">Niemand</span>; })()}</dd></div>
-        <div><dt>Waar</dt><dd>{t.waar_tekst || gloedIds.length ? <>{t.waar_tekst && <b>{t.waar_tekst}</b>}{gloedIds.length > 0 && <span className="sub">{gloedIds.length} {gloedIds.length === 1 ? 'item' : 'items'} op de kaart</span>}</> : <span className="leeg">Geen plaats</span>}</dd></div>
+        {(!t.voorbereiding || t.waar_tekst || gloedIds.length > 0) && <div><dt>Waar</dt><dd>{t.waar_tekst || gloedIds.length ? <>{t.waar_tekst && <b>{t.waar_tekst}</b>}{gloedIds.length > 0 && <span className="sub">{gloedIds.length} {gloedIds.length === 1 ? 'item' : 'items'} op de kaart</span>}</> : <span className="leeg">Geen plaats</span>}</dd></div>}
         {machineLabels(f).taak.get(t.id) && <div><dt>Machines</dt><dd><span>{String(machineLabels(f).taak.get(t.id)).replace(/^Machines:\s*/i, '')}</span></dd></div>}
       </dl>
       </>}

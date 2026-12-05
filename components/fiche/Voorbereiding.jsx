@@ -9,7 +9,7 @@
 //   herinneringen: plannen.instellingen.voorbereiding_herinneren (mail, zie /api/platform/voorbereiding)
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { datumVan, wedstrijd } from './dagen';
-import { Keuze, Zoek, Seg, StatusKeuze, Bewaarveld, Bewaartekst, Paneel } from './gedeeld';
+import { Keuze, Zoek, Seg, StatusKeuze, Bewaarveld, Paneel } from './gedeeld';
 import { opId } from './data';
 import { wieVan, teamVan, inTeam } from './team';
 import { Icoon } from '../maps/iconen';
@@ -321,16 +321,13 @@ export function VoorbereidingBlokken({ f, t, w }) {
     if (!(await bevestig(`Bijlage "${b.naam}" verwijderen?`, { ok: 'Verwijderen', gevaar: true }))) return;
     await w({ bijlagen: bl.filter((x) => x.pad !== b.pad) }); sb().storage.from(BUCKET).remove([b.pad]);
   };
-  const links = String(t.info || '').match(/https?:\/\/[^\s<>"]+/g) || [];
   return <>
-    <div className="pf-blok"><b>Info</b>
-      <Bewaartekst waarde={t.info || ''} uit={!s} label="Info" placeholder="Notities, afspraken, links…" rijen={3} onBewaar={(v) => w({ info: v.trim() || null })} />
-      {links.length > 0 && <div className="pf-bijlagen">{links.map((u) => <div key={u} className="rij"><Icoon naam="document" maat={14} /><a href={u} target="_blank" rel="noreferrer" title={u}>{linkNaam(u)}</a></div>)}</div>}
-    </div>
-    <div className="pf-blok"><b>Status</b>
+    <div className="pf-blok"><b>Info</b><InfoVeld waarde={t.info || ''} uit={!s} onBewaar={(v) => w({ info: v.trim() || null })} /></div>
+    <div className="pf-blok">
       <div className="pf-velden">
-        <label><span className="t-label">Status</span><StatusKeuze waarde={st} opties={VB_STATUS} uit={!s} label="Status" onChange={zetStatus} /></label>
-        <label><span className="t-label">Thema</span><Keuze waarde={themas.includes(t.soort) ? t.soort : null} tekst={t.soort || ''} opties={themas.map((x) => ({ id: x, naam: x }))} vrij nieuw="Nieuw thema" uit={!s} label="Thema" leeg="Geen thema" placeholder="Kies of typ een thema" onChange={kiesThema} onVrij={kiesThema} /></label>
+        <label><span className="t-label">Status</span>
+          <select className="t-veld" value={st} disabled={!s} onChange={(e) => zetStatus(e.target.value)} aria-label="Status">{VB_STATUS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+        <label><span className="t-label">Thema</span><Keuze waarde={themas.includes(t.soort) ? t.soort : null} tekst={t.soort || ''} opties={themas.map((x) => ({ id: x, naam: x }))} vrij nieuw="Nieuw thema" uit={!s} label="Thema" leeg="Geen thema" placeholder="Kies of typ" onChange={kiesThema} onVrij={kiesThema} /></label>
       </div>
       {st === 'wacht' && <div className="pf-velden">
         <label><span className="t-label">Wacht op</span><Keuze waarde={null} tekst={t.wacht_op || ''} opties={firmas} vrij uit={!s} label="Wacht op" leeg="Niemand" placeholder="Firma, dienst of persoon" onChange={(v) => w({ wacht_op: v || null })} onVrij={(v) => w({ wacht_op: v.trim() || null })} /></label>
@@ -347,17 +344,29 @@ export function VoorbereidingBlokken({ f, t, w }) {
             {s && <button className="t-knop klein stil" onClick={() => stappen(stp.filter((y) => y.id !== x.id))} aria-label="Stap verwijderen">✕</button>}
           </div>
         ))}
-        {s && <div className="rij nieuw"><input className="t-veld" value={nieuweStap} onChange={(e) => setNieuweStap(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && stapToe()} placeholder="Nieuwe stap, bv. aanvraag indienen" aria-label="Nieuwe stap" /><button className="t-knop klein" onClick={stapToe}>Toevoegen</button></div>}
+        {s && <div className="rij nieuw"><input className="t-veld" value={nieuweStap} onChange={(e) => setNieuweStap(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && stapToe()} placeholder="+ Stap toevoegen, bv. aanvraag indienen" aria-label="Nieuwe stap" />{nieuweStap.trim() && <button className="t-knop klein" onClick={stapToe}>Toevoegen</button>}</div>}
       </div>
     </div>
-    <div className="pf-blok"><b>Bijlagen</b>
-      <div className="pf-bijlagen">
+    <div className="pf-blok">
+      <div className="pf-blokkop"><b>Bijlagen{bl.length ? ` · ${bl.length}` : ''}</b>{s && <><input ref={bestandRef} type="file" multiple hidden onChange={(e) => opladen([...(e.target.files || [])])} /><button className="t-knop klein" disabled={laden} onClick={() => bestandRef.current?.click()}>{laden ? 'Opladen…' : '+ Bijlage'}</button></>}</div>
+      {bl.length > 0 && <div className="pf-bijlagen">
         {bl.map((b) => (
           <div key={b.pad} className="rij"><Icoon naam="document" maat={14} /><a href={url(b.pad)} target="_blank" rel="noreferrer">{b.naam}</a><small>{b.grootte ? `${Math.max(1, Math.round(b.grootte / 1024))} kB` : ''}</small>{s && <button className="t-knop klein stil" onClick={() => bijlageWeg(b)} aria-label="Bijlage verwijderen">✕</button>}</div>
         ))}
-        {!bl.length && <span className="pf-stil pf-klein">Nog geen bijlagen, bv. de aanvraag of de goedkeuring.</span>}
-        {s && <><input ref={bestandRef} type="file" multiple hidden onChange={(e) => opladen([...(e.target.files || [])])} /><button className="t-knop klein" disabled={laden} onClick={() => bestandRef.current?.click()}>{laden ? 'Opladen…' : '+ Bijlage'}</button></>}
-      </div>
+      </div>}
     </div>
+  </>;
+}
+
+// Info: meteen typen in het vak (groeit mee), bewaart bij verlaten. Links staan eronder kort en klikbaar.
+function InfoVeld({ waarde, uit, onBewaar }) {
+  const [v, setV] = useState(waarde); const ref = useRef(null);
+  useEffect(() => { setV(waarde); }, [waarde]);
+  useEffect(() => { const el = ref.current; if (el) { el.style.height = 'auto'; el.style.height = `${Math.min(260, el.scrollHeight + 2)}px`; } }, [v]);
+  const links = v.match(/https?:\/\/[^\s<>"]+/g) || [];
+  return <>
+    <textarea ref={ref} className="t-veld pf-infoveld" value={v} rows={2} placeholder="Notities, afspraken, links…" aria-label="Info" disabled={uit}
+      onChange={(e) => setV(e.target.value)} onBlur={() => { if (v !== waarde) onBewaar(v); }} />
+    {links.length > 0 && <div className="pf-infolinks">{links.map((u, i) => <a key={i} href={u} target="_blank" rel="noreferrer" title={u} className="pf-infolink"><Icoon naam="document" maat={13} />{linkNaam(u)}</a>)}</div>}
   </>;
 }
