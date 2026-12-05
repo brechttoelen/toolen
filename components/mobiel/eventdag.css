@@ -369,3 +369,20 @@
 .mb .mb-tab.hub button { height: 50px; border-radius: 20px; font-size: 10.5px; line-height: 1; gap: 3px; }
 .mb .mb-tab.hub button.aan { background: rgba(0, 0, 0, .06); }
 .mb .mb-tab.hub .tel { top: 3px; }
+
+/* Zoals de Hub: de inhoud loopt door tot onderaan het scherm en schuift onder de zwevende balk door.
+   De actieknop van een scherm (Afvinken …) zweeft als glazen kaart vlak boven de balk (zoals #vaste-actie). */
+.mb:has(.mb-tab.hub) .ed:not(.ed-scherm) { position: relative; padding-bottom: 0; }
+.mb:has(.mb-tab.hub) .ed:not(.ed-scherm) > .ed-romp { padding-bottom: calc(var(--mb-tabh) + 20px); }
+.mb:has(.mb-tab.hub) .ed:not(.ed-scherm):has(> .ed-onder) > .ed-romp { padding-bottom: calc(var(--mb-tabh) + 104px); }
+.mb:has(.mb-tab.hub) .ed:not(.ed-scherm) > .ed-onder {
+  position: absolute; z-index: 4; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: calc(var(--mb-tabh) + 8px);
+  padding: 8px; border: 1px solid rgba(255, 255, 255, .7); border-radius: 22px; background: rgba(255, 255, 255, .9);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .12), 0 1px 3px rgba(0, 0, 0, .08);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) { .mb:has(.mb-tab.hub) .ed:not(.ed-scherm) > .ed-onder { background: rgba(255, 255, 255, .65); -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); } }
+.mb:has(.mb-tab.hub) .ed:not(.ed-scherm) > .ed-onder .ed-knop { border-radius: 16px; }
+/* Balk dichter bij de onderrand, zoals in de Hub (de afstand tot de vorige inhoud valt weg). */
+.mb:has(.mb-tab.hub) { --mb-tabh: calc(60px + var(--mb-onder)); }
+.mb.toets:has(.mb-tab.hub) { --mb-tabh: 0px; }
+.mb.toets .ed:not(.ed-scherm) > .ed-onder { bottom: 8px; }
