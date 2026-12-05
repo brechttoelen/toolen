@@ -238,14 +238,14 @@ export default function VoorbereidingMob({ planId, f, profiel, sub, onSub, onTer
           {[['mij', `Voor mij · ${voorMij.length}`], ['team', `Alles open · ${open.length}`], ['klaar', 'Klaar']].map(([k, n]) => <button key={k} type="button" className={toon === k ? 'aan' : ''} aria-pressed={toon === k} onClick={() => setToon(k)}>{n}</button>)}
         </div>
         {fout && <div className="ed-melding" role="status" onClick={() => setFout('')}>{fout}</div>}
-        {mag && lijst && <button type="button" className="ed-knop licht" onClick={nieuw}>+ Taak</button>}
         {lijst === null && <><div className="ed-skelet" /><div className="ed-skelet" /></>}
-        {lijst && !getoond.length && <p className="ed-leeg">{toon === 'mij' ? 'Niets voor jou. Bekijk ook wat er open staat.' : toon === 'team' ? 'Niets meer open in de voorbereiding.' : 'Nog niets afgevinkt.'}</p>}
+        {lijst && !getoond.length && <p className="ed-leeg">{toon === 'mij' ? 'Niets voor jou. Bekijk ook wat er open staat voor het team.' : toon === 'team' ? 'Niets meer open in de voorbereiding.' : 'Nog niets afgevinkt.'}</p>}
         {groepen.map((g) => <div key={g.k}>
           <h2 className={`ed-h2${g.k === 'laat' ? ' ed-vb-rood' : ''}`}>{g.naam} <span className="ed-stil">{g.rijen.length}</span></h2>
           <section className="ed-kaart dun">{g.rijen.map((t) => <VbRij key={t.id} t={t} f={f} mag={mag} onZet={zet} onOpen={(x) => onSub?.(`vb:${x.id}`)} />)}</section>
         </div>)}
       </main>
+      {mag && planId && <div className="ed-nieuw"><button type="button" className="veld" onClick={nieuw}><Icoon naam="plus" maat={20} />Nieuwe taak…</button></div>}
     </div>
   );
 }

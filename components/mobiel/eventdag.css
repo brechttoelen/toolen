@@ -391,3 +391,18 @@
    in plaats van een paneel dat op de balk eindigt met de kaart ernaast. */
 .mb:has(.mb-tab.hub) .mb-paneel { bottom: 0; padding-bottom: calc(var(--mb-tabh) + 4px); max-height: calc(100% - 72px); }
 .mb:has(.mb-tab.hub) .mb-paneel.groot { max-height: calc(100% - 12px); }
+
+/* "Nieuwe to-do…" / "Nieuwe taak…" onderaan een lijst: zelfde zwevende glazen kaart als de actieknop (.ed-onder). */
+.mb:has(.mb-tab.hub) .ed:not(.ed-scherm):has(> .ed-nieuw) > .ed-romp { padding-bottom: calc(var(--mb-tabh) + 96px); }
+.mb:has(.mb-tab.hub) .ed:not(.ed-scherm) > .ed-nieuw {
+  position: absolute; z-index: 4; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: calc(var(--mb-tabh) + 8px);
+  padding: 8px; border: 1px solid rgba(255, 255, 255, .7); border-radius: 22px; background: rgba(255, 255, 255, .9);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .12), 0 1px 3px rgba(0, 0, 0, .08);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) { .mb:has(.mb-tab.hub) .ed:not(.ed-scherm) > .ed-nieuw { background: rgba(255, 255, 255, .65); -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); } }
+.mb:has(.mb-tab.hub) .ed:not(.ed-scherm) > .ed-nieuw .veld { border-radius: 16px; background: rgba(0, 0, 0, .05); color: var(--ed-tekst); }
+.mb:has(.mb-tab.hub) .ed:not(.ed-scherm) > .ed-nieuw .ed-knop { border-radius: 16px; }
+.mb.toets .ed:not(.ed-scherm) > .ed-nieuw { bottom: 8px; }
+/* Segmenten vullen altijd de hele breedte, ook met twee keuzes. */
+.ed-segment { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.ed-segment + .ed-segment { margin-top: 10px; }

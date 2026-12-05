@@ -309,7 +309,7 @@ export default function Todo({ planId, profiel, onPlan, onKaart, onAantal, sub =
             </div>
             {fout && <div className="ed-melding" role="status" onClick={() => setFout('')}>{fout}</div>}
             {lijst === null && <><div className="ed-skelet" /><div className="ed-skelet" /></>}
-            {lijst && !getoond.length && <p className="ed-leeg">{toon === 'mij' ? 'Niets voor jou. Bekijk ook wat er open staat voor het team.' : toon === 'team' ? 'Geen open to-do’s.' : 'Nog niets afgevinkt.'}</p>}
+            {lijst && !getoond.length && <p className="ed-leeg">{toon === 'mij' ? 'Niets voor jou. Bekijk ook wat er open staat voor het team.' : toon === 'team' ? 'Niets meer open bij de to-do’s.' : 'Nog niets afgevinkt.'}</p>}
             {getoond.length > 0 && <section className="ed-kaart dun">{getoond.map((o) => <TodoRij key={o.id} o={o} f={f} profiel={profiel} onZet={zet} onOpen={(x) => onSub?.(`todo:${x.id}`)} />)}</section>}
           </>
         )}
