@@ -53,3 +53,13 @@ export function vormBuiten(v, B) {
   const M = rasterMaten(rasterVanVorm(v), B);
   return [M.X[M.X.length - 1] + B, M.Y[M.Y.length - 1] + B, M.Z[M.Z.length - 1] + M.H].map(r3);
 }
+
+// Eén regel voor de leverancier, bv. "Trussboog H30V 3 × 2 m (zwart gelakt)".
+const g = (v) => Number(v).toLocaleString('nl-BE', { maximumFractionDigits: 2 });
+export function trussVormNaam(el, v, kort = 'H30V') {
+  const extra = (/\(([^)]+)\)\s*$/.exec(el?.naam || '') || [])[1]; const x = extra ? ` (${extra})` : '';
+  if (v.s === 'kubus') return `Truss-kubus ${kort} ${g(v.W)} × ${g(v.D)} × ${g(v.H)} m${x}`;
+  if (v.s === 'toren') return `Trusstoren ${kort} h ${g(v.H)} m${x}`;
+  if (v.s === 'wand') return `Trusswand ${kort} ${Math.round(Number(v.n) || 1)} vakken van ${g(v.W)} m, h ${g(v.H)} m${x}`;
+  return `Trussboog ${kort} ${g(v.W)} × ${g(v.H)} m${x}`;
+}

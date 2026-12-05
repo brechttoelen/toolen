@@ -16,6 +16,7 @@ import { vergelijkCategorie } from './categorieen';
 import { PUNT } from './binnenPunten';
 import { isWand, wandTelling, wandFrames, frameNaam, lengtesVanItem, naarMeterLijn } from './framewand';
 import { isTrussBouw, trussStukken, trussTelling, trussTypeVoor } from './trussbouw';
+import { trussVormNaam } from './trussvorm';
 import { isStellingBouw, stellingOmschrijving } from './stellingbouw';
 import { zitMeubel, naamMeubel } from './meubel';
 import { materiaalVan } from './materiaalHier';
@@ -170,6 +171,14 @@ export function berekenStuklijst(items, elementen, lagen, actieveFase = null, st
         continue;
       }
       if (el.tekenwijze === 'lijn' && isTrussBouw(it) && it.geometrie?.type === 'LineString') {
+        const vorm = it.velden.truss.vorm;
+        if (vorm?.s) {
+          // Vaste vorm (boog, wand, kubus, toren): één regel per vorm en maat, zoals bij stelling.
+          const TYv = trussTypeVoor(el, it.velden.truss); const om = trussVormNaam(el, vorm, String(el.eigenschappen?.familie || '').replace(/^truss\s*/i, '') || TYv.kort);
+          const s7 = `${el.id}|trussvorm|${om}|h:${hk}`;
+          const r7 = perElement.get(s7) || { naam: om, categorie: el.categorie, leverancier: hk, artikel_id: null, aantal: 0, meter: 0, tekenwijze: 'punt' };
+          r7.aantal += 1; perElement.set(s7, r7);
+        } else {
         // Vrij gebouwde truss: stukken per lengte, hoekstukken en baseplates.
         const st = trussStukken(naarMeterLijn(it.geometrie.coordinates).pts, it); const TY = trussTypeVoor(el, it.velden?.truss); const t = trussTelling(st, TY);
         r.kabels = r.kabels || {};
@@ -179,6 +188,7 @@ export function berekenStuklijst(items, elementen, lagen, actieveFase = null, st
           if (!k) continue; const hkX = herkomstVan(it, el, std); const s4 = `${el.id}|x|${naam}|h:${hkX}`;
           const r4 = perElement.get(s4) || { naam, categorie: el.categorie, leverancier: hkX, artikel_id: null, aantal: 0, meter: 0, tekenwijze: 'punt' };
           r4.aantal += k; perElement.set(s4, r4);
+        }
         }
         for (const d of it.velden.truss.doeken || []) for (const id of [d.voor, d.achter]) {
           if (!id) continue; const o = elementen.get(id); const k = `paneel:${id}`;

@@ -15,3 +15,11 @@ describe('trussvorm', () => {
     expect(rasterVanVorm({ s: 'wand', W: 2, H: 2, n: 3 }).lijnen.length).toBe(7);
   });
 });
+
+import { trussVormNaam } from '../components/maps/trussvorm';
+describe('trussVormNaam', () => {
+  it('één regel per vorm', () => {
+    expect(trussVormNaam({ naam: 'Truss H30V (zwart gelakt)' }, { s: 'boog', W: 3, H: 2 }, 'H30V')).toBe('Trussboog H30V 3 × 2 m (zwart gelakt)');
+    expect(trussVormNaam({ naam: 'Truss H30V (alu)' }, { s: 'kubus', W: 2, D: 2, H: 2.5 }, 'H30V')).toBe('Truss-kubus H30V 2 × 2 × 2,5 m (alu)');
+  });
+});
