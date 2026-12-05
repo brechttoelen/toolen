@@ -331,3 +331,27 @@
 .ed-vb-stap input { flex: 1; min-width: 0; border: 1px dashed var(--ed-rand); border-radius: 8px; padding: 10px; font: inherit; font-size: 16px; }
 .ed-vb-stap .ed-knop { width: auto; min-height: 42px; padding: 0 14px; }
 .ed-deel { margin-bottom: 4px; }
+
+/* Voorbereiding: alles aanpassen op de gsm. Status op één rij (4 knoppen). */
+.ed-vb-status { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ed-vb-status button { padding: 0 2px; white-space: nowrap; }
+.ed-vb-titel { width: 100%; margin-top: -6px; padding: 2px 0; border: 0; border-bottom: 1px dashed transparent; background: none; font: inherit; font-size: 26px; font-weight: 500; color: var(--ed-tekst); }
+.ed-vb-titel:focus { outline: 0; border-bottom-color: var(--ed-rand); }
+.ed-kv { align-items: center; }
+.ed-kv dd { min-width: 0; }
+.ed-vb-veld { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; max-width: 100%; }
+.ed-vb-veld small { font-size: 12.5px; color: var(--ed-zacht); }
+.ed-vb-veld input, .ed-vb-veld select { max-width: 100%; min-height: 36px; padding: 4px 8px; border: 1px solid var(--ed-rand); border-radius: 8px; background: #fff; font: inherit; font-size: 16px; color: var(--ed-tekst); text-align: right; }
+.ed-vb-veld input[type='date'] { min-width: 150px; }
+.ed-vb-veld input[list] { text-align: left; width: 200px; }
+.ed-vb-wie { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.ed-vb-chip { display: inline-flex; align-items: center; gap: 2px; height: 32px; padding: 0 2px 0 10px; border-radius: 16px; background: var(--ed-grond); font-size: 14px; }
+.ed-vb-chip button { width: 28px; height: 28px; border: 0; background: none; font-size: 18px; line-height: 1; color: var(--ed-zacht); }
+.ed-vb-plus { position: relative; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border: 1px dashed #c9c9c9; border-radius: 16px; font-size: 14px; color: var(--ed-tekst); }
+.ed-vb-plus select { position: absolute; inset: 0; opacity: 0; width: 100%; font-size: 16px; }
+.ed-vb-staptekst { flex: 1; min-width: 0; border: 0; border-bottom: 1px dashed transparent; background: none; padding: 8px 0; font: inherit; font-size: 16px; color: var(--ed-tekst); }
+.ed-vb-staptekst:focus { outline: 0; border-bottom-color: var(--ed-rand); }
+.ed-todo.klaar .ed-vb-staptekst { text-decoration: line-through; }
+.ed-vb-x { flex: none; width: 40px; height: 40px; border: 0; background: none; font-size: 22px; line-height: 1; color: var(--ed-zachter); }
+.ed-vb-bijlage { display: flex; align-items: center; border-bottom: 1px solid var(--ed-rand); }
+.ed-vb-bijlage a { flex: 1; min-width: 0; border-bottom: 0 !important; }

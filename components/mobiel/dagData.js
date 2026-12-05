@@ -9,7 +9,7 @@ const BEWAAR = (id) => `fm-mob-dag-${id}`;
 const lees = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
 
 async function laad(planId) {
-  const p = await maps().from('plannen').select('id, naam, editie_naam, event_id, organisatie_id, centrum, wedstrijd_van, wedstrijd_tot, locatie').eq('id', planId).maybeSingle();
+  const p = await maps().from('plannen').select('id, naam, editie_naam, event_id, organisatie_id, centrum, wedstrijd_van, wedstrijd_tot, locatie, instellingen').eq('id', planId).maybeSingle();
   if (p.error) throw p.error;
   if (!p.data) throw new Error('Dit plan bestaat niet (meer).');
   const org = p.data.organisatie_id;

@@ -9,9 +9,9 @@
 //   herinneringen: plannen.instellingen.voorbereiding_herinneren (mail, zie /api/platform/voorbereiding)
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { wedstrijd } from './dagen';
-import { VB_STATUS, nul, vbStatus, linkNaam, deadlineVan, overTekst, sindsTekst } from './vbkern';
+import { VB_STATUS, nul, vbStatus, linkNaam, deadlineVan, overTekst, sindsTekst, VB_THEMAS_STD, vbThemas } from './vbkern';
 
-export { VB_STATUS, deadlineVan };
+export { VB_STATUS, deadlineVan, VB_THEMAS_STD, vbThemas };
 import { Keuze, Zoek, Seg, StatusKeuze, Bewaarveld, Paneel } from './gedeeld';
 import { opId } from './data';
 import { wieVan, teamVan, inTeam } from './team';
@@ -19,8 +19,6 @@ import { Icoon } from '../maps/iconen';
 import { maps, sb, BUCKET, publiekeUrl } from '../maps/db';
 import { bevestig } from '../maps/dialoog';
 
-export const VB_THEMAS_STD = ['Vergunningen', 'Bestellingen', 'Accreditatie', 'Communicatie', 'Mobiliteit', 'Veiligheid', 'Verzekeringen'];
-export const vbThemas = (f) => (Array.isArray(f.plan?.instellingen?.voorbereiding_themas) ? f.plan.instellingen.voorbereiding_themas : VB_THEMAS_STD);
 const nieuwId = () => Math.random().toString(36).slice(2, 9);
 const DAG = 86400000;
 const korteDatum = (d) => d.toLocaleDateString('nl-BE', { weekday: 'short', day: 'numeric', month: 'short' });

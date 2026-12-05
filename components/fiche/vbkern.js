@@ -1,6 +1,8 @@
 // Gedeelde, pure helpers voor de voorbereiding (web en gsm).
 import { datumVan } from './dagen';
 
+export const VB_THEMAS_STD = ['Vergunningen', 'Bestellingen', 'Accreditatie', 'Communicatie', 'Mobiliteit', 'Veiligheid', 'Verzekeringen'];
+export const vbThemas = (f) => (Array.isArray(f?.plan?.instellingen?.voorbereiding_themas) ? f.plan.instellingen.voorbereiding_themas : VB_THEMAS_STD);
 export const VB_STATUS = [['open', 'Te doen'], ['bezig', 'Bezig'], ['wacht', 'Wacht op extern'], ['klaar', 'Klaar']];
 export const VB_VELDEN = 'id, titel, info, soort, status, deadline_anker, deadline_dag, wie_persoon_id, wie_persoon_tekst, wie_tekst, team, stappen, wacht_op, wacht_sinds, bijlagen, voorbereiding';
 const DAG = 86400000;
