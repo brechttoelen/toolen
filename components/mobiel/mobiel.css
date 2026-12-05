@@ -250,3 +250,8 @@ html:has(.mb) { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-ac
 .mb-terug { width: 44px; background: none; color: #1d1d1b; }
 .mb-avatar { background: #1d1d1b; color: #fff; }
 .mb-kopknop { border-color: #e5e5e5; background: #fff; color: #1d1d1b; }
+/* Grote titel bovenaan de inhoud, zoals Vandaag, To-do en Meer (één kopstijl in de hele app; enkel de kaart met plan heeft een balk). */
+.mb-grootkop { padding-top: env(safe-area-inset-top); }
+.mb-grootkop > .mb-pad { padding-top: 18px; }
+.mb-titelrij { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mb-titelrij .ed-h1 { margin: 0; }

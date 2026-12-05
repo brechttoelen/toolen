@@ -605,8 +605,7 @@ export default function Kaart({ planId, profiel, doel, onKiesPlan, dag = null, o
   if (!planId) {
     return (
       <>
-        <header className="mb-kop"><h1>Kaart</h1></header>
-        <main className="mb-inhoud"><div className="mb-leeg"><p>Kies eerst een plan.</p><button type="button" className="mb-knop hoofd" onClick={onKiesPlan}>Naar de plannen</button></div></main>
+        <main className="mb-inhoud mb-grootkop"><div className="mb-pad"><div className="mb-titelrij"><h1 className="ed-h1">Kaart</h1></div><div className="mb-leeg"><p>Kies eerst een plan.</p><button type="button" className="mb-knop hoofd" onClick={onKiesPlan}>Naar de plannen</button></div></div></main>
       </>
     );
   }

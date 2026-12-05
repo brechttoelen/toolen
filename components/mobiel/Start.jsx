@@ -6,9 +6,9 @@ import { maps, foutTekst } from '../maps/db';
 import { ToolenWoordmerk } from '../ToolenLogo';
 import { OrgLogo, MetToolen } from '../Huisstijl';
 import { Ic } from './iconen';
-import { initialen } from './MobielApp';
 import { SkeletKaarten } from '../Skelet';
 import { useScrollGeheugen } from './geheugen';
+import './eventdag.css';
 
 const vandaag = () => new Date().toISOString().slice(0, 10);
 const datum = (d) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
@@ -71,13 +71,12 @@ export default function Start({ huisstijl, profiel, planId, onPlan, onMeer }) {
 
   return (
     <>
-      <header className="mb-kop">
-        {eigen ? <OrgLogo huisstijl={huisstijl} hoogte={30} /> : <ToolenWoordmerk op="licht" product="maps" grootte={18} />}
-        <span style={{ flex: 1 }} />
-        <button type="button" className="mb-avatar" aria-label="Account en meer" onClick={onMeer}>{profiel ? initialen(profiel) : ''}</button>
-      </header>
-      <main className="mb-inhoud" ref={rompRef}>
+      <main className="mb-inhoud mb-grootkop" ref={rompRef}>
         <div className="mb-pad">
+          <div className="mb-titelrij">
+            <h1 className="ed-h1">Events</h1>
+            {eigen ? <OrgLogo huisstijl={huisstijl} hoogte={26} /> : <ToolenWoordmerk op="licht" product="maps" grootte={16} />}
+          </div>
           <label className="mb-zoek"><Ic.zoek /><input type="search" placeholder="Zoek een plan of event" value={zoek} onChange={(e) => setZoek(e.target.value)} aria-label="Zoeken" /></label>
           {fout && <div className="mb-melding">{fout}</div>}
           {events === null && <SkeletKaarten n={2} hoogte={120} />}
