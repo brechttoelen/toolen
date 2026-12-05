@@ -314,3 +314,20 @@
 .ed-meer-rij .t b { font-weight: 500; font-size: 15.5px; }
 .ed-meer-rij .t small { font-size: 13px; color: var(--ed-zacht); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ed-meer-rij .p { color: var(--ed-zachter); }
+
+/* Voorbereiding */
+.ed-h2 { margin: 18px 0 6px; font-size: 18px; font-weight: 500; }
+.ed-h2 .ed-stil { font-size: 15px; font-weight: 400; margin-left: 4px; }
+.ed-vb-rood { color: var(--ed-rood, #B91C1C); }
+.ed-vb-laat { align-self: center; flex: none; font-size: 12px; font-weight: 600; color: var(--ed-rood, #B91C1C); }
+.ed-vb-status { margin-top: 12px; }
+.ed-vb-status button { font-size: 14px; }
+.ed-vb-info { width: 100%; box-sizing: border-box; border: 1px solid var(--ed-rand); border-radius: 8px; padding: 10px; font: inherit; font-size: 16px; resize: none; background: #fff; }
+.ed-vb-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ed-vb-links a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--ed-rand); border-radius: 8px; color: var(--ed-blauw); text-decoration: none; font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-vb-links.kol { flex-direction: column; align-items: stretch; margin-top: 0; }
+.ed-vb-links.kol a { border: 0; padding: 10px 0; border-bottom: 1px solid var(--ed-rand); border-radius: 0; }
+.ed-vb-stap { display: flex; gap: 8px; padding: 8px 0 2px; }
+.ed-vb-stap input { flex: 1; min-width: 0; border: 1px dashed var(--ed-rand); border-radius: 8px; padding: 10px; font: inherit; font-size: 16px; }
+.ed-vb-stap .ed-knop { width: auto; min-height: 42px; padding: 0 14px; }
+.ed-deel { margin-bottom: 4px; }

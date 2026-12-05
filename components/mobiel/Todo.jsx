@@ -10,6 +10,7 @@ import { isoDag } from '../fiche/dagen';
 import { useDagData, laadTodos } from './dagData';
 import { verklein } from './foto';
 import EventKiezer from './EventKiezer';
+import VoorbereidingMob from './VoorbereidingMob';
 import FotoTekenen from './FotoTekenen';
 import { useScrollGeheugen } from './geheugen';
 import { useEigenScherm } from './scherm';
@@ -267,6 +268,8 @@ export default function Todo({ planId, profiel, onPlan, onKaart, onAantal, sub =
   const setToon = (x) => { setToonSt(x); try { localStorage.setItem('fm-mob-todo-toon', x); } catch { /* */ } };
   const [nieuw, setNieuw] = useState(false);
   const [fout, setFout] = useState('');
+  const [deel, setDeelSt] = useState(() => { try { return localStorage.getItem('fm-mob-todo-deel') || 'todo'; } catch { return 'todo'; } });
+  const setDeel = (x) => { setDeelSt(x); try { localStorage.setItem('fm-mob-todo-deel', x); } catch { /* */ } };
   const openId = sub?.startsWith('todo:') ? sub.slice(5) : null;
   const rompRef = useScrollGeheugen(planId && !openId ? `todo|${planId}|${toon}` : null, lijst !== null && !openId);
 
@@ -284,13 +287,20 @@ export default function Todo({ planId, profiel, onPlan, onKaart, onAantal, sub =
   const waar = (o) => onKaart(null, o.punt ? { punt: o.punt, id: o.id } : { item: o.item_id });
   const plan = f?.plan;
 
+  const kop = <>
+    <h1 className="ed-h1" style={{ marginTop: 0 }}>To-do</h1>
+    <EventKiezer planId={planId} naam={[f?.event?.naam, plan?.naam !== f?.event?.naam ? plan?.naam : ''].filter(Boolean).join(' · ')} kleur={f?.event?.kleur} onKies={onPlan} />
+    {planId && <div className="ed-segment ed-deel" role="group" aria-label="Onderdeel">
+      {[['todo', "To-do's"], ['vb', 'Voorbereiding']].map(([k, n]) => <button key={k} type="button" className={deel === k ? 'aan' : ''} aria-pressed={deel === k} onClick={() => setDeel(k)}>{n}</button>)}
+    </div>}
+  </>;
+  if (planId && (sub?.startsWith('vb:') || (deel === 'vb' && !openId))) return <VoorbereidingMob planId={planId} f={f} profiel={profiel} sub={sub} onSub={onSub} onTerug={onTerug} segment={kop} />;
   if (openId) return <TodoScherm o={(lijst || []).find((x) => x.id === openId) || null} f={f} profiel={profiel} planId={planId} onTerug={onTerug} onZet={zet} onWaar={waar} />;
 
   return (
     <div className="ed">
       <main className="ed-romp" ref={rompRef}>
-        <h1 className="ed-h1" style={{ marginTop: 0 }}>To-do</h1>
-        <EventKiezer planId={planId} naam={[f?.event?.naam, plan?.naam !== f?.event?.naam ? plan?.naam : ''].filter(Boolean).join(' · ')} kleur={f?.event?.kleur} onKies={onPlan} />
+        {kop}
         {!planId && <p className="ed-stil">Kies een event.</p>}
         {planId && (
           <>

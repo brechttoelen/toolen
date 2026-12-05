@@ -8,7 +8,10 @@
 //   wacht_op / wacht_sinds, bijlagen = [{ pad, naam, grootte, op }]
 //   herinneringen: plannen.instellingen.voorbereiding_herinneren (mail, zie /api/platform/voorbereiding)
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { datumVan, wedstrijd } from './dagen';
+import { wedstrijd } from './dagen';
+import { VB_STATUS, nul, vbStatus, linkNaam, deadlineVan, overTekst, sindsTekst } from './vbkern';
+
+export { VB_STATUS, deadlineVan };
 import { Keuze, Zoek, Seg, StatusKeuze, Bewaarveld, Paneel } from './gedeeld';
 import { opId } from './data';
 import { wieVan, teamVan, inTeam } from './team';
@@ -16,24 +19,12 @@ import { Icoon } from '../maps/iconen';
 import { maps, sb, BUCKET, publiekeUrl } from '../maps/db';
 import { bevestig } from '../maps/dialoog';
 
-export const VB_STATUS = [['open', 'Te doen'], ['bezig', 'Bezig'], ['wacht', 'Wacht op extern'], ['klaar', 'Klaar']];
 export const VB_THEMAS_STD = ['Vergunningen', 'Bestellingen', 'Accreditatie', 'Communicatie', 'Mobiliteit', 'Veiligheid', 'Verzekeringen'];
 export const vbThemas = (f) => (Array.isArray(f.plan?.instellingen?.voorbereiding_themas) ? f.plan.instellingen.voorbereiding_themas : VB_THEMAS_STD);
 const nieuwId = () => Math.random().toString(36).slice(2, 9);
 const DAG = 86400000;
-const nul = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 const korteDatum = (d) => d.toLocaleDateString('nl-BE', { weekday: 'short', day: 'numeric', month: 'short' });
-const linkNaam = (u) => { try { const x = new URL(u); const bestand = decodeURIComponent(x.pathname.split('/').filter(Boolean).pop() || ''); return `${x.hostname.replace(/^www\./, '')}${bestand ? ` · ${bestand}` : ''}`; } catch { return u; } };
-const stStatus = (t) => (t.status === 'bevestigd' ? 'bezig' : t.status || 'open');
-
-// Deadline als datum en aantal dagen vanaf vandaag (negatief = te laat).
-export function deadlineVan(f, t) {
-  if (t.deadline_dag == null || !t.deadline_anker) return null;
-  const d = datumVan(f.plan, t.deadline_anker, t.deadline_dag); if (!d) return { d: null, over: null };
-  return { d, over: Math.round((nul(d) - nul(new Date())) / DAG) };
-}
-const overTekst = (o) => (o == null ? '' : o === 0 ? 'vandaag' : o === 1 ? 'morgen' : o > 0 ? `over ${o} dagen` : o === -1 ? '1 dag te laat' : `${-o} dagen te laat`);
-const sindsTekst = (s) => { if (!s) return ''; const n = Math.round((nul(new Date()) - nul(s)) / DAG); return n <= 0 ? 'sinds vandaag' : n === 1 ? 'sinds gisteren' : `sinds ${n} dagen`; };
+const stStatus = vbStatus;
 
 // Verantwoordelijken van een taak als [{ k, naam }] (k = persoon-id of 'n:naam').
 function verantw(t, persMap) {

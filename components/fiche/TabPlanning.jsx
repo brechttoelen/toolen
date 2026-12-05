@@ -11,6 +11,7 @@ import { StatusKeuze, STATUS_TAAK, Seg, Bewaarveld, TabNotities, DagKiezer, Keuz
 import { opId, soortKleur, soortVol, soortInst, soortSorteer } from './data';
 import TaakPaneel from './TaakPaneel';
 import { useVoorbereiding } from './Voorbereiding';
+import { useTodos } from './Todos';
 import { Icoon } from '../maps/iconen';
 import { useUrlStaat } from '../urlStaat';
 import RijKaart from './RijKaart';
@@ -38,7 +39,7 @@ export function waarTekst(t, f) {
   return { tekst: namen.length ? namen.join(', ') : (t.waar_tekst || ''), verloren: k.some((x) => !x.item_id && !x.laag_id && !x.laaggroep && x.soort !== 'groep'), gekoppeld: k.length > 0 };
 }
 
-const ONDERDEEL_GELDIG = (v) => ['opbouw', 'voorbereiding'].includes(v) || /^s:./.test(v || '') || v === 'programma';
+const ONDERDEEL_GELDIG = (v) => ['opbouw', 'voorbereiding', 'todo'].includes(v) || /^s:./.test(v || '') || v === 'programma';
 
 export default function TabPlanning({ f, planId, naar }) {
   const { plan } = f;
@@ -477,6 +478,7 @@ export default function TabPlanning({ f, planId, naar }) {
     ];
   };
 
+  const td = useTodos({ f, actief: sub === 'todo' });
   const vb = useVoorbereiding({ f, actief: sub === 'voorbereiding', onOpen: (id) => setOpen(id), onNieuw: (id) => { if (id) { setNieuwId(id); setOpen(id); } } });
   const taakVolg = [...new Set(groepen.flatMap((g) => g.rijen).filter((r) => r.soort === 'taak').map((r) => r.t.id))];
   const stapTaak = (n) => { const i = taakVolg.indexOf(open); const v = taakVolg[i + n]; if (v) setOpen(v, { vervang: true }); };
@@ -497,8 +499,9 @@ export default function TabPlanning({ f, planId, naar }) {
     </div>
   ) : (
     <div className="pf-planbalk">
-      <Seg waarde={sub} onChange={(v) => { setSub(v); setSel(new Set()); }} label="Onderdeel" opties={[['opbouw', 'Opbouw tot afbraak'], ...paginas.map((x) => [`s:${x}`, x]), ['voorbereiding', 'Voorbereiding']]} />
+      <Seg waarde={sub} onChange={(v) => { setSub(v); setSel(new Set()); }} label="Onderdeel" opties={[['opbouw', 'Opbouw tot afbraak'], ...paginas.map((x) => [`s:${x}`, x]), ['voorbereiding', 'Voorbereiding'], ['todo', 'To-do']]} />
       {vb.knoppen}
+      {td.knoppen}
       {lijstWeer && <>
         <Zoek waarde={zoek} onChange={setZoek} placeholder="Zoek taak, wie of waar" />
         <span className="pf-filterwrap" ref={filterRef}>
@@ -522,7 +525,7 @@ export default function TabPlanning({ f, planId, naar }) {
         </span>
         {vandaagK && <span className="pf-knoppen"><button className="t-knop" onClick={() => naarDag(vandaagK)}>Vandaag</button></span>}
       </>}
-      {sub !== 'voorbereiding' && <div className="pf-vul" />}
+      {sub !== 'voorbereiding' && sub !== 'todo' && <div className="pf-vul" />}
       {lijstWeer && teplannen.length > 0 && (
         <span className="pf-levmenu pf-tpmenu">
           <button className={`t-knop ${tpOpen ? 'aan' : ''}`} aria-expanded={tpOpen} title="Leveranciers met materiaal maar zonder levering of ophaling" onClick={() => setTpOpen(!tpOpen)}>Nog in te plannen <span className="pf-tpbol">{teplannen.length}</span></button>
@@ -542,7 +545,7 @@ export default function TabPlanning({ f, planId, naar }) {
           </div>}
         </span>
       )}
-      {sub !== 'voorbereiding' && <span className="pf-levmenu pf-meermenu">
+      {sub !== 'voorbereiding' && sub !== 'todo' && <span className="pf-levmenu pf-meermenu">
         <button className={`t-knop ${meerOpen || notOpen ? 'aan' : ''}`} aria-expanded={meerOpen} aria-label="Meer" title="Meer" onClick={() => setMeerOpen(!meerOpen)}>⋯{nNotities ? <span className="pf-tpbol" style={{ marginLeft: 6, background: '#6B7280' }}>{nNotities}</span> : null}</button>
         {meerOpen && <div className="pf-levpop pf-meerpop" role="menu">
           {lijstWeer && <button role="menuitem" onClick={() => { setMeerOpen(false); naarDag(wedK); }}>Naar de wedstrijd</button>}
@@ -616,7 +619,7 @@ export default function TabPlanning({ f, planId, naar }) {
         </div>
       </>}
 
-      {vb.inhoud}
+      {vb.inhoud}{td.inhoud}
       {notOpen && !open && <Paneel naast titel="Notities" sub="Planning" onSluit={() => setNotOpen(false)}><TabNotities f={f} tab="planning" /></Paneel>}
       {soortPop && (() => { const lijst = soorten.filter((x) => x !== 'Alles'); return (
         <SoortInstel soorten={lijst} inst={(x) => soortInst(f, x)} vol={(x) => soortVol(f, x)} verborgen={soortWeg} vast={['Levering']} uit={!f.schrijven} sub={f.event ? `Geldt voor alle sites van ${f.event.naam}.` : 'Geldt voor deze site.'}
