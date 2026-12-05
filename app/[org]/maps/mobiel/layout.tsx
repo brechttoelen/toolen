@@ -5,21 +5,22 @@ import Inlogkader from "@/components/Inlogkader";
 import MfaScherm from "@/components/MfaScherm";
 import { mfaStap } from "@/lib/mfa";
 import { huisstijlVan } from "@/lib/huisstijlServer";
-import { leesbaar } from "@/lib/huisstijl";
 import NietInPakket from "@/components/mobiel/NietInPakket";
 
 // Toolen Maps op de gsm: eigen schil zonder zijbalk. Login en 2FA zoals de rest van de app.
 export const metadata: Metadata = {
   title: "Toolen Maps",
   manifest: "/pwa/manifest",
-  appleWebApp: { capable: true, title: "Toolen", statusBarStyle: "black-translucent" },
+  // Statusbalk "default" zoals de FLCS Hub: met "black-translucent" maakt iOS het venster op het beginscherm
+  // de hoogte van de statusbalk te kort en bleef onderaan een strook leeg (achtergrond van het manifest).
+  // iOS leest dit enkel bij het toevoegen aan het beginscherm: na een wijziging de app opnieuw toevoegen.
+  appleWebApp: { capable: true, title: "Toolen", statusBarStyle: "default" },
   icons: { apple: "/pwa/icoon/180" },
 };
 
-export async function generateViewport({ params }: { params: Promise<{ org: string }> }): Promise<Viewport> {
-  const { org } = await params;
-  const h = await huisstijlVan(org);
-  return { themeColor: h?.primair ? leesbaar(h.primair) : "#022056", width: "device-width", initialScale: 1, maximumScale: 1, userScalable: false, viewportFit: "cover" };
+// Witte statusbalk (zoals de FLCS Hub): sluit aan op de witte kop van de Eventdag.
+export function generateViewport(): Viewport {
+  return { themeColor: "#ffffff", width: "device-width", initialScale: 1, maximumScale: 1, userScalable: false, viewportFit: "cover" };
 }
 
 export default async function MobielLayout({ children, params }: { children: React.ReactNode; params: Promise<{ org: string }> }) {

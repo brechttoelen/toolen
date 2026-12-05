@@ -62,16 +62,9 @@ export default function MobielApp({ huisstijl = null, modules = [] }) {
       const h = vv.height * vv.scale; hoogst = Math.max(hoogst, h);
       const toets = h < hoogst - 140;
       el.classList.toggle('toets', toets);
-      // Op het beginscherm van een iPhone (statusbalk black-translucent) is visualViewport precies de statusbalk
-      // te kort: de app begint bovenaan het scherm, dus bleef onderaan een grijze strook. Daar is er geen
-      // werkbalk van Safari en vult de app het hele scherm; zonder toetsenbord en zoom nemen we die hoogte.
-      const scherm = window.innerWidth > window.innerHeight ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
-      const hoog = beginscherm && !toets && !ingezoomd() ? Math.max(vv.height, scherm) : vv.height;
-      el.style.width = `${vv.width}px`; el.style.height = `${hoog}px`; el.style.right = 'auto'; el.style.bottom = 'auto';
+      el.style.width = `${vv.width}px`; el.style.height = `${vv.height}px`; el.style.right = 'auto'; el.style.bottom = 'auto';
     };
     let hoogst = 0;
-    // Enkel iOS kent navigator.standalone; op Android klopt visualViewport wel (en telt screen de systeembalken mee).
-    const beginscherm = window.navigator.standalone === true;
     // Ingezoomd blijven hangen (bv. na een tik in een veld): de schaal terugzetten via de viewport-instelling.
     const herstel = () => {
       if (!ingezoomd() || document.activeElement?.matches?.('input, textarea, select')) return;
