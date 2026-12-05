@@ -181,7 +181,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
     <Paneel naast={naast} knoppen={(vorige || volgende) && <><button className="pf-sluit" onClick={vorige || undefined} disabled={!vorige} aria-label="Vorige taak">‹</button><button className="pf-sluit" onClick={volgende || undefined} disabled={!volgende} aria-label="Volgende taak">›</button></>} titel={t.titel} sub={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{soortKleur(f, t.soort) && !soortInst(f, t.soort).icoon && <i style={{ width: 9, height: 9, borderRadius: 2, background: soortKleur(f, t.soort) }} />}<SoortIcoon naam={soortInst(f, t.soort).icoon} kleur={soortKleur(f, t.soort) || undefined} maat={14} />{[t.soort, t.relatie === 'afbraak' ? 'Afbraak' : null].filter(Boolean).join(' · ') || 'Taak'}</span>} onSluit={onSluit}
       voet={<>{s && <button className="t-knop gevaar" onClick={verwijder}>Verwijderen</button>}<span style={{ flex: 1 }} /><button className="t-knop hoofd" onClick={onSluit}>Klaar</button></>}>
       {/* Overzicht: wat, wanneer, wie en waar in één oogopslag; aanpassen gebeurt onder Instellen. */}
-      {!nieuw && <>
+      {!nieuw && !t.voorbereiding && <>
       <dl className="pf-overz">
         <div><dt>Wat</dt><dd><b>{t.titel}</b>{t.soort && <span className="sub">{t.soort}{t.relatie === 'afbraak' ? ' · afbraak' : ''}</span>}</dd></div>
         {t.info && !t.voorbereiding && <div><dt>Info</dt><dd><span className="pf-infotekst">{t.info}</span></dd></div>}
@@ -194,7 +194,6 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
         {machineLabels(f).taak.get(t.id) && <div><dt>Machines</dt><dd><span>{String(machineLabels(f).taak.get(t.id)).replace(/^Machines:\s*/i, '')}</span></dd></div>}
       </dl>
       </>}
-      {t.voorbereiding && <VoorbereidingBlokken f={f} t={t} w={w} />}
       {(!t.voorbereiding || kop.length > 0) && <div className="pf-blok"><b>Op de kaart</b>
         {kaartIds.length > 0 && !kaartOpen && <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={kaartIds} eigen zonderLijst focus={zweefPil?.ids || null} />}
         {kop.length > 0 && (() => {
@@ -233,9 +232,9 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
           </div>
         ); })}
       </div>}
-      {instel && <>
-      <div className="pf-sectie" ref={instelRef}>Instellen</div>
-      <div className="pf-blok"><b>Wat</b>
+      {(instel || t.voorbereiding) && <>
+      {!t.voorbereiding && <div className="pf-sectie" ref={instelRef}>Instellen</div>}
+      <div className="pf-blok">{!t.voorbereiding && <b>Wat</b>}
         <label className="pf-veld"><span className="t-label">Taak</span><Bewaarveld klasse="t-veld" waarde={t.titel} uit={!s} label="Taak" selecteer={nieuw} onBewaar={(v) => v.trim() && w({ titel: v.trim() })} /></label>
         {!t.voorbereiding && <div className="pf-velden">
           <label style={{ gridColumn: '1 / -1' }}><span className="t-label">Soort</span><Keuze waarde={soortOpties.some((o) => o.id === t.soort) ? t.soort : null} opties={soortOpties} vrij nieuw="Nieuwe soort" tekst={t.soort || ''} uit={!s} label="Soort" leeg="Geen soort" placeholder="Kies een soort of typ een nieuwe" style={{ width: '100%' }}
@@ -375,6 +374,9 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
         </div>
       </div>
 
+      {t.voorbereiding && <VoorbereidingBlokken f={f} t={t} w={w} />}
+
+      {!t.voorbereiding && <>
       <div className="pf-blok"><b>Waar</b>
       {s ? <label className="pf-veld"><span className="t-label">Plaats · kies of typ een nieuwe (Tab of Enter)</span>
           <Keuze waarde={null} opties={waarOpties} vrij tekst={t.waar_tekst || ''} label="Waar" leeg="Vrije tekst wissen" placeholder="Plaats, of een item, laag of groep op de kaart"
@@ -391,12 +393,13 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
         <label className="pf-veld"><span className="t-label">Na levering</span>
           <Kiezer waarde={t.levering_id} opties={leveringen} leeg="Geen levering" uit={!s} label="Levering" onChange={(v) => w({ levering_id: v, relatie: v ? (t.relatie || 'plaatsing') : (t.relatie === 'plaatsing' ? null : t.relatie) })} /></label>
       </div>
+      </>}
 
       </>}
-      <div className="pf-onderbalk">
+      {!t.voorbereiding && <div className="pf-onderbalk">
         <button className={`pf-instelknop ${instel ? 'open' : ''}`} aria-expanded={instel} onClick={() => { setInstel(!instel); if (!instel) setTimeout(() => instelRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }}><span><span aria-hidden="true">✎</span> Instellen</span><span aria-hidden="true">{instel ? '▾' : '▴'}</span></button>
         {s && f.plan?.id && <button className={`pf-kaartknop ${kaartOpen ? 'open' : ''}`} onClick={() => (kaartOpen ? setKaartOpen(null) : setKaartOpen(t.id))} title="Opent de kaart naast de planning: wat je aanklikt, hangt aan deze taak. De planning blijft open."><Icoon naam="kaart" maat={18} />{kaartOpen ? 'Kaart sluiten' : 'Aanduiden op de kaart'}</button>}
-      </div>
+      </div>}
     </Paneel>
   );
 }
