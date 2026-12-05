@@ -25,6 +25,22 @@ const LEEG = { naam: '', rol: '', telefoon: '', email: '' };
 // Categorieën van firma's op de site; de lijst en de keuze per firma staan in plan.instellingen.
 const STANDAARD_CAT = ['Leveranciers', 'Partners', 'Stedelijke diensten', 'Hulpdiensten', 'Pers'];
 
+// Firma's in de contactenlijst van de site, met de reden (op de kaart, leverancier, taak, partner, team).
+export function contactFirmas(f) {
+  const lev = opId(f.d.leveranciers); const pers = opId(f.d.personen);
+  const isEigen = (lid) => !lid || lev.get(lid)?.soort === 'eigen';
+  const opKaart = leveranciersOpKaart(f);
+  const extra = Array.isArray(f.plan.instellingen?.contacten_extra) ? f.plan.instellingen.contacten_extra : [];
+  const waarom = new Map();
+  const zet = (id, w) => { if (!id || !lev.get(id) || isEigen(id)) return; if (!waarom.has(id)) waarom.set(id, new Set()); waarom.get(id).add(w); };
+  for (const id of opKaart.keys()) zet(id, 'op de kaart');
+  for (const x of f.d.site_leveranciers || []) if (betrokken(f, x, opKaart)) zet(x.leverancier_id, 'leverancier');
+  for (const t of f.d.taken || []) { zet(t.wie_leverancier_id, 'taak'); for (const y of teamVan(t)) if (y.rol === 'uitvoerder') zet(y.l, 'taak'); }
+  for (const id of extra) zet(id, 'partner');
+  for (const r of f.d.site_rollen || []) zet(pers.get(r.persoon_id)?.leverancier_id, 'team');
+  return waarom;
+}
+
 export default function TabContacten({ f, naar }) {
   const s = f.schrijven;
   const pers = opId(f.d.personen); const lev = opId(f.d.leveranciers);
@@ -38,19 +54,53 @@ export default function TabContacten({ f, naar }) {
   const eigenLev = (f.d.leveranciers || []).find((l) => l.soort === 'eigen');
 
   // Firma's op deze site, met de reden.
-  const opKaart = leveranciersOpKaart(f);
   const extra = Array.isArray(f.plan.instellingen?.contacten_extra) ? f.plan.instellingen.contacten_extra : [];
-  const waarom = new Map();
-  const zet = (id, w) => { if (!id || !lev.get(id) || isEigen(id)) return; if (!waarom.has(id)) waarom.set(id, new Set()); waarom.get(id).add(w); };
-  for (const id of opKaart.keys()) zet(id, 'op de kaart');
-  for (const x of f.d.site_leveranciers || []) if (betrokken(f, x, opKaart)) zet(x.leverancier_id, 'leverancier');
-  for (const t of f.d.taken || []) { zet(t.wie_leverancier_id, 'taak'); for (const y of teamVan(t)) if (y.rol === 'uitvoerder') zet(y.l, 'taak'); }
-  for (const id of extra) zet(id, 'partner');
-  for (const r of rollen) zet(pers.get(r.persoon_id)?.leverancier_id, 'team');
+  const waarom = contactFirmas(f);
   // Namen op de kaart die nog geen firma in de stamlijst zijn.
   const negeer = Array.isArray(f.plan.instellingen?.contacten_negeer) ? f.plan.instellingen.contacten_negeer : [];
   const alias = f.plan.instellingen?.contacten_alias || {};
   const losseNamen = losseLeveranciers(f).filter((n) => !negeer.includes(n) && !alias[n] && !(f.d.leveranciers || []).some((l) => l.naam.trim().toLowerCase() === n.toLowerCase()));
+  // Verantwoordelijken in de planning die nog niet in de contactenlijst staan (sleutel p:<id> of n:<naam> in contacten_negeer).
+  const voorstellen = (() => {
+    const uit = new Map(); const namen = new Set((f.d.personen || []).map((p) => p.naam.trim().toLowerCase()));
+    const taakVan = (k, t) => { const v = uit.get(k); if (v && !v.taken.includes(t.titel)) v.taken.push(t.titel); };
+    const persoon = (id, t) => {
+      const p = pers.get(id); if (!p || negeer.includes(`p:${id}`)) return;
+      const inLijst = isEigen(p.leverancier_id) ? rolVan.has(id) : waarom.has(p.leverancier_id);
+      if (inLijst) return; const k = `p:${id}`;
+      if (!uit.has(k)) uit.set(k, { k, p, eigen: isEigen(p.leverancier_id), firma: lev.get(p.leverancier_id)?.naam || '', taken: [] });
+      taakVan(k, t);
+    };
+    const naam = (n, t) => {
+      const v = String(n || '').trim(); if (!v || namen.has(v.toLowerCase()) || negeer.includes(`n:${v}`)) return; const k = `n:${v}`;
+      if (!uit.has(k)) uit.set(k, { k, naam: v, taken: [] }); taakVan(k, t);
+    };
+    const takenMap = opId(f.d.taken || []);
+    for (const t of f.d.taken || []) {
+      if (t.wie_persoon_id) persoon(t.wie_persoon_id, t); else naam(t.wie_persoon_tekst, t);
+      for (const x of teamVan(t)) if (x.rol === 'verantwoordelijk') { if (x.p) persoon(x.p, t); else naam(x.n, t); }
+    }
+    for (const d of f.d.taak_dagen || []) if (d.uitvoerder_persoon_id && takenMap.get(d.taak_id)) persoon(d.uitvoerder_persoon_id, takenMap.get(d.taak_id));
+    return [...uit.values()].sort((a2, b2) => (a2.p?.naam || a2.naam).localeCompare(b2.p?.naam || b2.naam, 'nl'));
+  })();
+  const neemVoorstel = async (v) => {
+    if (v.p && v.eigen) await f.voegToe('site_rollen', { persoon_id: v.p.id, rol: v.p.functie || null, toegang: 'geen', volgorde: rollen.length });
+    else if (v.p) await zetInst({ contacten_extra: [...extra, v.p.leverancier_id] });
+    else {
+      // Vrije naam: als persoon in ons team aanmaken en de taken aan die persoon koppelen.
+      const p = await f.voegToe('personen', { naam: v.naam, leverancier_id: eigenLev?.id || null, organisatie_id: f.plan.organisatie_id });
+      if (!p) return;
+      await f.voegToe('site_rollen', { persoon_id: p.id, rol: null, toegang: 'geen', volgorde: rollen.length });
+      for (const t of f.d.taken || []) {
+        const patch = {};
+        if (!t.wie_persoon_id && String(t.wie_persoon_tekst || '').trim() === v.naam) { patch.wie_persoon_id = p.id; patch.wie_persoon_tekst = null; }
+        if (teamVan(t).some((x) => !x.p && String(x.n || '').trim() === v.naam)) patch.team = teamVan(t).map((x) => (!x.p && String(x.n || '').trim() === v.naam ? { ...x, p: p.id, n: null } : x));
+        if (Object.keys(patch).length) await f.wijzig('taken', t.id, patch);
+      }
+      f.meld(`${v.naam} staat nu in het team. Vul nog telefoon en e-mail aan.`);
+    }
+  };
+  const nLos = losseNamen.length + voorstellen.length;
   const [losOpen, setLosOpen] = useState(false);
   useEffect(() => { if (!losOpen) return undefined; const weg = (e) => { if (!e.target.closest?.('.pf-losmenu')) setLosOpen(false); }; document.addEventListener('mousedown', weg); return () => document.removeEventListener('mousedown', weg); }, [losOpen]);
   // De lijst schuift binnen het vak; kop, filters en kolomtitels blijven staan (zoals in de planning).
@@ -463,11 +513,20 @@ export default function TabContacten({ f, naar }) {
             </div>}
           </span>
           <span className="pf-stil pf-klein">{aantalZicht} van {aantal}</span>
-          {s && losseNamen.length > 0 && (
+          {s && nLos > 0 && (
             <span className="pf-levmenu pf-losmenu">
-              <button className={`t-knop ${losOpen ? 'aan' : ''}`} aria-expanded={losOpen} title="Leveranciers op de kaart die nog niet in de contacten staan" onClick={() => setLosOpen(!losOpen)}>Nog niet in de contacten <span className="pf-tpbol">{losseNamen.length}</span></button>
+              <button className={`t-knop ${losOpen ? 'aan' : ''}`} aria-expanded={losOpen} title="Firma's op de kaart en verantwoordelijken uit de planning die nog niet in de contacten staan" onClick={() => setLosOpen(!losOpen)}>Nog niet in de contacten <span className="pf-tpbol">{nLos}</span></button>
               {losOpen && <div className="pf-levpop pf-teplannen" role="dialog" aria-label="Nog niet in de contacten">
-                <span className="pf-stil pf-klein">Staan op de kaart als leverancier, maar nog niet in de contacten.</span>
+                {voorstellen.length > 0 && <>
+                  <span className="pf-stil pf-klein">Verantwoordelijk in de planning, maar nog niet in de contacten.</span>
+                  <ul>{voorstellen.map((v) => (
+                    <li key={v.k}><span className="t"><b>{v.p ? v.p.naam : v.naam}</b>
+                      <small>{v.p ? (v.eigen ? 'Collega, niet in het team van deze site' : `${v.firma || 'Firma'} staat nog niet in de lijst`) : 'Enkel als naam getypt'} · {v.taken.slice(0, 2).join(', ')}{v.taken.length > 2 ? ` +${v.taken.length - 2}` : ''}</small></span>
+                      <button className="t-knop klein hoofd" title={v.p ? (v.eigen ? 'In het team van deze site zetten' : `${v.firma} aan de contacten toevoegen`) : 'Als persoon in ons team aanmaken en de taken koppelen'} onClick={() => neemVoorstel(v)}>{v.p && !v.eigen ? 'Firma toevoegen' : 'In team'}</button>
+                      <button className="t-knop klein stil" title="Niet nodig in de contacten" aria-label={`${v.p ? v.p.naam : v.naam} negeren`} onClick={() => zetInst({ contacten_negeer: [...negeer, v.k] })}>✕</button>
+                    </li>))}</ul>
+                </>}
+                {losseNamen.length > 0 && <span className="pf-stil pf-klein">Staan op de kaart als leverancier, maar nog niet in de contacten.</span>}
                 <ul>{losseNamen.map((n) => (
                   <li key={n}><span className="t"><b>{n}</b>
                     <select className="pf-koppel" value="" onChange={(e) => e.target.value && zetInst({ contacten_alias: { ...(f.plan.instellingen?.contacten_alias || {}), [n]: e.target.value } })} aria-label={`${n} koppelen aan een bestaande firma`}>

@@ -2,6 +2,7 @@
 
 // Een taak openen: titel, soort, wie, dagen (reeks en losse dagen, elk met uur, status en uitvoerder),
 // afbraak, levering waar ze bij hoort, en waar op de kaart (item, groep, laag, laaggroep).
+import { contactFirmas } from './TabContacten';
 import { VoorbereidingBlokken, VB_STATUS, deadlineVan } from './Voorbereiding';
 import { leveringUitTaak } from './itemPlanning';
 import { useState, useEffect, useRef } from 'react';
@@ -105,9 +106,12 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
   const soortOpties = soortSorteer(f, [...soortNamen.values()]).map((n) => ({ id: n, naam: n }));
   // Team van de site eerst, dan collega's (met een account of zonder leverancier), dan contacten van leveranciers.
   const levNaam = new Map((f.d.leveranciers || []).map((l) => [l.id, l.naam]));
-  const persOpties = [...team.map((p) => ({ id: p.id, naam: p.naam, sub: p.functie || '', groep: 'Team van deze site' })),
-    ...andere.filter((p) => !p.leverancier_id).map((p) => ({ id: p.id, naam: p.naam, sub: p.functie || '', groep: "Collega's" })),
-    ...andere.filter((p) => p.leverancier_id).map((p) => ({ id: p.id, naam: p.naam, sub: levNaam.get(p.leverancier_id) || '', groep: 'Contacten bij leveranciers' }))];
+  // Eerst de contactenlijst van de site (ons team, dan de contacten van de firma's erin), daarna de rest.
+  const inLijst = contactFirmas(f); const eigenFirma = (lid) => !lid || (f.d.leveranciers || []).find((l) => l.id === lid)?.soort === 'eigen';
+  const persOpties = [...team.map((p) => ({ id: p.id, naam: p.naam, sub: p.functie || '', groep: 'Contacten · ons team' })),
+    ...andere.filter((p) => !eigenFirma(p.leverancier_id) && inLijst.has(p.leverancier_id)).map((p) => ({ id: p.id, naam: p.naam, sub: levNaam.get(p.leverancier_id) || '', groep: 'Contacten · firma\'s' })),
+    ...andere.filter((p) => eigenFirma(p.leverancier_id)).map((p) => ({ id: p.id, naam: p.naam, sub: p.functie || '', groep: "Andere collega's (niet in de contacten)" })),
+    ...andere.filter((p) => !eigenFirma(p.leverancier_id) && !inLijst.has(p.leverancier_id)).map((p) => ({ id: p.id, naam: p.naam, sub: levNaam.get(p.leverancier_id) || '', groep: 'Andere contacten (niet in de lijst)' }))];
   const opSite = new Set((f.d.site_leveranciers || []).map((sl) => sl.leverancier_id));
   const levOpties = [...f.d.leveranciers].filter((l) => l.actief !== false || opSite.has(l.id)).sort((a, b) => (opSite.has(b.id) - opSite.has(a.id)) || a.naam.localeCompare(b.naam)).map((l) => ({ id: l.id, naam: l.naam, groep: opSite.has(l.id) ? 'Leveranciers van deze site' : 'Andere leveranciers' }));
   const slMap = opId(f.d.site_leveranciers); const levMap = opId(f.d.leveranciers);
