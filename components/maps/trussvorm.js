@@ -63,3 +63,17 @@ export function trussVormNaam(el, v, kort = 'H30V') {
   if (v.s === 'wand') return `Trusswand ${kort} ${Math.round(Number(v.n) || 1)} vakken van ${g(v.W)} m, h ${g(v.H)} m${x}`;
   return `Trussboog ${kort} ${g(v.W)} × ${g(v.H)} m${x}`;
 }
+
+// Vrij gebouwde truss: één regel met de buitenmaat en de lengte truss, bv. "Trussconstructie H30V 6,58 × 3,58 × 3,29 m, 24 m truss (alu)".
+export function trussVrijNaam(el, t, stukken, kort = 'H30V', B = 0.29) {
+  const extra = (/\(([^)]+)\)\s*$/.exec(el?.naam || '') || [])[1]; const x = extra ? ` (${extra})` : '';
+  let m;
+  if (isRaster(t) && t.raster.lijnen.length) { const M = rasterMaten(t.raster, B); m = [M.X[M.X.length - 1] + B, M.Y[M.Y.length - 1] + B, M.Z[M.Z.length - 1] + M.H]; }
+  else {
+    const lo = [Infinity, Infinity, Infinity]; const hi = [-Infinity, -Infinity, -Infinity];
+    for (const st of stukken) for (const q of [st.a, st.e || st.a]) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], q[k]); hi[k] = Math.max(hi[k], q[k]); }
+    m = lo.map((v, k) => (Number.isFinite(v) ? hi[k] - v + (k === 2 ? B / 2 : B) : 0));
+  }
+  const L = stukken.reduce((a, st) => a + (Number(st.L) || 0), 0);
+  return `Trussconstructie ${kort} ${m.map((v) => g(Math.round(v * 100) / 100)).join(' × ')} m, ${g(Math.round(L * 2) / 2)} m truss${x}`;
+}

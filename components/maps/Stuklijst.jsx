@@ -15,8 +15,8 @@ import { getal, middelpunt, rond, lengte } from './geo';
 import { vergelijkCategorie } from './categorieen';
 import { PUNT } from './binnenPunten';
 import { isWand, wandTelling, wandFrames, frameNaam, lengtesVanItem, naarMeterLijn } from './framewand';
-import { isTrussBouw, trussStukken, trussTelling, trussTypeVoor } from './trussbouw';
-import { trussVormNaam } from './trussvorm';
+import { isTrussBouw, trussStukken, trussTypeVoor } from './trussbouw';
+import { trussVormNaam, trussVrijNaam } from './trussvorm';
 import { isStellingBouw, stellingOmschrijving } from './stellingbouw';
 import { zitMeubel, naamMeubel } from './meubel';
 import { materiaalVan } from './materiaalHier';
@@ -171,25 +171,14 @@ export function berekenStuklijst(items, elementen, lagen, actieveFase = null, st
         continue;
       }
       if (el.tekenwijze === 'lijn' && isTrussBouw(it) && it.geometrie?.type === 'LineString') {
-        const vorm = it.velden.truss.vorm;
-        if (vorm?.s) {
-          // Vaste vorm (boog, wand, kubus, toren): één regel per vorm en maat, zoals bij stelling.
-          const TYv = trussTypeVoor(el, it.velden.truss); const om = trussVormNaam(el, vorm, String(el.eigenschappen?.familie || '').replace(/^truss\s*/i, '') || TYv.kort);
-          const s7 = `${el.id}|trussvorm|${om}|h:${hk}`;
-          const r7 = perElement.get(s7) || { naam: om, categorie: el.categorie, leverancier: hk, artikel_id: null, aantal: 0, meter: 0, tekenwijze: 'punt' };
-          r7.aantal += 1; perElement.set(s7, r7);
-        } else {
-        // Vrij gebouwde truss: stukken per lengte, hoekstukken en baseplates.
-        const st = trussStukken(naarMeterLijn(it.geometrie.coordinates).pts, it); const TY = trussTypeVoor(el, it.velden?.truss); const t = trussTelling(st, TY);
-        r.kabels = r.kabels || {};
-        for (const [l, k] of Object.entries(t.stukken)) { r.kabels[l] = (r.kabels[l] || 0) + k; r.aantal += k; }
-        r.meter += st.reduce((a, x) => a + x.L, 0); perElement.set(sleutel, r);
-        for (const [naam, k] of [...Object.entries(t.hoeken).map(([n, k2]) => [`${n} ${TY.kort}`, k2]), [`Baseplate ${TY.kort}`, t.voet]]) {
-          if (!k) continue; const hkX = herkomstVan(it, el, std); const s4 = `${el.id}|x|${naam}|h:${hkX}`;
-          const r4 = perElement.get(s4) || { naam, categorie: el.categorie, leverancier: hkX, artikel_id: null, aantal: 0, meter: 0, tekenwijze: 'punt' };
-          r4.aantal += k; perElement.set(s4, r4);
-        }
-        }
+        // Truss: één regel per constructie (vaste vorm of vrij gebouwd), geen losse stukken, hoekstukken of
+        // baseplates. Welke stukken hij gebruikt, bepaalt de leverancier zelf.
+        const vorm = it.velden.truss.vorm; const TYv = trussTypeVoor(el, it.velden.truss);
+        const kort = String(el.eigenschappen?.familie || '').replace(/^truss\s*/i, '') || TYv.kort;
+        const om = vorm?.s ? trussVormNaam(el, vorm, kort) : trussVrijNaam(el, it.velden.truss, trussStukken(naarMeterLijn(it.geometrie.coordinates).pts, it), kort, TYv.B);
+        const s7 = `${el.id}|trussvorm|${om}|h:${hk}`;
+        const r7 = perElement.get(s7) || { naam: om, categorie: el.categorie, leverancier: hk, artikel_id: null, aantal: 0, meter: 0, tekenwijze: 'punt' };
+        r7.aantal += 1; perElement.set(s7, r7);
         for (const d of it.velden.truss.doeken || []) for (const id of [d.voor, d.achter]) {
           if (!id) continue; const o = elementen.get(id); const k = `paneel:${id}`;
           const r6 = perElement.get(k) || { naam: `Truss-doek · ${o ? o.naam : '?'}`, categorie: 'Doeken en drukwerk', leverancier: '', artikel_id: null, aantal: 0, meter: 0, tekenwijze: 'punt' };

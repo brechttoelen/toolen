@@ -23,3 +23,12 @@ describe('trussVormNaam', () => {
     expect(trussVormNaam({ naam: 'Truss H30V (alu)' }, { s: 'kubus', W: 2, D: 2, H: 2.5 }, 'H30V')).toBe('Truss-kubus H30V 2 × 2 × 2,5 m (alu)');
   });
 });
+
+import { trussVrijNaam } from '../components/maps/trussvorm';
+describe('trussVrijNaam', () => {
+  it('buitenmaat en lengte van een vrije truss', () => {
+    const R = rasterVanVorm({ s: 'boog', W: 3, H: 2 });
+    const n = trussVrijNaam({ naam: 'Truss H30V (alu)' }, { raster: R }, rasterStukken(R), 'H30V', 0.29);
+    expect(n).toMatch(/^Trussconstructie H30V 3,58 × 0,29 × .* m, 7 m truss \(alu\)$/);
+  });
+});
