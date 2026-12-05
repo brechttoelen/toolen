@@ -58,7 +58,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
   const zetT = (nt, np) => { terugL.current = [...terugL.current.slice(-60), { t: t0, pts }]; vooruitL.current = []; setTik((x) => x + 1); onZet(nt, np); };
   const bewaar = (R2, dl = doekLijst, type = null) => {
     const Bx = type ? trussTypeVan(type).B : B; const W = wereld(R2, Bx); const np = ankerVoor(W); const o2 = anker(np).naarLokaal(A.naarWereld(R2.o));
-    zetT({ ...t0, ...(type ? { type } : {}), raster: { ...R2, o: [r3(o2[0]), r3(o2[1])] }, stukken: naarTrussOpslag(np, W), doeken: rasterDoeken(R2, dl, Bx, lengtes) }, np);
+    zetT({ ...t0, vorm: null, ...(type ? { type } : {}), raster: { ...R2, o: [r3(o2[0]), r3(o2[1])] }, stukken: naarTrussOpslag(np, W), doeken: rasterDoeken(R2, dl, Bx, lengtes) }, np);
   };
   const terug = () => { const v = terugL.current.pop(); if (!v) return; vooruitL.current.push({ t: t0, pts }); setTik((x) => x + 1); setSel([]); setSelDoek(null); onZet(v.t, v.pts); };
   const opnieuw = () => { const v = vooruitL.current.pop(); if (!v) return; terugL.current.push({ t: t0, pts }); setTik((x) => x + 1); setSel([]); setSelDoek(null); onZet(v.t, v.pts); };

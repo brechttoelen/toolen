@@ -2817,3 +2817,6 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 .fm-dl-register > *, .fm-dl-detail > * { flex-shrink: 0; }
 .fm-dl-kop > .t-knop.hoofd { flex: none; width: auto; }
 .fm-dl-filters .fm-dl-zoek { flex: 0 1 200px; }
+.fm-trussvorm { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.fm-trussvorm .fm-segment button { flex: 1; }
+.fm-trussvorm .fm-ws-maat { flex-wrap: wrap; }
