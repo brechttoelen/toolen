@@ -866,3 +866,42 @@
 .pf-teplannen .pf-koppel { display: block; margin-top: 3px; height: 24px; font: inherit; font-size: 11.5px; color: var(--t-tekst-2); border: 1px solid var(--t-rand); border-radius: 6px; background-color: #fff; max-width: 210px; }
 .pf-contacttabel { table-layout: fixed; width: 100%; } .pf-contacttabel td { overflow: hidden; text-overflow: ellipsis; }
 .pf-contactacties .pf-ster { color: #CDD3DC; } .pf-contactacties .pf-ster.aan { color: #E0A800; } .pf-contactacties .pf-ster:hover { color: #E0B33A; }
+
+/* Voorbereiding */
+.pf-vbvak { flex: 1; min-height: 0; overflow: auto; }
+.pf-vbtabel { table-layout: fixed; width: 100%; }
+.pf-vbtabel tr.pf-vbgroep td { top: 0; }
+.pf-vbtabel tr.pf-vbgroep td > b, .pf-vbtabel tr.pf-vbgroep .pf-link b { color: var(--t-tekst); }
+.pf-vbtabel tr.pf-vbgroep td span { margin-left: 8px; font-weight: 400; color: var(--t-tekst-3, #8A94A6); }
+.pf-vbtabel tr.pf-vbgroep.laat td { background: var(--t-let-op-zacht); }
+.pf-vbtabel tr.pf-vbgroep.laat td > b { color: var(--t-let-op); }
+.pf-vbtabel tr.pf-vbgroep .pf-link { display: inline-flex; align-items: baseline; gap: 0; font: inherit; }
+.pf-vbrij td { vertical-align: top; padding-top: 9px; padding-bottom: 9px; }
+.pf-vbrij td.vink { padding-left: 16px; }
+.pf-vbrij td.wat .pf-rijknop { display: block; text-align: left; }
+.pf-vbrij .meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px; font-size: 12px; color: var(--t-tekst-2); }
+.pf-vbrij .meta > span { display: inline-flex; align-items: center; gap: 4px; }
+.pf-vbrij .meta .ok { color: var(--t-ok, #15803D); }
+.pf-vbrij .meta .wacht { color: var(--t-let-op); }
+.pf-vbrij .meta .info { color: var(--t-tekst-3, #8A94A6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; display: block; }
+.pf-vbrij td.thema { font-size: 13px; color: var(--t-tekst-2); }
+.pf-vbrij td.dl b { display: block; font-weight: 500; font-size: 13px; }
+.pf-vbrij td.dl small { display: block; font-size: 12px; color: var(--t-tekst-3, #8A94A6); }
+.pf-vbrij td.dl.kort small { color: #B45309; font-weight: 600; }
+.pf-vbrij td.dl.laat b, .pf-vbrij td.dl.laat small { color: var(--t-let-op); font-weight: 600; }
+.pf-vbrij td.wie { font-size: 13px; }
+.pf-vbrij.klaar td.wat .pf-rijknop { text-decoration: line-through; color: var(--t-tekst-3, #8A94A6); }
+.pf-aftel { white-space: nowrap; }
+.pf-aftel b { color: var(--t-let-op); }
+.pf-stappen, .pf-bijlagen, .pf-themalijst, .pf-overlijst { display: flex; flex-direction: column; gap: 4px; }
+.pf-stappen .rij, .pf-bijlagen .rij, .pf-themalijst .rij { display: flex; align-items: center; gap: 6px; }
+.pf-stappen .rij > .t-veld, .pf-stappen .rij > input.t-veld, .pf-themalijst .rij > .t-veld { flex: 1; min-width: 0; }
+.pf-stappen .rij.klaar .t-veld { text-decoration: line-through; color: var(--t-tekst-3, #8A94A6); }
+.pf-stappen .rij.nieuw { margin-top: 4px; }
+.pf-bijlagen .rij a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t-blauw); }
+.pf-bijlagen .rij small, .pf-themalijst .rij small { color: var(--t-tekst-3, #8A94A6); font-size: 12px; min-width: 18px; text-align: right; }
+.pf-bijlagen > .t-knop { align-self: flex-start; margin-top: 4px; }
+.pf-overlijst label { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--t-rand); border-radius: 6px; cursor: pointer; }
+.pf-overlijst label.aan { border-color: var(--t-blauw); background: #F3F7FF; }
+.pf-overlijst label span { display: flex; flex-direction: column; }
+.pf-overlijst small { color: var(--t-tekst-2); font-size: 12px; }

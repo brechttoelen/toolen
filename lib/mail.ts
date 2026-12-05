@@ -146,3 +146,17 @@ export function mfaResetMail(g: { naam?: string | null; door?: string | null; or
   const voet = [`Vroeg je dit niet? Laat het ${g.door ? esc(voornaam(g.door)) : "je beheerder"} dan meteen weten en kies een nieuw wachtwoord.`];
   return { onderwerp: "De code op je gsm voor Toolen Maps is gewist", html: mail({ blokken, voet }), tekst: tekstVan(blokken, voet) };
 }
+
+// Herinnering voorbereiding: wat binnenkort moet en (op maandag) wat te laat is.
+export type VbRegel = { titel: string; deadline: string; over: number; plan: string; status?: string | null };
+export function voorbereidingMail(g: { naam?: string | null; binnenkort: VbRegel[]; laat: VbRegel[]; link: string }) {
+  const r = (x: VbRegel) => `<strong>${esc(x.titel)}</strong> · ${esc(x.plan)} · ${dag(x.deadline)} (${x.over < 0 ? `${-x.over} ${x.over === -1 ? "dag" : "dagen"} te laat` : x.over === 0 ? "vandaag" : x.over === 1 ? "morgen" : `over ${x.over} dagen`})${x.status === "wacht" ? " · wacht op extern" : ""}`;
+  const blokken: Blok[] = [{ tekst: voornaam(g.naam) ? `Dag ${esc(voornaam(g.naam))},` : "Dag," }];
+  if (g.binnenkort.length) blokken.push({ tekst: `${g.binnenkort.length === 1 ? "Deze taak uit de voorbereiding heeft" : "Deze taken uit de voorbereiding hebben"} binnenkort een deadline:<br>${g.binnenkort.map(r).join("<br>")}` });
+  if (g.laat.length) blokken.push({ tekst: `${g.laat.length === 1 ? "Deze taak is" : "Deze taken zijn"} te laat:<br>${g.laat.map(r).join("<br>")}` });
+  blokken.push({ knop: "Naar de voorbereiding", link: g.link });
+  const voet = ["Je krijgt deze mail omdat je verantwoordelijk bent voor deze taken en de herinneringen voor deze site aan staan. Vink een taak af in de planning en je hoort er niets meer over."];
+  const n = g.binnenkort.length + g.laat.length;
+  const onderwerp = g.laat.length && !g.binnenkort.length ? `${g.laat.length} ${g.laat.length === 1 ? "taak" : "taken"} te laat in de voorbereiding` : `Voorbereiding: ${n} ${n === 1 ? "deadline" : "deadlines"} om op te letten`;
+  return { onderwerp, html: mail({ blokken, voet }), tekst: tekstVan(blokken, voet) };
+}

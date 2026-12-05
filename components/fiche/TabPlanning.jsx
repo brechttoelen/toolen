@@ -10,6 +10,7 @@ import { leveringInTaak, STANDAARD_DAG } from './itemPlanning';
 import { StatusKeuze, STATUS_TAAK, Seg, Bewaarveld, TabNotities, DagKiezer, Keuze, Zoek, Paneel, SoortInstel, SoortIcoon, soortBalk } from './gedeeld';
 import { opId, soortKleur, soortVol, soortInst, soortSorteer } from './data';
 import TaakPaneel from './TaakPaneel';
+import { useVoorbereiding } from './Voorbereiding';
 import { Icoon } from '../maps/iconen';
 import { useUrlStaat } from '../urlStaat';
 import RijKaart from './RijKaart';
@@ -476,6 +477,7 @@ export default function TabPlanning({ f, planId, naar }) {
     ];
   };
 
+  const vb = useVoorbereiding({ f, actief: sub === 'voorbereiding', onOpen: (id) => setOpen(id), onNieuw: (id) => { if (id) { setNieuwId(id); setOpen(id); } } });
   const taakVolg = [...new Set(groepen.flatMap((g) => g.rijen).filter((r) => r.soort === 'taak').map((r) => r.t.id))];
   const stapTaak = (n) => { const i = taakVolg.indexOf(open); const v = taakVolg[i + n]; if (v) setOpen(v, { vervang: true }); };
   const balk = selIds.length > 0 && f.schrijven && lijstWeer ? (
@@ -496,6 +498,7 @@ export default function TabPlanning({ f, planId, naar }) {
   ) : (
     <div className="pf-planbalk">
       <Seg waarde={sub} onChange={(v) => { setSub(v); setSel(new Set()); }} label="Onderdeel" opties={[['opbouw', 'Opbouw tot afbraak'], ...paginas.map((x) => [`s:${x}`, x]), ['voorbereiding', 'Voorbereiding']]} />
+      {vb.knoppen}
       {lijstWeer && <>
         <Zoek waarde={zoek} onChange={setZoek} placeholder="Zoek taak, wie of waar" />
         <span className="pf-filterwrap" ref={filterRef}>
@@ -519,7 +522,7 @@ export default function TabPlanning({ f, planId, naar }) {
         </span>
         {vandaagK && <span className="pf-knoppen"><button className="t-knop" onClick={() => naarDag(vandaagK)}>Vandaag</button></span>}
       </>}
-      <div className="pf-vul" />
+      {sub !== 'voorbereiding' && <div className="pf-vul" />}
       {lijstWeer && teplannen.length > 0 && (
         <span className="pf-levmenu pf-tpmenu">
           <button className={`t-knop ${tpOpen ? 'aan' : ''}`} aria-expanded={tpOpen} title="Leveranciers met materiaal maar zonder levering of ophaling" onClick={() => setTpOpen(!tpOpen)}>Nog in te plannen <span className="pf-tpbol">{teplannen.length}</span></button>
@@ -539,14 +542,14 @@ export default function TabPlanning({ f, planId, naar }) {
           </div>}
         </span>
       )}
-      <span className="pf-levmenu pf-meermenu">
+      {sub !== 'voorbereiding' && <span className="pf-levmenu pf-meermenu">
         <button className={`t-knop ${meerOpen || notOpen ? 'aan' : ''}`} aria-expanded={meerOpen} aria-label="Meer" title="Meer" onClick={() => setMeerOpen(!meerOpen)}>⋯{nNotities ? <span className="pf-tpbol" style={{ marginLeft: 6, background: '#6B7280' }}>{nNotities}</span> : null}</button>
         {meerOpen && <div className="pf-levpop pf-meerpop" role="menu">
           {lijstWeer && <button role="menuitem" onClick={() => { setMeerOpen(false); naarDag(wedK); }}>Naar de wedstrijd</button>}
           <button role="menuitem" onClick={() => { setMeerOpen(false); setNotOpen(!notOpen); }}>Notities{nNotities ? ` · ${nNotities} open` : ''}</button>
           {lijstWeer && <span className="pf-stil pf-klein" style={{ padding: '4px 10px' }}>{takenTotaal.length} taken · {nOpen} open</span>}
         </div>}
-      </span>
+      </span>}
       {lijstWeer && f.schrijven && <button className="t-knop hoofd" onClick={() => nieuweTaak()}>+ Taak</button>}
     </div>
   );
@@ -613,7 +616,7 @@ export default function TabPlanning({ f, planId, naar }) {
         </div>
       </>}
 
-      {sub === 'voorbereiding' && <Voorbereiding f={f} onOpen={setOpen} />}
+      {vb.inhoud}
       {notOpen && !open && <Paneel naast titel="Notities" sub="Planning" onSluit={() => setNotOpen(false)}><TabNotities f={f} tab="planning" /></Paneel>}
       {soortPop && (() => { const lijst = soorten.filter((x) => x !== 'Alles'); return (
         <SoortInstel soorten={lijst} inst={(x) => soortInst(f, x)} vol={(x) => soortVol(f, x)} verborgen={soortWeg} vast={['Levering']} uit={!f.schrijven} sub={f.event ? `Geldt voor alle sites van ${f.event.naam}.` : 'Geldt voor deze site.'}
@@ -625,37 +628,9 @@ export default function TabPlanning({ f, planId, naar }) {
       ); })()}
       {lOpen && !open && <Paneel naast titel={lOpen.naam || levTitel(lOpen)} sub={`${lOpen.soort === 'ophaling' ? 'Ophaling' : 'Levering'} · ${dagNaam(plan, lOpen.anker, lOpen.dag)}${lOpen.uur_van ? ` · ${uurKort(lOpen.uur_van)}` : ''}`} onSluit={() => setLevOpen(null)}
         voet={<><span style={{ flex: 1 }} /><button className="t-knop hoofd" onClick={() => setLevOpen(null)}>Klaar</button></>}>{levInhoud(lOpen)}</Paneel>}
-      {open && <TaakPaneel key={open} naast f={f} taakId={open} instelOpen={open === nieuwId} nieuw={open === nieuwId} onLevering={(lid) => { setOpen(null); setNieuwId(null); setLevOpen(lid); setLevInstel(false); f.meld('Omgezet: deze regel is nu een levering of ophaling van die leverancier.'); }} onSluit={() => { setOpen(null); setNieuwId(null); }} vorige={lijstWeer && taakVolg.indexOf(open) > 0 ? () => stapTaak(-1) : null} volgende={lijstWeer && taakVolg.indexOf(open) >= 0 && taakVolg.indexOf(open) < taakVolg.length - 1 ? () => stapTaak(1) : null} />}
+      {open && <TaakPaneel key={open} naast f={f} taakId={open} instelOpen={open === nieuwId} nieuw={open === nieuwId} onLevering={(lid) => { setOpen(null); setNieuwId(null); setLevOpen(lid); setLevInstel(false); f.meld('Omgezet: deze regel is nu een levering of ophaling van die leverancier.'); }} onSluit={() => { setOpen(null); setNieuwId(null); }} vorige={sub === 'voorbereiding' ? (vb.volg.indexOf(open) > 0 ? () => setOpen(vb.volg[vb.volg.indexOf(open) - 1], { vervang: true }) : null) : lijstWeer && taakVolg.indexOf(open) > 0 ? () => stapTaak(-1) : null} volgende={sub === 'voorbereiding' ? (vb.volg.indexOf(open) >= 0 && vb.volg.indexOf(open) < vb.volg.length - 1 ? () => setOpen(vb.volg[vb.volg.indexOf(open) + 1], { vervang: true }) : null) : lijstWeer && taakVolg.indexOf(open) >= 0 && taakVolg.indexOf(open) < taakVolg.length - 1 ? () => stapTaak(1) : null} />}
     </div>
   );
 }
 
-function Voorbereiding({ f, onOpen }) {
-  const lijst = (f.d.taken || []).filter((t) => t.voorbereiding);
-  const [tekst, setTekst] = useState('');
-  const toe = async () => { const t = tekst.trim(); if (!t) return; await f.voegToe('taken', { titel: t, voorbereiding: true }); setTekst(''); };
-  const open = lijst.filter((t) => t.status !== 'klaar'); const klaar = lijst.filter((t) => t.status === 'klaar');
-  const rij = (t) => (
-    <tr key={t.id} className={t.status === 'klaar' ? 'klaar' : ''}>
-      <td style={{ width: 34 }}><input type="checkbox" checked={t.status === 'klaar'} disabled={!f.schrijven} onChange={() => f.wijzig('taken', t.id, { status: t.status === 'klaar' ? 'open' : 'klaar' })} aria-label="Afvinken" /></td>
-      <td><button className="pf-rijknop wat" onClick={() => onOpen(t.id)}>{t.titel}</button>{t.info && <small>{t.info}</small>}</td>
-      <td style={{ width: 140 }}>{t.deadline_dag != null ? dagNaam(f.plan, t.deadline_anker || 'start', t.deadline_dag) : <span className="pf-stil">Geen deadline</span>}</td>
-      <td style={{ width: '20%' }}>{wieTekst(t, null, f) || <span className="pf-stil">–</span>}</td>
-    </tr>
-  );
-  return <>
-    <div className="t-melding">Wat vóór de opbouw geregeld moet zijn: vergunningen, brieven, bestellingen. Zonder dag, eventueel met een deadline.</div>
-    {f.schrijven && <div className="pf-rij"><input className="t-veld" style={{ flex: 1 }} value={tekst} onChange={(e) => setTekst(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && toe()} placeholder="Nieuwe voorbereidende taak" aria-label="Nieuwe voorbereidende taak" /><button className="t-knop hoofd" onClick={toe}>Toevoegen</button></div>}
-    <div className="pf-tabvak"><table className="pf-tabel">
-      <thead><tr><th /><th>Taak</th><th>Deadline</th><th>Wie</th></tr></thead>
-      <tbody>
-        {!lijst.length && <tr><td colSpan={4} className="pf-leeg">Nog geen voorbereidende taken.</td></tr>}
-        {open.length > 0 && <tr className="groep let-op"><td colSpan={4}>Nog open · {open.length}</td></tr>}
-        {open.map(rij)}
-        {klaar.length > 0 && <tr className="groep"><td colSpan={4}>Klaar · {klaar.length}</td></tr>}
-        {klaar.map(rij)}
-      </tbody>
-    </table></div>
-  </>;
-}
 

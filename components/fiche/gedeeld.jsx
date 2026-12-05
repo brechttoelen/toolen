@@ -6,7 +6,7 @@ import { Icoon } from '../maps/iconen';
 import { wedstrijd, datumVan, vanDatum, isoDag, label as dagLabel } from './dagen';
 
 export const STATUS_TAAK = [['open', 'Open'], ['bevestigd', 'Bevestigd'], ['klaar', 'Klaar']];
-export const statusKlas = (s) => ({ klaar: 'ok', bevestigd: 'blauw', op_site: 'ok', terug: 'ok', gepakt: 'blauw', gefactureerd: 'ok', afgesloten: 'ok', bevestigd_lev: 'blauw', offerte: 'blauw', betaald: 'ok', goedgekeurd: 'ok', betwist: 'let-op', afgewezen: 'let-op' }[s] || '');
+export const statusKlas = (s) => ({ klaar: 'ok', bevestigd: 'blauw', bezig: 'blauw', wacht: 'let-op', op_site: 'ok', terug: 'ok', gepakt: 'blauw', gefactureerd: 'ok', afgesloten: 'ok', bevestigd_lev: 'blauw', offerte: 'blauw', betaald: 'ok', goedgekeurd: 'ok', betwist: 'let-op', afgewezen: 'let-op' }[s] || '');
 
 // Status als keuzelijst in een tabel.
 export function StatusKeuze({ waarde, opties, onChange, label, uit = false }) {

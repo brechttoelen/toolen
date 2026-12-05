@@ -6,6 +6,7 @@
   ],
   "ignoreCommand": "sh scripts/bouwen-nodig.sh",
   "crons": [
-    { "path": "/api/platform/kaartbronnen", "schedule": "20 5 * * *" }
+    { "path": "/api/platform/kaartbronnen", "schedule": "20 5 * * *" },
+    { "path": "/api/platform/voorbereiding", "schedule": "40 5 * * *" }
   ]
 }
