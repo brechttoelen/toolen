@@ -115,3 +115,25 @@ describe('mobiliteit: één aantal voor alle delen', () => {
     expect(r.plaatsen).toBe(249);
   });
 });
+
+describe('mobiliteit: focus op één parking en omschrijving voor de export', () => {
+  it('parkingFocus geeft de delen, wagens, het materiaal en de route', async () => {
+    const { parkingFocus, mobOmschrijving } = await import('../components/maps/mobiliteit');
+    const nadar = { id: 'nadar', naam: 'Nadar', categorie: 'Hekken en afsluitingen', tekenwijze: 'lijn', eenheid_m: 2.5, eigenschappen: {} };
+    const plan = { instellingen: { mobiliteit: { groepen: [{ id: 'rood', naam: 'Rood', kleur: '#A52714' }], dagen: [{ id: 'zo', naam: 'Zondag' }] } } };
+    const items = [
+      { id: 'a', soort: 'vlak', naam: 'Parking A', geometrie: { type: 'Polygon', coordinates: vak }, velden: { mob: { soort: 'parking', groep: 'rood', plaatsen: 100 } } },
+      { id: 'w', element_id: 'auto', soort: 'element', geometrie: { type: 'Point', coordinates: [3.0005, 51.0002] }, parameters: {} },
+      { id: 'h', element_id: 'nadar', soort: 'element', laag_id: 'mh', geometrie: { type: 'LineString', coordinates: [[3.0002, 51.0001], [3.0006, 51.0001]] }, parameters: {} },
+      { id: 'r', soort: 'lijn', naam: 'Route rood', geometrie: { type: 'LineString', coordinates: [[3, 51], [3.01, 51]] }, velden: { mob: { soort: 'aanrijroute', groep: 'rood', op: ['zo'] } } },
+      { id: 'x', element_id: 'nadar', soort: 'element', laag_id: 'mh', geometrie: { type: 'LineString', coordinates: [[3.02, 51.02], [3.0201, 51.02]] }, parameters: {} },
+    ];
+    const r = mobBerekening({ plan, items, lagenMap: new Map([['mh', { id: 'mh', naam: 'MOB Hekwerken' }]]), elementenMap: new Map([['auto', auto], ['nadar', nadar]]) });
+    expect([...parkingFocus(r, 'a')].sort()).toEqual(['a', 'h', 'r', 'w']);
+    expect(parkingFocus(r, 'x')).toBe(null);
+    const t = mobOmschrijving(items[0], r, null);
+    expect(t).toContain('Zone: Rood'); expect(t).toContain('Plaatsen: 100'); expect(t).toContain('Aanrijroute: Route rood'); expect(t).toContain('Nadar');
+    expect(mobOmschrijving(items[3], r, null)).toContain('Geldt op: Zondag');
+    expect(mobOmschrijving(items[2], r, nadar)).toContain('Hoort bij: Parking A');
+  });
+});

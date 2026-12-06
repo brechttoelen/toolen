@@ -64,6 +64,7 @@ import OnderleggerGrepen from './OnderleggerGrepen';
 import { zetOnderleggers, naarLokaal, pasAan, pasAanVast, planTransform, nieuweOnderlegger, dxfGeojson, laadDxf, pdfLijnen, bewaarVectorOnderlegger } from './onderlegger';
 import StroomPaneel from './StroomPaneel';
 import MobiliteitPaneel, { useMobDag } from './MobiliteitPaneel';
+import { mobBerekening, parkingFocus, mobOmschrijving } from './mobiliteit';
 import { MOB_DELEN, mobLaagVoor } from './werkruimtes';
 import { stroomVan, berekenStroom, kabellijstCsv, KABEL_KLEUR, kabelSpanning, kabelDoelen, kabelTypeVoor, koppelVoeding, voedingLijnen } from './stroom';
 import SignalisatiePaneel from './SignalisatiePaneel';
@@ -2247,7 +2248,11 @@ export default function Editor({ planId }) {
   // ---------- Werkruimte: relevante items, kerncijfers ----------
   const itemsMap = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const mobDag = useMobDag(plan?.id);
-  const wrFocus = useMemo(() => (werkruimte === 'plan' ? null : relevanteItems(werkruimte, { plan, items, lagenMap, elementenMap, modus: signModus, dag: mobDag })), [werkruimte, plan, items, lagenMap, elementenMap, signModus, mobDag]);
+  const wrBasis = useMemo(() => (werkruimte === 'plan' ? null : relevanteItems(werkruimte, { plan, items, lagenMap, elementenMap, modus: signModus, dag: mobDag })), [werkruimte, plan, items, lagenMap, elementenMap, signModus, mobDag]);
+  // Mobiliteit: de berekening (voor de focus op één parking en "Hoort bij" in de selectiebalk).
+  const mobR = useMemo(() => { if (werkruimte !== 'sign' || !['parkeren', 'shuttle', 'fiets'].includes(signModus)) return null; try { return mobBerekening({ plan, items, lagenMap, elementenMap, dag: mobDag }); } catch { return null; } }, [werkruimte, signModus, plan, items, lagenMap, elementenMap, mobDag]);
+  // Een parking gekozen: alleen die parking met haar wagens, materiaal, route en shuttle blijft in kleur.
+  const wrFocus = useMemo(() => (mobR && geselecteerd && !extra.length ? parkingFocus(mobR, geselecteerd) : null) || wrBasis, [mobR, geselecteerd, extra, wrBasis]);
   const veiligRes = useMemo(() => (werkruimte === 'veiligheid' && plan ? (() => { try { return tentChecklist({ plan, items, elementenMap, opDeGrond, afstand: afstandTussen }); } catch { return null; } })() : null), [werkruimte, plan, items, elementenMap]);
   const brandingRes = useMemo(() => (werkruimte === 'branding' ? brandingTelling(items, elementenMap) : null), [werkruimte, items, elementenMap]);
   const tvRes = useMemo(() => (werkruimte === 'tv' ? tvTelling(items, elementenMap, geo.lengte) : null), [werkruimte, items, elementenMap]);
@@ -4904,6 +4909,15 @@ export default function Editor({ planId }) {
         const { verkeersplanPdf } = await import('./verkeerPdf');
         const m = await verkeersplanPdf({ plan: s0.plan, items: s0.items, voortgang: setExportBezig });
         if (m?.length) bericht = (m.join(' '));
+      } else if (id === 'mobkml') {
+        const { naarKml, download } = await import('./uitwisseling');
+        const mobL = s0.lagen.filter((l) => l.map === 'Mobiliteit' || /^mob\b/i.test(l.naam || ''));
+        const ids = new Set(mobL.map((l) => l.id));
+        const r = mobBerekening({ plan: s0.plan, items: s0.items, lagenMap, elementenMap });
+        const lijst = s0.items.filter((x) => ids.has(x.laag_id) && !x.verborgen && x.geometrie && !x.velden?.binnen).map((x) => ({ ...x, naam: x.naam || elementenMap.get(x.element_id)?.naam || '', notitie: mobOmschrijving(x, r, elementenMap.get(x.element_id)) || null }));
+        if (!lijst.length) return 'Nog niets in de lagen van Mobiliteit.';
+        download(naarKml({ plan: { ...s0.plan, naam: `${s0.plan.naam} - Mobiliteit` }, lagen: mobL, items: lijst, stijlVan: (x) => effectieveStijl(x, lagenMap.get(x.laag_id), elementenMap.get(x.element_id)) }), `Mobiliteit - ${s0.plan.naam}.kml`, 'application/vnd.google-earth.kml+xml');
+        bericht = `${lijst.length} objecten in ${mobL.length} lagen geëxporteerd naar KML.`;
       } else if (id === 'verkeerlijst') {
         laadCsv(verkeerStuklijstCsv(verkeerStuklijst(s0.items, instVerkeer(s0.plan))), `Verkeerssignalisatie stuklijst - ${s0.plan.naam}.csv`);
       } else if (id === 'brandingplan') {
@@ -5152,6 +5166,23 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 <option value="verdeel-h">Gelijk verdelen horizontaal</option><option value="verdeel-v">Gelijk verdelen verticaal</option>
               </select>
               <button onClick={() => multiActie('dupliceren')}>Dupliceren</button>
+              {mobR && mobR.parkings.length > 0 && (() => {
+                const kan = items.filter((x) => selectie.includes(x.id) && x.element_id && !x.velden?.mob && !x.vergrendeld);
+                if (!kan.length) return null;
+                const nu = [...new Set(kan.map((x) => x.velden?.mob_bij || ''))];
+                return (
+                  <select aria-label="Hoort bij parking" title="Bij welke parking het geselecteerde materiaal hoort" value={nu.length === 1 ? (nu[0] && nu[0] !== 'geen' ? (mobR.parkingVan.get(nu[0])?.it.id || '') : nu[0]) : '-'} onChange={(e) => {
+                    const v = e.target.value; if (v === '-') return;
+                    for (const x of kan) { const velden = { ...(x.velden || {}) }; if (v) velden.mob_bij = v; else delete velden.mob_bij; wijzigItem(x.id, { velden }); }
+                    setMelding(`${kan.length} ${kan.length === 1 ? 'item hoort' : 'items horen'} ${v === 'geen' ? 'bij geen parking' : v ? `bij ${mobR.parkingVan.get(v)?.naam || 'de parking'}` : 'weer vanzelf bij de dichtste parking'}.`);
+                  }}>
+                    {nu.length !== 1 && <option value="-">Hoort bij: verschillend</option>}
+                    <option value="">Hoort bij: vanzelf</option>
+                    {mobR.parkings.map((q) => <option key={q.it.id} value={q.it.id}>Hoort bij: {q.naam}</option>)}
+                    <option value="geen">Hoort bij: geen parking</option>
+                  </select>
+                );
+              })()}
               {(() => {
                 const sel = items.filter((x) => selectie.includes(x.id)); const nu = [...new Set(sel.map((x) => x.laag_id))];
                 return (
@@ -5612,7 +5643,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               {tab === 'sign' && heeftModule('signalisatie') && werkruimte === 'sign' && ['parkeren', 'shuttle', 'fiets'].includes(signModus) && (
                 <MobiliteitPaneel plan={plan} items={items} lagen={lagen} elementenMap={elementenMap} schrijven={schrijven} modus={signModus} onModus={setSignModus}
                   onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} onWijzigItem={(id, patch) => wijzigItem(id, patch)} geselecteerd={geselecteerd}
-                  onTool={(id) => { const t = wrTool(id); if (t) kiesWrTool(t, 200); }} />
+                  onTool={(id) => { const t = wrTool(id); if (t) kiesWrTool(t, 200); }} onExport={async (id) => { const m = await exporteer(id); if (typeof m === 'string' && m) setMelding(m); }} />
               )}
               {tab === 'sign' && heeftModule('signalisatie') && !(werkruimte === 'sign' && ['parkeren', 'shuttle', 'fiets'].includes(signModus)) && (
                 <SignalisatiePaneel plan={plan} items={items} schrijven={schrijven} geselecteerd={geselecteerd} onRouteAanpassen={routeAanpassen} zonderDetail={werkruimte === 'sign'}

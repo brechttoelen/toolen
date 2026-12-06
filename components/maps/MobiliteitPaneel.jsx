@@ -127,12 +127,13 @@ function TekstVeld({ waarde, onBewaar, placeholder = '', uit = false }) {
   );
 }
 
-export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, schrijven, modus, onModus, onPlan, onKiesItem, onWijzigItem, onTool, geselecteerd }) {
+export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, schrijven, modus, onModus, onPlan, onKiesItem, onWijzigItem, onTool, onExport, geselecteerd }) {
   const lagenMap = useMemo(() => new Map(lagen.map((l) => [l.id, l])), [lagen]);
   const dag = useMobDag(plan?.id);
   const r = useMemo(() => mobBerekening({ plan, items, lagenMap, elementenMap, dag }), [plan, items, lagenMap, elementenMap, dag]);
   const [open, setOpen] = useState(null); // groep-id waarvan de instellingen open staan
   const [dagenOpen, setDagenOpen] = useState(false);
+  const [perParking, setPerParking] = useState(false); // materiaal per soort of per parking
   const ro = !schrijven;
   const inst = r.inst;
   const zetInst = (patch) => onPlan({ instellingen: { ...(plan?.instellingen || {}), mobiliteit: { ...inst, ...patch } } });
@@ -267,8 +268,17 @@ export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, sch
             {!r.zonderGroep.length && <div className="fm-sub">{r.parkings.length ? 'Elke parking hoort bij een groep.' : 'Teken een parking als vlak: de planning schat de plaatsen uit de oppervlakte en telt de wagens die je erin zet.'}</div>}
           </div>
           <div className="fm-sectie">
-            <div className="fm-kop">Materiaal op de parkings</div>
-            {r.materiaalTotaal.map((x) => <div key={x.el.id} className="fm-sub">{materiaalTekst(x)}</div>)}
+            <div className="fm-kop" style={{ display: 'flex', alignItems: 'center' }}>Materiaal<span style={{ flex: 1 }} />
+              <span className="fm-segment"><button type="button" className={perParking ? '' : 'aan'} onClick={() => setPerParking(false)}>Per soort</button><button type="button" className={perParking ? 'aan' : ''} onClick={() => setPerParking(true)}>Per parking</button></span>
+            </div>
+            {!perParking && r.materiaalTotaal.map((x) => <div key={x.el.id} className="fm-sub">{materiaalTekst(x)}</div>)}
+            {perParking && r.parkings.filter((q) => q.materiaal.length).map((q) => (
+              <div key={q.it.id} style={{ marginBottom: 6 }}>
+                <button type="button" className={`fm-mobrij${r.parkingVan.get(geselecteerd) === q ? ' aan' : ''}`} onClick={() => onKiesItem(q.it.id)}><span className="naam">{q.naam}</span><span className="cijfer"><small>{q.materiaal.length} soort{q.materiaal.length === 1 ? '' : 'en'}</small></span></button>
+                {q.materiaal.map((x) => <div key={x.el.id} className="fm-sub" style={{ paddingLeft: 10 }}>{materiaalTekst(x)}</div>)}
+              </div>
+            ))}
+            {perParking && r.materiaalTotaal.length > 0 && !r.parkings.some((q) => q.materiaal.length) && <div className="fm-sub">Er staat nog geen materiaal in of bij een parking.</div>}
             {!r.materiaalTotaal.length && <div className="fm-sub">Nog geen hekken, rijplaten of lichtmasten in de MOB-lagen.</div>}
             {r.materiaalLos.length > 0 && (
               <div className="fm-veld" style={{ marginTop: 8 }}>Hoort nog nergens bij
@@ -277,6 +287,12 @@ export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, sch
             )}
             <label className="fm-veld" style={{ marginTop: 8 }}>Hoort vanzelf bij een parking binnen (m)<GetalVeld waarde={inst.marge} placeholder={String(MARGE_M)} uit={ro} onBewaar={(v) => zetInst({ marge: v })} /></label>
           </div>
+          {onExport && (
+            <div className="fm-sectie">
+              <button type="button" className="fm-knop" style={{ width: '100%' }} onClick={() => onExport('mobkml')}><Icoon naam="pijlomlaag" maat={15} /> Exporteren naar KML</button>
+              <div className="fm-sub">Alle lagen van Mobiliteit, met plaatsen, dagen en materiaal in de omschrijving. Te openen in Google My Maps of Google Earth.</div>
+            </div>
+          )}
         </>
       )}
 

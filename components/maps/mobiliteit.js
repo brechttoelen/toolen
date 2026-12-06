@@ -94,13 +94,13 @@ export function mobBerekening({ plan, items, lagenMap, elementenMap, dag = null 
   const dagId = dag && (inst.dagen || []).some((d) => d.id === dag) ? dag : null;
   // Elk getekend vlak apart; daarna worden de delen van één parking samengeteld.
   const vlakken = zichtbaar.filter((i) => mobVan(i)?.soort === 'parking' && i.geometrie.type === 'Polygon').map((it) => {
-    const mob = mobVan(it); let n = 0; let poly = null; let rand = null; let bbox = null;
+    const mob = mobVan(it); let n = 0; let poly = null; let rand = null; let bbox = null; const wagenIds = new Set();
     try {
       poly = turf.polygon(it.geometrie.coordinates); rand = turf.lineString(it.geometrie.coordinates[0]); bbox = turf.bbox(poly);
       const [x0, y0, x1, y1] = bbox;
       for (const w of wagens) for (const pl of w.plekken) {
         if (pl.geteld || !pl.m || pl.m[0] < x0 || pl.m[0] > x1 || pl.m[1] < y0 || pl.m[1] > y1) continue;
-        if (turf.booleanPointInPolygon(pl.m, poly)) { pl.geteld = true; n += pl.n; binnenGeteld.set(w.it.id, (binnenGeteld.get(w.it.id) || 0) + pl.n); }
+        if (turf.booleanPointInPolygon(pl.m, poly)) { pl.geteld = true; n += pl.n; wagenIds.add(w.it.id); binnenGeteld.set(w.it.id, (binnenGeteld.get(w.it.id) || 0) + pl.n); }
       }
     } catch { poly = null; /* ongeldig vlak */ }
     const opp = oppervlakte(it.geometrie);
@@ -111,7 +111,7 @@ export function mobBerekening({ plan, items, lagenMap, elementenMap, dag = null 
     const dicht = d?.open === false; const dagPlaatsen = Number(d?.plaatsen) > 0 ? Number(d.plaatsen) : null;
     const plaatsen = dicht ? 0 : dagPlaatsen ?? zelf ?? (n || geschat);
     const bron = dicht ? 'dicht' : dagPlaatsen != null ? 'deze dag' : zelf != null ? 'opgegeven' : n ? 'geteld' : 'geschat';
-    return { it, mob, naam: it.naam || 'Parking', opp, geteld: n, geschat, zelf, dicht, plaatsen, standaard: zelf ?? (n || geschat), bron, pos: middelpunt(it.geometrie), poly, rand, bbox };
+    return { it, mob, naam: it.naam || 'Parking', opp, geteld: n, geschat, zelf, dicht, plaatsen, standaard: zelf ?? (n || geschat), bron, pos: middelpunt(it.geometrie), poly, rand, bbox, wagenIds };
   });
   // Deel van een andere parking: het hoofdvlak draagt de naam, de doelgroep en de som.
   const vlakVan = new Map(vlakken.map((v) => [v.it.id, v]));
@@ -235,4 +235,43 @@ export function groepenUitLagen(lagen, bestaand = []) {
     uit.push({ id: `g${Math.random().toString(36).slice(2, 8)}`, naam: naam ? `Parking ${naam.toLowerCase()}` : 'Parking', kleur: kw ? NAAMKLEUR[kw] : l.kleur || KLEUREN[uit.length % KLEUREN.length], nodig: null, laag_ids: [l.id] });
   }
   return uit;
+}
+
+// Alles wat bij één parking hoort (voor de focus op de kaart): haar delen, de wagens erin, haar materiaal,
+// haar aanrijroute en de shuttle en haltes van haar zone. `id` mag ook een deel zijn.
+export function parkingFocus(r, id) {
+  const p = r?.parkingVan?.get(id); if (!p) return null;
+  const set = new Set();
+  for (const d of p.delen) { set.add(d.it.id); for (const w of d.wagenIds || []) set.add(w); }
+  for (const m of p.materiaal) for (const x of m.ids) set.add(x);
+  for (const x of [...p.routes, ...p.shuttles, ...p.haltes]) set.add(x.it.id);
+  return set;
+}
+
+// Tekst bij een item in de KML-export: wat de werkplek erover weet, gevolgd door de eigen notitie.
+export function mobOmschrijving(it, r, el) {
+  const m = mobVan(it); const d = []; const groep = (id) => r.groepen.find((g) => g.id === id)?.naam;
+  const dagNaam = (id) => (r.inst.dagen || []).find((x) => x.id === id)?.naam || id;
+  const op = Array.isArray(m?.op) && m.op.length ? `Geldt op: ${m.op.map(dagNaam).join(', ')}` : null;
+  if (m?.soort === 'parking') {
+    const p = r.parkingVan.get(it.id); const hoofd = p?.it.id === it.id;
+    if (p?.groep && groep(p.groep)) d.push(`Zone: ${groep(p.groep)}`);
+    if (p && hoofd) d.push(`Plaatsen: ${p.plaatsen} (${p.bron})`); else if (p) d.push(`Deel van ${p.naam}`);
+    for (const [k, v] of Object.entries(m.dagen || {})) d.push(`${dagNaam(k)}: ${v.open === false ? 'dicht' : `${v.plaatsen} plaatsen`}`);
+    if (m.open) d.push(`Open: ${m.open}`); if (m.steward) d.push(`Steward: ${m.steward}`);
+    if (p && hoofd && p.routes.length) d.push(`Aanrijroute: ${p.routes.map((x) => x.naam).join(', ')}`);
+    if (p && hoofd && p.materiaal.length) d.push(`Materiaal: ${p.materiaal.map((x) => `${x.stuks} × ${x.naam}${x.meter > 0 ? ` (${Math.round(x.meter)} m)` : ''}`).join(', ')}`);
+  } else if (m?.soort === 'shuttle') {
+    const s = r.shuttles.find((x) => x.it.id === it.id);
+    if (groep(m.groep)) d.push(`Zone: ${groep(m.groep)}`); if (op) d.push(op);
+    if (s?.perUur) d.push(`${s.perUur} personen per uur, ${s.bussen} bussen, rit ${s.rit} min`);
+  } else if (m) {
+    if (groep(m.groep)) d.push(`Zone: ${groep(m.groep)}`); if (op) d.push(op);
+  } else if (el) {
+    const mt = maten(it, el); const stuks = mt.stuks != null ? mt.stuks : Math.max(1, Math.round(Number(it.parameters?.aantal) || 1));
+    d.push(`${stuks} × ${el.naam}${it.geometrie.type === 'LineString' && mt.lengte ? ` (${Math.round(mt.lengte)} m)` : ''}`);
+    const bij = r.bijVan.get(it.id)?.parking; if (bij) d.push(`Hoort bij: ${bij.naam}`);
+  }
+  if (it.notitie) d.push(it.notitie);
+  return d.join('\n');
 }
