@@ -84,9 +84,12 @@ export default function Delen({
   const zonderBinnen = useMemo(() => items.filter((i) => !i.velden?.binnen), [items]);
 
   // ---------- Bewaren ----------
+  // Meteen op het scherm, daarna naar de databank (een vinkje mag niet op de server wachten). Lukt het niet, dan terug.
   const bewaar = async (id, patch) => {
+    let vorig = null;
+    setLinks((ls) => ls.map((x) => { if (x.id !== id) return x; vorig = x; return { ...x, ...patch }; }));
     const { data, error } = await maps().from('deel_links').update(patch).eq('id', id).select().single();
-    if (error) { setFout(foutTekst(error)); return null; }
+    if (error) { setFout(foutTekst(error)); if (vorig) setLinks((ls) => ls.map((x) => (x.id === id ? vorig : x))); return null; }
     setFout(''); setLinks((ls) => ls.map((x) => (x.id === id ? data : x)));
     return data;
   };
