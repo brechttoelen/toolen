@@ -115,6 +115,17 @@ export function dossierGegevens({ stroom, items, elementenMap, plan, fasen = [] 
       vast: b.item.vast || null,
     };
   });
+  // Nog aan te sluiten: verbruikers en kasten zonder voeding (een item met meerdere aansluitingen: één rij met het aantal).
+  const losMap = new Map();
+  for (const k of stroom.knopen.values()) {
+    if (!k.los || (k.s.rol !== 'verbruiker' && k.s.rol !== 'kast') || k.item.vast) continue;
+    const id = basisId(k.id); const x = losMap.get(id) || { item: k.item, el: k.el, rol: k.s.rol, naam: (k.item.naam || k.el?.naam || k.naam || '').trim() || 'Zonder naam', aansl: [], kw: 0, pos: geo.middelpunt(k.item.geometrie) };
+    x.aansl.push({ ampere: k.s.ampere || null, fase: k.s.fase || '3F' }); x.kw += Number(k.s.kw) || 0; losMap.set(id, x);
+  }
+  const los = [...losMap.values()].sort((a, b) => a.naam.localeCompare(b.naam, 'nl')).map((x, n) => {
+    const tel = new Map(); for (const a of x.aansl) { const t = `${a.ampere || '?'} A${a.fase === '3F' ? '' : ` ${a.fase}`}`; tel.set(t, (tel.get(t) || 0) + 1); }
+    return { ...x, nr: `N${n + 1}`, aansluiting: [...tel].map(([t, c]) => (c > 1 ? `${c} × ${t}` : t)).join(' + '), lev: hkVan(x.item, x.el, std) || '' };
+  });
   // Tanks (brandstof) en andere leverpunten in de categorie Elektriciteit die geen bron zijn.
   const tanks = items.filter((i) => { const e = i.element_id ? elementenMap.get(i.element_id) : null; return e && /tank|brandstof|diesel/i.test(e.naam || '') && !e.eigenschappen?.kva; })
     .map((i, n) => { const e = elementenMap.get(i.element_id); return { nr: `T${n + 1}`, item: i, titel: e.naam, lev: hkVan(i, e, std) || 'Leverancier nog kiezen', pos: geo.middelpunt(i.geometrie), wanneer: faseNaam(i) }; });
@@ -141,7 +152,7 @@ export function dossierGegevens({ stroom, items, elementenMap, plan, fasen = [] 
     for (const c of g.kabels) { const el2 = c.item.element_id ? elementenMap.get(c.item.element_id) : null; const hk = hkVan(c.item, el2, std) || ''; const sl = `${c.type}|${hk}`; const x = kabelTypes.get(sl) || { type: c.type, leverancier: hk, stukken: {}, codes: [] }; for (const [l, n] of Object.entries(c.stukken || {})) x.stukken[l] = (x.stukken[l] || 0) + n; x.codes.push(`${c.p.nr}.${c.code}`); kabelTypes.set(sl, x); }
     return { nr: `B${i + 1}`, naam, host: h, omtrek: omtrekLokaal(h, items.filter((x) => x.velden?.binnen?.host === h.id)), verd: g.verd, rijen: g.rijen, kabels: g.kabels, punten: [...g.punten], inhoud, kasten: [...kasten.values()], kabelTypes: [...kabelTypes.values()] };
   });
-  return { punten, tanks, binnen: binnenLijst, itemsById, gelijktijdigheid: stroom.gelijktijdigheid };
+  return { punten, tanks, binnen: binnenLijst, los, itemsById, gelijktijdigheid: stroom.gelijktijdigheid };
 }
 
 // Omtrek van de tent of het gebouw in het stelsel van het binnenplan: de verschuiving en draaiing tussen kaart
@@ -304,7 +315,7 @@ export async function stroomDossierPdf({ plan, lagen, items, elementenMap, fase,
   stap?.(kNu++, nKaart, 'Leverplan');
   voortgang('Leverplan…');
   const overzichtItems = items.map((it) => (alleIds.has(it.id) ? it : dim(it, false)));
-  const ptGeoms = [...d.punten.map((p) => p.b.item.geometrie), ...d.tanks.map((t) => t.item.geometrie)].filter(Boolean);
+  const ptGeoms = [...d.punten.map((p) => p.b.item.geometrie), ...d.tanks.map((t) => t.item.geometrie), ...(d.los || []).map((x) => x.item.geometrie)].filter(Boolean);
   const r1 = await maakPdf({
     plan, lagen, items: overzichtItems, elementenMap, fase, voortgang: () => {},
     inst: {
@@ -318,6 +329,7 @@ export async function stroomDossierPdf({ plan, lagen, items, elementenMap, fase,
         const bollen = pts.map(({ p, xy: [x, y] }) => ({ p, c: bolNaast(dd, pl, x, y, 4.6, p.nr, p.vast ? [21, 128, 61] : ROOD, 11) }));
         for (const { p, c: [cx, cy] } of bollen) etiket(dd, cx, cy, [`${p.nr} · ${p.vast ? p.titel : `${p.kva || '?'} kVA`}`, p.lev], p.vast ? [21, 128, 61] : ROOD, pl, 5);
         for (const t of d.tanks) { if (!t.pos) continue; const [x, y] = project(t.pos); bolNaast(dd, pl, x, y, 3.8, t.nr, [180, 83, 9], 9); }
+        for (const x0 of d.los || []) { if (!x0.pos) continue; const [x, y] = project(x0.pos); bolNaast(dd, pl, x, y, 3.4, x0.nr, [234, 88, 12], 8); }
         dd.restoreGraphicsState();
       },
     },
@@ -335,6 +347,14 @@ export async function stroomDossierPdf({ plan, lagen, items, elementenMap, fase,
   let y = tabel(doc, 14, 32, [{ t: 'Nr', b: 14, vet: true }, { t: 'Wat', b: 90, vet: true }, { t: 'Leverancier', b: 60 }, { t: 'Plaats', b: 92, link: true }, { t: 'Wanneer', b: 45 }, { t: 'Mee te nemen / aandacht', b: 91 }],
     lever.map(({ p, rij }) => Object.assign(rij, { links: { 3: kaartUrl(p.pos) } })), { maxY: ph - 16, nieuweBlz: nieuweBlz('Leverlijst stroom (vervolg)') });
   y += 10;
+  // Nog aan te sluiten: verbruikers zonder voeding, met wat ze nodig hebben (om samen met de leverancier in te delen).
+  if (d.los?.length) {
+    if (y > ph - 50) y = nieuweBlz('Nog aan te sluiten')();
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(`Nog aan te sluiten (${d.los.length})`, 14, y); y += 4;
+    y = tabel(doc, 14, y, [{ t: 'Nr', b: 14, vet: true }, { t: 'Wat', b: 100, vet: true }, { t: 'Aansluiting', b: 60 }, { t: 'Vermogen', b: 30, r: true }, { t: 'Plaats', b: 92, link: true }, { t: 'Leverancier', b: 96 }],
+      d.los.map((x) => Object.assign([x.nr, `${x.rol === 'kast' ? 'Kast · ' : ''}${x.naam}`, x.aansluiting, x.kw ? `${g1(x.kw, 1)} kW` : '?', plaatsTekst(x), x.lev || ''], { links: { 4: kaartUrl(x.pos) } })), { maxY: ph - 16, nieuweBlz: nieuweBlz('Nog aan te sluiten (vervolg)') });
+    y += 10;
+  }
   if (y > ph - 60) y = nieuweBlz('Benodigdheden per leverancier')();
   doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text('Benodigdheden per leverancier', 14, y); y += 4;
   for (const g of benodigdhedenPerLeverancier(d)) {

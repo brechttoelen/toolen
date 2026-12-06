@@ -307,7 +307,7 @@ export function berekenStroom(items, elementenMap, { gelijktijdigheid = 0.8, mar
     const vid = echteVoeding(k.s.voeding || viaKabel.get(k.id) || null);
     const ouder = vid ? knopen.get(vid) : null;
     if (ouder && ouder.s.rol !== 'verbruiker' && ouder.s.rol !== 'kabel' && ouder.id !== k.id) ouder.kinderen.push(k);
-    else if (k.s.rol !== 'kabel') meldingen.push({ id: k.item.id, soort: 'waarschuwing', tekst: `${k.naam}: niet aangesloten op een bron of kast.` });
+    else if (k.s.rol !== 'kabel') { k.los = true; meldingen.push({ id: k.item.id, soort: 'waarschuwing', tekst: `${k.naam}: niet aangesloten op een bron of kast.` }); }
   }
   // Uitgangen: wie hangt op welk stopcontact, en wie krijgt er geen.
   for (const k of knopen.values()) {

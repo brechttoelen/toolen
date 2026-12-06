@@ -13,7 +13,7 @@ import { kader as bbox } from './geo';
 const g1 = (x, d = 0) => Number(x || 0).toLocaleString('nl-BE', { maximumFractionDigits: d });
 const basisId = (id) => String(id).split('#')[0];
 const kaartUrl = (pos) => (pos ? `https://www.google.com/maps?q=${pos[1].toFixed(6)},${pos[0].toFixed(6)}` : null);
-const KLEUR = { bron: '#E11D48', vast: '#15803D', kast: '#5B21B6', verbruiker: '#0369A1', tank: '#B45309' };
+const KLEUR = { bron: '#E11D48', vast: '#15803D', kast: '#5B21B6', verbruiker: '#0369A1', tank: '#B45309', los: '#EA580C' };
 
 export function useStroomDossier(data, items, elementenMap) {
   return useMemo(() => {
@@ -52,6 +52,7 @@ export default function StroomDeel({ sd, map, items, onSluit, onBinnen, gsm = fa
     };
     for (const p of d.punten) zet(p.pos, p.nr, p.vast ? KLEUR.vast : KLEUR.bron, true, () => setOpen(p.nr));
     for (const t of d.tanks) zet(t.pos, t.nr, KLEUR.tank, true, null);
+    if (!punt) for (const x of d.los || []) zet(x.pos, x.nr, KLEUR.los, false, null);
     if (punt && punt.rijen && !punt.host) {
       const gedaan = new Set();
       for (const r of punt.rijen) {
@@ -77,7 +78,7 @@ export default function StroomDeel({ sd, map, items, onSluit, onBinnen, gsm = fa
   const eersteKeer = useRef(true);
   useEffect(() => {
     if (!map || !eersteKeer.current) return; eersteKeer.current = false;
-    const pts = [...d.punten, ...d.tanks].map((p) => p.pos).filter(Boolean); if (!pts.length) return;
+    const pts = [...d.punten, ...d.tanks, ...(d.los || [])].map((p) => p.pos).filter(Boolean); if (!pts.length) return;
     const xs = pts.map((q) => q[0]); const ys = pts.map((q) => q[1]);
     const h = map.getContainer().clientHeight;
     map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: gsm ? { top: 50, bottom: Math.round(h * 0.55), left: 40, right: 40 } : { top: 60, bottom: 60, left: 420, right: 60 }, maxZoom: 19, duration: 0 });
@@ -105,6 +106,13 @@ export default function StroomDeel({ sd, map, items, onSluit, onBinnen, gsm = fa
           ))}
           {d.tanks.map((t) => (
             <div key={t.nr} className="fm-stroomkaart stil"><span className="nr" style={{ background: KLEUR.tank }}>{t.nr}</span><span className="tekst"><b>{t.titel}</b><span>{t.lev}</span></span></div>
+          ))}
+          {d.los?.length > 0 && <div className="fm-mat-lab" style={{ padding: '10px 12px 4px' }}>Nog aan te sluiten ({d.los.length})</div>}
+          {(d.los || []).map((x) => (
+            <button key={x.nr} className="fm-stroomkaart" onClick={() => { if (map && x.pos) { if (gsm) setStand('kaart'); map.flyTo({ center: x.pos, zoom: Math.max(map.getZoom(), 19), duration: 400 }); } }}>
+              <span className="nr" style={{ background: KLEUR.los }}>{x.nr}</span>
+              <span className="tekst"><b>{x.naam}</b><span>{[x.rol === 'kast' ? 'Kast' : null, x.aansluiting, x.kw ? `${g1(x.kw, 1)} kW` : null, x.lev || null].filter(Boolean).join(' · ')}</span></span>
+            </button>
           ))}
           {d.binnen.length > 0 && <div className="fm-mat-lab" style={{ padding: '10px 12px 4px' }}>Binnenlocaties</div>}
           {d.binnen.map((g) => (
