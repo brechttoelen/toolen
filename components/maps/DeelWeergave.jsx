@@ -459,6 +459,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
               {tvCamTekst(zi, el) && <span className="functie">{tvCamTekst(zi, el)}</span>}
               {el && zi.naam && zi.naam !== el.naam && <span>{el.naam}</span>}
               {m && <span>{m}</span>}
+              {sd && toonStroom && (() => { const t2 = stroomKort(zi, sd.stroom, items, elementenMap); return t2 ? <span className={`stroom${t2.los ? ' los' : ''}`}>{t2.tekst}</span> : null; })()}
               {lg && <span className="laag"><i style={{ background: lg.kleur || '#686D76' }} />{lg.naam}</span>}
               {heeft3d(zi, el) ? <div className="fm-zweef-3d"><Mini3D it={zi} el={el} elementenMap={elementenMap} items={items} /></div> : <OntwerpDuimen it={zi} el={el} elementenMap={elementenMap} hoogte={64} />}
             </div>
@@ -520,7 +521,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
             </table>
           </div>
         )}
-        {sd && toonStroom && !toonLagen && <StroomDeel sd={sd} map={mapRef.current} items={items} gsm={gsm} onSluit={() => setToonStroom(false)} onBinnen={(id) => setBinnenOpen(id)} />}
+        {sd && toonStroom && !toonLagen && <StroomDeel sd={sd} map={mapRef.current} items={items} lagen={data?.lagen || []} gsm={gsm} onSluit={() => setToonStroom(false)} onBinnen={(id) => setBinnenOpen(id)} />}
         {momenten.length > 0 && toonMomenten && (
           <div className="fm-zwevend fm-deel-lagenpaneel fm-deel-momenten">
             <div className="fm-deel-lagenkop"><strong>{planning?.volledig ? 'Productieplanning' : 'Leveringen en ophalingen'}</strong><button className="fm-x" aria-label="Dichtklappen" onClick={() => setToonMomenten(false)}>×</button></div>
@@ -610,6 +611,23 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
       )}
     </div>
   );
+}
+
+// Eén regel voor bij het zweven: wat het nodig heeft en waarop het hangt.
+function stroomKort(item, stroom, items, elementenMap) {
+  const eigen = [...stroom.knopen.values()].filter((k) => String(k.id).split('#')[0] === item.id && k.s.rol !== 'kabel');
+  const dl = doorlusGroepen(items, elementenMap).get(item.id);
+  if (dl && dl.kop !== item.id) return { tekst: `Stroom: doorgelust (${dl.groep.length} units)` };
+  if (!eigen.length) return null;
+  const ouder = new Map(); for (const k of stroom.knopen.values()) for (const c of k.kinderen || []) ouder.set(c.id, k);
+  const k0 = eigen[0]; const s = k0.s;
+  if (s.rol === 'bron') return { tekst: `Stroombron ${s.kva ? `${s.kva} kVA` : ''}${k0.procent != null ? ` · ${Math.round(k0.procent)} % belast` : ''}` };
+  const tel = new Map(); for (const k of eigen) { const t = `${k.s.ampere || '?'} A`; tel.set(t, (tel.get(t) || 0) + 1); }
+  const kw = eigen.reduce((t, k) => t + (Number(k.s.kw) || 0), 0);
+  const los = eigen.filter((k) => !ouder.has(k.id)).length;
+  const op = [...new Set(eigen.map((k) => ouder.get(k.id)).filter(Boolean).map((o) => o.item.naam || elementenMap.get(o.item.element_id)?.naam || o.naam))];
+  const wat = [...tel].map(([t, c]) => (c > 1 ? `${c} × ${t}` : t)).join(' + ');
+  return { los: los > 0, tekst: `${s.rol === 'kast' ? 'Kast' : 'Nodig'}: ${wat}${kw ? ` · ${kw.toLocaleString('nl-BE', { maximumFractionDigits: 1 })} kW` : ''}${los ? ' · nog aan te sluiten' : op.length ? ` · op ${op.join(', ')}` : ''}` };
 }
 
 // Wat dit item aan stroom nodig heeft of levert, en waar het op aangesloten is (deellink met stroom).

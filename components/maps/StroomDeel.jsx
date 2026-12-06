@@ -9,11 +9,25 @@ import './kaartwerker';
 import { berekenStroom } from './stroom';
 import { dossierGegevens, meeRijen } from './stroomDossier';
 import { kader as bbox } from './geo';
+import * as turf from '@turf/turf';
 
 const g1 = (x, d = 0) => Number(x || 0).toLocaleString('nl-BE', { maximumFractionDigits: d });
 const basisId = (id) => String(id).split('#')[0];
 const kaartUrl = (pos) => (pos ? `https://www.google.com/maps?q=${pos[1].toFixed(6)},${pos[0].toFixed(6)}` : null);
-const KLEUR = { bron: '#E11D48', vast: '#15803D', kast: '#5B21B6', verbruiker: '#0369A1', tank: '#B45309', los: '#EA580C' };
+const KLEUR = { bron: '#15803D', vast: '#0F766E', zwaar: '#CA8A04', over: '#DC2626', kast: '#5B21B6', verbruiker: '#0369A1', tank: '#B45309', los: '#EA580C' };
+// Kleur van een stroompunt volgens zijn toestand: overbelast rood, zwaar belast geel, anders groen (vast: blauwgroen).
+const puntKleur = (p) => (p.procent > 100 ? KLEUR.over : p.procent > 80 ? KLEUR.zwaar : p.vast ? KLEUR.vast : KLEUR.bron);
+const ERNST = { [KLEUR.over]: 4, [KLEUR.zwaar]: 3, [KLEUR.los]: 2 };
+// Zone van een punt: het kleinste vlak in een laag "Zone…" waar het in ligt; anders de laag van het item.
+function zonesVan(items, lagen) {
+  const lagenMap = new Map((lagen || []).map((l) => [l.id, l]));
+  const vlakken = items.filter((i) => i.geometrie?.type === 'Polygon' && /^zone/i.test(lagenMap.get(i.laag_id)?.naam || '') && (i.naam || '').trim())
+    .map((i) => { try { return { naam: i.naam.trim(), f: turf.polygon(i.geometrie.coordinates), opp: turf.area(i.geometrie) }; } catch { return null; } }).filter(Boolean).sort((a, b) => a.opp - b.opp);
+  return (pos, item) => {
+    if (pos) for (const v of vlakken) { try { if (turf.booleanPointInPolygon(pos, v.f)) return v.naam; } catch { /* ongeldig vlak */ } }
+    return lagenMap.get(item?.laag_id)?.naam || 'Overig';
+  };
+}
 
 export function useStroomDossier(data, items, elementenMap) {
   return useMemo(() => {
@@ -31,11 +45,12 @@ function bolEl(tekst, kleur, groot) {
   return e;
 }
 
-export default function StroomDeel({ sd, map, items, onSluit, onBinnen, gsm = false }) {
+export default function StroomDeel({ sd, map, items, lagen = [], onSluit, onBinnen, gsm = false }) {
   const [open, setOpenS] = useState(null); // nr van het geopende punt (S1, B1)
   // Gsm: onderaan een blad dat lijst, detail of (na "Toon op de kaart") enkel een balkje toont.
   const [stand, setStand] = useState('lijst');
   const setOpen = (nr) => { setOpenS(nr); setStand(nr ? 'detail' : 'lijst'); };
+  const [tab, setTab] = useState('punten'); const [dicht, setDicht] = useState(() => new Set()); const [zoomNr, setZoomNr] = useState(0);
   const markers = useRef([]);
   const { d } = sd;
   const punt = open ? d.punten.find((p) => p.nr === open) || d.binnen.find((b) => b.nr === open) : null;
@@ -50,9 +65,28 @@ export default function StroomDeel({ sd, map, items, onSluit, onBinnen, gsm = fa
       if (klik) el.addEventListener('click', (e) => { e.stopPropagation(); klik(); });
       markers.current.push(new maplibregl.Marker({ element: el, offset: groot ? [14, -14] : [10, -10] }).setLngLat(pos).addTo(map));
     };
-    for (const p of d.punten) zet(p.pos, p.nr, p.vast ? KLEUR.vast : KLEUR.bron, true, () => setOpen(p.nr));
-    for (const t of d.tanks) zet(t.pos, t.nr, KLEUR.tank, true, null);
-    if (!punt) for (const x of d.los || []) zet(x.pos, x.nr, KLEUR.los, false, null);
+    // Zonder open punt: bolletjes die op het scherm op elkaar liggen, worden één bolletje met het aantal
+    // (in de kleur van het ergste erin); een klik zoomt erop in.
+    const alle = [...d.punten.map((p) => ({ pos: p.pos, nr: p.nr, kleur: puntKleur(p), groot: true, klik: () => setOpen(p.nr) })),
+      ...d.tanks.map((t) => ({ pos: t.pos, nr: t.nr, kleur: KLEUR.tank, groot: true })),
+      ...(punt ? [] : (d.los || []).map((x) => ({ pos: x.pos, nr: x.nr, kleur: KLEUR.los, groot: false })))].filter((x) => x.pos);
+    if (punt) for (const x of alle) zet(x.pos, x.nr, x.kleur, x.groot, x.klik);
+    else {
+      const groepen = [];
+      for (const x of alle) {
+        const pt = map.project(x.pos); const g = groepen.find((q) => Math.hypot(q.pt.x - pt.x, q.pt.y - pt.y) < 30);
+        if (g) g.leden.push(x); else groepen.push({ pt, leden: [x] });
+      }
+      for (const g of groepen) {
+        if (g.leden.length === 1) { const x = g.leden[0]; zet(x.pos, x.nr, x.kleur, x.groot, x.klik); continue; }
+        const kleur = g.leden.map((x) => x.kleur).sort((a2, b2) => (ERNST[b2] || 0) - (ERNST[a2] || 0))[0];
+        const xs = g.leden.map((x) => x.pos[0]); const ys = g.leden.map((x) => x.pos[1]);
+        zet([xs.reduce((t, v) => t + v, 0) / xs.length, ys.reduce((t, v) => t + v, 0) / ys.length], String(g.leden.length), kleur, true, () => {
+          if (Math.max(...xs) - Math.min(...xs) < 1e-6 && Math.max(...ys) - Math.min(...ys) < 1e-6) map.easeTo({ center: g.leden[0].pos, zoom: map.getZoom() + 2 });
+          else map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: gsm ? 60 : { top: 80, bottom: 80, left: 440, right: 80 }, maxZoom: 21, duration: 400 });
+        });
+      }
+    }
     if (punt && punt.rijen && !punt.host) {
       const gedaan = new Set();
       for (const r of punt.rijen) {
@@ -62,8 +96,47 @@ export default function StroomDeel({ sd, map, items, onSluit, onBinnen, gsm = fa
       }
     }
     return () => { for (const m of markers.current) m.remove(); markers.current = []; };
-  }, [map, d, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [map, d, open, zoomNr]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Bij in- of uitzoomen de bolletjes opnieuw samenvoegen.
+  useEffect(() => { if (!map) return undefined; const z = () => setZoomNr(Math.round(map.getZoom() * 2)); map.on('zoomend', z); return () => map.off('zoomend', z); }, [map]);
 
+  // Kerncijfers en de lijst per zone (inklapbaar).
+  const zoneVan = useMemo(() => zonesVan(items, lagen), [items, lagen]);
+  const som = useMemo(() => {
+    const kva = d.punten.reduce((t, p) => t + (Number(p.kva) || 0), 0);
+    const kw = d.punten.reduce((t, p) => t + (Number(p.b?.kw) || 0), 0);
+    const aan = d.punten.reduce((t, p) => t + p.rijen.filter((r) => r.k.s.rol === 'verbruiker' || r.k.s.rol === 'kast').length, 0);
+    const los = (d.los || []).length; const alle = aan + (d.los || []).reduce((t, x) => t + x.aansl.length, 0);
+    return { kva, kw, los, over: d.punten.filter((p) => p.procent > 100).length, pct: alle ? Math.round((aan / alle) * 100) : 100 };
+  }, [d]);
+  const zonesLijst = useMemo(() => {
+    const m = new Map(); const voeg = (zone, el) => { if (!m.has(zone)) m.set(zone, []); m.get(zone).push(el); };
+    if (tab === 'punten') {
+      for (const p of d.punten) voeg(zoneVan(p.pos, p.b.item), (
+        <button key={p.nr} className="fm-stroomkaart" onClick={() => { setOpen(p.nr); toon(p); }}>
+          <span className="nr" style={{ background: puntKleur(p) }}>{p.nr}</span>
+          <span className="tekst"><b>{p.titel}</b><span>{[p.lev, p.vast ? 'vaste aansluiting' : `${p.kva || '?'} kVA`, p.procent != null ? `${Math.round(p.procent)} % belast` : null, `${p.rijen.filter((r) => r.k.s.rol === 'verbruiker').length} verbruiker(s)`].filter(Boolean).join(' · ')}</span></span>
+          {p.meldingen.some((m2) => m2.soort === 'fout') && <span className="fm-tag rood">let op</span>}
+        </button>
+      ));
+      for (const t of d.tanks) voeg(zoneVan(t.pos, t.item), <div key={t.nr} className="fm-stroomkaart stil"><span className="nr" style={{ background: KLEUR.tank }}>{t.nr}</span><span className="tekst"><b>{t.titel}</b><span>{t.lev}</span></span></div>);
+    } else if (tab === 'los') {
+      for (const x of d.los || []) voeg(zoneVan(x.pos, x.item), (
+        <button key={x.nr} className="fm-stroomkaart" onClick={() => { if (map && x.pos) { if (gsm) setStand('kaart'); map.flyTo({ center: x.pos, zoom: Math.max(map.getZoom(), 19), duration: 400 }); } }}>
+          <span className="nr" style={{ background: KLEUR.los }}>{x.nr}</span>
+          <span className="tekst"><b>{x.naam}</b><span>{[x.rol === 'kast' ? 'Kast' : null, x.aansluiting, x.kw ? `${g1(x.kw, 1)} kW` : null, x.lev || null].filter(Boolean).join(' · ')}</span></span>
+        </button>
+      ));
+    } else {
+      for (const g of d.binnen) voeg(zoneVan(g.host?.geometrie ? middenVan(g.host.geometrie) : null, g.host), (
+        <button key={g.nr} className="fm-stroomkaart" onClick={() => { setOpen(g.nr); toon(g); }}>
+          <span className="nr" style={{ background: '#1d1d1b' }}>{g.nr}</span>
+          <span className="tekst"><b>{g.naam}</b><span>gevoed vanuit {Array.from(g.punten).join(', ')} · {g.rijen.length} aansluitingen</span></span>
+        </button>
+      ));
+    }
+    return [...m].sort((a2, b2) => a2[0].localeCompare(b2[0], 'nl'));
+  }, [tab, d, zoneVan, map, gsm]); // eslint-disable-line react-hooks/exhaustive-deps
   const toon = (p) => {
     if (!map) return;
     const ids = p.ids || new Set([p.host?.id]);
@@ -95,32 +168,36 @@ export default function StroomDeel({ sd, map, items, onSluit, onBinnen, gsm = fa
         </button>
       ) : !punt ? (
         <>
-          <div className="fm-stroomdeel-kop"><strong>Stroompunten</strong><button className="fm-x" aria-label="Sluiten" onClick={onSluit}>×</button></div>
-          <div className="fm-sub" style={{ padding: '0 12px 8px' }}>Klik een punt voor wat er moet staan, wat mee moet en hoe het aangesloten wordt.</div>
-          {d.punten.map((p) => (
-            <button key={p.nr} className="fm-stroomkaart" onClick={() => { setOpen(p.nr); toon(p); }}>
-              <span className="nr" style={{ background: p.vast ? KLEUR.vast : KLEUR.bron }}>{p.nr}</span>
-              <span className="tekst"><b>{p.titel}</b><span>{[p.lev, p.vast ? null : `${p.kva || '?'} kVA`, `${p.kasten.reduce((t, k) => t + k.aantal, 0)} kast(en)`, `${p.rijen.filter((r) => r.k.s.rol === 'verbruiker').length} verbruiker(s)`].filter(Boolean).join(' · ')}</span></span>
-              {p.meldingen.some((m) => m.soort === 'fout') && <span className="fm-tag rood">let op</span>}
-            </button>
-          ))}
-          {d.tanks.map((t) => (
-            <div key={t.nr} className="fm-stroomkaart stil"><span className="nr" style={{ background: KLEUR.tank }}>{t.nr}</span><span className="tekst"><b>{t.titel}</b><span>{t.lev}</span></span></div>
-          ))}
-          {d.los?.length > 0 && <div className="fm-mat-lab" style={{ padding: '10px 12px 4px' }}>Nog aan te sluiten ({d.los.length})</div>}
-          {(d.los || []).map((x) => (
-            <button key={x.nr} className="fm-stroomkaart" onClick={() => { if (map && x.pos) { if (gsm) setStand('kaart'); map.flyTo({ center: x.pos, zoom: Math.max(map.getZoom(), 19), duration: 400 }); } }}>
-              <span className="nr" style={{ background: KLEUR.los }}>{x.nr}</span>
-              <span className="tekst"><b>{x.naam}</b><span>{[x.rol === 'kast' ? 'Kast' : null, x.aansluiting, x.kw ? `${g1(x.kw, 1)} kW` : null, x.lev || null].filter(Boolean).join(' · ')}</span></span>
-            </button>
-          ))}
-          {d.binnen.length > 0 && <div className="fm-mat-lab" style={{ padding: '10px 12px 4px' }}>Binnenlocaties</div>}
-          {d.binnen.map((g) => (
-            <button key={g.nr} className="fm-stroomkaart" onClick={() => { setOpen(g.nr); toon(g); }}>
-              <span className="nr" style={{ background: '#1d1d1b' }}>{g.nr}</span>
-              <span className="tekst"><b>{g.naam}</b><span>gevoed vanuit {g.punten.join(', ')} · {g.rijen.length} aansluitingen</span></span>
-            </button>
-          ))}
+          <div className="fm-stroomdeel-kop"><strong>Elektriciteit</strong><button className="fm-x" aria-label="Sluiten" onClick={onSluit}>×</button></div>
+          <div className="fm-stroomsom">
+            <div><b>{d.punten.length}</b><span>stroompunten</span></div>
+            <div><b>{g1(som.kva)}</b><span>kVA</span></div>
+            <div><b>{g1(som.kw)}</b><span>kW gevraagd</span></div>
+            <div className={som.los ? 'let' : ''}><b>{som.pct}%</b><span>aangesloten</span></div>
+          </div>
+          {(som.over > 0 || som.los > 0) && (
+            <div className="fm-stroomaandacht">
+              {som.over > 0 && <span className="rood">{som.over} overbelast</span>}
+              {som.los > 0 && <button type="button" onClick={() => setTab('los')}>{som.los} nog aan te sluiten</button>}
+            </div>
+          )}
+          <div className="fm-stroomtabs" role="tablist">
+            {[['punten', 'Stroompunten', d.punten.length + d.tanks.length], ['los', 'Nog aan te sluiten', (d.los || []).length], ...(d.binnen.length ? [['binnen', 'Binnen', d.binnen.length]] : [])].map(([k, t, n]) => (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'aan' : ''} onClick={() => setTab(k)}>{t} <span>{n}</span></button>
+            ))}
+          </div>
+          {zonesLijst.map(([zone, rijen]) => {
+            const toe = dicht.has(`${tab}|${zone}`);
+            return (
+              <div key={zone} className="fm-stroomzone">
+                <button type="button" className="fm-stroomzone-kop" aria-expanded={!toe} onClick={() => setDicht((s0) => { const n = new Set(s0); const k = `${tab}|${zone}`; if (n.has(k)) n.delete(k); else n.add(k); return n; })}>
+                  <span className={`pijl${toe ? '' : ' open'}`}>›</span><b>{zone}</b><span className="tel">{rijen.length}</span>
+                </button>
+                {!toe && rijen.map((r) => r)}
+              </div>
+            );
+          })}
+          {!zonesLijst.length && <div className="fm-sub" style={{ padding: '10px 12px' }}>{tab === 'los' ? 'Alles is aangesloten.' : 'Niets in deze lijst.'}</div>}
         </>
       ) : (
         <PuntDetail p={punt} gsm={gsm} gelijk={d.gelijktijdigheid} onTerug={() => setOpen(null)} onToon={() => toon(punt)} onBinnen={onBinnen} />

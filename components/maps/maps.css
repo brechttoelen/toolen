@@ -3011,3 +3011,28 @@ button.fm-meldrij:hover { background: #EEF0F3; } button.fm-meldrij.fout:hover { 
 .fm-pop-stroom .rij b { text-align: right; font-weight: 600; }
 .fm-pop-stroom .rij em { grid-column: 1 / -1; text-align: right; font-style: normal; font-size: 12px; color: #4B5563; }
 .fm-pop-stroom .rij em.los { color: #C2410C; font-weight: 600; }
+.fm-stroomsom { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: #ecece9; border-top: 1px solid #ecece9; border-bottom: 1px solid #ecece9; }
+.fm-stroomsom > div { background: #fff; padding: 8px 6px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.fm-stroomsom b { font-size: 17px; line-height: 1.1; }
+.fm-stroomsom span { font-size: 11px; color: #6B7280; text-align: center; }
+.fm-stroomsom .let b { color: #C2410C; }
+.fm-stroomaandacht { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 0; }
+.fm-stroomaandacht > * { font-size: 12px; font-weight: 600; border-radius: 12px; padding: 3px 9px; border: 0; }
+.fm-stroomaandacht .rood { background: #FEE2E2; color: #B91C1C; }
+.fm-stroomaandacht button { background: #FFEDD5; color: #C2410C; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; }
+.fm-stroomtabs { display: flex; gap: 4px; padding: 10px 12px 6px; }
+.fm-stroomtabs button { flex: 1; border: 1px solid #E5E7EB; background: #fff; border-radius: 8px; padding: 6px 4px; font: inherit; font-size: 12px; font-weight: 600; color: #4B5563; cursor: pointer; white-space: nowrap; }
+.fm-stroomtabs button span { color: #9CA3AF; font-weight: 500; margin-left: 2px; }
+.fm-stroomtabs button.aan { background: #1d1d1b; border-color: #1d1d1b; color: #fff; }
+.fm-stroomtabs button.aan span { color: #D1D5DB; }
+.fm-stroomzone-kop { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; border-top: 1px solid #ecece9; background: #F7F7F6; padding: 7px 12px; font: inherit; font-size: 12px; cursor: pointer; text-align: left; position: sticky; top: 0; z-index: 1; }
+.fm-stroomzone-kop b { flex: 1; text-transform: uppercase; letter-spacing: .03em; color: #374151; }
+.fm-stroomzone-kop .tel { color: #6B7280; font-weight: 600; }
+.fm-stroomzone-kop .pijl { display: inline-block; transition: transform .12s; color: #6B7280; }
+.fm-stroomzone-kop .pijl.open { transform: rotate(90deg); }
+.fm-deel-hover { position: absolute; z-index: 5; pointer-events: none; background: #1d1d1b; color: #fff; border-radius: 8px; padding: 6px 9px; font-size: 12px; line-height: 1.35; max-width: 260px; box-shadow: 0 4px 12px rgba(0,0,0,.2); transform: translate(12px, 12px); }
+.fm-deel-hover b { display: block; font-size: 12.5px; }
+.fm-deel-hover span { color: #D1D5DB; }
+.fm-deel-hover .los { color: #FDBA74; font-weight: 600; }
+.fm-zweef .stroom { color: #FDE68A; font-weight: 600; }
+.fm-zweef .stroom.los { color: #FDBA74; }
