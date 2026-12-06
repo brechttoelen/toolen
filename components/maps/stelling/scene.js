@@ -702,7 +702,7 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
   // Portaal boven het dek.
   {
     const P = af.portaal;
-    for (const p of P.knopen.values()) { for (const l of opdelen(Math.max(0.5, Math.round((p.T - p.h) * 2) / 2))) stuk(`Staander ${m2(l)} m (portaal)`); const [x, y] = W(p.i, p.j); lijn([x, y, p.h], [x, y, p.T], '#5F6B78', mini ? 1.1 : 2); if (!mini) uit.pen?.([x, y, p.T]); }
+    for (const p of P.knopen.values()) { for (const l of opdelen(Math.max(0.5, Math.round((p.T - p.h) * 2) / 2))) stuk(`Staander ${m2(l)} m (portaal)`); const [x, y] = W(p.i, p.j); lijn([x, y, p.h], [x, y, p.T], '#5F6B78', mini ? 1.1 : 2); }
     for (const r of P.randen) {
       if (r.boog) continue; // langs een boog: de boog zelf (hieronder)
       const [a, b] = RAND[r.k]; const A = W(r.i + HOEKEN[a][0], r.j + HOEKEN[a][1]); const B = W(r.i + HOEKEN[b][0], r.j + HOEKEN[b][1]);
