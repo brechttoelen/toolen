@@ -63,7 +63,7 @@ import PlanPaneel, { verschil } from './PlanPaneel';
 import OnderleggerGrepen from './OnderleggerGrepen';
 import { zetOnderleggers, naarLokaal, pasAan, pasAanVast, planTransform, nieuweOnderlegger, dxfGeojson, laadDxf, pdfLijnen, bewaarVectorOnderlegger } from './onderlegger';
 import StroomPaneel from './StroomPaneel';
-import MobiliteitPaneel, { useMobDag } from './MobiliteitPaneel';
+import MobiliteitPaneel, { useMobDag, MobZoneKaart } from './MobiliteitPaneel';
 import { mobBerekening, parkingFocus, zoneFocus, mobOmschrijving } from './mobiliteit';
 import { MOB_DELEN, mobLaagVoor } from './werkruimtes';
 import { stroomVan, berekenStroom, kabellijstCsv, KABEL_KLEUR, kabelSpanning, kabelDoelen, kabelTypeVoor, koppelVoeding, voedingLijnen } from './stroom';
@@ -5689,7 +5689,6 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                     const k = ids?.size ? geo.kader(items.filter((x) => ids.has(x.id) && x.velden?.mob?.soort !== 'zone').map((x) => x.geometrie)) : null;
                     if (map && k) { if (k[0] === k[2]) map.easeTo({ center: [k[0], k[1]], zoom: Math.max(map.getZoom(), 17) }); else map.fitBounds(k, { padding: 80, maxZoom: 19 }); }
                   }}
-                  onInstel={setMobInstel}
                   onExport={async (id) => { const m = await exporteer(id); if (typeof m === 'string' && m) setMelding(m); }} />
               )}
               {tab === 'sign' && heeftModule('signalisatie') && !(werkruimte === 'sign' && ['parkeren', 'shuttle', 'fiets'].includes(signModus)) && (
@@ -6193,6 +6192,11 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           {fout && plan && <div className="fm-zwevend" style={{ right: 12, top: 12, maxWidth: 420 }}><div className="fm-melding fout" style={{ display: 'flex', gap: 8 }}><span style={{ flex: 1 }}>{fout}</span><button onClick={() => setFout('')} style={{ border: 0, background: 'none', cursor: 'pointer' }} aria-label="Sluiten">×</button></div></div>}
         </div>
 
+        {!volScherm && mobR && mobZone && !item && !vastSel && (
+          <MobZoneKaart plan={plan} items={items} lagen={lagen} elementenMap={elementenMap} schrijven={schrijven} zone={mobZone} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart}
+            onTool={(id, extra) => { const t = wrTool(id); if (t) kiesWrTool(extra && t.vlak ? { ...t, vlak: { ...t.vlak, ...extra } } : t, 200); }}
+            onInstel={setMobInstel} onSluit={() => { setMobZone(null); setMobInstel(null); }} />
+        )}
         {!volScherm && vastSel && !item && (
           <aside className="fm-eigenschappen">
             <div className="fm-paneelkop"><span className="fm-paneelnaam">{vastSel.id ? vastSel.naam : 'Nieuwe vaste aansluiting'}</span><button className="fm-sluit" aria-label="Sluiten" onClick={() => setVastSel(null)}>×</button></div>
