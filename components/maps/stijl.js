@@ -1420,7 +1420,9 @@ export function naarGeojson(items, lagenMap, elementenMap, { verborgenLagen = ne
   const onderVormen = []; // lichtvlekken: onder alles
   // Gestapelde units: hogere verdiepingen worden boven de lagere getekend.
   const verdVan = (x) => Number(x.velden?.verdieping) || 0;
-  const lijst = [...items].sort((a, b) => verdVan(a) - verdVan(b) || (Number(a.volgorde) || 0) - (Number(b.volgorde) || 0));
+  // Parkings en fietsstallingen (vlakken van Mobiliteit) liggen altijd onderaan: wagens, hekken en rijplaten erbovenop.
+  const onderaan = (x) => (x.velden?.mob && x.geometrie?.type === 'Polygon' ? 0 : 1);
+  const lijst = [...items].sort((a, b) => onderaan(a) - onderaan(b) || verdVan(a) - verdVan(b) || (Number(a.volgorde) || 0) - (Number(b.volgorde) || 0));
   const cache = cacheVoor(elementenMap, [doek, toebehoren, doeknaam, heknummers, hulplijnen].join());
   const ctx = { lagenMap, elementenMap, doek, toebehoren, doeknaam, heknummers, hulplijnen };
   const getoond = [];

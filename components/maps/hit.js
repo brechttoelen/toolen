@@ -44,6 +44,8 @@ function hitOp1(map, point, items, { tol = 6, mag = null } = {}) {
   if (!kand.length) return null;
   // Vloeren (rijplaten, grondbescherming, stellingvloer …) liggen onder alles: wat erop staat wint.
   const rang = (it, k) => {
+    // Een parking of fietsstalling ligt helemaal onderaan: alles wat erop staat (ook rijplaten) wint bij het klikken.
+    if (it.velden?.mob && it.geometrie?.type === 'Polygon') return 4;
     if (k.vloer) return 3;
     const t = it.geometrie?.type;
     if (t === 'Point') return 0;
