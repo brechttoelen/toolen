@@ -5,6 +5,7 @@ import MateriaalHierBlok from './MateriaalHierBlok';
 import { kanMateriaalHier } from './materiaalHier';
 import { DoekKnop } from './doekkiezer';
 import { isStellingBouw } from './stellingbouw';
+import { isTrussBouw } from './trussbouw';
 import { isCameraStelling, isLosseTvCamera, tvCamTekst, LENZEN, OPSTELLINGEN } from './tvcamera';
 import { isTentCategorie } from './categorieen';
 import { isKabelcam, kabelcamInst, kabelcamGeo, kabelcamTekst, kabelcamMeldingen } from './kabelcam';
@@ -1529,7 +1530,9 @@ function TwinVeld({ item, st, items, elementenMap, ro, onZet, naam }) {
 
 export function StroomSectie({ item, el, items, elementenMap, ro, isLijn, onZet, onKabel, vast = [], open = null }) {
   const st = stroomVan(item, el);
-  const rollen = isLijn ? ROLLEN.filter(([k]) => k === '' || k === 'kabel') : ROLLEN.filter(([k]) => k !== 'kabel');
+  // Een stelling of truss ligt als lijn op de kaart maar is een gewoon object: die kan verbruiker of kast zijn.
+  const kabelLijn = isLijn && !isStellingBouw(item) && !isTrussBouw(item);
+  const rollen = kabelLijn ? ROLLEN.filter(([k]) => k === '' || k === 'kabel') : ROLLEN.filter(([k]) => k !== 'kabel');
   if (!st.rol && ro) return null;
   // Bronnen en kasten in het plan, plus de vaste aansluitingen van de stad (register over alle evenementen).
   const voedingen = [...vast.filter(isStroomVa).map(alsStroomItem), ...items.filter((i) => i.id !== item.id && ['bron', 'kast'].includes(stroomVan(i, elementenMap.get(i.element_id)).rol))];
