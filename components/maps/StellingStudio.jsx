@@ -302,7 +302,7 @@ function ZijAanzicht({ st, af, doekMap, zijde = null, svgRef = null }) {
   );
 }
 
-export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = [] }) {
+export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = [], dek = null, dekFouten = [], dekLast = null }) {
   const st00 = it.velden?.stelling || { vakken: {} };
   // Oude stellingen: de opstelling stond enkel bij de TV-camera; ook bij de camera op het dek zetten (voor de 3D).
   const st0 = st00.camera && !st00.camera.op && it.velden?.tvcamera?.opstelling ? { ...st00, camera: { ...st00.camera, op: it.velden.tvcamera.opstelling } } : st00;
@@ -1268,6 +1268,14 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                 <label className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={!st.geenLadder} onChange={(e) => zet({ ...st, geenLadder: e.target.checked ? undefined : true })} />Ladder vanzelf vanaf 2 m (zonder trap)</label>
                 <div className="fm-sb-rij">Leuning vanaf <input type="number" step="0.05" min="0" disabled={!schrijven} value={st.leuningVanaf ?? 0.5} onChange={(e) => zet({ ...st, leuningVanaf: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })} style={{ width: 64 }} /> m dek</div>
               </div>
+              {dek && (
+                <div className="fm-sb-kaart">
+                  <div className="fm-kop">Op het dek</div>
+                  <div className="fm-sub">{dek.aantal ? `${dek.aantal} ${dek.aantal === 1 ? 'item' : 'items'} op het dek` : 'Bematrix-wanden, truss, meubels en schermen op het dek zetten.'}{dekLast?.kg > 0 ? ` · ± ${dekLast.kg} kg, gemiddeld ${dekLast.perM2} kg/m²` : ''}</div>
+                  {dekFouten.map((f, k) => <div key={k} className="fm-sub" style={{ color: '#B91C1C' }}>{f.tekst}</div>)}
+                  <button type="button" className="fm-knop klein zwart" onClick={() => { onSluit(); dek.open(); }}>{dek.aantal ? 'Dek inrichten' : 'Op het dek inrichten'}</button>
+                </div>
+              )}
               <div className="fm-sb-kaart">
                 <div className="fm-kop">TV-camera</div>
                 {camPlek ? (<>
