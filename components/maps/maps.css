@@ -2876,3 +2876,7 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 .fm-chat-wie { cursor: pointer; }
 .fm-chat-aan { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #4B5563; }
 .fm-chat-aan select { flex: 1; font: inherit; font-size: 12px; padding: 3px 4px; border: 1px solid #D1D5DB; border-radius: 6px; }
+/* Onderdeel van een deellink: knoppen onder de tekst, zodat de naam niet in een smalle kolom geperst wordt. */
+.fm-dl-deel { grid-template-columns: 88px minmax(0, 1fr); align-items: start; }
+.fm-dl-deel > .fm-dl-beeld { grid-row: span 2; }
+.fm-dl-deelknoppen { grid-column: 2; flex-wrap: wrap; }
