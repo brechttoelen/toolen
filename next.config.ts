@@ -15,6 +15,9 @@ const nextConfig: NextConfig = {
   // DWG lezen (LibreDWG, WebAssembly) blijft op de server: niet bundelen, en het wasm-bestand meenemen.
   serverExternalPackages: ["@mlightcad/libredwg-web"],
   outputFileTracingIncludes: { "/api/cad/dwg": ["./node_modules/@mlightcad/libredwg-web/**/*"] },
+  // sharp (±47 MB, drie Linux-varianten) niet in de serverfuncties: op Vercel optimaliseert Vercel zelf de
+  // afbeeldingen en next/og (PWA-icoon) valt zonder sharp terug op resvg. Houdt elke deployment klein.
+  outputFileTracingExcludes: { "*": ["./node_modules/sharp/**/*", "./node_modules/@img/**/*"] },
   // Versie van de app voor de foutmonitoring.
   env: {
     NEXT_PUBLIC_VERSIE: (process.env.VERCEL_GIT_COMMIT_SHA || "lokaal").slice(0, 7),
