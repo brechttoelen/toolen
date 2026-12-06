@@ -1560,14 +1560,19 @@ export function StroomSectie({ item, el, items, elementenMap, ro, isLijn, onZet,
             };
             return (
               <div key={i} className="fm-aansluiting">
-                <div className="kop">{a.naam || `Aansluiting ${i + 1}`} · {a.ampere || '?'} A · {a.fase === '3F' ? '3 fasen' : a.fase}</div>
+                <div className="kop">{a.naam || `Aansluiting ${i + 1}`} · {a.ampere || '?'} A · {a.fase === '3F' ? '3 fasen' : a.fase}
+                  {st.eigenLijst && !ro && <button type="button" className="fm-knop klein" title="Deze aansluiting weghalen" onClick={() => { const l = (item.velden?.stroom?.aansluitingen || []).filter((_, q) => q !== i); onZet(l.length > 1 ? { aansluitingen: l } : { aansluitingen: null, ...(l[0] ? { ampere: l[0].ampere ?? null, fase: l[0].fase || '3F', kw: l[0].kw ?? null, voeding: l[0].voeding ?? null } : {}) }); }}><Icoon naam="prullenbak" /></button>}
+                </div>
                 <label className="fm-veld">Gevoed door
                   <select value={a.voeding || ''} disabled={ro} onChange={(e) => zetA({ voeding: e.target.value || null })}>
                     <option value="">Niet aangesloten</option>
                     {voedingen.map((v) => <option key={v.id} value={v.id}>{naam(v)}</option>)}
                   </select>
                 </label>
-                <div className="fm-raster2">
+                <div className={st.eigenLijst ? 'fm-raster3' : 'fm-raster2'}>
+                  {st.eigenLijst && <label className="fm-veld">Aansluiting
+                    <select value={a.ampere ?? ''} disabled={ro} onChange={(e) => zetA({ ampere: getalOf(e.target.value) })}><option value="">?</option>{AANSLUITINGEN.map((x) => <option key={x} value={x}>{x} A</option>)}</select>
+                  </label>}
                   <Veld label="Vermogen" eenheid="kW" soort="number" waarde={a.kw ?? ''} onBewaar={(v) => zetA({ kw: getalOf(v) || null })} uitgeschakeld={ro} />
                   <label className="fm-veld">Fase
                     <select value={a.fase} disabled={ro} onChange={(e) => zetA({ fase: e.target.value })}>{FASEN_EL.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
@@ -1576,6 +1581,7 @@ export function StroomSectie({ item, el, items, elementenMap, ro, isLijn, onZet,
               </div>
             );
           })}
+          {!ro && st.eigenLijst && <button type="button" className="fm-knop klein" onClick={() => { const l = item.velden?.stroom?.aansluitingen || []; const laatste = l[l.length - 1] || {}; onZet({ aansluitingen: [...l, { ampere: laatste.ampere ?? null, fase: laatste.fase || '3F', kw: null, voeding: null }] }); }}><Icoon naam="plus" /> Aansluiting toevoegen</button>}
           {!ro && st.aansluitingen.some((a) => a.voeding) && onKabel && <button className="fm-knop klein" onClick={() => onKabel(item.id)}>Kabel tekenen vanaf de voeding</button>}
         </div>
       )}
@@ -1620,6 +1626,8 @@ export function StroomSectie({ item, el, items, elementenMap, ro, isLijn, onZet,
             )}
           </div>
           {!ro && st.voeding && onKabel && <button className="fm-knop klein" onClick={() => onKabel(item.id)}>Kabel tekenen vanaf de voeding</button>}
+          {/* Meer dan één aansluiting (bv. een studio met 4 × 32 A): de huidige wordt de eerste, elk met eigen voeding en kabel. */}
+          {!ro && st.rol === 'verbruiker' && <button type="button" className="fm-knop klein" onClick={() => { const eerste = { ampere: st.ampere ?? null, fase: st.fase || '3F', kw: item.velden?.stroom?.kw ?? null, voeding: st.voeding ?? null }; onZet({ aansluitingen: [eerste, { ampere: eerste.ampere, fase: eerste.fase, kw: null, voeding: null }], ampere: null, kw: null, voeding: null }); }}><Icoon naam="plus" /> Extra aansluiting</button>}
         </>
       )}
       {st.rol === 'kabel' && (

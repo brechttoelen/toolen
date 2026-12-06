@@ -125,7 +125,9 @@ export function stroomVan(item, element) {
   const eigen = item.velden?.stroom || {};
   let rol = eigen.rol;
   // Aansluitingen uit de bibliotheek (bv. podium: 32 A + 63 A), per item aan te vullen met voeding en kW.
-  const basisA = Array.isArray(eig.aansluitingen) ? eig.aansluitingen : [];
+  // Zonder bibliotheek kan een item zijn eigen lijst hebben (bv. een studio met 4 × 32 A): velden.stroom.aansluitingen.
+  const eigenLijst = !(Array.isArray(eig.aansluitingen) && eig.aansluitingen.length) && Array.isArray(eigen.aansluitingen) && eigen.aansluitingen.length > 0;
+  const basisA = eigenLijst ? eigen.aansluitingen : Array.isArray(eig.aansluitingen) ? eig.aansluitingen : [];
   const aansluitingen = basisA.length
     ? basisA.map((a, i) => ({ ampere: a.ampere ?? null, fase: a.fase || '3F', kw: a.kw ?? null, naam: a.naam || '', ...(eigen.aansluitingen?.[i] || {}) }))
     : null;
@@ -156,6 +158,7 @@ export function stroomVan(item, element) {
     naar: eigen.naar ?? null,
     kabeltype: eigen.kabeltype ?? eig.kabeltype ?? null,
     aansluitingen: rol === 'verbruiker' ? aansluitingen : null,
+    eigenLijst: rol === 'verbruiker' && eigenLijst,
     // Uitgangen van een kast of bron: [{ type: 'CEE 32A 3F', aantal, doorlus? }], uit het item of de bibliotheek.
     // Een stroomgroep zonder opgave krijgt de standaard stopcontacten volgens zijn kVA; een invoerpunt
     // (stroom komt het gebouw binnen) geeft zijn ingang één op één door.
