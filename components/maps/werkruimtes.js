@@ -56,6 +56,10 @@ export const WERKRUIMTES = [
         { id: 'parking', naam: 'Parking', icoon: 'rechthoek', vlak: { gereedschap: 'rechthoek', naam: 'Parking', stijl: { kleur: '#2563EB', streep: 'streep', dikte: 3, vuldekking: 0.12, label: true }, velden: { mob: { soort: 'parking' } }, laag: /^mob\s+parkings?\b/i, laagNaam: 'MOB Parkings', laagKleur: '#2563EB' }, uitleg: 'Teken de parking als rechthoek · de planning schat de plaatsen uit de oppervlakte; zet er wagens in en ze worden geteld' },
         { id: 'parkingvrij', naam: 'Vrije vorm', icoon: 'vlak', vlak: { gereedschap: 'vlak', naam: 'Parking', stijl: { kleur: '#2563EB', streep: 'streep', dikte: 3, vuldekking: 0.12, label: true }, velden: { mob: { soort: 'parking' } }, laag: /^mob\s+parkings?\b/i, laagNaam: 'MOB Parkings', laagKleur: '#2563EB' }, uitleg: 'Teken de parking als veelhoek (klik de hoeken, dubbelklik om te sluiten)' },
         { id: 'wagen', naam: 'Wagen', icoon: 'auto', element: (el) => el.tekenwijze === 'schaal' && (el.eigenschappen?.tags || []).includes('voertuig') && !/bus|vrachtwagen|trailer|oplegger|truck/i.test(el.naam || '') && el.categorie === 'Vervoer', uitleg: 'Zet een wagen · bij een wagen: Naast elkaar of Parkeerrij langs de lijn voor een hele rij' },
+        // Wat je vaak op een parking zet: meteen in zijn eigen MOB-laag.
+        { id: 'mobhek', naam: 'Hekken', icoon: 'lijn', element: (el) => el.categorie === 'Hekken en afsluitingen' && /nadar|dranghek|bouwhek|heras/i.test(el.naam || ''), laag: /^mob\s+hek/i, laagNaam: 'MOB Hekwerken', laagKleur: '#6B7280', uitleg: 'Kies Nadar (dranghek) of Heras (bouwhek) en teken de lijn' },
+        { id: 'mobrijplaat', naam: 'Rijplaten', icoon: 'rechthoek', element: (el) => el.categorie === 'Grondbescherming' || /rijplaat/i.test(el.naam || ''), laag: /^mob\s+rijpla/i, laagNaam: 'MOB Rijplaten', laagKleur: '#92400E' },
+        { id: 'moblicht', naam: 'Lichtmast', icoon: 'bliksem', element: (el) => /lichtmast/i.test(el.naam || '') && el.tekenwijze !== 'sjabloon', laag: /^mob\s+licht/i, laagNaam: 'MOB Lichtmasten', laagKleur: '#F59E0B' },
         { id: 'meten', naam: 'Meten' },
       ],
       shuttle: [

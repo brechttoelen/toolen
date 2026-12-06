@@ -4789,6 +4789,8 @@ export default function Editor({ planId }) {
       if (t.lijn.velden?.verkeer) zorgVerkeerLaag(start); else metLaag(t.lijn, start);
       return;
     }
+    // Element met een eigen laag in de werkplek (bv. hekken op een parking → MOB Hekwerken): die laag wordt de actieve.
+    if (t.element && t.laagNaam && !t._laagKlaar) { zorgLaag(t.laag, t.laagNaam, t.laagKleur || '#686D76', (id) => { setActieveLaag(id); st.current.actieveLaag = id; kiesWrTool({ ...t, _laagKlaar: true }, y); }); return; }
     if (t.element) {
       const lijst = elementen.filter((e) => e.actief !== false && t.element(e));
       if (!lijst.length) { setMelding(`Geen passend element in de bibliotheek voor "${t.naam}".`); return; }
