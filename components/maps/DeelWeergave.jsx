@@ -275,8 +275,10 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     map.on('mouseout', () => setZweef(null));
     map.on('movestart', () => setZweef(null));
     mapRef.current = map;
-    return () => { map.remove(); mapRef.current = null; };
-  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Eén kaart per link: eerst de bewaarde gegevens, daarna de verse uit de databank. Die tweede mag de kaart
+    // niet opnieuw opbouwen (dan bleef klaar op true en kwamen de items nooit op de nieuwe kaart).
+    return () => { setKlaar(false); map.remove(); mapRef.current = null; };
+  }, [!!data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const map = mapRef.current;

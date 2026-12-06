@@ -65,7 +65,7 @@ export function zetIcoonInKaart(map, k, px = 48) {
   const id = `ic-${k}`;
   if (map.hasImage(id)) return;
   if (FLCS_MAP.has(k)) {
-    laadIcoon(k).then((im) => { if (im && !map.hasImage(id)) { try { map.addImage(id, glyphData(im, px), { sdf: true }); map.triggerRepaint(); } catch {} } });
+    laadIcoon(k).then((im) => { try { if (im && !map.hasImage(id)) { map.addImage(id, glyphData(im, px), { sdf: true }); map.triggerRepaint(); } } catch { /* kaart intussen weg */ } });
     return;
   }
   const b = icoonBeeld(k, px);
