@@ -8,14 +8,14 @@ Red-team-controle op de live omgeving: databank (RLS, functies, rechten), opslag
 |---|---|---|---|
 | 1 | Hoog | Bestanden in mappen zonder organisatie of plan (`doeken/` met drukbestanden, `bibliotheek/`, `vast/`) waren leesbaar én oplijstbaar via de opslag-API voor elke ingelogde gebruiker van elke organisatie en voor elke deellinkhouder. In een multi-tenant platform kon een klant zo de drukbestanden van een andere klant ophalen. | `0079_opslag_per_organisatie`: zo'n bestand is enkel nog leesbaar als het gebruikt wordt door een bibliotheekelement of vaste aansluiting die je mag zien, of als je het zelf oplaadde. Getest: lid FLCS ja, niet-lid nee, ongebruikte bestanden nee. |
 | 2 | Laag | Triggerfuncties `koppel_persoon_account` en `koppel_lid_personen` waren aanroepbaar via de API. | Uitvoerrecht ingetrokken. |
+| 4 | Midden | Deellinks zonder vervaldatum (37 van 37), ook met de contactenlijst. | `0080_deellink_vervaldatum`: nieuwe links vervallen standaard 14 dagen na het einde van de wedstrijd (zonder datum: 90 dagen); bestaande links kregen dezelfde datum (nooit vroeger dan binnen 14 dagen). "Zonder einddatum" kan nog door de datum in Delen leeg te maken. |
+| 5 | Midden | Geen `script-src` in de CSP. | CSP met nonce en `strict-dynamic` in **rapportmodus** (`middleware.ts`); overtredingen komen als "CSP: …" in Beheer › Systeem › Fouten (`/api/csp`). Na een week nakijken en dan afdwingen. |
 | 3 | Midden | Productie-afhankelijkheid `dompurify` (via jspdf) met gekende lekken. | `npm audit fix`: 0 lekken in productie-afhankelijkheden. Overblijvend: enkel ontwikkeltools (eslint, typescript-eslint, cross-spawn). |
 
 ## Te doen (keuze of actie van Brecht)
 
 | # | Ernst | Bevinding | Voorstel |
 |---|---|---|---|
-| 4 | Midden | Alle 37 deellinks hebben geen vervaldatum (36 actief), waaronder links met de contactenlijst (namen, telefoons, e-mail). Een doorgestuurde link blijft voor altijd werken. | Standaard vervaldatum bij nieuwe links (bv. einde event + 14 dagen) en oude links opruimen via Delen › opruimen. |
-| 5 | Midden | Geen `script-src` in de Content-Security-Policy. Er is nu geen XSS gevonden, maar één fout zou meteen uitvoerbaar zijn. | CSP met nonce via de middleware (Next 16), eerst in rapportmodus. |
 | 6 | Laag/midden | "Leaked password protection" van Supabase Auth staat uit (controle tegen gelekte wachtwoorden via HaveIBeenPwned). | Aanzetten in Supabase › Authentication › Passwords. Kan enkel in het dashboard. |
 | 7 | Laag | Elke bewerker van elke organisatie kan bestanden opladen in `doeken/`, `bibliotheek/` en andere gedeelde mappen (niet overschrijven, wel opslag vullen). Bucket zonder limiet op bestandstype. | Nieuwe uploads onder `<organisatie>/...` zetten en `pad_schrijven` voor gedeelde mappen beperken. |
 | 8 | Laag | Deellinktokens staan leesbaar in de databank (uitnodigingen wel als hash). Bij een databanklek werken de links. | Tokens als hash bewaren bij een volgende grote aanpassing van de deellinks. |
