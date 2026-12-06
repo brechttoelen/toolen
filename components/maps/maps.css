@@ -2930,3 +2930,5 @@ div.fm-meldrij { cursor: default; }
 .fm-meldrij.fout { background: #FEF2F2; } .fm-meldrij.fout::before { background: #DC2626; }
 .fm-meldrij.tip::before { background: #2563EB; }
 button.fm-meldrij:hover { background: #EEF0F3; } button.fm-meldrij.fout:hover { background: #FDE8E8; }
+.fm-vastelagen { border-top: 1px solid #E8E8E6; margin-top: 6px; }
+.fm-vastelagen .fm-laag { cursor: default; }

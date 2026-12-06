@@ -27,6 +27,9 @@ export const SOORTEN = [
 export const WATER_SOORTEN = new Set(['waterkast', 'tappunt', 'hydrant']);
 export const isStroomVa = (v) => !!v && !WATER_SOORTEN.has(v.soort);
 export const KLEUR_WATER = '#0284C7';
+// Groepen om aan of uit te zetten in het lagenpaneel.
+export const VA_GROEPEN = [{ id: 'stroom', naam: 'Stroomkasten en gebouwen', kleur: '#0E7490' }, { id: 'water', naam: 'Waterpunten', kleur: '#0284C7' }, { id: 'hydrant', naam: 'Hydranten', kleur: '#7DD3FC' }];
+export const vaGroep = (v) => (v.soort === 'hydrant' ? 'hydrant' : WATER_SOORTEN.has(v.soort) ? 'water' : 'stroom');
 export const SOORT_NAAM = Object.fromEntries(SOORTEN.map(([k, t]) => [k, t]));
 export const BEHEERDERS = [['stad', 'Stad of gemeente'], ['fluvius', 'Fluvius'], ['farys', 'Farys (water)'], ['prive', 'Privé']];
 export const UITGANG_TYPES = ['CEE 16A mono', 'Schuko', 'CEE 32A mono', 'CEE 16A 3F', 'CEE 32A 3F', 'CEE 63A', 'CEE 125A', 'Powerlock'];

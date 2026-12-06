@@ -51,7 +51,7 @@ function LaagStijl({ l, aantalEigen, onWijzig, onStijlWissen, onSluit }) {
   );
 }
 
-export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKies, onWijzig, onNieuw, onVerwijder, onRuimOp, geselecteerd, onKiesItem, groepNaam = () => '', onKiesGroep, onGroepNaam, onStijlWissen, elementenMap = new Map(), verbergElementen = [], onVerbergElementen, onItemZicht, onItemSlot, onItemLaag, onVolgorde, legeMappen = [], onLegeMappen, extra = [], onKiesItems }) {
+export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKies, onWijzig, onNieuw, onVerwijder, onRuimOp, geselecteerd, onKiesItem, groepNaam = () => '', onKiesGroep, onGroepNaam, onStijlWissen, elementenMap = new Map(), verbergElementen = [], onVerbergElementen, onItemZicht, onItemSlot, onItemLaag, onVolgorde, legeMappen = [], onLegeMappen, extra = [], onKiesItems, vasteLagen = null }) {
   const [dropLaag, setDropLaag] = useState(null);
   const [instellen, setInstellen] = useState(null);
   const [menuLaag, setMenuLaag] = useState(null);
@@ -337,6 +337,22 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
         </div>
       )}
       {zonderLaag.length > 0 && <div className="fm-sub" style={{ padding: '8px 12px' }}>{zonderLaag.length} items zonder laag</div>}
+      {vasteLagen && (
+        <div className="fm-vastelagen">
+          <div className="fm-kop" style={{ padding: '8px 12px 2px' }}>Vaste aansluitingen<Info>Uit het register van de organisatie (kasten van de stad, waterpunten, hydranten). Tonen of verbergen geldt enkel voor jou. In de werkplek Elektriciteit staan ze altijd aan.</Info></div>
+          {vasteLagen.groepen.map((g) => (
+            <div key={g.id} className="fm-laag">
+              <button aria-label={`${g.zicht ? 'Verberg' : 'Toon'} ${g.naam}`} aria-pressed={g.zicht} disabled={vasteLagen.altijd} onClick={() => vasteLagen.onZicht(g.id)} style={{ color: g.zicht || vasteLagen.altijd ? '#1d1d1b' : '#9CA3AF' }}>
+                <Icoon naam={g.zicht || vasteLagen.altijd ? 'oog' : 'oogdicht'} maat={16} />
+              </button>
+              <span style={{ width: 14, height: 14, background: g.kleur, flex: "none" }} />
+              <span className="naam">{g.naam}</span>
+              <span className="tel">{g.n}</span>
+            </div>
+          ))}
+          {vasteLagen.altijd && <div className="fm-sub" style={{ padding: '2px 12px 8px' }}>In de werkplek Elektriciteit staan ze altijd aan.</div>}
+        </div>
+      )}
       {typesInPlan.length > 0 && (
         <details className="fm-meer" style={{ margin: '0 12px 12px' }} open={verbergEl.size > 0}>
           <summary>Tonen per soort element{verbergEl.size ? ` · ${verbergEl.size} verborgen` : ''}<Info>Bv. alle heras even weg om de tenten te zien. Geldt ook voor de PDF, deel-links en de opbouwmodus.</Info></summary>
