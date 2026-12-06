@@ -2850,12 +2850,23 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 @media (max-width: 1400px) { .fm-sb .fm-ws-kop > .fm-sub { display: none; } }
 @media (max-width: 1000px) { .fm-sb .fm-ws-kop { flex-wrap: wrap; } }
 /* Chat per plan (kopbalk van de editor) */
-.fm-chat { position: relative; display: inline-flex; }
+.fm-chat { position: absolute; right: 52px; bottom: 12px; z-index: 6; pointer-events: none; }
+.fm-chatbollen { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: auto; }
+.fm-chatbol { position: relative; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.22); display: grid; place-items: center; transition: transform .12s; }
+.fm-chatbol:hover { transform: scale(1.06); }
+.fm-chatbol .fm-chat-av { width: 48px; height: 48px; font-size: 16px; }
+.fm-chatbol.aan .fm-chat-av { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #1d1d1b; }
+.fm-chatbol.nieuw { background: #fff; color: #1d1d1b; }
+.fm-chatbol.nieuw.aan { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #1d1d1b; }
+.fm-chatbol .fm-chat-badge { top: -2px; right: -2px; min-width: 18px; height: 18px; border-radius: 9px; font-size: 11px; border: 2px solid #fff; }
+.fm-chatbol .fm-chat-av-online { width: 13px; height: 13px; right: 0; bottom: 0; }
+.fm-chatbol-naam { position: absolute; right: calc(100% + 10px); top: 50%; transform: translateY(-50%); white-space: nowrap; background: #1d1d1b; color: #fff; font-size: 12px; font-weight: 600; padding: 5px 9px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .12s; }
+.fm-chatbol:hover .fm-chatbol-naam { opacity: 1; }
 .fm-chat-knop { position: relative; width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid #E5E7EB; border-radius: 8px; background: #fff; cursor: pointer; color: #1F2937; }
 .fm-chat-knop.aan, .fm-chat-knop:hover { background: #F3F4F6; }
 .fm-chat-badge { position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; border-radius: 8px; background: #DC2626; color: #fff; font-size: 10px; font-weight: 600; display: grid; place-items: center; padding: 0 4px; }
 .fm-chat-badge.klein { top: -4px; right: -6px; min-width: 14px; height: 14px; font-size: 9px; }
-.fm-chat-paneel { position: absolute; top: calc(100% + 8px); right: 0; width: 380px; max-width: calc(100vw - 24px); height: min(600px, calc(100vh - 110px)); background: #fff; border: 1px solid #E5E7EB; border-radius: 12px; box-shadow: 0 12px 36px rgba(0,0,0,.18); display: flex; flex-direction: column; z-index: 1300; overflow: hidden; }
+.fm-chat-paneel { position: absolute; bottom: 0; right: 62px; pointer-events: auto; width: 360px; max-width: calc(100vw - 140px); height: min(540px, calc(100vh - 160px)); background: #fff; border: 1px solid #E5E7EB; border-radius: 12px; box-shadow: 0 12px 36px rgba(0,0,0,.18); display: flex; flex-direction: column; z-index: 1300; overflow: hidden; }
 .fm-chat-kop { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #E5E7EB; background: #fff; min-height: 52px; box-sizing: border-box; }
 .fm-chat-kop > b { font-size: 16px; }
 .fm-chat-kop .fm-sub { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2925,7 +2936,8 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 .fm-chat-rond.stuur { background: #1d1d1b; border-color: #1d1d1b; color: #fff; }
 .fm-chat-rond.stuur:disabled { background: #D6D3D1; border-color: #D6D3D1; cursor: default; }
 @media (max-width: 640px) {
-  .fm-chat-paneel { position: fixed; inset: 0; width: auto; max-width: none; height: auto; border-radius: 0; border: 0; }
+  .fm-chat-paneel { position: fixed; inset: 0; width: auto; max-width: none; height: auto; border-radius: 0; border: 0; z-index: 2000; }
+  .fm-chatbol, .fm-chatbol .fm-chat-av { width: 42px; height: 42px; }
 }
 /* Onderdeel van een deellink: knoppen onder de tekst, zodat de naam niet in een smalle kolom geperst wordt. */
 .fm-dl-deel { grid-template-columns: 88px minmax(0, 1fr); align-items: start; }

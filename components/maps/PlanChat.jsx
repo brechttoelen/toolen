@@ -267,11 +267,26 @@ export default function PlanChat({ planId, mijnId, mijnNaam, anderen = [], chatR
     </>
   );
 
+  // Bolletjes rechtsonder op de kaart (zoals Messenger): de groep, de recentste privégesprekken en een knop voor een
+  // nieuw gesprek. Een klik opent het gesprek in een venster ernaast; de kaart blijft bruikbaar.
+  const bollen = [gesprekken[0], ...gesprekken.slice(1).filter((g) => g.laatste).slice(0, 3)];
+  const openGesprek = (key) => { if (open && gesprek === key) { setOpen(false); return; } setGesprek(key); setOpen(true); };
   return (
     <div className="fm-chat">
-      <button type="button" className={`fm-chat-knop${open ? ' aan' : ''}`} aria-expanded={open} title="Chat met wie in dit plan werkt" onClick={() => setOpen((o) => !o)}>
-        <Icoon naam="gesprek" maat={18} />{totaalOngelezen > 0 && <span className="fm-chat-badge">{totaalOngelezen > 9 ? '9+' : totaalOngelezen}</span>}
-      </button>
+      <div className="fm-chatbollen">
+        {bollen.map((g) => (
+          <button key={g.key} type="button" className={`fm-chatbol${open && gesprek === g.key ? ' aan' : ''}`} aria-label={`Chat: ${titelVan(g.key)}`} onClick={() => openGesprek(g.key)}>
+            <Avatar id={g.key} naam={titelVan(g.key)} groep={g.key === ALLE} online={g.key !== ALLE && online.has(g.key)} />
+            {g.ongelezen > 0 && <span className="fm-chat-badge">{g.ongelezen > 9 ? '9+' : g.ongelezen}</span>}
+            <span className="fm-chatbol-naam">{titelVan(g.key)}{typtIn(g.key).length ? ' · typt…' : ''}</span>
+          </button>
+        ))}
+        <button type="button" className={`fm-chatbol nieuw${open && !gesprek ? ' aan' : ''}`} aria-label="Alle gesprekken en nieuw bericht" onClick={() => { if (open && !gesprek) { setOpen(false); return; } setGesprek(null); setOpen(true); }}>
+          <Icoon naam="pen" maat={18} />
+          {totaalOngelezen - bollen.reduce((t, g) => t + g.ongelezen, 0) > 0 && <span className="fm-chat-badge">{totaalOngelezen - bollen.reduce((t, g) => t + g.ongelezen, 0)}</span>}
+          <span className="fm-chatbol-naam">Nieuw bericht</span>
+        </button>
+      </div>
       {open && <div className="fm-chat-paneel" role="dialog" aria-label="Chat">{gesprek ? gesprekScherm : gesprekkenLijst}</div>}
     </div>
   );

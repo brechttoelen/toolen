@@ -1476,10 +1476,12 @@ export default function Editor({ planId }) {
     if (!plan || !kaartRef.current || mapRef.current) return;
     registreerProtocollen();
     const centrum = Array.isArray(plan.centrum) ? plan.centrum : [3.6031, 50.8456];
+    // Waar ik de vorige keer was in dit plan (per gebruiker, in deze browser); anders het beeld van het plan.
+    const eigenZicht = (() => { try { const z = JSON.parse(localStorage.getItem(`fm-zicht-${plan.id}`) || 'null'); return z && Array.isArray(z.c) && Number.isFinite(z.c[0]) && Number.isFinite(z.c[1]) && Number.isFinite(z.z) ? z : null; } catch { return null; } })();
     const map = new maplibregl.Map({
       container: kaartRef.current,
       style: (kiesFotoVl(plan.instellingen), basisStijl(plan.basiskaart || 'luchtfoto')),
-      center: centrum, zoom: Number(plan.zoom) || 17, maxZoom: 22,
+      center: eigenZicht ? eigenZicht.c : centrum, zoom: eigenZicht ? eigenZicht.z : Number(plan.zoom) || 17, maxZoom: 22,
       attributionControl: { compact: true }, preserveDrawingBuffer: false, dragRotate: false,
     });
     map.touchZoomRotate.disableRotation();
@@ -1501,6 +1503,7 @@ export default function Editor({ planId }) {
 
     let viewTimer;
     map.on('moveend', () => {
+      if (!st.current.binnen) { try { const c = map.getCenter(); localStorage.setItem(`fm-zicht-${plan.id}`, JSON.stringify({ c: [c.lng, c.lat], z: map.getZoom() })); } catch { /* geen opslag */ } }
       if (!st.current.schrijven) return;
       clearTimeout(viewTimer);
       viewTimer = setTimeout(() => {
@@ -5293,9 +5296,6 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             </div>
           );
         })()}
-        {profiel?.id && <PlanChat planId={planId} mijnId={profiel.id} mijnNaam={mijnNaam} anderen={anderen} chatRef={chatRef} gekozen={item || null} zendTypt={(p) => liveRef.current?.typt?.(p)}
-          naamVan={(id) => { const it = items.find((x) => x.id === id); return it ? it.naam || elementenMap.get(it.element_id)?.naam || 'Item' : null; }}
-          onToon={(id) => { const it = items.find((x) => x.id === id); if (it) { zoomNaar(it); setGeselecteerd(id); } }} />}
         <Aanwezigen anderen={anderen} items={items} muisAan={muisAan} onMuisAan={setMuisAan}
           naamVan={(it) => it.naam || elementenMap.get(it.element_id)?.naam || (isSign(it) ? `bordpunt ${it.velden.sign.nr}` : 'een item')}
           onVolg={(p) => {
@@ -5567,6 +5567,9 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
 
         <div className="fm-kaartvak" style={{ '--fm-l': paneelOpen ? '256px' : '0px', '--fm-r': eigenschappenOpen || vastOpen || planOpen || plaatsOpen ? '320px' : '0px' }}>
           <div ref={kaartRef} className="fm-kaart" />
+          {profiel?.id && <PlanChat planId={planId} mijnId={profiel.id} mijnNaam={mijnNaam} anderen={anderen} chatRef={chatRef} gekozen={item || null} zendTypt={(p) => liveRef.current?.typt?.(p)}
+          naamVan={(id) => { const it = items.find((x) => x.id === id); return it ? it.naam || elementenMap.get(it.element_id)?.naam || 'Item' : null; }}
+          onToon={(id) => { const it = items.find((x) => x.id === id); if (it) { zoomNaar(it); setGeselecteerd(id); } }} />}
           {olBewerk && !binnen && kaartKlaar && (() => {
             const lijst = plan?.instellingen?.onderleggers || []; const o = lijst.find((x) => x.id === olBewerk);
             if (!o || o.binnen) return null;
