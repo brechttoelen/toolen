@@ -2903,3 +2903,5 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 .fm-dgkort > summary small { color: #6B7280; font-size: 12.5px; }
 .fm-dgkort .fm-dglijst { margin-top: 6px; }
 .fm-dgkort .fm-dglijst > div { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; padding: 3px 0; border-top: 1px solid #F1F3F5; }
+.fm-dgkort > summary { flex-wrap: wrap; row-gap: 0; }
+.fm-dgkort > summary span { white-space: nowrap; }

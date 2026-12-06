@@ -597,6 +597,7 @@ function DeelPopup({ item, laag, element, elementenMap, items = null, taal = 'nl
   const [naam, setNaam] = useState('');
   const [tekst, setTekst] = useState('');
   const [verstuurd, setVerstuurd] = useState(false);
+  const [schrijf, setSchrijf] = useState(false); // het formulier pas tonen als je iets wil schrijven
   const [lijst, setLijst] = useState(opmerkingen);
   const nav = isSign(item); // navigeren is enkel zinvol bij signalisatie
 
@@ -645,9 +646,11 @@ function DeelPopup({ item, laag, element, elementenMap, items = null, taal = 'nl
           <div className="fm-kop">{t.opm}</div>
           {!lijst.length && <div className="fm-sub">{t.geen}</div>}
           {lijst.map((o, i) => <div key={i} style={{ fontSize: 13 }}><strong>{o.auteur}</strong> {o.tekst}</div>)}
-          <label className="fm-veld">{t.naam}<input value={naam} onChange={(e) => setNaam(e.target.value)} maxLength={80} /></label>
-          <label className="fm-veld">{t.tekst}<textarea rows={2} value={tekst} onChange={(e) => setTekst(e.target.value)} maxLength={2000} /></label>
-          <button className="fm-knop zwart" onClick={plaats}>{t.plaats}</button>
+          {schrijf ? <>
+            <label className="fm-veld">{t.naam}<input value={naam} onChange={(e) => setNaam(e.target.value)} maxLength={80} /></label>
+            <label className="fm-veld">{t.tekst}<textarea rows={2} autoFocus value={tekst} onChange={(e) => setTekst(e.target.value)} maxLength={2000} /></label>
+            <button className="fm-knop zwart" onClick={plaats}>{t.plaats}</button>
+          </> : <button className="fm-knop" onClick={() => setSchrijf(true)}>{t.plaats}</button>}
           {verstuurd && <div className="fm-sub">{t.dank}</div>}
         </div>
       )}
