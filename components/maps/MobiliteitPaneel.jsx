@@ -146,7 +146,7 @@ function TekstVeld({ waarde, onBewaar, placeholder = '', uit = false }) {
   );
 }
 
-export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, schrijven, modus, onModus, onPlan, onKiesItem, onWijzigItem, onTool, onExport, geselecteerd, zonesAan = true, onZonesAan = null }) {
+export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, schrijven, modus, onModus, onPlan, onKiesItem, onWijzigItem, onTool, onExport, geselecteerd, zonesAan = true, onZonesAan = null, zone = null, onZone = null }) {
   const lagenMap = useMemo(() => new Map(lagen.map((l) => [l.id, l])), [lagen]);
   const dag = useMobDag(plan?.id);
   const r = useMemo(() => mobBerekening({ plan, items, lagenMap, elementenMap, dag }), [plan, items, lagenMap, elementenMap, dag]);
@@ -233,11 +233,14 @@ export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, sch
               const ok = g.nodig == null || g.plaatsen >= g.nodig;
               return (
                 <div key={g.id} className="fm-mobgroep">
-                  <button type="button" className="kop" onClick={() => setOpen(open === g.id ? null : g.id)} aria-expanded={open === g.id}>
-                    <span className="kleur" style={{ background: g.kleur }} />
-                    <b>{g.naam}</b>
-                    <span className={`stand${ok ? '' : ' tekort'}`}>{g0(g.plaatsen)}{g.nodig != null ? ` / ${g0(g.nodig)}` : ''}</span>
-                  </button>
+                  <div className={`kop${zone === g.id ? ' aan' : ''}`}>
+                    <button type="button" className="naar" aria-pressed={zone === g.id} title="Naar deze zone gaan; de rest wordt grijs" onClick={() => (onZone ? onZone(zone === g.id ? null : g.id) : setOpen(open === g.id ? null : g.id))}>
+                      <span className="kleur" style={{ background: g.kleur }} />
+                      <b>{g.naam}</b>
+                      <span className={`stand${ok ? '' : ' tekort'}`}>{g0(g.plaatsen)}{g.nodig != null ? ` / ${g0(g.nodig)}` : ''}</span>
+                    </button>
+                    <button type="button" className="instel" aria-expanded={open === g.id} onClick={() => setOpen(open === g.id ? null : g.id)}>{open === g.id ? 'Sluiten' : 'Instellen'}</button>
+                  </div>
                   {open === g.id && (
                     <div className="inhoud">
                       <div className="fm-raster2">

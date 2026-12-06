@@ -64,7 +64,7 @@ import OnderleggerGrepen from './OnderleggerGrepen';
 import { zetOnderleggers, naarLokaal, pasAan, pasAanVast, planTransform, nieuweOnderlegger, dxfGeojson, laadDxf, pdfLijnen, bewaarVectorOnderlegger } from './onderlegger';
 import StroomPaneel from './StroomPaneel';
 import MobiliteitPaneel, { useMobDag } from './MobiliteitPaneel';
-import { mobBerekening, parkingFocus, mobOmschrijving } from './mobiliteit';
+import { mobBerekening, parkingFocus, zoneFocus, mobOmschrijving } from './mobiliteit';
 import { MOB_DELEN, mobLaagVoor } from './werkruimtes';
 import { stroomVan, berekenStroom, kabellijstCsv, KABEL_KLEUR, kabelSpanning, kabelDoelen, kabelTypeVoor, koppelVoeding, voedingLijnen } from './stroom';
 import SignalisatiePaneel from './SignalisatiePaneel';
@@ -2252,7 +2252,9 @@ export default function Editor({ planId }) {
   // Mobiliteit: de berekening (voor de focus op één parking en "Hoort bij" in de selectiebalk).
   const mobR = useMemo(() => { if (werkruimte !== 'sign' || !['parkeren', 'shuttle', 'fiets'].includes(signModus)) return null; try { return mobBerekening({ plan, items, lagenMap, elementenMap, dag: mobDag }); } catch { return null; } }, [werkruimte, signModus, plan, items, lagenMap, elementenMap, mobDag]);
   // Een parking gekozen: alleen die parking met haar wagens, materiaal, route en shuttle blijft in kleur.
-  const wrFocus = useMemo(() => (mobR && geselecteerd && !extra.length ? parkingFocus(mobR, geselecteerd) : null) || wrBasis, [mobR, geselecteerd, extra, wrBasis]);
+  // Een zone gekozen in het paneel: alles van die zone in kleur. Een parking aanklikken gaat voor.
+  const [mobZone, setMobZone] = useState(null);
+  const wrFocus = useMemo(() => (mobR && geselecteerd && !extra.length ? parkingFocus(mobR, geselecteerd) : null) || (mobR && mobZone ? zoneFocus(mobR, mobZone) : null) || wrBasis, [mobR, geselecteerd, extra, mobZone, wrBasis]);
   const veiligRes = useMemo(() => (werkruimte === 'veiligheid' && plan ? (() => { try { return tentChecklist({ plan, items, elementenMap, opDeGrond, afstand: afstandTussen }); } catch { return null; } })() : null), [werkruimte, plan, items, elementenMap]);
   const brandingRes = useMemo(() => (werkruimte === 'branding' ? brandingTelling(items, elementenMap) : null), [werkruimte, items, elementenMap]);
   const tvRes = useMemo(() => (werkruimte === 'tv' ? tvTelling(items, elementenMap, geo.lengte) : null), [werkruimte, items, elementenMap]);
@@ -5646,6 +5648,13 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 <MobiliteitPaneel plan={plan} items={items} lagen={lagen} elementenMap={elementenMap} schrijven={schrijven} modus={signModus} onModus={setSignModus}
                   onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} onWijzigItem={(id, patch) => wijzigItem(id, patch)} geselecteerd={geselecteerd}
                   onTool={(id, extra) => { const t = wrTool(id); if (t) kiesWrTool(extra && t.vlak ? { ...t, vlak: { ...t.vlak, ...extra } } : t, 200); }}
+                  zone={mobZone} onZone={(id) => {
+                    setMobZone(id); if (!id) return;
+                    setGeselecteerd(null); setExtra([]);
+                    const ids = mobR ? zoneFocus(mobR, id) : null; const map = mapRef.current;
+                    const k = ids?.size ? geo.kader(items.filter((x) => ids.has(x.id) && x.velden?.mob?.soort !== 'aanrijroute' && x.velden?.mob?.soort !== 'shuttle').map((x) => x.geometrie)) : null;
+                    if (map && k) { if (k[0] === k[2]) map.easeTo({ center: [k[0], k[1]], zoom: Math.max(map.getZoom(), 17) }); else map.fitBounds(k, { padding: 80, maxZoom: 19 }); }
+                  }}
                   zonesAan={lagen.find((l) => /^mob\s+zones?\b/i.test(l.naam || ''))?.zichtbaar !== false}
                   onZonesAan={(v) => { const lg = lagen.find((l) => /^mob\s+zones?\b/i.test(l.naam || '')); if (lg) setEigenZicht((e) => { const n = { ...e, [lg.id]: v }; bewaarLaagZicht(planId, n); return n; }); }}
                   onExport={async (id) => { const m = await exporteer(id); if (typeof m === 'string' && m) setMelding(m); }} />

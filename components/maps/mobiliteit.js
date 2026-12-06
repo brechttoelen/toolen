@@ -283,3 +283,12 @@ export function mobOmschrijving(it, r, el) {
   if (it.notitie) d.push(it.notitie);
   return d.join('\n');
 }
+
+// Alles van één zone (voor de focus op de kaart): haar gebied, haar parkings met wat erbij hoort, routes, shuttles en haltes.
+export function zoneFocus(r, groepId) {
+  const g = r?.groepen?.find((x) => x.id === groepId); if (!g) return null;
+  const set = new Set();
+  for (const p of g.parkings) for (const id of parkingFocus(r, p.it.id) || []) set.add(id);
+  for (const x of [...g.zones, ...g.routes, ...g.shuttles, ...g.haltes]) set.add(x.it.id);
+  return set;
+}
