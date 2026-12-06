@@ -364,12 +364,19 @@ export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, sch
 }
 
 // In de eigenschappen van een parking, shuttlelijn of fietsstalling: wat de werkplek erover weet en wat je instelt.
-export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWijzig, onPlan, onKiesItem }) {
+export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWijzig, onPlan, onKiesItem, onActie = null }) {
   const dag = useMobDag(plan?.id);
   const r = useMemo(() => mobBerekening({ plan, items, lagenMap, elementenMap, dag }), [plan, items, lagenMap, elementenMap, dag]);
   const m = mobVan(item); if (!m) return null;
   const zet = (patch) => onWijzig({ velden: { ...(item.velden || {}), mob: { ...m, ...patch } } });
   const groepen = r.inst.groepen || [];
+  // Een getekende route of shuttlelijn over het wegennet leggen (langs haar knikpunten); Ctrl Z zet ze terug.
+  const opDeWeg = !ro && onActie && item.geometrie?.type === 'LineString' ? (
+    <div className="fm-veld">
+      <button type="button" className="fm-knop" style={{ width: '100%' }} onClick={() => onActie('langs-weg', 'car')}><Icoon naam="navigeer" maat={15} /> Op de weg leggen</button>
+      <div className="fm-sub">De lijn volgt de weg langs de punten die je tekende. Zet eerst een punt op elke straat waar de bus of wagen moet afslaan; een punt naast de weg geeft een omweg. Ctrl Z zet de lijn terug.</div>
+    </div>
+  ) : null;
   if (m.soort === 'parking') {
     const pk = r.parkingVan.get(item.id); const p = pk?.delen.find((x) => x.it.id === item.id); const g = r.groepen.find((x) => x.id === pk?.groep);
     return (
@@ -411,6 +418,7 @@ export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWij
         {s && <div className="fm-sub">{g0(s.km, 1)} km{s.omloop ? ` · rondrit ${g0(s.omloop)} min` : ' · vul de rittijd en het aantal bussen in'}</div>}
         {!s && <div className="fm-sub">Geldt niet op de gekozen dag.</div>}
         <ZoneEnDagen item={item} r={r} ro={ro} onWijzig={onWijzig} />
+        {opDeWeg}
       </div>
     );
   }
@@ -421,6 +429,7 @@ export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWij
         <div className="fm-mobgroot"><b>{g0(n.reduce((t, q) => t + q.plaatsen, 0))}</b><span>plaatsen langs deze route · {n.length} parking{n.length === 1 ? '' : 's'}</span></div>
         <div className="fm-sub">{x ? `${g0(x.km, 1)} km` : 'Geldt niet op de gekozen dag.'}</div>
         <ZoneEnDagen item={item} r={r} ro={ro} onWijzig={onWijzig} />
+        {opDeWeg}
         {n.map((q) => <button key={q.it.id} type="button" className="fm-mobrij" onClick={() => onKiesItem?.(q.it.id)}><span className="naam">{q.naam}</span><span className="cijfer"><b>{g0(q.plaatsen)}</b></span></button>)}
       </div>
     );

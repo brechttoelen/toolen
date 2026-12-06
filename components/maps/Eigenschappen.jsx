@@ -685,7 +685,7 @@ export default function Eigenschappen(props) {
   ));
   const binnenplanJsx = (
     <>
-        {item.velden?.mob && <MobSectie item={item} plan={plan} items={items} lagenMap={lagenMap} elementenMap={elementenMap} ro={ro} onWijzig={onWijzig} onPlan={onPlan} onKiesItem={onKiesItem} />}
+        {item.velden?.mob && <MobSectie item={item} plan={plan} items={items} lagenMap={lagenMap} elementenMap={elementenMap} ro={ro} onWijzig={onWijzig} onPlan={onPlan} onKiesItem={onKiesItem} onActie={onActie} />}
         {!item.velden?.mob && item.element_id && <MobBijSectie item={item} plan={plan} items={items} lagenMap={lagenMap} elementenMap={elementenMap} ro={ro} onWijzig={onWijzig} />}
         {!item.velden?.mob && binnenplan && magModule('binnen') && (binnenplan.open && !binnenplan.dek ? (
           <div className="fm-binnenknop">
