@@ -1184,8 +1184,11 @@ export default function Editor({ planId }) {
       if (ic) vol.stijl = { ...(vol.stijl || {}), icoon: ic };
     }
     pasToe(null, vol, { direct: true });
+    // Een nieuw item in een laag die ik verborgen heb, zou meteen verdwijnen: die laag gaat dan weer aan.
+    const lg = st.current.lagen.find((x) => x.id === vol.laag_id);
+    if (lg && !lg.zichtbaar) { setEigenZicht((e) => { const n = { ...e, [lg.id]: true }; bewaarLaagZicht(planId, n); return n; }); setMelding(`Laag "${lg.naam}" stond verborgen en staat weer aan.`); }
     return vol;
-  }, [pasToe]);
+  }, [pasToe, planId]);
 
   stukSyncRef.current = (tentId) => {
     const it = st.current.items.find((x) => x.id === tentId); const elOp = (id) => st.current.elementen.find((x) => x.id === id);
@@ -3091,14 +3094,15 @@ export default function Editor({ planId }) {
 
   // Kabel van de voeding naar dit item, als rechte lijn om daarna bij te werken.
   // alleen: enkel de doelen waarvoor dit waar geeft (het binnenplan tekent zijn eigen kabels binnen).
-  const tekenKabel = useCallback((id, { alleen = null } = {}) => {
+  const tekenKabel = useCallback(function tekenKabel(id, { alleen = null } = {}) {
     if (!heeftModule('stroom')) { setMelding(nietInPakket('stroom')); return; }
     const it = st.current.items.find((x) => x.id === id);
     if (!it) return;
     const sIt = stroomVan(it, st.current.elementen.find((e) => e.id === it.element_id));
     // Eén kabel per aansluiting (een podium met 32 A en 63 A krijgt er twee).
     const doelen = kabelDoelen(it, sIt).filter((d) => !alleen || alleen(d));
-    const laag = st.current.lagen.find((l) => /stroom/i.test(l.naam));
+    const laag = st.current.lagen.find((l) => /stroom|elektr|kabel/i.test(l.naam));
+    if (!laag) { zorgLaag(/^stroom$/i, 'Stroom', '#F59E0B', () => tekenKabel(id, { alleen })); return; }
     const b = geo.middelpunt(it.geometrie);
     let laatste = null;
     for (const d of doelen) {
@@ -3119,7 +3123,7 @@ export default function Editor({ planId }) {
     setGeselecteerd(laatste.id);
     try { tdRef.current?.selectFeature(laatste.id); } catch {}
     setMelding(doelen.length > 1 ? `${doelen.length} kabels getekend, één per aansluiting. Versleep de tussenpunten om ze langs de juiste weg te leggen.` : 'Kabel getekend. Versleep de tussenpunten om hem langs de juiste weg te leggen.');
-  }, [maakItem, tdFeature]);
+  }, [maakItem, tdFeature, zorgLaag]);
 
   // ---------- Groepen en kabels volgen mee ----------
   const volgMee = useCallback((it, dx, dy, { groep = true } = {}) => {
