@@ -14,8 +14,18 @@ import { dekControles, dekLast } from './stellingdek';
 
 const f2 = (v) => Number(v).toLocaleString('nl-BE', { maximumFractionDigits: 2 });
 // Vrije breedte × hoogte per doorgang (voor de brandweer), niet permanent op het plan maar hier en in de deellink.
-export function DoorgangLijst({ st, titel = 'Doorgangen (vrije breedte × hoogte)' }) {
+export function DoorgangLijst({ st, titel = 'Doorgangen (vrije breedte × hoogte)', kort = false }) {
   const l = stellingDoorgangen(st); if (!l.length) return null;
+  if (kort) {
+    // Popup: één regel met de krapste maten, de lijst open je zelf.
+    const B = Math.min(...l.map((d) => d.B)); const H = Math.min(...l.map((d) => d.H));
+    return (
+      <details className="fm-dgkort">
+        <summary><span>{l.length} {l.length === 1 ? 'doorgang' : 'doorgangen'}</span><small>smalste {f2(B)} m · laagste {f2(H)} m</small></summary>
+        <div className="fm-dglijst">{l.map((d) => <div key={d.nr} className={d.fout ? 'fout' : ''}>{d.nr}{d.functie ? ` · ${functieNaam(d.functie)}` : ''}<strong>{f2(d.B)} × {f2(d.H)} m</strong></div>)}</div>
+      </details>
+    );
+  }
   return (
     <div className="fm-dglijst">
       <div className="fm-kop">{titel}</div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { isStellingBouw } from './stellingbouw';
 import { usePlanning, kortPerItem } from '../fiche/itemPlanning';
 import { tvCamTekst } from './tvcamera';
 import { RenderLijst } from './renders';
@@ -37,8 +38,11 @@ export function NavKnoppen({ geometrie, tekst = 'Navigeer' }) {
 
 // kort: enkel het element in de grijze regel, zonder de laagnaam (die staat vaak al in de titel).
 export function PopupKop({ item, laag, element, kort = false }) {
-  const m = matenTekst(maten(item, element));
+  // Stelling: de lengte van de getekende lijn zegt niets, en de bibliotheeknaam ("Stellingconstructie (bouwer: …)") is te lang.
+  const stel = isStellingBouw(item);
+  const m = stel ? null : matenTekst(maten(item, element));
   const titel = item.naam || element?.naam || SOORT[item.soort] || 'Item';
+  if (stel) element = { ...element, naam: 'Stelling' };
   return (
     <div className="kop">
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

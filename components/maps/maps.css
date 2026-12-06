@@ -2886,3 +2886,20 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 .fm-stplan-pdf span { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
 .fm-stplan-pdf b { font-size: 12.5px; font-weight: 600; }
 .fm-stplan-pdf small { font-size: 11px; color: #3B5BB5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 3D-kop: het plan van de stellingbouwer als knop rechts, de melding als dunne regel naast de titel. */
+.fm-3d-kop .fm-3d-indicatief { color: #92400E; min-width: 0; }
+.fm-stplan.kop { flex-direction: row; align-items: center; gap: 6px; margin: 0; flex-shrink: 0; }
+.fm-stplan.kop .fm-stplan-rij a.fm-stplan-pdf { padding: 6px 12px 6px 9px; max-width: 220px; }
+.fm-stplan.kop .fm-knop { margin: 0; }
+@media (max-width: 700px) { .fm-stplan.kop .fm-stplan-pdf b { display: none; } .fm-stplan.kop .fm-stplan-rij a.fm-stplan-pdf { padding: 6px 8px; } }
+/* Popup: 3D-voorbeeld vult het kader (geen grijze banden), doorgangen ingeklapt. */
+.fm-pop .fm-bs-lees-3d { height: 170px; margin: 0; }
+.fm-bs-lees-3d .fm-wz.mini { height: 100%; }
+.fm-dgkort > summary { display: flex; align-items: baseline; gap: 8px; cursor: pointer; list-style: none; font-size: 14px; }
+.fm-dgkort > summary::-webkit-details-marker { display: none; }
+.fm-dgkort > summary::before { content: ''; width: 0; height: 0; border-left: 5px solid #6B7280; border-top: 4px solid transparent; border-bottom: 4px solid transparent; transition: transform .15s; align-self: center; }
+.fm-dgkort[open] > summary::before { transform: rotate(90deg); }
+.fm-dgkort > summary span { font-weight: 600; }
+.fm-dgkort > summary small { color: #6B7280; font-size: 12.5px; }
+.fm-dgkort .fm-dglijst { margin-top: 6px; }
+.fm-dgkort .fm-dglijst > div { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; padding: 3px 0; border-top: 1px solid #F1F3F5; }

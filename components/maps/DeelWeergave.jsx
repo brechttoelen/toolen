@@ -615,7 +615,7 @@ function DeelPopup({ item, laag, element, elementenMap, items = null, taal = 'nl
       <PopupKop item={item} laag={laag} element={element} kort={momenten.length > 0} />
       {onBinnen && <div className="blok"><button className="fm-knop zwart" style={{ width: '100%', whiteSpace: 'nowrap' }} onClick={onBinnen}>▦ {t.binnen || 'Binnen bekijken'}</button></div>}
       {on3d && heeft3d(item, element) && <div className="blok"><Knop3D it={item} el={element} elementenMap={elementenMap} items={items} onOpen={on3d} tekst={t.drie || 'In 3D bekijken'} /></div>}
-      {isStellingBouw(item) && <div className="blok"><DoorgangLijst st={item.velden.stelling} /></div>}
+      {isStellingBouw(item) && <div className="blok"><DoorgangLijst st={item.velden.stelling} kort /></div>}
       {element && elementenMap && !heeft3d(item, element) && ontwerpenVan(item, element, elementenMap).length > 0 && <div className="blok"><OntwerpDuimen it={item} el={element} elementenMap={elementenMap} groot max={8} zijNamen={binnenTekst(taal)} tekst={binnenTekst(taal)} /></div>}
       {elementenMap && materiaalVan(item, elementenMap).length > 0 && (
         <div className="blok">

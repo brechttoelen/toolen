@@ -34,7 +34,7 @@ async function verwijderPlan(rij) {
 // Melding + lijst van de plannen, met opladen voor wie mag schrijven.
 // vast = lijst die al geladen is (bv. via een deellink: [{ pad, naam }]); dan geen database en niets opladen.
 // soort = 'stellingplan' | 'tentplan' | 'trussplan'; wie = wie de plannen maakt (in de teksten).
-export function StellingPlannen({ planId, itemId, schrijven, compact = false, vast = null, soort = 'stellingplan', wie = 'stellingbouwer' }) {
+export function StellingPlannen({ planId, itemId, schrijven, compact = false, vast = null, soort = 'stellingplan', wie = 'stellingbouwer', kop = false }) {
   const [lijst, setLijst] = useState(vast || []); const [bezig, setBezig] = useState(false); const [fout, setFout] = useState(null);
   const inp = useRef(null);
   useEffect(() => { if (vast) { setLijst(vast); return undefined; } let weg = false; laadPlannen(itemId, soort).then((l) => { if (!weg) setLijst(l); }).catch(() => {}); return () => { weg = true; }; }, [itemId, vast, soort]);
@@ -44,18 +44,18 @@ export function StellingPlannen({ planId, itemId, schrijven, compact = false, va
     setBezig(false);
   };
   return (
-    <div className={`fm-stplan${compact ? ' compact' : ''}`}>
-      <div className="fm-stplan-melding">Indicatieve weergave. Enkel de plannen van de {wie} zijn bindend.</div>
+    <div className={`fm-stplan${compact ? ' compact' : ''}${kop ? ' kop' : ''}`}>
+      {!kop && <div className="fm-stplan-melding">Indicatieve weergave. Enkel de plannen van de {wie} zijn bindend.</div>}
       {lijst.map((r) => (
         <div key={r.id || r.pad} className="fm-stplan-rij">
-          <a className="fm-stplan-pdf" href={publiekeUrl(r.pad)} target="_blank" rel="noreferrer" title={`Plan van de ${wie} openen: ${r.meta?.naam || 'Plan'}`}><Icoon naam="document" maat={16} /><span><b>Plan van de {wie}</b><small>{r.meta?.naam || 'Plan'}</small></span></a>
+          <a className="fm-stplan-pdf" href={publiekeUrl(r.pad)} target="_blank" rel="noreferrer" title={`Plan van de ${wie} openen: ${r.meta?.naam || 'Plan'}`}><Icoon naam="document" maat={16} />{kop ? <span><b>Plan {wie}</b></span> : <span><b>Plan van de {wie}</b><small>{r.meta?.naam || 'Plan'}</small></span>}</a>
           {schrijven && !vast && <button type="button" aria-label="Plan weghalen" onClick={async () => { if (!(await bevestig(`"${r.meta?.naam || 'Plan'}" weghalen?`))) return; try { await verwijderPlan(r); setLijst((l) => l.filter((x) => x.id !== r.id)); } catch (e) { setFout(foutTekst(e)); } }}>×</button>}
         </div>
       ))}
-      {!lijst.length && <div className="fm-sub">Nog geen plan van de {wie} opgeladen.</div>}
+      {!lijst.length && !kop && <div className="fm-sub">Nog geen plan van de {wie} opgeladen.</div>}
       {schrijven && !vast && planId && itemId && <>
         <input ref={inp} type="file" multiple accept=".pdf,.dwg,.dxf,image/*" hidden onChange={(e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) op(f); }} />
-        <button type="button" className="fm-knop klein" disabled={bezig} onClick={() => inp.current?.click()}>{bezig ? 'Bezig met opladen…' : `+ Plan van de ${wie} opladen`}</button>
+        <button type="button" className="fm-knop klein" disabled={bezig} onClick={() => inp.current?.click()}>{bezig ? 'Bezig met opladen…' : kop ? `+ Plan ${wie}` : `+ Plan van de ${wie} opladen`}</button>
       </>}
       {fout && <div className="fm-melding fout">{fout}</div>}
     </div>
