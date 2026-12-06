@@ -146,11 +146,12 @@ function TekstVeld({ waarde, onBewaar, placeholder = '', uit = false }) {
   );
 }
 
-export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, schrijven, modus, onModus, onPlan, onKiesItem, onWijzigItem, onTool, onExport, geselecteerd, zonesAan = true, onZonesAan = null, zone = null, onZone = null }) {
+export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, schrijven, modus, onModus, onPlan, onKiesItem, onWijzigItem, onTool, onExport, geselecteerd, zone = null, onZone = null, onInstel = null }) {
   const lagenMap = useMemo(() => new Map(lagen.map((l) => [l.id, l])), [lagen]);
   const dag = useMobDag(plan?.id);
   const r = useMemo(() => mobBerekening({ plan, items, lagenMap, elementenMap, dag }), [plan, items, lagenMap, elementenMap, dag]);
-  const [open, setOpen] = useState(null); // groep-id waarvan de instellingen open staan
+  const [open, setOpenRuw] = useState(null); // groep-id waarvan de instellingen open staan
+  const setOpen = (id) => { setOpenRuw(id); onInstel?.(id); };
   const [dagenOpen, setDagenOpen] = useState(false);
   const [perParking, setPerParking] = useState(false); // materiaal per soort of per parking
   const ro = !schrijven;
@@ -224,7 +225,6 @@ export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, sch
           {dagKeuze}
           <div className="fm-sectie">
             <div className="fm-kop" style={{ display: 'flex', alignItems: 'center' }}>Parkings per zone<span style={{ flex: 1 }} />
-              {onZonesAan && r.zones.length > 0 && <label className="fm-moblink" style={{ display: 'flex', alignItems: 'center', gap: 5, textDecoration: 'none', margin: '0 8px 0 0', fontWeight: 400 }}><input type="checkbox" checked={zonesAan} onChange={(e) => onZonesAan(e.target.checked)} />Zonegrenzen</label>}
               {!ro && <button type="button" className="fm-knop klein" onClick={() => { const id = nieuwId(); zetGroepen([...groepenRuw, { id, naam: 'Nieuwe groep', kleur: KLEUREN[groepenRuw.length % KLEUREN.length], nodig: null, laag_ids: [] }]); setOpen(id); }}><Icoon naam="plus" maat={14} /> Groep</button>}
             </div>
             {!groepenRuw.length && <div className="fm-sub">Nog geen doelgroepen. Maak er een per soort bezoeker (VIP, pers, ploegen, vrijwilligers, publiek) met het aantal plaatsen dat nodig is.</div>}
@@ -248,9 +248,9 @@ export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, sch
                         <label className="fm-veld">Plaatsen nodig<GetalVeld waarde={g.nodig} uit={ro} onBewaar={(v) => zetGroep(g.id, { nodig: v })} /></label>
                       </div>
                       <div className="fm-veld">Gebied van de zone
-                        {g.zones.map((z) => <button key={z.it.id} type="button" className="fm-mobrij" style={{ paddingLeft: 2 }} onClick={() => { onZonesAan?.(true); onKiesItem(z.it.id); }}><span className="naam">{z.naam}</span><span className="cijfer"><small>tonen en aanpassen</small></span></button>)}
-                        {!ro && <button type="button" className="fm-knop klein" style={{ marginTop: 4 }} onClick={() => { onZonesAan?.(true); onTool('mobzone', { naam: `Zone ${g.naam}`, stijl: { kleur: g.kleur, streep: 'streep', dikte: 3, wit_rand: true, label: true }, velden: { mob: { soort: 'zone', groep: g.id } } }); }}><Icoon naam="plus" maat={14} /> {g.zones.length ? 'Nog een gebied tekenen' : 'Gebied tekenen'}</button>}
-                        <div className="fm-sub">Alleen een grens op de kaart: ze dekt niets af en je klikt er dwars doorheen. Aanklikken kan op de lijn zelf.</div>
+                        {g.zones.map((z) => <button key={z.it.id} type="button" className="fm-mobrij" style={{ paddingLeft: 2 }} onClick={() => onKiesItem(z.it.id)}><span className="naam">{z.naam}</span><span className="cijfer"><small>tonen en aanpassen</small></span></button>)}
+                        {!ro && <button type="button" className="fm-knop klein" style={{ marginTop: 4 }} onClick={() => { onTool('mobzone', { naam: `Zone ${g.naam}`, stijl: { kleur: g.kleur, streep: 'streep', dikte: 3, wit_rand: true, label: true }, velden: { mob: { soort: 'zone', groep: g.id } } }); }}><Icoon naam="plus" maat={14} /> {g.zones.length ? 'Nog een gebied tekenen' : 'Gebied tekenen'}</button>}
+                        <div className="fm-sub">Het gebied staat alleen op de kaart zolang deze instellingen open staan. Aanklikken kan op de lijn zelf.</div>
                       </div>
                       <div className="fm-mobkleuren">{KLEUREN.map((k) => <button key={k} type="button" disabled={ro} aria-label={`Kleur ${k}`} className={g.kleur === k ? 'aan' : ''} style={{ background: k }} onClick={() => zetGroep(g.id, { kleur: k })} />)}</div>
                       <label className="fm-veld">Wagens in deze lagen tellen mee

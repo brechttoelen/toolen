@@ -79,7 +79,7 @@ export const MOB_DELEN = {
       { id: 'parking', naam: 'Parking', icoon: 'rechthoek', kort: 'Rechthoek: klik twee hoeken', vlak: { gereedschap: 'rechthoek', naam: 'Parking', stijl: PARKING_STIJL, velden: { mob: { soort: 'parking' } }, ...PARKING_LAAG }, uitleg: 'Teken de parking als rechthoek · de planning schat de plaatsen uit de oppervlakte; zet er wagens in en ze worden geteld' },
       { id: 'parkingvrij', naam: 'Parking in vrije vorm', icoon: 'vlak', kort: 'Klik de hoekpunten', vlak: { gereedschap: 'vlak', naam: 'Parking', stijl: PARKING_STIJL, velden: { mob: { soort: 'parking' } }, ...PARKING_LAAG }, uitleg: 'Teken de parking als veelhoek (klik de hoeken, dubbelklik om te sluiten)' },
       { id: 'aanrijroute', naam: 'Aanrijroute', icoon: 'navigeer', kort: 'Lijn naar de parking of de zone', lijn: { naam: 'Aanrijroute', stijl: { kleur: '#2563EB', dikte: 5, wit_rand: true }, velden: { mob: { soort: 'aanrijroute' } }, laag: /^mob\s+aanrij/i, laagNaam: 'MOB Aanrijroutes', laagKleur: '#2563EB' }, uitleg: 'Teken de route naar de parking · kies daarna de zone en de dagen waarop ze geldt' },
-      { id: 'mobzone', naam: 'Zone', icoon: 'vlak', kort: 'Gebied van een kleurzone', vlak: { gereedschap: 'vlak', naam: 'Zone', stijl: { kleur: '#686D76', streep: 'streep', dikte: 3, wit_rand: true, label: true }, velden: { mob: { soort: 'zone' } }, laag: /^mob\s+zones?\b/i, laagNaam: 'MOB Zones', laagKleur: '#686D76' }, uitleg: 'Teken het gebied van de zone (klik de hoeken, dubbelklik om te sluiten) · een zone telt geen plaatsen' },
+      { id: 'mobzone', viaZone: true, naam: 'Zone', icoon: 'vlak', kort: 'Gebied van een kleurzone', vlak: { gereedschap: 'vlak', naam: 'Zone', stijl: { kleur: '#686D76', streep: 'streep', dikte: 3, wit_rand: true, label: true }, velden: { mob: { soort: 'zone' } }, laag: /^mob\s+zones?\b/i, laagNaam: 'MOB Zones', laagKleur: '#686D76' }, uitleg: 'Teken het gebied van de zone (klik de hoeken, dubbelklik om te sluiten) · een zone telt geen plaatsen' },
     ] },
     { naam: 'Elementen', tools: [MOB_EL.wagens, MOB_EL.hekken, MOB_EL.rijplaten, MOB_EL.licht, MOB_EL.bib] },
   ],
@@ -100,7 +100,7 @@ export const MOB_DELEN = {
 };
 
 // De balk links per onderdeel: een hoofdknop met een uitklapmenu (zoals Selectie in het plan) en Elementen.
-const balk = (hoofd, delen) => [{ id: 'selecteer' }, { id: 'moboverzicht', naam: 'Overzicht', icoon: 'lijstje', overzicht: true }, { ...hoofd, menu: delen[0].tools }, { id: 'mobelementen', naam: 'Elementen', icoon: 'element', paneel: 'mobteken' }, { id: 'moblagen', naam: 'Lagen', icoon: 'lagen', lagenMenu: true, klikMenu: true, menu: [] }, { id: 'meten', naam: 'Meten' }];
+const balk = (hoofd, delen) => [{ id: 'selecteer' }, { id: 'moboverzicht', naam: 'Overzicht', icoon: 'lijstje', overzicht: true }, { ...hoofd, menu: delen[0].tools.filter((t) => !t.viaZone) }, { id: 'mobelementen', naam: 'Elementen', icoon: 'element', paneel: 'mobteken' }, { id: 'moblagen', naam: 'Lagen', icoon: 'lagen', lagenMenu: true, klikMenu: true, menu: [] }, { id: 'meten', naam: 'Meten' }];
 const MOB_BALK = {
   parkeren: balk({ id: 'mobparking', naam: 'Parking', icoon: 'parkeren' }, MOB_DELEN.parkeren),
   shuttle: balk({ id: 'mobshuttle', naam: 'Shuttle', icoon: 'bus' }, MOB_DELEN.shuttle),

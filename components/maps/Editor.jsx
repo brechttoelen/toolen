@@ -2254,6 +2254,7 @@ export default function Editor({ planId }) {
   // Een parking gekozen: alleen die parking met haar wagens, materiaal, route en shuttle blijft in kleur.
   // Een zone gekozen in het paneel: alles van die zone in kleur. Een parking aanklikken gaat voor.
   const [mobZone, setMobZone] = useState(null);
+  const [mobInstel, setMobInstel] = useState(null); // zone waarvan de instellingen open staan: alleen dan staat haar gebied op de kaart
   const wrFocus = useMemo(() => (mobR && geselecteerd && !extra.length ? parkingFocus(mobR, geselecteerd) : null) || (mobR && mobZone ? zoneFocus(mobR, mobZone) : null) || wrBasis, [mobR, geselecteerd, extra, mobZone, wrBasis]);
   const veiligRes = useMemo(() => (werkruimte === 'veiligheid' && plan ? (() => { try { return tentChecklist({ plan, items, elementenMap, opDeGrond, afstand: afstandTussen }); } catch { return null; } })() : null), [werkruimte, plan, items, elementenMap]);
   const brandingRes = useMemo(() => (werkruimte === 'branding' ? brandingTelling(items, elementenMap) : null), [werkruimte, items, elementenMap]);
@@ -2354,6 +2355,18 @@ export default function Editor({ planId }) {
     const t = setInterval(() => { if (teken()) clearInterval(t); }, 400);
     return () => clearInterval(t);
   }, [standNr, levens, items, kaartKlaar]);
+  // Wat de kaart niet toont: het gebied van een zone (alleen bij het instellen van die zone), en bij de focus op een
+  // parking of zone de aanrijroutes, shuttles en haltes van de andere zones.
+  const mobVerberg = useMemo(() => {
+    const set = new Set();
+    const fo = mobR ? ((geselecteerd && !extra.length ? parkingFocus(mobR, geselecteerd) : null) || (mobZone ? zoneFocus(mobR, mobZone) : null)) : null;
+    for (const it of items) {
+      const m = it.velden?.mob; if (!m) continue;
+      if (m.soort === 'zone') { if (!(mobR && mobInstel && m.groep === mobInstel)) set.add(it.id); }
+      else if (fo && ['aanrijroute', 'shuttle', 'halte'].includes(m.soort) && !fo.has(it.id)) set.add(it.id);
+    }
+    return set.size ? set : null;
+  }, [items, mobR, mobZone, mobInstel, geselecteerd, extra]);
   const hkFocus = useMemo(() => (focusLijst ? focusLijst.ids : planFocus ? planFocus : herkomstFilter ? new Set(items.filter((i) => i.element_id && herkomstVan(i, elementenMap.get(i.element_id), levStd) === herkomstFilter).map((i) => i.id)) : null), [focusLijst, planFocus, herkomstFilter, items, elementenMap, levStd]);
 
   // ---------- Kaart tekenen ----------
@@ -2367,6 +2380,7 @@ export default function Editor({ planId }) {
     // Elders staat de inrichting van binnenplannen niet op de kaart.
     const basisItems = binnen ? items.filter((i) => i.id === binnen.host || inBinnen(i, binnen)) : items.filter((i) => !i.velden?.binnen);
     let zichtbaar = [...(binnen ? [] : plekItems.map((x) => ({ ...x, stijl: { kleur: '#686D76', streep: 'streep', vuldekking: 0.08, ...(x.stijl || {}) } }))), ...basisItems.filter((i) => !isSign(i) && !isVerkeerBord(i))];
+    if (mobVerberg) zichtbaar = zichtbaar.filter((x) => !mobVerberg.has(x.id) || x.id === geselecteerd);
     // Stand op een dag: wat er nog niet staat of al weg is, verdwijnt; wat niet gepland is, dimt.
     if (standNr != null && levens) zichtbaar = zichtbaar.filter((x) => !itemsMap.has(x.id) || staatOp(levens.get(x.id), standNr));
     // Focus: geïsoleerde groep, of de items van de werkruimte (de rest gedimd, blijft selecteerbaar).
@@ -2391,7 +2405,7 @@ export default function Editor({ planId }) {
     // een verplaatst hek is een paar features weg en erbij, niet het hele plan opnieuw indexeren.
     bronBijwerken(map, 'fm-vormen', vormen);
     bronBijwerken(map, 'fm-labels', labels);
-  }, [items, lagenMap, elementenMap, verborgenLagen, actieveFase, selFocusSleutel, kaartKlaar, schrijven, plekItems, plan?.instellingen?.verborgen_elementen, verdFilter, iso, binnen, wrFocus, hkFocus, toonAlles, werkruimte, stroomRes, standNr, levens]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [items, lagenMap, elementenMap, verborgenLagen, actieveFase, selFocusSleutel, kaartKlaar, schrijven, plekItems, plan?.instellingen?.verborgen_elementen, verdFilter, iso, binnen, wrFocus, hkFocus, toonAlles, werkruimte, stroomRes, standNr, levens, mobVerberg]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (kaartKlaar) syncTd(); }, [lagen, actieveFase, kaartKlaar, syncTd, plan?.instellingen?.verborgen_elementen, iso]);
   // Na een (de)selectie: wat niet meer geselecteerd is, mag uit Terra Draw (even wachten tot de selectie rond is).
@@ -5652,11 +5666,10 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                     setMobZone(id); if (!id) return;
                     setGeselecteerd(null); setExtra([]);
                     const ids = mobR ? zoneFocus(mobR, id) : null; const map = mapRef.current;
-                    const k = ids?.size ? geo.kader(items.filter((x) => ids.has(x.id) && x.velden?.mob?.soort !== 'aanrijroute' && x.velden?.mob?.soort !== 'shuttle').map((x) => x.geometrie)) : null;
+                    const k = ids?.size ? geo.kader(items.filter((x) => ids.has(x.id) && x.velden?.mob?.soort !== 'zone').map((x) => x.geometrie)) : null;
                     if (map && k) { if (k[0] === k[2]) map.easeTo({ center: [k[0], k[1]], zoom: Math.max(map.getZoom(), 17) }); else map.fitBounds(k, { padding: 80, maxZoom: 19 }); }
                   }}
-                  zonesAan={lagen.find((l) => /^mob\s+zones?\b/i.test(l.naam || ''))?.zichtbaar !== false}
-                  onZonesAan={(v) => { const lg = lagen.find((l) => /^mob\s+zones?\b/i.test(l.naam || '')); if (lg) setEigenZicht((e) => { const n = { ...e, [lg.id]: v }; bewaarLaagZicht(planId, n); return n; }); }}
+                  onInstel={setMobInstel}
                   onExport={async (id) => { const m = await exporteer(id); if (typeof m === 'string' && m) setMelding(m); }} />
               )}
               {tab === 'sign' && heeftModule('signalisatie') && !(werkruimte === 'sign' && ['parkeren', 'shuttle', 'fiets'].includes(signModus)) && (
