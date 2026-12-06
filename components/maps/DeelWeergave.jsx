@@ -209,8 +209,9 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
   // Deellink mobiliteit: parkings, shuttles en fiets (naast of in plaats van stroom).
   const mob = useMobiliteit(data, items, elementenMap, lagenMap);
   const [toonMob, setToonMob] = useState(() => !data?.link?.opties?.stroom);
+  const [mobKijk, setMobKijk] = useState({ focus: null, weg: null }); // wat de mobiliteitsinfo op de kaart in kleur wil en wat ze verbergt
   // Elektriciteit scherp, de rest grijs (zoals de werkplek Elektriciteit in de editor).
-  const stroomFocus = useMemo(() => (sd && toonStroom && data?.plan ? relevanteItems('stroom', { plan: data.plan, items, lagenMap, elementenMap }) : mob && toonMob && data?.plan ? relevanteItems('sign', { plan: data.plan, items, lagenMap, elementenMap, modus: 'parkeren' }) : null), [sd, toonStroom, mob, toonMob, data, items, lagenMap, elementenMap]);
+  const stroomFocus = useMemo(() => (sd && toonStroom && data?.plan ? relevanteItems('stroom', { plan: data.plan, items, lagenMap, elementenMap }) : mob && toonMob && data?.plan ? (mobKijk.focus || relevanteItems('sign', { plan: data.plan, items, lagenMap, elementenMap, modus: 'parkeren' })) : null), [mobKijk, sd, toonStroom, mob, toonMob, data, items, lagenMap, elementenMap]);
   useEffect(() => { if (data?.link?.opties?.stroom) setToonLagen(false); }, [data]);
   // Gebouwen, tenten en containers met een binnenplan (of iets dat erin staat): daar kan je binnenkijken.
   const binnenHosts = useMemo(() => {
@@ -298,7 +299,8 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     // Aangeklikt item met een levering of ophaling: alles wat mee in die levering zit licht op.
     const samen = gekozen ? new Set(momenten.filter((m) => m.item_ids.includes(gekozen)).flatMap((m) => m.item_ids)) : null;
     const focus = matKies ? matKies.ids : momentIds && momentIds.size ? momentIds : samen && samen.size > 1 ? samen : herkomst ? new Set(items.filter((i) => i.herkomst === herkomst).map((i) => i.id)) : stroomFocus;
-    const { vormen, labels } = naarGeojson(items.filter((i) => !i.velden?.binnen), lagenMap, elementenMap, { verborgenLagen: verborgen, verbergElementen: data?.plan?.instellingen?.verborgen_elementen, focus });
+    const mobWeg = mob && toonMob ? mobKijk.weg : null;
+    const { vormen, labels } = naarGeojson(items.filter((i) => !i.velden?.binnen && !(mobWeg && mobWeg.has(i.id))), lagenMap, elementenMap, { verborgenLagen: verborgen, verbergElementen: data?.plan?.instellingen?.verborgen_elementen, focus });
     zorgVoorPatronen(map, vormen.features, labels.features);
     map.getSource('fm-vormen')?.setData(vormen);
     map.getSource('fm-labels')?.setData(labels);
@@ -307,7 +309,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
       return { type: 'Feature', geometry: { type: 'Point', coordinates: x.parameters?.midden || [(k[0] + k[2]) / 2, (k[1] + k[3]) / 2] }, properties: { host: x.id, t: `▦ ${x.naam || elementenMap.get(x.element_id)?.naam || 'Binnenplan'}` } };
     });
     map.getSource('fm-binnen')?.setData({ type: 'FeatureCollection', features: bf });
-  }, [items, lagenMap, elementenMap, verborgen, klaar, herkomst, binnenHosts, gekozen, momenten, matKies, momentIds, stroomFocus]);
+  }, [items, lagenMap, elementenMap, verborgen, klaar, herkomst, binnenHosts, gekozen, momenten, matKies, momentIds, stroomFocus, mobKijk, mob, toonMob]);
   // Stroom gedeeld: zoals de werkplek Elektriciteit. Vaste aansluitingen (stad) en wie wie voedt (stippellijn).
   useEffect(() => {
     const map = mapRef.current;
@@ -527,7 +529,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
             </table>
           </div>
         )}
-        {mob && toonMob && !(sd && toonStroom) && !toonLagen && <MobiliteitDeel r={mob} map={mapRef.current} gsm={gsm} onSluit={() => setToonMob(false)} />}
+        {mob && toonMob && !(sd && toonStroom) && !toonLagen && <MobiliteitDeel r={mob} map={mapRef.current} gsm={gsm} onSluit={() => setToonMob(false)} onFocus={(focus, weg) => setMobKijk({ focus, weg })} />}
         {sd && toonStroom && !toonLagen && <StroomDeel sd={sd} map={mapRef.current} items={items} lagen={data?.lagen || []} gsm={gsm} onSluit={() => setToonStroom(false)} onBinnen={(id) => setBinnenOpen(id)} />}
         {momenten.length > 0 && toonMomenten && (
           <div className="fm-zwevend fm-deel-lagenpaneel fm-deel-momenten">

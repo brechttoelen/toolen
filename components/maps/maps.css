@@ -3206,3 +3206,49 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
 .fm-mobtabel tr.zone td.dag.nu { background: #e3e9f7; }
 .fm-mobtabel .dicht { color: #9CA3AF; }
 .fm-mobtabel td.extra { color: #4b4d51; font-size: 12px; white-space: nowrap; }
+
+/* Deellink Mobiliteit, tweede opzet: links de info (de helft van het scherm), rechts de kaart */
+.fm-mobdeel2 { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; min-width: 420px; max-width: 760px; z-index: 5; background: #fff; border-right: 1px solid #d6d6d2; box-shadow: 4px 0 18px rgba(0,0,0,.12); display: flex; flex-direction: column; font-size: 13px; }
+.fm-mobdeel2.gsm { left: 0; right: 0; top: auto; bottom: 0; width: auto; min-width: 0; max-width: none; height: 62%; border-right: 0; border-radius: 14px 14px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.18); padding-bottom: env(safe-area-inset-bottom); }
+.fm-mobdeel2 > .kop { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 18px 10px; }
+.fm-mobdeel2 > .kop .titel { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fm-mobdeel2 > .kop .titel small { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #686D76; }
+.fm-mobdeel2 > .kop .titel strong { font-size: 22px; line-height: 1.15; display: flex; align-items: center; gap: 10px; }
+.fm-mobdeel2 > .kop .titel strong i { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+.fm-mobdeel2 > .kop .terug { border: 0; background: none; padding: 0; font: inherit; font-size: 12.5px; font-weight: 600; color: #108AED; cursor: pointer; text-align: left; }
+.fm-mobdeel2 > .kop .terug:hover { text-decoration: underline; }
+.fm-mobdeel2 > .fm-mobdagtabs { margin: 0 18px 12px; }
+.fm-mobdeel2 > .fm-mobdagtabs button { padding: 8px 2px; }
+.fm-mobdeel2 > .fm-mobdagtabs button b { font-size: 16px; }
+.fm-mobdeel2 > .inhoud { flex: 1; min-height: 0; overflow-y: auto; border-top: 1px solid #ecece9; background: #f6f6f4; padding: 14px 18px 24px; display: flex; flex-direction: column; gap: 12px; }
+.fm-mobdeel2 .strook { display: flex; flex-wrap: wrap; gap: 8px; }
+.fm-mobdeel2 .strook > div { background: #fff; border: 1px solid #e2e2de; border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; gap: 1px; min-width: 96px; }
+.fm-mobdeel2 .strook > div b { font-size: 16px; line-height: 1.15; }
+.fm-mobdeel2 .strook > div span { font-size: 11.5px; color: #686D76; }
+.fm-mobdeel2 .strook > div.groot { background: #022056; border-color: #022056; color: #fff; flex: 1 1 100%; flex-direction: row; align-items: baseline; gap: 10px; padding: 12px 14px; }
+.fm-mobdeel2 .strook > div.groot b { font-size: 26px; }
+.fm-mobdeel2 .strook > div.groot span { color: rgba(255,255,255,.8); font-size: 13px; }
+.fm-mobdeel2 .strook > div.licht { background: transparent; border-style: dashed; }
+.fm-mobdeel2 .blokkop { display: flex; align-items: baseline; gap: 10px; margin-top: 4px; }
+.fm-mobdeel2 .blokkop span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+.fm-mobdeel2 .blokkop small { font-size: 11.5px; color: #686D76; }
+.fm-mobdeel2 .zones { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.fm-mobdeel2 .zones .zone { display: flex; align-items: center; gap: 10px; text-align: left; background: #fff; border: 1px solid #e2e2de; border-left: 6px solid #686D76; border-radius: 8px; padding: 10px 12px; font: inherit; cursor: pointer; }
+.fm-mobdeel2 .zones .zone:hover { border-color: #108AED; box-shadow: 0 2px 8px rgba(16,138,237,.15); }
+.fm-mobdeel2 .zones .zone.leeg { opacity: 0.55; }
+.fm-mobdeel2 .zones .zone .naam { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fm-mobdeel2 .zones .zone .naam b { font-size: 15px; }
+.fm-mobdeel2 .zones .zone .naam small { font-size: 11.5px; color: #686D76; }
+.fm-mobdeel2 .zones .zone .cijfer { display: flex; flex-direction: column; align-items: flex-end; }
+.fm-mobdeel2 .zones .zone .cijfer b { font-size: 20px; line-height: 1.1; }
+.fm-mobdeel2 .zones .zone .cijfer small { font-size: 11px; color: #686D76; }
+.fm-mobdeel2 .feiten { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.fm-mobdeel2 .feiten .feit { background: #fff; border: 1px solid #e2e2de; border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; }
+.fm-mobdeel2 .feiten .feit small { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; color: #686D76; }
+.fm-mobdeel2 .feiten .feit b { font-size: 13px; font-weight: 600; }
+.fm-mobdeel2 .fm-mobtabel { background: #fff; border: 1px solid #e2e2de; border-radius: 8px; overflow: hidden; border-collapse: separate; border-spacing: 0; }
+.fm-mobdeel2 .fm-mobtabel th { position: static; border-bottom: 1px solid #d6d6d2; background: #fafaf9; }
+.fm-mobdeel2 .fm-mobtabel tr.rij td.naam { padding-left: 12px; }
+.fm-mobdeel2 .fm-mobtabel tr:last-child td { border-bottom: 0; }
+.fm-mobdeel2 .fm-mobtabel tr.nu td { background: #eef2fb; }
+.fm-mobdeel2 .leeg, .fm-mobdeel2 .voet { font-size: 12px; color: #686D76; }
