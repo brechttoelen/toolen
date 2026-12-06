@@ -64,7 +64,7 @@ import OnderleggerGrepen from './OnderleggerGrepen';
 import { zetOnderleggers, naarLokaal, pasAan, pasAanVast, planTransform, nieuweOnderlegger, dxfGeojson, laadDxf, pdfLijnen, bewaarVectorOnderlegger } from './onderlegger';
 import StroomPaneel from './StroomPaneel';
 import MobiliteitPaneel from './MobiliteitPaneel';
-import { MOB_DELEN } from './werkruimtes';
+import { MOB_DELEN, mobLaagVoor } from './werkruimtes';
 import { stroomVan, berekenStroom, kabellijstCsv, KABEL_KLEUR, kabelSpanning, kabelDoelen, kabelTypeVoor, koppelVoeding, voedingLijnen } from './stroom';
 import SignalisatiePaneel from './SignalisatiePaneel';
 import CommandoPalet from './CommandoPalet';
@@ -4763,6 +4763,19 @@ export default function Editor({ planId }) {
   const mobModus = werkruimte === 'sign' && ['parkeren', 'shuttle', 'fiets'].includes(signModus);
   // Knop Lagen in Mobiliteit: de lagen van de map Mobiliteit (of met MOB vooraan), om snel te wisselen.
   const mobLaagMenu = mobModus ? lagen.filter((l) => l.map === 'Mobiliteit' || /^mob\b/i.test(l.naam || '')).map((l) => ({ id: `laag:${l.id}`, naam: l.naam, actie: 'laag', laagId: l.id, kleur: l.kleur || '#686D76' })) : [];
+  // Element kiezen in Mobiliteit: het komt in de MOB-laag van zijn soort (of categorie); een eigen keuze van het plan gaat voor.
+  const mobLaagKies = (el, klaar) => {
+    const cfg = mobModus ? mobLaagVoor(el) : null;
+    if (!cfg) { klaar(); return; }
+    const zet = (id) => {
+      setActieveLaag(id); st.current.actieveLaag = id;
+      const lg = st.current.lagen.find((x) => x.id === id); if (lg && !lg.zichtbaar) setEigenZicht((e) => { const n = { ...e, [id]: true }; bewaarLaagZicht(planId, n); return n; });
+      klaar();
+    };
+    const eigen = st.current.plan?.instellingen?.mobiliteit?.laag_per?.[cfg.sleutel];
+    if (eigen && st.current.lagen.some((x) => x.id === eigen)) { zet(eigen); return; }
+    zorgLaag(cfg.laag, cfg.laagNaam, cfg.laagKleur, zet);
+  };
   const wrTools = mobModus ? wr.modusTools[signModus].map((t) => (t.lagenMenu ? { ...t, menu: mobLaagMenu } : t)) : verkeerModus ? wr.toolsVerkeer : wr.tools;
   const wrExports = mobModus ? [] : verkeerModus ? wr.exportsVerkeer : wr.exports;
   const wrToolActief = (t) => {
@@ -4787,6 +4800,18 @@ export default function Editor({ planId }) {
       setActieveLaag(t.laagId); st.current.actieveLaag = t.laagId;
       // Een verborgen laag gaat aan: je wil zien wat je erin tekent.
       const lg = lagen.find((x) => x.id === t.laagId); if (lg && !lg.zichtbaar) setEigenZicht((e) => { const n = { ...e, [lg.id]: true }; bewaarLaagZicht(planId, n); return n; });
+      // Staat er een element klaar, dan onthoudt het plan deze laag voor die soort (de standaardlaag kiezen zet het terug).
+      const cfg = mobModus && gereedschap === 'element' ? mobLaagVoor(gekozenElement) : null;
+      if (cfg && lg && schrijven) {
+        const inst = plan?.instellingen?.mobiliteit || {};
+        const per = { ...(inst.laag_per || {}) };
+        const standaard = cfg.laag.test(lg.naam || '');
+        if (standaard ? per[cfg.sleutel] : per[cfg.sleutel] !== lg.id) {
+          if (standaard) delete per[cfg.sleutel]; else per[cfg.sleutel] = lg.id;
+          wijzigPlan({ instellingen: { ...(plan?.instellingen || {}), mobiliteit: { ...inst, laag_per: per } } });
+          setMelding(standaard ? `${cfg.soort} komt weer in de standaardlaag ${lg.naam}.` : `${cfg.soort} komt voortaan in laag ${lg.naam}.`);
+        }
+      }
       return;
     }
     if (t.actie === 'signZet') { setTab('sign'); setSignZet((v) => !v); return; }
@@ -4809,11 +4834,10 @@ export default function Editor({ planId }) {
       return;
     }
     // Element met een eigen laag in de werkplek (bv. hekken op een parking → MOB Hekwerken): die laag wordt de actieve.
-    if (t.element && t.laagNaam && !t._laagKlaar) { zorgLaag(t.laag, t.laagNaam, t.laagKleur || '#686D76', (id) => { setActieveLaag(id); st.current.actieveLaag = id; kiesWrTool({ ...t, _laagKlaar: true }, y); }); return; }
     if (t.element) {
       const lijst = elementen.filter((e) => e.actief !== false && t.element(e));
       if (!lijst.length) { setMelding(`Geen passend element in de bibliotheek voor "${t.naam}".`); return; }
-      if (lijst.length === 1) { setGekozenElement(lijst[0]); setGereedschap('element'); return; }
+      if (lijst.length === 1) { mobLaagKies(lijst[0], () => { setGekozenElement(lijst[0]); setGereedschap('element'); }); return; }
       // Meerdere keuzes: als lijst met afbeeldingen in het paneel links (zoals de bibliotheek); nog eens klikken = dicht.
       if (tab === 'wrlijst' && wrLijst?.id === t.id) { setTab(null); return; }
       setWrLijst({ id: t.id, lijst }); setTab('wrlijst'); return;
@@ -5546,16 +5570,14 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                   <BibliotheekPaneel std={levStd} alleen={wrLijst.lijst} uitleg={wrTool(wrLijst.id)?.uitleg} elementen={zonderHuis} gekozen={gekozenElement} schrijven={schrijven}
                     onKies={(el) => {
                       // Elk soort element in zijn eigen laag van de werkplek (bv. hekken → MOB Hekwerken).
-                      const cfg = wrTool(wrLijst.id)?.laagPer?.(el);
-                      const kies = () => { setGekozenElement(el); setGereedschap('element'); };
-                      if (cfg) zorgLaag(cfg.laag, cfg.laagNaam, cfg.laagKleur || '#686D76', (id) => { setActieveLaag(id); st.current.actieveLaag = id; kies(); }); else kies();
+                      mobLaagKies(el, () => { setGekozenElement(el); setGereedschap('element'); });
                     }} />
                   {wrTool(wrLijst.id)?.volledig && <div className="fm-sectie"><button type="button" className="fm-knop" style={{ width: '100%' }} onClick={() => { setGereedschap('element'); setTab('bibliotheek'); }}>Volledige bibliotheek</button></div>}
                 </>
               )}
               {tab === 'bibliotheek' && (
                 <BibliotheekPaneel std={levStd} gebruikt={gebruiktInPlan} startCat={binnen ? 'Binnenruimte' : ({ stroom: 'Elektriciteit', veiligheid: 'Veiligheid', branding: 'Doeken en drukwerk' }[werkruimte] || wr.bibCat || null)} elementen={zonderHuis} gekozen={gekozenElement} schrijven={schrijven}
-                  onKies={(el) => { setGekozenElement(el); setGereedschap('element'); }} />
+                  onKies={(el) => mobLaagKies(el, () => { setGekozenElement(el); setGereedschap('element'); })} />
               )}
               {tab === 'bestellingen' && (
                 <KaartBestellingen planId={planId} schrijven={schrijven}

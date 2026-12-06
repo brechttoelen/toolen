@@ -56,6 +56,22 @@ const MOB_EL = {
   rekken: { id: 'mobrek', naam: 'Fietsenrekken', icoon: 'fiets', kort: 'Rekken per 20 fietsen', element: (el) => el.eigenschappen?.fietsen_per_stuk > 0 || el.categorie === 'Fietsenstalling', laag: /^mob\s+fiets/i, laagNaam: 'MOB Fietsenrekken', laagKleur: '#16A34A' },
   bib: { id: 'mobbib', naam: 'Volledige bibliotheek', icoon: 'boek', kort: 'Alle elementen', actie: 'bibliotheek' },
 };
+// In welke MOB-laag een element uit de bibliotheek komt: eerst de vaste soorten (hekken, rijplaten, lichtmasten...),
+// anders een laag per categorie ("MOB Tenten"). `sleutel` is waaronder een eigen keuze van het plan bewaard wordt
+// (plan.instellingen.mobiliteit.laag_per[sleutel] = laag-id).
+const MOB_VAST = ['licht', 'rijplaten', 'rekken', 'bussen', 'hekken'];
+const regexVeilig = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export function mobLaagVoor(el) {
+  if (!el) return null;
+  for (const k of MOB_VAST) {
+    const m = MOB_EL[k];
+    if (m.element(el)) return { sleutel: k, soort: m.naam, laag: m.laag, laagNaam: m.laagNaam, laagKleur: m.laagKleur };
+  }
+  const cat = el.categorie === 'Vervoer' ? 'Voertuigen' : String(el.categorie || '').trim();
+  if (!cat) return null;
+  const woorden = cat.split(/\s+/).map(regexVeilig).join('\\s+');
+  return { sleutel: `cat:${cat.toLowerCase()}`, soort: cat, laag: new RegExp(`^mob\\s+${woorden}(\\b|$)`, 'i'), laagNaam: `MOB ${cat}`, laagKleur: '#686D76' };
+}
 export const MOB_DELEN = {
   parkeren: [
     { naam: 'Parking', tools: [
