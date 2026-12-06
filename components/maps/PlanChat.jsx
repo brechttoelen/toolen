@@ -289,7 +289,7 @@ export default function PlanChat({ planId, mijnId, mijnNaam, anderen = [], chatR
         )}
         {/* Eén chatknop: klik en de gesprekken klappen open als bolletjes erboven; nog eens klikken klapt alles dicht. */}
         <button type="button" className={`fm-chatbol hoofd${uit ? ' aan' : ''}`} aria-expanded={uit} aria-label="Chat" onClick={() => { if (uit) { setUit(false); setOpen(false); } else setUit(true); }}>
-          <Icoon naam="gesprek" maat={20} />
+          <Icoon naam="chat" maat={22} />
           {!uit && totaalOngelezen > 0 && <span className="fm-chat-badge">{totaalOngelezen > 99 ? '99+' : totaalOngelezen}</span>}
           {!uit && <span className="fm-chatbol-naam">Chat{totaalOngelezen ? ` · ${totaalOngelezen} nieuw` : ''}</span>}
         </button>

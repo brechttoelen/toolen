@@ -2852,7 +2852,7 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 /* Chat per plan (kopbalk van de editor) */
 .fm-chat { position: absolute; right: calc(52px + var(--fm-r, 0px)); bottom: 12px; transition: right .15s; z-index: 6; pointer-events: none; }
 .fm-chatbollen { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: auto; }
-.fm-chatbol { position: relative; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50% !important; background: none; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.22); display: grid; place-items: center; transition: transform .12s; }
+.fm-chatbol { position: relative; width: 48px !important; height: 48px !important; min-height: 48px; flex: none; padding: 0 !important; border: 0; border-radius: 50% !important; background: none; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.22); display: grid; place-items: center; transition: transform .12s; }
 .fm-chatbol:hover { transform: scale(1.06); }
 .fm-chatbol:focus { outline: none; }
 .fm-chatbol:focus-visible { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #2563EB; }
@@ -2943,7 +2943,7 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 .fm-chat-rond.stuur:disabled { background: #D6D3D1; border-color: #D6D3D1; cursor: default; }
 @media (max-width: 640px) {
   .fm-chat-paneel { position: fixed; inset: 0; width: auto; max-width: none; height: auto; border-radius: 0; border: 0; z-index: 2000; }
-  .fm-chatbol, .fm-chatbol .fm-chat-av { width: 42px; height: 42px; }
+  .fm-chatbol, .fm-chatbol .fm-chat-av { width: 42px !important; height: 42px !important; min-height: 42px; }
 }
 /* Onderdeel van een deellink: knoppen onder de tekst, zodat de naam niet in een smalle kolom geperst wordt. */
 .fm-dl-deel { grid-template-columns: 88px minmax(0, 1fr); align-items: start; }
