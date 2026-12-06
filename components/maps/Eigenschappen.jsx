@@ -683,14 +683,14 @@ export default function Eigenschappen(props) {
   ));
   const binnenplanJsx = (
     <>
-        {binnenplan && magModule('binnen') && (binnenplan.open ? (
+        {binnenplan && magModule('binnen') && (binnenplan.open && !binnenplan.dek ? (
           <div className="fm-binnenknop">
             <button className="fm-knop klein zwart" onClick={binnenplan.open}>{binnenplan.aantal ? `Binnenplan openen · ${binnenplan.aantal} items` : 'Binnenplan maken'}</button>
             <Info>Een binnenplan per verdieping, met een grondplan (PDF of foto) als onderlegger om over te tekenen. Wat je erin zet, telt mee in de stuklijst maar staat niet op de gewone kaart.</Info>
           </div>
         ) : null)}
-        {binnenplan && magModule('binnen') && binnenplan.open && velden.binnenplan && !ro && item.geometrie?.type === 'Polygon' && (
-          <button type="button" className="fm-knop klein" title="Het binnenplan van dit object weghalen: het label ▦ verdwijnt en het object is weer een gewoon item" onClick={() => onMenu?.('binnen-weg')}>Binnenplan weghalen</button>
+        {binnenplan && magModule('binnen') && binnenplan.open && velden.binnenplan && !ro && (item.geometrie?.type === 'Polygon' || binnenplan.dek) && (
+          <button type="button" className="fm-knop klein" title="Het binnenplan van dit object weghalen: het label ▦ verdwijnt en het object is weer een gewoon item" onClick={() => onMenu?.('binnen-weg')}>{binnenplan.dek ? 'Inrichting van het dek weghalen' : 'Binnenplan weghalen'}</button>
         )}
         {binnenplan && magModule('binnen') && (binnenplan.open ? null : binnenplan.ruimte && (
           <label className="fm-vink" title="Wat in deze ruimte staat, wordt in de stuklijst per ruimte geteld"><input type="checkbox" checked={!!velden.ruimte} disabled={ro} onChange={(e) => onWijzig({ velden: { ...velden, ruimte: e.target.checked || undefined } })} />Dit is een ruimte (bv. Perszaal)</label>
@@ -750,7 +750,7 @@ export default function Eigenschappen(props) {
             <RendersBewerken renders={velden.renders} ro={ro} onZet={(l) => zetVeld('renders', l)} />
           </div>
         )}
-        {el && el.eigenschappen?.stelling && item.geometrie?.type === 'LineString' && <StellingBlok it={item} el={el} doeken={alleDoeken} schrijven={schrijven} onZet={(stelling, extra) => onWijzig({ velden: { ...(item.velden || {}), stelling, ...(extra || {}) } })} />}
+        {el && el.eigenschappen?.stelling && item.geometrie?.type === 'LineString' && <StellingBlok it={item} el={el} doeken={alleDoeken} schrijven={schrijven} items={items} elementenMap={elementenMap} dek={binnenplan?.open && magModule('binnen') ? binnenplan : null} onZet={(stelling, extra) => onWijzig({ velden: { ...(item.velden || {}), stelling, ...(extra || {}) } })} />}
         {el && el.tekenwijze === 'lijn' && /truss/i.test(el.categorie || '') && !isWand(el) && !el.eigenschappen?.stelling && item.geometrie?.type === 'LineString' && <TrussBlok it={item} el={el} doeken={trussDoeken} schrijven={schrijven} onZet={(truss, g) => onWijzig({ velden: { ...(item.velden || {}), truss }, ...(g ? { geometrie: g } : {}) })} />}
         {isWand(el) && item.geometrie?.type === 'LineString' && (() => {
           const meet = (g) => zijLengtes(g.coordinates, (a, b) => geo.lengte({ type: 'LineString', coordinates: [a, b] }));

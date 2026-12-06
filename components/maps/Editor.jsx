@@ -21,6 +21,7 @@ import Aanwezigen, { anderenUit, kleurVoor, SlotBanner } from './Aanwezigheid';
 import { ClaimKnop, geldigeClaim, nieuweClaim, ItemGeschiedenis, sindsVorigBezoek, Aankondiging } from './Werkverdeling';
 import { basisStijl, zetOndergrond, registreerProtocollen, ONDERGRONDEN, klapBronvermeldingIn, FOTO_VL, kiesFotoVl, SCHADUW, inVlaanderen } from './ondergronden';
 import { metTekeningen } from './tekeningen';
+import { isDekHost, DEK_VERD } from './stellingdek';
 import { stellingPunten, naadPlekken, toebehorenVan, kaartLagen, naarGeojson, zorgVoorPatronen, effectieveStijl, tekeningZijdig, maten, matenTekst, nadenVan, heeftFracties, toegelatenFracties, herkomstVan, paalVerdeling, paalPerPunt, hulplijnenVan, herschikKoord, koordVan, hekStuk, isHekElement, hekGespiegeld , openingenVanItem } from './stijl';
 import { bronBijwerken, bronVerberg, bronHerstel } from './kaartbron';
 import { FAMILIE_NAAM, familieVan, familieVanElement } from './familie';
@@ -2410,7 +2411,7 @@ export default function Editor({ planId }) {
     const host = st.current.items.find((x) => x.id === hostId);
     if (!host?.geometrie) return;
     const vs = verdiepingenVan(host);
-    if (!host.velden?.binnenplan && st.current.schrijven) wijzigItem(host.id, { velden: { ...(host.velden || {}), binnenplan: { verdiepingen: vs } } });
+    if (!host.velden?.binnenplan && st.current.schrijven) wijzigItem(host.id, { velden: { ...(host.velden || {}), binnenplan: isDekHost(host) ? { verdiepingen: DEK_VERD, dek: true } : { verdiepingen: vs } } });
     for (const id of [st.current.geselecteerd, ...(st.current.extra || [])]) if (id) { try { tdRef.current?.deselectFeature(id); } catch {} }
     setGeselecteerd(null); setExtra([]); setGereedschap('selecteer');
     setBinnenScherm({ host: host.id, verd: verd || vs[0].id });
@@ -2421,7 +2422,7 @@ export default function Editor({ planId }) {
     const host = st.current.items.find((x) => x.id === hostId);
     if (!host?.geometrie) return;
     const vs = verdiepingenVan(host);
-    if (!host.velden?.binnenplan && st.current.schrijven) wijzigItem(host.id, { velden: { ...(host.velden || {}), binnenplan: { verdiepingen: vs } } });
+    if (!host.velden?.binnenplan && st.current.schrijven) wijzigItem(host.id, { velden: { ...(host.velden || {}), binnenplan: isDekHost(host) ? { verdiepingen: DEK_VERD, dek: true } : { verdiepingen: vs } } });
     const map = mapRef.current;
     if (map && !binnenVorig.current) binnenVorig.current = { c: map.getCenter(), z: map.getZoom(), b: map.getBearing() };
     for (const id of [st.current.geselecteerd, ...(st.current.extra || [])]) if (id) { try { tdRef.current?.deselectFeature(id); } catch {} }
@@ -2453,11 +2454,12 @@ export default function Editor({ planId }) {
     const wegEl = new Set(plan?.instellingen?.verborgen_elementen || []);
     const tel = new Map();
     for (const x of items) if (x.velden?.binnen?.host) tel.set(x.velden.binnen.host, (tel.get(x.velden.binnen.host) || 0) + 1);
-    const f = binnen ? [] : items.filter((x) => (x.geometrie?.type === 'Polygon' || x.geometrie?.type === 'Point') && !x.verborgen && !x.velden?.binnen && (x.velden?.binnenplan || tel.has(x.id))
+    const f = binnen ? [] : items.filter((x) => (x.geometrie?.type === 'Polygon' || x.geometrie?.type === 'Point' || isDekHost(x)) && !x.verborgen && !x.velden?.binnen && (x.velden?.binnenplan || tel.has(x.id))
       // Niet als het item zelf niet op de kaart staat: verborgen laag, andere fase of verborgen soort element.
       && !(x.laag_id && verborgenLagen.has(x.laag_id)) && !(actieveFase && x.fase_ids?.length && !x.fase_ids.includes(actieveFase)) && !(x.element_id && wegEl.has(x.element_id))).map((x) => {
       const k = geo.kader([x.geometrie]);
-      return { type: 'Feature', geometry: { type: 'Point', coordinates: x.parameters?.midden || [(k[0] + k[2]) / 2, (k[1] + k[3]) / 2] }, properties: { host: x.id, t: `▦ ${x.naam || elementenMap.get(x.element_id)?.naam || 'Binnenplan'}` } };
+      const kd = isDekHost(x) ? geo.kader([{ type: 'MultiPoint', coordinates: stellingPunten(x) }]) : null;
+      return { type: 'Feature', geometry: { type: 'Point', coordinates: kd ? [(kd[0] + kd[2]) / 2, (kd[1] + kd[3]) / 2] : x.parameters?.midden || [(k[0] + k[2]) / 2, (k[1] + k[3]) / 2] }, properties: { host: x.id, t: `▦ ${x.naam || elementenMap.get(x.element_id)?.naam || 'Binnenplan'}` } };
     });
     const data = { type: 'FeatureCollection', features: f };
     if (map.getSource('fm-binnen')) map.getSource('fm-binnen').setData(data);
@@ -6138,7 +6140,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             {wrDetail}
             <ItemGeschiedenis item={item} />
             <details className="fm-blok fm-wr-alles"><summary><span>Alle eigenschappen</span></summary>
-              <Eigenschappen item={item} binnenplan={item?.geometrie?.type === 'Polygon' ? (binnen ? (item.id !== binnen.host && item.soort !== 'element' ? { ruimte: true } : null) : { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length }) : !binnen && isBinnenPunt(item) ? { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length } : null} groepNaam={item?.groep_id ? groepNaam(item.groep_id) : ''} onGroepNaam={(n) => item?.groep_id && zetGroepNaam(item.groep_id, n)} groepAantal={item?.groep_id ? items.filter((x) => x.groep_id === item.groep_id).length : 0} plan={plan} lagen={lagen} fasen={fasen} elementen={elementen} doeken={heeftModule('branding') ? doeken : GEEN_DOEKEN} doekPenseel={doekPenseel} onDoekPenseel={setDoekPenseel} elementenMap={elementenMap} lagenMap={lagenMap}
+              <Eigenschappen item={item} binnenplan={!binnen && isDekHost(item) ? { dek: true, open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id && !x.velden?.ruimte).length } : item?.geometrie?.type === 'Polygon' ? (binnen ? (item.id !== binnen.host && item.soort !== 'element' ? { ruimte: true } : null) : { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length }) : !binnen && isBinnenPunt(item) ? { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length } : null} groepNaam={item?.groep_id ? groepNaam(item.groep_id) : ''} onGroepNaam={(n) => item?.groep_id && zetGroepNaam(item.groep_id, n)} groepAantal={item?.groep_id ? items.filter((x) => x.groep_id === item.groep_id).length : 0} plan={plan} lagen={lagen} fasen={fasen} elementen={elementen} doeken={heeftModule('branding') ? doeken : GEEN_DOEKEN} doekPenseel={doekPenseel} onDoekPenseel={setDoekPenseel} elementenMap={elementenMap} lagenMap={lagenMap}
                 items={items} schrijven={schrijven && !slotInfo.current.slot && magWp(item)} uitgebreid={uitgebreid} vast={vastHier}
                 onWijzig={(patch) => { if (!item) return; if ('laag_id' in patch && item.groep_id) { for (const x of items.filter((y) => y.groep_id === item.groep_id)) wijzigItem(x.id, { laag_id: patch.laag_id }); const { laag_id, ...rest } = patch; if (Object.keys(rest).length) wijzigItem(item.id, rest); return; } wijzigItem(item.id, patch); if (patch.geometrie) { try { tdRef.current?.updateFeatureGeometry(item.id, geo.rondGeom(patch.geometrie)); } catch { setTimeout(syncTd, 0); } } }} onStijl={(patch) => item && wijzigItem(item.id, { stijl: { ...item.stijl, ...patch } })} onGeometrie={(g, p) => item && zetGeometrie(item.id, g, p)}
                 onDupliceer={() => item && dupliceer(item.id)} onVerwijder={() => item && verwijderItems([item.id])} onRaster={(r, k, x, y) => item && maakRaster(item.id, r, k, x, y)} onLangsLijn={(elId, interval) => item && langsLijn(item.id, elId, interval)} onUittekenen={() => item && uittekenenMateriaal(item.id)}
@@ -6152,7 +6154,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             <div className="fm-paneelkop"><span className="fm-paneelnaam fm-familienaam" title="Eigenschappen">{FAMILIE_NAAM[familieVan(item, elementenMap.get(item.element_id))]}</span><button className="fm-sluit" aria-label="Selectie opheffen" onClick={() => { try { tdRef.current?.deselectFeature(item.id); } catch {} setGeselecteerd(null); setExtra([]); }}>×</button></div>
             <SlotBanner slot={slotInfo.current.slot} kijkers={slotInfo.current.kijkers} onToch={() => setOvername((o) => new Set([...o, item.id]))} />
             <Eigenschappen
-              binnenplan={item?.geometrie?.type === 'Polygon' ? (binnen ? (item.id !== binnen.host && item.soort !== 'element' ? { ruimte: true } : null) : { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length }) : !binnen && isBinnenPunt(item) ? { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length } : null}
+              binnenplan={!binnen && isDekHost(item) ? { dek: true, open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id && !x.velden?.ruimte).length } : item?.geometrie?.type === 'Polygon' ? (binnen ? (item.id !== binnen.host && item.soort !== 'element' ? { ruimte: true } : null) : { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length }) : !binnen && isBinnenPunt(item) ? { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length } : null}
               groepNaam={item?.groep_id ? groepNaam(item.groep_id) : ''} onGroepNaam={(n) => item?.groep_id && zetGroepNaam(item.groep_id, n)} groepAantal={item?.groep_id ? items.filter((x) => x.groep_id === item.groep_id).length : 0}
               item={item} plan={plan} lagen={lagen} fasen={fasen} elementen={elementen} doeken={heeftModule('branding') ? doeken : GEEN_DOEKEN} doekPenseel={doekPenseel} onDoekPenseel={setDoekPenseel} elementenMap={elementenMap} lagenMap={lagenMap}
               items={items} schrijven={schrijven && !slotInfo.current.slot && magWp(item)} uitgebreid={uitgebreid}

@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { bouwScene } from './stelling/scene';
 import { delenVan, stellingAfgeleid } from './stellingbouw';
+import { primsGroep } from './TentDrieGL';
 
 const BUIS = 0.0242; // straal van een stellingbuis (Ø 48,3 mm)
 // Stellingbuizen, liggers en leuningen: in het SVG-voorbeeld elk een eigen grijs, in 3D allemaal verzinkt staal.
@@ -23,7 +24,7 @@ function verzamel(st, doekMap) {
   const geenDoppen = !!(st?.camera || st?.soort === 'camera' || Object.values(st?.leuning || {}).includes('laag') || (st?.delen || []).some((d) => Object.values(d.leuning || {}).includes('laag')));
   const delen = delenVan(st);
   const afs = delen.map((dl) => stellingAfgeleid(dl.d, { verbonden: dl.verbonden }));
-  const sc = { personen: [], quads: [], lijnen: [], voeten: [], rozetten: [], beelden: [], labels: [], ladders: [], vloerliggers: [], pennen: [], naden: [], doelen: [], doekVormen: [] };
+  const sc = { extra: Array.isArray(st?._opDek) ? st._opDek : [], personen: [], quads: [], lijnen: [], voeten: [], rozetten: [], beelden: [], labels: [], ladders: [], vloerliggers: [], pennen: [], naden: [], doelen: [], doekVormen: [] };
   bouwScene({ st, delen, afs, mini: false, doekMap }, {
     // Platen liggen bovenop de liggers en rozetten: in 3D 6 cm hoger dan het rozetniveau, zodat er niets door het
     // dek steekt (ook niet in een helling). Naden van platen liggen mee op het dek.
@@ -325,6 +326,11 @@ function bouw(T, sc) {
     const sp = new T.Sprite(new T.SpriteMaterial({ map: tx, depthTest: false, transparent: true }));
     const m = [(l.midden[0][0] + l.midden[1][0]) / 2, (l.midden[0][1] + l.midden[1][1]) / 2, (l.midden[0][2] + l.midden[1][2]) / 2];
     sp.position.copy(V(T, m)); const s = Math.max(1.6, Math.min(4, l.B * 0.6)); sp.scale.set(s, s * 160 / 512, 1); sp.renderOrder = 10; groep.add(sp);
+  }
+  // Wat op het dek staat (wanden, truss, meubels uit het binnenplan van de stelling): zelfde prims als de tentbouwer.
+  if (sc.extra?.length) {
+    const { groep: g2 } = primsGroep(T, sc.extra, (href, zet) => groep.userData.laadt.push(new Promise((klaar) => laden.load(href, (tx) => { tx.colorSpace = T.SRGBColorSpace; zet(tx); groep.userData.herteken?.(); klaar(); }, undefined, klaar))));
+    groep.add(g2);
   }
   return groep;
 }

@@ -6,7 +6,8 @@ import dynamic from 'next/dynamic';
 import { createPortal } from 'react-dom';
 import TerugKnop from './TerugKnop';
 import { WandZicht } from './WandStudio';
-import { TrussZicht } from './TrussStudio';
+import { TrussZicht, trussPrims, zetTrussType } from './TrussStudio';
+import { dekPrims, opDek } from './stellingdek';
 import { isWand, isVrij } from './framewand';
 import { isTrussBouw } from './trussbouw';
 import { isStellingBouw } from './stellingbouw';
@@ -38,6 +39,15 @@ function UnitDrie({ it, el, items = null, elementenMap, mini = false }) {
 export const isTent3d = (it, el) => !!it && isTentBouw(el) && !!it.parameters?.midden;
 export const heeft3d = (it, el) => !!it && !!el && (!!el.eigenschappen?.stelling3d || isTent3d(it, el) || isUnit3d(it, el) || (it.geometrie?.type === 'LineString' && ((isWand(el) && isVrij(it)) || isTrussBouw(it) || isStellingBouw(it))));
 
+// Stelling met wat op het dek staat (binnenplan van de stelling): de prims gaan mee in de 3D (niet bewaard).
+const dekCache = new WeakMap();
+export function metDek(it, items, elementenMap) {
+  const st = it?.velden?.stelling; if (!st || !items?.length || !opDek(it, items).length) return st;
+  const k = `${opDek(it, items).map((x) => `${x.id}:${x.updated_at || ''}:${JSON.stringify(x.velden?.binnen?.lokaal)}:${JSON.stringify(x.velden?.wand || x.velden?.truss || '')}`).join('|')}`;
+  const c = dekCache.get(st); if (c?.k === k) return c.v;
+  const v = { ...st, _opDek: dekPrims(it, items, elementenMap, { trussBouw: { trussPrims, zetTrussType }, url: publiekeUrl }) };
+  dekCache.set(st, { k, v }); return v;
+}
 const doekenVan = (elementenMap) => [...elementenMap.values()].filter((x) => x.tekenwijze === 'doek');
 // Vaste stelling uit de bibliotheek; een camerastelling krijgt haar camera op het dek, gedraaid zoals de kop op het plan
 // (parameters.kop_rot). Per element en draaiing onthouden, zodat de 3D niet bij elke render opnieuw bouwt.
@@ -54,7 +64,7 @@ export function Mini3D({ it, el, elementenMap, items = null }) {
   if (isTent3d(it, el)) return <TentDrie it={it} el={el} groep={items ? tentGroep(it, el, items, elementenMap) : null} items={items} doekMap={elementenMap} vloer={!!it.velden?.vloer} mini />;
   if (isUnit3d(it, el)) return <UnitDrie it={it} el={el} items={items} elementenMap={elementenMap} mini />;
   if (el.eigenschappen?.stelling3d && !isStellingBouw(it)) return <StellingDrie st={vast3d(it, el)} mini />;
-  if (isStellingBouw(it)) return <StellingDrie st={it.velden.stelling} doekMap={elementenMap} mini />;
+  if (isStellingBouw(it)) return <StellingDrie st={metDek(it, items, elementenMap)} doekMap={elementenMap} mini />;
   return isTrussBouw(it) ? <TrussZicht it={it} el={el} doeken={doekenVan(elementenMap)} /> : <WandZicht it={it} el={el} elementenMap={elementenMap} />;
 }
 
@@ -72,7 +82,7 @@ export function Groot3D({ it, el, elementenMap, naam, onSluit, schrijven = false
       <div className="fm-3d-kop">{!vast && <TerugKnop onClick={onSluit} />}<strong>{naam || it.naam || el.naam}</strong><span className="fm-sub">1 vinger draaien · 2 vingers verschuiven en zoomen</span><span style={{ flex: 1 }} />{isStellingBouw(it) && (it.velden.stelling.doeken?.length > 0 || (it.velden.stelling.delen || []).some((d) => d.doeken?.length)) && <button type="button" className={`fm-knop fm-sb-oog${doekUit ? ' uit' : ''}`} aria-pressed={!doekUit} title={doekUit ? 'Doeken tonen' : 'Doeken verbergen (de constructie zien)'} onClick={() => setDoekUit((x) => !x)}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />{doekUit && <path d="M3 3l18 18" />}</svg>Doeken</button>}</div>
       {(isStellingBouw(it) || el.eigenschappen?.stelling3d) && <div className="fm-3d-plan">{isStellingBouw(it) && it.id ? <StellingPlannen planId={it.plan_id} itemId={it.id} schrijven={schrijven} compact vast={plannen} /> : <div className="fm-stplan-melding">Indicatieve weergave. Enkel de plannen van de stellingbouwer zijn bindend.</div>}</div>}
       {isTent3d(it, el) && <div className="fm-3d-plan"><div className="fm-stplan-melding">{MELDING_TENT}</div></div>}
-      <div className="fm-3d-zicht">{isUnit3d(it, el) ? <UnitDrie it={it} el={el} items={items} elementenMap={elementenMap} /> : isTent3d(it, el) ? <TentDrie it={it} el={el} groep={items ? tentGroep(it, el, items, elementenMap) : null} items={items} doekMap={elementenMap} vloer={!!it.velden?.vloer} /> : el.eigenschappen?.stelling3d && !isStellingBouw(it) ? <StellingDrie st={vast3d(it, el)} /> : isStellingBouw(it) ? <StellingDrie st={doekUit ? zonderDoeken(it.velden.stelling) : it.velden.stelling} doekMap={elementenMap} /> : isTrussBouw(it) ? <TrussZicht groot it={it} el={el} doeken={doekenVan(elementenMap)} /> : <WandZicht groot it={it} el={el} elementenMap={elementenMap} />}</div>
+      <div className="fm-3d-zicht">{isUnit3d(it, el) ? <UnitDrie it={it} el={el} items={items} elementenMap={elementenMap} /> : isTent3d(it, el) ? <TentDrie it={it} el={el} groep={items ? tentGroep(it, el, items, elementenMap) : null} items={items} doekMap={elementenMap} vloer={!!it.velden?.vloer} /> : el.eigenschappen?.stelling3d && !isStellingBouw(it) ? <StellingDrie st={vast3d(it, el)} /> : isStellingBouw(it) ? <StellingDrie st={doekUit ? zonderDoeken(metDek(it, items, elementenMap)) : metDek(it, items, elementenMap)} doekMap={elementenMap} /> : isTrussBouw(it) ? <TrussZicht groot it={it} el={el} doeken={doekenVan(elementenMap)} /> : <WandZicht groot it={it} el={el} elementenMap={elementenMap} />}</div>
     </div>,
     document.body,
   );

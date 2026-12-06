@@ -31,6 +31,7 @@ const leeg = (d) => !d || !Object.keys(d).length;
 const zelfde = (a, b) => !!a && !!b && a.seg === b.seg && a.dak === b.dak && a.lid === b.lid && a.frame === b.frame && a.unit === b.unit && (a.pan == null || b.pan == null || a.pan === b.pan);
 
 // Alle stukken als meshes. Geeft de groep en de klikbare doelen (mesh → data).
+export function primsGroep(T, prims, laad) { return bouw(T, prims, laad); }
 function bouw(T, prims, laad) {
   const groep = new T.Group(); const mats = new Map(); const doelen = [];
   const mat = (kleur, op = 1, extra = {}) => {

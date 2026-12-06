@@ -28,6 +28,7 @@ import { CameraVenster, bouwScene, isCamera, cameraVan, brandpunt, kijkhoek } fr
 import { isWand, wandFrames, wandStukken, isVrij } from './framewand';
 import { isTrussBouw, trussStukken, trussKnopen, knoopRichting, trussTypeVoor } from './trussbouw';
 import { binnenVorm } from './binnenvorm';
+import { isDekHost, dekVan, dekStelsel, dekControles } from './stellingdek';
 import { isTentBouw, tentOpeningen } from './tentbouw';
 import { TrussBlok } from './TrussBlok';
 import { binnenTekst, vertaalNaam } from './binnenTaal';
@@ -234,20 +235,24 @@ export default function BinnenScherm({ opmerkingBlok = null, veldpunten = null, 
   // Host als vlak (tent, getekende zone): de omtrek is het startplan. Midden en richting van de host,
   // zodat een schuin geplaatste tent hier recht staat. Bestaande binnenplannen houden hun stelsel.
   // Element met een eigen tekening (truck met uitschuifdelen, unit): de echte binnenruimte, niet het omhullende kader.
+  // Stelling: het dek is het grondplan, in het stelsel van de stelling (zie stellingdek.js).
+  const dekHost = isDekHost(host); const dek = useMemo(() => (dekHost ? dekVan(host.velden.stelling) : null), [dekHost, host?.velden?.stelling]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dekSt = useMemo(() => (dekHost ? dekStelsel(host) : null), [dekHost, host?.geometrie]); // eslint-disable-line react-hooks/exhaustive-deps
   const hostVlak = useMemo(() => {
+    if (dekHost) return dek?.ringen?.[0] ? { type: 'Polygon', coordinates: [dek.ringen[0].map((p) => dekSt.naarWereld(p))] } : null;
     if (host?.geometrie?.type !== 'Polygon') return null;
     const hel = host.element_id ? elementenMap?.get(host.element_id) : null;
     return (hel && binnenVorm(host, hel)) || host.geometrie;
-  }, [host?.geometrie, host?.parameters, host?.element_id, elementenMap]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [host?.geometrie, host?.parameters, host?.element_id, elementenMap, dek, dekSt]); // eslint-disable-line react-hooks/exhaustive-deps
   // Wat de 'host' is, in woorden: tent, truck, unit, gebouw of zone (voor de knoppen en meldingen).
   const hostEl = host?.element_id ? elementenMap?.get(host.element_id) : null;
   const hostTekst = `${hostEl?.naam || ''} ${hostEl?.categorie || ''} ${hostEl?.eigenschappen?.subgroep || ''}`.toLowerCase();
-  const hostWoord = host?.soort !== 'element' ? 'zone' : isTentBouw(hostEl) || /tent|pagode/.test(hostTekst) ? 'tent' : /truck|trailer|oplegger|vrachtwagen|portix/.test(hostTekst) ? 'truck' : /unit|container|cabine|kantoor/.test(hostTekst) ? 'unit' : 'gebouw';
+  const hostWoord = dekHost ? 'stelling' : host?.soort !== 'element' ? 'zone' : isTentBouw(hostEl) || /tent|pagode/.test(hostTekst) ? 'tent' : /truck|trailer|oplegger|vrachtwagen|portix/.test(hostTekst) ? 'truck' : /unit|container|cabine|kantoor/.test(hostTekst) ? 'unit' : 'gebouw';
   const heeftBinnen = items.some((x) => x.velden?.binnen?.host === host?.id && !x.velden?.ruimte); // ingericht (ruimtes alleen tellen niet)
-  const terugMidden = host?.geometrie?.type === 'Point' ? host.geometrie.coordinates : host?.parameters?.midden || host?.velden?.binnenplan?.midden || (hostVlak && !heeftBinnen ? middenVan(hostVlak.coordinates[0]) : null);
-  const terugRot = host?.velden?.binnenplan?.rot ?? (hostVlak && !heeftBinnen ? Number(host.parameters?.rot) || 0 : 0);
+  const terugMidden = dekSt ? dekSt.midden : host?.geometrie?.type === 'Point' ? host.geometrie.coordinates : host?.parameters?.midden || host?.velden?.binnenplan?.midden || (hostVlak && !heeftBinnen ? middenVan(hostVlak.coordinates[0]) : null);
+  const terugRot = dekSt ? dekSt.rot : host?.velden?.binnenplan?.rot ?? (hostVlak && !heeftBinnen ? Number(host.parameters?.rot) || 0 : 0);
   const T = useMemo(() => planTransform(onderlegger, d, terugMidden, terugRot), [onderlegger?.midden?.[0], onderlegger?.midden?.[1], onderlegger?.rot, onderlegger?.breedte, onderlegger?.natuur, d, terugRot, terugMidden?.[0], terugMidden?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hostRing = useMemo(() => (hostVlak && !onderlegger ? hostVlak.coordinates[0].map((c) => T.naarPlan(c).map(r3)) : null), [hostVlak, onderlegger, T]);
+  const hostRing = useMemo(() => (dek?.ringen?.[0] && !onderlegger ? dek.ringen[0].map((p) => p.map(r3)) : hostVlak && !onderlegger ? hostVlak.coordinates[0].map((c) => T.naarPlan(c).map(r3)) : null), [hostVlak, onderlegger, T, dek]);
   const wachtOpPlan = isDxf && !d;
 
   // Lijnen, teksten en zalen van het grondplan in het lokale stelsel.
@@ -321,7 +326,7 @@ export default function BinnenScherm({ opmerkingBlok = null, veldpunten = null, 
     // Ook een eerder met de hand getekende ruimte (vóór deze tent recht stond) krijgt eenmalig de tentvorm.
     if (hostRing && !onderlegger && !heeftBinnen && host.velden?.binnenplan?.rot == null && ruimtes.length <= 1) tentOvernemen();
     // Eerder overgenomen met het omhullende kader van een element (bv. truck met uitschuifdelen): nu de echte binnenruimte.
-    else if (hostRing && !onderlegger && !heeftBinnen && ruimtes.length === 1 && hostVlak !== host.geometrie) {
+    else if (!dekHost && hostRing && !onderlegger && !heeftBinnen && ruimtes.length === 1 && hostVlak !== host.geometrie) {
       const a0 = oppervlakte(puntenVan(lokaalVan(ruimtes[0]).geometrie)); const a1 = oppervlakte(hostRing);
       const aK = oppervlakte(host.geometrie.coordinates[0].map((c) => T.naarPlan(c)));
       if (a1 < aK * 0.97 && Math.abs(a0 - aK) < aK * 0.02) tentOvernemen();
@@ -1375,15 +1380,26 @@ export default function BinnenScherm({ opmerkingBlok = null, veldpunten = null, 
         : <path key={`ht${i}`} d={padW(pts)} fill="none" stroke={pr.kleur || '#6B7280'} strokeOpacity={0.45} strokeWidth={0.7} vectorEffect={NS} />;
     });
   }, [hostRing, hostVlak, host, elementenMap, T]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Stelling: andere delen van het dek, leuningen, trapopeningen (met de vrije zone ervoor) en portaalstaanders.
+  const dekTek = useMemo(() => {
+    if (!dek || onderlegger) return null;
+    return <g>
+      {dek.ringen.slice(1).map((r, k) => <path key={`dr${k}`} d={padW(r, true)} fill="#FFFFFF" fillOpacity={0.5} stroke="#3F3F46" strokeWidth={2} vectorEffect={NS} />)}
+      {dek.leuningen.map(([a, b], k) => <path key={`dl${k}`} d={padW([a, b])} stroke="#6B7280" strokeWidth={4} strokeOpacity={0.7} vectorEffect={NS} strokeLinecap="butt" />)}
+      {dek.trappen.map((t, k) => <g key={`dt${k}`}><path d={padW(t.zone, true)} fill="#F59E0B" fillOpacity={0.14} stroke="#D97706" strokeDasharray="4 3" strokeWidth={1} vectorEffect={NS} /><path d={padW([t.a, t.b])} stroke="#D97706" strokeWidth={5} vectorEffect={NS} /></g>)}
+      {dek.staanders.map((p, k) => <rect key={`ds${k}`} x={p[0] - 0.06} y={p[1] - 0.06} width={0.12} height={0.12} fill="#374151" />)}
+    </g>;
+  }, [dek, onderlegger]); // eslint-disable-line react-hooks/exhaustive-deps
   const ruimteEl = useMemo(() => (
     <g pointerEvents="none">
       {hostTek}
       {hostRing && <path d={padW(hostRing, true)} fill="#FFFFFF" fillOpacity={0.5} stroke="#3F3F46" strokeWidth={2} vectorEffect={NS} strokeLinejoin="round" />}
+      {dekTek}
       {tentGaten.map((o, k) => { const a = T.naarPlan(o.a); const b = T.naarPlan(o.b); const kl = o.soort === 'raam' ? '#3B82F6' : o.soort === 'nood' ? '#16A34A' : o.soort === 'deur' ? '#D97706' : '#FFFFFF';
         return <g key={`tg${k}`}><path d={padW([a, b])} stroke={kl} strokeWidth={o.soort === 'raam' ? 3 : 5} vectorEffect={NS} strokeLinecap="butt" />{(o.soort === 'open' || o.soort === 'koppeling') && <path d={padW([a, b])} stroke="#9CA3AF" strokeWidth={1} strokeDasharray="4 3" vectorEffect={NS} />}</g>; })}
       {ruimtes.map((r) => { const k = functieNu(r)?.kleur || r.stijl?.kleur || '#2563EB'; return <path key={r.id} d={padW(puntenVan(lokaalVan(r).geometrie), true)} fill={k} fillOpacity={focusRuimte ? (focusRuimte === r.id ? 0.16 : 0.03) : 0.09} stroke={k} strokeOpacity={focusRuimte ? (focusRuimte === r.id ? 0.9 : 0.25) : 0.55} strokeWidth={focusRuimte === r.id ? 2.4 : 1.2} vectorEffect={NS} />; })}
     </g>
-  ), [ruimtes, T, voorlopig, actieveFase, dag, hostRing, hostTek, tentGaten, focusRuimte]); // eslint-disable-line react-hooks/exhaustive-deps
+  ), [ruimtes, T, voorlopig, actieveFase, dag, hostRing, hostTek, dekTek, tentGaten, focusRuimte]); // eslint-disable-line react-hooks/exhaustive-deps
   // Tekenvolgorde: vloer en podium onderaan, dan het gewone materiaal, dan tafels en stoelen, punten bovenaan.
   // Anders ligt een later geplaatst podium over de tafels die er al stonden.
   const tekenRang = (it) => {
@@ -1466,7 +1482,8 @@ export default function BinnenScherm({ opmerkingBlok = null, veldpunten = null, 
             : kiesEl ? `${kiesEl.naam} · klik om te plaatsen${kiesEl.tekenwijze === 'lijn' ? ' · dubbelklik = klaar' : ' · Shift + klik = meer plaatsen'}`
               : vormIt && sel.includes(vormIt.id) ? 'Hoekjes slepen · bolletje slepen = bocht (Alt-klik = weer recht) · dubbelklik op het bolletje = hoek erbij · dubbelklik op een hoek = weg · bovenste bolletje = draaien'
               : sel.length && schrijven ? 'Slepen = verschuiven · Alt = kopie · bolletje = draaien (Shift 15°) · Ctrl C/V' : vormIt ? 'Hoekjes slepen · bolletje slepen = bocht (Alt-klik = weer recht) · dubbelklik op het bolletje = hoek erbij' : '';
-  const toonSetup = !onderlegger && !zonder && !laden && !ruimtes.length && !inrichting.length;
+  const toonSetup = !dekHost && !onderlegger && !zonder && !laden && !ruimtes.length && !inrichting.length;
+  const dekFouten = useMemo(() => (dekHost ? dekControles(host, items, elementenMap) : []), [dekHost, host, items, elementenMap]);
   // Een tafel van het huis wordt een instelbare tafel (vorm, stoelen) die naar het huiselement verwijst.
   const num = (v) => { const x = Number(String(v).replace(',', '.')); return x > 0 ? x : null; };
   const enterBlur = (e) => { if (e.key === 'Enter') e.currentTarget.blur(); };
@@ -2679,6 +2696,9 @@ export default function BinnenScherm({ opmerkingBlok = null, veldpunten = null, 
           )}
           {onderlegger && !isDxf && !onderlegger.geschaald && !laden && schrijven && modus !== 'schaal' && (
             <div className="fm-bs-balk">Stel eerst de schaal in van deze foto. <button className="fm-knop klein zwart" onClick={() => startModus('schaal')}>Schaal instellen</button></div>
+          )}
+          {dekFouten.length > 0 && (
+            <div className="fm-bs-balk fm-bs-dekfout">{dekFouten.slice(0, 4).map((f, k) => <div key={k}>{f.tekst}</div>)}{dekFouten.length > 4 && <div>En nog {dekFouten.length - 4}.</div>}</div>
           )}
           <div className="fm-bs-voet">
             {melding ? <span>{melding} <button className="fm-x" aria-label="Sluiten" onClick={() => setMelding('')}>×</button></span> : <span>{hint}</span>}
