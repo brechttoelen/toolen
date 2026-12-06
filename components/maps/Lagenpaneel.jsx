@@ -192,6 +192,9 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
                       rijen.push({ groep: i.groep_id, n: leden.length, eerste: leden[0]?.id });
                     } else rijen.push(i);
                   }
+                  // Alfabetisch op de naam die in de lijst staat (cijfers in volgorde: punt 2 voor punt 10).
+                  const naamVan = (x) => (x.groep ? groepNaam(x.groep) || 'Groep zonder naam' : x.naam || elementenMap.get(x.element_id)?.naam || SOORT[x.soort] || x.soort || '');
+                  rijen.sort((x, y) => naamVan(x).localeCompare(naamVan(y), 'nl', { numeric: true, sensitivity: 'base' }));
                   return rijen;
                 })().slice(0, 60).map((i, _k, alle) => {
                   const eigenIds = alle.filter((x) => !x.groep).map((x) => x.id);
