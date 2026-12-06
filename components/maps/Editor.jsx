@@ -4761,9 +4761,13 @@ export default function Editor({ planId }) {
   kiesWerkruimteRef.current = kiesWerkruimte;
   const verkeerModus = werkruimte === 'sign' && signModus === 'verkeer';
   const mobModus = werkruimte === 'sign' && ['parkeren', 'shuttle', 'fiets'].includes(signModus);
-  const wrTools = mobModus ? wr.modusTools[signModus] : verkeerModus ? wr.toolsVerkeer : wr.tools;
+  // Knop Lagen in Mobiliteit: de lagen van de map Mobiliteit (of met MOB vooraan), om snel te wisselen.
+  const mobLaagMenu = mobModus ? lagen.filter((l) => l.map === 'Mobiliteit' || /^mob\b/i.test(l.naam || '')).map((l) => ({ id: `laag:${l.id}`, naam: l.naam, actie: 'laag', laagId: l.id, kleur: l.kleur || '#686D76' })) : [];
+  const wrTools = mobModus ? wr.modusTools[signModus].map((t) => (t.lagenMenu ? { ...t, menu: mobLaagMenu } : t)) : verkeerModus ? wr.toolsVerkeer : wr.tools;
   const wrExports = mobModus ? [] : verkeerModus ? wr.exportsVerkeer : wr.exports;
   const wrToolActief = (t) => {
+    if (t.actie === 'laag') return actieveLaag === t.laagId;
+    if (t.lagenMenu) return wrUitklap?.id === t.id;
     if (t.menu) return t.menu.some((x) => wrToolActief(x)) || (tab === 'wrlijst' && t.menu.some((x) => x.id === wrLijst?.id));
     if (t.actie === 'signZet') return signZet === true;
     if (t.actie === 'verkeerZet') return typeof signZet === 'string';
@@ -4778,6 +4782,12 @@ export default function Editor({ planId }) {
     setWrUitklap(null); setUitklap(null);
     if (t.paneel) { setTab(tab === t.paneel ? wr.tab || null : t.paneel); return; }
     if (t.actie === 'bibliotheek') { setGereedschap('element'); setTab('bibliotheek'); return; }
+    if (t.actie === 'laag') {
+      setActieveLaag(t.laagId); st.current.actieveLaag = t.laagId;
+      // Een verborgen laag gaat aan: je wil zien wat je erin tekent.
+      const lg = lagen.find((x) => x.id === t.laagId); if (lg && !lg.zichtbaar) setEigenZicht((e) => { const n = { ...e, [lg.id]: true }; bewaarLaagZicht(planId, n); return n; });
+      return;
+    }
     if (t.actie === 'signZet') { setTab('sign'); setSignZet((v) => !v); return; }
     if (t.actie === 'verkeerZet') { setTab('sign'); setSignZet((v) => (typeof v === 'string' ? false : 'C3')); return; }
     if (t.actie === 'brandPenseel') {
@@ -5413,7 +5423,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
         </nav>
         {wrUitklap && (() => { const mt = wrTools?.find((x) => x.id === wrUitklap.id); if (!mt?.menu) return null; return (
             <div className="fm-uitklap" style={{ top: wrUitklap.y }} onClick={(e) => e.stopPropagation()} onMouseEnter={zweefBlijf} onMouseLeave={() => { clearTimeout(zweefTimer.current); zweefTimer.current = setTimeout(() => setWrUitklap(null), 260); }}>
-              {mt.menu.map((x) => <Fragment key={x.id}>{x.actie === 'bibliotheek' && <hr />}<button disabled={!schrijven} className={wrToolActief(x) ? 'aan' : ''} title={x.kort || x.naam} onClick={() => kiesWrTool(x, wrUitklap.y)}><Icoon naam={x.icoon} maat={16} />{x.naam}</button></Fragment>)}
+              {mt.menu.map((x) => <Fragment key={x.id}>{x.actie === 'bibliotheek' && <hr />}<button disabled={!schrijven} className={wrToolActief(x) ? 'aan' : ''} title={x.kort || x.naam} onClick={() => kiesWrTool(x, wrUitklap.y)}>{x.kleur ? <span style={{ width: 12, height: 12, borderRadius: 3, background: x.kleur, flex: 'none', margin: '0 2px' }} /> : <Icoon naam={x.icoon} maat={16} />}{x.naam}</button></Fragment>)}
             </div>
         ); })()}
         {uitklap && (

@@ -31,3 +31,17 @@ describe('mobiliteit', () => {
     expect(g[0].kleur).toBe('#EAB308');
   });
 });
+
+describe('parkeerrij langs een lijn', () => {
+  it('telt per wagen, ook als de lijn half buiten de parking loopt', () => {
+    const pk = { id: 'p', soort: 'rechthoek', geometrie: { type: 'Polygon', coordinates: vak }, velden: { mob: { soort: 'parking' } } };
+    // Lijn van 100 m langs de onderkant, van binnen de parking tot ver erbuiten: ± de helft van de wagens staat erin.
+    const rij = { id: 'r', element_id: 'auto', soort: 'element', laag_id: 'L', geometrie: { type: 'LineString', coordinates: [[3.0002, 51.0002], [3.0016, 51.0002]] }, parameters: { parkeerlijn: true, parkeren: 'haaks', tussen: 0.5, kant: 'links', afstand: 0.3, stuk_l: 4.5, stuk_w: 2 } };
+    const plan = { instellingen: { mobiliteit: { groepen: [{ id: 'g', naam: 'G', kleur: '#000', nodig: null, laag_ids: ['L'] }] } } };
+    const r = mobBerekening({ plan, items: [pk, rij], lagenMap: new Map(), elementenMap: new Map([['auto', auto]]) });
+    const totaal = r.parkings[0].geteld + r.groepen[0].los;
+    expect(totaal).toBeGreaterThan(30);
+    expect(r.parkings[0].geteld).toBeGreaterThan(15);
+    expect(r.groepen[0].los).toBeGreaterThan(10);
+  });
+});

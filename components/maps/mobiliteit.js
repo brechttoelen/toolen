@@ -51,12 +51,22 @@ export function mobBerekening({ plan, items, lagenMap, elementenMap }) {
   const inst = mobInst(plan);
   const elVan = (it) => (it.element_id ? elementenMap.get(it.element_id) : null);
   const zichtbaar = items.filter((i) => !i.verborgen && i.geometrie && !i.velden?.binnen);
-  const wagens = zichtbaar.map((it) => ({ it, el: elVan(it) })).filter(({ el }) => el && isVoertuig(el) && !isBus(el))
-    .map(({ it, el }) => ({ it, n: aantalWagens(it, el), m: middelpunt(it.geometrie) }));
-  const geteld = new Set();
+  // Elke wagen apart, op zijn eigen plek: een parkeerrij langs een lijn telt per wagen (de lijn zelf kan langs of net
+  // buiten de parking lopen), een rij "naast elkaar" telt met haar aantal op haar midden.
+  const wagens = zichtbaar.map((it) => ({ it, el: elVan(it) })).filter(({ el }) => el && isVoertuig(el) && !isBus(el)).map(({ it, el }) => {
+    if (isParkeerlijn(it)) { const st = lijnStukken(it, el); return { it, n: st.length, plekken: st.map((x) => ({ m: x.midden, n: 1 })) }; }
+    const n = aantalWagens(it, el); return { it, n, plekken: [{ m: middelpunt(it.geometrie), n }] };
+  });
+  const binnenGeteld = new Map(); // item-id → aantal wagens dat al in een parking geteld is
   const parkings = zichtbaar.filter((i) => mobVan(i)?.soort === 'parking' && i.geometrie.type === 'Polygon').map((it) => {
     const mob = mobVan(it); let n = 0;
-    try { const poly = turf.polygon(it.geometrie.coordinates); for (const w of wagens) if (w.m && turf.booleanPointInPolygon(w.m, poly)) { n += w.n; geteld.add(w.it.id); } } catch { /* ongeldig vlak */ }
+    try {
+      const poly = turf.polygon(it.geometrie.coordinates); const [x0, y0, x1, y1] = turf.bbox(poly);
+      for (const w of wagens) for (const pl of w.plekken) {
+        if (pl.geteld || !pl.m || pl.m[0] < x0 || pl.m[0] > x1 || pl.m[1] < y0 || pl.m[1] > y1) continue;
+        if (turf.booleanPointInPolygon(pl.m, poly)) { pl.geteld = true; n += pl.n; binnenGeteld.set(w.it.id, (binnenGeteld.get(w.it.id) || 0) + pl.n); }
+      }
+    } catch { /* ongeldig vlak */ }
     const opp = oppervlakte(it.geometrie);
     const geschat = Math.floor(opp / (Number(mob.m2_per_plaats) || M2_PER_PLAATS));
     const zelf = Number(mob.plaatsen) > 0 ? Number(mob.plaatsen) : null;
@@ -68,7 +78,7 @@ export function mobBerekening({ plan, items, lagenMap, elementenMap }) {
   const groepen = (inst.groepen || []).map((g) => {
     const pk = parkings.filter((p) => p.groep === g.id);
     const lagen = new Set(g.laag_ids || []);
-    const los = wagens.filter((w) => !geteld.has(w.it.id) && lagen.has(w.it.laag_id)).reduce((t, w) => t + w.n, 0);
+    const los = wagens.filter((w) => lagen.has(w.it.laag_id)).reduce((t, w) => t + Math.max(0, w.n - (binnenGeteld.get(w.it.id) || 0)), 0);
     const plaatsen = pk.reduce((t, p) => t + p.plaatsen, 0) + los;
     const nodig = Number(g.nodig) > 0 ? Number(g.nodig) : null;
     return { ...g, parkings: pk, los, plaatsen, nodig, tekort: nodig != null ? Math.max(0, nodig - plaatsen) : null };
