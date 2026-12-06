@@ -123,8 +123,25 @@ export default function routeTekenen(ctx) {
       if (Date.now() < negeerTot) return;
       const p = [e.lngLat.lng, e.lngLat.lat];
       const r = routeRef.current;
-      // Een bestaande route aanpassen: klikken op de kaart zet geen punten bij.
-      if (r.bewerk) return;
+      // Een bestaande route aanpassen: een klik naast de lijn verlengt ze aan het dichtste uiteinde (begin of einde).
+      if (r.bewerk) {
+        if (r.punten.length < 2) return;
+        const eerste = r.punten[0]; const laatste = r.punten[r.punten.length - 1];
+        const d0 = map.project(eerste); const d1 = map.project(laatste);
+        const a0 = Math.hypot(d0.x - e.point.x, d0.y - e.point.y); const a1 = Math.hypot(d1.x - e.point.x, d1.y - e.point.y);
+        if (Math.min(a0, a1) < 8) return;
+        if (a0 < a1) {
+          r.punten.unshift(p); r.segmenten.unshift([p, eerste]); teken();
+          const seg = await haal(p, eerste);
+          if (routeRef.current === r && r.punten[0] === p) r.segmenten[0] = seg;
+        } else {
+          r.punten.push(p); const plek = r.segmenten.length; r.segmenten.push([laatste, p]); teken();
+          const seg = await haal(laatste, p);
+          if (routeRef.current === r && r.punten[plek + 1] === p) r.segmenten[plek] = seg;
+        }
+        teken();
+        return;
+      }
       const vorige = r.punten[r.punten.length - 1];
       if (vorige) { const q = map.project(vorige); if (Math.hypot(q.x - e.point.x, q.y - e.point.y) < 6) return; }
       r.punten.push(p);

@@ -345,8 +345,8 @@ export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWij
   // omkeren, of een losjes getekende lijn in één keer over het wegennet leggen. Ctrl Z zet elke stap terug.
   const opDeWeg = !ro && onActie && item.geometrie?.type === 'LineString' ? (
     <div className="fm-veld">
-      <button type="button" className="fm-knop" style={{ width: '100%' }} onClick={() => onActie('route')}><Icoon naam="navigeer" maat={15} /> Route aanpassen</button>
-      <div className="fm-sub">Sleep een punt, of sleep ergens op de lijn om een punt toe te voegen: de route volgt meteen de weg. Hele lijn op de weg leggen zoekt per kilometer de dichtste weg in de rijrichting van de lijn; dat duurt tot een minuut.</div>
+      <button type="button" className="fm-knop" style={{ width: '100%' }} onClick={() => onActie('route')}><Icoon naam="navigeer" maat={15} /> Punten aanpassen</button>
+      <div className="fm-sub">Of dubbelklik op de lijn. Daarna: een punt verslepen, op de lijn slepen voor een nieuw punt, naast de lijn klikken om ze te verlengen. De lijn volgt meteen de weg; Bewaren of Enter sluit af.</div>
       <div className="fm-raster2" style={{ marginTop: 6 }}>
         <button type="button" className="fm-knop klein" onClick={() => onActie('omkeren')}>Richting omkeren</button>
         <button type="button" className="fm-knop klein" onClick={() => onActie('langs-weg', 'car')}>Hele lijn op de weg leggen</button>
@@ -393,8 +393,8 @@ export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWij
         </div>
         {s && <div className="fm-sub">{g0(s.km, 1)} km{s.omloop ? ` · rondrit ${g0(s.omloop)} min` : ' · vul de rittijd en het aantal bussen in'}</div>}
         {!s && <div className="fm-sub">Geldt niet op de gekozen dag.</div>}
-        <ZoneEnDagen item={item} r={r} ro={ro} onWijzig={onWijzig} />
         {opDeWeg}
+        <ZoneEnDagen item={item} r={r} ro={ro} onWijzig={onWijzig} />
       </div>
     );
   }
@@ -404,8 +404,8 @@ export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWij
       <div className="fm-sectie fm-mobsel">
         <div className="fm-mobgroot"><b>{g0(n.reduce((t, q) => t + q.plaatsen, 0))}</b><span>plaatsen langs deze route · {n.length} parking{n.length === 1 ? '' : 's'}</span></div>
         <div className="fm-sub">{x ? `${g0(x.km, 1)} km` : 'Geldt niet op de gekozen dag.'}</div>
-        <ZoneEnDagen item={item} r={r} ro={ro} onWijzig={onWijzig} />
         {opDeWeg}
+        <ZoneEnDagen item={item} r={r} ro={ro} onWijzig={onWijzig} />
         {n.map((q) => <button key={q.it.id} type="button" className="fm-mobrij" onClick={() => onKiesItem?.(q.it.id)}><span className="naam">{q.naam}</span><span className="cijfer"><b>{g0(q.plaatsen)}</b></span></button>)}
       </div>
     );

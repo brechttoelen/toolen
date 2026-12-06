@@ -2663,6 +2663,22 @@ export default function Editor({ planId }) {
       setMelding(o.soort === 'dxf' ? `Grondplan ingelezen als lijnen: tekenen klikt erop vast. Pas het met twee punten (Grondplan passen).` : 'Grondplan geplaatst als afbeelding (geen lijnen in de PDF). Pas het met twee punten en teken erover.');
     } catch (e) { setFout(e?.message || String(e)); }
   };
+  // Dubbelklik op een route, aanrijroute of shuttlelijn: meteen de punten aanpassen (slepen, bijzetten, verlengen).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !kaartKlaar) return undefined;
+    const dubbel = (e) => {
+      const s = st.current;
+      if (s.gereedschap !== 'selecteer' || !s.schrijven) return;
+      const lagenL = ['fm-lijn-vol', 'fm-lijn-streep', 'fm-lijn-stip', 'fm-lijn-streeppunt', 'fm-witrand'].filter((l) => map.getLayer(l));
+      if (!lagenL.length) return;
+      const ids = map.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: lagenL }).map((f) => f.properties?.id).filter(Boolean);
+      const it = s.items.find((x) => ids.includes(x.id) && x.geometrie?.type === 'LineString' && !x.vergrendeld && !x.element_id && (x.parameters?.route || ['aanrijroute', 'shuttle'].includes(x.velden?.mob?.soort)));
+      if (it) { e.preventDefault(); routeAanpassen(it.id); }
+    };
+    map.on('dblclick', dubbel);
+    return () => map.off('dblclick', dubbel);
+  }, [kaartKlaar, routeAanpassen]);
   // Dubbelklik op een gegroepeerd item: groep geïsoleerd openen.
   useEffect(() => {
     const map = mapRef.current;
@@ -6116,7 +6132,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           )}
           {schrijven && gereedschap === 'route' && (
             <div className="fm-melding-kaart fm-tekenbalk" role="toolbar" style={{ bottom: (melding ? 56 : 16) }}>
-              <span>{routeInfo?.bewerk ? `Route aanpassen · ${geo.getal(routeInfo.km, 2)} km · sleep een punt of sleep op de lijn; dubbelklik op een punt = weg` : routeInfo ? `${routeInfo.n} punten · ${geo.getal(routeInfo.km, 2)} km · sleep een punt om het te verplaatsen` : 'Klik het startpunt'}</span>
+              <span>{routeInfo?.bewerk ? `Route aanpassen · ${geo.getal(routeInfo.km, 2)} km · sleep een punt, sleep op de lijn voor een nieuw punt, klik naast de lijn om te verlengen · dubbelklik op een punt = weg` : routeInfo ? `${routeInfo.n} punten · ${geo.getal(routeInfo.km, 2)} km · sleep een punt om het te verplaatsen` : 'Klik het startpunt'}</span>
               {!routeInfo?.bewerk && laagKies}
               <span className="fm-melding-draai">
                 {[['bike', 'Fiets'], ['car', 'Auto'], ['foot', 'Te voet'], ['recht', 'Recht']].map(([k, t]) => (
