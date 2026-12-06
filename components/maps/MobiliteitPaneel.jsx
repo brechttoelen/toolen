@@ -62,7 +62,8 @@ function ParkingExtra({ item, r, ro, zet, onKiesItem }) {
     <>
       {hoofd && p.delen.length > 1 ? (
         <div className="fm-veld">Delen van deze parking
-          {p.delen.map((x) => <button key={x.it.id} type="button" className="fm-mobrij" onClick={() => onKiesItem?.(x.it.id)}><span className="naam">{x.it.id === item.id ? 'Dit vlak' : x.naam}</span><span className="cijfer"><b>{g0(x.plaatsen)}</b> <small>{x.bron}</small></span></button>)}
+          {p.delen.map((x) => <button key={x.it.id} type="button" className="fm-mobrij" onClick={() => onKiesItem?.(x.it.id)}><span className="naam">{x.it.id === item.id ? 'Dit vlak' : x.naam}</span><span className="cijfer">{p.samen == null && <><b>{g0(x.plaatsen)}</b> <small>{x.bron}</small></>}</span></button>)}
+          <label className="fm-veld" style={{ marginTop: 6 }}>Plaatsen voor alle delen samen (leeg = som van de delen)<GetalVeld waarde={m.plaatsen_samen} placeholder={String(p.delen.reduce((t, x) => t + (x.standaard || 0), 0))} uit={ro} onBewaar={(v) => zet({ plaatsen_samen: v })} /></label>
         </div>
       ) : (
         <label className="fm-veld">Deel van

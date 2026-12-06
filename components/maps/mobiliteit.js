@@ -14,6 +14,7 @@
 // items.velden.mob = {
 //   soort: 'parking'      (vlak) groep, plaatsen (zelf), m2_per_plaats, open, steward, inrit,
 //                                deel_van (id van de parking waarvan dit vlak een deel is),
+//                                plaatsen_samen (op het hoofdvlak: één aantal voor alle delen samen),
 //                                dagen: { [dag-id]: { open: false, plaatsen } }  wat op die dag anders is
 //                                route (id van een eigen aanrijroute; leeg = die van de zone)
 //        | 'zone'         (vlak) groep: het gebied van een kleurzone (telt geen plaatsen)
@@ -123,9 +124,12 @@ export function mobBerekening({ plan, items, lagenMap, elementenMap, dag = null 
     const som = (k) => delen.reduce((t, x) => t + (x[k] || 0), 0);
     // Zonder eigen keuze: de doelgroep waaraan de laag van de parking gekoppeld is.
     const groepId = v.mob.groep || (inst.groepen || []).find((g) => (g.laag_ids || []).includes(v.it.laag_id))?.id || null;
-    const meer = delen.length > 1;
-    const p = { it: v.it, mob: v.mob, naam: v.naam, groep: groepId, delen, opp: som('opp'), geteld: som('geteld'), geschat: som('geschat'), zelf: meer ? null : v.zelf, dicht: delen.every((x) => x.dicht),
-      plaatsen: som('plaatsen'), standaard: som('standaard'), bron: meer ? (delen.every((x) => x.dicht) ? 'dicht' : `${delen.length} delen`) : v.bron, pos: v.pos, materiaal: [] };
+    const meer = delen.length > 1; const dicht = delen.every((x) => x.dicht);
+    // Eén aantal voor alle delen samen (bv. "249 plaatsen" voor twee vlakken): dat gaat voor op de som van de delen.
+    const samen = meer && Number(v.mob.plaatsen_samen) > 0 ? Number(v.mob.plaatsen_samen) : null;
+    const samenDag = samen != null && dagId && Number(v.mob.dagen?.[dagId]?.plaatsen) > 0 ? Number(v.mob.dagen[dagId].plaatsen) : null;
+    const p = { it: v.it, mob: v.mob, naam: v.naam, groep: groepId, delen, opp: som('opp'), geteld: som('geteld'), geschat: som('geschat'), zelf: meer ? samen : v.zelf, samen, dicht,
+      plaatsen: samen != null ? (dicht ? 0 : samenDag ?? samen) : som('plaatsen'), standaard: samen ?? som('standaard'), bron: meer ? (dicht ? 'dicht' : samen != null ? `${delen.length} delen, opgegeven` : `${delen.length} delen`) : v.bron, pos: v.pos, materiaal: [] };
     for (const x of delen) parkingVan.set(x.it.id, p);
     parkings.push(p);
   }

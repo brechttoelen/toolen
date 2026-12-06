@@ -105,3 +105,13 @@ describe('mobiliteit: aanrijroutes per zone en per dag', () => {
     expect(r.groepen[0].shuttles.length).toBe(1);
   });
 });
+
+describe('mobiliteit: één aantal voor alle delen', () => {
+  it('plaatsen_samen op het hoofdvlak gaat voor op de som', () => {
+    const vakB = [[[3.002, 51], [3.003, 51], [3.003, 51.0005], [3.002, 51.0005], [3.002, 51]]];
+    const items = [{ id: 'a', soort: 'vlak', geometrie: { type: 'Polygon', coordinates: vak }, velden: { mob: { soort: 'parking', plaatsen_samen: 249 } } }, { id: 'b', soort: 'vlak', geometrie: { type: 'Polygon', coordinates: vakB }, velden: { mob: { soort: 'parking', deel_van: 'a' } } }];
+    const r = mobBerekening({ plan: {}, items, lagenMap: new Map(), elementenMap: new Map() });
+    expect(r.parkings[0].plaatsen).toBe(249);
+    expect(r.plaatsen).toBe(249);
+  });
+});
