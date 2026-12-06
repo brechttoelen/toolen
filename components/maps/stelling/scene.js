@@ -28,7 +28,7 @@ export function doekStukken(d, af) {
 // Alle doeken weg (oogje: de constructie zien).
 export const zonderDoeken = (s) => (s ? { ...s, doeken: [], delen: s.delen?.map((d) => ({ ...d, doeken: [] })) } : s);
 // Doeksoorten op een stelling.
-export const DOEK_SOORTEN = [['vlak', 'Tussen liggers'], ['leuning', 'Op de leuning'], ['zijkant', 'Zijkant tot de grond'], ['onder', 'Onderste 2 m'], ['band', 'Band onder het dek'], ['doorgang', 'Boven een doorgang']];
+export const DOEK_SOORTEN = [['vlak', 'Tussen liggers'], ['leuning', 'Op de leuning'], ['zijkant', 'Zijkant tot de grond'], ['onder', 'Onderste 2 m'], ['band', 'Band onder het dek'], ['doorgang', 'Boven een doorgang'], ['wand', 'Zeil tot het dak']];
 
 // ---------- 3D (axonometrisch, zoals de trussbouwer) ----------
 // Stalen vloerdelen: losse delen van ± 0,32 m die met hun haken in de U-liggers hangen (langs x, aan j en j+1).
@@ -520,6 +520,35 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
   // Een zijkant of band volgt de helling (schuine kant), een doek op een doorgang hangt van de vrije hoogte tot het dek.
   for (const d of st?.doeken || []) {
     const ont = d.voor ? doekMap.get(d.voor) : null; const kl = ont?.eigenschappen?.kleur || d.kleur || '#FFFFFF'; // zonder ontwerp: wit canvas
+    if (d.soort === 'wand') {
+      // Zeil van het dek tot het dak van het portaal (onder een gebogen dak volgt de bovenkant de boog).
+      // Waar een aanbouwtrap aan de rand hangt, blijft een opening (d.openH hoog, standaard 2,5 m) over de breedte van de trap.
+      const Bg = af.portaal?.boog; const X = Bg?.as === 'x';
+      const L0 = Bg ? (X ? M.x(Bg.i1) - M.x(Bg.i0) : M.y(Bg.j1) - M.y(Bg.j0)) : 0;
+      const dakZ = (gi, gj, T) => (Bg ? boogZ(Bg.T, Bg.pijl, L0, ((X ? M.x(gi) - M.x(Bg.i0) : M.y(gj) - M.y(Bg.j0))) / L0) : T);
+      for (const rs of d.randen || []) {
+        const r = af.randen.find((x) => x.s === rs); const pr = (af.portaal?.randen || []).find((x) => x.i === r?.i && x.j === r?.j && x.k === r?.k);
+        if (!r || !pr) continue;
+        const [a, b] = RAND[r.k]; const ga = [r.i + HOEKEN[a][0], r.j + HOEKEN[a][1]]; const gb = [r.i + HOEKEN[b][0], r.j + HOEKEN[b][1]];
+        const [dx, dy] = RICHTING[r.k]; const o = W(r.i + 0.5, r.j + 0.5); const pp = W(r.i + 0.5 + dx, r.j + 0.5 + dy); const ln = Math.hypot(pp[0] - o[0], pp[1] - o[1]) || 1; const nx = ((pp[0] - o[0]) / ln) * 0.04; const ny = ((pp[1] - o[1]) / ln) * 0.04;
+        const tr = (af.trappen || []).find((t) => t.s === rs); const openH = Number(d.openH ?? 2.5);
+        const krom = Bg && pr.boog; const SEG = mini ? 4 : krom ? 16 : 1; const bovenRand = randL(r);
+        stuk(`Zeil ${krom ? 'achter- of voorwand (gebogen bovenkant)' : 'zijwand'} ${m2(bovenRand)} × ${m2(pr.T - r.ha)} m${tr ? ` (opening ${m2(tr.breed)} × ${m2(openH)} m)` : ''}`);
+        // Knippunten: segmenten van de rand, plus de randen van de trapopening.
+        const ts = new Set(); for (let q = 0; q <= SEG; q++) ts.add(q / SEG); if (tr) { ts.add(tr.f0); ts.add(tr.f1); }
+        const lijstT = [...ts].sort((x, y) => x - y);
+        for (let q = 0; q < lijstT.length - 1; q++) {
+          const f0 = lijstT[q]; const f1 = lijstT[q + 1]; if (f1 - f0 < 1e-4) continue;
+          const g = (f) => [ga[0] + (gb[0] - ga[0]) * f, ga[1] + (gb[1] - ga[1]) * f];
+          const P = (f, z) => { const [gi, gj] = g(f); const [x, y] = W(gi, gj); return [x + nx, y + ny, z]; };
+          const zt0 = krom ? dakZ(...g(f0), pr.T) : pr.T; const zt1 = krom ? dakZ(...g(f1), pr.T) : pr.T;
+          const inGat = tr && f0 >= tr.f0 - 1e-6 && f1 <= tr.f1 + 1e-6;
+          const zb = inGat ? r.ha + openH : r.ha;
+          if (zt0 > zb + 0.01 || zt1 > zb + 0.01) quad([P(f0, zb), P(f1, zb), P(f1, zt1), P(f0, zt0)], kl, '#9CA3AF', { fillOpacity: ont ? 0.85 : 0.92 });
+        }
+      }
+      continue;
+    }
     if (d.soort === 'dak' && af.portaal?.boog) {
       // Dakzeil op een gebogen dak: volgt de bogen, per vak in stroken.
       const Bg = af.portaal.boog; const X = Bg.as === 'x'; const a0 = X ? Bg.i0 : Bg.j0; const a1 = X ? Bg.i1 : Bg.j1;

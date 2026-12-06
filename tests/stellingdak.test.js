@@ -38,3 +38,13 @@ describe('aanbouwtrap', () => {
     expect(sl['TRAPB 1,57 × 1 m (metaal, 1,04 m breed)']).toBe(1);
   });
 });
+
+describe('zeil tot het dak', () => {
+  it('zij- en achterwand in de stuklijst, opening aan de trap', () => {
+    const st = { ...podium({ vorm: 'boog', as: 'x', pijl: 0.8 }), trappen: [{ id: 't', rand: '0,2,1', breed: 1.04, pos: 'begin' }] };
+    st.doeken = [...st.doeken, { id: 'w', soort: 'wand', openH: 2.5, randen: ['0,0,2', '0,2,1', '1,2,1'] }];
+    const namen = stellingStuklijst(st).map((r) => r.naam);
+    expect(namen.some((n) => n.startsWith('Zeil zijwand'))).toBe(true);
+    expect(namen.some((n) => n.includes('opening 1,04 × 2,5 m'))).toBe(true);
+  });
+});

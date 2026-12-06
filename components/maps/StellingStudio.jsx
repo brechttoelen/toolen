@@ -1413,6 +1413,20 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                   <div className="fm-sb-keus">{LEUNING_KEUZES.map((x) => <button key={x.k} type="button" disabled={!schrijven} className={een === x.k ? 'aan' : ''} title={x.uitleg} onClick={() => zetRand(x.k)}><LeuningIcoon k={x.k} /><span><b>{x.naam}</b><small>{x.uitleg}</small></span></button>)}</div>
                   <div className="fm-sub">Waar een hoge en een lage staander elkaar raken, komt er vanzelf een schuine legger. Kies een hoek om de staander hoog of laag te zetten.</div>
                 </div>
+                {rs.length > 0 && rs.every((x) => (af.portaal?.randen || []).some((p) => p.i === x.i && p.j === x.j && p.k === x.k)) && (() => {
+                  // Zeil van het dek tot het dak van het portaal (zij- of achterwand van een podium).
+                  const wd = doekLijst.find((d) => d.soort === 'wand' && selKeys.every((k) => (d.randen || []).includes(k)));
+                  const aan = () => { const weg = new Set(selKeys); const rest = doekLijst.map((d) => (d.soort === 'wand' ? { ...d, randen: d.randen.filter((x) => !weg.has(x)) } : d)).filter((d) => d.soort !== 'wand' || d.randen.length); zet({ ...st, doeken: [...rest, { id: nieuwId(), soort: 'wand', voor: null, randen: [...selKeys], openH: 2.5 }] }); };
+                  const uitz = () => { const weg = new Set(selKeys); zet({ ...st, doeken: doekLijst.map((d) => (d.soort === 'wand' ? { ...d, randen: d.randen.filter((x) => !weg.has(x)) } : d)).filter((d) => d.soort !== 'wand' || d.randen.length) }); };
+                  return (
+                    <div className="fm-sb-kaart">
+                      <div className="fm-kop">Zeil tot het dak</div>
+                      <div className="fm-segment"><button type="button" disabled={!schrijven} className={!wd ? 'aan' : ''} onClick={uitz}>Geen</button><button type="button" disabled={!schrijven} className={wd ? 'aan' : ''} onClick={() => { if (!wd) aan(); }}>Zeil</button></div>
+                      {wd && <div className="fm-sb-rij" title="Waar een trap aan de rand hangt, blijft een opening over de breedte van de trap">Opening aan de trap <input type="number" step="0.1" min="1.8" max="4" disabled={!schrijven} value={wd.openH ?? 2.5} onChange={(e) => zet({ ...st, doeken: doekLijst.map((d) => (d.id === wd.id ? { ...d, openH: Math.max(1.8, Number(e.target.value) || 2.5) } : d)) })} style={{ width: 56 }} /> m hoog</div>}
+                      <div className="fm-sub">Van het dek tot het dak; onder een gebogen dak volgt het zeil de boog. Kies "Hele zijde" om een volledige wand te zetten.</div>
+                    </div>
+                  );
+                })()}
                 {r0 && rs.length === 1 && r0.buiten && (() => {
                   // Smalle trap aan deze rand (buiten het raster), bv. 1 m breed achteraan een podium.
                   const lijstT = st.trappen || []; const t = lijstT.find((x) => x.rand === r0.s); const ta = af.trappen?.find((x) => x.rand === r0.s);
