@@ -5645,7 +5645,10 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               {tab === 'sign' && heeftModule('signalisatie') && werkruimte === 'sign' && ['parkeren', 'shuttle', 'fiets'].includes(signModus) && (
                 <MobiliteitPaneel plan={plan} items={items} lagen={lagen} elementenMap={elementenMap} schrijven={schrijven} modus={signModus} onModus={setSignModus}
                   onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} onWijzigItem={(id, patch) => wijzigItem(id, patch)} geselecteerd={geselecteerd}
-                  onTool={(id) => { const t = wrTool(id); if (t) kiesWrTool(t, 200); }} onExport={async (id) => { const m = await exporteer(id); if (typeof m === 'string' && m) setMelding(m); }} />
+                  onTool={(id, extra) => { const t = wrTool(id); if (t) kiesWrTool(extra && t.vlak ? { ...t, vlak: { ...t.vlak, ...extra } } : t, 200); }}
+                  zonesAan={lagen.find((l) => /^mob\s+zones?\b/i.test(l.naam || ''))?.zichtbaar !== false}
+                  onZonesAan={(v) => { const lg = lagen.find((l) => /^mob\s+zones?\b/i.test(l.naam || '')); if (lg) setEigenZicht((e) => { const n = { ...e, [lg.id]: v }; bewaarLaagZicht(planId, n); return n; }); }}
+                  onExport={async (id) => { const m = await exporteer(id); if (typeof m === 'string' && m) setMelding(m); }} />
               )}
               {tab === 'sign' && heeftModule('signalisatie') && !(werkruimte === 'sign' && ['parkeren', 'shuttle', 'fiets'].includes(signModus)) && (
                 <SignalisatiePaneel plan={plan} items={items} schrijven={schrijven} geselecteerd={geselecteerd} onRouteAanpassen={routeAanpassen} zonderDetail={werkruimte === 'sign'}

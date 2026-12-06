@@ -38,6 +38,16 @@ function hitOp1(map, point, items, { tol = 6, mag = null } = {}) {
     // Vloerstukken van een tent horen bij de tent: wie erop klikt, kiest (en versleept) de tent.
     if (it?.velden?.tentStuk?.tent) { const t = items.find((y) => y.id === it.velden.tentStuk.tent); if (t) { it = t; if (gezien.has(t.id)) continue; } }
     if (!it || (mag && !mag(it))) { gezien.set(id, {}); continue; }
+    // Het gebied van een mobiliteitszone is alleen op zijn rand aan te klikken: binnenin ligt het nergens in de weg.
+    if (it.velden?.mob?.soort === 'zone' && it.geometrie?.type === 'Polygon') {
+      let opRand = false;
+      try {
+        const ll = map.unproject([point.x, point.y]);
+        const mPerPx = (78271.517 * Math.cos((ll.lat * Math.PI) / 180)) / 2 ** map.getZoom();
+        opRand = turf.pointToLineDistance([ll.lng, ll.lat], turf.lineString(it.geometrie.coordinates[0]), { units: 'meters' }) <= (tol + 4) * mPerPx;
+      } catch { opRand = true; }
+      if (!opRand) { gezien.set(id, {}); continue; }
+    }
     const k = { it, i: kand.length, vloer };
     gezien.set(id, k); if (it.id !== id) gezien.set(it.id, k); kand.push(k);
   }

@@ -117,6 +117,8 @@ export function effectieveStijl(item, laag, element) {
     : (item?.stijl || {});
   const s = { ...BASIS, kleur: laag?.kleur || BASIS.kleur, ...(laag?.stijl || {}), ...(element?.stijl || {}), ...eigen };
   if (!s.vulkleur) s.vulkleur = s.kleur;
+  // Het gebied van een mobiliteitszone is alleen een grens: geen vulling, zodat het niets afdekt.
+  if (item?.velden?.mob?.soort === 'zone') { s.vulpatroon = 'geen'; s.vuldekking = 0; if (!item.stijl?.streep) s.streep = 'streep'; }
   return s;
 }
 
