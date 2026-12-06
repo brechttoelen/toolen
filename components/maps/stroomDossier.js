@@ -86,7 +86,7 @@ export function dossierGegevens({ stroom, items, elementenMap, plan, fasen = [] 
     loop(b, 0, null);
     const el = b.el; const eig = el?.eigenschappen || {};
     const lev = b.s.vast ? (b.item.vast?.beheerder === 'stad' ? `Stad ${b.item.vast?.gemeente || ''}`.trim() : b.item.vast?.beheerder || 'Vaste aansluiting') : hkVan(b.item, el, std) || 'Leverancier nog kiezen';
-    const titel = b.s.vast ? `${b.naam}${b.item.vast?.soort ? ` (${b.item.vast.soort})` : ''}` : b.s.plek && !b.s.kva ? `Generatorplek${b.item.naam ? ` · ${b.item.naam}` : ''}` : (el?.naam || b.naam);
+    const titel = b.s.vast ? `${b.naam}${b.item.vast?.soort ? ` (${b.item.vast.soort})` : ''}` : b.s.plek ? `${b.item.naam || 'Generatorplek'}${b.inhoud?.length ? ` · ${b.inhoud.join(' + ')}` : ''}` : (el?.naam || b.naam);
     const pos = geo.middelpunt(b.item.geometrie);
     // Benodigdheden van dit stroompunt.
     const kasten = new Map();

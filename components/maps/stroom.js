@@ -347,6 +347,25 @@ export function berekenStroom(items, elementenMap, { gelijktijdigheid = 0.8, mar
     }
     knopen.set(it.id, { id: it.id, item: it, el, s, naam: metHost(it, naamVan(it, el)), kinderen: [] });
   }
+  // Generatorplek als power plant: generatoren en batterijen die binnen de plek staan, vormen samen die bron
+  // (hun kVA telt op). Wat op zo'n generator aangesloten is, hangt aan de plek. Staat er nog niets in, dan
+  // blijft het een plek met een voorstel in kVA.
+  {
+    const alias = new Map();
+    for (const p of [...knopen.values()].filter((k) => k.s.rol === 'bron' && k.s.plek && k.item.geometrie?.type === 'Polygon')) {
+      let poly; try { poly = turf.polygon(p.item.geometrie.coordinates); } catch { continue; }
+      const binnen = [...knopen.values()].filter((k) => k !== p && k.s.rol === 'bron' && !k.s.plek && !k.s.vast && k.item.geometrie && (() => { const m = middelpunt(k.item.geometrie); try { return m && turf.booleanPointInPolygon(m, poly); } catch { return false; } })());
+      if (!binnen.length) continue;
+      const kva = binnen.reduce((t, k) => t + (Number(k.s.kva) || 0), 0);
+      p.s = { ...p.s, kva: kva || null, uitgangen: p.s.uitgangen || standaardUitgangen(kva), uitgangenStandaard: !p.s.uitgangen };
+      p.inhoud = binnen.map((k) => k.el?.naam || k.naam);
+      for (const k of binnen) { alias.set(k.id, p.id); knopen.delete(k.id); }
+    }
+    if (alias.size) for (const k of knopen.values()) {
+      if (alias.has(k.s.voeding)) k.s = { ...k.s, voeding: alias.get(k.s.voeding) };
+      if (k.s.rol === 'kabel' && alias.has(k.s.van)) k.s = { ...k.s, van: alias.get(k.s.van) };
+    }
+  }
   // Doorgeluste units: hun verbruik telt bij de kop van hun groep, zelf worden ze niet aangesloten.
   {
     const knoopVan = (id) => knopen.get(id) || knopen.get(`${id}#0`);

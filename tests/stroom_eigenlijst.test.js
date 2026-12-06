@@ -35,3 +35,19 @@ describe('generatorplek', () => {
     expect(b.voorstelKva).toBe(100); // 60 kW / 0,8 × 1,25 = 93,75 → 100 kVA
   });
 });
+
+describe('power plant', () => {
+  it('generator en batterij binnen de plek tellen samen', () => {
+    const els = new Map([['p', { id: 'p', naam: 'Plek', eigenschappen: { generatorplek: true } }], ['g', { id: 'g', naam: 'Gen 60', eigenschappen: { kva: 60 } }], ['b', { id: 'b', naam: 'Bat 90', eigenschappen: { kva: 90 } }]]);
+    const vak = [[[3, 51], [3.0002, 51], [3.0002, 51.0001], [3, 51.0001], [3, 51]]];
+    const items = [{ id: 'plek', element_id: 'p', naam: 'Power plant aankomst', geometrie: { type: 'Polygon', coordinates: vak }, velden: {} },
+      { id: 'gen', element_id: 'g', geometrie: { type: 'Point', coordinates: [3.00005, 51.00005] }, velden: {} },
+      { id: 'bat', element_id: 'b', geometrie: { type: 'Point', coordinates: [3.00015, 51.00005] }, velden: {} },
+      { id: 'v', geometrie: { type: 'Point', coordinates: [3.001, 51] }, velden: { stroom: { rol: 'verbruiker', kw: 40, voeding: 'gen' } } }];
+    const st = berekenStroom(items, els, { gelijktijdigheid: 1 });
+    const p = st.knopen.get('plek');
+    expect(p.s.kva).toBe(150);
+    expect(st.knopen.has('gen')).toBe(false);
+    expect(p.kinderen.map((k) => k.id)).toEqual(['v']);
+  });
+});
