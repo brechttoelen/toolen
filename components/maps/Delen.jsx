@@ -34,7 +34,7 @@ const datum = (d, uur = false) => new Date(d).toLocaleDateString('nl-BE', { week
 
 export default function Delen({
   plan, lagen, fasen, items, elementenMap, leveranciers = [], schrijven, eventNaam = '', eventKleur = '#108AED',
-  onSluit, onSnel, onPdfBeeld, kaartBeeld = null,
+  onSluit, onSnel, onPdfBeeld, kaartBeeld = null, zicht = null,
 }) {
   const [links, setLinks] = useState(null);
   const [versies, setVersies] = useState({});
@@ -102,11 +102,13 @@ export default function Delen({
   // Eigen profielen van de organisatie (maps.deel_profielen): naam + opties.
   const [eigen, setEigen] = useState([]);
   useEffect(() => { maps().from('deel_profielen').select('id, naam, opties').eq('organisatie_id', plan.organisatie_id).order('naam').then(({ data }) => setEigen(data || []), () => {}); }, [plan.organisatie_id]);
-  const maak = async (naam, soort) => {
+  // Zoals je het plan nu ziet: de lagen die aan staan, de gekozen fase en de verborgen elementen.
+  const metZicht = (d) => (zicht ? { ...d, laag_ids: zicht.laag_ids, mappen: [], fase: zicht.fase || null, verberg_elementen: zicht.verberg_elementen?.length ? zicht.verberg_elementen : d.verberg_elementen } : d);
+  const maak = async (naam, soort, zoalsNu = false) => {
     const ep = eigen.find((x) => `e:${x.id}` === soort);
     const s = ep ? { id: ep.naam, opties: { ...ep.opties, profiel: ep.id } } : soortenVoorPakket().find((x) => x.id === soort) || soortenVoorPakket()[0];
     const versie_id = await publiceer(naam); if (!versie_id) return;
-    const onderdeel = { id: nieuwId(), soort: 'plan', naam: plan.naam };
+    const onderdeel = zoalsNu ? metZicht({ id: nieuwId(), soort: 'plan', naam: plan.naam }) : { id: nieuwId(), soort: 'plan', naam: plan.naam };
     const rij = { plan_id: plan.id, naam, live: false, versie_id, ...rijMetOnderdelen({ opties: { ...s.opties, taal: 'nl', ontvanger: { soort: s.id } } }, [onderdeel], lagen) };
     const { data, error } = await maps().from('deel_links').insert(rij).select().single();
     if (error) { setFout(foutTekst(error)); return; }
@@ -297,7 +299,7 @@ export default function Delen({
         </main>
 
         <aside className="fm-dl-detail">
-          {nieuw && <NieuweOntvanger eigen={eigen} onMaak={maak} onAnnuleer={() => setNieuw(false)} />}
+          {nieuw && <NieuweOntvanger eigen={eigen} zicht={zicht} lagen={lagen} onMaak={maak} onAnnuleer={() => setNieuw(false)} />}
           {!nieuw && !kies && <div className="fm-dl-uitleg"><h2>Kies een link</h2><p>Links zie je wie wat van dit plan krijgt. Klik op een ontvanger om te zien wat hij ziet en mag, of maak een nieuwe link.</p></div>}
           {!nieuw && gekozenAnder && (
             <div className="fm-dl-ander">
@@ -411,6 +413,7 @@ export default function Delen({
                           {schrijven && (
                             <div className="fm-dl-deelknoppen">
                               {d.soort === 'plan' && <button className="t-knop klein" onClick={() => setBewerk({ onderdeel: d })}>Wijzigen</button>}
+                              {d.soort === 'plan' && zicht && <button className="t-knop klein" title="De lagen die nu aan staan, de gekozen fase en de verborgen elementen overnemen" onClick={() => zetOnderdelen(onderdelen.map((x) => (x.id === d.id ? metZicht(x) : x)))}>Zoals ik het nu zie</button>}
                               {i > 0 && <button className="t-knop klein stil" title="Hoger zetten" aria-label="Hoger zetten" onClick={() => { const l = [...onderdelen]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; zetOnderdelen(l); }}>↑</button>}
                               <button className="t-knop klein stil" title="Weghalen" aria-label={`${d.naam || SOORT_NAAM[d.soort]} weghalen`} onClick={() => zetOnderdelen(onderdelen.filter((x) => x.id !== d.id))}>×</button>
                             </div>
@@ -517,14 +520,16 @@ export default function Delen({
   return typeof document !== 'undefined' ? createPortal(scherm, document.body) : scherm;
 }
 
-function NieuweOntvanger({ eigen = [], onMaak, onAnnuleer }) {
+function NieuweOntvanger({ eigen = [], zicht = null, lagen = [], onMaak, onAnnuleer }) {
   const soorten = [...soortenVoorPakket(), ...eigen.map((x) => ({ id: `e:${x.id}`, naam: x.naam, uitleg: 'Eigen profiel' }))];
   const [naam, setNaam] = useState('');
   const [soort, setSoort] = useState(soorten[0].id);
   const [bezig, setBezig] = useState(false);
+  const uit = zicht ? lagen.length - zicht.laag_ids.length : 0;
+  const [zoalsNu, setZoalsNu] = useState(!!zicht && (uit > 0 || !!zicht.fase));
   const s = soorten.find((x) => x.id === soort);
   return (
-    <form className="fm-dl-kaart fm-dl-nieuw" onSubmit={async (e) => { e.preventDefault(); if (!naam.trim() || bezig) return; setBezig(true); await onMaak(naam.trim(), soort); setBezig(false); }}>
+    <form className="fm-dl-kaart fm-dl-nieuw" onSubmit={async (e) => { e.preventDefault(); if (!naam.trim() || bezig) return; setBezig(true); await onMaak(naam.trim(), soort, zoalsNu); setBezig(false); }}>
       <h2>Nieuwe ontvanger</h2>
       <label><span className="t-label">Naam</span><input className="t-veld" autoFocus value={naam} onChange={(e) => setNaam(e.target.value)} placeholder="bv. Tentenbouwer, Politie, Stad" /></label>
       <div>
@@ -534,7 +539,8 @@ function NieuweOntvanger({ eigen = [], onMaak, onAnnuleer }) {
         </div>
         <p className="fm-sub" style={{ margin: '6px 0 0' }}>{s?.uitleg}. Achteraf aan te passen.</p>
       </div>
-      <p className="fm-sub" style={{ margin: 0 }}>Hij krijgt eerst het hele plan. Daarna kies je de lagen, het kader en wat er nog bij moet.</p>
+      {zicht && <label className="fm-vink"><input type="checkbox" checked={zoalsNu} onChange={(e) => setZoalsNu(e.target.checked)} />Zoals ik het nu zie: {zicht.laag_ids.length} van de {lagen.length} lagen{zicht.fase ? ', enkel de gekozen fase' : ''}</label>}
+      <p className="fm-sub" style={{ margin: 0 }}>{zoalsNu ? 'Hij krijgt enkel de lagen die nu aan staan.' : 'Hij krijgt eerst het hele plan.'} Daarna kies je de lagen, het kader en wat er nog bij moet.</p>
       <div className="t-rij" style={{ gap: 8 }}>
         <button type="button" className="t-knop" onClick={onAnnuleer}>Annuleren</button>
         <button type="submit" className="t-knop hoofd" disabled={!naam.trim() || bezig}>{bezig ? 'Bezig…' : 'Ontvanger maken'}</button>
