@@ -183,3 +183,59 @@ export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, sch
     </div>
   );
 }
+
+// In de eigenschappen van een parking, shuttlelijn of fietsstalling: wat de werkplek erover weet en wat je instelt.
+export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWijzig, onPlan }) {
+  const r = useMemo(() => mobBerekening({ plan, items, lagenMap, elementenMap }), [plan, items, lagenMap, elementenMap]);
+  const m = mobVan(item); if (!m) return null;
+  const zet = (patch) => onWijzig({ velden: { ...(item.velden || {}), mob: { ...m, ...patch } } });
+  const groepen = r.inst.groepen || [];
+  if (m.soort === 'parking') {
+    const p = r.parkings.find((x) => x.it.id === item.id); const g = r.groepen.find((x) => x.id === p?.groep);
+    return (
+      <div className="fm-sectie fm-mobsel">
+        <div className="fm-mobgroot"><b>{g0(p?.plaatsen)}</b><span>parkeerplaatsen · {p?.bron || ''}</span></div>
+        {p && <div className="fm-sub">{g0(p.opp)} m² · geschat {g0(p.geschat)} plaatsen{p.geteld ? ` · ${g0(p.geteld)} wagens getekend` : ''}</div>}
+        <label className="fm-veld">Doelgroep
+          <select value={m.groep || ''} disabled={ro} onChange={(e) => { const gg = groepen.find((x) => x.id === e.target.value); onWijzig({ velden: { ...(item.velden || {}), mob: { ...m, groep: e.target.value || null } }, ...(gg ? { stijl: { ...(item.stijl || {}), kleur: gg.kleur } } : {}) }); }}>
+            <option value="">{g && !m.groep ? `${g.naam} (via de laag)` : 'Geen groep'}</option>
+            {groepen.map((x) => <option key={x.id} value={x.id}>{x.naam}</option>)}
+          </select>
+        </label>
+        {!groepen.length && !ro && <button type="button" className="fm-knop klein" onClick={() => { const id = nieuwId(); onPlan({ instellingen: { ...(plan?.instellingen || {}), mobiliteit: { ...r.inst, groepen: [{ id, naam: 'Nieuwe groep', kleur: KLEUREN[0], nodig: null, laag_ids: [] }] } } }); zet({ groep: id }); }}><Icoon naam="plus" maat={14} /> Doelgroep maken</button>}
+        <div className="fm-raster2">
+          <label className="fm-veld">Plaatsen (zelf)<GetalVeld waarde={m.plaatsen} placeholder={p ? String(p.geteld || p.geschat) : ''} uit={ro} onBewaar={(v) => zet({ plaatsen: v })} /></label>
+          <label className="fm-veld">m² per plaats<GetalVeld waarde={m.m2_per_plaats} placeholder={String(M2_PER_PLAATS)} uit={ro} onBewaar={(v) => zet({ m2_per_plaats: v })} /></label>
+        </div>
+        <div className="fm-raster2">
+          <label className="fm-veld">Open<TekstVeld waarde={m.open} placeholder="bv. za 7–20 u" uit={ro} onBewaar={(v) => zet({ open: v })} /></label>
+          <label className="fm-veld">Steward<TekstVeld waarde={m.steward} placeholder="naam of team" uit={ro} onBewaar={(v) => zet({ steward: v })} /></label>
+        </div>
+      </div>
+    );
+  }
+  if (m.soort === 'shuttle') {
+    const s = r.shuttles.find((x) => x.it.id === item.id);
+    return (
+      <div className="fm-sectie fm-mobsel">
+        <div className="fm-mobgroot"><b>{s?.perUur ? g0(s.perUur) : '–'}</b><span>personen per uur{s?.interval ? ` · om de ${g0(s.interval, 1)} min een bus` : ''}</span></div>
+        <div className="fm-raster3">
+          <label className="fm-veld">Rit (min)<GetalVeld waarde={m.rittijd} breed={56} uit={ro} onBewaar={(v) => zet({ rittijd: v })} /></label>
+          <label className="fm-veld">Bussen<GetalVeld waarde={m.bussen} breed={56} uit={ro} onBewaar={(v) => zet({ bussen: v })} /></label>
+          <label className="fm-veld">Plaatsen/bus<GetalVeld waarde={m.zitplaatsen} placeholder={String(r.zitStd)} breed={56} uit={ro} onBewaar={(v) => zet({ zitplaatsen: v })} /></label>
+        </div>
+        {s && <div className="fm-sub">{g0(s.km, 1)} km{s.omloop ? ` · rondrit ${g0(s.omloop)} min` : ' · vul de rittijd en het aantal bussen in'}</div>}
+      </div>
+    );
+  }
+  if (m.soort === 'fietsstalling') {
+    const s = r.stallingen.find((x) => x.it.id === item.id);
+    return (
+      <div className="fm-sectie fm-mobsel">
+        <div className="fm-mobgroot"><b>{g0(s?.plaatsen)}</b><span>fietsplaatsen · {s?.zelf != null ? 'opgegeven' : 'getelde rekken'}</span></div>
+        <label className="fm-veld">Plaatsen (zelf)<GetalVeld waarde={m.plaatsen} placeholder={String(s?.geteld || 0)} uit={ro} onBewaar={(v) => zet({ plaatsen: v })} /></label>
+      </div>
+    );
+  }
+  return null;
+}

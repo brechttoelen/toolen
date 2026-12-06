@@ -6,6 +6,7 @@ import { kanMateriaalHier } from './materiaalHier';
 import { DoekKnop } from './doekkiezer';
 import { isStellingBouw } from './stellingbouw';
 import { isTrussBouw } from './trussbouw';
+import { MobSectie } from './MobiliteitPaneel';
 import { isCameraStelling, isLosseTvCamera, tvCamTekst, LENZEN, OPSTELLINGEN } from './tvcamera';
 import { isTentCategorie } from './categorieen';
 import { isKabelcam, kabelcamInst, kabelcamGeo, kabelcamTekst, kabelcamMeldingen } from './kabelcam';
@@ -684,7 +685,8 @@ export default function Eigenschappen(props) {
   ));
   const binnenplanJsx = (
     <>
-        {binnenplan && magModule('binnen') && (binnenplan.open && !binnenplan.dek ? (
+        {item.velden?.mob && <MobSectie item={item} plan={plan} items={items} lagenMap={lagenMap} elementenMap={elementenMap} ro={ro} onWijzig={onWijzig} onPlan={onPlan} />}
+        {!item.velden?.mob && binnenplan && magModule('binnen') && (binnenplan.open && !binnenplan.dek ? (
           <div className="fm-binnenknop">
             <button className="fm-knop klein zwart" onClick={binnenplan.open}>{binnenplan.aantal ? `Binnenplan openen · ${binnenplan.aantal} items` : 'Binnenplan maken'}</button>
             <Info>Een binnenplan per verdieping, met een grondplan (PDF of foto) als onderlegger om over te tekenen. Wat je erin zet, telt mee in de stuklijst maar staat niet op de gewone kaart.</Info>

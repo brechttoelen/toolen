@@ -1169,7 +1169,8 @@ export default function Editor({ planId }) {
     // Vooringevuld door een werkruimte-gereedschap (bv. PPO-punt, kabel): naam, stijl, velden en laag.
     const vi = voorinstelRef.current;
     if (vi && !it.element_id && ['punt', 'lijn', 'vlak', 'rechthoek'].includes(it.soort) && ['punt', 'lijn', 'vlak', 'rechthoek'].includes(st.current.gereedschap)) {
-      const l = vi.laag ? st.current.lagen.find((x) => vi.laag.test(x.naam)) : null;
+      const actL = st.current.lagen.find((x) => x.id === st.current.actieveLaag);
+      const l = vi.laag ? (actL && vi.laag.test(actL.naam) ? actL : st.current.lagen.find((x) => vi.laag.test(x.naam))) : null;
       it = { naam: vi.naam ?? it.naam, ...it, stijl: { ...(vi.stijl || {}), ...(it.stijl || {}) }, velden: { ...(it.velden || {}), ...(vi.velden || {}) }, ...(l ? { laag_id: l.id } : {}) };
     }
     const vol = {
@@ -1941,7 +1942,7 @@ export default function Editor({ planId }) {
   // Gereedschap gewisseld: hulp opruimen.
   useEffect(() => {
     const map = mapRef.current;
-    if (!['punt', 'lijn'].includes(gereedschap)) voorinstelRef.current = null;
+    if (!['punt', 'lijn', 'vlak', 'rechthoek'].includes(gereedschap)) voorinstelRef.current = null;
     if (gereedschap !== 'kabel') kabelVanRef.current = null;
     if (gereedschap !== 'verleng' && verleng) {
       // Aftakking zonder punten: het nulstuk weer weg.
@@ -2735,7 +2736,9 @@ export default function Editor({ planId }) {
     const s2 = st.current;
     const laag = s2.lagen.find((l) => test.test(l.naam));
     if (laag) { klaar(laag.id); return; }
-    maps().from('lagen').insert({ plan_id: s2.plan.id, naam, kleur, volgorde: s2.lagen.length }).select().single().then(({ data, error }) => {
+    // Een MOB-laag komt in de map Mobiliteit (bij de andere).
+    const inMap = /^mob\b/i.test(naam) ? 'Mobiliteit' : null;
+    maps().from('lagen').insert({ plan_id: s2.plan.id, naam, kleur, volgorde: s2.lagen.length, ...(inMap ? { map: inMap } : {}) }).select().single().then(({ data, error }) => {
       if (error) { setFout(foutTekst(error)); return; }
       // De live-melding kan vóór het antwoord binnenkomen: niet dubbel toevoegen.
       setLagen((l) => (l.some((x) => x.id === data.id) ? l : [...l, data]));
@@ -4766,6 +4769,7 @@ export default function Editor({ planId }) {
     if (t.lijn) return gereedschap === 'lijn' && voorinstelRef.current?.naam === t.lijn.naam;
     if (t.element) return gereedschap === 'element' && !!gekozenElement && t.element(gekozenElement);
     if (t.punt) return gereedschap === 'punt' && voorinstelRef.current?.naam === t.punt.naam;
+    if (t.vlak) return gereedschap === (t.vlak.gereedschap || 'rechthoek') && voorinstelRef.current?.velden?.mob?.soort === t.vlak.velden?.mob?.soort;
     return gereedschap === t.id;
   };
   const kiesWrTool = (t, y) => {

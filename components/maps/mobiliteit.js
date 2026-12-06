@@ -60,7 +60,9 @@ export function mobBerekening({ plan, items, lagenMap, elementenMap }) {
     const opp = oppervlakte(it.geometrie);
     const geschat = Math.floor(opp / (Number(mob.m2_per_plaats) || M2_PER_PLAATS));
     const zelf = Number(mob.plaatsen) > 0 ? Number(mob.plaatsen) : null;
-    return { it, mob, naam: it.naam || 'Parking', groep: mob.groep || null, opp, geteld: n, geschat, zelf, plaatsen: zelf ?? (n || geschat), bron: zelf != null ? 'opgegeven' : n ? 'geteld' : 'geschat', pos: middelpunt(it.geometrie) };
+    // Zonder eigen keuze: de doelgroep waaraan de laag van de parking gekoppeld is.
+    const groepId = mob.groep || (inst.groepen || []).find((g) => (g.laag_ids || []).includes(it.laag_id))?.id || null;
+    return { it, mob, naam: it.naam || 'Parking', groep: groepId, opp, geteld: n, geschat, zelf, plaatsen: zelf ?? (n || geschat), bron: zelf != null ? 'opgegeven' : n ? 'geteld' : 'geschat', pos: middelpunt(it.geometrie) };
   });
   // Groepen: hun parkings, plus losse wagens in de gekoppelde lagen (bv. "MOB Parking Rood" zonder vlak).
   const groepen = (inst.groepen || []).map((g) => {
