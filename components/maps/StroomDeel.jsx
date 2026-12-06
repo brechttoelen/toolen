@@ -112,10 +112,10 @@ export default function StroomDeel({ sd, map, items, lagen = [], onSluit, onBinn
   const zonesLijst = useMemo(() => {
     const m = new Map(); const voeg = (zone, el) => { if (!m.has(zone)) m.set(zone, []); m.get(zone).push(el); };
     if (tab === 'punten') {
-      for (const p of d.punten) voeg(zoneVan(p.pos, p.b.item), (
+      for (const p of d.punten) voeg(p.plek || p.b?.s?.plek ? 'Power plants' : zoneVan(p.pos, p.b.item), (
         <button key={p.nr} className="fm-stroomkaart" onClick={() => { setOpen(p.nr); toon(p); }}>
           <span className="nr" style={{ background: puntKleur(p) }}>{p.nr}</span>
-          <span className="tekst"><b>{p.titel}</b><span>{p.plek ? [`nodig ± ${p.voorstelKva || '?'} kVA`, `${g1(p.b?.belast, 1)} kW`, `${p.rijen.filter((r) => r.k.s.rol === 'verbruiker').length} verbruiker(s)`, 'generator nog te kiezen'].join(' · ') : [p.lev, p.vast ? 'vaste aansluiting' : `${p.kva || '?'} kVA`, p.procent != null ? `${Math.round(p.procent)} % belast` : null, `${p.rijen.filter((r) => r.k.s.rol === 'verbruiker').length} verbruiker(s)`].filter(Boolean).join(' · ')}</span></span>
+          <span className="tekst"><b>{p.titel}</b><span>{p.plek ? (p.voorstelKva ? [`nodig ± ${p.voorstelKva} kVA`, `${g1(p.b?.belast, 1)} kW`, `${p.rijen.filter((r) => r.k.s.rol === 'verbruiker').length} verbruiker(s)`, 'generator nog te kiezen'].join(' · ') : 'nog niets aangesloten · generator nog te kiezen') : [p.lev, p.vast ? 'vaste aansluiting' : `${p.kva || '?'} kVA`, p.procent != null ? `${Math.round(p.procent)} % belast` : null, `${p.rijen.filter((r) => r.k.s.rol === 'verbruiker').length} verbruiker(s)`].filter(Boolean).join(' · ')}</span></span>
           {p.meldingen.some((m2) => m2.soort === 'fout') && <span className="fm-tag rood">let op</span>}
         </button>
       ));
@@ -135,7 +135,7 @@ export default function StroomDeel({ sd, map, items, lagen = [], onSluit, onBinn
         </button>
       ));
     }
-    return [...m].sort((a2, b2) => a2[0].localeCompare(b2[0], 'nl'));
+    return [...m].sort((a2, b2) => (b2[0] === 'Power plants') - (a2[0] === 'Power plants') || a2[0].localeCompare(b2[0], 'nl'));
   }, [tab, d, zoneVan, map, gsm]); // eslint-disable-line react-hooks/exhaustive-deps
   const toon = (p) => {
     if (!map) return;
