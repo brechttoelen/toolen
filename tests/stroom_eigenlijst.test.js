@@ -23,3 +23,15 @@ describe('doorlussen', () => {
     expect(Math.round(v.reduce((t, k) => t + k.s.kw, 0) * 10) / 10).toBe(2.4);
   });
 });
+
+describe('generatorplek', () => {
+  it('stelt kVA voor volgens wat eraan hangt', () => {
+    const plek = { id: 'p', naam: 'Plek', eigenschappen: { generatorplek: true } };
+    const items = [{ id: 'g', element_id: 'p', geometrie: { type: 'Point', coordinates: [3, 51] }, velden: {} },
+      { id: 'v', geometrie: { type: 'Point', coordinates: [3.0001, 51] }, velden: { stroom: { rol: 'verbruiker', kw: 60, fase: '3F', voeding: 'g' } } }];
+    const st = berekenStroom(items, new Map([['p', plek]]), { gelijktijdigheid: 1 });
+    const b = st.knopen.get('g');
+    expect(b.s.rol).toBe('bron');
+    expect(b.voorstelKva).toBe(100); // 60 kW / 0,8 × 1,25 = 93,75 → 100 kVA
+  });
+});

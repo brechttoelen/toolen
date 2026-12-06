@@ -14,9 +14,9 @@ import * as turf from '@turf/turf';
 const g1 = (x, d = 0) => Number(x || 0).toLocaleString('nl-BE', { maximumFractionDigits: d });
 const basisId = (id) => String(id).split('#')[0];
 const kaartUrl = (pos) => (pos ? `https://www.google.com/maps?q=${pos[1].toFixed(6)},${pos[0].toFixed(6)}` : null);
-const KLEUR = { bron: '#15803D', vast: '#0F766E', zwaar: '#CA8A04', over: '#DC2626', kast: '#5B21B6', verbruiker: '#0369A1', tank: '#B45309', los: '#EA580C' };
+const KLEUR = { bron: '#15803D', vast: '#0F766E', zwaar: '#CA8A04', over: '#DC2626', kast: '#5B21B6', verbruiker: '#0369A1', tank: '#B45309', los: '#EA580C', plek: '#7C3AED' };
 // Kleur van een stroompunt volgens zijn toestand: overbelast rood, zwaar belast geel, anders groen (vast: blauwgroen).
-const puntKleur = (p) => (p.procent > 100 ? KLEUR.over : p.procent > 80 ? KLEUR.zwaar : p.vast ? KLEUR.vast : KLEUR.bron);
+const puntKleur = (p) => (p.plek ? KLEUR.plek : p.procent > 100 ? KLEUR.over : p.procent > 80 ? KLEUR.zwaar : p.vast ? KLEUR.vast : KLEUR.bron);
 const ERNST = { [KLEUR.over]: 4, [KLEUR.zwaar]: 3, [KLEUR.los]: 2 };
 // Zone van een punt: het kleinste vlak in een laag "Zone…" waar het in ligt; anders de laag van het item.
 function zonesVan(items, lagen) {
@@ -103,7 +103,7 @@ export default function StroomDeel({ sd, map, items, lagen = [], onSluit, onBinn
   // Kerncijfers en de lijst per zone (inklapbaar).
   const zoneVan = useMemo(() => zonesVan(items, lagen), [items, lagen]);
   const som = useMemo(() => {
-    const kva = d.punten.reduce((t, p) => t + (Number(p.kva) || 0), 0);
+    const kva = d.punten.reduce((t, p) => t + (Number(p.kva) || Number(p.voorstelKva) || 0), 0);
     const kw = d.punten.reduce((t, p) => t + (Number(p.b?.kw) || 0), 0);
     const aan = d.punten.reduce((t, p) => t + p.rijen.filter((r) => r.k.s.rol === 'verbruiker' || r.k.s.rol === 'kast').length, 0);
     const los = (d.los || []).length; const alle = aan + (d.los || []).reduce((t, x) => t + x.aansl.length, 0);
@@ -115,7 +115,7 @@ export default function StroomDeel({ sd, map, items, lagen = [], onSluit, onBinn
       for (const p of d.punten) voeg(zoneVan(p.pos, p.b.item), (
         <button key={p.nr} className="fm-stroomkaart" onClick={() => { setOpen(p.nr); toon(p); }}>
           <span className="nr" style={{ background: puntKleur(p) }}>{p.nr}</span>
-          <span className="tekst"><b>{p.titel}</b><span>{[p.lev, p.vast ? 'vaste aansluiting' : `${p.kva || '?'} kVA`, p.procent != null ? `${Math.round(p.procent)} % belast` : null, `${p.rijen.filter((r) => r.k.s.rol === 'verbruiker').length} verbruiker(s)`].filter(Boolean).join(' · ')}</span></span>
+          <span className="tekst"><b>{p.titel}</b><span>{p.plek ? [`nodig ± ${p.voorstelKva || '?'} kVA`, `${g1(p.b?.belast, 1)} kW`, `${p.rijen.filter((r) => r.k.s.rol === 'verbruiker').length} verbruiker(s)`, 'generator nog te kiezen'].join(' · ') : [p.lev, p.vast ? 'vaste aansluiting' : `${p.kva || '?'} kVA`, p.procent != null ? `${Math.round(p.procent)} % belast` : null, `${p.rijen.filter((r) => r.k.s.rol === 'verbruiker').length} verbruiker(s)`].filter(Boolean).join(' · ')}</span></span>
           {p.meldingen.some((m2) => m2.soort === 'fout') && <span className="fm-tag rood">let op</span>}
         </button>
       ));

@@ -86,7 +86,7 @@ export function dossierGegevens({ stroom, items, elementenMap, plan, fasen = [] 
     loop(b, 0, null);
     const el = b.el; const eig = el?.eigenschappen || {};
     const lev = b.s.vast ? (b.item.vast?.beheerder === 'stad' ? `Stad ${b.item.vast?.gemeente || ''}`.trim() : b.item.vast?.beheerder || 'Vaste aansluiting') : hkVan(b.item, el, std) || 'Leverancier nog kiezen';
-    const titel = b.s.vast ? `${b.naam}${b.item.vast?.soort ? ` (${b.item.vast.soort})` : ''}` : (el?.naam || b.naam);
+    const titel = b.s.vast ? `${b.naam}${b.item.vast?.soort ? ` (${b.item.vast.soort})` : ''}` : b.s.plek && !b.s.kva ? `Generatorplek${b.item.naam ? ` · ${b.item.naam}` : ''}` : (el?.naam || b.naam);
     const pos = geo.middelpunt(b.item.geometrie);
     // Benodigdheden van dit stroompunt.
     const kasten = new Map();
@@ -112,7 +112,7 @@ export function dossierGegevens({ stroom, items, elementenMap, plan, fasen = [] 
     const kruispunten = (stroom.kruispunten || []).filter((p) => !p.gedekt && kabels.some((c) => c.item.id === p.kabel));
     return {
       nr, b, titel, lev, pos, rijen, kabels, kasten: [...kasten.values()], kabelTypes: [...kabelTypes.values()], bruggen, ids, meldingen, kruispunten,
-      kva: b.s.kva, procent: b.procent, belast: b.belast, tank: eig.tank_l || null, lph: b.s.liter_per_uur || null, wanneer: faseNaam(b.item),
+      kva: b.s.kva, procent: b.procent, plek: !!b.s.plek && !b.s.kva, voorstelKva: b.voorstelKva || null, belast: b.belast, tank: eig.tank_l || null, lph: b.s.liter_per_uur || null, wanneer: faseNaam(b.item),
       vast: b.item.vast || null,
     };
   });

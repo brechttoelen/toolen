@@ -107,6 +107,9 @@ export function kabelBestelling(meter, kabeltype, lengtesPerType = KABEL_LENGTES
 export const stukkenTekst = (stukken) => Object.entries(stukken || {}).sort((a, b) => Number(b[0]) - Number(a[0])).map(([l, n]) => `${n} × ${l} m`).join(' + ');
 
 // Standaard stopcontacten van een stroomgroep volgens het vermogen, als het element of item niets opgeeft.
+// Gangbare generatormaten (kVA): het voorstel voor een generatorplek is de eerste die groot genoeg is.
+export const GENERATOR_KVA = [20, 30, 45, 60, 100, 150, 200, 250, 300, 400, 500, 630, 800, 1000];
+export const kvaVoorstel = (kva) => GENERATOR_KVA.find((k) => k >= kva) || Math.ceil(kva / 100) * 100;
 export function standaardUitgangen(kva) {
   const k = Number(kva);
   if (!(k > 0)) return null;
@@ -133,7 +136,7 @@ export function stroomVan(item, element) {
     : null;
   if (rol === undefined) {
     if (aansluitingen) rol = 'verbruiker';
-    else if (eig.kva) rol = 'bron';
+    else if (eig.kva || eig.generatorplek) rol = 'bron';
     else if (eig.ampere && (eig.rol === 'kast' || eig.stekkerdoos || isKastNaam(element?.naam))) rol = 'kast';
     else if (eig.kw) rol = 'verbruiker';
     else if (eig.kabeltype) rol = 'kabel';
@@ -145,6 +148,7 @@ export function stroomVan(item, element) {
   return {
     rol,
     kva: eigen.kva ?? eig.kva ?? null,
+    plek: !!eig.generatorplek,
     cosphi: eigen.cosphi ?? 0.8,
     liter_per_uur: eigen.liter_per_uur ?? eig.liter_per_uur ?? null,
     // Kast zonder opgave: de stroomsterkte van zijn stekker.
@@ -433,6 +437,8 @@ export function berekenStroom(items, elementenMap, { gelijktijdigheid = 0.8, mar
     }
     // Een vaste kast waar in dit plan niets aan hangt, geeft hier geen meldingen.
     if (b.s.vast && !b.kinderen.length) continue;
+    // Generatorplek: de leverancier kiest de generator; hier het voorstel volgens wat eraan hangt (met 25 % marge).
+    if (b.s.plek && !b.s.kva) { b.voorstelKva = b.belast > 0 ? kvaVoorstel(b.belast / (Number(b.s.cosphi) || 0.8) * 1.25) : null; continue; }
     if (!b.s.kva) meldingen.push({ id: b.item.id, soort: 'waarschuwing', tekst: `${b.naam}: vermogen (kVA) ontbreekt.` });
     else if (b.procent > 100) meldingen.push({ id: b.item.id, soort: 'fout', tekst: `${b.naam}: overbelast (${Math.round(b.procent)} %).` });
     else if (b.procent > 80) meldingen.push({ id: b.item.id, soort: 'waarschuwing', tekst: `${b.naam}: zwaar belast (${Math.round(b.procent)} %).` });
@@ -541,6 +547,7 @@ export function schemaIndeling(bronnen) {
 
 export function knoopTekst(k) {
   const s = k.s;
+  if (s.rol === 'bron' && s.plek && !s.kva) return `Generatorplek · ${k.belast ? k.belast.toFixed(1) : 0} kW · ${k.voorstelKva ? `voorstel ${k.voorstelKva} kVA` : 'nog niets aangesloten'}`;
   if (s.rol === 'bron') return `${k.twin ? (k.twin.wijze === 'reserve' ? `${s.kva || '?'} kVA + reserve ${k.twin.kvaElk[1] || '?'}` : `${k.twin.kvaElk[0] || '?'} + ${k.twin.kvaElk[1] || '?'} = ${s.kva || '?'}`) : s.kva || '?'} kVA · ${k.belast ? k.belast.toFixed(1) : 0} kW${k.procent != null ? ` · ${Math.round(k.procent)} %` : ''}`;
   if (s.rol === 'kast') return `${s.ampere || '?'} A · ${k.kw ? k.kw.toFixed(1) : 0} kW · L1 ${(k.fase?.L1 || 0).toFixed(1)} · L2 ${(k.fase?.L2 || 0).toFixed(1)} · L3 ${(k.fase?.L3 || 0).toFixed(1)}`;
   return `${s.kw || '?'} kW · ${s.fase === '3F' ? '3 fasen' : s.fase}${s.ampere ? ` · ${s.ampere} A` : ''}`;
