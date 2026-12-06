@@ -3186,3 +3186,23 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
 .fm-mobaanpassen .fm-veld > .fm-sub { margin-top: 6px; }
 .fm-mobaanpassen .fm-mobchips { margin-top: 6px; }
 .fm-sectie:has(> .fm-mobkaart) { padding-bottom: 44px; }
+
+/* Deellink Mobiliteit: meer ruimte voor de cijfers dan voor de kaart */
+.fm-mobdeel:not(.gsm) { width: min(64vw, 940px); }
+.fm-mobdeel .fm-stroomsom { flex-wrap: wrap; }
+.fm-mobtabelwrap { overflow-x: auto; }
+.fm-mobtabel { width: 100%; border-collapse: collapse; font-size: 13px; }
+.fm-mobtabel th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: #686D76; font-weight: 600; padding: 8px 10px; border-bottom: 2px solid #1d1d1b; position: sticky; top: 0; background: #fff; white-space: nowrap; }
+.fm-mobtabel th.dag, .fm-mobtabel td.dag { text-align: right; white-space: nowrap; }
+.fm-mobtabel td { padding: 7px 10px; border-bottom: 1px solid #ecece9; vertical-align: top; }
+.fm-mobtabel td.naam small, .fm-mobtabel td.dag small { display: block; color: #686D76; font-size: 11px; font-weight: 400; }
+.fm-mobtabel tr.zone td { background: #f3f3f1; border-bottom: 1px solid #d6d6d2; padding-top: 9px; padding-bottom: 9px; }
+.fm-mobtabel tr.zone td.naam b { font-size: 14px; }
+.fm-mobtabel tr.zone td.naam .fm-mobstip { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; }
+.fm-mobtabel tr.rij { cursor: pointer; }
+.fm-mobtabel tr.rij:hover td { background: #f7f7f6; }
+.fm-mobtabel tr.rij td.naam { padding-left: 28px; }
+.fm-mobtabel td.dag.nu, .fm-mobtabel th.dag.nu { background: #eef2fb; }
+.fm-mobtabel tr.zone td.dag.nu { background: #e3e9f7; }
+.fm-mobtabel .dicht { color: #9CA3AF; }
+.fm-mobtabel td.extra { color: #4b4d51; font-size: 12px; white-space: nowrap; }

@@ -4,7 +4,7 @@
 // plaatsen, parkings, shuttles met hun capaciteit en fietsstallingen. Verkeer en Wegwijzers hebben hun eigen paneel.
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { ModusKeuze } from './SignalisatiePaneel';
-import { mobBerekening, mobVan, groepenUitLagen, KLEUREN, M2_PER_PLAATS, MARGE_M } from './mobiliteit';
+import { mobBerekening, mobVan, groepenUitLagen, KLEUREN, M2_PER_PLAATS, MARGE_M, TELT, teltAls } from './mobiliteit';
 import { Icoon } from './iconen';
 
 const g0 = (x, d = 0) => Number(x || 0).toLocaleString('nl-BE', { maximumFractionDigits: d });
@@ -95,7 +95,7 @@ function ParkingKaart({ item, r, onKiesItem, planId, perDag }) {
       <div className="fm-mobtitel" style={{ borderColor: g?.kleur || '#686D76' }}>
         <small>{g?.naam || 'Geen zone'}{!hoofd ? ` · deel van ${p.naam}` : ''}</small>
         <strong>{item.naam || 'Parking'}</strong>
-        <span>{p.dicht ? 'dicht' : `${g0(p.plaatsen)} plaatsen`}{dagNaam ? ` op ${dagNaam.toLowerCase()}` : ''}{p.dicht ? '' : ` · ${p.bron}`}</span>
+        <span>{p.dicht ? 'dicht' : `${g0(p.plaatsen)} ${{ wagens: 'plaatsen', fietsen: 'fietsplaatsen', bussen: 'bussen', campers: 'campers' }[teltAls(p)]}`}{dagNaam ? ` op ${dagNaam.toLowerCase()}` : ''}{p.dicht ? '' : ` · ${p.bron}`}</span>
       </div>
       {perDag && <DagTabs planId={planId} dag={r.dag} perDag={perDag} cijfer={(rr) => { const q = rr.parkingVan.get(p.it.id); return q ? (q.dicht ? 'dicht' : q.plaatsen) : null; }} />}
         {(hm.type || hm.doelgroep) && <div className="fm-mobchips">{hm.type && <span>{hm.type}</span>}{hm.doelgroep && <span>{hm.doelgroep}</span>}</div>}
@@ -154,6 +154,13 @@ function ParkingAanpassen({ item, r, ro, zet }) {
           </label>
           <label className="fm-veld">Doelgroep<TekstVeld waarde={m.doelgroep} placeholder="bv. Publiek, VIP" uit={ro} onBewaar={(v) => zet({ doelgroep: v })} /></label>
         </div>
+      )}
+      {hoofd && (
+        <label className="fm-veld">Telt als
+          <select value={teltAls(p)} disabled={ro} onChange={(e) => zet({ telt: e.target.value === 'wagens' ? null : e.target.value })}>
+            {TELT.map(([k, t]) => <option key={k} value={k}>{t}{k === 'wagens' ? '' : ' (niet in het totaal)'}</option>)}
+          </select>
+        </label>
       )}
       {hoofd && <label className="fm-veld">Opstappunt shuttle<TekstVeld waarde={m.opstap} placeholder="bv. Zandvoordestraat" uit={ro} onBewaar={(v) => zet({ opstap: v })} /></label>}
       {hoofd && (
@@ -503,7 +510,7 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
 
   if (!g) {
     // Overzicht van alle zones.
-    const zeker = r.plaatsen - r.plaatsenGeschat; const openP = r.parkings.filter((q) => !q.dicht).length;
+    const zeker = r.plaatsen - r.plaatsenGeschat; const openP = r.parkingsWagens.filter((q) => !q.dicht).length; const dichtP = r.parkingsWagens.length - openP;
     return (
       <aside className="fm-eigenschappen" aria-label="Overzicht mobiliteit">
         <div className="fm-paneelkop"><span className="fm-paneelnaam">Parkeren</span><button className="fm-sluit" aria-label="Overzicht sluiten" onClick={onSluit}>×</button></div>
@@ -513,11 +520,16 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
             <div className="fm-mobtitel" style={{ borderColor: '#022056' }}>
               <small>Alle zones</small>
               <strong>{g0(zeker)} plaatsen{opDag}</strong>
-              <span>{openP} parkings{r.parkings.length > openP ? ` · ${r.parkings.length - openP} dicht` : ''}{r.plaatsenGeschat > 0 ? ` · + ongeveer ${g0(r.plaatsenGeschat)} geschat bij ${r.parkingsGeschat} zonder aantal` : ''}</span>
+              <span>{openP} parkings voor wagens{dichtP ? ` · ${dichtP} dicht` : ''}{r.plaatsenGeschat > 0 ? ` · + ongeveer ${g0(r.plaatsenGeschat)} geschat bij ${r.parkingsGeschat} zonder aantal` : ''}</span>
             </div>
             <DagTabs planId={plan.id} dag={r.dag} perDag={perDag} cijfer={(rr) => rr.plaatsen - rr.plaatsenGeschat} />
             </div>
             {r.nodig != null && <div className="fm-sub" style={{ color: zeker < r.nodig ? '#B91C1C' : '#15803D' }}>{zeker < r.nodig ? `${g0(r.nodig - zeker)} te weinig (nodig ${g0(r.nodig)})` : `nodig ${g0(r.nodig)}`}</div>}
+            <Regel titel="Per doelgroep">
+              {r.perDoelgroep.map((x) => <div key={x.naam} className="fm-mobkaart-rij"><span>{x.naam}<small className="afrit"> · {x.n} parking{x.n === 1 ? '' : 's'}</small></span><b>{g0(x.plaatsen)}</b></div>)}
+              {!r.perDoelgroep.length && <div className="leeg">Nog geen open parkings{opDag}.</div>}
+              {r.andere.map((x) => <div key={x.k} className="fm-mobkaart-rij"><span>{x.naam}<small className="afrit"> · niet in het totaal</small></span><b>{g0(x.plaatsen)}</b></div>)}
+            </Regel>
             <Regel titel="Zones" tel={r.groepen.length}>
               {r.groepen.map((x) => <button key={x.id} type="button" className="fm-mobkaart-rij" onClick={() => onZone(x.id)}><span><i className="stipje" style={{ background: x.kleur }} />{x.naam}{x.afrit ? <small className="afrit"> · {x.afrit}</small> : null}</span><b>{g0(x.plaatsen)}{x.nodig != null ? ` / ${g0(x.nodig)}` : ''}</b></button>)}
               {!r.groepen.length && <div className="leeg">Nog geen zones.</div>}

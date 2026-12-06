@@ -16,7 +16,8 @@
 //                                deel_van (id van de parking waarvan dit vlak een deel is),
 //                                plaatsen_samen (op het hoofdvlak: één aantal voor alle delen samen),
 //                                dagen: { [dag-id]: { open: false, plaatsen, uren } }  wat op die dag anders is,
-//                                type (Park & Walk …), doelgroep, opstap (opstappunt van de shuttle)
+//                                type (Park & Walk …), doelgroep, opstap (opstappunt van de shuttle),
+//                                telt: 'wagens' (standaard) | 'fietsen' | 'bussen' | 'campers'
 //                                route (id van een eigen aanrijroute; leeg = die van de zone)
 //        | 'zone'         (vlak) groep: het gebied van een kleurzone (telt geen plaatsen)
 //        | 'aanrijroute'  (lijn) groep, op: [dag-id] (leeg = elke dag)
@@ -35,6 +36,9 @@ export const M2_PER_PLAATS = 25; // parkeerplaats + aandeel rijweg (gangbare ric
 export const ZIT_BUS = (el) => (/geleed|18 ?m/i.test(el?.naam || '') ? 120 : /bus/i.test(el?.naam || '') ? 80 : 0);
 export const KLEUREN = ['#EAB308', '#7C3AED', '#EC4899', '#2563EB', '#DC2626', '#16A34A', '#F97316', '#0EA5E9'];
 
+// Wat een parking telt: wagens (standaard), of fietsen, bussen of campers. Alleen wagens gaan in het totaal.
+export const TELT = [['wagens', 'Wagens'], ['fietsen', 'Fietsen'], ['bussen', 'Bussen'], ['campers', 'Campers en teamvoertuigen']];
+export const teltAls = (p) => (TELT.some(([k]) => k === p?.mob?.telt) ? p.mob.telt : 'wagens');
 export const MARGE_M = 5; // materiaal binnen deze afstand van een parking hoort er vanzelf bij
 export const mobInst = (plan) => ({ groepen: [], bezoekers: null, dagen: [], ...(plan?.instellingen?.mobiliteit || {}) });
 export const mobVan = (it) => it?.velden?.mob || null;
@@ -275,10 +279,14 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
   const fietsen = rekken.reduce((t, r) => t + r.fietsen, 0) + stallingen.filter((s) => s.zelf != null).reduce((t, s) => t + Math.max(0, s.zelf - s.geteld), 0);
   return {
     inst, dag: dagId, marge, groepen, parkings, parkingVan, bijVan, nabijVan, items: zichtbaar, materiaalLos: lijst(los), materiaalTotaal: lijst(totaal), zonderGroep, shuttles, alleShuttles, haltes, routes, zones, rekken, stallingen, bussenGetekend: bussenGetekend.length, zitStd,
-    plaatsen: groepen.reduce((t, g) => t + g.plaatsen, 0) + zonderGroep.reduce((t, p) => t + p.plaatsen, 0),
+    // Het totaal telt alleen parkeerplaatsen voor wagens; fietsen, bussen en campers staan er apart naast.
+    plaatsen: parkings.filter((p) => teltAls(p) === 'wagens').reduce((t, p) => t + p.plaatsen, 0),
+    andere: TELT.filter(([k]) => k !== 'wagens').map(([k, naam]) => ({ k, naam, plaatsen: parkings.filter((p) => teltAls(p) === k).reduce((t, p) => t + p.plaatsen, 0), n: parkings.filter((p) => teltAls(p) === k && !p.dicht).length })).filter((x) => x.plaatsen > 0),
+    perDoelgroep: (() => { const m = new Map(); for (const p of parkings) { if (teltAls(p) !== 'wagens' || p.dicht) continue; const k = (p.mob.doelgroep || '').trim() || 'Zonder doelgroep'; const x = m.get(k) || { naam: k, plaatsen: 0, n: 0 }; x.plaatsen += p.plaatsen; x.n += 1; m.set(k, x); } return [...m.values()].sort((a, b) => b.plaatsen - a.plaatsen); })(),
     // Wat daarvan alleen een schatting uit de oppervlakte is (parkings zonder opgegeven of geteld aantal).
-    plaatsenGeschat: parkings.reduce((t, p) => t + (p.samen != null ? 0 : p.delen.reduce((u, x) => u + (x.bron === 'geschat' ? x.plaatsen : 0), 0)), 0),
-    parkingsGeschat: parkings.filter((p) => p.samen == null && p.delen.some((x) => x.bron === 'geschat')).length,
+    plaatsenGeschat: parkings.filter((p) => teltAls(p) === 'wagens').reduce((t, p) => t + (p.samen != null ? 0 : p.delen.reduce((u, x) => u + (x.bron === 'geschat' ? x.plaatsen : 0), 0)), 0),
+    parkingsGeschat: parkings.filter((p) => teltAls(p) === 'wagens' && p.samen == null && p.delen.some((x) => x.bron === 'geschat')).length,
+    parkingsWagens: parkings.filter((p) => teltAls(p) === 'wagens'),
     nodig: groepen.reduce((t, g) => t + (g.nodig || 0), 0) || null,
     perUur, bezoekers: Number(inst.bezoekers) > 0 ? Number(inst.bezoekers) : null, fietsen,
     lagenMap,
