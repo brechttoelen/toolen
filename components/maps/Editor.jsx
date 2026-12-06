@@ -65,6 +65,7 @@ import { zetOnderleggers, naarLokaal, pasAan, pasAanVast, planTransform, nieuweO
 import StroomPaneel from './StroomPaneel';
 import MobiliteitPaneel, { useMobDag, MobZoneKaart } from './MobiliteitPaneel';
 import { mobBerekening, parkingFocus, zoneFocus, mobOmschrijving } from './mobiliteit';
+import { wisselVoertuig } from './voertuigWissel';
 import { MOB_DELEN, mobLaagVoor } from './werkruimtes';
 import { stroomVan, berekenStroom, kabellijstCsv, KABEL_KLEUR, kabelSpanning, kabelDoelen, kabelTypeVoor, koppelVoeding, voedingLijnen } from './stroom';
 import SignalisatiePaneel from './SignalisatiePaneel';
@@ -5213,6 +5214,25 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 <option value="verdeel-h">Gelijk verdelen horizontaal</option><option value="verdeel-v">Gelijk verdelen verticaal</option>
               </select>
               <button onClick={() => multiActie('dupliceren')}>Dupliceren</button>
+              {(() => {
+                // Meerdere voertuigen tegelijk omzetten naar een ander voertuig (bv. alle Leapmotors naar SUV).
+                const wagens = items.filter((x) => selectie.includes(x.id) && x.element_id && !x.vergrendeld && isVoertuig(elementenMap.get(x.element_id)));
+                if (wagens.length < 2) return null;
+                const keuze = elementen.filter((x) => x.actief !== false && isVoertuig(x)).sort((x, y) => (x.naam || '').localeCompare(y.naam || '', 'nl'));
+                const nu = [...new Set(wagens.map((x) => x.element_id))];
+                return (
+                  <select aria-label="Voertuig" title="De geselecteerde voertuigen omzetten naar een ander voertuig" value={nu.length === 1 ? nu[0] : ''} onChange={(e) => {
+                    const nieuw = keuze.find((x) => x.id === e.target.value); if (!nieuw) return;
+                    const weg = wagens.filter((x) => x.element_id !== nieuw.id);
+                    for (const x of weg) wijzigItem(x.id, wisselVoertuig(x, nieuw));
+                    setTimeout(syncTd, 0);
+                    setMelding(`${weg.length} ${weg.length === 1 ? 'voertuig' : 'voertuigen'} omgezet naar ${nieuw.naam}.`);
+                  }}>
+                    {nu.length !== 1 && <option value="">Voertuig: verschillend</option>}
+                    {keuze.map((x) => <option key={x.id} value={x.id}>Voertuig: {x.naam}</option>)}
+                  </select>
+                );
+              })()}
               {mobR && mobR.parkings.length > 0 && (() => {
                 const kan = items.filter((x) => selectie.includes(x.id) && x.element_id && !x.velden?.mob && !x.vergrendeld);
                 if (!kan.length) return null;

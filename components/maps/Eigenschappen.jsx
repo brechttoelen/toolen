@@ -27,6 +27,7 @@ import { afstandVan, effectieveStijl, tekeningZijdig, maten, matenTekst, modules
 import { KAARTICONEN, IcoonSvg, IcoonKiezer, icoonNaam } from './kaarticonen';
 import { Snelstijlen, StijlVisueel } from './LijnStijl';
 import * as geo from './geo';
+import { wisselVoertuig } from './voertuigWissel';
 import { stroomVan, ROLLEN, FASEN_EL, AANSLUITINGEN, KABELTYPES, kabelBestelling, kabelLengtesVan, kabelLengte, isMonoKnoop, doorlusGroepen } from './stroom';
 import { alsStroomItem, UITGANG_TYPES, isStroomVa } from './vasteAansluitingen';
 import { publiekeUrl } from './db';
@@ -925,6 +926,18 @@ export default function Eigenschappen(props) {
         </Blok>
       )}
       <Blok titel={legTab ? 'Leggen' : g.type === 'Point' ? 'Plaats' : 'Maten'} open={legTab || !(item.soort === 'element' && el?.tekenwijze === 'lijn')}>
+        {isVoertuig(el) && (() => {
+          const keuze = (elementen || []).filter((x) => x.actief !== false && isVoertuig(x)).sort((x, y) => (x.naam || '').localeCompare(y.naam || '', 'nl'));
+          if (keuze.length < 2) return null;
+          return (
+            <label className="fm-veld">Voertuig
+              <select value={el.id} disabled={ro} onChange={(e) => { const nieuw = keuze.find((x) => x.id === e.target.value); if (nieuw && nieuw.id !== el.id) onWijzig(wisselVoertuig(item, nieuw)); }}>
+                {!keuze.some((x) => x.id === el.id) && <option value={el.id}>{el.naam}</option>}
+                {keuze.map((x) => <option key={x.id} value={x.id}>{x.naam}{x.breedte_m ? ` (${geo.getal(Number(x.breedte_m), 1)} × ${geo.getal(Number(x.diepte_m), 1)} m)` : ''}</option>)}
+              </select>
+            </label>
+          );
+        })()}
         {el?.varianten?.length > 0 && (
           <label className="fm-veld">Variant
             <select value={velden.variant || ''} disabled={ro} onChange={(e) => {

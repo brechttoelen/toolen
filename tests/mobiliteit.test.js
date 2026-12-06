@@ -155,7 +155,7 @@ describe('mobiliteit: op elke dag dicht', () => {
     expect(r.plaatsen).toBe(100);
     expect(r.parkings.find((p) => p.it.id === 'b').dicht).toBe(true);
     // één dag dicht telt bij "Alle" wel mee
-    items[1] = pk('b', vakB, { plaatsen: 50, dagen: { za: { open: false } } });
-    expect(mobBerekening({ plan, items, lagenMap: new Map(), elementenMap: new Map() }).plaatsen).toBe(150);
+    const items2 = [items[0], pk('b', vakB, { plaatsen: 50, dagen: { za: { open: false } } })];
+    expect(mobBerekening({ plan, items: items2, lagenMap: new Map(), elementenMap: new Map() }).plaatsen).toBe(150);
   });
 });

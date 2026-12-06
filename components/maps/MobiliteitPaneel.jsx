@@ -435,11 +435,12 @@ export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWij
 
 // In de eigenschappen van materiaal in een MOB-laag (hek, rijplaat, lichtmast …): bij welke parking het hoort.
 export function MobBijSectie({ item, plan, items, lagenMap, elementenMap, ro, onWijzig }) {
-  const r = useMemo(() => mobBerekening({ plan, items, lagenMap, elementenMap }), [plan, items, lagenMap, elementenMap]);
-  if (mobVan(item) || !r.parkings.length) return null;
   const laag = lagenMap.get(item.laag_id); const hand = item.velden?.mob_bij || '';
   const inMob = !!laag && (laag.map === 'Mobiliteit' || /^mob\b/i.test(laag.naam || ''));
-  if (!inMob && !hand) return null;
+  const telt = !mobVan(item) && (inMob || !!hand);
+  // Alleen rekenen voor materiaal van Mobiliteit: elders in het plan kost een klik op een element dan niets.
+  const r = useMemo(() => (telt ? mobBerekening({ plan, items, lagenMap, elementenMap }) : null), [telt, plan, items, lagenMap, elementenMap]);
+  if (!r || !r.parkings.length) return null;
   const nu = r.bijVan.get(item.id);
   const vanzelf = hand ? null : nu?.parking;
   const zet = (v) => { const velden = { ...(item.velden || {}) }; if (v) velden.mob_bij = v; else delete velden.mob_bij; onWijzig({ velden }); };

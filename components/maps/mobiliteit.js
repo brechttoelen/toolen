@@ -80,14 +80,41 @@ export function afstandTotVlak(geom, poly, rand) {
 }
 
 // Alles samen: per groep de plaatsen (gepland tegenover nodig), de parkings, de shuttles en de fietsplaatsen.
-export function mobBerekening({ plan, items, lagenMap, elementenMap, dag = null }) {
+// De berekening wordt door het paneel, de kaart van een parking of zone, de dagtabs en de focus op de kaart gevraagd:
+// per stand van het plan en per dag maar één keer rekenen, de rest krijgt dezelfde uitkomst.
+const uitkomsten = new WeakMap(); // items → [{ plan, lagenMap, elementenMap, dag, r }]
+export function mobBerekening(arg) {
+  const { plan, items, lagenMap, elementenMap, dag = null } = arg;
+  let lijst = uitkomsten.get(items);
+  if (!lijst) { lijst = []; uitkomsten.set(items, lijst); }
+  const inst0 = plan?.instellingen?.mobiliteit || null;
+  // Elk onderdeel maakt zijn eigen kaart van dezelfde lagen: gelijk als er dezelfde laag-objecten in zitten.
+  const zelfde = (a, b) => a === b || (a && b && a.size === b.size && [...a].every(([k, v]) => b.get(k) === v));
+  const hit = lijst.find((x) => x.inst === inst0 && x.dag === (dag || null) && zelfde(x.elementenMap, elementenMap) && zelfde(x.lagenMap, lagenMap));
+  if (hit) return hit.r;
+  const r = mobReken(arg);
+  lijst.push({ inst: inst0, lagenMap, elementenMap, dag: dag || null, r });
+  if (lijst.length > 12) lijst.shift();
+  return r;
+}
+// Afstand van een item tot een parkingvlak verandert alleen als een van beide vormen verandert: onthouden per vorm.
+const afstanden = new WeakMap(); // geometrie van het item → WeakMap(geometrie van het vlak → meter)
+function afstandOnthouden(geom, v) {
+  let per = afstanden.get(geom);
+  if (!per) { per = new WeakMap(); afstanden.set(geom, per); }
+  let a = per.get(v.it.geometrie);
+  if (a === undefined) { try { a = afstandTotVlak(geom, v.poly, v.rand); } catch { a = Infinity; } per.set(v.it.geometrie, a); }
+  return a;
+}
+const stukkenCache = new WeakMap(); // item → wagens langs een parkeerlijn
+function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
   const inst = mobInst(plan);
   const elVan = (it) => (it.element_id ? elementenMap.get(it.element_id) : null);
   const zichtbaar = items.filter((i) => !i.verborgen && i.geometrie && !i.velden?.binnen);
   // Elke wagen apart, op zijn eigen plek: een parkeerrij langs een lijn telt per wagen (de lijn zelf kan langs of net
   // buiten de parking lopen), een rij "naast elkaar" telt met haar aantal op haar midden.
   const wagens = zichtbaar.map((it) => ({ it, el: elVan(it) })).filter(({ el }) => el && isVoertuig(el) && !isBus(el)).map(({ it, el }) => {
-    if (isParkeerlijn(it)) { const st = lijnStukken(it, el); return { it, n: st.length, plekken: st.map((x) => ({ m: x.midden, n: 1 })) }; }
+    if (isParkeerlijn(it)) { let st = stukkenCache.get(it); if (!st) { st = lijnStukken(it, el); stukkenCache.set(it, st); } return { it, n: st.length, plekken: st.map((x) => ({ m: x.midden, n: 1 })) }; }
     const n = aantalWagens(it, el); return { it, n, plekken: [{ m: middelpunt(it.geometrie), n }] };
   });
   const binnenGeteld = new Map(); // item-id → aantal wagens dat al in een parking geteld is
@@ -166,7 +193,7 @@ export function mobBerekening({ plan, items, lagenMap, elementenMap, dag = null 
       const b = [Math.min(...xs) - graad, Math.min(...ys) - graad, Math.max(...xs) + graad, Math.max(...ys) + graad];
       for (const v of vlakken) {
         if (!v.poly || v.bbox[0] > b[2] || v.bbox[2] < b[0] || v.bbox[1] > b[3] || v.bbox[3] < b[1]) continue;
-        let a = Infinity; try { a = afstandTotVlak(it.geometrie, v.poly, v.rand); } catch { /* ongeldige vorm */ }
+        const a = afstandOnthouden(it.geometrie, v);
         if (a <= marge && a < best) { best = a; doel = parkingVan.get(v.it.id); }
       }
     }
@@ -188,7 +215,7 @@ export function mobBerekening({ plan, items, lagenMap, elementenMap, dag = null 
     let best = Infinity; let doel = null;
     for (const v of vlakken) {
       if (!v.poly || v.bbox[0] > b[2] || v.bbox[2] < b[0] || v.bbox[1] > b[3] || v.bbox[3] < b[1]) continue;
-      let a = Infinity; try { a = afstandTotVlak(it.geometrie, v.poly, v.rand); } catch { /* ongeldige vorm */ }
+      const a = afstandOnthouden(it.geometrie, v);
       if (a <= OMGEVING_M && a < best) { best = a; doel = parkingVan.get(v.it.id); }
     }
     if (doel) nabijVan.set(it.id, doel);
