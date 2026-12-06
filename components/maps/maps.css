@@ -2880,3 +2880,9 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 .fm-dl-deel { grid-template-columns: 88px minmax(0, 1fr); align-items: start; }
 .fm-dl-deel > .fm-dl-beeld { grid-row: span 2; }
 .fm-dl-deelknoppen { grid-column: 2; flex-wrap: wrap; }
+/* Plan van de stellingbouwer: een duidelijke knop in plaats van een kleine link. */
+.fm-stplan-rij a.fm-stplan-pdf { display: inline-flex; align-items: center; gap: 8px; max-width: 340px; padding: 5px 12px 5px 9px; border: 1px solid #1D4ED8; border-radius: 8px; background: #fff; color: #1D4ED8; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+.fm-stplan-rij a.fm-stplan-pdf:hover { background: #EFF6FF; }
+.fm-stplan-pdf span { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.fm-stplan-pdf b { font-size: 12.5px; font-weight: 600; }
+.fm-stplan-pdf small { font-size: 11px; color: #3B5BB5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

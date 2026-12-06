@@ -2,6 +2,7 @@
 
 // Plannen van de stellingbouwer (Gigant…) bij een stelling: de 3D in de bouwer is een visuele voorstelling,
 // deze plannen (PDF, DWG, beeld) zijn de echte. Bewaard in de bucket en in de tabel bestanden (soort 'stellingplan').
+import { Icoon } from './iconen';
 import { useEffect, useRef, useState } from 'react';
 import { sb, maps, BUCKET, publiekeUrl, foutTekst } from './db';
 import { bevestig } from './dialoog';
@@ -47,7 +48,7 @@ export function StellingPlannen({ planId, itemId, schrijven, compact = false, va
       <div className="fm-stplan-melding">Indicatieve weergave. Enkel de plannen van de {wie} zijn bindend.</div>
       {lijst.map((r) => (
         <div key={r.id || r.pad} className="fm-stplan-rij">
-          <a href={publiekeUrl(r.pad)} target="_blank" rel="noreferrer" title="Plan openen">📄 {r.meta?.naam || 'Plan'}</a>
+          <a className="fm-stplan-pdf" href={publiekeUrl(r.pad)} target="_blank" rel="noreferrer" title={`Plan van de ${wie} openen: ${r.meta?.naam || 'Plan'}`}><Icoon naam="document" maat={16} /><span><b>Plan van de {wie}</b><small>{r.meta?.naam || 'Plan'}</small></span></a>
           {schrijven && !vast && <button type="button" aria-label="Plan weghalen" onClick={async () => { if (!(await bevestig(`"${r.meta?.naam || 'Plan'}" weghalen?`))) return; try { await verwijderPlan(r); setLijst((l) => l.filter((x) => x.id !== r.id)); } catch (e) { setFout(foutTekst(e)); } }}>×</button>}
         </div>
       ))}
