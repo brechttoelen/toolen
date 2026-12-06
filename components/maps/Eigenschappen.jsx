@@ -136,7 +136,7 @@ export function PlanAlgemeen({ plan, items, schrijven, onPlan, elementenMap }) {
 
 export default function Eigenschappen(props) {
   const { item, groepNaam = '', onGroepNaam = () => {}, groepAantal = 0, binnenplan = null, plan, lagen, fasen, elementen, doeken: alleDoeken = [], doekPenseel = null, onDoekPenseel = () => {}, elementenMap, lagenMap, items, schrijven,
-    onWijzig, onStijl, onGeometrie, onDupliceer, onVerwijder, onRaster, onLangsLijn, onUittekenen = null, onAlsElement, onPlan, onZoom, onKabel, onActie, gekopieerdeStijl, plannen, fotos, uitgebreid = true, snelstijlen = [], vast = [], onMenu = null, iso = false } = props;
+    onWijzig, onStijl, onGeometrie, onDupliceer, onVerwijder, onRaster, onLangsLijn, onUittekenen = null, onAlsElement, onPlan, onZoom, onKabel, onActie, gekopieerdeStijl, plannen, fotos, uitgebreid = true, snelstijlen = [], vast = [], onMenu = null, iso = false, onKiesItem = null } = props;
   const dragerVanOntwerp = (d) => d?.eigenschappen?.drager || 'hek';
   const doeken = alleDoeken.filter((d) => dragerVanOntwerp(d) === 'hek');
   const panelen = alleDoeken.filter(isPaneel);
@@ -685,7 +685,7 @@ export default function Eigenschappen(props) {
   ));
   const binnenplanJsx = (
     <>
-        {item.velden?.mob && <MobSectie item={item} plan={plan} items={items} lagenMap={lagenMap} elementenMap={elementenMap} ro={ro} onWijzig={onWijzig} onPlan={onPlan} />}
+        {item.velden?.mob && <MobSectie item={item} plan={plan} items={items} lagenMap={lagenMap} elementenMap={elementenMap} ro={ro} onWijzig={onWijzig} onPlan={onPlan} onKiesItem={onKiesItem} />}
         {!item.velden?.mob && item.element_id && <MobBijSectie item={item} plan={plan} items={items} lagenMap={lagenMap} elementenMap={elementenMap} ro={ro} onWijzig={onWijzig} />}
         {!item.velden?.mob && binnenplan && magModule('binnen') && (binnenplan.open && !binnenplan.dek ? (
           <div className="fm-binnenknop">

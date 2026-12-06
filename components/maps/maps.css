@@ -3076,3 +3076,28 @@ a.fm-3d-render b { white-space: nowrap; overflow: hidden; text-overflow: ellipsi
 .fm-mobgroot { display: flex; align-items: baseline; gap: 8px; }
 .fm-mobgroot b { font-size: 24px; line-height: 1; }
 .fm-mobgroot span { font-size: 12px; color: var(--fm-grijs); }
+
+/* Mobiliteit: parking centraal (lijst links, kaart van de parking rechts) */
+.fm-mobdagen button { height: 28px; padding: 0 10px; font-size: 12.5px; }
+.fm-mobdagen button.aan { background: var(--fm-donker, #022056); color: #fff; border-color: var(--fm-donker, #022056); }
+.fm-mobrij.twee { align-items: flex-start; padding-top: 7px; padding-bottom: 7px; text-align: left; }
+.fm-mobrij.twee .naam { white-space: normal; font-weight: 600; }
+.fm-mobrij.twee .naam small { display: block; font-weight: 400; color: var(--fm-grijs); font-size: 11px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-mobrij.twee .cijfer { text-align: right; white-space: nowrap; }
+.fm-mobrij.twee .cijfer b { font-size: 14px; }
+.fm-mobrij.dicht { opacity: 0.5; }
+.fm-mobrij > .kleur { width: 10px; height: 10px; border-radius: 50%; flex: none; margin-top: 4px; }
+.fm-mobkaart { display: flex; flex-direction: column; gap: 10px; }
+.fm-mobkaart .zone { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
+.fm-mobkaart .zone .stip { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.fm-mobkaart-blok .titel { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--fm-grijs); margin-bottom: 2px; }
+.fm-mobkaart-blok .leeg { font-size: 12px; color: var(--fm-grijs); }
+.fm-mobkaart-rij { display: flex; align-items: baseline; gap: 8px; width: 100%; border: 0; border-top: 1px solid var(--fm-rand); background: none; padding: 5px 0; font: inherit; font-size: 12.5px; text-align: left; }
+button.fm-mobkaart-rij { cursor: pointer; }
+button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
+.fm-mobkaart-rij span { flex: 1; min-width: 0; }
+.fm-mobkaart-rij b { font-weight: 600; white-space: nowrap; }
+.fm-mobkaart-rij.nu { background: var(--fm-aan-bg); }
+.fm-mobaanpassen { margin-top: 12px; border-top: 1px solid var(--fm-rand); padding-top: 8px; }
+.fm-mobaanpassen > summary { cursor: pointer; font-size: 12.5px; font-weight: 600; margin-bottom: 8px; }
+.fm-mobaanpassen[open] { display: flex; flex-direction: column; gap: 6px; }

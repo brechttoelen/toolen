@@ -193,6 +193,9 @@ export function mobBerekening({ plan, items, lagenMap, elementenMap, dag = null 
     const interval = omloop && bussen ? Math.round((omloop / bussen) * 10) / 10 : null;
     return { it, naam: it.naam || 'Shuttle', groep: m.groep || null, rit, wacht, bussen, zit, omloop, perUur, interval, km: turf.length(it.geometrie, { units: 'kilometers' }) };
   });
+  // Alle shuttlelijnen (ook die op de gekozen dag niet rijden), voor de lijst in het paneel.
+  const dagKort = (id) => (inst.dagen || []).find((d) => d.id === id)?.naam?.slice(0, 2).toLowerCase() || id;
+  const alleShuttles = zichtbaar.filter((i) => mobVan(i)?.soort === 'shuttle').map((it) => { const m = mobVan(it); return { it, naam: it.naam || 'Shuttle', groep: m.groep || null, rijdt: geldtOp(it, dagId), dagen: Array.isArray(m.op) && m.op.length ? m.op.map(dagKort).join(', ') : '' }; });
   const haltes = zichtbaar.filter((i) => mobVan(i)?.soort === 'halte' && geldtOp(i, dagId)).map((it) => ({ it, naam: it.naam || 'Halte', groep: mobVan(it).groep || null, pos: middelpunt(it.geometrie) }));
   // Aanrijroutes en zones: per kleurzone (doelgroep). Een parking volgt de route van haar zone, tenzij ze een eigen route heeft.
   const routes = zichtbaar.filter((i) => mobVan(i)?.soort === 'aanrijroute' && i.geometrie.type === 'LineString' && geldtOp(i, dagId)).map((it) => ({ it, naam: it.naam || 'Aanrijroute', groep: mobVan(it).groep || null, op: mobVan(it).op || [], km: turf.length(it.geometrie, { units: 'kilometers' }) }));
@@ -215,7 +218,7 @@ export function mobBerekening({ plan, items, lagenMap, elementenMap, dag = null 
   });
   const fietsen = rekken.reduce((t, r) => t + r.fietsen, 0) + stallingen.filter((s) => s.zelf != null).reduce((t, s) => t + Math.max(0, s.zelf - s.geteld), 0);
   return {
-    inst, dag: dagId, marge, groepen, parkings, parkingVan, bijVan, materiaalLos: lijst(los), materiaalTotaal: lijst(totaal), zonderGroep, shuttles, haltes, routes, zones, rekken, stallingen, bussenGetekend: bussenGetekend.length, zitStd,
+    inst, dag: dagId, marge, groepen, parkings, parkingVan, bijVan, materiaalLos: lijst(los), materiaalTotaal: lijst(totaal), zonderGroep, shuttles, alleShuttles, haltes, routes, zones, rekken, stallingen, bussenGetekend: bussenGetekend.length, zitStd,
     plaatsen: groepen.reduce((t, g) => t + g.plaatsen, 0) + zonderGroep.reduce((t, p) => t + p.plaatsen, 0),
     nodig: groepen.reduce((t, g) => t + (g.nodig || 0), 0) || null,
     perUur, bezoekers: Number(inst.bezoekers) > 0 ? Number(inst.bezoekers) : null, fietsen,
