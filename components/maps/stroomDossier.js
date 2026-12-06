@@ -22,6 +22,7 @@ const KAST_K = [91, 33, 182]; const VERBR_K = [3, 105, 161]; const KABEL_K = { 4
 const g1 = (x, d = 0) => Number(x || 0).toLocaleString('nl-BE', { maximumFractionDigits: d });
 const zonderPijl = (t) => String(t || '').replace(/→/g, '>').replace(/≈/g, '±');
 const bestandsnaam = (t) => t.replace(/[\\/:*?"<>|]/g, '');
+import { isVoertuig } from './parkeren';
 const basisId = (id) => String(id).split('#')[0];
 // Rechte afstand (m) tussen twee items: in een binnenplan in zijn eigen maten, anders op de kaart.
 function afstandM(a, b) {
@@ -133,8 +134,8 @@ export function dossierGegevens({ stroom, items, elementenMap, plan, fasen = [] 
     const aansluiting = x.rol === 'binnen' ? [...x.stuks].map(([t, c]) => `${c} × ${t}`).join(', ') : [...tel].map(([t, c]) => (c > 1 ? `${c} × ${t}` : t)).join(' + ');
     return { ...x, nr: `N${n + 1}`, aansluiting, lev: x.el ? hkVan(x.item, x.el, std) || '' : '' };
   });
-  // Tanks (brandstof) en andere leverpunten in de categorie Elektriciteit die geen bron zijn.
-  const tanks = items.filter((i) => { const e = i.element_id ? elementenMap.get(i.element_id) : null; return e && /tank|brandstof|diesel/i.test(e.naam || '') && !e.eigenschappen?.kva; })
+  // Brandstoftanks bij de generatoren (geen voertuigen: een Gator "diesel" is geen tank).
+  const tanks = items.filter((i) => { const e = i.element_id ? elementenMap.get(i.element_id) : null; return e && /tank|brandstof/i.test(e.naam || '') && !isVoertuig(e) && !/gator|wagen|voertuig/i.test(e.naam || '') && !e.eigenschappen?.kva; })
     .map((i, n) => { const e = elementenMap.get(i.element_id); return { nr: `T${n + 1}`, item: i, titel: e.naam, lev: hkVan(i, e, std) || 'Leverancier nog kiezen', pos: geo.middelpunt(i.geometrie), wanneer: faseNaam(i) }; });
   // Binnenlocaties: per gebouw of tent (en verdieping) de kasten, verbruikers en kabels die binnen liggen.
   const binnen = new Map();
