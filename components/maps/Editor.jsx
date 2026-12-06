@@ -18,6 +18,7 @@ import { maakBewaarder, verschil as itemVerschil, pasPatchToe, gelijk, instellin
 import Botsingen from './Botsingen';
 import { startLive, startLobby } from './live';
 import Aanwezigen, { anderenUit, kleurVoor, SlotBanner } from './Aanwezigheid';
+import PlanChat from './PlanChat';
 import { ClaimKnop, geldigeClaim, nieuweClaim, ItemGeschiedenis, sindsVorigBezoek, Aankondiging } from './Werkverdeling';
 import { basisStijl, zetOndergrond, registreerProtocollen, ONDERGRONDEN, klapBronvermeldingIn, FOTO_VL, kiesFotoVl, SCHADUW, inVlaanderen } from './ondergronden';
 import { metTekeningen } from './tekeningen';
@@ -904,6 +905,7 @@ export default function Editor({ planId }) {
       onAanwezig: (state) => aanwezigRef.current?.(state),
       onMuis: (m) => muisRef.current?.(m),
       onBericht: (m) => berichtRef.current?.(m),
+      onChat: (b) => chatRef.current?.(b),
       onOpmerking: () => { clearTimeout(veldWacht.current); veldWacht.current = setTimeout(() => veldLaadRef.current?.(), 800); },
     });
     liveRef.current = live;
@@ -937,6 +939,7 @@ export default function Editor({ planId }) {
     clearTimeout(gezienTimer.current);
     if (uit.length > lijst.length) gezienTimer.current = setTimeout(() => aanwezigRef.current?.(state), 6100);
   };
+  const chatRef = useRef(null);
   berichtRef.current = (m) => { if (m?.soort === 'aankondiging') { bewaarAllesNu(); setAankondiging(m); } };
   useEffect(() => { if (!laden && profiel?.id) sindsVorigBezoek(planId, profiel.id).then((b) => b && setBezoek(b)).catch(() => {}); }, [laden, profiel?.id, planId]);
   // Een grote actie aankondigen: collega's krijgen 30 s, hun openstaande wijzigingen worden eerst bewaard.
@@ -5280,6 +5283,9 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             </div>
           );
         })()}
+        {profiel?.id && <PlanChat planId={planId} mijnId={profiel.id} mijnNaam={mijnNaam} anderen={anderen} chatRef={chatRef} gekozen={item || null}
+          naamVan={(id) => { const it = items.find((x) => x.id === id); return it ? it.naam || elementenMap.get(it.element_id)?.naam || 'Item' : null; }}
+          onToon={(id) => { const it = items.find((x) => x.id === id); if (it) { zoomNaar(it); setGeselecteerd(id); } }} />}
         <Aanwezigen anderen={anderen} items={items} muisAan={muisAan} onMuisAan={setMuisAan}
           naamVan={(it) => it.naam || elementenMap.get(it.element_id)?.naam || (isSign(it) ? `bordpunt ${it.velden.sign.nr}` : 'een item')}
           onVolg={(p) => {
