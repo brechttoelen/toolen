@@ -375,7 +375,7 @@ export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWij
   const opDeWeg = !ro && onActie && item.geometrie?.type === 'LineString' ? (
     <div className="fm-veld">
       <button type="button" className="fm-knop" style={{ width: '100%' }} onClick={() => onActie('route')}><Icoon naam="navigeer" maat={15} /> Route aanpassen</button>
-      <div className="fm-sub">Sleep een punt, of sleep ergens op de lijn om een punt toe te voegen: de route volgt meteen de weg.</div>
+      <div className="fm-sub">Sleep een punt, of sleep ergens op de lijn om een punt toe te voegen: de route volgt meteen de weg. Hele lijn op de weg leggen zoekt per kilometer de dichtste weg in de rijrichting van de lijn; dat duurt tot een minuut.</div>
       <div className="fm-raster2" style={{ marginTop: 6 }}>
         <button type="button" className="fm-knop klein" onClick={() => onActie('omkeren')}>Richting omkeren</button>
         <button type="button" className="fm-knop klein" onClick={() => onActie('langs-weg', 'car')}>Hele lijn op de weg leggen</button>

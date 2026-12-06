@@ -3502,7 +3502,7 @@ export default function Editor({ planId }) {
         if (it.geometrie?.type !== 'LineString') break;
         setMelding(`${it.naam || 'Lijn'} wordt langs de weg gelegd…`);
         try {
-          const r = await legLangsWeg(it.geometrie.coordinates, arg || 'car');
+          const r = await legLangsWeg(it.geometrie.coordinates, arg || 'car', (k, n) => setMelding(`${it.naam || 'Lijn'} wordt langs de weg gelegd: stuk ${k} van ${n}…`));
           // Huidige versie ophalen: intussen kan iemand anders iets gewijzigd hebben.
           if (!st.current.items.find((x) => x.id === it.id)) break;
           herteken({ type: 'LineString', coordinates: r.coords }, { parameters: { ...(it.parameters || {}), route: { profiel: arg || 'car', punten: r.punten } } });
