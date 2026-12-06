@@ -98,8 +98,14 @@ function ParkingKaart({ item, r, onKiesItem, planId, perDag }) {
         <span>{p.dicht ? 'dicht' : `${g0(p.plaatsen)} plaatsen`}{dagNaam ? ` op ${dagNaam.toLowerCase()}` : ''}{p.dicht ? '' : ` · ${p.bron}`}</span>
       </div>
       {perDag && <DagTabs planId={planId} dag={r.dag} perDag={perDag} cijfer={(rr) => { const q = rr.parkingVan.get(p.it.id); return q ? (q.dicht ? 'dicht' : q.plaatsen) : null; }} />}
+        {(hm.type || hm.doelgroep) && <div className="fm-mobchips">{hm.type && <span>{hm.type}</span>}{hm.doelgroep && <span>{hm.doelgroep}</span>}</div>}
       </div>
       {p.delen.length > 1 && <Regel titel="Delen">{p.delen.map((x, i) => rij(x.it.id, x.it.id === item.id ? `${x.naam} (dit vlak)` : `${x.naam}${p.delen.filter((y) => y.naam === x.naam).length > 1 ? ` ${i + 1}` : ''}`, p.samen != null ? '' : x.dicht ? 'dicht' : g0(x.plaatsen), x.it.id === item.id ? null : x.it.id))}</Regel>}
+      {dagen.some((d) => hm.dagen?.[d.id]?.uren) && (
+        <Regel titel="Open">
+          {dagen.map((d) => { const dd = hm.dagen?.[d.id] || {}; return <div key={d.id} className={`fm-mobkaart-rij${r.dag === d.id ? ' nu' : ''}`}><span>{d.naam}</span><b>{dd.open === false ? 'dicht' : dd.uren || 'open'}</b></div>; })}
+        </Regel>
+      )}
       <Regel titel="Aanrijroute">
         {g?.afrit && <div className="fm-mobkaart-rij"><span>Afrit snelweg</span><b>{g.afrit}</b></div>}
         {p.routes.map((x) => rij(x.it.id, x.naam, `${g0(x.km, 1)} km`, x.it.id))}
@@ -107,8 +113,10 @@ function ParkingKaart({ item, r, onKiesItem, planId, perDag }) {
       </Regel>
       <Regel titel="Shuttle">
         {p.shuttles.map((x) => rij(x.it.id, x.naam, x.perUur ? `${g0(x.perUur)} p/u` : `${g0(x.km, 1)} km`, x.it.id))}
+        {hm.opstap && <div className="fm-mobkaart-rij"><span>Opstappunt</span><b>{hm.opstap}</b></div>}
+        {[...new Set(p.shuttles.map((x) => mobVan(x.it)?.uren).filter(Boolean))].map((u) => <div key={u} className="fm-mobkaart-rij"><span>Shuttle rijdt</span><b>{u}</b></div>)}
         {p.haltes.map((x) => rij(x.it.id, x.naam, 'halte', x.it.id))}
-        {!p.shuttles.length && !p.haltes.length && <div className="leeg">Geen shuttle{dagNaam ? ` op ${dagNaam.toLowerCase()}` : ''}.</div>}
+        {!p.shuttles.length && !p.haltes.length && !hm.opstap && <div className="leeg">Geen shuttle{dagNaam ? ` op ${dagNaam.toLowerCase()}` : ''}.</div>}
       </Regel>
       <Regel titel="Materiaal" tel={p.materiaal.length} klap open={p.materiaal.length <= 4}>
         {p.materiaal.map((x) => <div key={x.el.id} className="fm-mobkaart-rij"><span>{x.naam}</span><b>{g0(x.stuks)}{x.meter > 0 ? ` · ${g0(x.meter)} m` : ''}</b></div>)}
@@ -123,7 +131,7 @@ function ParkingAanpassen({ item, r, ro, zet }) {
   const m = mobVan(item); const hoofd = p.it.id === item.id; const dagen = r.inst.dagen || [];
   const ik = p.delen.find((x) => x.it.id === item.id);
   const anderen = r.parkings.filter((x) => x.it.id !== item.id);
-  const zetDag = (id, patch) => { const nu = { ...(m.dagen?.[id] || {}), ...patch }; if (nu.open !== false) delete nu.open; if (!(Number(nu.plaatsen) > 0)) delete nu.plaatsen; const alle = { ...(m.dagen || {}) }; if (Object.keys(nu).length) alle[id] = nu; else delete alle[id]; zet({ dagen: Object.keys(alle).length ? alle : null }); };
+  const zetDag = (id, patch) => { const nu = { ...(m.dagen?.[id] || {}), ...patch }; if (nu.open !== false) delete nu.open; if (!(Number(nu.plaatsen) > 0)) delete nu.plaatsen; if (!nu.uren) delete nu.uren; const alle = { ...(m.dagen || {}) }; if (Object.keys(nu).length) alle[id] = nu; else delete alle[id]; zet({ dagen: Object.keys(alle).length ? alle : null }); };
   return (
     <>
       {hoofd && p.delen.length > 1
@@ -137,6 +145,18 @@ function ParkingAanpassen({ item, r, ro, zet }) {
           </label>
         )}
       {hoofd && (
+        <div className="fm-raster2">
+          <label className="fm-veld">Type
+            <select value={m.type || ''} disabled={ro} onChange={(e) => zet({ type: e.target.value || null })}>
+              <option value="">Geen</option>
+              {['Park & Walk', 'Park & Bike', 'Park & Shuttle', ...(m.type && !['Park & Walk', 'Park & Bike', 'Park & Shuttle'].includes(m.type) ? [m.type] : [])].map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </label>
+          <label className="fm-veld">Doelgroep<TekstVeld waarde={m.doelgroep} placeholder="bv. Publiek, VIP" uit={ro} onBewaar={(v) => zet({ doelgroep: v })} /></label>
+        </div>
+      )}
+      {hoofd && <label className="fm-veld">Opstappunt shuttle<TekstVeld waarde={m.opstap} placeholder="bv. Zandvoordestraat" uit={ro} onBewaar={(v) => zet({ opstap: v })} /></label>}
+      {hoofd && (
         <label className="fm-veld">Aanrijroute
           <select value={p.eigenRoute ? m.route : ''} disabled={ro} onChange={(e) => zet({ route: e.target.value || null })}>
             <option value="">{p.groep ? 'Die van de zone' : 'Geen (kies eerst een zone)'}</option>
@@ -145,11 +165,11 @@ function ParkingAanpassen({ item, r, ro, zet }) {
         </label>
       )}
       {dagen.length > 0 && (
-        <div className="fm-veld">Per dag: open en plaatsen (leeg = standaard)
+        <div className="fm-veld">Per dag: open, uren en plaatsen (leeg = standaard)
           {dagen.map((d) => { const dd = m.dagen?.[d.id] || {}; const openD = dd.open !== false; return (
             <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1 }}><input type="checkbox" checked={openD} disabled={ro} onChange={(e) => zetDag(d.id, { open: e.target.checked ? true : false })} />{d.naam}</label>
-              {openD ? <GetalVeld waarde={dd.plaatsen} placeholder={String(ik?.standaard ?? '')} uit={ro} onBewaar={(v) => zetDag(d.id, { plaatsen: v })} /> : <small>dicht</small>}
+              {openD ? <><span style={{ width: 96 }}><TekstVeld waarde={dd.uren} placeholder="uren" uit={ro} onBewaar={(v) => zetDag(d.id, { uren: v })} /></span><GetalVeld waarde={dd.plaatsen} placeholder={String(ik?.standaard ?? '')} uit={ro} breed={58} onBewaar={(v) => zetDag(d.id, { plaatsen: v })} /></> : <small>dicht</small>}
             </div>
           ); })}
         </div>
@@ -392,6 +412,7 @@ export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWij
           <label className="fm-veld">Bussen<GetalVeld waarde={m.bussen} breed={56} uit={ro} onBewaar={(v) => zet({ bussen: v })} /></label>
           <label className="fm-veld">Plaatsen/bus<GetalVeld waarde={m.zitplaatsen} placeholder={String(r.zitStd)} breed={56} uit={ro} onBewaar={(v) => zet({ zitplaatsen: v })} /></label>
         </div>
+        <label className="fm-veld">Rijdt van tot<TekstVeld waarde={m.uren} placeholder="bv. 08u10 - 21u" uit={ro} onBewaar={(v) => zet({ uren: v })} /></label>
         {s && <div className="fm-sub">{g0(s.km, 1)} km{s.omloop ? ` · rondrit ${g0(s.omloop)} min` : ' · vul de rittijd en het aantal bussen in'}</div>}
         {!s && <div className="fm-sub">Geldt niet op de gekozen dag.</div>}
         {opDeWeg}
@@ -548,7 +569,7 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
           <DagTabs planId={plan.id} dag={r.dag} perDag={perDag} cijfer={(rr) => rr.groepen.find((x) => x.id === zone)?.plaatsen ?? 0} />
           </div>
           <Regel titel="Parkings" tel={g.parkings.length}>
-            {g.parkings.map((p) => rij(p.it.id, p.naam, plaatsTekst(p)))}
+            {g.parkings.map((p) => rij(p.it.id, <>{p.naam}{p.mob.type || p.mob.doelgroep ? <small className="afrit"> · {[p.mob.type, p.mob.doelgroep].filter(Boolean).join(' · ')}</small> : null}</>, plaatsTekst(p)))}
             {!g.parkings.length && <div className="leeg">Nog geen parkings in deze zone.</div>}
           </Regel>
           <Regel titel="Aanrijroute">
@@ -557,7 +578,7 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
             {!g.routes.length && <div className="leeg">Geen route{opDag}.</div>}
           </Regel>
           <Regel titel="Shuttle">
-            {g.shuttles.map((x) => rij(x.it.id, x.naam, x.perUur ? `${g0(x.perUur)} p/u` : `${g0(x.km, 1)} km`))}
+            {g.shuttles.map((x) => rij(x.it.id, x.naam, mobVan(x.it)?.uren || (x.perUur ? `${g0(x.perUur)} p/u` : `${g0(x.km, 1)} km`)))}
             {g.haltes.map((x) => rij(x.it.id, x.naam, 'halte'))}
             {!g.shuttles.length && !g.haltes.length && <div className="leeg">Geen shuttle{opDag}.</div>}
           </Regel>

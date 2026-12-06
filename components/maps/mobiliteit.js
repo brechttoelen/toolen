@@ -15,7 +15,8 @@
 //   soort: 'parking'      (vlak) groep, plaatsen (zelf), m2_per_plaats, open, steward, inrit,
 //                                deel_van (id van de parking waarvan dit vlak een deel is),
 //                                plaatsen_samen (op het hoofdvlak: één aantal voor alle delen samen),
-//                                dagen: { [dag-id]: { open: false, plaatsen } }  wat op die dag anders is
+//                                dagen: { [dag-id]: { open: false, plaatsen, uren } }  wat op die dag anders is,
+//                                type (Park & Walk …), doelgroep, opstap (opstappunt van de shuttle)
 //                                route (id van een eigen aanrijroute; leeg = die van de zone)
 //        | 'zone'         (vlak) groep: het gebied van een kleurzone (telt geen plaatsen)
 //        | 'aanrijroute'  (lijn) groep, op: [dag-id] (leeg = elke dag)
@@ -312,7 +313,9 @@ export function mobOmschrijving(it, r, el) {
     const p = r.parkingVan.get(it.id); const hoofd = p?.it.id === it.id;
     if (p?.groep && groep(p.groep)) d.push(`Zone: ${groep(p.groep)}`);
     if (p && hoofd) d.push(`Plaatsen: ${p.plaatsen} (${p.bron})`); else if (p) d.push(`Deel van ${p.naam}`);
-    for (const [k, v] of Object.entries(m.dagen || {})) d.push(`${dagNaam(k)}: ${v.open === false ? 'dicht' : `${v.plaatsen} plaatsen`}`);
+    if (m.type) d.push(`Type: ${m.type}`); if (m.doelgroep) d.push(`Doelgroep: ${m.doelgroep}`);
+    for (const [k, v] of Object.entries(m.dagen || {})) d.push(`${dagNaam(k)}: ${v.open === false ? 'dicht' : [v.uren, v.plaatsen ? `${v.plaatsen} plaatsen` : null].filter(Boolean).join(', ') || 'open'}`);
+    if (m.opstap) d.push(`Opstappunt shuttle: ${m.opstap}`);
     if (m.open) d.push(`Open: ${m.open}`); if (m.steward) d.push(`Steward: ${m.steward}`);
     { const afrit = r.groepen.find((x) => x.id === p?.groep)?.afrit; if (p && hoofd && afrit) d.push(`Afrit snelweg: ${afrit}`); }
     if (p && hoofd && p.routes.length) d.push(`Aanrijroute: ${p.routes.map((x) => x.naam).join(', ')}`);
@@ -320,6 +323,7 @@ export function mobOmschrijving(it, r, el) {
   } else if (m?.soort === 'shuttle') {
     const s = r.shuttles.find((x) => x.it.id === it.id);
     if (groep(m.groep)) d.push(`Zone: ${groep(m.groep)}`); if (op) d.push(op);
+    if (m.uren) d.push(`Rijdt: ${m.uren}`);
     if (s?.perUur) d.push(`${s.perUur} personen per uur, ${s.bussen} bussen, rit ${s.rit} min`);
   } else if (m) {
     if (groep(m.groep)) d.push(`Zone: ${groep(m.groep)}`); if (op) d.push(op);
