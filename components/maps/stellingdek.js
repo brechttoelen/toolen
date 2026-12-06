@@ -2,7 +2,7 @@
 // staat op dekhoogte, komt mee in de 3D van de stelling en wordt nagekeken (dak, rand, trapopening, belasting).
 // Coördinaten: het binnenplan van een stelling gebruikt het stelsel van de stelling zelf (meter, x langs de getekende
 // lijn, vanaf het eerste punt). Zo valt een vak (i, j) op dezelfde plek in de stellingbouwer en in het binnenplan.
-import { delenVan, stellingAfgeleid, stellingMaten, stellingAnker, boogZ, isStellingBouw, sleutel, RAND, HOEKEN, RICHTING } from './stellingbouw';
+import { delenVan, stellingAfgeleid, stellingMaten, stellingAnker, boogZ, isStellingBouw, sleutel, RAND, HOEKEN, schuinVan, randKs, buurAan } from './stellingbouw';
 import { naarMeterLijn, wandStukken, wandInst, isWand } from './framewand';
 import { isTrussBouw, trussStukken, trussTypeVoor, trussTelling } from './trussbouw';
 
@@ -37,13 +37,13 @@ export function dekVan(st) {
     const dek = new Map();
     for (const v of af.lijst) if (DEK_SOORTEN.has(v.soort)) dek.set(sleutel(v.i, v.j), v);
     for (const v of dek.values()) {
-      const ring = HOEKEN.map(([u, w]) => W(v.i + u, v.j + w));
-      cellen.push({ deel: dl.id, i: v.i, j: v.j, h: v.h, ring, m2: M.bx(v.i) * M.by(v.j), portaal: Number(v.portaal) || 0, dl, M, B });
+      const q = schuinVan(v); const ring = HOEKEN.filter((_, n) => n !== q).map(([u, w]) => W(v.i + u, v.j + w));
+      cellen.push({ deel: dl.id, i: v.i, j: v.j, h: v.h, ring, m2: M.bx(v.i) * M.by(v.j) * (q == null ? 1 : 0.5), portaal: Number(v.portaal) || 0, dl, M, B });
     }
     // Omtrek: de randen van dekvakken zonder dekbuur, aan elkaar gehaakt tot ringen (tegen de klok in).
     const randen = new Map();
-    for (const v of dek.values()) for (let k = 0; k < 4; k++) {
-      const [dx, dy] = RICHTING[k]; if (dek.has(sleutel(v.i + dx, v.j + dy))) continue;
+    for (const v of dek.values()) for (const k of randKs(v)) {
+      const nb = buurAan(Object.fromEntries(dek), v.i, v.j, k); if (nb) continue;
       const [a, b] = RAND[k]; const A = [v.i + HOEKEN[a][0], v.j + HOEKEN[a][1]]; const Bp = [v.i + HOEKEN[b][0], v.j + HOEKEN[b][1]];
       randen.set(sleutel(...A), Bp);
     }

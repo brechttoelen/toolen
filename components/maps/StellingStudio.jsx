@@ -11,7 +11,7 @@ import { useBouwerSchild, schildProps } from './bouwerschild';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { createPortal } from 'react-dom';
-import { VAK, LEUNING_H, LADDER_BOVEN, SOORTEN, soortVan, RICHTING, HOEKEN, RAND, sleutel, uitSleutel, hoogteOp, stellingAfgeleid,  stellingKader, brugVakken, brugMaat, HELLINGEN, afwijking, stellingMaten, HALF, LEUNINGEN, leuningHoogte, delenVan, opCm, grondVan, grondHoek, PLATEN, AANLOOP, LIGGERS, liggerSoort, DOORGANG_FUNCTIES, functieNaam, TRAPMODULES, BORDES, OPSTAP, trapModule, hellingenVanzelf, brugDek, onderDek, WIEL_H, START_TYPES, cameraStelling, platform, tribune, voetgangersbrug, ROZET, schoorOpRand, horizontaleDiagonalen, liggerHoogtes, GEEN_STAANDER, doorgangWand, doorgangOpen, rozetVoet, DEK_ROZET, cameraPlek, cameraStandaard, CAMERA_OOG, CAMERA_SECTOR, isMetaal, metaalDelen, METAAL_OP, toren, randParen, paarSleutel, wandBoven, tussenVloeren, tussenOpen, vloerHoogtes, vloerRozet, vloerLoop, wandMaten, wandRozetten, wandLiggers, wandVloeren, wandVloerLeuning, schoorStukken, schoorStart } from './stellingbouw';
+import { VAK, LEUNING_H, LADDER_BOVEN, SOORTEN, soortVan, RICHTING, HOEKEN, RAND, schuinVan, randKs, sleutel, uitSleutel, hoogteOp, stellingAfgeleid,  stellingKader, brugVakken, brugMaat, HELLINGEN, afwijking, stellingMaten, HALF, LEUNINGEN, leuningHoogte, delenVan, opCm, grondVan, grondHoek, PLATEN, AANLOOP, LIGGERS, liggerSoort, DOORGANG_FUNCTIES, functieNaam, TRAPMODULES, BORDES, OPSTAP, trapModule, hellingenVanzelf, brugDek, onderDek, WIEL_H, START_TYPES, cameraStelling, platform, tribune, voetgangersbrug, ROZET, schoorOpRand, horizontaleDiagonalen, liggerHoogtes, GEEN_STAANDER, doorgangWand, doorgangOpen, rozetVoet, DEK_ROZET, cameraPlek, cameraStandaard, CAMERA_OOG, CAMERA_SECTOR, isMetaal, metaalDelen, METAAL_OP, toren, randParen, paarSleutel, wandBoven, tussenVloeren, tussenOpen, vloerHoogtes, vloerRozet, vloerLoop, wandMaten, wandRozetten, wandLiggers, wandVloeren, wandVloerLeuning, schoorStukken, schoorStart } from './stellingbouw';
 import { LENZEN, OPSTELLINGEN, tvCamTekst } from './tvcamera';
 import { maps, foutTekst, publiekeUrl } from './db';
 import { DoekTegels } from './doekkiezer';
@@ -440,8 +440,16 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
   const zetGrondPunt = (k, h) => { const lijst = (st.grondPunten || []).filter((q) => `${q.i},${q.j}` !== k); if (h != null) { const [i, j] = k.split(',').map(Number); lijst.push({ i, j, h: Math.max(0, Math.round(Number(h) * 100) / 100) }); } zet({ ...st, grondPunten: lijst.length ? lijst : undefined }); if (h == null) setSelGrond(null); };
   const randOp = (px, py) => {
     const [i, j] = vakOp(px, py); const fx = (px - X(i)) / (X(i + 1) - X(i)); const fy = 1 - (py - Y(j + 1)) / (Y(j) - Y(j + 1));
-    const d = [1 - fx, 1 - fy, fx, fy]; const k = d.indexOf(Math.min(...d)); if (d[k] > 0.3) return null;
-    if (st.vakken[sleutel(i, j)]) return `${i},${j},${k}`;
+    const d = [1 - fx, 1 - fy, fx, fy];
+    // Afgeschuind vak: ook de schuine rand (afstand tot de diagonaal), de twee randen naast de weggevallen hoek niet.
+    const vh = st.vakken[sleutel(i, j)]; const q = schuinVan(vh);
+    if (q != null) {
+      const [u1, w1] = HOEKEN[(q + 1) % 4]; const [u3, w3] = HOEKEN[(q + 3) % 4];
+      d.push(Math.abs((u1 - u3) * (w3 - fy) - (u3 - fx) * (w1 - w3)) / Math.SQRT2);
+      const ks = randKs(vh); const k2 = ks.reduce((b, k) => (d[k] < d[b] ? k : b), ks[0]); return d[k2] > 0.3 ? null : `${i},${j},${k2}`;
+    }
+    const k = d.indexOf(Math.min(...d)); if (d[k] > 0.3) return null;
+    if (vh) return `${i},${j},${k}`;
     const bi = i + RICHTING[k][0]; const bj = j + RICHTING[k][1];
     if (st.vakken[sleutel(bi, bj)]) return `${bi},${bj},${(k + 2) % 4}`;
     return null;
@@ -686,6 +694,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
   // Alle randen aan dezelfde zijde die aansluiten op deze rand (voor een doek over de hele zijde).
   const zijdeVan = (rs, soort) => {
     const rr = af.randen.find((x) => x.s === rs); if (!rr) return [rs];
+    if (rr.k >= 4) return [rs];
     const lijn = af.randen.filter((x) => x.k === rr.k && (rr.k % 2 ? x.j === rr.j : x.i === rr.i) && (x.buiten || x.leuning) === (rr.buiten || rr.leuning) && (soort !== 'doorgang' || x.doorgang));
     const pos = (x) => (rr.k % 2 ? x.i : x.j); const set = new Set(lijn.map(pos)); let a = pos(rr); let b = pos(rr);
     while (set.has(a - 1)) a -= 1; while (set.has(b + 1)) b += 1;
@@ -1165,7 +1174,8 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                     const [i, j] = uitSleutel(s); const kl = soortVan(v.soort).kleur; const sch = v.soort === 'helling' || v.soort === 'trap'; const aan = sel?.soort === 'vak' && selKeys.includes(s);
                     return (
                       <g key={s}>
-                        <rect x={X(i)} y={Y(j + 1)} width={X(i + 1) - X(i)} height={Y(j) - Y(j + 1)} fill={kl} stroke={aan ? '#2563EB' : afwijking(v) ? '#DC2626' : '#8A6A45'} strokeWidth={aan || afwijking(v) ? 2.5 : 1}><title>{afwijking(v) || `${soortVan(v.soort).naam} · ${getal(v.h, 2)} m`}</title></rect>
+                        {schuinVan(v) != null && <rect x={X(i)} y={Y(j + 1)} width={X(i + 1) - X(i)} height={Y(j) - Y(j + 1)} fill="#FFFFFF" fillOpacity="0.01" />}
+                        <polygon points={HOEKEN.filter((_, q) => q !== schuinVan(v)).map(([u, w]) => `${X(i + u)},${Y(j + w)}`).join(' ')} fill={kl} stroke={aan ? '#2563EB' : afwijking(v) ? '#DC2626' : '#8A6A45'} strokeWidth={aan || afwijking(v) ? 2.5 : 1}><title>{afwijking(v) || `${soortVan(v.soort).naam} · ${getal(v.h, 2)} m${schuinVan(v) != null ? ' · afgeschuind' : ''}`}</title></polygon>
                         {aan && <rect x={X(i) + 1.5} y={Y(j + 1) + 1.5} width={X(i + 1) - X(i) - 3} height={Y(j) - Y(j + 1) - 3} fill="#2563EB" fillOpacity="0.15" style={{ pointerEvents: 'none' }} />}
                         {v.doorgang && <rect x={X(i) + 3} y={Y(j + 1) + 3} width={X(i + 1) - X(i) - 6} height={Y(j) - Y(j + 1) - 6} fill="#22C55E" fillOpacity={0.25} stroke="#15803D" strokeWidth={1.5} strokeDasharray="4 3" />}
                         {(() => { const smal = X(i + 1) - X(i) < C * 0.8; return <text x={(X(i) + X(i + 1)) / 2} y={(Y(j + 1) + Y(j)) / 2 + (sch ? -2 : 4)} textAnchor="middle" fontSize={smal ? Math.max(8, C / 6) : Math.max(9, C / 4.6)} fill="#3B2A1A" style={{ pointerEvents: 'none' }}>{sch && !smal ? `${getal(v.laag || 0, 1)}→${getal(v.h, 1)}` : getal(v.h, smal ? 1 : 2)}</text>; })()}
@@ -1351,6 +1361,8 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                   {vl.length > 0 && echt.length !== vl.length && <div className="fm-melding">Een vloer ligt op liggers in de rozetten van de toren, minstens 0,3 m boven de grond en 1 m onder de top.</div>}
                   <div className="fm-sub">Toren zonder dek: liggers om de 2 m en schoren aan de buitenkant, tot de gekozen hoogte.{echt.length ? ` Liggers in de rozet op ${echt.map((z) => getal(z, 2)).join(', ')} m, loopvlak op ${echt.map((z) => getal(vloerLoop(kv, st, z), 2)).join(', ')} m.` : ''}</div>
                 </>); })()}
+                {(kv.soort === 'vloer' || kv.soort === 'bordes') && <div className="fm-sb-rij">Vorm <div className="fm-segment">{[[null, '▢', 'Recht'], [2, '◣', 'Schuin: hoek rechtsboven weg'], [3, '◢', 'Schuin: hoek linksboven weg'], [0, '◥', 'Schuin: hoek linksonder weg'], [1, '◤', 'Schuin: hoek rechtsonder weg']].map(([q, t, uitleg]) => <button key={String(q)} type="button" title={uitleg} disabled={!schrijven} className={(schuinVan(kv) ?? null) === q ? 'aan' : ''} onClick={() => zetKies({ schuin: q == null ? undefined : q })}>{t}</button>)}</div></div>}
+                {schuinVan(kv) != null && <div className="fm-sub">Afgeschuind vak: een driehoek met een schuine rand. Op die rand kan een leuning en een doek, zoals op de andere randen.</div>}
                 {kv.soort === 'helling' && <div className="fm-sub">Licht = 0,5 m per vak (13,6°), steil = 1 m per vak (25,8°). In het zijaanzicht sleep je de hoogte per rozet.</div>}
                 {kv.soort === 'trap' && (<>
                   <div className="fm-segment">{[['renner', 'Renners (hout)'], ['voetganger', 'Voetgangers (metaal)']].map(([k, t]) => <button key={k} type="button" disabled={!schrijven} className={(kv.trap || 'renner') === k ? 'aan' : ''} onClick={() => zetKies((x) => (k === 'renner' ? { trap: undefined, module: undefined } : { trap: 'voetganger', module: x.module || '2.57x2.00', h: opCm((Number(x.laag) || 0) + (TRAPMODULES.find((m) => m.k === (x.module || '2.57x2.00'))?.s || 2)) }))}>{t}</button>)}</div>

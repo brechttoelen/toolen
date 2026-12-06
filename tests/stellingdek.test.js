@@ -61,3 +61,16 @@ describe('dek: randgevallen', () => {
     expect(dekControles(host, [w], em)).toEqual([]);
   });
 });
+
+import { stellingAfgeleid as afg } from '../components/maps/stellingbouw';
+describe('afgeschuind vak', () => {
+  it('driehoek: twee randen weg, schuine rand erbij, schuine rand erbij', () => {
+    const st = { vakken: { '0,0': { soort: 'vloer', h: 0.8, schuin: 2 }, '1,0': { soort: 'vloer', h: 0.8 } } };
+    const af = afg(st);
+    const r = af.randen.filter((x) => x.i === 0 && x.j === 0).map((x) => x.k).sort();
+    expect(r).toEqual([2, 3, 6]);
+    // De buur rechts ziet links geen buur meer (de rand 0 van het driehoekje valt weg).
+    const rb = af.randen.find((x) => x.i === 1 && x.j === 0 && x.k === 2);
+    expect(rb.buiten).toBe(true);
+  });
+});

@@ -3,7 +3,9 @@
 import { VAK, LEUNING_H, LADDER_BOVEN, SOORTEN, soortVan, RICHTING, HOEKEN, RAND, sleutel, uitSleutel, hoogteOp, stellingAfgeleid, stellingKader, brugVakken, brugMaat, HELLINGEN, afwijking, stellingMaten, HALF, LEUNINGEN, leuningHoogte, delenVan, opCm, grondVan, grondHoek, PLATEN, AANLOOP, LIGGERS, liggerSoort, DOORGANG_FUNCTIES, functieNaam, TRAPMODULES, BORDES, OPSTAP, trapModule, hellingenVanzelf, brugDek, onderDek, WIEL_H, START_TYPES, cameraStelling, platform, tribune, voetgangersbrug, ROZET, schoorOpRand, horizontaleDiagonalen, liggerHoogtes, GEEN_STAANDER, doorgangWand, doorgangOpen, rozetVoet, DEK_ROZET, cameraPlek, cameraStandaard, CAMERA_OOG, dakBoog, boogZ, CAMERA_SECTOR, isMetaal, metaalDelen, METAAL_OP, toren, randParen, paarSleutel, wandBoven, tussenVloeren, tussenOpen, vloerHoogtes, vloerRozet, vloerLoop, wandMaten, wandRozetten, wandLiggers, wandVloeren, wandVloerLeuning, schoorStukken, schoorStart } from '../stellingbouw';
 import { publiekeUrl } from '../db';
 import { grondFunctie } from './grond';
-import { opdelen, WIEL_NAAM, delenVan as delenVan2, stellingAfgeleid as afgeleid2 } from '../stellingbouw';
+import { opdelen, WIEL_NAAM, delenVan as delenVan2, stellingAfgeleid as afgeleid2, randKs, buurAan, randLengte, langsX, schuinVan } from '../stellingbouw';
+// Afgeschuind vak: de weggevallen hoek valt samen met de volgende (een driehoek als vierhoek met twee gelijke punten).
+const driehoek = (v, c) => { const q = schuinVan(v); if (q == null) return c; const u = c.slice(); u[q] = c[(q + 1) % 4]; return u; };
 
 // Maat in de stuklijst: 2,07 / 1,04 / 3 (komma, hoogstens 2 decimalen).
 const m2 = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
@@ -15,7 +17,7 @@ export function doekStukken(d, af) {
   const rs = (d.randen || []).map((x) => af.randen.find((r) => r.s === x)).filter(Boolean);
   const groep = new Map();
   // Per rasterlijn (een wand kan halverwege van het ene vak naar het buurvak overgaan: andere k, zelfde lijn).
-  const lijnVan = (r) => { const [dx, dy] = RICHTING[r.k]; return dx ? { key: `v|${r.i + (dx > 0 ? 1 : 0)}`, p: r.j } : { key: `h|${r.j + (dy > 0 ? 1 : 0)}`, p: r.i }; };
+  const lijnVan = (r) => { if (r.k >= 4) return { key: `d|${r.s}`, p: 0 }; const [dx, dy] = RICHTING[r.k]; return dx ? { key: `v|${r.i + (dx > 0 ? 1 : 0)}`, p: r.j } : { key: `h|${r.j + (dy > 0 ? 1 : 0)}`, p: r.i }; };
   for (const r of rs) { const key = lijnVan(r).key; const l = groep.get(key) || []; l.push(r); groep.set(key, l); }
   const uit = [];
   for (const l of groep.values()) {
@@ -63,7 +65,7 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
   const st = { ...dl.d, wielen: stAlles.wielen }; const af = afs[di]; const M = stellingMaten(st);
   const W = (i, j) => dl.T([M.x(i), M.y(j)]);
   const G = (i, j) => af.grondOp(i, j);
-  const randL = (r) => (r.k % 2 === 0 ? M.by(r.j) : M.bx(r.i));
+  const randL = (r) => randLengte(M, r);
   // Gemeten grond (st.grondPunten): het terrein als een doorlopend vlak, een rand van één vak rond de stelling.
   const fG = grondFunctie(st);
   if (fG) {
@@ -91,8 +93,8 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
     const g = grondVan(v); if (g <= 0.01) continue;
     const c = HOEKEN.map(([u, w]) => W(v.i + u, v.j + w)); const gh = HOEKEN.map(([u, w]) => grondHoek(v, u, w));
     quad(c.map(([x, y], q) => [x, y, gh[q]]), '#D9CBA3', '#A8956A');
-    for (let k = 0; k < 4; k++) {
-      const [a, b] = RAND[k]; const nb = st.vakken?.[sleutel(v.i + RICHTING[k][0], v.j + RICHTING[k][1])];
+    for (const k of randKs(v)) {
+      const [a, b] = RAND[k]; const nb = buurAan(st.vakken, v.i, v.j, k);
       const [dx, dy] = RICHTING[k]; const gb = (q) => (nb ? grondHoek(nb, HOEKEN[q][0] - dx, HOEKEN[q][1] - dy) : 0);
       if (gb(a) >= gh[a] - 0.01 && gb(b) >= gh[b] - 0.01) continue;
       quad([[...c[a], gh[a]], [...c[b], gh[b]], [...c[b], gb(b)], [...c[a], gb(a)]], '#C2B183', '#A8956A');
@@ -100,7 +102,7 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
   }
   // Dekken
   for (const v of af.lijst) {
-    const c = HOEKEN.map(([u, w]) => { const [x, y] = W(v.i + u, v.j + w); return [x, y, hoogteOp(v, u, w)]; });
+    const c = driehoek(v, HOEKEN.map(([u, w]) => { const [x, y] = W(v.i + u, v.j + w); return [x, y, hoogteOp(v, u, w)]; }));
     const kl = v.plaat ? PLATEN.find((p) => p.k === v.plaat)?.kleur || soortVan(v.soort).kleur : st.plaat ? PLATEN.find((p) => p.k === st.plaat)?.kleur || soortVan(v.soort).kleur : soortVan(v.soort).kleur;
     if (v.soort !== 'toren') {
       // Wat er op het vak ligt (de U-liggers eronder tellen bij de randen, waar ze getekend worden).
@@ -109,7 +111,7 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
       if (tm) { stuk(`TRAPB ${m2(tm.l)} × ${m2(tm.s)} m (metaal, ${breed} m breed)`); stuk(`Trapleuning ${m2(tm.l)} × ${m2(tm.s)} m`); }
       else if (v.soort === 'bordes') stuk(`Doorloopbordes ${m2(Math.max(M.bx(v.i), M.by(v.j)))} × ${m2(Math.min(M.bx(v.i), M.by(v.j)))} m`);
       else if (v.soort === 'vloer' && isMetaal(v, st)) stuk(`Stalen vloerdeel ${m2(M.by(v.j))} × 0,32 m (geperforeerd)`, metaalDelen(M.bx(v.i)));
-      else if (v.soort === 'vloer') stuk(`Plaat ${lang} × 1,03 m`, n);
+      else if (v.soort === 'vloer') stuk(`Plaat ${lang} × 1,03 m${schuinVan(v) != null ? ' (schuin op maat gezaagd)' : ''}`, n);
       else if (v.soort === 'helling') stuk(`Hellingdeel ${lang} × 1,04 m`, n);
       else if (v.soort === 'trap') stuk(`Rennerstrap (houten treden) ${breed} m breed`);
       else if (v.soort === 'trapblok') stuk(`Trapblok ${Math.max(1, Math.round((Number(v.h) - grondVan(v)) / 0.25))} treden (${m2(Math.min(M.bx(v.i), M.by(v.j)))} m)`);
@@ -145,7 +147,7 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
       else quad(c, v.soort === 'bordes' ? '#A9BDB6' : kl, '#6B4423', { dek: true });
       if (metaal) { /* naden: de delen liggen los naast elkaar */ } else
       // Naad tussen de twee platen van 2,07 × 1,03 m (dwars op de lange kant van het vak).
-      if (!mini && (v.soort === 'vloer' || v.soort === 'helling') && Math.max(M.bx(v.i), M.by(v.j)) > 1.5 && Math.min(M.bx(v.i), M.by(v.j)) > 1.5) {
+      if (!mini && schuinVan(v) == null && (v.soort === 'vloer' || v.soort === 'helling') && Math.max(M.bx(v.i), M.by(v.j)) > 1.5 && Math.min(M.bx(v.i), M.by(v.j)) > 1.5) {
         const [p0, p1] = [[0.5, 0], [0.5, 1]]; const a = W(v.i + p0[0], v.j + p0[1]); const b = W(v.i + p1[0], v.j + p1[1]);
         lijn([a[0], a[1], hoogteOp(v, ...p0) + 0.005], [b[0], b[1], hoogteOp(v, ...p1) + 0.005], '#5B3A1A', 0.8, 0.005);
       }
@@ -361,8 +363,8 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
       const tw = paar.tw;
       if (tw && tw.soort !== 'toren' && tw.soort !== 'trapblok' && Math.min(ha, hb) - Math.max(tw.ha, tw.hb) > 0.3 && !wandLiggers(st, r, wandMaten(r, af.grondOp)).some((z) => Math.abs(z - (Math.max(tw.ha, tw.hb) - DEK_ROZET)) < 0.05)) {
         const za = tw.hb - DEK_ROZET; const zb = tw.ha - DEK_ROZET; // de tweeling loopt in de andere richting
-        stuk(r.k % 2 === 1 ? `U-ligger ${m2(randL(r))} m (onder de vloerdelen)` : `Ligger ${m2(randL(r))} m`);
-        if (uit.vloerligger && r.k % 2 === 1) uit.vloerligger([A[0], A[1], za], [B[0], B[1], zb], { helling: Math.abs(za - zb) > 0.01, metaal: isMetaal(st.vakken?.[sleutel(tw.i, tw.j)], st), laag: isMetaal(st.vakken?.[sleutel(tw.i, tw.j)], st) });
+        stuk(langsX(r.k) ? `U-ligger ${m2(randL(r))} m (onder de vloerdelen)` : `Ligger ${m2(randL(r))} m`);
+        if (uit.vloerligger && langsX(r.k)) uit.vloerligger([A[0], A[1], za], [B[0], B[1], zb], { helling: Math.abs(za - zb) > 0.01, metaal: isMetaal(st.vakken?.[sleutel(tw.i, tw.j)], st), laag: isMetaal(st.vakken?.[sleutel(tw.i, tw.j)], st) });
         else lijn([A[0], A[1], za], [B[0], B[1], zb], '#7B8591', mini ? 1 : 1.6);
       }
       // Ligger onder het dek, in de rozet op dekhoogte: onder de platen een U-ligger (vloerdrager), anders een buis.
@@ -373,7 +375,7 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
       // Geen dekligger waar een tralie- of stalen ligger draagt (vrije overspanning) of waar hij in de grond zou zitten.
       const gR = Math.max(G(r.i + HOEKEN[a][0], r.j + HOEKEN[a][1]), G(r.i + HOEKEN[b][0], r.j + HOEKEN[b][1]));
       const dekL = !(r.vrij && r.buiten) && Math.max(ra, rb) > gR - 0.01;
-      const alsU = r.soort !== 'toren' && r.soort !== 'tribune' && !r.voetganger && r.k % 2 === 1; // onder de platen een U-ligger (tribune en trapmodule dragen zichzelf)
+      const alsU = r.soort !== 'toren' && r.soort !== 'tribune' && !r.voetganger && langsX(r.k); // onder de platen een U-ligger (tribune en trapmodule dragen zichzelf)
       if (dekL) stuk(alsU ? (Math.abs(ha - hb) > 0.01 ? `Hellingligger ${m2(randL(r))} m` : `U-ligger ${m2(randL(r))} m (onder de vloerdelen)`) : `Ligger ${m2(randL(r))} m`);
       if (dekL && uit.vloerligger && alsU) uit.vloerligger([A[0], A[1], ra], [B[0], B[1], rb], { helling: Math.abs(ha - hb) > 0.01, metaal: metL, laag: metL });
       else if (dekL) {
@@ -407,7 +409,7 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
         const wm = { g0, ra, rb, hm }; const niveaus = wandLiggers(st, r, wm);
         // Een klik op een tussenligger in 3D kiest de wand (zoals een schoor).
         // Op de rozet van een tussenvloer hangt langs x de U-ligger van die vloer (tekent de vloer zelf); kiezen kan wel.
-        const vlU = r.k % 2 === 1 ? new Set(wandVloeren(st, r)) : new Set();
+        const vlU = langsX(r.k) ? new Set(wandVloeren(st, r)) : new Set();
         // Elke tussenligger is een eigen onderdeel: aanklikken, verslepen naar een andere rozet, weghalen (Delete).
         // Op de rozet van een tussenvloer hangt langs x de U-ligger van die vloer (vast: hoort bij de vloer).
         for (const z of niveaus) {
@@ -565,7 +567,7 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
     if (d.soort === 'dak') {
       // Doek bovenop een toren: horizontaal op de bovenste liggers, per vak.
       for (const key of d.vakken || []) { const v = st.vakken?.[key]; if (!v) continue; const [i, j] = uitSleutel(key); stuk(`Doek bovenop ${m2(M.bx(i))} × ${m2(M.by(j))} m`); const z = (v.soort === 'toren' ? Number(v.h) - DEK_ROZET : Number(v.portaal) > 0 ? Number(v.h) + Number(v.portaal) : Number(v.h) + LEUNING_H) + 0.03;
-        const c = HOEKEN.map(([u, w]) => { const [x, y] = W(i + u, j + w); return [x, y, z]; });
+        const c = driehoek(v, HOEKEN.map(([u, w]) => { const [x, y] = W(i + u, j + w); return [x, y, z]; }));
         quad(c, kl, '#9CA3AF', { fillOpacity: ont ? 0.85 : 1 }); uit.doekVorm?.({ id: d.id, soort: 'dak', kant: 'boven', voor: d.voor || null, dak: c, n: [0, 0] }); }
       continue;
     }
@@ -666,7 +668,7 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
         for (let q = 0; q <= sp.randen.length; q++) for (const l of opdelen(Math.max(0.5, Math.round(sp.D * 2) / 2))) stuk(`Staander ${m2(l)} m (hangend, vakwerk)`); }
       for (let t = 1; t < nl; t++) lijn(P(0, -0.05 - t * dz), P(1, -0.05 - t * dz), '#7B8591', mini ? 0.8 : 1.3, 0.01);
       sp.randen.forEach((r, q) => {
-        const l = r.k % 2 === 0 ? M.by(r.j) : M.bx(r.i); const f0 = acc / L; const f1 = (acc + l) / L; acc += l;
+        const l = randL(r); const f0 = acc / L; const f1 = (acc + l) / L; acc += l;
         lijn(P(f1, -0.05), P(f1, -D), '#5F6B78', mini ? 0.8 : 1.8, 0.01);
         for (let t = 0; t < nl; t++) { const za = -0.05 - t * dz; const zb = za - dz; lijn(P((q + t) % 2 ? f0 : f1, za), P((q + t) % 2 ? f1 : f0, zb), '#9AA3AD', w * 1.1, 0.01); }
       });

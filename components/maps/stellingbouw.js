@@ -142,7 +142,9 @@ export const SOORTEN = [
   { k: 'trapblok', naam: 'Trapblok (losse houten treden op de grond)', kort: 'Trapblok', kleur: '#B08452' },
 ];
 export const soortVan = (k) => SOORTEN.find((s) => s.k === k) || SOORTEN[0];
-export const RICHTING = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+// k 4..7: de schuine rand van een afgeschuind vak (v.schuin = de hoek die wegvalt): een halve stap naar die hoek,
+// zo vindt een buur-opzoeking nooit een vak (de sleutel is geen geheel getal) en wijst de richting naar buiten.
+export const RICHTING = [[1, 0], [0, 1], [-1, 0], [0, -1], [-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
 
 // Tussenvloeren in een toren (v.vloeren = [rozethoogtes]): de liggers hangen in een rozet van de toren (0,3 / 0,8 /
 // 1,3 …). Het loopvlak ligt daar net boven: een stalen vloerdeel ± 6 cm, een plaat op U-liggers 0,2 m (zoals een dek).
@@ -165,7 +167,7 @@ export function tussenOpen(vakken, v, i, j, z) {
   if (v?.vloerLeuning === false) return [];
   const uit = [];
   for (let k = 0; k < 4; k++) {
-    const nb = vakken?.[sleutel(i + RICHTING[k][0], j + RICHTING[k][1])];
+    const nb = buurAan(vakken, i, j, k);
     if (nb && (nb.soort === 'toren' ? tussenVloeren(nb).some((q) => Math.abs(q - z) < 0.01) : Math.abs((Number(nb.h) || 0) - DEK_ROZET - z) < 0.05)) continue;
     uit.push(k);
   }
@@ -192,9 +194,22 @@ export function hoogteOp(vak, u, v) {
 // Hoeken van een vak: [u, v] in de volgorde (0,0) (1,0) (1,1) (0,1).
 export const HOEKEN = [[0, 0], [1, 0], [1, 1], [0, 1]];
 // Rand k van een vak: de twee hoeken.
-export const RAND = [[1, 2], [2, 3], [3, 0], [0, 1]];
+// Rand 4 + c: de schuine rand van een vak zonder hoek c (van hoek c+3 naar c+1, zoals de andere tegen de klok in).
+export const RAND = [[1, 2], [2, 3], [3, 0], [0, 1], [3, 1], [0, 2], [1, 3], [2, 0]];
 const buur = (i, j, k) => [i + RICHTING[k][0], j + RICHTING[k][1]];
 const tegen = (k) => (k + 2) % 4;
+// Afgeschuind vak (v.schuin = 0..3): een driehoek zonder die hoek. De twee randen die die hoek raken vallen weg,
+// er komt een schuine rand bij. Zo volgt de stelling een schuine voorkant (bv. de hoeken van de Yellow Corner).
+export const schuinVan = (v) => (v && v.schuin != null && v.schuin !== '' && Number(v.schuin) >= 0 && Number(v.schuin) <= 3 ? Number(v.schuin) : null);
+export const isSchuinRand = (k) => k >= 4;
+export const randKs = (v) => { const c = schuinVan(v); return c == null ? [0, 1, 2, 3] : [0, 1, 2, 3].filter((k) => !RAND[k].includes(c)).concat(4 + c); };
+export const heeftHoek = (v, q) => schuinVan(v) !== q;
+// Langs x (de U-liggers onder de platen): enkel de rechte randen 1 en 3.
+export const langsX = (k) => k < 4 && k % 2 === 1;
+// Lengte van een rand (de schuine: de diagonaal van het vak).
+export const randLengte = (M, r) => (r.k >= 4 ? Math.hypot(M.bx(r.i), M.by(r.j)) : r.k % 2 === 0 ? M.by(r.j) : M.bx(r.i));
+// De buur aan rand k, enkel als die buur die rand ook heeft (een afgeschuinde buur mist de randen naast zijn hoek).
+export const buurAan = (vakken, i, j, k) => { if (k >= 4) return undefined; const nb = vakken?.[sleutel(i + RICHTING[k][0], j + RICHTING[k][1])]; return nb && randKs(nb).includes(tegen(k)) ? nb : undefined; };
 
 // Alles wat uit de vakken volgt.
 // opt.verbonden: randen die aansluiten op een ander deel (knik): geen leuning, geen buitenrand.
@@ -217,7 +232,8 @@ export function stellingAfgeleid(st, opt = {}) {
   const bij = (i, j) => vakken[sleutel(i, j)];
   // Knooppunten (staanders): hoogste dek dat op die hoek rust.
   const knopen = new Map();
-  for (const v of lijst) if (v.soort !== 'trapblok') HOEKEN.forEach(([u, w]) => {
+  for (const v of lijst) if (v.soort !== 'trapblok') HOEKEN.forEach(([u, w], q) => {
+    if (!heeftHoek(v, q)) return;
     const k = sleutel(v.i + u, v.j + w); const hh = hoogteOp(v, u, w);
     const n = knopen.get(k) || { i: v.i + u, j: v.j + w, h: 0, g: 0, leuning: false, doorgang: true, vrij: true };
     // Voet van de staander: op de hoogste grond rond die hoek (de rand van een trede).
@@ -228,9 +244,9 @@ export function stellingAfgeleid(st, opt = {}) {
   for (const [k, w] of Object.entries(st.staanders || {})) { const n = knopen.get(k); if (!n) continue; if (w === true) { n.vrij = false; n.extra = true; } else if (w === false) { n.vrij = true; n.weg = true; } }
   // Randen: open (geen buur of buur lager) → leuning + kantplank als het dek hoog genoeg is.
   const randen = [];
-  for (const v of lijst) for (let k = 0; k < 4; k++) {
+  for (const v of lijst) for (const k of randKs(v)) {
     const [a, b] = RAND[k]; const ha = hoogteOp(v, ...HOEKEN[a]); const hb = hoogteOp(v, ...HOEKEN[b]);
-    const [bi, bj] = buur(v.i, v.j, k); const nb0 = bij(bi, bj); const nb = nb0?.soort === 'toren' && v.soort !== 'toren' ? null : nb0;
+    const nb0 = buurAan(vakken, v.i, v.j, k); const nb = nb0?.soort === 'toren' && v.soort !== 'toren' ? null : nb0;
     // Hoogteverschil per hoek met de buur (dezelfde plek, in het stelsel van de buur).
     const [dx, dy] = RICHTING[k];
     const verschil = (c) => { const [u, w] = HOEKEN[c]; return hoogteOp(v, u, w) - (nb ? hoogteOp(nb, u - dx, w - dy) : 0); };
@@ -258,7 +274,7 @@ export function stellingAfgeleid(st, opt = {}) {
   const MT = stellingMaten(st);
   const trappen = (st?.trappen || []).map((t) => {
     const r = randen.find((x) => x.s === t.rand && x.buiten); if (!r) return null;
-    const L = r.k % 2 === 0 ? MT.by(r.j) : MT.bx(r.i); const breed = Math.min(L, Math.max(0.5, Number(t.breed) || 1.04));
+    const L = randLengte(MT, r); const breed = Math.min(L, Math.max(0.5, Number(t.breed) || 1.04));
     const van = t.pos === 'eind' ? L - breed : t.pos === 'midden' ? (L - breed) / 2 : 0; // gemeten vanaf de hoek met de laagste index
     const omgekeerd = r.k === 1 || r.k === 2; // RAND[k] loopt dan van de hoge naar de lage index
     const f0 = omgekeerd ? (L - van - breed) / L : van / L; const f1 = f0 + breed / L;
@@ -323,7 +339,7 @@ export function stellingAfgeleid(st, opt = {}) {
   // Ook de staanderrij midden onder een brede overspanning (tussen twee vrije vakken) krijgt haar ligger, zoals op de
   // plannen van de stellingbouwer: daar ligt onder elke rij een tralieligger. Eén keer per lijn (rand 3 of 2).
   const binnenLijn = (r) => { if (r.buiten || r.verbonden || (r.k !== 3 && r.k !== 2)) return false; const nb = bij(...buur(r.i, r.j, r.k)); return !!nb?.vrij && nb.soort !== 'toren'; };
-  for (const r of randen) if (r.vrij && (r.buiten || binnenLijn(r))) { const key = `${r.k}|${r.k % 2 === 0 ? r.i : r.j}|${r.buiten ? 'b' : 'm'}`; const l = lijnen.get(key) || []; l.push(r); lijnen.set(key, l); }
+  for (const r of randen) if (r.k < 4 && r.vrij && (r.buiten || binnenLijn(r))) { const key = `${r.k}|${r.k % 2 === 0 ? r.i : r.j}|${r.buiten ? 'b' : 'm'}`; const l = lijnen.get(key) || []; l.push(r); lijnen.set(key, l); }
   for (const [key, l] of lijnen) {
     const k = Number(key.split('|')[0]); const pos = (r) => (k % 2 === 0 ? r.j : r.i); const binnen = key.endsWith('|m');
     l.sort((a, b) => pos(a) - pos(b)); let cur = null;
@@ -370,7 +386,7 @@ export function stellingAfgeleid(st, opt = {}) {
     }
   }
   for (const sp of spannen) {
-    sp.lengte = sp.randen.reduce((a, r) => a + (r.k % 2 === 0 ? Mm.by(r.j) : Mm.bx(r.i)), 0);
+    sp.lengte = sp.randen.reduce((a, r) => a + randLengte(Mm, r), 0);
     const gekozen = sp.randen.map((r) => bij(r.i, r.j)?.ligger).find(Boolean);
     sp.ligger = gekozen ? liggerSoort(gekozen) : sp.lengte > 7.8 ? 'vakwerk' : 'tralie';
     const eigen = sp.randen.map((r) => Number(bij(r.i, r.j)?.liggerH)).find((x) => x > 0);
@@ -408,8 +424,8 @@ export function stellingAfgeleid(st, opt = {}) {
   // Gebogen dak (st.dak = { vorm: 'boog', as: 'x'|'y', pijl }): bogen over de overspanning (as), staanders enkel aan
   // de twee uiteinden van de bogen, geen rechte liggers langs de bogen (zoals een Gigant Curved stage).
   const portaal = { vakken: lijst.filter((v) => Number(v.portaal) > 0), randen: [], knopen: new Map(), boog: null };
-  for (const v of portaal.vakken) for (let k = 0; k < 4; k++) {
-    const nb = bij(...buur(v.i, v.j, k)); if (nb && Number(nb.portaal) > 0) continue;
+  for (const v of portaal.vakken) for (const k of randKs(v)) {
+    const nb = buurAan(vakken, v.i, v.j, k); if (nb && Number(nb.portaal) > 0) continue;
     // Doorloop: aan deze zijde gaat het dek verder (een trap, bordes of helling): daar enkel de bovenste ligger,
     // geen schoor of tussenligger op hoofdhoogte.
     const T = v.h + Number(v.portaal); portaal.randen.push({ i: v.i, j: v.j, k, h: v.h, T, door: !!nb && nb.soort !== 'toren' });
@@ -421,7 +437,7 @@ export function stellingAfgeleid(st, opt = {}) {
     const B = { ...db, i0: Math.min(...is), i1: Math.max(...is) + 1, j0: Math.min(...js), j1: Math.max(...js) + 1, T: Math.max(...portaal.vakken.map((v) => v.h + Number(v.portaal))), h: Math.max(...portaal.vakken.map((v) => v.h)) };
     portaal.boog = B;
     // Langs de boog (randen evenwijdig aan de overspanning): geen rechte ligger, daar loopt de boog.
-    for (const r of portaal.randen) r.boog = db.as === 'x' ? r.k % 2 === 1 : r.k % 2 === 0;
+    for (const r of portaal.randen) r.boog = r.k < 4 && (db.as === 'x' ? r.k % 2 === 1 : r.k % 2 === 0);
     // Staanders enkel aan de uiteinden van de bogen.
     for (const [s2, p] of [...portaal.knopen]) if (db.as === 'x' ? p.i !== B.i0 && p.i !== B.i1 : p.j !== B.j0 && p.j !== B.j1) portaal.knopen.delete(s2);
   }
@@ -456,7 +472,7 @@ export function stellingAfgeleid(st, opt = {}) {
 // Een rand tussen een doorgang en een gewoon vak (de toren naast de doorgang) is een wand: die krijgt liggers en
 // schoren vanaf de grond, ook al is het geen buitenrand. Open blijft enkel een rand waar je door de doorgang loopt.
 export function doorgangWand(vakken, r) {
-  const nb = vakken?.[sleutel(r.i + RICHTING[r.k][0], r.j + RICHTING[r.k][1])];
+  const nb = buurAan(vakken, r.i, r.j, r.k);
   return !!nb && !!r.doorgang !== !!nb.doorgang;
 }
 // Een doorgang loopt dwars door de brug (langs y: de kolommen i vormen de breedte). Je loopt of rijdt dus door de
@@ -464,7 +480,7 @@ export function doorgangWand(vakken, r) {
 // krijgen gewoon hun liggers vanaf de eerste rozet (anders staan de staanders in de doorgang los tot aan het dek).
 // Met dgRicht 'x' (zelf gedraaid) loop je langs x: dan zijn de randen langs y (k even) open.
 export function doorgangOpen(r) {
-  return (r.dgRicht || 'y') === 'x' ? r.k % 2 === 0 : r.k % 2 === 1;
+  return r.k < 4 && ((r.dgRicht || 'y') === 'x' ? r.k % 2 === 0 : r.k % 2 === 1);
 }
 // Twee vakken delen een rand: één tekent de liggers en schoren (het hoogste), het lagere enkel zijn dekligger.
 // Geeft per rand-lijn { hoofd, tw }: tw = het andere (lagere) vak, of null.
@@ -550,7 +566,7 @@ export function liggerHoogtes(g0, ha, hb) {
 // Horizontale diagonalen in het vlak van de onderste liggers (0,5 m): in ± 1 op 4 vakken die hoger zijn dan 1,2 m,
 // zodat de stelling ook in het grondvlak niet kan scheefgetrokken worden.
 export function horizontaleDiagonalen(lijst) {
-  const hoog = lijst.filter((v) => v.soort !== 'trapblok' && v.soort !== 'toren' && !v.doorgang && Number(v.h) - grondVan(v) > 1.2).sort((a, b) => a.i - b.i || a.j - b.j);
+  const hoog = lijst.filter((v) => schuinVan(v) == null && v.soort !== 'trapblok' && v.soort !== 'toren' && !v.doorgang && Number(v.h) - grondVan(v) > 1.2).sort((a, b) => a.i - b.i || a.j - b.j);
   return hoog.filter((_, k) => k % 4 === 0);
 }
 
