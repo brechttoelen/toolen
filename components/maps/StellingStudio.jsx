@@ -979,7 +979,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
     <div className="fm fm-ws fm-sb" role="dialog" aria-label="Stellingbouwer" {...schildProps}>
       <div className="fm-ws-kop">
         <TerugKnop onClick={onSluit} />
-        <strong>Stellingbouwer · {el?.naam}</strong>
+        <strong title={`Stellingbouwer · ${it?.naam || el?.naam || ''}`}>Stellingbouwer · {it?.naam || el?.naam}</strong>
         <span className="fm-sub">{af.lijst.length} vakken · {getal(af.lijst.reduce((a, v) => a + Mst.bx(v.i) * Mst.by(v.j), 0), 1)} m² · tot {getal(Math.max(0, ...af.lijst.map((v) => v.h)))} m hoog</span>
         <div className="fm-segment fm-sb-stappen" role="tablist" aria-label="Stap">
           {[['bouwen', '1 Bouwen'], ['branding', '2 Branding'], ['nakijken', '3 Nakijken']].map(([k, t]) => <button key={k} type="button" role="tab" aria-selected={scherm === k} className={scherm === k ? 'aan' : ''} onClick={() => setScherm(k)}>{t}</button>)}
@@ -992,8 +992,8 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
         <span style={{ flex: 1 }} />
         <button className="fm-knop klein" disabled={pdfBezig || K.leeg} title="Eén PDF met de 3D-weergave, het grondplan en de vier aanzichten met maatlijnen" onClick={maakPdf}>{pdfBezig ? 'PDF maken…' : 'PDF'}</button>
         <button className="fm-knop klein" disabled={doekPdfBezig || K.leeg} title="Eén blad voor de drukker: de stelling in 3D met genummerde doeken, de link en de maten per doek in mm" onClick={maakDoekPdf}>{doekPdfBezig ? 'PDF maken…' : 'Doeken-PDF'}</button>
-        {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" onClick={terug}>↶ Ongedaan</button>}
-        {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" onClick={opnieuw}>↷ Opnieuw</button>}
+        {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" aria-label="Ongedaan" onClick={terug}>↶</button>}
+        {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}>↷</button>}
       </div>
       <div className="fm-ws-lijf">
         {/* ---------- Links: starten en tekenen ---------- */}
@@ -1151,11 +1151,11 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
               <div className={`fm-sb-raster${stand === 'teken' ? ' teken' : ''}${scherm === 'bouwen' && indeling === '3d' ? ' klein' : ''}`} ref={rasRef} onPointerLeave={() => setRasZweef(null)} onPointerDown={neer} onPointerMove={beweeg} onPointerUp={los} onPointerCancel={los} onContextMenu={rechtsklik} onDragOver={(e) => e.preventDefault()} onDrop={drop}>
                 {!K.leeg && schrijven && (() => {
                   const knop = (as, idx, w, stijl) => { const half = Math.abs(w - HALF) < 0.001; const vrij = !half && Math.abs(w - VAK) > 0.001;
-                    return <button key={`${as}${idx}`} type="button" className={`fm-sb-maat${half ? ' half' : ''}${vrij ? ' vrij' : ''}`} style={stijl} title={`${as === 'x' ? 'Kolom' : 'Rij'} ${getal(w, 2)} m · klik: ${half || vrij ? 'vol vak 2,07 m' : 'half vak 1,04 m'}`}
+                    return <button key={`${as}${idx}`} type="button" className={`fm-sb-maat${as === 'y' ? ' rij' : ''}${half ? ' half' : ''}${vrij ? ' vrij' : ''}`} style={stijl} title={`${as === 'x' ? 'Kolom' : 'Rij'} ${getal(w, 2)} m · klik: ${half || vrij ? 'vol vak 2,07 m' : 'half vak 1,04 m'}`}
                       onPointerDown={(e) => e.stopPropagation()} onClick={() => zetMaat(as, idx, half || vrij ? VAK : HALF)}>{getal(w, 2)}</button>; };
                   return (<>
                     {Array.from({ length: K.i1 - K.i0 }, (_, k) => K.i0 + k).map((i) => knop('x', i, Mst.bx(i), { left: X(i) + 1, top: Y(K.j1) - 20, width: X(i + 1) - X(i) - 2 }))}
-                    {Array.from({ length: K.j1 - K.j0 }, (_, k) => K.j0 + k).map((j) => knop('y', j, Mst.by(j), { left: X(K.i0) - 37, top: Y(j + 1) + 1, height: Y(j) - Y(j + 1) - 2, width: 34 }))}
+                    {Array.from({ length: K.j1 - K.j0 }, (_, k) => K.j0 + k).map((j) => knop('y', j, Mst.by(j), { left: X(K.i0) - 19, top: Y(j + 1) + 1, height: Y(j) - Y(j + 1) - 2, width: 17 }))}
                   </>);
                 })()}
                 <svg width={rasMaat.w} height={rasMaat.h}>

@@ -2839,3 +2839,13 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 }
 /* Binnenplan van een stelling: controles (dak, rand, trapopening, belasting). */
 .fm-bs-dekfout { flex-direction: column; align-items: flex-start; gap: 2px; background: #FEF2F2; border-color: #FCA5A5; color: #991B1B; max-width: min(560px, 90%); z-index: 3; }
+/* Maten naast het raster: smal tegen de rand (rijen met staande tekst), en bij Tekenen klik je er dwars door
+   zodat je ook links en boven de stelling vakken kan bijtekenen. */
+.fm-sb-maat.rij { writing-mode: vertical-rl; transform: rotate(180deg); line-height: 15px; }
+.fm-sb-raster.teken .fm-sb-maat { pointer-events: none; opacity: 0.5; }
+/* Kop van de stellingbouwer op één regel: de titel en de samenvatting worden korter, de knoppen blijven staan. */
+.fm-sb .fm-ws-kop { flex-wrap: nowrap; }
+.fm-sb .fm-ws-kop > strong { flex-shrink: 1; min-width: 60px; overflow: hidden; text-overflow: ellipsis; }
+.fm-sb .fm-ws-kop > .fm-sub { flex-shrink: 2; min-width: 0; }
+@media (max-width: 1400px) { .fm-sb .fm-ws-kop > .fm-sub { display: none; } }
+@media (max-width: 1000px) { .fm-sb .fm-ws-kop { flex-wrap: wrap; } }
