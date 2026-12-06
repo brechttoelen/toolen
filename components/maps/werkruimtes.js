@@ -44,8 +44,8 @@ export const elCompound = (el) => el.categorie === 'TV-compound' && !elTvCamera(
 
 // Mobiliteit: de knop Tekenen opent een paneel (zoals Tekenen in het plan) met wat je in dit onderdeel tekent en
 // de elementen die je er vaak zet. Elk element komt in zijn eigen MOB-laag; onderaan de volledige bibliotheek.
-// Goed zichtbaar op de luchtfoto, ook in een donkere zonekleur: volle lijn met witte rand en een stevige vulling.
-const PARKING_STIJL = { kleur: '#2563EB', streep: 'vol', dikte: 4, wit_rand: true, vuldekking: 0.35, label: true };
+// Een parking is een gevuld vlak met een dunne rand (dikke lijnen zijn routes): de vulling maakt ze zichtbaar op de luchtfoto.
+const PARKING_STIJL = { kleur: '#2563EB', streep: 'vol', dikte: 1, vuldekking: 0.45, label: true };
 const PARKING_LAAG = { laag: /^mob\s+parkings?\b/i, laagNaam: 'MOB Parkings', laagKleur: '#2563EB' };
 const SHUTTLE_LAAG = { laag: /^mob\s+(shuttle|bussen|opstap)/i, laagNaam: 'MOB Shuttle', laagKleur: '#0EA5E9' };
 const MOB_EL = {
