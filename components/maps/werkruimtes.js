@@ -70,6 +70,7 @@ export const WERKRUIMTES = [
     tools: [
       { id: 'selecteer' },
       { id: 'bron', naam: 'Bron', icoon: 'bliksem', element: elStroomBron },
+      { id: 'generatorplek', naam: 'Gen.plek', icoon: 'kader', element: (el) => !!el.eigenschappen?.generatorplek, uitleg: 'Klik waar een generator kan staan · sluit er kasten en verbruikers op aan: de planning stelt de nodige kVA voor · later het element wisselen naar de gekozen generator' },
       { id: 'kast', naam: 'Kast', icoon: 'rechthoek', element: elKast },
       { id: 'stekkerdoos', naam: 'Stekkerdoos', icoon: 'stekker', element: elStekkerdoos, uitleg: 'Kies een stekkerdoos of verdeeldoos en klik waar ze ligt · daarna met Kabel aansluiten op een kast of bron, en verbruikers erop' },
       { id: 'verwarming', naam: 'Verwarming', icoon: 'vlam', element: elVerwarming, uitleg: 'Kies een heater of boiler en klik waar hij staat · daarna met Kabel aansluiten op een kast of bron' },
