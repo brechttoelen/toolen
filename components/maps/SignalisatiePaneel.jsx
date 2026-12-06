@@ -1,5 +1,6 @@
 'use client';
 
+import { MOB_MODI } from './mobiliteit';
 import { bevestig } from './dialoog';
 import Info from './info';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -450,11 +451,11 @@ export default function SignalisatiePaneel({
   );
 }
 
-// Wegwijzers (parkings, bestemmingen) of verkeerssignalisatie (C3, E1, omleidingen): twee modi naast elkaar.
-function ModusKeuze({ modus, onModus }) {
+// Onderdelen van de werkplek Mobiliteit: parkeren, shuttle, fiets, verkeer en wegwijzers.
+export function ModusKeuze({ modus, onModus }) {
   return (
-    <div className="fm-segment" role="tablist" aria-label="Soort signalisatie">
-      {[['wegwijzers', 'Wegwijzers'], ['verkeer', 'Verkeer']].map(([k, t]) => <button key={k} role="tab" aria-selected={modus === k} style={{ flex: 1 }} className={modus === k ? 'aan' : ''} onClick={() => onModus(k)}>{t}</button>)}
+    <div className="fm-segment fm-mobmodi" role="tablist" aria-label="Onderdeel van mobiliteit">
+      {MOB_MODI.map(([k, t]) => <button key={k} role="tab" aria-selected={modus === k} className={modus === k ? 'aan' : ''} onClick={() => onModus(k)}>{t}</button>)}
     </div>
   );
 }

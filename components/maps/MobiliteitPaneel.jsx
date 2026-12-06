@@ -1,0 +1,185 @@
+'use client';
+
+// Paneel van de werkplek Mobiliteit (onderdelen Parkeren, Shuttle en Fiets): kerncijfers, doelgroepen met hun
+// plaatsen, parkings, shuttles met hun capaciteit en fietsstallingen. Verkeer en Wegwijzers hebben hun eigen paneel.
+import { useMemo, useState } from 'react';
+import { ModusKeuze } from './SignalisatiePaneel';
+import { mobBerekening, mobVan, groepenUitLagen, KLEUREN, M2_PER_PLAATS } from './mobiliteit';
+import { Icoon } from './iconen';
+
+const g0 = (x, d = 0) => Number(x || 0).toLocaleString('nl-BE', { maximumFractionDigits: d });
+const nieuwId = () => `g${Math.random().toString(36).slice(2, 8)}`;
+
+// Getal dat pas bewaard wordt bij verlaten of Enter (zoals elders in de app).
+function GetalVeld({ waarde, onBewaar, placeholder = '', uit = false, breed = 70 }) {
+  return (
+    <input key={String(waarde ?? '')} type="number" min="0" defaultValue={waarde ?? ''} placeholder={placeholder} disabled={uit} style={{ width: breed }}
+      onBlur={(e) => { const v = e.target.value === '' ? null : Math.max(0, Number(String(e.target.value).replace(',', '.')) || 0); if (v !== (waarde ?? null)) onBewaar(v); }}
+      onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); }} />
+  );
+}
+function TekstVeld({ waarde, onBewaar, placeholder = '', uit = false }) {
+  return (
+    <input key={String(waarde ?? '')} type="text" defaultValue={waarde ?? ''} placeholder={placeholder} disabled={uit}
+      onBlur={(e) => { const v = e.target.value.trim() || null; if (v !== (waarde ?? null)) onBewaar(v); }}
+      onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); }} />
+  );
+}
+
+export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, schrijven, modus, onModus, onPlan, onKiesItem, onWijzigItem, onTool, geselecteerd }) {
+  const lagenMap = useMemo(() => new Map(lagen.map((l) => [l.id, l])), [lagen]);
+  const r = useMemo(() => mobBerekening({ plan, items, lagenMap, elementenMap }), [plan, items, lagenMap, elementenMap]);
+  const [open, setOpen] = useState(null); // groep-id waarvan de instellingen open staan
+  const ro = !schrijven;
+  const inst = r.inst;
+  const zetInst = (patch) => onPlan({ instellingen: { ...(plan?.instellingen || {}), mobiliteit: { ...inst, ...patch } } });
+  const zetGroepen = (groepen) => zetInst({ groepen });
+  const groepenRuw = inst.groepen || [];
+  const zetGroep = (id, patch) => zetGroepen(groepenRuw.map((g) => (g.id === id ? { ...g, ...patch } : g)));
+  const voorstel = groepenUitLagen(lagen, groepenRuw);
+  const zetMob = (it, patch) => onWijzigItem(it.id, { velden: { ...(it.velden || {}), mob: { ...(it.velden?.mob || {}), ...patch } } });
+  const sel = items.find((i) => i.id === geselecteerd) || null; const selMob = mobVan(sel);
+  const mobLagen = lagen.filter((l) => l.map === 'Mobiliteit' || /^mob\b/i.test(l.naam || ''));
+
+  const kpis = (
+    <div className="fm-tellers">
+      <div className="fm-kpi"><small>Parkeerplaatsen</small><strong>{g0(r.plaatsen)}</strong>{r.nodig != null && <small style={{ color: r.plaatsen < r.nodig ? '#B91C1C' : '#15803D' }}>{r.plaatsen < r.nodig ? `${g0(r.nodig - r.plaatsen)} te weinig` : `nodig ${g0(r.nodig)}`}</small>}</div>
+      <div className="fm-kpi"><small>Shuttle per uur</small><strong>{r.perUur ? g0(r.perUur) : '–'}</strong>{r.bezoekers != null && r.perUur > 0 && <small style={{ color: r.perUur < r.bezoekers ? '#B91C1C' : '#15803D' }}>{r.perUur < r.bezoekers ? `${g0(r.bezoekers - r.perUur)} te weinig` : `nodig ${g0(r.bezoekers)}`}</small>}</div>
+      <div className="fm-kpi"><small>Fietsplaatsen</small><strong>{g0(r.fietsen)}</strong></div>
+      <div className="fm-kpi"><small>Parkings</small><strong>{r.parkings.length}</strong>{r.zonderGroep.length > 0 && <small style={{ color: '#B45309' }}>{r.zonderGroep.length} zonder groep</small>}</div>
+    </div>
+  );
+
+  const parkingRij = (p) => (
+    <button key={p.it.id} type="button" className={`fm-mobrij${geselecteerd === p.it.id ? ' aan' : ''}`} onClick={() => onKiesItem(p.it.id)}>
+      <span className="naam">{p.naam}</span>
+      <span className="cijfer"><b>{g0(p.plaatsen)}</b> <small>{p.bron}</small></span>
+    </button>
+  );
+
+  return (
+    <div className="fm-mobpaneel">
+      <div className="fm-sectie">
+        <ModusKeuze modus={modus} onModus={onModus} />
+        {kpis}
+      </div>
+
+      {modus === 'parkeren' && (
+        <>
+          {selMob?.soort === 'parking' && (() => {
+            const p = r.parkings.find((x) => x.it.id === sel.id);
+            return (
+              <div className="fm-sectie fm-mobsel">
+                <div className="fm-kop">{sel.naam || 'Parking'}</div>
+                <label className="fm-veld">Doelgroep
+                  <select value={selMob.groep || ''} disabled={ro} onChange={(e) => { const g = groepenRuw.find((x) => x.id === e.target.value); onWijzigItem(sel.id, { velden: { ...(sel.velden || {}), mob: { ...selMob, groep: e.target.value || null } }, ...(g ? { stijl: { ...(sel.stijl || {}), kleur: g.kleur } } : {}) }); }}>
+                    <option value="">Geen groep</option>
+                    {groepenRuw.map((g) => <option key={g.id} value={g.id}>{g.naam}</option>)}
+                  </select>
+                </label>
+                <div className="fm-raster2">
+                  <label className="fm-veld">Plaatsen (zelf)<GetalVeld waarde={selMob.plaatsen} placeholder={p ? String(p.geteld || p.geschat) : ''} uit={ro} onBewaar={(v) => zetMob(sel, { plaatsen: v })} /></label>
+                  <label className="fm-veld">m² per plaats<GetalVeld waarde={selMob.m2_per_plaats} placeholder={String(M2_PER_PLAATS)} uit={ro} onBewaar={(v) => zetMob(sel, { m2_per_plaats: v })} /></label>
+                </div>
+                {p && <div className="fm-sub">{g0(p.opp)} m² · geschat {g0(p.geschat)} plaatsen{p.geteld ? ` · ${g0(p.geteld)} wagens getekend` : ''}{p.zelf != null ? ' · telt met het eigen aantal' : ''}</div>}
+                <div className="fm-raster2">
+                  <label className="fm-veld">Open<TekstVeld waarde={selMob.open} placeholder="bv. za 7–20 u" uit={ro} onBewaar={(v) => zetMob(sel, { open: v })} /></label>
+                  <label className="fm-veld">Steward<TekstVeld waarde={selMob.steward} placeholder="naam of team" uit={ro} onBewaar={(v) => zetMob(sel, { steward: v })} /></label>
+                </div>
+              </div>
+            );
+          })()}
+
+          <div className="fm-sectie">
+            <div className="fm-kop" style={{ display: 'flex', alignItems: 'center' }}>Doelgroepen<span style={{ flex: 1 }} />
+              {!ro && <button type="button" className="fm-knop klein" onClick={() => { const id = nieuwId(); zetGroepen([...groepenRuw, { id, naam: 'Nieuwe groep', kleur: KLEUREN[groepenRuw.length % KLEUREN.length], nodig: null, laag_ids: [] }]); setOpen(id); }}><Icoon naam="plus" maat={14} /> Groep</button>}
+            </div>
+            {!groepenRuw.length && <div className="fm-sub">Nog geen doelgroepen. Maak er een per soort bezoeker (VIP, pers, ploegen, vrijwilligers, publiek) met het aantal plaatsen dat nodig is.</div>}
+            {voorstel.length > 0 && !ro && <button type="button" className="fm-knop klein" onClick={() => zetGroepen([...groepenRuw, ...voorstel])}>{voorstel.length} groep{voorstel.length > 1 ? 'en' : ''} overnemen uit de MOB-parkinglagen</button>}
+            {r.groepen.map((g) => {
+              const ok = g.nodig == null || g.plaatsen >= g.nodig;
+              return (
+                <div key={g.id} className="fm-mobgroep">
+                  <button type="button" className="kop" onClick={() => setOpen(open === g.id ? null : g.id)} aria-expanded={open === g.id}>
+                    <span className="kleur" style={{ background: g.kleur }} />
+                    <b>{g.naam}</b>
+                    <span className={`stand${ok ? '' : ' tekort'}`}>{g0(g.plaatsen)}{g.nodig != null ? ` / ${g0(g.nodig)}` : ''}</span>
+                  </button>
+                  {open === g.id && (
+                    <div className="inhoud">
+                      <div className="fm-raster2">
+                        <label className="fm-veld">Naam<TekstVeld waarde={g.naam} uit={ro} onBewaar={(v) => zetGroep(g.id, { naam: v || 'Groep' })} /></label>
+                        <label className="fm-veld">Plaatsen nodig<GetalVeld waarde={g.nodig} uit={ro} onBewaar={(v) => zetGroep(g.id, { nodig: v })} /></label>
+                      </div>
+                      <div className="fm-mobkleuren">{KLEUREN.map((k) => <button key={k} type="button" disabled={ro} aria-label={`Kleur ${k}`} className={g.kleur === k ? 'aan' : ''} style={{ background: k }} onClick={() => zetGroep(g.id, { kleur: k })} />)}</div>
+                      <label className="fm-veld">Wagens in deze lagen tellen mee
+                        <select value="" disabled={ro} onChange={(e) => { if (e.target.value) zetGroep(g.id, { laag_ids: [...new Set([...(g.laag_ids || []), e.target.value])] }); }}>
+                          <option value="">Laag toevoegen…</option>
+                          {(mobLagen.length ? mobLagen : lagen).filter((l) => !(g.laag_ids || []).includes(l.id)).map((l) => <option key={l.id} value={l.id}>{l.naam}</option>)}
+                        </select>
+                      </label>
+                      {(g.laag_ids || []).length > 0 && <div className="fm-mobchips">{g.laag_ids.map((id) => <span key={id}>{lagenMap.get(id)?.naam || 'Laag'}{!ro && <button type="button" aria-label="Laag loskoppelen" onClick={() => zetGroep(g.id, { laag_ids: g.laag_ids.filter((x) => x !== id) })}>×</button>}</span>)}</div>}
+                      <div className="fm-sub">{g.parkings.length} parking{g.parkings.length === 1 ? '' : 's'}{g.los ? ` · ${g0(g.los)} wagens in de lagen` : ''}</div>
+                      {!ro && <button type="button" className="fm-knop klein" onClick={() => { zetGroepen(groepenRuw.filter((x) => x.id !== g.id)); setOpen(null); }}><Icoon naam="prullenbak" maat={13} /> Groep weghalen</button>}
+                    </div>
+                  )}
+                  {g.parkings.map(parkingRij)}
+                </div>
+              );
+            })}
+          </div>
+          <div className="fm-sectie">
+            <div className="fm-kop" style={{ display: 'flex', alignItems: 'center' }}>Parkings zonder groep<span style={{ flex: 1 }} />{!ro && <button type="button" className="fm-knop klein" onClick={() => onTool('parking')}><Icoon naam="plus" maat={14} /> Parking</button>}</div>
+            {r.zonderGroep.map(parkingRij)}
+            {!r.zonderGroep.length && <div className="fm-sub">{r.parkings.length ? 'Elke parking hoort bij een groep.' : 'Teken een parking als vlak: de planning schat de plaatsen uit de oppervlakte en telt de wagens die je erin zet.'}</div>}
+          </div>
+        </>
+      )}
+
+      {modus === 'shuttle' && (
+        <>
+          <div className="fm-sectie">
+            <label className="fm-veld">Bezoekers per uur op het drukste moment<GetalVeld waarde={inst.bezoekers} breed={110} uit={ro} onBewaar={(v) => zetInst({ bezoekers: v })} /></label>
+            <div className="fm-sub">{r.bussenGetekend} bussen getekend · standaard {r.zitStd} plaatsen per bus</div>
+          </div>
+          <div className="fm-sectie">
+            <div className="fm-kop" style={{ display: 'flex', alignItems: 'center' }}>Shuttlelijnen<span style={{ flex: 1 }} />{!ro && <button type="button" className="fm-knop klein" onClick={() => onTool('shuttlelijn')}><Icoon naam="plus" maat={14} /> Lijn</button>}</div>
+            {!r.shuttles.length && <div className="fm-sub">Teken een lijn van halte tot halte en vul de rittijd en het aantal bussen in: dan zie je hoeveel mensen per uur je vervoert.</div>}
+            {r.shuttles.map((s) => {
+              const m = mobVan(s.it);
+              return (
+                <div key={s.it.id} className={`fm-mobshuttle${geselecteerd === s.it.id ? ' aan' : ''}`}>
+                  <button type="button" className="kop" onClick={() => onKiesItem(s.it.id)}><b>{s.naam}</b><span className="stand">{s.perUur ? `${g0(s.perUur)} p/u` : 'vul in'}</span></button>
+                  <div className="fm-raster3">
+                    <label className="fm-veld">Rit (min)<GetalVeld waarde={m.rittijd} breed={56} uit={ro} onBewaar={(v) => zetMob(s.it, { rittijd: v })} /></label>
+                    <label className="fm-veld">Bussen<GetalVeld waarde={m.bussen} breed={56} uit={ro} onBewaar={(v) => zetMob(s.it, { bussen: v })} /></label>
+                    <label className="fm-veld">Plaatsen/bus<GetalVeld waarde={m.zitplaatsen} placeholder={String(r.zitStd)} breed={56} uit={ro} onBewaar={(v) => zetMob(s.it, { zitplaatsen: v })} /></label>
+                  </div>
+                  <div className="fm-sub">{g0(s.km, 1)} km{s.omloop ? ` · rondrit ${g0(s.omloop)} min (met ${g0(s.wacht)} min per halte)` : ''}{s.interval ? ` · om de ${g0(s.interval, 1)} min een bus` : ''}</div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="fm-sectie">
+            <div className="fm-kop" style={{ display: 'flex', alignItems: 'center' }}>Haltes<span style={{ flex: 1 }} />{!ro && <button type="button" className="fm-knop klein" onClick={() => onTool('halte')}><Icoon naam="plus" maat={14} /> Halte</button>}</div>
+            {r.haltes.map((h) => <button key={h.it.id} type="button" className={`fm-mobrij${geselecteerd === h.it.id ? ' aan' : ''}`} onClick={() => onKiesItem(h.it.id)}><span className="naam">{h.naam}</span></button>)}
+            {!r.haltes.length && <div className="fm-sub">Nog geen haltes.</div>}
+          </div>
+        </>
+      )}
+
+      {modus === 'fiets' && (
+        <div className="fm-sectie">
+          <div className="fm-kop" style={{ display: 'flex', alignItems: 'center' }}>Fietsstallingen<span style={{ flex: 1 }} />{!ro && <button type="button" className="fm-knop klein" onClick={() => onTool('stalling')}><Icoon naam="plus" maat={14} /> Stalling</button>}</div>
+          {r.stallingen.map((s) => (
+            <div key={s.it.id}>
+              <button type="button" className={`fm-mobrij${geselecteerd === s.it.id ? ' aan' : ''}`} onClick={() => onKiesItem(s.it.id)}><span className="naam">{s.naam}</span><span className="cijfer"><b>{g0(s.plaatsen)}</b> <small>{s.zelf != null ? 'opgegeven' : 'geteld'}</small></span></button>
+              {geselecteerd === s.it.id && <label className="fm-veld">Plaatsen (zelf, anders de rekken erin)<GetalVeld waarde={mobVan(s.it).plaatsen} placeholder={String(s.geteld)} uit={ro} onBewaar={(v) => zetMob(s.it, { plaatsen: v })} /></label>}
+            </div>
+          ))}
+          <div className="fm-sub">{r.rekken.length} rekken · {g0(r.rekken.reduce((t, x) => t + x.fietsen, 0))} fietsen</div>
+        </div>
+      )}
+    </div>
+  );
+}

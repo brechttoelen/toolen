@@ -63,6 +63,7 @@ import PlanPaneel, { verschil } from './PlanPaneel';
 import OnderleggerGrepen from './OnderleggerGrepen';
 import { zetOnderleggers, naarLokaal, pasAan, pasAanVast, planTransform, nieuweOnderlegger, dxfGeojson, laadDxf, pdfLijnen, bewaarVectorOnderlegger } from './onderlegger';
 import StroomPaneel from './StroomPaneel';
+import MobiliteitPaneel from './MobiliteitPaneel';
 import { stroomVan, berekenStroom, kabellijstCsv, KABEL_KLEUR, kabelSpanning, kabelDoelen, kabelTypeVoor, koppelVoeding, voedingLijnen } from './stroom';
 import SignalisatiePaneel from './SignalisatiePaneel';
 import CommandoPalet from './CommandoPalet';
@@ -362,7 +363,7 @@ export default function Editor({ planId }) {
   const [werkruimte, setWerkruimte] = useState('plan');
   const [alleTools, setAlleTools] = useState(false);
   const [toonAlles, setToonAlles] = useState(false);
-  const [signModus, setSignModus] = useState('wegwijzers');
+  const [signModus, setSignModus] = useState('parkeren');
   const [wrUitklap, setWrUitklap] = useState(null); // { id, y, lijst } keuzelijstje van bibliotheek-elementen
   const [wrLijst, setWrLijst] = useState(null); // { id, lijst } dezelfde keuze, maar in het paneel links (tab 'wrlijst')
   const [exportBezig, setExportBezig] = useState('');
@@ -1167,7 +1168,7 @@ export default function Editor({ planId }) {
     const { plan: p, actieveLaag: laag, actieveFase: fase } = st.current;
     // Vooringevuld door een werkruimte-gereedschap (bv. PPO-punt, kabel): naam, stijl, velden en laag.
     const vi = voorinstelRef.current;
-    if (vi && !it.element_id && (it.soort === 'punt' || it.soort === 'lijn') && ['punt', 'lijn'].includes(st.current.gereedschap)) {
+    if (vi && !it.element_id && ['punt', 'lijn', 'vlak', 'rechthoek'].includes(it.soort) && ['punt', 'lijn', 'vlak', 'rechthoek'].includes(st.current.gereedschap)) {
       const l = vi.laag ? st.current.lagen.find((x) => vi.laag.test(x.naam)) : null;
       it = { naam: vi.naam ?? it.naam, ...it, stijl: { ...(vi.stijl || {}), ...(it.stijl || {}) }, velden: { ...(it.velden || {}), ...(vi.velden || {}) }, ...(l ? { laag_id: l.id } : {}) };
     }
@@ -4755,8 +4756,9 @@ export default function Editor({ planId }) {
   const zetClaim = (wrId, claim) => wijzigPlan({ instellingen: { ...(st.current.plan?.instellingen || {}), claims: { ...(st.current.plan?.instellingen?.claims || {}), [wrId]: claim } } });
   kiesWerkruimteRef.current = kiesWerkruimte;
   const verkeerModus = werkruimte === 'sign' && signModus === 'verkeer';
-  const wrTools = verkeerModus ? wr.toolsVerkeer : wr.tools;
-  const wrExports = verkeerModus ? wr.exportsVerkeer : wr.exports;
+  const mobModus = werkruimte === 'sign' && ['parkeren', 'shuttle', 'fiets'].includes(signModus);
+  const wrTools = mobModus ? wr.modusTools[signModus] : verkeerModus ? wr.toolsVerkeer : wr.tools;
+  const wrExports = mobModus ? [] : verkeerModus ? wr.exportsVerkeer : wr.exports;
   const wrToolActief = (t) => {
     if (t.actie === 'signZet') return signZet === true;
     if (t.actie === 'verkeerZet') return typeof signZet === 'string';
@@ -4778,10 +4780,13 @@ export default function Editor({ planId }) {
       return;
     }
     setSignZet(false); setBrandPenseel(null);
-    if (t.punt) { voorinstelRef.current = { ...t.punt }; setGereedschap('punt'); return; }
+    // Punt, lijn of vlak met vooringevulde naam, stijl en velden; met laagNaam komt het in die laag (aangemaakt als ze er nog niet is).
+    const metLaag = (cfg, start) => { if (cfg.laagNaam) zorgLaag(cfg.laag, cfg.laagNaam, cfg.laagKleur || '#686D76', start); else start(); };
+    if (t.punt) { metLaag(t.punt, () => { voorinstelRef.current = { ...t.punt }; setGereedschap('punt'); if (t.uitleg) setMelding(t.uitleg); }); return; }
+    if (t.vlak) { metLaag(t.vlak, () => { voorinstelRef.current = { ...t.vlak }; setGereedschap(t.vlak.gereedschap || 'rechthoek'); if (t.uitleg) setMelding(t.uitleg); }); return; }
     if (t.lijn) {
       const start = () => { voorinstelRef.current = { ...t.lijn }; setGereedschap('lijn'); if (t.uitleg) setMelding(t.uitleg); };
-      if (t.lijn.velden?.verkeer) zorgVerkeerLaag(start); else start();
+      if (t.lijn.velden?.verkeer) zorgVerkeerLaag(start); else metLaag(t.lijn, start);
       return;
     }
     if (t.element) {
@@ -5529,7 +5534,12 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 <VeiligheidPaneel plan={plan} items={items} elementenMap={elementenMap} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} geselecteerd={geselecteerd}
                   onUitgangTekenen={uitgangTekenen} onTool={(id) => { const t = wrTool(id); if (t) kiesWrTool(t, 200); }} />
               )}
-              {tab === 'sign' && heeftModule('signalisatie') && (
+              {tab === 'sign' && heeftModule('signalisatie') && werkruimte === 'sign' && ['parkeren', 'shuttle', 'fiets'].includes(signModus) && (
+                <MobiliteitPaneel plan={plan} items={items} lagen={lagen} elementenMap={elementenMap} schrijven={schrijven} modus={signModus} onModus={setSignModus}
+                  onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} onWijzigItem={(id, patch) => wijzigItem(id, patch)} geselecteerd={geselecteerd}
+                  onTool={(id) => { const t = (wr.modusTools?.[signModus] || []).find((x) => x.id === id); if (t) kiesWrTool(t, 200); }} />
+              )}
+              {tab === 'sign' && heeftModule('signalisatie') && !(werkruimte === 'sign' && ['parkeren', 'shuttle', 'fiets'].includes(signModus)) && (
                 <SignalisatiePaneel plan={plan} items={items} schrijven={schrijven} geselecteerd={geselecteerd} onRouteAanpassen={routeAanpassen} zonderDetail={werkruimte === 'sign'}
                   modus={werkruimte === 'sign' ? signModus : 'wegwijzers'} onModus={werkruimte === 'sign' ? setSignModus : null}
                   zetModus={signZet === true} onZetModus={setSignZet} onPlan={wijzigPlan} onPdf={maakSignPdf}
