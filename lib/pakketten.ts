@@ -1,7 +1,7 @@
 // Pakketten, modules en statussen (zie ONTWERP-accounts-pakketten.md).
 export const MODULES: { id: string; naam: string; uitleg: string }[] = [
   { id: "stroom", naam: "Stroom", uitleg: "bronnen, kasten, kabels, belasting, eendraadschema" },
-  { id: "signalisatie", naam: "Signalisatie", uitleg: "routes, borden, plakpijlen, bestellijst" },
+  { id: "signalisatie", naam: "Mobiliteit", uitleg: "parkings, shuttles, fiets, verkeer, wegwijzers en borden" },
   { id: "stelling", naam: "Stellingbouwer 3D", uitleg: "stellingen, bruggen, tribunes, stuklijst" },
   { id: "branding", naam: "Branding", uitleg: "doeken, totems, vlaggen, brandingplan" },
   { id: "veiligheid", naam: "Veiligheid", uitleg: "brandveiligheid, botsingen, hulpdiensten, attesten" },

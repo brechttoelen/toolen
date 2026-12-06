@@ -11,6 +11,7 @@ export const SOORTEN = [
   { id: 'Leverancier', uitleg: 'Enkel hun materiaal, met materiaallijst', opties: { notities: true, attesten: false, opmerkingen: true, materialen: true, pdf: true } },
   { id: 'Gemeente', uitleg: 'Het plan bekijken en opmerkingen plaatsen', opties: { notities: true, attesten: false, opmerkingen: true, materialen: false, pdf: true } },
   { id: 'Stroom', module: 'stroom', uitleg: 'Stroompunten, aansluitschema en wat mee moet', opties: { stroom: true, notities: false, attesten: false, opmerkingen: false, materialen: false, pdf: true } },
+  { id: 'Mobiliteit', module: 'signalisatie', uitleg: 'Parkings per doelgroep, shuttles en fiets, met plaatsen en capaciteit', opties: { mobiliteit: true, notities: true, attesten: false, opmerkingen: true, materialen: false, pdf: true } },
   { id: 'Team', uitleg: 'Het plan bekijken en afdrukken', opties: { notities: true, attesten: false, opmerkingen: false, materialen: false, pdf: true } },
   { id: 'Publiek', uitleg: 'Enkel de kaart: geen notities, attesten of aantallen', opties: { notities: false, attesten: false, opmerkingen: false, materialen: false, pdf: true } },
 ];

@@ -3072,3 +3072,4 @@ a.fm-3d-render b { white-space: nowrap; overflow: hidden; text-overflow: ellipsi
 .fm-mobshuttle > .kop b { flex: 1; }
 .fm-mobshuttle > .kop .stand { font-weight: 600; color: #0369A1; }
 .fm-mobsel { background: var(--fm-aan-bg); }
+.fm-mobstip { width: 10px; height: 10px; border-radius: 3px; flex: none; }

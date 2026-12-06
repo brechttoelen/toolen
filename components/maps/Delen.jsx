@@ -154,7 +154,7 @@ export default function Delen({
     if (l.persoon_id) return 'Team';
     const so = l.opties?.ontvanger?.soort;
     if (so === 'Leverancier' || l.opties?.leverancier) return 'Leveranciers';
-    if (['Hulpdiensten', 'Gemeente', 'Stroom'].includes(so)) return 'Stad & hulpdiensten';
+    if (['Hulpdiensten', 'Gemeente', 'Stroom', 'Mobiliteit'].includes(so)) return 'Stad & hulpdiensten';
     if (so === 'Publiek') return 'Publiek & pers';
     if (so === 'Team') return 'Team';
     if (onderdelenVan(l).some((d) => d.soort === 'werkplek') || /^drukker\b|werkplek|brug|zone/i.test(l.naam || '')) return 'Werkplekken';
@@ -387,7 +387,7 @@ export default function Delen({
                       const n = (await vraagTekst('Naam van het profiel, bv. Signalisatiefirma of Pers. Het bewaart wat deze link nu mag en ziet.', '', { titel: 'Profiel bewaren', ok: 'Bewaren' }))?.trim();
                       if (!n) return;
                       const o = link.opties || {};
-                      const opties = Object.fromEntries(['notities', 'opmerkingen', 'attesten', 'materialen', 'pdf', 'stroom', 'planning', 'taal', 'leverancier_alles'].filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+                      const opties = Object.fromEntries(['notities', 'opmerkingen', 'attesten', 'materialen', 'pdf', 'stroom', 'mobiliteit', 'planning', 'taal', 'leverancier_alles'].filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
                       const { data, error } = await maps().from('deel_profielen').insert({ organisatie_id: plan.organisatie_id, naam: n, opties }).select('id, naam, opties').single();
                       if (error) return setFout(foutTekst(error));
                       setEigen((x) => [...x, data].sort((a2, b2) => a2.naam.localeCompare(b2.naam, 'nl')));
@@ -459,6 +459,7 @@ export default function Delen({
                         <label key={k} className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={link.opties?.[k] !== false && (k === 'pdf' || !!link.opties?.[k])} onChange={(e) => zetOptie(k, e.target.checked)} />{t}</label>
                       ))}
                       {heeftModule('stroom') && <label className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={!!link.opties?.stroom} onChange={(e) => zetOptie('stroom', e.target.checked)} />Stroompunten en aansluitschema</label>}
+                      {heeftModule('signalisatie') && <label className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={!!link.opties?.mobiliteit} onChange={(e) => zetOptie('mobiliteit', e.target.checked)} />Mobiliteit: parkings, shuttles en fiets</label>}
                       {heeftModule('fiche') && <label className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={!!link.opties?.planning} onChange={(e) => zetOptie('planning', e.target.checked)} />Productieplanning zien (taken en leveringen per dag, met waar en wie)</label>}
                     </div>
                     <div className="fm-dl-velden">

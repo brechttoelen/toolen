@@ -27,6 +27,7 @@ import { isSign } from './signalisatie';
 import { maten, matenTekst } from './stijl';
 import BinnenScherm from './BinnenScherm';
 import StroomDeel, { useStroomDossier } from './StroomDeel';
+import MobiliteitDeel, { useMobiliteit, mobKort } from './MobiliteitDeel';
 import { relevanteItems } from './werkruimtes';
 import { Icoon } from './iconen';
 import { voedingLijnen, doorlusGroepen } from './stroom';
@@ -205,8 +206,11 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
   // Deellink "Stroom": stroompunten met per punt het dossier.
   const sd = useStroomDossier(data, items, elementenMap);
   const [toonStroom, setToonStroom] = useState(true);
+  // Deellink mobiliteit: parkings, shuttles en fiets (naast of in plaats van stroom).
+  const mob = useMobiliteit(data, items, elementenMap, lagenMap);
+  const [toonMob, setToonMob] = useState(() => !data?.link?.opties?.stroom);
   // Elektriciteit scherp, de rest grijs (zoals de werkplek Elektriciteit in de editor).
-  const stroomFocus = useMemo(() => (sd && toonStroom && data?.plan ? relevanteItems('stroom', { plan: data.plan, items, lagenMap, elementenMap }) : null), [sd, toonStroom, data, items, lagenMap, elementenMap]);
+  const stroomFocus = useMemo(() => (sd && toonStroom && data?.plan ? relevanteItems('stroom', { plan: data.plan, items, lagenMap, elementenMap }) : mob && toonMob && data?.plan ? relevanteItems('sign', { plan: data.plan, items, lagenMap, elementenMap, modus: 'parkeren' }) : null), [sd, toonStroom, mob, toonMob, data, items, lagenMap, elementenMap]);
   useEffect(() => { if (data?.link?.opties?.stroom) setToonLagen(false); }, [data]);
   // Gebouwen, tenten en containers met een binnenplan (of iets dat erin staat): daar kan je binnenkijken.
   const binnenHosts = useMemo(() => {
@@ -424,7 +428,8 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
         {!sd && (opties.materialen !== false || levGroepen.length > 0) && (materialen.length > 0 || levGroepen.length > 0) && <button className="fm-knop klein" aria-pressed={toonLijst} onClick={() => { setToonLijst((x) => !x); if (gsm) { setToonLagen(false); setGekozen(null); } }}>{t.materialen}</button>}
         <button className="fm-knop klein" aria-pressed={meet} onClick={() => { setMeet((x) => !x); setMeetPunten([]); setVpModus(false); setGekozen(null); setVpKeuze(null); if (gsm) { setToonLagen(false); setToonLijst(false); } }}>📏 {(MEET_TEKST[taal] || MEET_TEKST.nl).knop}</button>
         {opties.opmerkingen && <button className="fm-knop klein" aria-pressed={vpModus} title={(VP_TEKST[taal] || VP_TEKST.nl).uitleg} onClick={() => { setVpModus((x) => !x); setVpPlek(null); setMeet(false); setGekozen(null); if (gsm) { setToonLagen(false); setToonLijst(false); } }}>📍 {(VP_TEKST[taal] || VP_TEKST.nl).knop}</button>}
-        {sd && <button className="fm-knop klein" aria-pressed={toonStroom} onClick={() => { setToonStroom((x) => !x); if (gsm) { setToonLagen(false); setToonLijst(false); setGekozen(null); } }}><Icoon naam="bliksem" maat={14} /> Stroompunten</button>}
+        {mob && <button className="fm-knop klein" aria-pressed={toonMob} onClick={() => { setToonMob((x) => !x); setToonStroom(false); if (gsm) { setToonLagen(false); setToonLijst(false); setGekozen(null); } }}><Icoon naam="auto" maat={14} /> Mobiliteit</button>}
+        {sd && <button className="fm-knop klein" aria-pressed={toonStroom} onClick={() => { setToonStroom((x) => !x); setToonMob(false); if (gsm) { setToonLagen(false); setToonLijst(false); setGekozen(null); } }}><Icoon naam="bliksem" maat={14} /> Stroompunten</button>}
         <button className="fm-knop klein" aria-pressed={toonLagen} onClick={() => { setToonLagen((x) => !x); setToonMomenten(false); if (gsm) { setToonLijst(false); setGekozen(null); setToonStroom(false); } }}>{t.lagen}</button>
         {opties.pdf !== false && <button className="fm-knop klein rood" data-menuknop disabled={!!bezig} aria-expanded={pdfMenu} onClick={() => setPdfMenu((x) => !x)}>{bezig || t.pdf}</button>}
         </div>
@@ -459,6 +464,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
               {tvCamTekst(zi, el) && <span className="functie">{tvCamTekst(zi, el)}</span>}
               {el && zi.naam && zi.naam !== el.naam && <span>{el.naam}</span>}
               {m && <span>{m}</span>}
+              {mob && toonMob && (() => { const t3 = mobKort(zi, mob); return t3 ? <span className="stroom">{t3}</span> : null; })()}
               {sd && toonStroom && (() => { const t2 = stroomKort(zi, sd.stroom, items, elementenMap); return t2 ? <span className={`stroom${t2.los ? ' los' : ''}`}>{t2.tekst}</span> : null; })()}
               {lg && <span className="laag"><i style={{ background: lg.kleur || '#686D76' }} />{lg.naam}</span>}
               {heeft3d(zi, el) ? <div className="fm-zweef-3d"><Mini3D it={zi} el={el} elementenMap={elementenMap} items={items} /></div> : <OntwerpDuimen it={zi} el={el} elementenMap={elementenMap} hoogte={64} />}
@@ -521,6 +527,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
             </table>
           </div>
         )}
+        {mob && toonMob && !(sd && toonStroom) && !toonLagen && <MobiliteitDeel r={mob} map={mapRef.current} gsm={gsm} onSluit={() => setToonMob(false)} />}
         {sd && toonStroom && !toonLagen && <StroomDeel sd={sd} map={mapRef.current} items={items} lagen={data?.lagen || []} gsm={gsm} onSluit={() => setToonStroom(false)} onBinnen={(id) => setBinnenOpen(id)} />}
         {momenten.length > 0 && toonMomenten && (
           <div className="fm-zwevend fm-deel-lagenpaneel fm-deel-momenten">

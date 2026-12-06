@@ -12,7 +12,7 @@ export function heeftKoppeling(naam) { return !!organisatie?.modules?.includes(n
 // Modules uit het pakket (zie lib/pakketten.ts). Zonder gekende organisatie (bv. deellink): niets afschermen;
 // de databank weigert wat niet mag.
 export function heeftModule(id) { return !organisatie || !Array.isArray(organisatie.modules) || organisatie.modules.includes(id); }
-export const MODULE_NAAM = { stroom: 'Stroom', signalisatie: 'Signalisatie', stelling: 'Stellingbouwer 3D', branding: 'Branding', veiligheid: 'Veiligheid',
+export const MODULE_NAAM = { stroom: 'Stroom', signalisatie: 'Mobiliteit', stelling: 'Stellingbouwer 3D', branding: 'Branding', veiligheid: 'Veiligheid',
   binnen: 'Binnenplan', groot: 'Groot formaat', terrein: 'Terrein', leveranciers: 'Leveranciers', integraties: 'Integraties', huisstijl: 'Huisstijl', feedback: 'Feedback', mobiel: 'Gsm-app', fiche: 'Projectfiche' };
 export const nietInPakket = (id) => `${MODULE_NAAM[id] || id} zit niet in het pakket van ${organisatie?.naam || 'je organisatie'}.`;
 // Startpunt van een plan: de projectfiche als de module er is, anders de kaart.
