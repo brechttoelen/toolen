@@ -78,7 +78,7 @@ export const MOB_DELEN = {
     { naam: 'Parking', tools: [
       { id: 'parking', naam: 'Parking', icoon: 'rechthoek', kort: 'Rechthoek: klik twee hoeken', vlak: { gereedschap: 'rechthoek', naam: 'Parking', stijl: PARKING_STIJL, velden: { mob: { soort: 'parking' } }, ...PARKING_LAAG }, uitleg: 'Teken de parking als rechthoek · de planning schat de plaatsen uit de oppervlakte; zet er wagens in en ze worden geteld' },
       { id: 'parkingvrij', naam: 'Parking in vrije vorm', icoon: 'vlak', kort: 'Klik de hoekpunten', vlak: { gereedschap: 'vlak', naam: 'Parking', stijl: PARKING_STIJL, velden: { mob: { soort: 'parking' } }, ...PARKING_LAAG }, uitleg: 'Teken de parking als veelhoek (klik de hoeken, dubbelklik om te sluiten)' },
-      { id: 'aanrijroute', naam: 'Aanrijroute', icoon: 'navigeer', kort: 'Lijn naar de parking of de zone', lijn: { naam: 'Aanrijroute', stijl: { kleur: '#2563EB', dikte: 5, wit_rand: true }, velden: { mob: { soort: 'aanrijroute' } }, laag: /^mob\s+aanrij/i, laagNaam: 'MOB Aanrijroutes', laagKleur: '#2563EB' }, uitleg: 'Teken de route naar de parking · kies daarna de zone en de dagen waarop ze geldt' },
+      { id: 'aanrijroute', naam: 'Aanrijroute', icoon: 'navigeer', kort: 'Klik de punten: volgt de weg', lijn: { naam: 'Aanrijroute', langsWeg: true, stijl: { kleur: '#2563EB', dikte: 5, wit_rand: true }, velden: { mob: { soort: 'aanrijroute' } }, laag: /^mob\s+aanrij/i, laagNaam: 'MOB Aanrijroutes', laagKleur: '#2563EB' }, uitleg: 'Klik de punten in de rijrichting: de lijn volgt meteen de weg · Enter of Klaar om te stoppen · kies daarna de zone en de dagen' },
       { id: 'mobzone', viaZone: true, naam: 'Zone', icoon: 'vlak', kort: 'Gebied van een kleurzone', vlak: { gereedschap: 'vlak', naam: 'Zone', stijl: { kleur: '#686D76', streep: 'streep', dikte: 3, wit_rand: true, label: true }, velden: { mob: { soort: 'zone' } }, laag: /^mob\s+zones?\b/i, laagNaam: 'MOB Zones', laagKleur: '#686D76' }, uitleg: 'Teken het gebied van de zone (klik de hoeken, dubbelklik om te sluiten) · een zone telt geen plaatsen' },
     ] },
     { naam: 'Elementen', tools: [MOB_EL.wagens, MOB_EL.hekken, MOB_EL.rijplaten, MOB_EL.licht, MOB_EL.bib] },
@@ -86,8 +86,7 @@ export const MOB_DELEN = {
   shuttle: [
     { naam: 'Shuttle', tools: [
       { id: 'halte', naam: 'Halte', icoon: 'punt', kort: 'Klik waar de halte is', punt: { naam: 'Halte', stijl: { kleur: '#0EA5E9', icoon: 'bus' }, velden: { mob: { soort: 'halte' } }, ...SHUTTLE_LAAG }, uitleg: 'Klik waar de halte is' },
-      { id: 'shuttlelijn', naam: 'Shuttlelijn', icoon: 'lijn', kort: 'Van halte tot halte', lijn: { naam: 'Shuttle', stijl: { kleur: '#0EA5E9', dikte: 4, streep: 'streep', wit_rand: true }, velden: { mob: { soort: 'shuttle' } }, ...SHUTTLE_LAAG }, uitleg: 'Teken de rit van halte tot halte · vul daarna rittijd en aantal bussen in voor de capaciteit' },
-      { id: 'route', naam: 'Route langs de weg', icoon: 'navigeer', kort: 'Klik start en tussenpunten', profiel: 'car' },
+      { id: 'shuttlelijn', naam: 'Shuttlelijn', icoon: 'lijn', kort: 'Klik de punten: volgt de weg', lijn: { naam: 'Shuttle', langsWeg: true, stijl: { kleur: '#0EA5E9', dikte: 4, streep: 'streep', wit_rand: true }, velden: { mob: { soort: 'shuttle' } }, ...SHUTTLE_LAAG }, uitleg: 'Klik de punten in de rijrichting: de lijn volgt meteen de weg · Enter of Klaar om te stoppen · vul daarna rittijd en bussen in' },
     ] },
     { naam: 'Elementen', tools: [MOB_EL.bussen, MOB_EL.hekken, MOB_EL.licht, MOB_EL.bib] },
   ],

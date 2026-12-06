@@ -1170,7 +1170,7 @@ export default function Editor({ planId }) {
     const { plan: p, actieveLaag: laag, actieveFase: fase } = st.current;
     // Vooringevuld door een werkruimte-gereedschap (bv. PPO-punt, kabel): naam, stijl, velden en laag.
     const vi = voorinstelRef.current;
-    if (vi && !it.element_id && ['punt', 'lijn', 'vlak', 'rechthoek'].includes(it.soort) && ['punt', 'lijn', 'vlak', 'rechthoek'].includes(st.current.gereedschap)) {
+    if (vi && !it.element_id && ['punt', 'lijn', 'vlak', 'rechthoek'].includes(it.soort) && ['punt', 'lijn', 'vlak', 'rechthoek', 'route'].includes(st.current.gereedschap)) {
       const actL = st.current.lagen.find((x) => x.id === st.current.actieveLaag);
       const l = vi.laag ? (actL && vi.laag.test(actL.naam) ? actL : st.current.lagen.find((x) => vi.laag.test(x.naam))) : null;
       it = { naam: vi.naam ?? it.naam, ...it, stijl: { ...(vi.stijl || {}), ...(it.stijl || {}) }, velden: { ...(it.velden || {}), ...(vi.velden || {}) }, ...(l ? { laag_id: l.id } : {}) };
@@ -1596,6 +1596,7 @@ export default function Editor({ planId }) {
     const segmenten = punten.slice(1).map((_, k) => {
       try { const seg = turf.lineSliceAlong(lijn, loc[k], Math.max(loc[k + 1], loc[k] + 0.01), { units: 'meters' }).geometry.coordinates; return seg.length > 1 ? seg : [punten[k], punten[k + 1]]; } catch { return [punten[k], punten[k + 1]]; }
     });
+    voorinstelRef.current = null;
     routeRef.current = { punten: punten.map((p) => [...p]), segmenten, bewerk: id };
     if (it.parameters?.route?.profiel) setRouteProfiel(it.parameters.route.profiel);
     else if (routeProfiel === 'recht') setRouteProfiel('car');
@@ -1944,7 +1945,7 @@ export default function Editor({ planId }) {
   // Gereedschap gewisseld: hulp opruimen.
   useEffect(() => {
     const map = mapRef.current;
-    if (!['punt', 'lijn', 'vlak', 'rechthoek'].includes(gereedschap)) voorinstelRef.current = null;
+    if (!['punt', 'lijn', 'vlak', 'rechthoek', 'route'].includes(gereedschap)) voorinstelRef.current = null;
     if (gereedschap !== 'kabel') kabelVanRef.current = null;
     if (gereedschap !== 'verleng' && verleng) {
       // Aftakking zonder punten: het nulstuk weer weg.
@@ -4824,7 +4825,7 @@ export default function Editor({ planId }) {
     if (t.actie === 'signZet') return signZet === true;
     if (t.actie === 'verkeerZet') return typeof signZet === 'string';
     if (t.actie === 'brandPenseel') return !!brandPenseel;
-    if (t.lijn) return gereedschap === 'lijn' && voorinstelRef.current?.naam === t.lijn.naam;
+    if (t.lijn) return gereedschap === (t.lijn.langsWeg ? 'route' : 'lijn') && voorinstelRef.current?.naam === t.lijn.naam;
     if (t.element) return gereedschap === 'element' && !!gekozenElement && t.element(gekozenElement);
     if (t.punt) return gereedschap === 'punt' && voorinstelRef.current?.naam === t.punt.naam;
     if (t.vlak) return gereedschap === (t.vlak.gereedschap || 'rechthoek') && voorinstelRef.current?.velden?.mob?.soort === t.vlak.velden?.mob?.soort;
@@ -4868,7 +4869,8 @@ export default function Editor({ planId }) {
     if (t.punt) { metLaag(t.punt, () => { voorinstelRef.current = { ...t.punt }; setGereedschap('punt'); if (t.uitleg) setMelding(t.uitleg); }); return; }
     if (t.vlak) { metLaag(t.vlak, () => { voorinstelRef.current = { ...t.vlak }; setGereedschap(t.vlak.gereedschap || 'rechthoek'); if (t.uitleg) setMelding(t.uitleg); }); return; }
     if (t.lijn) {
-      const start = () => { voorinstelRef.current = { ...t.lijn }; setGereedschap('lijn'); if (t.uitleg) setMelding(t.uitleg); };
+      // Aanrijroute en shuttlelijn: tekenen met de routetool, zodat de lijn bij elke klik meteen de weg volgt.
+      const start = () => { voorinstelRef.current = { ...t.lijn }; if (t.lijn.langsWeg) { setRouteProfiel('car'); setGereedschap('route'); } else setGereedschap('lijn'); if (t.uitleg) setMelding(t.uitleg); };
       if (t.lijn.velden?.verkeer) zorgVerkeerLaag(start); else metLaag(t.lijn, start);
       return;
     }
@@ -4882,6 +4884,7 @@ export default function Editor({ planId }) {
       setWrLijst({ id: t.id, lijst }); setTab('wrlijst'); return;
     }
     if (t.profiel) setRouteProfiel(t.profiel);
+    if (t.id === 'route') voorinstelRef.current = null; // een gewone route, geen aanrijroute of shuttlelijn
     setGereedschap(t.id);
     const gr = GROEPEN.find((x) => x.tools.includes(t.id));
     if (gr) setLaatsteTool((l) => ({ ...l, [gr.id]: t.id }));
