@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import Blok from './blok';
 import { materiaalVan, metMateriaal, kwVanMateriaal, vraagtStroom } from './materiaalHier';
 import { stroomVan } from './stroom';
-import { alsStroomItem } from './vasteAansluitingen';
+import { alsStroomItem, isStroomVa } from './vasteAansluitingen';
 import { getal } from './geo';
 
 export default function MateriaalHierBlok({ item, elementen, elementenMap, items, vast = [], ro, metStroom, onWijzig, onUittekenen }) {
@@ -22,7 +22,7 @@ export default function MateriaalHierBlok({ item, elementen, elementenMap, items
   const voegToe = (e) => { const i = lijst.findIndex((r) => r.element_id === e.id); zet(i >= 0 ? lijst.map((r, j) => (j === i ? { ...r, aantal: (Number(r.aantal) || 0) + 1 } : r)) : [...lijst, { element_id: e.id, aantal: 1 }]); setZoek(''); };
   const kw = kwVanMateriaal(rijen); const stroom = metStroom && vraagtStroom(rijen);
   const st = stroomVan(item, null);
-  const voedingen = stroom ? [...vast.map(alsStroomItem), ...items.filter((i) => i.id !== item.id && ['bron', 'kast'].includes(stroomVan(i, elementenMap.get(i.element_id)).rol))] : [];
+  const voedingen = stroom ? [...vast.filter(isStroomVa).map(alsStroomItem), ...items.filter((i) => i.id !== item.id && ['bron', 'kast'].includes(stroomVan(i, elementenMap.get(i.element_id)).rol))] : [];
   const naamV = (i) => (i.vast ? `${i.naam} (vast)` : i.naam || elementenMap.get(i.element_id)?.naam || 'Zonder naam');
   const totaal = rijen.reduce((s, r) => s + r.aantal, 0);
   if (ro && !rijen.length) return null;

@@ -5,10 +5,10 @@ import { useEffect, useState } from 'react';
 import Info from './info';
 import { bevestig } from './dialoog';
 import { sb, BUCKET, publiekeUrl, foutTekst } from './db';
-import { SOORTEN, SOORT_NAAM, BEHEERDERS, kvaVan, gemeenteBij, bewaarVasteAansluiting, uitgangenTekst } from './vasteAansluitingen';
+import { SOORTEN, SOORT_NAAM, BEHEERDERS, kvaVan, gemeenteBij, bewaarVasteAansluiting, uitgangenTekst, WATER_SOORTEN } from './vasteAansluitingen';
 import { uitgangenBezetting } from './stroom';
 
-const LEEG = { naam: '', soort: 'straatkast', beheerder: 'stad', gemeente: '', adres: '', uitgangen: [], max_ampere: null, kva: null, sleutel: '', contact: '', ean: '', foto: null, opmerking: '', laatst_gecontroleerd: null, actief: true };
+const LEEG = { water: false, naam: '', soort: 'straatkast', beheerder: 'stad', gemeente: '', adres: '', uitgangen: [], max_ampere: null, kva: null, sleutel: '', contact: '', ean: '', foto: null, opmerking: '', laatst_gecontroleerd: null, actief: true };
 
 // Formulier van één vaste aansluiting (nieuw of bestaand). Bewaart zelf in de tabel.
 export default function VasteAansluitingPaneel({ va, knoop = null, schrijven, profielId, onBewaard, onSluit, onZoom = null }) {
@@ -97,11 +97,14 @@ export default function VasteAansluitingPaneel({ va, knoop = null, schrijven, pr
           <label className="fm-veld">Gemeente<input value={v.gemeente || ''} disabled={ro} onChange={(e) => zet({ gemeente: e.target.value })} /></label>
           <label className="fm-veld">Adres<input value={v.adres || ''} disabled={ro} onChange={(e) => zet({ adres: e.target.value })} /></label>
         </div>
+        {WATER_SOORTEN.has(v.soort) ? <div className="fm-sub">Waterpunt: telt niet mee als stroombron.{v.soort === 'hydrant' ? ' Water via een standpijp, aan te vragen bij de waterbeheerder.' : ''}</div> : <>
+        <label className="fm-vink"><input type="checkbox" checked={!!v.water} disabled={ro} onChange={(e) => zet({ water: e.target.checked })} />Ook wateraansluiting in deze kast</label>
         <div className="fm-raster2">
           <label className="fm-veld">Hoofdzekering (A)<input inputMode="numeric" value={v.max_ampere ?? ''} disabled={ro} onChange={(e) => zet({ max_ampere: getalOf(e.target.value) })} placeholder="bv. 63" /></label>
           <label className="fm-veld"><span>Vermogen (kVA)<Info>Leeg = afgeleid uit de hoofdzekering (3 fasen, 400 V; 230 V als alle uitgangen op 3 × 230 V staan).</Info></span><input inputMode="numeric" value={v.kva ?? ''} disabled={ro} onChange={(e) => zet({ kva: getalOf(e.target.value) })} placeholder={kva ? `${kva} (afgeleid)` : ''} /></label>
         </div>
         <UitgangenLijst waarde={v.uitgangen} ro={ro} onZet={(l) => zet({ uitgangen: l })} />
+        </>}
       </div>
       <div className="fm-sectie">
         <label className="fm-veld">Sleutel of code<input value={v.sleutel || ''} disabled={ro} onChange={(e) => zet({ sleutel: e.target.value })} placeholder="wie heeft de sleutel, code" /></label>

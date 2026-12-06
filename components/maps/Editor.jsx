@@ -71,7 +71,7 @@ import ExportVoortgang from './ExportVoortgang';
 import { startExport } from './planLaden';
 import ControlePaneel, { DefinitiefDialoog } from './ControlePaneel';
 import { isSign, instSign, volgendNr, richtingUitRoutes, signGeojson, zorgVoorKijkIcoon } from './signalisatie';
-import { laadVasteAansluitingen, vastVoorPlan, uitPlekItem, naarGeojsonVa, zorgVoorVaIconen, vaKaartLagen, zetVaDekking, vaId, isVaId, vaUuid, alsStroomItem } from './vasteAansluitingen';
+import { laadVasteAansluitingen, vastVoorPlan, uitPlekItem, naarGeojsonVa, zorgVoorVaIconen, vaKaartLagen, zetVaDekking, vaId, isVaId, vaUuid, alsStroomItem, isStroomVa } from './vasteAansluitingen';
 import VasteAansluitingPaneel from './VasteAansluitingPaneel';
 import { WR_MODULE, WERKRUIMTES, werkruimteOp, onthoudWerkruimte, laatsteWerkruimte, relevanteItems, kerncijfers, tvTelling } from './werkruimtes';
 import WerkruimteBalk from './WerkruimteBalk';
@@ -2894,7 +2894,7 @@ export default function Editor({ planId }) {
     if (!map || !kaartKlaar) return;
     const f = [];
     if (tab === 'stroom' || werkruimte === 'stroom') {
-      const byId = new Map([...vastHier.map((v) => [vaId(v), alsStroomItem(v)]), ...items.map((i) => [i.id, i])]);
+      const byId = new Map([...vastHier.filter(isStroomVa).map((v) => [vaId(v), alsStroomItem(v)]), ...items.map((i) => [i.id, i])]);
       for (const it of items) {
         const s2 = stroomVan(it, elementenMap.get(it.element_id));
         if (!['kast', 'verbruiker'].includes(s2.rol) || !it.geometrie) continue;

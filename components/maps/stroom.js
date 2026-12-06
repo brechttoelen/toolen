@@ -24,7 +24,7 @@
 
 import { lengte } from './geo';
 import * as turf from '@turf/turf';
-import { alsStroomItem, UITGANG_A, netVan } from './vasteAansluitingen';
+import { alsStroomItem, UITGANG_A, netVan, isStroomVa } from './vasteAansluitingen';
 
 export const ROLLEN = [['', 'Geen'], ['bron', 'Bron'], ['kast', 'Verdeelkast'], ['verbruiker', 'Verbruiker'], ['kabel', 'Kabel']];
 export const FASEN_EL = [['L1', 'L1'], ['L2', 'L2'], ['L3', 'L3'], ['3F', '3 fasen']];
@@ -260,7 +260,7 @@ export function berekenStroom(items, elementenMap, { gelijktijdigheid = 0.8, mar
   const hosts = new Map(items.map((i) => [i.id, i]));
   const metHost = (it, naam) => { const h = it.velden?.binnen?.host ? hosts.get(it.velden.binnen.host) : null; const hn = h ? h.naam || elementenMap.get(h.element_id)?.naam : null; return hn ? `${naam} · ${hn}` : naam; };
   // Vaste aansluitingen (stad, Fluvius) tellen als bron, met id 'va:<uuid>'.
-  for (const it of [...vast.map(alsStroomItem), ...items]) {
+  for (const it of [...vast.filter(isStroomVa).map(alsStroomItem), ...items]) {
     const el = it.element_id ? elementenMap.get(it.element_id) : null;
     const s = stroomVan(it, el);
     if (!s.rol) continue;

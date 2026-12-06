@@ -26,7 +26,7 @@ import { KAARTICONEN, IcoonSvg, IcoonKiezer, icoonNaam } from './kaarticonen';
 import { Snelstijlen, StijlVisueel } from './LijnStijl';
 import * as geo from './geo';
 import { stroomVan, ROLLEN, FASEN_EL, AANSLUITINGEN, KABELTYPES, kabelBestelling, kabelLengtesVan, kabelLengte, isMonoKnoop } from './stroom';
-import { alsStroomItem, UITGANG_TYPES } from './vasteAansluitingen';
+import { alsStroomItem, UITGANG_TYPES, isStroomVa } from './vasteAansluitingen';
 import { publiekeUrl } from './db';
 import { AttestenBewerken } from './attesten';
 import { FotoStrook } from './fotos';
@@ -1532,7 +1532,7 @@ export function StroomSectie({ item, el, items, elementenMap, ro, isLijn, onZet,
   const rollen = isLijn ? ROLLEN.filter(([k]) => k === '' || k === 'kabel') : ROLLEN.filter(([k]) => k !== 'kabel');
   if (!st.rol && ro) return null;
   // Bronnen en kasten in het plan, plus de vaste aansluitingen van de stad (register over alle evenementen).
-  const voedingen = [...vast.map(alsStroomItem), ...items.filter((i) => i.id !== item.id && ['bron', 'kast'].includes(stroomVan(i, elementenMap.get(i.element_id)).rol))];
+  const voedingen = [...vast.filter(isStroomVa).map(alsStroomItem), ...items.filter((i) => i.id !== item.id && ['bron', 'kast'].includes(stroomVan(i, elementenMap.get(i.element_id)).rol))];
   const naam = (i) => (i.vast ? `${i.naam} (vast${i.vast.max_ampere ? `, ${i.vast.max_ampere} A` : ''})` : i.naam || elementenMap.get(i.element_id)?.naam || (i.velden?.stroom?.invoer ? 'Stroominvoer' : 'Zonder naam'));
   const getalOf = (v) => (v === '' || v == null ? null : Number(v));
   return (

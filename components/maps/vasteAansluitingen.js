@@ -19,12 +19,19 @@ export const SOORTEN = [
   ['straatkast', 'Straatkast', 'Bovengrondse kast of marktkast'],
   ['losse_aansluiting', 'Losse aansluiting', 'Aansluitpunt aan een gevel of paal'],
   ['gebouw', 'Vaste aansluiting gebouw', 'Aansluiting in of aan een gebouw'],
+  ['waterkast', 'Waterkast', 'Kast of put met een waterteller'],
+  ['tappunt', 'Tappunt water', 'Kraan of wateraansluiting (RVS-kast, put, fontein)'],
+  ['hydrant', 'Hydrant', 'Brandkraan: water via een standpijp, aan te vragen bij de waterbeheerder'],
 ];
+// Waterpunten tellen niet mee als stroombron.
+export const WATER_SOORTEN = new Set(['waterkast', 'tappunt', 'hydrant']);
+export const isStroomVa = (v) => !!v && !WATER_SOORTEN.has(v.soort);
+export const KLEUR_WATER = '#0284C7';
 export const SOORT_NAAM = Object.fromEntries(SOORTEN.map(([k, t]) => [k, t]));
-export const BEHEERDERS = [['stad', 'Stad of gemeente'], ['fluvius', 'Fluvius'], ['prive', 'Privé']];
-export const UITGANG_TYPES = ['CEE 16A mono', 'Schuko', 'CEE 16A 3F', 'CEE 32A 3F', 'CEE 63A', 'CEE 125A', 'Powerlock'];
+export const BEHEERDERS = [['stad', 'Stad of gemeente'], ['fluvius', 'Fluvius'], ['farys', 'Farys (water)'], ['prive', 'Privé']];
+export const UITGANG_TYPES = ['CEE 16A mono', 'Schuko', 'CEE 32A mono', 'CEE 16A 3F', 'CEE 32A 3F', 'CEE 63A', 'CEE 125A', 'Powerlock'];
 // Ampère per uitgangstype, om vrije uitgangen te matchen met aansluitingen van verbruikers.
-export const UITGANG_A = { 'CEE 16A mono': 16, Schuko: 16, 'CEE 16A 3F': 16, 'CEE 32A 3F': 32, 'CEE 63A': 63, 'CEE 125A': 125, Powerlock: 400 };
+export const UITGANG_A = { 'CEE 16A mono': 16, Schuko: 16, 'CEE 32A mono': 32, 'CEE 16A 3F': 16, 'CEE 32A 3F': 32, 'CEE 63A': 63, 'CEE 125A': 125, Powerlock: 400 };
 export const KLEUR = '#0E7490';
 // Net van een driefasige uitgang. In België komt naast 3 × 400 V + N nog 3 × 230 V zonder nul voor (oud net,
 // vaak op dezelfde rode CEE-stekker). Daarop werkt niets dat 230 V tussen fase en nul nodig heeft.
@@ -53,15 +60,26 @@ export function naarGeojsonVa(lijst, { gekozen = null } = {}) {
     type: 'FeatureCollection',
     features: lijst.filter((v) => v.actief !== false && v.geometrie?.type === 'Point').map((v) => ({
       type: 'Feature', geometry: v.geometrie,
-      properties: { id: v.id, soort: v.soort, naam: v.naam, label: `${v.naam}${v.max_ampere ? ` · ${v.max_ampere} A` : ''}`, gekozen: v.id === gekozen },
+      properties: { id: v.id, soort: v.soort, icoon: `fm-va-${v.soort}${v.water && !WATER_SOORTEN.has(v.soort) ? '-w' : ''}`, naam: v.soort === 'hydrant' ? '' : v.naam, label: v.soort === 'hydrant' ? '' : `${v.naam}${v.max_ampere ? ` · ${v.max_ampere} A` : ''}`, gekozen: v.id === gekozen, water: WATER_SOORTEN.has(v.soort) },
     })),
   };
 }
 
 // Kaarticonen per soort: vierkant (straatkast), rond met deksel (putkast), driehoek (losse), huisje (gebouw).
 export function zorgVoorVaIconen(map) {
-  if (map.hasImage('fm-va-straatkast')) return;
-  const maak = (soort) => {
+  if (map.hasImage('fm-va-hydrant')) return;
+  // Druppel (water), getekend rond (cx, cy) met grootte s.
+  const druppel = (x, cx, cy, s) => { x.beginPath(); x.moveTo(cx, cy - s); x.bezierCurveTo(cx + s * 0.9, cy - s * 0.1, cx + s * 0.8, cy + s * 0.9, cx, cy + s * 0.9); x.bezierCurveTo(cx - s * 0.8, cy + s * 0.9, cx - s * 0.9, cy - s * 0.1, cx, cy - s); x.closePath(); };
+  const maakWater = (soort) => {
+    const c = document.createElement('canvas'); c.width = 48; c.height = 48;
+    const x = c.getContext('2d'); x.lineWidth = 3; x.strokeStyle = '#fff'; x.fillStyle = KLEUR_WATER;
+    x.beginPath();
+    if (soort === 'hydrant') x.arc(24, 24, 15, 0, Math.PI * 2); else if (soort === 'waterkast') x.rect(8, 8, 32, 32); else { x.moveTo(24, 6); x.lineTo(42, 24); x.lineTo(24, 42); x.lineTo(6, 24); x.closePath(); }
+    x.fill(); x.stroke();
+    x.fillStyle = '#fff'; druppel(x, 24, 24, soort === 'hydrant' ? 8 : 9); x.fill();
+    map.addImage(`fm-va-${soort}`, x.getImageData(0, 0, 48, 48), { pixelRatio: 2 });
+  };
+  const maak = (soort, metWater = false) => {
     const c = document.createElement('canvas'); c.width = 48; c.height = 48;
     const x = c.getContext('2d');
     x.lineWidth = 3; x.strokeStyle = '#fff'; x.fillStyle = KLEUR;
@@ -74,15 +92,17 @@ export function zorgVoorVaIconen(map) {
     // Bliksem
     x.fillStyle = '#fff'; x.beginPath(); x.moveTo(26, 13); x.lineTo(17, 27); x.lineTo(23, 27); x.lineTo(21, 37); x.lineTo(31, 22); x.lineTo(25, 22); x.closePath(); x.fill();
     if (soort === 'putkast') { x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.arc(24, 24, 12, 0, Math.PI * 2); x.stroke(); }
-    map.addImage(`fm-va-${soort}`, x.getImageData(0, 0, 48, 48), { pixelRatio: 2 });
+    // Kast met ook water: blauwe druppel in de hoek.
+    if (metWater) { x.lineWidth = 2; x.strokeStyle = '#fff'; x.fillStyle = KLEUR_WATER; druppel(x, 39, 10, 8); x.fill(); x.stroke(); }
+    map.addImage(`fm-va-${soort}${metWater ? '-w' : ''}`, x.getImageData(0, 0, 48, 48), { pixelRatio: 2 });
   };
-  for (const [k] of SOORTEN) maak(k);
+  for (const [k] of SOORTEN) { if (WATER_SOORTEN.has(k)) maakWater(k); else { maak(k); maak(k, true); } }
 }
 
 export function vaKaartLagen() {
   return [
     { id: 'fm-va-kring', type: 'circle', source: 'fm-va', filter: ['get', 'gekozen'], paint: { 'circle-radius': 19, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#1d1d1b', 'circle-stroke-width': 2 } },
-    { id: 'fm-va', type: 'symbol', source: 'fm-va', layout: { 'icon-image': ['concat', 'fm-va-', ['get', 'soort']], 'icon-size': 1, 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'text-field': ['get', 'label'], 'text-size': 10.5, 'text-font': ['Noto Sans Bold'], 'text-offset': [0, 1.5], 'text-anchor': 'top', 'text-optional': true }, paint: { 'text-color': KLEUR, 'text-halo-color': '#fff', 'text-halo-width': 1.5, 'icon-opacity': 1, 'text-opacity': 1 } },
+    { id: 'fm-va', type: 'symbol', source: 'fm-va', layout: { 'icon-image': ['coalesce', ['get', 'icoon'], ['concat', 'fm-va-', ['get', 'soort']]], 'icon-size': ['interpolate', ['linear'], ['zoom'], 15, ['case', ['==', ['get', 'soort'], 'hydrant'], 0.01, 1], 16.5, ['case', ['==', ['get', 'soort'], 'hydrant'], 0.7, 1]], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'text-field': ['get', 'label'], 'text-size': 10.5, 'text-font': ['Noto Sans Bold'], 'text-offset': [0, 1.5], 'text-anchor': 'top', 'text-optional': true }, paint: { 'text-color': KLEUR, 'text-halo-color': '#fff', 'text-halo-width': 1.5, 'icon-opacity': 1, 'text-opacity': 1 } },
   ];
 }
 
