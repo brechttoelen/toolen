@@ -3,6 +3,7 @@
 // 3D-renders bij een item: links naar een interactieve viewer (bv. een Claude-artifact).
 // Bewaard in item.velden.renders = [{ naam, url }]; geen bestanden in de bucket.
 import { vraagTekst, bevestig } from './dialoog';
+import { Icoon } from './iconen';
 
 const veilig = (u) => { try { const x = new URL(u); return x.protocol === 'https:' ? x.href : null; } catch { return null; } };
 
@@ -13,11 +14,22 @@ export function RenderLijst({ renders }) {
     <div className="fm-stplan compact">
       {lijst.map((r) => (
         <div key={r.url} className="fm-stplan-rij">
-          <a href={veilig(r.url)} target="_blank" rel="noreferrer" title="3D-render openen">🧊 {r.naam || '3D-render'}</a>
+          <a href={veilig(r.url)} target="_blank" rel="noreferrer" title="3D-render openen"><Icoon naam="link" maat={14} /> {r.naam || '3D-render'}</a>
         </div>
       ))}
     </div>
   );
+}
+
+// In de kop van de 3D-weergave, naast het plan van de stellingbouwer: de gekoppelde 3D-renders.
+export function RenderKnoppen({ renders }) {
+  const lijst = (renders || []).filter((r) => veilig(r?.url));
+  if (!lijst.length) return null;
+  return lijst.map((r) => (
+    <a key={r.url} className="fm-stplan-pdf fm-3d-render" href={veilig(r.url)} target="_blank" rel="noreferrer" title={`3D-render openen: ${r.naam || '3D-render'}`}>
+      <Icoon naam="link" maat={16} /><span><b>{r.naam || '3D-render'}</b></span>
+    </a>
+  ));
 }
 
 export function RendersBewerken({ renders, ro, onZet }) {
@@ -32,7 +44,7 @@ export function RendersBewerken({ renders, ro, onZet }) {
     <div className="fm-stplan compact">
       {lijst.map((r) => (
         <div key={r.url} className="fm-stplan-rij">
-          <a href={veilig(r.url)} target="_blank" rel="noreferrer" title="3D-render openen">🧊 {r.naam || '3D-render'}</a>
+          <a href={veilig(r.url)} target="_blank" rel="noreferrer" title="3D-render openen"><Icoon naam="link" maat={14} /> {r.naam || '3D-render'}</a>
           {!ro && <button type="button" aria-label="Render weghalen" onClick={async () => { if (!(await bevestig(`"${r.naam || '3D-render'}" weghalen?`))) return; const rest = lijst.filter((x) => x.url !== r.url); onZet(rest.length ? rest : null); }}>×</button>}
         </div>
       ))}

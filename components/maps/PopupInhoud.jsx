@@ -46,10 +46,6 @@ export function PopupKop({ item, laag, element, kort = false }) {
   if (stel) element = { ...element, naam: 'Stelling' };
   return (
     <div className="kop">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{ width: 10, height: 10, background: laag?.kleur || '#686D76', flex: 'none' }} />
-        <span style={{ fontSize: 12, color: '#686D76' }}>{kort ? (element && element.naam !== titel ? element.naam : laag?.naam || '') : <>{laag?.naam || 'Zonder laag'}{element && element.naam !== titel ? ` · ${element.naam}` : ''}</>}</span>
-      </div>
       <strong style={{ fontSize: 16 }}>{titel}</strong>
       {tvCamTekst(item, element) && <span style={{ fontSize: 14, fontWeight: 600, color: '#1F2937' }}>{tvCamTekst(item, element)}</span>}
       {m && <span style={{ fontSize: 13, color: '#444' }}>{m}</span>}
