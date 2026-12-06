@@ -2255,6 +2255,7 @@ export default function Editor({ planId }) {
   // Een parking gekozen: alleen die parking met haar wagens, materiaal, route en shuttle blijft in kleur.
   // Een zone gekozen in het paneel: alles van die zone in kleur. Een parking aanklikken gaat voor.
   const [mobZone, setMobZone] = useState(null);
+  const [mobRechts, setMobRechts] = useState(true); // rechterpaneel van Parkeren (overzicht of zone)
   const [mobInstel, setMobInstel] = useState(null); // zone waarvan de instellingen open staan: alleen dan staat haar gebied op de kaart
   const wrFocus = useMemo(() => (mobR && geselecteerd && !extra.length ? parkingFocus(mobR, geselecteerd) : null) || (mobR && mobZone ? zoneFocus(mobR, mobZone) : null) || wrBasis, [mobR, geselecteerd, extra, mobZone, wrBasis]);
   const veiligRes = useMemo(() => (werkruimte === 'veiligheid' && plan ? (() => { try { return tentChecklist({ plan, items, elementenMap, opDeGrond, afstand: afstandTussen }); } catch { return null; } })() : null), [werkruimte, plan, items, elementenMap]);
@@ -4833,7 +4834,7 @@ export default function Editor({ planId }) {
   };
   const kiesWrTool = (t, y) => {
     setWrUitklap(null); setUitklap(null);
-    if (t.overzicht) { setTab(tab === 'sign' ? null : 'sign'); return; }
+    if (t.overzicht) { if (tab === 'sign' && mobRechts) setTab(null); else { setTab('sign'); setMobRechts(true); } return; }
     if (t.paneel) { setTab(tab === t.paneel ? wr.tab || null : t.paneel); return; }
     if (t.actie === 'bibliotheek') { setGereedschap('element'); setTab('bibliotheek'); return; }
     if (t.actie === 'laag') {
@@ -4889,6 +4890,14 @@ export default function Editor({ planId }) {
     const gr = GROEPEN.find((x) => x.tools.includes(t.id));
     if (gr) setLaatsteTool((l) => ({ ...l, [gr.id]: t.id }));
   };
+  const kiesMobZone = (id) => {
+    setMobRechts(true); setMobInstel(null);
+                    setMobZone(id); if (!id) return;
+                    setGeselecteerd(null); setExtra([]);
+                    const ids = mobR ? zoneFocus(mobR, id) : null; const map = mapRef.current;
+                    const k = ids?.size ? geo.kader(items.filter((x) => ids.has(x.id) && x.velden?.mob?.soort !== 'zone').map((x) => x.geometrie)) : null;
+                    if (map && k) { if (k[0] === k[2]) map.easeTo({ center: [k[0], k[1]], zoom: Math.max(map.getZoom(), 17) }); else map.fitBounds(k, { padding: 80, maxZoom: 19 }); }
+                  };
   const mobDelen = mobModus ? MOB_DELEN[signModus] : null;
   const wrTool = (id) => wrTools?.find((t) => t.id === id) || (mobDelen || []).flatMap((d) => d.tools).find((t) => t.id === id);
   // Keuzelijst links: klaar met kiezen/plaatsen (ander gereedschap, Esc) = terug naar het eigen paneel van de werkplek.
@@ -5682,13 +5691,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 <MobiliteitPaneel plan={plan} items={items} lagen={lagen} elementenMap={elementenMap} schrijven={schrijven} modus={signModus} onModus={setSignModus}
                   onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} onWijzigItem={(id, patch) => wijzigItem(id, patch)} geselecteerd={geselecteerd}
                   onTool={(id, extra) => { const t = wrTool(id); if (t) kiesWrTool(extra && t.vlak ? { ...t, vlak: { ...t.vlak, ...extra } } : t, 200); }}
-                  zone={mobZone} onZone={(id) => {
-                    setMobZone(id); if (!id) return;
-                    setGeselecteerd(null); setExtra([]);
-                    const ids = mobR ? zoneFocus(mobR, id) : null; const map = mapRef.current;
-                    const k = ids?.size ? geo.kader(items.filter((x) => ids.has(x.id) && x.velden?.mob?.soort !== 'zone').map((x) => x.geometrie)) : null;
-                    if (map && k) { if (k[0] === k[2]) map.easeTo({ center: [k[0], k[1]], zoom: Math.max(map.getZoom(), 17) }); else map.fitBounds(k, { padding: 80, maxZoom: 19 }); }
-                  }}
+                  zone={mobZone} onZone={kiesMobZone}
                   onExport={async (id) => { const m = await exporteer(id); if (typeof m === 'string' && m) setMelding(m); }} />
               )}
               {tab === 'sign' && heeftModule('signalisatie') && !(werkruimte === 'sign' && ['parkeren', 'shuttle', 'fiets'].includes(signModus)) && (
@@ -6192,10 +6195,11 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           {fout && plan && <div className="fm-zwevend" style={{ right: 12, top: 12, maxWidth: 420 }}><div className="fm-melding fout" style={{ display: 'flex', gap: 8 }}><span style={{ flex: 1 }}>{fout}</span><button onClick={() => setFout('')} style={{ border: 0, background: 'none', cursor: 'pointer' }} aria-label="Sluiten">×</button></div></div>}
         </div>
 
-        {!volScherm && mobR && mobZone && !item && !vastSel && (
+        {!volScherm && mobR && signModus === 'parkeren' && mobRechts && !item && !vastSel && (
           <MobZoneKaart plan={plan} items={items} lagen={lagen} elementenMap={elementenMap} schrijven={schrijven} zone={mobZone} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart}
+            onZone={kiesMobZone} onExport={async (id) => { const m = await exporteer(id); if (typeof m === 'string' && m) setMelding(m); }}
             onTool={(id, extra) => { const t = wrTool(id); if (t) kiesWrTool(extra && t.vlak ? { ...t, vlak: { ...t.vlak, ...extra } } : t, 200); }}
-            onInstel={setMobInstel} onSluit={() => { setMobZone(null); setMobInstel(null); }} />
+            onInstel={setMobInstel} onSluit={() => { setMobRechts(false); setMobInstel(null); }} />
         )}
         {!volScherm && vastSel && !item && (
           <aside className="fm-eigenschappen">
