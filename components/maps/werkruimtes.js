@@ -44,7 +44,8 @@ export const elCompound = (el) => el.categorie === 'TV-compound' && !elTvCamera(
 
 // Mobiliteit: de knop Tekenen opent een paneel (zoals Tekenen in het plan) met wat je in dit onderdeel tekent en
 // de elementen die je er vaak zet. Elk element komt in zijn eigen MOB-laag; onderaan de volledige bibliotheek.
-const PARKING_STIJL = { kleur: '#2563EB', streep: 'streep', dikte: 3, vuldekking: 0.12, label: true };
+// Goed zichtbaar op de luchtfoto, ook in een donkere zonekleur: volle lijn met witte rand en een stevige vulling.
+const PARKING_STIJL = { kleur: '#2563EB', streep: 'vol', dikte: 4, wit_rand: true, vuldekking: 0.35, label: true };
 const PARKING_LAAG = { laag: /^mob\s+parkings?\b/i, laagNaam: 'MOB Parkings', laagKleur: '#2563EB' };
 const SHUTTLE_LAAG = { laag: /^mob\s+(shuttle|bussen|opstap)/i, laagNaam: 'MOB Shuttle', laagKleur: '#0EA5E9' };
 const MOB_EL = {
@@ -77,15 +78,15 @@ export const MOB_DELEN = {
     { naam: 'Parking', tools: [
       { id: 'parking', naam: 'Parking', icoon: 'rechthoek', kort: 'Rechthoek: klik twee hoeken', vlak: { gereedschap: 'rechthoek', naam: 'Parking', stijl: PARKING_STIJL, velden: { mob: { soort: 'parking' } }, ...PARKING_LAAG }, uitleg: 'Teken de parking als rechthoek · de planning schat de plaatsen uit de oppervlakte; zet er wagens in en ze worden geteld' },
       { id: 'parkingvrij', naam: 'Parking in vrije vorm', icoon: 'vlak', kort: 'Klik de hoekpunten', vlak: { gereedschap: 'vlak', naam: 'Parking', stijl: PARKING_STIJL, velden: { mob: { soort: 'parking' } }, ...PARKING_LAAG }, uitleg: 'Teken de parking als veelhoek (klik de hoeken, dubbelklik om te sluiten)' },
-      { id: 'aanrijroute', naam: 'Aanrijroute', icoon: 'navigeer', kort: 'Lijn naar de parking of de zone', lijn: { naam: 'Aanrijroute', stijl: { kleur: '#2563EB', dikte: 4 }, velden: { mob: { soort: 'aanrijroute' } }, laag: /^mob\s+aanrij/i, laagNaam: 'MOB Aanrijroutes', laagKleur: '#2563EB' }, uitleg: 'Teken de route naar de parking · kies daarna de zone en de dagen waarop ze geldt' },
-      { id: 'mobzone', naam: 'Zone', icoon: 'vlak', kort: 'Gebied van een kleurzone', vlak: { gereedschap: 'vlak', naam: 'Zone', stijl: { kleur: '#686D76', streep: 'streep', dikte: 2, vuldekking: 0.05, label: true }, velden: { mob: { soort: 'zone' } }, laag: /^mob\s+zones?\b/i, laagNaam: 'MOB Zones', laagKleur: '#686D76' }, uitleg: 'Teken het gebied van de zone (klik de hoeken, dubbelklik om te sluiten) · een zone telt geen plaatsen' },
+      { id: 'aanrijroute', naam: 'Aanrijroute', icoon: 'navigeer', kort: 'Lijn naar de parking of de zone', lijn: { naam: 'Aanrijroute', stijl: { kleur: '#2563EB', dikte: 5, wit_rand: true }, velden: { mob: { soort: 'aanrijroute' } }, laag: /^mob\s+aanrij/i, laagNaam: 'MOB Aanrijroutes', laagKleur: '#2563EB' }, uitleg: 'Teken de route naar de parking · kies daarna de zone en de dagen waarop ze geldt' },
+      { id: 'mobzone', naam: 'Zone', icoon: 'vlak', kort: 'Gebied van een kleurzone', vlak: { gereedschap: 'vlak', naam: 'Zone', stijl: { kleur: '#686D76', streep: 'streep', dikte: 3, wit_rand: true, label: true }, velden: { mob: { soort: 'zone' } }, laag: /^mob\s+zones?\b/i, laagNaam: 'MOB Zones', laagKleur: '#686D76' }, uitleg: 'Teken het gebied van de zone (klik de hoeken, dubbelklik om te sluiten) · een zone telt geen plaatsen' },
     ] },
     { naam: 'Elementen', tools: [MOB_EL.wagens, MOB_EL.hekken, MOB_EL.rijplaten, MOB_EL.licht, MOB_EL.bib] },
   ],
   shuttle: [
     { naam: 'Shuttle', tools: [
       { id: 'halte', naam: 'Halte', icoon: 'punt', kort: 'Klik waar de halte is', punt: { naam: 'Halte', stijl: { kleur: '#0EA5E9', icoon: 'bus' }, velden: { mob: { soort: 'halte' } }, ...SHUTTLE_LAAG }, uitleg: 'Klik waar de halte is' },
-      { id: 'shuttlelijn', naam: 'Shuttlelijn', icoon: 'lijn', kort: 'Van halte tot halte', lijn: { naam: 'Shuttle', stijl: { kleur: '#0EA5E9', dikte: 4, streep: 'streep' }, velden: { mob: { soort: 'shuttle' } }, ...SHUTTLE_LAAG }, uitleg: 'Teken de rit van halte tot halte · vul daarna rittijd en aantal bussen in voor de capaciteit' },
+      { id: 'shuttlelijn', naam: 'Shuttlelijn', icoon: 'lijn', kort: 'Van halte tot halte', lijn: { naam: 'Shuttle', stijl: { kleur: '#0EA5E9', dikte: 4, streep: 'streep', wit_rand: true }, velden: { mob: { soort: 'shuttle' } }, ...SHUTTLE_LAAG }, uitleg: 'Teken de rit van halte tot halte · vul daarna rittijd en aantal bussen in voor de capaciteit' },
       { id: 'route', naam: 'Route langs de weg', icoon: 'navigeer', kort: 'Klik start en tussenpunten', profiel: 'car' },
     ] },
     { naam: 'Elementen', tools: [MOB_EL.bussen, MOB_EL.hekken, MOB_EL.licht, MOB_EL.bib] },
