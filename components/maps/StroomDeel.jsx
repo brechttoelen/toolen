@@ -129,12 +129,12 @@ export default function StroomDeel({ sd, map, items, lagen = [], onSluit, onBinn
         if (r.k.s.rol !== 'verbruiker' && r.k.s.rol !== 'kast') continue;
         if (r.k.item.velden?.binnen) continue; // binnen: per gebouw hieronder
         const id = basisId(r.k.id); const it = r.k.item;
-        const x = rijen.get(id) || { id, naam: (it.naam || r.k.el?.naam || r.k.naam || '').trim() || 'Zonder naam', rol: r.k.s.rol, aansl: [], kw: 0, op: new Set(), los: false, pos: it.geometrie ? middenVan(it.geometrie) : null, item: it };
+        const x = rijen.get(id) || { id, el: r.k.el, naam: (it.naam || r.k.el?.naam || r.k.naam || '').trim() || 'Zonder naam', rol: r.k.s.rol, aansl: [], kw: 0, op: new Set(), los: false, pos: it.geometrie ? middenVan(it.geometrie) : null, item: it };
         x.aansl.push(`${r.k.s.ampere || '?'} A`); x.kw += Number(r.k.s.kw) || 0; x.op.add(p.nr); rijen.set(id, x);
       }
       for (const x of d.los || []) {
         if (x.rol === 'binnen') continue;
-        const id = basisId(x.item.id); const y = rijen.get(id) || { id, naam: x.naam, rol: x.rol, aansl: [], kw: 0, op: new Set(), los: true, pos: x.pos, item: x.item };
+        const id = basisId(x.item.id); const y = rijen.get(id) || { id, el: x.el, naam: x.naam, rol: x.rol, aansl: [], kw: 0, op: new Set(), los: true, pos: x.pos, item: x.item };
         y.los = true; y.losTekst = x.aansluiting; y.kw += Number(x.kw) || 0; rijen.set(id, y);
       }
       for (const x of rijen.values()) {
@@ -144,7 +144,7 @@ export default function StroomDeel({ sd, map, items, lagen = [], onSluit, onBinn
         voeg(zoneVan(x.pos, x.item), (
           <button key={x.id} className="fm-stroomkaart" onClick={() => vlieg(x.pos)}>
             <span className={`fm-stroomstatus${x.los ? ' los' : ''}`} aria-label={x.los ? 'Nog aan te sluiten' : 'Aangesloten'} />
-            <span className="tekst"><b>{x.naam}</b><span>{[x.rol === 'kast' ? 'Kast' : null, wat || null, x.kw ? `${g1(x.kw, 1)} kW` : null].filter(Boolean).join(' · ')}</span>
+            <span className="tekst"><b>{x.naam}</b><span>{[x.el?.naam && x.el.naam !== x.naam ? x.el.naam : x.rol === 'kast' ? 'Kast' : null, wat || null, x.kw ? `${g1(x.kw, 1)} kW` : null].filter(Boolean).join(' · ')}</span>
               <span className={x.los ? 'los' : 'op'}>{x.los ? (x.op.size ? `deels op ${[...x.op].join(', ')} · rest nog aan te sluiten` : 'nog aan te sluiten') : `op ${[...x.op].join(', ')}`}</span></span>
           </button>
         ));
@@ -152,7 +152,7 @@ export default function StroomDeel({ sd, map, items, lagen = [], onSluit, onBinn
       if (!alleenLos) for (const x of d.autonoom || []) voeg('Eigen generator', (
         <button key={x.item.id} className="fm-stroomkaart" onClick={() => vlieg(x.pos)}>
           <span className="fm-stroomstatus eigen" aria-label="Eigen generator" />
-          <span className="tekst"><b>{x.naam}</b><span>{x.kva ? `eigen generator ${g1(x.kva, 1)} kVA` : 'eigen generator'}</span></span>
+          <span className="tekst"><b>{x.naam}</b><span>{[x.el?.naam && x.el.naam !== x.naam ? x.el.naam : null, x.kva ? `eigen generator ${g1(x.kva, 1)} kVA` : 'eigen generator'].filter(Boolean).join(' · ')}</span></span>
         </button>
       ));
       for (const g of d.binnen) voeg('Binnen', (
