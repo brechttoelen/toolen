@@ -539,8 +539,7 @@ function NieuweOntvanger({ eigen = [], zicht = null, lagen = [], onMaak, onAnnul
         </div>
         <p className="fm-sub" style={{ margin: '6px 0 0' }}>{s?.uitleg}. Achteraf aan te passen.</p>
       </div>
-      {zicht && <label className="fm-vink"><input type="checkbox" checked={zoalsNu} onChange={(e) => setZoalsNu(e.target.checked)} />Zoals ik het nu zie: {zicht.laag_ids.length} van de {lagen.length} lagen{zicht.fase ? ', enkel de gekozen fase' : ''}</label>}
-      <p className="fm-sub" style={{ margin: 0 }}>{zoalsNu ? 'Hij krijgt enkel de lagen die nu aan staan.' : 'Hij krijgt eerst het hele plan.'} Daarna kies je de lagen, het kader en wat er nog bij moet.</p>
+      {zicht && <label className="fm-vink fm-dl-zoalsnu"><input type="checkbox" checked={zoalsNu} onChange={(e) => setZoalsNu(e.target.checked)} /><span>Zoals ik het nu zie <span className="fm-sub">({zicht.laag_ids.length} van {lagen.length} lagen)</span></span></label>}
       <div className="t-rij" style={{ gap: 8 }}>
         <button type="button" className="t-knop" onClick={onAnnuleer}>Annuleren</button>
         <button type="submit" className="t-knop hoofd" disabled={!naam.trim() || bezig}>{bezig ? 'Bezig…' : 'Ontvanger maken'}</button>

@@ -2854,28 +2854,79 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 .fm-chat-knop { position: relative; width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid #E5E7EB; border-radius: 8px; background: #fff; cursor: pointer; color: #1F2937; }
 .fm-chat-knop.aan, .fm-chat-knop:hover { background: #F3F4F6; }
 .fm-chat-badge { position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; border-radius: 8px; background: #DC2626; color: #fff; font-size: 10px; font-weight: 600; display: grid; place-items: center; padding: 0 4px; }
-.fm-chat-paneel { position: absolute; top: calc(100% + 8px); right: 0; width: 340px; max-width: calc(100vw - 24px); height: min(480px, calc(100vh - 120px)); background: #fff; border: 1px solid #E5E7EB; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.16); display: flex; flex-direction: column; z-index: 1300; overflow: hidden; }
-.fm-chat-kop { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #E5E7EB; }
+.fm-chat-badge.klein { top: -4px; right: -6px; min-width: 14px; height: 14px; font-size: 9px; }
+.fm-chat-paneel { position: absolute; top: calc(100% + 8px); right: 0; width: 380px; max-width: calc(100vw - 24px); height: min(600px, calc(100vh - 110px)); background: #fff; border: 1px solid #E5E7EB; border-radius: 12px; box-shadow: 0 12px 36px rgba(0,0,0,.18); display: flex; flex-direction: column; z-index: 1300; overflow: hidden; }
+.fm-chat-kop { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #E5E7EB; background: #fff; min-height: 52px; box-sizing: border-box; }
+.fm-chat-kop > b { font-size: 16px; }
 .fm-chat-kop .fm-sub { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fm-chat-lijst { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: #F9FAFB; }
-.fm-chat-bericht { align-self: flex-start; max-width: 85%; background: #fff; border: 1px solid #E5E7EB; border-radius: 10px; padding: 6px 9px; font-size: 13px; }
-.fm-chat-bericht.ik { align-self: flex-end; background: #EFF6FF; border-color: #BFDBFE; }
-.fm-chat-wie { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: #374151; margin-bottom: 2px; }
-.fm-chat-stip { width: 8px; height: 8px; border-radius: 50%; }
-.fm-chat-online { width: 6px; height: 6px; border-radius: 50%; background: #16A34A; }
-.fm-chat-tekst { white-space: pre-wrap; word-break: break-word; }
-.fm-chat-item { margin-top: 4px; border: 0; background: #E0E7FF; color: #3730A3; border-radius: 4px; padding: 2px 6px; font-size: 11px; cursor: pointer; }
-.fm-chat-tijd { font-size: 10px; color: #9CA3AF; margin-top: 2px; display: flex; gap: 8px; }
-.fm-chat-weg { border: 0; background: none; padding: 0; color: #9CA3AF; font-size: 10px; cursor: pointer; text-decoration: underline; }
-.fm-chat-invoer { border-top: 1px solid #E5E7EB; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.fm-chat-kop .titel { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.fm-chat-kop .titel b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fm-chat-terug { position: relative; border: 0; background: none; padding: 4px; margin-left: -4px; cursor: pointer; color: #1F2937; display: grid; place-items: center; border-radius: 6px; }
+.fm-chat-terug:hover { background: #F3F4F6; }
+.fm-chat-av { position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 14px; font-weight: 600; letter-spacing: .02em; }
+.fm-chat-av.klein { width: 28px; height: 28px; font-size: 11px; }
+.fm-chat-av-online { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; background: #16A34A; border: 2px solid #fff; }
+.fm-chat-av.klein .fm-chat-av-online { width: 9px; height: 9px; }
+.fm-chat-av-plek { flex: none; width: 28px; }
+.fm-chat-gesprekken { flex: 1; overflow-y: auto; padding: 4px 0; }
+.fm-chat-gesprek { width: 100%; display: flex; align-items: center; gap: 12px; padding: 9px 14px; border: 0; background: none; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+.fm-chat-gesprek:hover { background: #F5F5F4; }
+.fm-chat-gesprek .midden { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; border-bottom: 1px solid #F3F4F6; padding-bottom: 9px; margin-bottom: -9px; }
+.fm-chat-gesprek .rij1, .fm-chat-gesprek .rij2 { display: flex; align-items: center; gap: 8px; }
+.fm-chat-gesprek .rij1 b { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fm-chat-gesprek .tijd { font-size: 11px; color: #6B7280; flex: none; }
+.fm-chat-gesprek .voorbeeld { flex: 1; min-width: 0; font-size: 13px; color: #6B7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fm-chat-gesprek .voorbeeld.typt { color: #15803D; font-style: italic; }
+.fm-chat-gesprek .teller { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #16A34A; color: #fff; font-size: 11px; font-weight: 600; display: grid; place-items: center; box-sizing: border-box; }
+.fm-chat-gesprek.nieuw .tijd { color: #15803D; font-weight: 600; }
+.fm-chat-gesprek.nieuw .voorbeeld { color: #1F2937; }
+.fm-chat-sectie { padding: 14px 14px 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #6B7280; }
+.fm-chat-zoek { padding: 4px 14px 6px; }
+.fm-chat-zoek input { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 7px 10px; border: 1px solid #E5E7EB; border-radius: 8px; background: #F9FAFB; }
+.fm-chat-lijst { flex: 1; overflow-y: auto; padding: 8px 10px 10px; display: flex; flex-direction: column; background: #F1EEE8; }
+.fm-chat-leeg { margin: auto 16px; padding: 10px 12px; text-align: center; font-size: 12px; color: #57534E; background: #FEF9C3; border-radius: 8px; }
+.fm-chat-dag { display: flex; justify-content: center; margin: 10px 0 6px; position: sticky; top: 0; z-index: 1; }
+.fm-chat-dag span { font-size: 11px; font-weight: 600; color: #57534E; background: #fff; border-radius: 8px; padding: 3px 10px; box-shadow: 0 1px 1px rgba(0,0,0,.08); text-transform: capitalize; }
+.fm-chat-regel { display: flex; align-items: flex-end; gap: 6px; margin-top: 2px; }
+.fm-chat-regel.eerste { margin-top: 8px; }
+.fm-chat-regel.ik { justify-content: flex-end; }
+.fm-chat-ballon { position: relative; max-width: 78%; background: #fff; border-radius: 10px; padding: 6px 9px 7px; font-size: 13.5px; line-height: 1.38; box-shadow: 0 1px 1px rgba(0,0,0,.08); color: #1F2937; transition: background .3s; }
+.fm-chat-regel.ik .fm-chat-ballon { background: #DCF2DA; }
+.fm-chat-regel.eerste:not(.ik) .fm-chat-ballon { border-top-left-radius: 3px; }
+.fm-chat-regel.eerste.ik .fm-chat-ballon { border-top-right-radius: 3px; }
+.fm-chat-ballon.flits { background: #FDE68A !important; }
+.fm-chat-ballon .wie { font-size: 12px; font-weight: 600; margin-bottom: 1px; }
+.fm-chat-ballon .tekst { white-space: pre-wrap; word-break: break-word; }
+.fm-chat-ballon .tijd { float: right; margin: 6px 0 -4px 10px; font-size: 10.5px; color: #78716C; line-height: 1; }
+.fm-chat-ballon .acties { position: absolute; top: -10px; right: 4px; display: none; gap: 2px; background: #fff; border: 1px solid #E5E7EB; border-radius: 8px; padding: 2px; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+.fm-chat-regel.ik .fm-chat-ballon .acties { right: auto; left: 4px; }
+.fm-chat-ballon:hover .acties, .fm-chat-ballon:focus-within .acties { display: flex; }
+.fm-chat-ballon .acties button { border: 0; background: none; padding: 3px 5px; cursor: pointer; color: #4B5563; border-radius: 5px; display: grid; place-items: center; }
+.fm-chat-ballon .acties button:hover { background: #F3F4F6; color: #111827; }
+.fm-chat-citaat { display: flex; flex-direction: column; width: 100%; text-align: left; border: 0; border-left: 3px solid #A8A29E; background: rgba(0,0,0,.05); border-radius: 5px; padding: 4px 7px; margin: 1px 0 4px; cursor: pointer; font: inherit; font-size: 12px; color: #44403C; }
+.fm-chat-citaat span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.fm-chat-item { display: inline-flex; align-items: center; gap: 4px; margin: 1px 0 4px; border: 0; background: rgba(37,99,235,.1); color: #1D4ED8; border-radius: 6px; padding: 3px 7px; font-size: 12px; font-weight: 600; cursor: pointer; max-width: 100%; }
+.fm-chat-item:hover { background: rgba(37,99,235,.18); }
+.fm-chat-ballon.typt { display: flex; gap: 4px; padding: 10px 12px; margin-top: 6px; }
+.fm-chat-ballon.typt span { width: 6px; height: 6px; border-radius: 50%; background: #A8A29E; animation: fm-chat-typt 1.2s infinite ease-in-out; }
+.fm-chat-ballon.typt span:nth-child(2) { animation-delay: .15s; }
+.fm-chat-ballon.typt span:nth-child(3) { animation-delay: .3s; }
+@keyframes fm-chat-typt { 0%, 60%, 100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-3px); opacity: 1; } }
+.fm-chat-invoer { border-top: 1px solid #E5E7EB; padding: 8px; display: flex; flex-direction: column; gap: 6px; background: #FAFAF9; }
+.fm-chat-bijlage { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #E5E7EB; border-radius: 8px; padding: 6px 8px; font-size: 12px; color: #44403C; }
+.fm-chat-bijlage .streep { align-self: stretch; width: 3px; border-radius: 2px; }
+.fm-chat-bijlage .inhoud { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fm-chat-bijlage .inhoud span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #6B7280; }
 .fm-chat-rij { display: flex; gap: 6px; align-items: flex-end; }
-.fm-chat-rij textarea { flex: 1; resize: none; font: inherit; font-size: 13px; border: 1px solid #D1D5DB; border-radius: 6px; padding: 6px 8px; }
-.fm-chat-bericht.prive { border-style: dashed; border-color: #A78BFA; }
-.fm-chat-bericht.ik.prive { background: #F5F3FF; }
-.fm-chat-prive { font-size: 10px; font-weight: 600; color: #6D28D9; margin-bottom: 2px; }
-.fm-chat-wie { cursor: pointer; }
-.fm-chat-aan { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #4B5563; }
-.fm-chat-aan select { flex: 1; font: inherit; font-size: 12px; padding: 3px 4px; border: 1px solid #D1D5DB; border-radius: 6px; }
+.fm-chat-rij textarea { flex: 1; resize: none; font: inherit; font-size: 14px; line-height: 1.35; border: 1px solid #E5E7EB; border-radius: 18px; padding: 8px 14px; background: #fff; max-height: 132px; box-sizing: border-box; outline: none; }
+.fm-chat-rij textarea:focus { border-color: #A8A29E; }
+.fm-chat-rond { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1px solid #E5E7EB; background: #fff; color: #4B5563; display: grid; place-items: center; cursor: pointer; }
+.fm-chat-rond.aan { background: #DBEAFE; border-color: #93C5FD; color: #1D4ED8; }
+.fm-chat-rond.stuur { background: #1d1d1b; border-color: #1d1d1b; color: #fff; }
+.fm-chat-rond.stuur:disabled { background: #D6D3D1; border-color: #D6D3D1; cursor: default; }
+@media (max-width: 640px) {
+  .fm-chat-paneel { position: fixed; inset: 0; width: auto; max-width: none; height: auto; border-radius: 0; border: 0; }
+}
 /* Onderdeel van een deellink: knoppen onder de tekst, zodat de naam niet in een smalle kolom geperst wordt. */
 .fm-dl-deel { grid-template-columns: 88px minmax(0, 1fr); align-items: start; }
 .fm-dl-deel > .fm-dl-beeld { grid-row: span 2; }
@@ -2932,3 +2983,6 @@ div.fm-meldrij { cursor: default; }
 button.fm-meldrij:hover { background: #EEF0F3; } button.fm-meldrij.fout:hover { background: #FDE8E8; }
 .fm-vastelagen { border-top: 1px solid #E8E8E6; margin-top: 6px; }
 .fm-vastelagen .fm-laag { cursor: default; }
+
+.fm-dl-zoalsnu { display: flex !important; flex-direction: row !important; align-items: center; justify-content: flex-start; gap: 8px; text-align: left; width: 100%; }
+.fm-dl-zoalsnu input { margin: 0; flex: none; }

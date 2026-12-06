@@ -5293,7 +5293,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             </div>
           );
         })()}
-        {profiel?.id && <PlanChat planId={planId} mijnId={profiel.id} mijnNaam={mijnNaam} anderen={anderen} chatRef={chatRef} gekozen={item || null}
+        {profiel?.id && <PlanChat planId={planId} mijnId={profiel.id} mijnNaam={mijnNaam} anderen={anderen} chatRef={chatRef} gekozen={item || null} zendTypt={(p) => liveRef.current?.typt?.(p)}
           naamVan={(id) => { const it = items.find((x) => x.id === id); return it ? it.naam || elementenMap.get(it.element_id)?.naam || 'Item' : null; }}
           onToon={(id) => { const it = items.find((x) => x.id === id); if (it) { zoomNaar(it); setGeselecteerd(id); } }} />}
         <Aanwezigen anderen={anderen} items={items} muisAan={muisAan} onMuisAan={setMuisAan}

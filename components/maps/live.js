@@ -32,6 +32,9 @@ export function startLive({ client, planId, sleutel, onItem, onWeg, onLaag, onPl
       .on('postgres_changes', { event: 'UPDATE', schema: 'maps', table: 'plannen', filter: `id=eq.${planId}` }, (p) => { if (p.table === 'plannen' && p.new?.id) onPlan?.(p.new); })
       .on('postgres_changes', { event: '*', schema: 'maps', table: 'opmerkingen', filter: `plan_id=eq.${planId}` }, (p) => { if (p.table === 'opmerkingen') onOpmerking?.(p.new); })
       .on('postgres_changes', { event: 'INSERT', schema: 'maps', table: 'plan_chat', filter: `plan_id=eq.${planId}` }, (p) => { if (p.table === 'plan_chat' && p.new?.id) onChat?.(p.new); })
+      // Weghalen: Realtime filtert DELETE niet op kolommen; enkel het id komt mee, de chat negeert onbekende ids.
+      .on('postgres_changes', { event: 'DELETE', schema: 'maps', table: 'plan_chat' }, (p) => { if (p.table === 'plan_chat' && p.old?.id) onChat?.({ _weg: p.old.id }); })
+      .on('broadcast', { event: 'typt' }, ({ payload }) => onChat?.({ _typt: payload }))
       .on('presence', { event: 'sync' }, () => { if (k === kanaal) onAanwezig?.(k.presenceState()); })
       .on('broadcast', { event: 'muis' }, ({ payload }) => onMuis?.(payload))
       .on('broadcast', { event: 'bericht' }, ({ payload }) => onBericht?.(payload))
@@ -72,6 +75,7 @@ export function startLive({ client, planId, sleutel, onItem, onWeg, onLaag, onPl
       if (Date.now() - muisTijd > 100) zend(); else muisWacht = setTimeout(zend, 100);
     },
     bericht(payload) { try { kanaal?.send({ type: 'broadcast', event: 'bericht', payload: { sleutel, ...payload } }); } catch {} },
+    typt(payload) { try { kanaal?.send({ type: 'broadcast', event: 'typt', payload }); } catch {} },
   };
 }
 
