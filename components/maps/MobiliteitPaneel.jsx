@@ -75,7 +75,12 @@ function DagTabs({ planId, dag, perDag, cijfer }) {
 
 // De kaart van één parking (zoals in het ontwerp): zone, plaatsen op de gekozen dag, delen, per dag, aanrijroute,
 // shuttle en materiaal. Alles om te lezen; instellen gebeurt onder "Aanpassen".
-function Regel({ titel, children }) { return <div className="fm-mobkaart-blok"><div className="titel">{titel}</div>{children}</div>; }
+// Een blok op de kaart: kop met telling, inhoud eronder. Met `klap` is het in te klappen (lange lijsten staan dicht).
+function Regel({ titel, tel = null, klap = false, open = true, children }) {
+  const kop = <><span>{titel}</span>{tel != null && <small>{tel}</small>}</>;
+  if (klap) return <details className="fm-mobkaart-blok" open={open}><summary className="titel">{kop}</summary><div className="inhoud">{children}</div></details>;
+  return <div className="fm-mobkaart-blok"><div className="titel">{kop}</div><div className="inhoud">{children}</div></div>;
+}
 function ParkingKaart({ item, r, onKiesItem, planId, perDag }) {
   const p = r.parkingVan.get(item.id); if (!p) return null;
   const g = r.groepen.find((x) => x.id === p.groep); const dagen = r.inst.dagen || [];
@@ -86,12 +91,14 @@ function ParkingKaart({ item, r, onKiesItem, planId, perDag }) {
     : <div key={key} className="fm-mobkaart-rij"><span>{naam}</span><b>{rechts}</b></div>);
   return (
     <div className="fm-mobkaart">
+      <div className="fm-mobkop">
       <div className="fm-mobtitel" style={{ borderColor: g?.kleur || '#686D76' }}>
         <small>{g?.naam || 'Geen zone'}{!hoofd ? ` · deel van ${p.naam}` : ''}</small>
         <strong>{item.naam || 'Parking'}</strong>
         <span>{p.dicht ? 'dicht' : `${g0(p.plaatsen)} plaatsen`}{dagNaam ? ` op ${dagNaam.toLowerCase()}` : ''}{p.dicht ? '' : ` · ${p.bron}`}</span>
       </div>
       {perDag && <DagTabs planId={planId} dag={r.dag} perDag={perDag} cijfer={(rr) => { const q = rr.parkingVan.get(p.it.id); return q ? (q.dicht ? 'dicht' : q.plaatsen) : null; }} />}
+      </div>
       {p.delen.length > 1 && <Regel titel="Delen">{p.delen.map((x, i) => rij(x.it.id, x.it.id === item.id ? `${x.naam} (dit vlak)` : `${x.naam}${p.delen.filter((y) => y.naam === x.naam).length > 1 ? ` ${i + 1}` : ''}`, p.samen != null ? '' : x.dicht ? 'dicht' : g0(x.plaatsen), x.it.id === item.id ? null : x.it.id))}</Regel>}
       <Regel titel="Aanrijroute">
         {p.routes.map((x) => rij(x.it.id, x.naam, `${g0(x.km, 1)} km`, x.it.id))}
@@ -102,7 +109,7 @@ function ParkingKaart({ item, r, onKiesItem, planId, perDag }) {
         {p.haltes.map((x) => rij(x.it.id, x.naam, 'halte', x.it.id))}
         {!p.shuttles.length && !p.haltes.length && <div className="leeg">Geen shuttle{dagNaam ? ` op ${dagNaam.toLowerCase()}` : ''}.</div>}
       </Regel>
-      <Regel titel="Materiaal">
+      <Regel titel="Materiaal" tel={p.materiaal.length} klap open={p.materiaal.length <= 4}>
         {p.materiaal.map((x) => <div key={x.el.id} className="fm-mobkaart-rij"><span>{x.naam}</span><b>{g0(x.stuks)}{x.meter > 0 ? ` · ${g0(x.meter)} m` : ''}</b></div>)}
         {!p.materiaal.length && <div className="leeg">Nog niets in of binnen {g0(r.marge)} m van de parking.</div>}
       </Regel>
@@ -479,22 +486,24 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
         <div className="fm-paneelkop"><span className="fm-paneelnaam">Parkeren</span><button className="fm-sluit" aria-label="Overzicht sluiten" onClick={onSluit}>×</button></div>
         <div className="fm-sectie">
           <div className="fm-mobkaart">
+            <div className="fm-mobkop">
             <div className="fm-mobtitel" style={{ borderColor: '#022056' }}>
               <small>Alle zones</small>
               <strong>{g0(zeker)} plaatsen{opDag}</strong>
               <span>{openP} parkings{r.parkings.length > openP ? ` · ${r.parkings.length - openP} dicht` : ''}{r.plaatsenGeschat > 0 ? ` · + ongeveer ${g0(r.plaatsenGeschat)} geschat bij ${r.parkingsGeschat} zonder aantal` : ''}</span>
             </div>
             <DagTabs planId={plan.id} dag={r.dag} perDag={perDag} cijfer={(rr) => rr.plaatsen - rr.plaatsenGeschat} />
+            </div>
             {r.nodig != null && <div className="fm-sub" style={{ color: zeker < r.nodig ? '#B91C1C' : '#15803D' }}>{zeker < r.nodig ? `${g0(r.nodig - zeker)} te weinig (nodig ${g0(r.nodig)})` : `nodig ${g0(r.nodig)}`}</div>}
-            <Regel titel="Zones">
+            <Regel titel="Zones" tel={r.groepen.length}>
               {r.groepen.map((x) => <button key={x.id} type="button" className="fm-mobkaart-rij" onClick={() => onZone(x.id)}><span><i className="stipje" style={{ background: x.kleur }} />{x.naam}</span><b>{g0(x.plaatsen)}{x.nodig != null ? ` / ${g0(x.nodig)}` : ''}</b></button>)}
               {!r.groepen.length && <div className="leeg">Nog geen zones.</div>}
             </Regel>
-            <Regel titel="Shuttlelijnen">
+            <Regel titel="Shuttlelijnen" tel={r.alleShuttles.length} klap open={false}>
               {r.alleShuttles.map((x) => rij(x.it.id, x.naam, x.rijdt ? (dagNaam ? 'rijdt' : x.dagen || 'elke dag') : 'rijdt niet'))}
               {!r.alleShuttles.length && <div className="leeg">Nog geen shuttlelijnen.</div>}
             </Regel>
-            <Regel titel="Materiaal op de parkings">
+            <Regel titel="Materiaal op de parkings" tel={r.materiaalTotaal.length} klap open={false}>
               {matRijen(r.materiaalTotaal)}
               {!r.materiaalTotaal.length && <div className="leeg">Nog geen hekken, rijplaten of lichtmasten in de MOB-lagen.</div>}
               {r.materiaalLos.length > 0 && <div className="fm-sub" style={{ marginTop: 4 }}>Hoort nog nergens bij: {r.materiaalLos.map((x) => `${g0(x.stuks)} × ${x.naam}`).join(', ')}</div>}
@@ -528,13 +537,15 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
       <div className="fm-paneelkop"><button type="button" className="fm-mobterug" onClick={() => onZone(null)}>‹ Alle zones</button><span style={{ flex: 1 }} /><button className="fm-sluit" aria-label="Sluiten" onClick={onSluit}>×</button></div>
       <div className="fm-sectie">
         <div className="fm-mobkaart">
+          <div className="fm-mobkop">
           <div className="fm-mobtitel" style={{ borderColor: g.kleur }}>
             <small>Zone</small>
             <strong>{g.naam}</strong>
             <span>{g0(g.plaatsen)} plaatsen{opDag} · {g.parkings.length} parking{g.parkings.length === 1 ? '' : 's'}{g.nodig != null ? (g.plaatsen < g.nodig ? ` · ${g0(g.nodig - g.plaatsen)} te weinig` : ` · nodig ${g0(g.nodig)}`) : ''}</span>
           </div>
           <DagTabs planId={plan.id} dag={r.dag} perDag={perDag} cijfer={(rr) => rr.groepen.find((x) => x.id === zone)?.plaatsen ?? 0} />
-          <Regel titel="Parkings">
+          </div>
+          <Regel titel="Parkings" tel={g.parkings.length}>
             {g.parkings.map((p) => rij(p.it.id, p.naam, plaatsTekst(p)))}
             {!g.parkings.length && <div className="leeg">Nog geen parkings in deze zone.</div>}
           </Regel>
@@ -547,7 +558,7 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
             {g.haltes.map((x) => rij(x.it.id, x.naam, 'halte'))}
             {!g.shuttles.length && !g.haltes.length && <div className="leeg">Geen shuttle{opDag}.</div>}
           </Regel>
-          <Regel titel="Materiaal">
+          <Regel titel="Materiaal" tel={mat.size} klap open={mat.size <= 4}>
             {matRijen([...mat.values()].sort((a, b) => a.naam.localeCompare(b.naam, 'nl')))}
             {!mat.size && <div className="leeg">Nog niets bij de parkings van deze zone.</div>}
           </Regel>

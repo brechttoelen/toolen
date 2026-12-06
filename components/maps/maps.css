@@ -3155,3 +3155,23 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
 .fm-mobkaart-rij .stipje { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; }
 .fm-mobterug { border: 0; background: none; padding: 0; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; color: inherit; }
 .fm-mobterug:hover { text-decoration: underline; }
+
+/* Mobiliteit rechts: vaste kop met dagtabs, blokken als kaartjes */
+.fm-mobkop { position: sticky; top: 0; z-index: 3; background: #fff; margin: -10px -12px 0; padding: 10px 12px 10px; border-bottom: 1px solid var(--fm-rand); display: flex; flex-direction: column; gap: 10px; }
+.fm-mobkaart { gap: 12px; }
+.fm-mobkaart-blok { border: 1px solid var(--fm-rand); border-radius: 8px; background: #fff; overflow: hidden; }
+.fm-mobkaart-blok > .titel { display: flex; align-items: center; gap: 8px; margin: 0; padding: 7px 10px; background: var(--fm-bg, #f6f6f4); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #1d1d1b; }
+.fm-mobkaart-blok > .titel span { flex: 1; }
+.fm-mobkaart-blok > .titel small { font-size: 11px; font-weight: 600; color: var(--fm-grijs); background: #fff; border: 1px solid var(--fm-rand); border-radius: 10px; padding: 0 7px; letter-spacing: 0; }
+.fm-mobkaart-blok > summary.titel { cursor: pointer; list-style: none; }
+.fm-mobkaart-blok > summary.titel::-webkit-details-marker { display: none; }
+.fm-mobkaart-blok > summary.titel::after { content: '+'; font-size: 14px; font-weight: 400; color: var(--fm-grijs); width: 12px; text-align: center; }
+.fm-mobkaart-blok[open] > summary.titel::after { content: '\2212'; }
+.fm-mobkaart-blok .inhoud > .fm-mobkaart-rij { padding: 7px 10px; }
+.fm-mobkaart-blok .inhoud > .fm-mobkaart-rij:first-child { border-top: 0; }
+.fm-mobkaart-blok:not(details) > .titel + .inhoud > .fm-mobkaart-rij:first-child, .fm-mobkaart-blok[open] .inhoud > .fm-mobkaart-rij:first-child { border-top: 1px solid var(--fm-rand); }
+.fm-mobkaart-blok .inhoud > .leeg, .fm-mobkaart-blok .inhoud > .fm-sub { padding: 8px 10px; border-top: 1px solid var(--fm-rand); }
+.fm-sectie:has(> .fm-mobkaart) { background: var(--fm-bg, #f6f6f4); }
+.fm-sectie:has(> .fm-mobkaart) .fm-mobaanpassen { background: #fff; border: 1px solid var(--fm-rand); border-radius: 8px; padding: 8px 10px; margin-top: 4px; }
+.fm-sectie:has(> .fm-mobkaart) .fm-mobaanpassen > summary { margin-bottom: 0; }
+.fm-sectie:has(> .fm-mobkaart) .fm-mobaanpassen[open] > summary { margin-bottom: 8px; }
