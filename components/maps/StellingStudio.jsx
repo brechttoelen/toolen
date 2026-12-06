@@ -1413,6 +1413,26 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                   <div className="fm-sb-keus">{LEUNING_KEUZES.map((x) => <button key={x.k} type="button" disabled={!schrijven} className={een === x.k ? 'aan' : ''} title={x.uitleg} onClick={() => zetRand(x.k)}><LeuningIcoon k={x.k} /><span><b>{x.naam}</b><small>{x.uitleg}</small></span></button>)}</div>
                   <div className="fm-sub">Waar een hoge en een lage staander elkaar raken, komt er vanzelf een schuine legger. Kies een hoek om de staander hoog of laag te zetten.</div>
                 </div>
+                {r0 && rs.length === 1 && r0.buiten && (() => {
+                  // Smalle trap aan deze rand (buiten het raster), bv. 1 m breed achteraan een podium.
+                  const lijstT = st.trappen || []; const t = lijstT.find((x) => x.rand === r0.s); const ta = af.trappen?.find((x) => x.rand === r0.s);
+                  const zetT = (nieuw) => zet({ ...st, trappen: nieuw.length ? nieuw : undefined });
+                  const pas = (p2) => zetT(lijstT.map((x) => (x.rand === r0.s ? { ...x, ...p2 } : x)));
+                  return (
+                    <div className="fm-sb-kaart">
+                      <div className="fm-kop">Trap aan deze rand</div>
+                      <div className="fm-segment">
+                        <button type="button" disabled={!schrijven} className={!t ? 'aan' : ''} onClick={() => zetT(lijstT.filter((x) => x.rand !== r0.s))}>Geen</button>
+                        <button type="button" disabled={!schrijven} className={t ? 'aan' : ''} onClick={() => { if (!t) zetT([...lijstT, { id: Math.random().toString(36).slice(2, 9), rand: r0.s, breed: 1.04, pos: 'begin' }]); }}>Smalle trap</button>
+                      </div>
+                      {t && <>
+                        <div className="fm-sb-rij">Breedte <input type="number" step="0.01" min="0.5" max="2.07" disabled={!schrijven} value={t.breed ?? 1.04} onChange={(e) => pas({ breed: Math.max(0.5, Math.min(2.07, Number(e.target.value) || 1.04)) })} style={{ width: 64 }} /> m</div>
+                        <div className="fm-sb-rij">Plaats <div className="fm-segment">{[['begin', 'Begin'], ['midden', 'Midden'], ['eind', 'Einde']].map(([k, n]) => <button key={k} type="button" disabled={!schrijven} className={(t.pos || 'begin') === k ? 'aan' : ''} onClick={() => pas({ pos: k })}>{n}</button>)}</div></div>
+                        {ta && <div className="fm-sub">Gigant {ta.module.naam.toLowerCase()} m{ta.teHoog ? ` · let op: het dek ligt ${getal(ta.stijg, 2)} m hoog, hoger dan de trap overbrugt` : ''}. De leuning laat een opening aan de trap.</div>}
+                      </>}
+                    </div>
+                  );
+                })()}
                 {(() => {
                   // Schoren horen bij de wand (de rand van het hoogste vak van de twee): alle gekozen randen daarheen.
                   const paren = randParen(af.randen); const hoofden = [...new Set(selKeys.map((k) => { const rr = af.randen.find((x) => x.s === k); return rr ? paren.get(paarSleutel(rr))?.hoofd.s : null; }).filter(Boolean))];

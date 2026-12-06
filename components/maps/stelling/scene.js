@@ -487,9 +487,33 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
         // Horizontaal in de rozetten (0,5 m en 1 m boven het dek); bij een korte staander een schuine legger.
         const kl = r.lsoort === 'laag' ? '#B45309' : '#4B5563';
         if (schuin && !r.diag) hellingLeuning(Math.max(...(r.rails || [la])), kl);
+        else if (r.trapGat) {
+          // Opening voor een aanbouwtrap: de leuning stopt aan de trap (een korte staander aan elke kant van de opening).
+          const P = (f, z) => [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, ha + (hb - ha) * f + z];
+          const [f0, f1] = r.trapGat;
+          for (const z of r.rails || [la / 2, la]) { if (f0 > 0.02) lijn(P(0, z), P(f0, z), kl, 1.4, 0.02); if (f1 < 0.98) lijn(P(f1, z), P(1, z), kl, 1.4, 0.02); }
+          for (const f of [f0, f1]) if (f > 0.02 && f < 0.98) lijn(P(f, -0.05), P(f, la), '#5F6B78', mini ? 1.1 : 2);
+        }
         else for (const z of r.rails || [la / 2, la]) lijn([A[0], A[1], ha + z], [B[0], B[1], hb + z], kl, 1.4, 0.02);
         if (r.diag) lijn([A[0], A[1], ha + r.diag[0]], [B[0], B[1], hb + r.diag[1]], kl, 1.4, 0.02);
       }
+    }
+  }
+  // Aanbouwtrappen: Gigant-trapmodule buiten het raster aan een open rand, met treden en een leuning aan beide kanten.
+  for (const t of af.trappen || []) {
+    const [a, b] = RAND[t.k]; const A = W(t.i + HOEKEN[a][0], t.j + HOEKEN[a][1]); const B = W(t.i + HOEKEN[b][0], t.j + HOEKEN[b][1]);
+    const [nx, ny] = (() => { const [dx, dy] = RICHTING[t.k]; const o = W(t.i + 0.5, t.j + 0.5); const p = W(t.i + 0.5 + dx, t.j + 0.5 + dy); const l = Math.hypot(p[0] - o[0], p[1] - o[1]) || 1; return [(p[0] - o[0]) / l, (p[1] - o[1]) / l]; })();
+    const P = (f, d, z) => [A[0] + (B[0] - A[0]) * f + nx * d, A[1] + (B[1] - A[1]) * f + ny * d, z];
+    const m = t.module; const Lm = m.l; const n = Math.max(2, Math.round(t.stijg / 0.2));
+    stuk(`TRAPB ${m2(m.l)} × ${m2(m.s)} m (metaal, ${m2(t.breed)} m breed)`); stuk(`Trapleuning ${m2(m.l)} × ${m2(m.s)} m`, 2);
+    for (let q = 0; q < n; q++) {
+      const d0 = (Lm * q) / n; const d1 = (Lm * (q + 1)) / n; const z = t.h - (t.stijg * (q + 1)) / n;
+      quad([P(t.f0, d0, z), P(t.f1, d0, z), P(t.f1, d1, z), P(t.f0, d1, z)], '#8FB5A8', '#4F7F70');
+    }
+    for (const f of [t.f0, t.f1]) {
+      lijn(P(f, 0, t.h - 0.05), P(f, Lm, t.g), '#5F6B78', mini ? 1 : 1.8); // trapboom
+      lijn(P(f, 0, t.h + 1), P(f, Lm, t.g + 1), '#4B5563', 1.4, 0.02); // leuning
+      lijn(P(f, Lm, t.g), P(f, Lm, t.g + 1), '#5F6B78', mini ? 1 : 1.6);
     }
   }
   // Doeken: per doorlopend stuk (zelfde zijde) één doek, met het ontwerp over de hele lengte.

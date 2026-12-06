@@ -253,7 +253,22 @@ export function stellingAfgeleid(st, opt = {}) {
   if (geenHoek.size) for (const r of randen) if (r.leuning && RAND[r.k].some((c) => { const [u, w] = HOEKEN[c]; return geenHoek.has(sleutel(r.i + u, r.j + w)); })) { r.leuning = false; r.lsoort = null; }
   // Een dek hoger dan 1 m zonder trap, helling of trapblok krijgt vanzelf een ladder (st.geenLadder = uit):
   // op een rand met een volle leuning, bij voorkeur tegenover de lage camerakant.
-  const toegang = lijst.some((v) => ['trap', 'helling', 'trapblok', 'bordes'].includes(v.soort));
+  // Aanbouwtrap (st.trappen = [{ id, rand: 'i,j,k', breed, pos: 'begin'|'midden'|'eind' }]): een smalle Gigant-trap
+  // die buiten het raster aan een open rand hangt (bv. 1 m breed achteraan een podium). De leuning laat daar een opening.
+  const MT = stellingMaten(st);
+  const trappen = (st?.trappen || []).map((t) => {
+    const r = randen.find((x) => x.s === t.rand && x.buiten); if (!r) return null;
+    const L = r.k % 2 === 0 ? MT.by(r.j) : MT.bx(r.i); const breed = Math.min(L, Math.max(0.5, Number(t.breed) || 1.04));
+    const van = t.pos === 'eind' ? L - breed : t.pos === 'midden' ? (L - breed) / 2 : 0; // gemeten vanaf de hoek met de laagste index
+    const omgekeerd = r.k === 1 || r.k === 2; // RAND[k] loopt dan van de hoge naar de lage index
+    const f0 = omgekeerd ? (L - van - breed) / L : van / L; const f1 = f0 + breed / L;
+    const v = bij(r.i, r.j); const stijg = Math.max(0.1, r.ha - grondVan(v));
+    const kand = TRAPMODULES.filter((m) => m.s >= 1);
+    const module = kand.filter((m) => m.s >= stijg - 0.05).sort((x, y) => x.s - y.s)[0] || kand[kand.length - 1];
+    r.trapGat = [f0, f1];
+    return { ...t, s: r.s, i: r.i, j: r.j, k: r.k, f0, f1, breed, h: r.ha, g: grondVan(v), stijg, module, teHoog: stijg > module.s + 0.05 };
+  }).filter(Boolean);
+  const toegang = trappen.length > 0 || lijst.some((v) => ['trap', 'helling', 'trapblok', 'bordes'].includes(v.soort));
   if (!st?.geenLadder && !toegang && !randen.some((r) => r.lsoort === 'ladder') && Math.max(0, ...lijst.filter((v) => v.soort !== 'toren').map((v) => v.h)) >= LADDER_VANAF - 0.001) {
     const laagK = randen.find((r) => r.lsoort === 'laag')?.k;
     const kand = randen.filter((r) => r.leuning && r.buiten && r.lsoort !== 'laag' && r.soort !== 'toren' && handLeuning[r.s] == null);
@@ -430,7 +445,7 @@ export function stellingAfgeleid(st, opt = {}) {
       if (Math.abs(f - Math.round(f)) > 0.02) { scheef.push({ s: v.s, h: v.h, voorstel: Math.round((base + Math.ceil(f) * ROZET + DEK_ROZET) * 100) / 100 }); break; }
     }
   }
-  return { scheef, lijst, knopen: kn, alleKnopen: [...knopen.values()], leuningPosten, randen, spannen, aanloop, opstap, portaal, grondOp, liggerD, doorgangen, dgVan: (i, j) => dgVan.get(sleutel(i, j)) || null };
+  return { trappen, scheef, lijst, knopen: kn, alleKnopen: [...knopen.values()], leuningPosten, randen, spannen, aanloop, opstap, portaal, grondOp, liggerD, doorgangen, dgVan: (i, j) => dgVan.get(sleutel(i, j)) || null };
 }
 
 // ---------- Verbanden (zoals op de plannen van Gigant) ----------

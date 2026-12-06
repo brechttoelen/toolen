@@ -26,3 +26,15 @@ describe('gebogen dak', () => {
     expect([...stellingAfgeleid(podium(undefined)).portaal.knopen.values()].length).toBe(14);
   });
 });
+
+describe('aanbouwtrap', () => {
+  it('smalle trap aan een rand: module, opening in de leuning, stuklijst', () => {
+    const st = { ...podium(undefined), trappen: [{ id: 't', rand: '0,2,1', breed: 1.04, pos: 'begin' }] };
+    const af = stellingAfgeleid(st);
+    expect(af.trappen).toHaveLength(1);
+    expect(af.trappen[0].module.k).toBe('1.57x1.00');
+    expect(af.randen.find((r) => r.s === '0,2,1').trapGat).toBeTruthy();
+    const sl = Object.fromEntries(stellingStuklijst(st).map((r) => [r.naam, r.aantal]));
+    expect(sl['TRAPB 1,57 × 1 m (metaal, 1,04 m breed)']).toBe(1);
+  });
+});
