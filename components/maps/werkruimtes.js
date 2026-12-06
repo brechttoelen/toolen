@@ -81,7 +81,7 @@ export const MOB_DELEN = {
 };
 
 // De balk links per onderdeel: een hoofdknop met een uitklapmenu (zoals Selectie in het plan) en Elementen.
-const balk = (hoofd, delen) => [{ id: 'selecteer' }, { ...hoofd, menu: delen[0].tools }, { id: 'mobelementen', naam: 'Elementen', icoon: 'element', menu: delen[1].tools, klikMenu: true }, { id: 'moblagen', naam: 'Lagen', icoon: 'lagen', lagenMenu: true, klikMenu: true, menu: [] }, { id: 'meten', naam: 'Meten' }];
+const balk = (hoofd, delen) => [{ id: 'selecteer' }, { ...hoofd, menu: delen[0].tools }, { id: 'mobelementen', naam: 'Elementen', icoon: 'element', paneel: 'mobteken' }, { id: 'moblagen', naam: 'Lagen', icoon: 'lagen', lagenMenu: true, klikMenu: true, menu: [] }, { id: 'meten', naam: 'Meten' }];
 const MOB_BALK = {
   parkeren: balk({ id: 'mobparking', naam: 'Parking', icoon: 'parkeren' }, MOB_DELEN.parkeren),
   shuttle: balk({ id: 'mobshuttle', naam: 'Shuttle', icoon: 'bus' }, MOB_DELEN.shuttle),

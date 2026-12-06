@@ -4766,6 +4766,7 @@ export default function Editor({ planId }) {
   const wrTools = mobModus ? wr.modusTools[signModus].map((t) => (t.lagenMenu ? { ...t, menu: mobLaagMenu } : t)) : verkeerModus ? wr.toolsVerkeer : wr.tools;
   const wrExports = mobModus ? [] : verkeerModus ? wr.exportsVerkeer : wr.exports;
   const wrToolActief = (t) => {
+    if (t.paneel) return tab === t.paneel || (tab === 'wrlijst' && mobModus) || (mobModus && tab === 'bibliotheek');
     if (t.actie === 'laag') return actieveLaag === t.laagId;
     if (t.lagenMenu) return wrUitklap?.id === t.id;
     if (t.menu) return t.menu.some((x) => wrToolActief(x)) || (tab === 'wrlijst' && t.menu.some((x) => x.id === wrLijst?.id));
@@ -5442,7 +5443,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             <div className="fm-paneel-inhoud">
               {tab === 'mobteken' && mobDelen && (
                 <div className="fm-teken">
-                  {mobDelen.map((d) => (
+                  {mobDelen.slice(1).map((d) => (
                     <section key={d.naam}>
                       <h3>{d.naam}</h3>
                       {d.tools.map((t) => (
