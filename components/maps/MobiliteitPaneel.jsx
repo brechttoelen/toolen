@@ -346,7 +346,7 @@ export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWij
   const opDeWeg = !ro && onActie && item.geometrie?.type === 'LineString' ? (
     <div className="fm-veld">
       <button type="button" className="fm-knop" style={{ width: '100%' }} onClick={() => onActie('route')}><Icoon naam="navigeer" maat={15} /> Punten aanpassen</button>
-      <div className="fm-sub">Of dubbelklik op de lijn. Daarna: een punt verslepen, op de lijn slepen voor een nieuw punt, naast de lijn klikken om ze te verlengen. De lijn volgt meteen de weg; Bewaren of Enter sluit af.</div>
+      <div className="fm-sub">Een punt verslepen, of op de lijn slepen voor een nieuw punt. Verlengen: klik op de groene + aan het begin of einde van de lijn en klik dan verder. De lijn volgt meteen de weg; Bewaren of Enter sluit af.</div>
       <div className="fm-raster2" style={{ marginTop: 6 }}>
         <button type="button" className="fm-knop klein" onClick={() => onActie('omkeren')}>Richting omkeren</button>
         <button type="button" className="fm-knop klein" onClick={() => onActie('langs-weg', 'car')}>Hele lijn op de weg leggen</button>

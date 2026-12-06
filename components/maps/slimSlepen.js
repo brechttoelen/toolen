@@ -337,7 +337,7 @@ export default function slimSlepen(ctx) {
           const selG = s2.items.find((x) => x.id === greep.id)?.geometrie;
           const eind = (kant) => (selG?.type === 'LineString' ? px(kant === 'begin' ? selG.coordinates[0] : selG.coordinates[selG.coordinates.length - 1]) : null);
           const v = greep.einden.find((m) => { const q = px(m.punt); const dPlus = Math.hypot(q.x - e.point.x, q.y - e.point.y); const ep = eind(m.kant); const dEind = ep ? Math.hypot(ep.x - e.point.x, ep.y - e.point.y) : Infinity; return dPlus < 9 && dPlus < dEind; });
-          if (v) { e.preventDefault(); map._fmNegeerKlik = Date.now() + 400; setVerleng?.({ id: greep.id, kant: v.kant }); setGereedschap?.('verleng'); return; }
+          if (v) { e.preventDefault(); map._fmNegeerKlik = Date.now() + 400; if (greep.routeLijn && map._fmRouteVerleng) { map._fmRouteVerleng(greep.id, v.kant); return; } setVerleng?.({ id: greep.id, kant: v.kant }); setGereedschap?.('verleng'); return; }
         }
         // Een knooppunt gaat voor op een bochtbolletje: bij een dichte lijn (bv. een ingelezen GPX/KMZ-parcours dat
         // heen en terug loopt) ligt het bolletje van een ander stuk anders net op het punt dat je wil verslepen.

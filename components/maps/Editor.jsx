@@ -1571,7 +1571,7 @@ export default function Editor({ planId }) {
   useEffect(() => routeTekenen(() => ({ kaartKlaar, maakItem, wijzigItem, mapRef, naTekenenRef, profielRef, routeKlaarRef, routeRef, routeTerugRef, routeTekenRef, setMelding, setRouteInfo, st, tdFeature, tdRef })), [kaartKlaar, maakItem, wijzigItem, tdFeature]);
   // Een bestaande lijn als route aanpassen: enkel de hoofdpunten worden handvatten.
   // Sleep een punt, of sleep op de lijn om een tussenpunt te maken; de weg wordt opnieuw gevolgd.
-  const routeAanpassen = useCallback((id) => {
+  const routeAanpassen = useCallback((id, kant = null) => {
     const it = st.current.items.find((x) => x.id === id);
     const c = it?.geometrie?.type === 'LineString' ? it.geometrie.coordinates : null;
     if (!c || c.length < 2) return;
@@ -1598,7 +1598,7 @@ export default function Editor({ planId }) {
       try { const seg = turf.lineSliceAlong(lijn, loc[k], Math.max(loc[k + 1], loc[k] + 0.01), { units: 'meters' }).geometry.coordinates; return seg.length > 1 ? seg : [punten[k], punten[k + 1]]; } catch { return [punten[k], punten[k + 1]]; }
     });
     voorinstelRef.current = null;
-    routeRef.current = { punten: punten.map((p) => [...p]), segmenten, bewerk: id };
+    routeRef.current = { punten: punten.map((p) => [...p]), segmenten, bewerk: id, verleng: kant === 'begin' || kant === 'einde' ? kant : null };
     if (it.parameters?.route?.profiel) setRouteProfiel(it.parameters.route.profiel);
     else if (routeProfiel === 'recht') setRouteProfiel('car');
     try { tdRef.current?.deselectFeature(id); } catch {}
@@ -2249,6 +2249,8 @@ export default function Editor({ planId }) {
 
   // ---------- Werkruimte: relevante items, kerncijfers ----------
   const itemsMap = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  // De groene '+' aan het uiteinde van een route: verlengen langs de weg (slimSlepen roept dit aan).
+  useEffect(() => { const map = mapRef.current; if (!map || !kaartKlaar) return undefined; map._fmRouteVerleng = (id, kant) => routeAanpassen(id, kant); return () => { delete map._fmRouteVerleng; }; }, [kaartKlaar, routeAanpassen]);
   const mobDag = useMobDag(plan?.id);
   const wrBasis = useMemo(() => (werkruimte === 'plan' ? null : relevanteItems(werkruimte, { plan, items, lagenMap, elementenMap, modus: signModus, dag: mobDag })), [werkruimte, plan, items, lagenMap, elementenMap, signModus, mobDag]);
   // Mobiliteit: de berekening (voor de focus op één parking en "Hoort bij" in de selectiebalk).
@@ -2663,22 +2665,6 @@ export default function Editor({ planId }) {
       setMelding(o.soort === 'dxf' ? `Grondplan ingelezen als lijnen: tekenen klikt erop vast. Pas het met twee punten (Grondplan passen).` : 'Grondplan geplaatst als afbeelding (geen lijnen in de PDF). Pas het met twee punten en teken erover.');
     } catch (e) { setFout(e?.message || String(e)); }
   };
-  // Dubbelklik op een route, aanrijroute of shuttlelijn: meteen de punten aanpassen (slepen, bijzetten, verlengen).
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !kaartKlaar) return undefined;
-    const dubbel = (e) => {
-      const s = st.current;
-      if (s.gereedschap !== 'selecteer' || !s.schrijven) return;
-      const lagenL = ['fm-lijn-vol', 'fm-lijn-streep', 'fm-lijn-stip', 'fm-lijn-streeppunt', 'fm-witrand'].filter((l) => map.getLayer(l));
-      if (!lagenL.length) return;
-      const ids = map.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: lagenL }).map((f) => f.properties?.id).filter(Boolean);
-      const it = s.items.find((x) => ids.includes(x.id) && x.geometrie?.type === 'LineString' && !x.vergrendeld && !x.element_id && (x.parameters?.route || ['aanrijroute', 'shuttle'].includes(x.velden?.mob?.soort)));
-      if (it) { e.preventDefault(); routeAanpassen(it.id); }
-    };
-    map.on('dblclick', dubbel);
-    return () => map.off('dblclick', dubbel);
-  }, [kaartKlaar, routeAanpassen]);
   // Dubbelklik op een gegroepeerd item: groep geïsoleerd openen.
   useEffect(() => {
     const map = mapRef.current;
@@ -4120,6 +4106,8 @@ export default function Editor({ planId }) {
             greepRef.current.einden.push({ kant, punt });
             f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: punt }, properties: { verder: true } });
           }
+          // Aanrijroute of shuttlelijn: de '+' verlengt langs de weg in plaats van met een rechte lijn.
+          if (['aanrijroute', 'shuttle'].includes(it.velden?.mob?.soort)) greepRef.current.routeLijn = true;
         }
         // Bochtgrepen: één per stuk van een lijn of vlak, om het krom te trekken.
         if (!p.midden && !p.route && !stelKader && (it.geometrie.type === 'LineString' || it.geometrie.type === 'Polygon') && !['notitie', 'afstand', 'cirkel', 'ellips', 'sector', 'veelhoek'].includes(it.soort)) {
@@ -4154,6 +4142,18 @@ export default function Editor({ planId }) {
             f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: q }, properties: { maat: true } });
           }
         }
+      }
+      // Route langs de weg: geen losse knikpunten, wel een '+' net voorbij elk uiteinde om ze te verlengen.
+      if (it && schrijven && sel.length <= 1 && !greepRef.current && !it.vergrendeld && it.geometrie?.type === 'LineString' && it.parameters?.route && it.geometrie.coordinates.length >= 2) {
+        const c = it.geometrie.coordinates; const einden = [];
+        for (const [kant, e0, e1] of [['begin', c[0], c[1]], ['einde', c[c.length - 1], c[c.length - 2]]]) {
+          const pa = map.project(e0); const pb = map.project(e1);
+          const l = Math.hypot(pa.x - pb.x, pa.y - pb.y) || 1;
+          const q = map.unproject([pa.x + ((pa.x - pb.x) / l) * 26, pa.y + ((pa.y - pb.y) / l) * 26]);
+          einden.push({ kant, punt: [q.lng, q.lat] });
+          f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [q.lng, q.lat] }, properties: { verder: true } });
+        }
+        greepRef.current = { id: it.id, einden, routeLijn: true };
       }
       const data = { type: 'FeatureCollection', features: f };
       if (map.getSource('fm-greep')) map.getSource('fm-greep').setData(data);
@@ -6132,7 +6132,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           )}
           {schrijven && gereedschap === 'route' && (
             <div className="fm-melding-kaart fm-tekenbalk" role="toolbar" style={{ bottom: (melding ? 56 : 16) }}>
-              <span>{routeInfo?.bewerk ? `Route aanpassen · ${geo.getal(routeInfo.km, 2)} km · sleep een punt, sleep op de lijn voor een nieuw punt, klik naast de lijn om te verlengen · dubbelklik op een punt = weg` : routeInfo ? `${routeInfo.n} punten · ${geo.getal(routeInfo.km, 2)} km · sleep een punt om het te verplaatsen` : 'Klik het startpunt'}</span>
+              <span>{routeInfo?.bewerk ? `Route aanpassen · ${geo.getal(routeInfo.km, 2)} km · klik om te verlengen, sleep een punt, sleep op de lijn voor een nieuw punt · dubbelklik op een punt = weg` : routeInfo ? `${routeInfo.n} punten · ${geo.getal(routeInfo.km, 2)} km · sleep een punt om het te verplaatsen` : 'Klik het startpunt'}</span>
               {!routeInfo?.bewerk && laagKies}
               <span className="fm-melding-draai">
                 {[['bike', 'Fiets'], ['car', 'Auto'], ['foot', 'Te voet'], ['recht', 'Recht']].map(([k, t]) => (

@@ -130,7 +130,8 @@ export default function routeTekenen(ctx) {
         const d0 = map.project(eerste); const d1 = map.project(laatste);
         const a0 = Math.hypot(d0.x - e.point.x, d0.y - e.point.y); const a1 = Math.hypot(d1.x - e.point.x, d1.y - e.point.y);
         if (Math.min(a0, a1) < 8) return;
-        if (a0 < a1) {
+        // Begonnen met de '+' aan één uiteinde: daar verlengen; anders aan het dichtste uiteinde.
+        if (r.verleng ? r.verleng === 'begin' : a0 < a1) {
           r.punten.unshift(p); r.segmenten.unshift([p, eerste]); teken();
           const seg = await haal(p, eerste);
           if (routeRef.current === r && r.punten[0] === p) r.segmenten[0] = seg;
