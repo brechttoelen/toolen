@@ -185,7 +185,7 @@ export default function StroomPaneel({ plan, items, lagen, fasen, elementenMap, 
             <div className="fm-sectie">
               <div className="fm-kop">Meldingen · {r.meldingen.length}</div>
               {r.meldingen.map((m, i) => (
-                <button key={i} onClick={() => onKiesItem(m.id)} style={{ textAlign: 'left', border: 0, borderLeft: `3px solid ${m.soort === 'fout' ? '#B91C1C' : m.soort === 'tip' ? '#2563EB' : '#D97706'}`, background: '#FAFAFB', padding: '6px 8px', fontSize: 12, cursor: 'pointer' }}>{m.tekst}</button>
+                <button key={i} className={`fm-meldrij ${m.soort || 'let'}`} onClick={() => onKiesItem(m.id)}>{m.tekst}</button>
               ))}
             </div>
           )}

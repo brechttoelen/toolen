@@ -79,7 +79,7 @@ export default function StroomDetail({ item, el, stroom, items, elementenMap, va
       )}
       {meld.length > 0 && (
         <div className="fm-sectie">
-          {meld.map((m, i) => <div key={i} style={{ fontSize: 12, borderLeft: `3px solid ${m.soort === 'fout' ? '#B91C1C' : m.soort === 'tip' ? '#2563EB' : '#D97706'}`, paddingLeft: 6 }}>{m.tekst}</div>)}
+          {meld.map((m, i) => <div key={i} className={`fm-meldrij ${m.soort || 'let'}`}>{m.tekst}</div>)}
         </div>
       )}
       <StroomSectie item={item} el={el} items={items} elementenMap={elementenMap} ro={!schrijven} isLijn={item.geometrie?.type === 'LineString'} onZet={onZet} onKabel={onKabel} vast={vast} open />

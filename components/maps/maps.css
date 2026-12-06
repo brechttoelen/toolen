@@ -2909,3 +2909,24 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 .fm-pop-notitie { display: flex; gap: 8px; align-items: flex-start; background: #F6F7F9; border-left: 3px solid #F59E0B; border-radius: 6px; padding: 8px 10px; }
 .fm-pop-notitie svg { flex: none; margin-top: 2px; color: #B45309; }
 .fm-pop-notitie p { margin: 0; font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; color: #1F2937; }
+
+/* Geen gekleurde zijstrepen (halfronde lijntjes links aan kaarten en meldingen) meer in de app.
+   Betekenis komt uit een lichte tint, een stip of de rand rondom. */
+.fm-attest, .fm-attestrij { border-left: 1px solid var(--fm-rand); border-radius: 6px; }
+.fm-melding-rij { border-left: 0; border-radius: 6px; }
+.fm-terreinregel .meld { border-left: 0; border-radius: 6px; }
+.fm-botsing { border-left: 1px solid #DADDE3; border-radius: 8px; }
+.fm-slotbanner { border-left: 0; }
+.fm-mat-kaart.af, .fm-mat-kaart.geen { border-left-width: 1px; }
+.fm-mat-kaart.af { background: #FFFBEB; } .fm-mat-kaart.geen { background: #EFF6FF; }
+.fm-bs-ruimte { border-left: 0; border-radius: 6px; }
+.fm-pop-notitie { border-left: 0; }
+.fm-gereedschap .paneelknop.aan, .fm-uitsnede.aan, .fm-va-rij.aan, .fm-tentkaart.aan, .fm-olkaart.aan, .fm-wr-bib .fm-wr-bibrij.aan { box-shadow: none; }
+.fm-tentkaart.aan { border-color: #DC2626; }
+/* Meldingen (stroom en andere lijsten): rustige rij met een gekleurde stip voor de soort. */
+.fm-meldrij { display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; border: 0; border-radius: 6px; background: #F6F7F9; padding: 7px 10px; font: inherit; font-size: 12.5px; line-height: 1.4; color: #1F2937; cursor: pointer; }
+div.fm-meldrij { cursor: default; }
+.fm-meldrij::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #D97706; transform: translateY(-1px); }
+.fm-meldrij.fout { background: #FEF2F2; } .fm-meldrij.fout::before { background: #DC2626; }
+.fm-meldrij.tip::before { background: #2563EB; }
+button.fm-meldrij:hover { background: #EEF0F3; } button.fm-meldrij.fout:hover { background: #FDE8E8; }

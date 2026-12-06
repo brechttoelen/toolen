@@ -276,7 +276,7 @@ export default function OpbouwModus({ planId }) {
           const nav = navigatieUrl(i.geometrie);
           return (
             <div key={i.id} id={`fm-op-${i.id}`} onClick={() => setGekozen(i.id)}
-              style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '10px 12px', background: i.id === gekozen ? '#fff' : '#FAFAFB', borderBottom: '1px solid #e8e8e6', borderLeft: `4px solid ${laag?.kleur || '#686D76'}` }}>
+              style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '10px 12px', background: i.id === gekozen ? '#fff' : '#FAFAFB', borderBottom: '1px solid #e8e8e6' }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
                 <strong style={{ flex: 1, fontSize: 15 }}>{i.naam || el?.naam || i.soort}{isSign(i) ? ` (punt ${i.velden.sign.nr})` : ''}</strong>
                 {d != null && <span className="fm-sub">{d < 1000 ? `${getal(d, 0)} m` : `${getal(d / 1000, 1)} km`}</span>}

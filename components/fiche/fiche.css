@@ -260,7 +260,7 @@
 .pf-tabel tr.groep.dag:hover .pf-link, .pf-tabel tr.groep.dag.leeg .pf-link, .pf-dagkop .pf-link:focus-visible { opacity: 1; }
 .pf-tabel tr.groep.dag.wedstrijd td { background: #F1EDFF; }
 .pf-tabel tr.groep.dag.leeg td { padding-top: 4px; padding-bottom: 4px; font-weight: 400; }
-.pf-tabel tr.groep.dag.vandaag td { box-shadow: inset 3px 0 0 var(--t-blauw); }
+.pf-tabel tr.groep.dag.vandaag td { background: color-mix(in srgb, var(--t-blauw) 7%, #fff); }
 .pf-uur { font-variant-numeric: tabular-nums; }
 .pf-soortik { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 8px; vertical-align: 1px; }
 .pf-soortik.taak { background: #2F6FED; }
@@ -318,7 +318,7 @@
 .pf-toew { display: flex; flex-direction: column; gap: 10px; }
 .pf-toew .pf-tabvak { max-height: none; }
 .pf-chip.aan.let { background: var(--t-let-op-zacht); border-color: var(--t-let-op); color: var(--t-let-op); }
-.pf-tabel tr.pf-toew-zonder td:nth-child(2) { box-shadow: inset 3px 0 0 var(--t-let-op); }
+.pf-tabel tr.pf-toew-zonder td:nth-child(2) { background: color-mix(in srgb, var(--t-let-op) 10%, #fff); }
 
 .pf-toew-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 6px; padding: 10px 16px 4px; }
 .pf-toew-item { display: flex; align-items: center; gap: 8px; border: 1px solid var(--t-rand); border-radius: 8px; padding: 4px 6px 4px 10px; background: var(--t-vlak); font-size: 12.5px; }
@@ -689,7 +689,7 @@
 /* Planning: periode als band boven de dag (bv. een wegafsluiting) */
 .pf-tabel tr.pf-periodrij td, tr.pf-periodrij td { padding: 0 !important; background: transparent; border-top: 1px solid var(--t-rand); }
 .pf-periodeband { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 14px 7px 12px; cursor: pointer; font-size: 13.5px;
-  background: color-mix(in srgb, var(--pk) 11%, #fff); border-left: 4px solid var(--pk); color: color-mix(in srgb, var(--pk) 25%, #111); }
+  background: color-mix(in srgb, var(--pk) 11%, #fff); color: color-mix(in srgb, var(--pk) 25%, #111); }
 .pf-periodeband:hover { background: color-mix(in srgb, var(--pk) 18%, #fff); }
 .pf-periodeband:focus-visible { outline: 2px solid var(--t-blauw); outline-offset: -2px; }
 .pf-periodeband .waar { color: color-mix(in srgb, var(--pk) 45%, #374151); }
@@ -702,7 +702,7 @@
 .pf-tabel tr.groep.dag td, .pf-tabel tr.groep.dag.wedstrijd td { background: #0B1F3F; color: #C9D2E0; border-top: 0; }
 .pf-tabel tr.groep.dag .pf-dagkop b { color: #fff; font-size: 14px; }
 .pf-tabel tr.groep.dag.wedstrijd .pf-dagkop > span:nth-of-type(2) { color: #CEC8FF; }
-.pf-tabel tr.groep.dag.vandaag td { box-shadow: inset 4px 0 0 var(--t-blauw); }
+.pf-tabel tr.groep.dag.vandaag td { background: color-mix(in srgb, var(--t-blauw) 7%, #fff); }
 .pf-tabel tr.groep.dag .t-pil { background: var(--t-blauw); color: #fff; }
 .pf-tabel tr.groep.dag input[type="checkbox"] { accent-color: #fff; }
 .pf-dagplus { font: inherit; font-size: 12.5px; font-weight: 500; color: #0B1F3F; background: #fff; border: 0; border-radius: 7px; padding: 4px 10px; cursor: pointer; opacity: .9; }
