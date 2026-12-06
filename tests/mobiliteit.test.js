@@ -137,3 +137,18 @@ describe('mobiliteit: focus op één parking en omschrijving voor de export', ()
     expect(mobOmschrijving(items[2], r, nadar)).toContain('Hoort bij: Parking A');
   });
 });
+
+describe('mobiliteit: op elke dag dicht', () => {
+  it('telt niet mee in het totaal bij "Alle"', () => {
+    const plan = { instellingen: { mobiliteit: { dagen: [{ id: 'za', naam: 'Zaterdag' }, { id: 'zo', naam: 'Zondag' }] } } };
+    const vakB = [[[3.002, 51], [3.003, 51], [3.003, 51.0005], [3.002, 51.0005], [3.002, 51]]];
+    const pk = (id, co, mob) => ({ id, soort: 'vlak', geometrie: { type: 'Polygon', coordinates: co }, velden: { mob: { soort: 'parking', ...mob } } });
+    const items = [pk('a', vak, { plaatsen: 100 }), pk('b', vakB, { plaatsen: 50, dagen: { za: { open: false }, zo: { open: false } } })];
+    const r = mobBerekening({ plan, items, lagenMap: new Map(), elementenMap: new Map() });
+    expect(r.plaatsen).toBe(100);
+    expect(r.parkings.find((p) => p.it.id === 'b').dicht).toBe(true);
+    // één dag dicht telt bij "Alle" wel mee
+    items[1] = pk('b', vakB, { plaatsen: 50, dagen: { za: { open: false } } });
+    expect(mobBerekening({ plan, items, lagenMap: new Map(), elementenMap: new Map() }).plaatsen).toBe(150);
+  });
+});

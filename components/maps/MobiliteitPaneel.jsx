@@ -192,7 +192,7 @@ export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, sch
         const zeker = r.plaatsen - r.plaatsenGeschat;
         return (
           <div className="fm-mobtotaal">
-            <div className="fm-mobgroot"><b>{g0(zeker)}</b><span>plaatsen{dagNaam ? ` op ${dagNaam.toLowerCase()}` : ''} · {r.parkings.length} parkings</span></div>
+            <div className="fm-mobgroot"><b>{g0(zeker)}</b><span>plaatsen{dagNaam ? ` op ${dagNaam.toLowerCase()}` : ''} · {r.parkings.filter((q) => !q.dicht).length} parkings{r.parkings.some((q) => q.dicht) ? ` · ${r.parkings.filter((q) => q.dicht).length} dicht` : ''}</span></div>
             {r.plaatsenGeschat > 0 && <div className="fm-sub">+ ongeveer {g0(r.plaatsenGeschat)} geschat uit de oppervlakte bij {r.parkingsGeschat} parking{r.parkingsGeschat === 1 ? '' : 's'} zonder aantal</div>}
             {r.nodig != null && <div className="fm-sub" style={{ color: zeker < r.nodig ? '#B91C1C' : '#15803D' }}>{zeker < r.nodig ? `${g0(r.nodig - zeker)} te weinig (nodig ${g0(r.nodig)})` : `nodig ${g0(r.nodig)}`}</div>}
           </div>

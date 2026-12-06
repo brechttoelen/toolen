@@ -108,7 +108,9 @@ export function mobBerekening({ plan, items, lagenMap, elementenMap, dag = null 
     const zelf = Number(mob.plaatsen) > 0 ? Number(mob.plaatsen) : null;
     // Op de gekozen dag kan het vlak dicht zijn of een ander aantal plaatsen hebben.
     const d = dagId ? mob.dagen?.[dagId] : null;
-    const dicht = d?.open === false; const dagPlaatsen = Number(d?.plaatsen) > 0 ? Number(d.plaatsen) : null;
+    // Zonder gekozen dag ("Alle"): een vlak dat op elke dag dicht staat, telt niet mee.
+    const altijdDicht = !dagId && (inst.dagen || []).length > 0 && inst.dagen.every((x) => mob.dagen?.[x.id]?.open === false);
+    const dicht = d?.open === false || altijdDicht; const dagPlaatsen = Number(d?.plaatsen) > 0 ? Number(d.plaatsen) : null;
     const plaatsen = dicht ? 0 : dagPlaatsen ?? zelf ?? (n || geschat);
     const bron = dicht ? 'dicht' : dagPlaatsen != null ? 'deze dag' : zelf != null ? 'opgegeven' : n ? 'geteld' : 'geschat';
     return { it, mob, naam: it.naam || 'Parking', opp, geteld: n, geschat, zelf, dicht, plaatsen, standaard: zelf ?? (n || geschat), bron, pos: middelpunt(it.geometrie), poly, rand, bbox, wagenIds };
