@@ -80,13 +80,14 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
     for (const it of r.items || []) { const m = mobVan(it); if (!m) continue; if (m.soort === 'zone') weg.add(it.id); else if (focus && ['aanrijroute', 'shuttle', 'halte'].includes(m.soort) && !focus.has(it.id)) weg.add(it.id); }
     for (const it of rAlle.items || []) { const m = mobVan(it); if (m && ['aanrijroute', 'shuttle', 'halte'].includes(m.soort) && !(r.items || []).includes(it)) weg.add(it.id); }
     if (dag) for (const q of r.parkings) { if (!q.dicht) continue; for (const d of q.delen) { weg.add(d.it.id); for (const w of d.wagenIds || []) weg.add(w); } for (const m of q.materiaal) for (const id of m.ids) weg.add(id); for (const [id, x] of r.nabijVan || []) if (x === q) weg.add(id); }
-    onFocus(focus, weg);
+    onFocus(zone && !(focus && focus.size) ? new Set(['geen']) : focus, weg); // een zone zonder iets open die dag: de rest blijft grijs
     return () => onFocus(null, null);
   }, [focus, r, rAlle, dag]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
+    if (!zone) { naar((r.items || []).filter((x) => mobVan(x) && mobVan(x).soort !== 'zone' && !(dag && r.parkingVan.get(x.id)?.dicht)).map((x) => x.geometrie)); return; } // overzicht: alles van die dag in beeld, naast het paneel
     if (!focus || !focus.size) return;
     const ids = focus; naar((r.items || []).filter((x) => ids.has(x.id) && mobVan(x)?.soort !== 'zone' && (p ? !['aanrijroute', 'shuttle'].includes(mobVan(x)?.soort) : true)).map((x) => x.geometrie));
-  }, [zone, parking, dag]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [zone, parking, dag, map]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Bolletjes op de kaart: het aantal plaatsen per parking (in de kleur van de zone); bij een zone alleen de hare.
   useEffect(() => {
