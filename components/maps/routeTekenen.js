@@ -117,6 +117,7 @@ export default function routeTekenen(ctx) {
       }
       teken();
     };
+    let klikBeurt = 0; // telt klikken en dubbelklikken, zodat een dubbelklik een wachtende verlenging afbreekt
     const klik = async (e) => {
       const s0 = st.current;
       if (!s0.schrijven || s0.gereedschap !== 'route') return;
@@ -126,6 +127,14 @@ export default function routeTekenen(ctx) {
       // Een bestaande route aanpassen: een klik naast de lijn verlengt ze aan het dichtste uiteinde (begin of einde).
       if (r.bewerk) {
         if (r.punten.length < 2) return;
+        // Een klik op een punt of op de lijn zelf verlengt niet (dat is slepen of, met een dubbelklik, een punt weghalen).
+        const box = [[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]];
+        const opRoute = ['fm-route-p', 'fm-route-l'].filter((l) => map.getLayer(l));
+        if (opRoute.length && map.queryRenderedFeatures(box, { layers: opRoute }).length) return;
+        // Even wachten: de eerste klik van een dubbelklik mag geen stuk bijzetten.
+        const beurt = ++klikBeurt;
+        await new Promise((res) => setTimeout(res, 280));
+        if (beurt !== klikBeurt || routeRef.current !== r) return;
         const eerste = r.punten[0]; const laatste = r.punten[r.punten.length - 1];
         const d0 = map.project(eerste); const d1 = map.project(laatste);
         const a0 = Math.hypot(d0.x - e.point.x, d0.y - e.point.y); const a1 = Math.hypot(d1.x - e.point.x, d1.y - e.point.y);
@@ -188,6 +197,7 @@ export default function routeTekenen(ctx) {
     const dubbel = async (e) => {
       if (st.current.gereedschap !== 'route' || !routeRef.current.punten.length) return;
       e.preventDefault();
+      klikBeurt += 1;
       // Dubbelklik op een tussenpunt (of een eindpunt bij aanpassen): punt weg, de weg opnieuw volgen.
       const r = routeRef.current;
       const box = [[e.point.x - 7, e.point.y - 7], [e.point.x + 7, e.point.y + 7]];
