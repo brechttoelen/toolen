@@ -9,7 +9,9 @@ import { isTrussBouw, trussStukken, trussTypeVoor, trussTelling } from './trussb
 export const DEK_SOORTEN = new Set(['vloer', 'bordes']);
 export const DEK_VERD = [{ id: 'g', naam: 'Dek' }];
 export const BELASTING_STD = 500; // kg/m², gangbaar voor een podiumdek (± 5 kN/m²); per stelling aan te passen
-const DAK_DIKTE = 0.12; // ligger of gording onder het dak
+// De portaalhoogte is de vrije hoogte van het dek tot onder de boog of ligger (Gigant Curved: 3,017 m op de rand).
+const DAK_DIKTE = 0;
+const RAND_MARGE = 0.06; // een wand die op de rand van het dek staat, staat nog op het dek
 const TRAP_VRIJ = 1.0; // vrije zone op het dek voor een trapopening (m)
 
 export const isDekHost = (it) => isStellingBouw(it) && it?.geometrie?.type === 'LineString' && (it.geometrie.coordinates || []).length >= 2;
@@ -142,7 +144,9 @@ export function dekControles(it, items, elementenMap) {
     let v; try { v = itemVorm(x, el); } catch { continue; }
     if (!v.voet.length) continue;
     const ms = monsters(v.voet);
-    const op = ms.map((p) => dekOp(dek, p));
+    // Een punt op (of een paar cm naast) de rand telt als op het dek: daar staat een wand tegen de leuning.
+    const opMarge = (p) => dekOp(dek, p) || [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => dekOp(dek, [p[0] + a * RAND_MARGE, p[1] + b * RAND_MARGE])).find(Boolean) || null;
+    const op = ms.map(opMarge);
     // Rand: een deel van de voetafdruk ligt naast het dek.
     const naast = op.filter((o) => !o).length;
     if (naast) uit.push({ id: x.id, naam, soort: 'rand', tekst: naast === op.length ? `${naam} staat naast het dek.` : `${naam} steekt over de rand van het dek.` });

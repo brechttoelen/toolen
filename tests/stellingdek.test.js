@@ -52,3 +52,12 @@ describe('dek van een stelling', () => {
     expect(Math.min(...P.flatMap((p) => p.w.map((q) => q[2])))).toBeCloseTo(1, 3);
   });
 });
+
+describe('dek: randgevallen', () => {
+  it('wand van 2,98 m past onder het Gigant-dak (3,0 m op de rand), wand op de rand staat op het dek', () => {
+    const vrij = []; for (let k = 0; k < 2; k++) { vrij.push({ id: `p${k}`, b: 0.992, h: 0.992, p: [k * 0.992, 0], r: 0, z: 0 }); vrij.push({ id: `f${k}`, b: 0.992, h: 1.984, p: [k * 0.992, 0], r: 0, z: 0.992 }); }
+    const w = { id: 'w', element_id: 'wand', velden: { wand: { vrij }, binnen: { host: 'h', verd: 'g', lokaal: { geometrie: { type: 'LineString', coordinates: [[6.304, 1], [8.288, 1]] } } } } };
+    const em = new Map([['wand', { id: 'wand', naam: 'Wand', eigenschappen: { wand: {} } }]]);
+    expect(dekControles(host, [w], em)).toEqual([]);
+  });
+});
