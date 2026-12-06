@@ -79,4 +79,5 @@ export const MIGRATIES: { naam: string; handmatig?: boolean; vervangen?: boolean
   { naam: "0076_leverancier_soort_partner" },
   { naam: "0077_voorbereiding" },
   { naam: "0078_persoon_account_koppelen" },
+  { naam: "0079_opslag_per_organisatie" },
 ];
