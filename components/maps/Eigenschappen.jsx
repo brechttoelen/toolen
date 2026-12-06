@@ -1555,6 +1555,7 @@ export function StroomSectie({ item, el, items, elementenMap, ro, isLijn, onZet,
           <Veld label="Verbruik" eenheid="l/u" soort="number" waarde={st.liter_per_uur ?? ''} onBewaar={(v) => onZet({ liter_per_uur: getalOf(v) })} uitgeschakeld={ro} />
         </div>
       )}
+      {st.rol === 'bron' && st.plek && <div className="fm-sub">Generatorplek: laat het vermogen leeg. Sluit de kasten en verbruikers aan; in het stroompaneel en de deellink staat dan het voorstel in kVA. Zet de gekozen generator, batterij en tank binnen deze plek: hun kVA telt samen als deze bron.</div>}
       {st.rol === 'bron' && !st.vast && <TwinVeld item={item} st={st} items={items} elementenMap={elementenMap} ro={ro} onZet={onZet} naam={naam} />}
       {dl && dl.kop !== item.id && st.rol === 'verbruiker' && (
         <div className="fm-sub">Doorgelust via {naamVanId(dl.kop)}: die unit wordt aangesloten voor deze groep van {dl.groep.length} (max. {dl.max} per aansluiting).</div>
