@@ -26,7 +26,7 @@ import { afstandVan, effectieveStijl, tekeningZijdig, maten, matenTekst, modules
 import { KAARTICONEN, IcoonSvg, IcoonKiezer, icoonNaam } from './kaarticonen';
 import { Snelstijlen, StijlVisueel } from './LijnStijl';
 import * as geo from './geo';
-import { stroomVan, ROLLEN, FASEN_EL, AANSLUITINGEN, KABELTYPES, kabelBestelling, kabelLengtesVan, kabelLengte, isMonoKnoop } from './stroom';
+import { stroomVan, ROLLEN, FASEN_EL, AANSLUITINGEN, KABELTYPES, kabelBestelling, kabelLengtesVan, kabelLengte, isMonoKnoop, doorlusGroepen } from './stroom';
 import { alsStroomItem, UITGANG_TYPES, isStroomVa } from './vasteAansluitingen';
 import { publiekeUrl } from './db';
 import { AttestenBewerken } from './attesten';
@@ -1538,6 +1538,9 @@ export function StroomSectie({ item, el, items, elementenMap, ro, isLijn, onZet,
   const voedingen = [...vast.filter(isStroomVa).map(alsStroomItem), ...items.filter((i) => i.id !== item.id && ['bron', 'kast'].includes(stroomVan(i, elementenMap.get(i.element_id)).rol))];
   const naam = (i) => (i.vast ? `${i.naam} (vast${i.vast.max_ampere ? `, ${i.vast.max_ampere} A` : ''})` : i.naam || elementenMap.get(i.element_id)?.naam || (i.velden?.stroom?.invoer ? 'Stroominvoer' : 'Zonder naam'));
   const getalOf = (v) => (v === '' || v == null ? null : Number(v));
+  // Units die samen staan en aan elkaar doorgelust worden (bibliotheek: doorlus), bv. When Nature Calls.
+  const dl = el?.eigenschappen?.doorlus ? doorlusGroepen(items.filter((i) => i.element_id === item.element_id), elementenMap).get(item.id) || null : null;
+  const naamVanId = (id) => { const i = items.find((x) => x.id === id); return i?.naam || el?.naam || 'de eerste unit'; };
   return (
     <Blok titel="Elektriciteit" open={open ?? !!st.rol}>
       <label className="fm-veld">Rol
@@ -1553,7 +1556,11 @@ export function StroomSectie({ item, el, items, elementenMap, ro, isLijn, onZet,
         </div>
       )}
       {st.rol === 'bron' && !st.vast && <TwinVeld item={item} st={st} items={items} elementenMap={elementenMap} ro={ro} onZet={onZet} naam={naam} />}
-      {st.rol === 'verbruiker' && st.aansluitingen?.length > 0 && (
+      {dl && dl.kop !== item.id && st.rol === 'verbruiker' && (
+        <div className="fm-sub">Doorgelust via {naamVanId(dl.kop)}: die unit wordt aangesloten voor deze groep van {dl.groep.length} (max. {dl.max} per aansluiting).</div>
+      )}
+      {dl && dl.kop === item.id && dl.groep.length > 1 && st.rol === 'verbruiker' && <div className="fm-sub">Deze unit voedt {dl.groep.length - 1} andere (doorgelust, max. {dl.max} per aansluiting).</div>}
+      {!(dl && dl.kop !== item.id) && st.rol === 'verbruiker' && st.aansluitingen?.length > 0 && (
         <div className="fm-aansluitingen">
           {st.aansluitingen.map((a, i) => {
             const zetA = (patch) => {

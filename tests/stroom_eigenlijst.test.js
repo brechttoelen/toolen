@@ -9,3 +9,17 @@ describe('eigen aansluitingen', () => {
     expect(s.aansluitingen[2].ampere).toBe(32);
   });
 });
+
+import { berekenStroom, doorlusGroepen } from '../components/maps/stroom';
+describe('doorlussen', () => {
+  it('12 units naast elkaar: 2 aansluitingen (10 + 2)', () => {
+    const el = { id: 'wnc', naam: 'WNC', eigenschappen: { doorlus: { max: 10, afstand: 4 }, aansluitingen: [{ ampere: 16, fase: '1F', kw: 0.2 }] } };
+    const items = Array.from({ length: 12 }, (_, n) => ({ id: `u${n}`, element_id: 'wnc', geometrie: { type: 'Point', coordinates: [2.9 + n * 0.000035, 51.2] }, velden: {} }));
+    const g = doorlusGroepen(items, new Map([['wnc', el]]));
+    expect(new Set([...g.values()].map((x) => x.kop)).size).toBe(2);
+    const st = berekenStroom(items, new Map([['wnc', el]]));
+    const v = [...st.knopen.values()].filter((k) => k.s.rol === 'verbruiker');
+    expect(v.length).toBe(2);
+    expect(Math.round(v.reduce((t, k) => t + k.s.kw, 0) * 10) / 10).toBe(2.4);
+  });
+});

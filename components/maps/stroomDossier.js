@@ -117,14 +117,21 @@ export function dossierGegevens({ stroom, items, elementenMap, plan, fasen = [] 
   });
   // Nog aan te sluiten: verbruikers en kasten zonder voeding (een item met meerdere aansluitingen: één rij met het aantal).
   const losMap = new Map();
+  // Wat binnen in een gebouw of tent staat (binnenplan), komt samen op één rij op de plek van dat gebouw.
   for (const k of stroom.knopen.values()) {
     if (!k.los || (k.s.rol !== 'verbruiker' && k.s.rol !== 'kast') || k.item.vast) continue;
-    const id = basisId(k.id); const x = losMap.get(id) || { item: k.item, el: k.el, rol: k.s.rol, naam: (k.item.naam || k.el?.naam || k.naam || '').trim() || 'Zonder naam', aansl: [], kw: 0, pos: geo.middelpunt(k.item.geometrie) };
-    x.aansl.push({ ampere: k.s.ampere || null, fase: k.s.fase || '3F' }); x.kw += Number(k.s.kw) || 0; losMap.set(id, x);
+    const host = k.item.velden?.binnen?.host ? itemsById.get(k.item.velden.binnen.host) : null;
+    const id = host ? `binnen:${host.id}` : basisId(k.id);
+    const hostNaam = host ? (host.naam || elementenMap.get(host.element_id)?.naam || 'Gebouw') : null;
+    const x = losMap.get(id) || { item: host || k.item, el: host ? null : k.el, rol: host ? 'binnen' : k.s.rol, naam: host ? `${hostNaam} (binnen)` : (k.item.naam || k.el?.naam || k.naam || '').trim() || 'Zonder naam', aansl: [], stuks: new Map(), kw: 0, pos: geo.middelpunt((host || k.item).geometrie) };
+    x.aansl.push({ ampere: k.s.ampere || null, fase: k.s.fase || '3F' }); x.kw += Number(k.s.kw) || 0;
+    if (host) { const n = k.el?.naam || k.item.naam || 'Zonder naam'; x.stuks.set(n, (x.stuks.get(n) || 0) + 1); }
+    losMap.set(id, x);
   }
   const los = [...losMap.values()].sort((a, b) => a.naam.localeCompare(b.naam, 'nl')).map((x, n) => {
     const tel = new Map(); for (const a of x.aansl) { const t = `${a.ampere || '?'} A${a.fase === '3F' ? '' : ` ${a.fase}`}`; tel.set(t, (tel.get(t) || 0) + 1); }
-    return { ...x, nr: `N${n + 1}`, aansluiting: [...tel].map(([t, c]) => (c > 1 ? `${c} × ${t}` : t)).join(' + '), lev: hkVan(x.item, x.el, std) || '' };
+    const aansluiting = x.rol === 'binnen' ? [...x.stuks].map(([t, c]) => `${c} × ${t}`).join(', ') : [...tel].map(([t, c]) => (c > 1 ? `${c} × ${t}` : t)).join(' + ');
+    return { ...x, nr: `N${n + 1}`, aansluiting, lev: x.el ? hkVan(x.item, x.el, std) || '' : '' };
   });
   // Tanks (brandstof) en andere leverpunten in de categorie Elektriciteit die geen bron zijn.
   const tanks = items.filter((i) => { const e = i.element_id ? elementenMap.get(i.element_id) : null; return e && /tank|brandstof|diesel/i.test(e.naam || '') && !e.eigenschappen?.kva; })

@@ -22,7 +22,7 @@
 // CEE 16A mono, uitgangen n × Schuko. Items in een binnenplan (velden.binnen) tellen gewoon mee;
 // een kabel binnen wordt gemeten in het stelsel van het binnenplan (velden.binnen.lokaal).
 
-import { lengte } from './geo';
+import { lengte, middelpunt } from './geo';
 import * as turf from '@turf/turf';
 import { alsStroomItem, UITGANG_A, netVan, isStroomVa } from './vasteAansluitingen';
 
@@ -256,6 +256,47 @@ function ampereVan(kw, fase, cosphi = 0.9) {
 // Kabelgoot of kabelbrug uit de bibliotheek; eigenschappen.rolstoel = rolstoeltoegankelijk (lage, brede oprijplaten).
 export const isKabelgoot = (el) => !!el && el.tekenwijze === 'lijn' && /kabelgoot|kabelbrug/i.test(el.naam || '');
 export const isRolstoelGoot = (el) => isKabelgoot(el) && (!!el.eigenschappen?.rolstoel || /rolstoel/i.test(el.naam || ''));
+// Doorlussen (bibliotheek: eigenschappen.doorlus = { max, afstand }): units die samen staan, hangen aan elkaar,
+// zoals de composttoiletten van When Nature Calls (één aansluiting per 10 units). Units waarvan de middens hoogstens
+// `afstand` meter uit elkaar liggen, vormen een rij; die rij gaat in stukken van `max` units. Per stuk is er één kop
+// (de unit met een voeding, anders de eerste in de rij): enkel die wordt aangesloten, de rest is doorgelust.
+// Geeft een Map: item-id → { kop, groep: [ids], max }.
+export function doorlusGroepen(items, elementenMap) {
+  const uit = new Map();
+  const per = new Map();
+  for (const it of items) {
+    const el = it.element_id ? elementenMap.get(it.element_id) : null; const d = el?.eigenschappen?.doorlus;
+    if (!d || !it.geometrie || it.verborgen || it.velden?.stroom?.losAansluiten) continue;
+    const m = middelpunt(it.geometrie); if (!m) continue;
+    if (!per.has(el.id)) per.set(el.id, { d, lijst: [] });
+    per.get(el.id).lijst.push({ it, m });
+  }
+  for (const { d, lijst } of per.values()) {
+    const max = Math.max(1, Number(d.max) || 10); const afst = Number(d.afstand) || 4;
+    const lat0 = lijst[0].m[1] * Math.PI / 180;
+    const xy = (m) => [m[0] * 111320 * Math.cos(lat0), m[1] * 110540];
+    const p = lijst.map((x) => ({ ...x, xy: xy(x.m) }));
+    const ouder = p.map((_, i) => i); const wortel = (i) => (ouder[i] === i ? i : (ouder[i] = wortel(ouder[i])));
+    for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) if (Math.hypot(p[i].xy[0] - p[j].xy[0], p[i].xy[1] - p[j].xy[1]) <= afst) ouder[wortel(i)] = wortel(j);
+    const rijen = new Map(); p.forEach((x, i) => { const w = wortel(i); if (!rijen.has(w)) rijen.set(w, []); rijen.get(w).push(x); });
+    for (const rij of rijen.values()) {
+      // Op volgorde langs de rij: van het ene uiteinde naar het andere (dichtste buur telkens).
+      const xs = rij.map((x) => x.xy[0]); const ys = rij.map((x) => x.xy[1]);
+      const langsX = Math.max(...xs) - Math.min(...xs) >= Math.max(...ys) - Math.min(...ys);
+      const rest = [...rij].sort((a, b) => (langsX ? a.xy[0] - b.xy[0] : a.xy[1] - b.xy[1]));
+      const volg = [rest.shift()];
+      while (rest.length) { const l = volg[volg.length - 1]; let bi = 0; let bd = Infinity; rest.forEach((x, i) => { const dd = Math.hypot(x.xy[0] - l.xy[0], x.xy[1] - l.xy[1]); if (dd < bd) { bd = dd; bi = i; } }); volg.push(rest.splice(bi, 1)[0]); }
+      for (let s = 0; s < volg.length; s += max) {
+        const stuk = volg.slice(s, s + max).map((x) => x.it);
+        const gevoed = (it) => { const st = it.velden?.stroom || {}; return !!st.voeding || (Array.isArray(st.aansluitingen) && st.aansluitingen.some((a) => a?.voeding)); };
+        const kop = (stuk.find(gevoed) || stuk[0]).id; const groep = stuk.map((x) => x.id);
+        for (const it of stuk) uit.set(it.id, { kop, groep, max });
+      }
+    }
+  }
+  return uit;
+}
+
 export function berekenStroom(items, elementenMap, { gelijktijdigheid = 0.8, marge = 0.1, fasen = [], routeLagen = [], vast = [] } = {}) {
   const knopen = new Map();
   const lengtesPerType = kabelLengtesVan(elementenMap);
@@ -277,6 +318,16 @@ export function berekenStroom(items, elementenMap, { gelijktijdigheid = 0.8, mar
       continue;
     }
     knopen.set(it.id, { id: it.id, item: it, el, s, naam: metHost(it, naamVan(it, el)), kinderen: [] });
+  }
+  // Doorgeluste units: hun verbruik telt bij de kop van hun groep, zelf worden ze niet aangesloten.
+  {
+    const knoopVan = (id) => knopen.get(id) || knopen.get(`${id}#0`);
+    for (const [id, g] of doorlusGroepen(items, elementenMap)) {
+      if (g.kop === id) continue; const k = knoopVan(id); const kop = knoopVan(g.kop); if (!k || !kop) continue;
+      for (const [sl, x] of [...knopen]) if (sl.split('#')[0] === id && x.s.rol === 'verbruiker') { kop.s = { ...kop.s, kw: (Number(kop.s.kw) || 0) + (Number(x.s.kw) || 0) }; knopen.delete(sl); }
+      kop.doorlus = g.groep.length;
+    }
+    for (const k of knopen.values()) if (k.doorlus > 1) k.naam = `${k.naam} · ${k.doorlus} units doorgelust`;
   }
   const meldingen = [];
   // Twins: twee stroomgroepen als één bron. De hoofdgroep draagt de boom; de partner hangt eraan vast en is
