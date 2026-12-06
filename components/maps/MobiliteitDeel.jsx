@@ -21,7 +21,7 @@ function bol(tekst, kleur) {
 export function mobKort(it, r) {
   const m = mobVan(it); if (!m) return null;
   if (m.soort === 'parking') {
-    const p = r.parkings.find((x) => x.it.id === it.id); const g = r.groepen.find((x) => x.id === m.groep);
+    const p = r.parkingVan.get(it.id); const g = r.groepen.find((x) => x.id === p?.groep);
     return [g?.naam, p ? `${g0(p.plaatsen)} plaatsen (${p.bron})` : null, m.open ? `open ${m.open}` : null, m.steward ? `steward ${m.steward}` : null].filter(Boolean).join(' · ');
   }
   if (m.soort === 'shuttle') { const s = r.shuttles.find((x) => x.it.id === it.id); return s?.perUur ? `${g0(s.perUur)} personen per uur · om de ${g0(s.interval, 1)} min` : 'Shuttle'; }
@@ -59,9 +59,9 @@ export default function MobiliteitDeel({ r, map, gsm = false, onSluit }) {
 
   const wissel = (k) => setDicht((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const parkingRij = (p) => (
-    <button key={p.it.id} className="fm-stroomkaart" onClick={() => naar([p.it.geometrie])}>
+    <button key={p.it.id} className="fm-stroomkaart" onClick={() => naar(p.delen.map((x) => x.it.geometrie))}>
       <span className="nr" style={{ background: kleurVan(p) }}>{g0(p.plaatsen)}</span>
-      <span className="tekst"><b>{p.naam}</b><span>{[`${p.bron === 'geschat' ? 'geschat uit de oppervlakte' : p.bron === 'geteld' ? 'getelde plaatsen' : 'opgegeven'}`, p.mob.open ? `open ${p.mob.open}` : null, p.mob.steward ? `steward ${p.mob.steward}` : null].filter(Boolean).join(' · ')}</span></span>
+      <span className="tekst"><b>{p.naam}</b><span>{[`${p.bron === 'geschat' ? 'geschat uit de oppervlakte' : p.bron === 'geteld' ? 'getelde plaatsen' : p.bron === 'opgegeven' ? 'opgegeven' : p.bron}`, p.mob.open ? `open ${p.mob.open}` : null, p.mob.steward ? `steward ${p.mob.steward}` : null, ...p.materiaal.map((x) => `${g0(x.stuks)} × ${x.naam}${x.meter > 0 ? ` (${g0(x.meter)} m)` : ''}`)].filter(Boolean).join(' · ')}</span></span>
     </button>
   );
   const groep = (k, kop, n, rijen, kleur) => {

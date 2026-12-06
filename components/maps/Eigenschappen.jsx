@@ -6,7 +6,7 @@ import { kanMateriaalHier } from './materiaalHier';
 import { DoekKnop } from './doekkiezer';
 import { isStellingBouw } from './stellingbouw';
 import { isTrussBouw } from './trussbouw';
-import { MobSectie } from './MobiliteitPaneel';
+import { MobSectie, MobBijSectie } from './MobiliteitPaneel';
 import { isCameraStelling, isLosseTvCamera, tvCamTekst, LENZEN, OPSTELLINGEN } from './tvcamera';
 import { isTentCategorie } from './categorieen';
 import { isKabelcam, kabelcamInst, kabelcamGeo, kabelcamTekst, kabelcamMeldingen } from './kabelcam';
@@ -686,6 +686,7 @@ export default function Eigenschappen(props) {
   const binnenplanJsx = (
     <>
         {item.velden?.mob && <MobSectie item={item} plan={plan} items={items} lagenMap={lagenMap} elementenMap={elementenMap} ro={ro} onWijzig={onWijzig} onPlan={onPlan} />}
+        {!item.velden?.mob && item.element_id && <MobBijSectie item={item} plan={plan} items={items} lagenMap={lagenMap} elementenMap={elementenMap} ro={ro} onWijzig={onWijzig} />}
         {!item.velden?.mob && binnenplan && magModule('binnen') && (binnenplan.open && !binnenplan.dek ? (
           <div className="fm-binnenknop">
             <button className="fm-knop klein zwart" onClick={binnenplan.open}>{binnenplan.aantal ? `Binnenplan openen · ${binnenplan.aantal} items` : 'Binnenplan maken'}</button>

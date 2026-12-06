@@ -8,13 +8,18 @@
 //   groepen: [{ id, naam, kleur, nodig, laag_ids }]   doelgroepen (VIP, pers, vrijwilligers …), zelf in te stellen;
 //                                                      laag_ids: wagens in die lagen tellen bij de groep
 //   bezoekers: aantal per uur dat de shuttles moeten vervoeren (op het drukste moment)
+//   dagen: [{ id, naam }]                              dagen van het evenement (vrijdag, zaterdag …), zelf in te stellen
+//   marge: meter rond een parking waarbinnen materiaal vanzelf bij die parking hoort (standaard 5)
 // }
 // items.velden.mob = {
-//   soort: 'parking'      (vlak) groep, plaatsen (zelf), m2_per_plaats, open, steward, inrit
+//   soort: 'parking'      (vlak) groep, plaatsen (zelf), m2_per_plaats, open, steward, inrit,
+//                                deel_van (id van de parking waarvan dit vlak een deel is),
+//                                dagen: { [dag-id]: { open: false, plaatsen } }  wat op die dag anders is
 //        | 'halte'        (punt) naam
 //        | 'shuttle'      (lijn) rittijd (min, enkele rit), bussen, zitplaatsen (per bus), wachttijd (min per halte)
 //        | 'fietsstalling' (vlak) plaatsen (zelf)
 // }
+// items.velden.mob_bij = id van de parking waar dit materiaal bij hoort | 'geen' | leeg (vanzelf, op plaats)
 import * as turf from '@turf/turf';
 import { middelpunt, oppervlakte } from './geo';
 import { maten } from './stijl';
@@ -25,7 +30,8 @@ export const M2_PER_PLAATS = 25; // parkeerplaats + aandeel rijweg (gangbare ric
 export const ZIT_BUS = (el) => (/geleed|18 ?m/i.test(el?.naam || '') ? 120 : /bus/i.test(el?.naam || '') ? 80 : 0);
 export const KLEUREN = ['#EAB308', '#7C3AED', '#EC4899', '#2563EB', '#DC2626', '#16A34A', '#F97316', '#0EA5E9'];
 
-export const mobInst = (plan) => ({ groepen: [], bezoekers: null, ...(plan?.instellingen?.mobiliteit || {}) });
+export const MARGE_M = 5; // materiaal binnen deze afstand van een parking hoort er vanzelf bij
+export const mobInst = (plan) => ({ groepen: [], bezoekers: null, dagen: [], ...(plan?.instellingen?.mobiliteit || {}) });
 export const mobVan = (it) => it?.velden?.mob || null;
 
 // Hoort dit item bij mobiliteit? Lagen in de map "Mobiliteit" of met "MOB" vooraan, voertuigen, fietsen,
@@ -46,8 +52,29 @@ export function aantalWagens(it, el) {
 }
 const isBus = (el) => /bus/i.test(el?.naam || '');
 
+// Kortste afstand (m) van een item tot een parkingvlak: 0 als het erin ligt of het vlak snijdt.
+function hoekpunten(g) {
+  if (!g) return [];
+  if (g.type === 'Point') return [g.coordinates];
+  if (g.type === 'LineString') return g.coordinates;
+  if (g.type === 'Polygon') return g.coordinates[0] || [];
+  return [];
+}
+export function afstandTotVlak(geom, poly, rand) {
+  const pts = hoekpunten(geom); if (!pts.length) return Infinity;
+  if (pts.some((q) => turf.booleanPointInPolygon(q, poly))) return 0;
+  let min = Infinity;
+  for (const q of pts) min = Math.min(min, turf.pointToLineDistance(q, rand, { units: 'meters' }));
+  if (pts.length > 1) {
+    const lijn = turf.lineString(pts);
+    for (const q of rand.geometry.coordinates) min = Math.min(min, turf.pointToLineDistance(q, lijn, { units: 'meters' }));
+    if (min > 0 && turf.booleanIntersects(lijn, poly)) min = 0;
+  }
+  return min;
+}
+
 // Alles samen: per groep de plaatsen (gepland tegenover nodig), de parkings, de shuttles en de fietsplaatsen.
-export function mobBerekening({ plan, items, lagenMap, elementenMap }) {
+export function mobBerekening({ plan, items, lagenMap, elementenMap, dag = null }) {
   const inst = mobInst(plan);
   const elVan = (it) => (it.element_id ? elementenMap.get(it.element_id) : null);
   const zichtbaar = items.filter((i) => !i.verborgen && i.geometrie && !i.velden?.binnen);
@@ -58,22 +85,84 @@ export function mobBerekening({ plan, items, lagenMap, elementenMap }) {
     const n = aantalWagens(it, el); return { it, n, plekken: [{ m: middelpunt(it.geometrie), n }] };
   });
   const binnenGeteld = new Map(); // item-id → aantal wagens dat al in een parking geteld is
-  const parkings = zichtbaar.filter((i) => mobVan(i)?.soort === 'parking' && i.geometrie.type === 'Polygon').map((it) => {
-    const mob = mobVan(it); let n = 0;
+  const dagId = dag && (inst.dagen || []).some((d) => d.id === dag) ? dag : null;
+  // Elk getekend vlak apart; daarna worden de delen van één parking samengeteld.
+  const vlakken = zichtbaar.filter((i) => mobVan(i)?.soort === 'parking' && i.geometrie.type === 'Polygon').map((it) => {
+    const mob = mobVan(it); let n = 0; let poly = null; let rand = null; let bbox = null;
     try {
-      const poly = turf.polygon(it.geometrie.coordinates); const [x0, y0, x1, y1] = turf.bbox(poly);
+      poly = turf.polygon(it.geometrie.coordinates); rand = turf.lineString(it.geometrie.coordinates[0]); bbox = turf.bbox(poly);
+      const [x0, y0, x1, y1] = bbox;
       for (const w of wagens) for (const pl of w.plekken) {
         if (pl.geteld || !pl.m || pl.m[0] < x0 || pl.m[0] > x1 || pl.m[1] < y0 || pl.m[1] > y1) continue;
         if (turf.booleanPointInPolygon(pl.m, poly)) { pl.geteld = true; n += pl.n; binnenGeteld.set(w.it.id, (binnenGeteld.get(w.it.id) || 0) + pl.n); }
       }
-    } catch { /* ongeldig vlak */ }
+    } catch { poly = null; /* ongeldig vlak */ }
     const opp = oppervlakte(it.geometrie);
     const geschat = Math.floor(opp / (Number(mob.m2_per_plaats) || M2_PER_PLAATS));
     const zelf = Number(mob.plaatsen) > 0 ? Number(mob.plaatsen) : null;
-    // Zonder eigen keuze: de doelgroep waaraan de laag van de parking gekoppeld is.
-    const groepId = mob.groep || (inst.groepen || []).find((g) => (g.laag_ids || []).includes(it.laag_id))?.id || null;
-    return { it, mob, naam: it.naam || 'Parking', groep: groepId, opp, geteld: n, geschat, zelf, plaatsen: zelf ?? (n || geschat), bron: zelf != null ? 'opgegeven' : n ? 'geteld' : 'geschat', pos: middelpunt(it.geometrie) };
+    // Op de gekozen dag kan het vlak dicht zijn of een ander aantal plaatsen hebben.
+    const d = dagId ? mob.dagen?.[dagId] : null;
+    const dicht = d?.open === false; const dagPlaatsen = Number(d?.plaatsen) > 0 ? Number(d.plaatsen) : null;
+    const plaatsen = dicht ? 0 : dagPlaatsen ?? zelf ?? (n || geschat);
+    const bron = dicht ? 'dicht' : dagPlaatsen != null ? 'deze dag' : zelf != null ? 'opgegeven' : n ? 'geteld' : 'geschat';
+    return { it, mob, naam: it.naam || 'Parking', opp, geteld: n, geschat, zelf, dicht, plaatsen, standaard: zelf ?? (n || geschat), bron, pos: middelpunt(it.geometrie), poly, rand, bbox };
   });
+  // Deel van een andere parking: het hoofdvlak draagt de naam, de doelgroep en de som.
+  const vlakVan = new Map(vlakken.map((v) => [v.it.id, v]));
+  const hoofdVan = (v) => { const h = v.mob.deel_van && v.mob.deel_van !== v.it.id ? vlakVan.get(v.mob.deel_van) : null; if (!h) return v; const hh = h.mob.deel_van && h.mob.deel_van !== h.it.id ? vlakVan.get(h.mob.deel_van) : null; return hh && hh !== v ? hh : h; };
+  const parkingVan = new Map(); // id van een vlak → de parking waar het in zit
+  const parkings = [];
+  for (const v of vlakken) {
+    if (hoofdVan(v) !== v) continue;
+    const delen = [v, ...vlakken.filter((x) => x !== v && hoofdVan(x) === v)];
+    const som = (k) => delen.reduce((t, x) => t + (x[k] || 0), 0);
+    // Zonder eigen keuze: de doelgroep waaraan de laag van de parking gekoppeld is.
+    const groepId = v.mob.groep || (inst.groepen || []).find((g) => (g.laag_ids || []).includes(v.it.laag_id))?.id || null;
+    const meer = delen.length > 1;
+    const p = { it: v.it, mob: v.mob, naam: v.naam, groep: groepId, delen, opp: som('opp'), geteld: som('geteld'), geschat: som('geschat'), zelf: meer ? null : v.zelf, dicht: delen.every((x) => x.dicht),
+      plaatsen: som('plaatsen'), standaard: som('standaard'), bron: meer ? (delen.every((x) => x.dicht) ? 'dicht' : `${delen.length} delen`) : v.bron, pos: v.pos, materiaal: [] };
+    for (const x of delen) parkingVan.set(x.it.id, p);
+    parkings.push(p);
+  }
+  // Materiaal per parking: elementen in de MOB-lagen (geen voertuigen) die in of vlak naast een deel staan, of die
+  // met de hand aan een parking gekoppeld zijn. Tussen twee parkings: de dichtste.
+  const marge = Number(inst.marge) >= 0 && inst.marge != null && inst.marge !== '' ? Number(inst.marge) : MARGE_M;
+  const graad = (marge + 1) / 70000; // ruime marge in graden voor de snelle voorselectie
+  const bijVan = new Map(); // item-id → { parking, hand }
+  const los = new Map(); const totaal = new Map();
+  const tel = (kaart, it, el) => {
+    const m = maten(it, el);
+    const stuks = m.stuks != null ? m.stuks : Math.max(1, Math.round(Number(it.parameters?.aantal) || 1));
+    const meter = it.geometrie.type === 'LineString' && el.tekenwijze === 'lijn' ? m.lengte || 0 : 0;
+    const r0 = kaart.get(el.id) || { el, naam: el.naam, stuks: 0, meter: 0, ids: [] };
+    r0.stuks += stuks; r0.meter += meter; r0.ids.push(it.id); kaart.set(el.id, r0);
+  };
+  const perParking = new Map(parkings.map((p) => [p, new Map()]));
+  for (const it of zichtbaar) {
+    if (mobVan(it)) continue;
+    const el = elVan(it); if (!el || isVoertuig(el)) continue;
+    const hand = it.velden?.mob_bij || null;
+    const laag = lagenMap?.get?.(it.laag_id);
+    const inMob = !!laag && (laag.map === 'Mobiliteit' || /^mob\b/i.test(laag.naam || ''));
+    const handP = hand && hand !== 'geen' ? parkingVan.get(hand) : null;
+    if (!inMob && !handP) continue;
+    tel(totaal, it, el);
+    if (hand === 'geen') { bijVan.set(it.id, { parking: null, hand: true }); continue; }
+    let doel = handP; let best = Infinity;
+    if (!doel) {
+      const pts = hoekpunten(it.geometrie); if (!pts.length) continue;
+      const xs = pts.map((q) => q[0]); const ys = pts.map((q) => q[1]);
+      const b = [Math.min(...xs) - graad, Math.min(...ys) - graad, Math.max(...xs) + graad, Math.max(...ys) + graad];
+      for (const v of vlakken) {
+        if (!v.poly || v.bbox[0] > b[2] || v.bbox[2] < b[0] || v.bbox[1] > b[3] || v.bbox[3] < b[1]) continue;
+        let a = Infinity; try { a = afstandTotVlak(it.geometrie, v.poly, v.rand); } catch { /* ongeldige vorm */ }
+        if (a <= marge && a < best) { best = a; doel = parkingVan.get(v.it.id); }
+      }
+    }
+    if (doel) { bijVan.set(it.id, { parking: doel, hand: !!handP }); tel(perParking.get(doel), it, el); } else tel(los, it, el);
+  }
+  const lijst = (kaart) => [...kaart.values()].sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
+  for (const p of parkings) p.materiaal = lijst(perParking.get(p));
   // Groepen: hun parkings, plus losse wagens in de gekoppelde lagen (bv. "MOB Parking Rood" zonder vlak).
   const groepen = (inst.groepen || []).map((g) => {
     const pk = parkings.filter((p) => p.groep === g.id);
@@ -106,7 +195,7 @@ export function mobBerekening({ plan, items, lagenMap, elementenMap }) {
   });
   const fietsen = rekken.reduce((t, r) => t + r.fietsen, 0) + stallingen.filter((s) => s.zelf != null).reduce((t, s) => t + Math.max(0, s.zelf - s.geteld), 0);
   return {
-    inst, groepen, parkings, zonderGroep, shuttles, haltes, rekken, stallingen, bussenGetekend: bussenGetekend.length, zitStd,
+    inst, dag: dagId, marge, groepen, parkings, parkingVan, bijVan, materiaalLos: lijst(los), materiaalTotaal: lijst(totaal), zonderGroep, shuttles, haltes, rekken, stallingen, bussenGetekend: bussenGetekend.length, zitStd,
     plaatsen: groepen.reduce((t, g) => t + g.plaatsen, 0) + zonderGroep.reduce((t, p) => t + p.plaatsen, 0),
     nodig: groepen.reduce((t, g) => t + (g.nodig || 0), 0) || null,
     perUur, bezoekers: Number(inst.bezoekers) > 0 ? Number(inst.bezoekers) : null, fietsen,

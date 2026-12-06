@@ -45,3 +45,46 @@ describe('parkeerrij langs een lijn', () => {
     expect(r.groepen[0].los).toBeGreaterThan(10);
   });
 });
+
+describe('mobiliteit: delen, dagen en materiaal', () => {
+  const nadar = { id: 'nadar', naam: 'Nadar', categorie: 'Hekken en afsluitingen', tekenwijze: 'lijn', eenheid_m: 2.5, eigenschappen: {} };
+  const mast = { id: 'mast', naam: 'Lichtmast', categorie: 'Elektriciteit', tekenwijze: 'schaal', eigenschappen: {} };
+  const vakB = [[[3.002, 51], [3.003, 51], [3.003, 51.0005], [3.002, 51.0005], [3.002, 51]]];
+  const pk = (id, co, mob = {}) => ({ id, soort: 'rechthoek', naam: `Parking ${id}`, geometrie: { type: 'Polygon', coordinates: co }, velden: { mob: { soort: 'parking', ...mob } } });
+  const lagenMap = new Map([['mh', { id: 'mh', naam: 'MOB hekwerk', map: 'Mobiliteit' }], ['x', { id: 'x', naam: 'Plan' }]]);
+  const elementenMap = new Map([['nadar', nadar], ['mast', mast]]);
+  const plan = { instellingen: { mobiliteit: { dagen: [{ id: 'za', naam: 'Zaterdag' }, { id: 'zo', naam: 'Zondag' }] } } };
+
+  it('twee delen tellen als één parking; per dag kan een deel dicht zijn of een ander aantal hebben', () => {
+    const items = [pk('a', vak, { plaatsen: 100, dagen: { zo: { plaatsen: 60 } } }), pk('b', vakB, { plaatsen: 50, deel_van: 'a', dagen: { zo: { open: false } } })];
+    let r = mobBerekening({ plan, items, lagenMap, elementenMap });
+    expect(r.parkings.length).toBe(1);
+    expect(r.parkings[0].plaatsen).toBe(150);
+    expect(r.parkingVan.get('b')).toBe(r.parkings[0]);
+    r = mobBerekening({ plan, items, lagenMap, elementenMap, dag: 'zo' });
+    expect(r.parkings[0].plaatsen).toBe(60);
+    expect(r.parkings[0].delen[1].dicht).toBe(true);
+    expect(mobBerekening({ plan, items, lagenMap, elementenMap, dag: 'bestaat-niet' }).parkings[0].plaatsen).toBe(150);
+  });
+
+  it('materiaal hoort vanzelf bij de parking ernaast, met de hand bij een andere, en anders nergens', () => {
+    const lijn = (id, co, extra = {}) => ({ id, element_id: 'nadar', soort: 'element', laag_id: 'mh', geometrie: { type: 'LineString', coordinates: co }, parameters: {}, ...extra });
+    const items = [pk('a', vak), pk('b', vakB),
+      lijn('rand', [[3, 51.00052], [3.001, 51.00052]]),            // ± 2 m boven a, er niet in
+      lijn('ver', [[3.01, 51.01], [3.0101, 51.01]]),                // ver weg
+      lijn('hand', [[3.01, 51.02], [3.0101, 51.02]], { velden: { mob_bij: 'b' } }),
+      lijn('geen', [[3.0002, 51.0002], [3.0004, 51.0002]], { velden: { mob_bij: 'geen' } }),
+      { id: 'm1', element_id: 'mast', soort: 'element', laag_id: 'x', geometrie: { type: 'Point', coordinates: [3.0005, 51.0002] }, parameters: {} }, // niet in een MOB-laag
+    ];
+    const r = mobBerekening({ plan, items, lagenMap, elementenMap });
+    const a = r.parkings.find((p) => p.it.id === 'a'); const b = r.parkings.find((p) => p.it.id === 'b');
+    expect(a.materiaal.map((m) => m.ids).flat()).toEqual(['rand']);
+    expect(a.materiaal[0].stuks).toBeGreaterThan(20);
+    expect(Math.round(a.materiaal[0].meter)).toBeGreaterThan(60);
+    expect(b.materiaal[0].ids).toEqual(['hand']);
+    expect(r.bijVan.get('hand').hand).toBe(true);
+    expect(r.materiaalLos[0].ids).toEqual(['ver']);
+    expect(r.bijVan.get('geen').parking).toBe(null);
+    expect(r.materiaalTotaal[0].ids.length).toBe(4);
+  });
+});
