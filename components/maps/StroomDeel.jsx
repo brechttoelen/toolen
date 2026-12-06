@@ -109,7 +109,7 @@ export default function StroomDeel({ sd, map, items, lagen = [], onSluit, onBinn
     const los = (d.los || []).length; const alle = aan + (d.los || []).reduce((t, x) => t + x.aansl.length, 0);
     return { kva, kw, los, over: d.punten.filter((p) => p.procent > 100).length, pct: alle ? Math.round((aan / alle) * 100) : 100 };
   }, [d]);
-  const aantalV = useMemo(() => { const ids = new Set(); for (const p of d.punten) for (const r of p.rijen) if (r.k.s.rol === 'verbruiker' || r.k.s.rol === 'kast') ids.add(basisId(r.k.id)); for (const x of d.los || []) ids.add(x.rol === 'binnen' ? x.nr : basisId(x.item.id)); return ids.size; }, [d]);
+  const aantalV = useMemo(() => { const ids = new Set(); for (const p of d.punten) for (const r of p.rijen) if (r.k.s.rol === 'verbruiker' || r.k.s.rol === 'kast') ids.add(basisId(r.k.id)); for (const x of d.los || []) ids.add(x.rol === 'binnen' ? x.nr : basisId(x.item.id)); for (const x of d.autonoom || []) ids.add(x.item.id); return ids.size; }, [d]);
   const zonesLijst = useMemo(() => {
     const m = new Map(); const voeg = (zone, el) => { if (!m.has(zone)) m.set(zone, []); m.get(zone).push(el); };
     if (tab === 'punten') {
@@ -149,6 +149,12 @@ export default function StroomDeel({ sd, map, items, lagen = [], onSluit, onBinn
           </button>
         ));
       }
+      if (!alleenLos) for (const x of d.autonoom || []) voeg('Eigen generator', (
+        <button key={x.item.id} className="fm-stroomkaart" onClick={() => vlieg(x.pos)}>
+          <span className="fm-stroomstatus eigen" aria-label="Eigen generator" />
+          <span className="tekst"><b>{x.naam}</b><span>{x.kva ? `eigen generator ${g1(x.kva, 1)} kVA` : 'eigen generator'}</span></span>
+        </button>
+      ));
       for (const g of d.binnen) voeg('Binnen', (
         <button key={g.nr} className="fm-stroomkaart" onClick={() => { setOpen(g.nr); toon(g); }}>
           <span className="nr" style={{ background: '#1d1d1b' }}>{g.nr}</span>
@@ -162,7 +168,9 @@ export default function StroomDeel({ sd, map, items, lagen = [], onSluit, onBinn
         </button>
       ));
     }
-    return [...m].sort((a2, b2) => (b2[0] === 'Power plants') - (a2[0] === 'Power plants') || a2[0].localeCompare(b2[0], 'nl'));
+    // Power plants bovenaan; lichtmasten, eigen generatoren en binnen onderaan.
+    const onder = (z) => (/^lichtmast/i.test(z) ? 1 : z === 'Eigen generator' ? 2 : z === 'Binnen' ? 3 : 0);
+    return [...m].sort((a2, b2) => (b2[0] === 'Power plants') - (a2[0] === 'Power plants') || onder(a2[0]) - onder(b2[0]) || a2[0].localeCompare(b2[0], 'nl'));
   }, [tab, d, zoneVan, map, gsm, alleenLos]); // eslint-disable-line react-hooks/exhaustive-deps
   const toon = (p) => {
     if (!map) return;

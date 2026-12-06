@@ -25,7 +25,7 @@ export const WR_MODULE = { sign: 'signalisatie', stroom: 'stroom', veiligheid: '
 //   { id, actie: 'verkeerZet' }  verkeersbord zetten (het bord kies je in het paneel)
 //   { id: 'kabel' }              kabel: klik bron/kast, dan verbruiker (eigen klikmodus in de editor)
 // Dezelfde filters dienen in het binnenplan (menu Stroom), vandaar export.
-export const elStroomBron = (el) => el.categorie !== 'Veiligheid' && Number(el.eigenschappen?.kva) > 0;
+export const elStroomBron = (el) => el.categorie !== 'Veiligheid' && Number(el.eigenschappen?.kva) > 0 && !el.eigenschappen?.eigen_generator;
 // Stekkerdoos of verdeeldoos: kleine kast (ingang Schuko of CEE, n × Schuko) uit de bibliotheek.
 export const elStekkerdoos = (el) => !!el.eigenschappen?.stekkerdoos;
 export const elKast = (el) => !elStekkerdoos(el) && Number(el.eigenschappen?.ampere) > 0 && (el.eigenschappen?.rol === 'kast' || isKastNaam(el.naam));

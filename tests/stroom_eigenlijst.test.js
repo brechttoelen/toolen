@@ -51,3 +51,15 @@ describe('power plant', () => {
     expect(p.kinderen.map((k) => k.id)).toEqual(['v']);
   });
 });
+
+describe('eigen generator', () => {
+  it('lichtmast is een verbruiker die niet aangesloten moet worden', () => {
+    const el = { id: 'l', naam: 'Lichtmast met generator', eigenschappen: { kva: 3.7, eigen_generator: true } };
+    const st = berekenStroom([{ id: 'm', element_id: 'l', geometrie: { type: 'Point', coordinates: [3, 51] }, velden: {} }], new Map([['l', el]]));
+    const k = st.knopen.get('m');
+    expect(k.s.rol).toBe('verbruiker');
+    expect(k.autonoom).toBe(true);
+    expect(k.los).toBeFalsy();
+    expect(st.bronnen.length).toBe(0);
+  });
+});

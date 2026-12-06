@@ -3045,3 +3045,4 @@ a.fm-3d-render { display: inline-flex; align-items: center; gap: 8px; max-width:
 a.fm-3d-render:hover { background: #EFF6FF; }
 a.fm-3d-render b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 700px) { a.fm-3d-render b { display: none; } a.fm-3d-render { padding: 6px 8px; } }
+.fm-stroomstatus.eigen { background: #0369A1; box-shadow: 0 0 0 3px #E0F2FE; }

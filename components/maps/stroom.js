@@ -135,7 +135,7 @@ export function stroomVan(item, element) {
     ? basisA.map((a, i) => ({ ampere: a.ampere ?? null, fase: a.fase || '3F', kw: a.kw ?? null, naam: a.naam || '', ...(eigen.aansluitingen?.[i] || {}) }))
     : null;
   if (rol === undefined) {
-    if (aansluitingen) rol = 'verbruiker';
+    if (aansluitingen || eig.eigen_generator) rol = 'verbruiker';
     else if (eig.kva || eig.generatorplek) rol = 'bron';
     else if (eig.ampere && (eig.rol === 'kast' || eig.stekkerdoos || isKastNaam(element?.naam))) rol = 'kast';
     else if (eig.kw) rol = 'verbruiker';
@@ -149,6 +149,8 @@ export function stroomVan(item, element) {
     rol,
     kva: eigen.kva ?? eig.kva ?? null,
     plek: !!eig.generatorplek,
+    // Verbruiker met een eigen generator (lichtmast): hoeft niet aangesloten te worden en voedt niets anders.
+    autonoom: !!eig.eigen_generator && (eigen.rol == null || eigen.rol === 'verbruiker'),
     cosphi: eigen.cosphi ?? 0.8,
     liter_per_uur: eigen.liter_per_uur ?? eig.liter_per_uur ?? null,
     // Kast zonder opgave: de stroomsterkte van zijn stekker.
@@ -405,6 +407,7 @@ export function berekenStroom(items, elementenMap, { gelijktijdigheid = 0.8, mar
     const vid = echteVoeding(k.s.voeding || viaKabel.get(k.id) || null);
     const ouder = vid ? knopen.get(vid) : null;
     if (ouder && ouder.s.rol !== 'verbruiker' && ouder.s.rol !== 'kabel' && ouder.id !== k.id) ouder.kinderen.push(k);
+    else if (k.s.autonoom) k.autonoom = true;
     else if (k.s.rol !== 'kabel') { k.los = true; meldingen.push({ id: k.item.id, soort: 'waarschuwing', tekst: `${k.naam}: niet aangesloten op een bron of kast.` }); }
   }
   // Uitgangen: wie hangt op welk stopcontact, en wie krijgt er geen.

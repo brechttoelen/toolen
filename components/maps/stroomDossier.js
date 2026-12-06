@@ -129,6 +129,10 @@ export function dossierGegevens({ stroom, items, elementenMap, plan, fasen = [] 
     if (host) { const n = k.el?.naam || k.item.naam || 'Zonder naam'; x.stuks.set(n, (x.stuks.get(n) || 0) + 1); }
     losMap.set(id, x);
   }
+  // Met eigen generator (lichtmasten): geen aansluiting nodig, wel in de lijst (onderaan).
+  const autonoom = [...stroom.knopen.values()].filter((k) => k.autonoom && (!String(k.id).includes('#') || String(k.id).endsWith('#0')))
+    .map((k) => ({ item: k.item, el: k.el, naam: (k.item.naam || k.el?.naam || k.naam || '').trim() || 'Zonder naam', kva: Number(k.el?.eigenschappen?.kva) || null, pos: geo.middelpunt(k.item.geometrie) }))
+    .sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
   const los = [...losMap.values()].sort((a, b) => a.naam.localeCompare(b.naam, 'nl')).map((x, n) => {
     const tel = new Map(); for (const a of x.aansl) { const t = `${a.ampere || '?'} A${a.fase === '3F' ? '' : ` ${a.fase}`}`; tel.set(t, (tel.get(t) || 0) + 1); }
     const aansluiting = x.rol === 'binnen' ? [...x.stuks].map(([t, c]) => `${c} × ${t}`).join(', ') : [...tel].map(([t, c]) => (c > 1 ? `${c} × ${t}` : t)).join(' + ');
@@ -160,7 +164,7 @@ export function dossierGegevens({ stroom, items, elementenMap, plan, fasen = [] 
     for (const c of g.kabels) { const el2 = c.item.element_id ? elementenMap.get(c.item.element_id) : null; const hk = hkVan(c.item, el2, std) || ''; const sl = `${c.type}|${hk}`; const x = kabelTypes.get(sl) || { type: c.type, leverancier: hk, stukken: {}, codes: [] }; for (const [l, n] of Object.entries(c.stukken || {})) x.stukken[l] = (x.stukken[l] || 0) + n; x.codes.push(`${c.p.nr}.${c.code}`); kabelTypes.set(sl, x); }
     return { nr: `B${i + 1}`, naam, host: h, omtrek: omtrekLokaal(h, items.filter((x) => x.velden?.binnen?.host === h.id)), verd: g.verd, rijen: g.rijen, kabels: g.kabels, punten: [...g.punten], inhoud, kasten: [...kasten.values()], kabelTypes: [...kabelTypes.values()] };
   });
-  return { punten, tanks, binnen: binnenLijst, los, itemsById, gelijktijdigheid: stroom.gelijktijdigheid };
+  return { punten, tanks, binnen: binnenLijst, los, autonoom, itemsById, gelijktijdigheid: stroom.gelijktijdigheid };
 }
 
 // Omtrek van de tent of het gebouw in het stelsel van het binnenplan: de verschuiving en draaiing tussen kaart
