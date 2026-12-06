@@ -22,7 +22,7 @@
 // CEE 16A mono, uitgangen n × Schuko. Items in een binnenplan (velden.binnen) tellen gewoon mee;
 // een kabel binnen wordt gemeten in het stelsel van het binnenplan (velden.binnen.lokaal).
 
-import { lengte, middelpunt } from './geo';
+import { lengte, middelpunt, verschuif } from './geo';
 import * as turf from '@turf/turf';
 import { alsStroomItem, UITGANG_A, netVan, isStroomVa } from './vasteAansluitingen';
 
@@ -256,6 +256,30 @@ function ampereVan(kw, fase, cosphi = 0.9) {
 // Kabelgoot of kabelbrug uit de bibliotheek; eigenschappen.rolstoel = rolstoeltoegankelijk (lage, brede oprijplaten).
 export const isKabelgoot = (el) => !!el && el.tekenwijze === 'lijn' && /kabelgoot|kabelbrug/i.test(el.naam || '');
 export const isRolstoelGoot = (el) => isKabelgoot(el) && (!!el.eigenschappen?.rolstoel || /rolstoel/i.test(el.naam || ''));
+// Wie voedt wie, als stippellijn op de kaart (editor en deellink): van de voeding naar het item, per aansluiting.
+// Ligt er al een getekende kabel van die voeding naar dat item (of die aansluiting), dan geen stippellijn.
+export function voedingLijnen(items, elementenMap, vast = []) {
+  const f = [];
+  const byId = new Map([...vast.filter(isStroomVa).map((v) => [`va:${v.id}`, alsStroomItem(v)]), ...items.map((i) => [i.id, i])]);
+  const getekend = new Set(items.filter((i) => i.velden?.stroom?.rol === 'kabel' && i.velden.stroom.van && i.velden.stroom.naar).map((i) => `${i.velden.stroom.van}>${i.velden.stroom.naar}`));
+  for (const it of items) {
+    const s2 = stroomVan(it, elementenMap.get(it.element_id));
+    if (!['kast', 'verbruiker'].includes(s2.rol) || !it.geometrie) continue;
+    // Eén stippellijn per voeding: een item met twee aansluitingen (podium 32 A + 63 A) krijgt er twee.
+    const voedingen = s2.aansluitingen?.length ? s2.aansluitingen.map((a) => a.voeding).filter(Boolean) : s2.voeding ? [s2.voeding] : [];
+    voedingen.forEach((vid, i) => {
+      if (getekend.has(`${vid}>${it.id}`) || getekend.has(`${vid}>${it.id}#${i}`)) return;
+      const v = byId.get(vid);
+      if (!v?.geometrie) return;
+      // Meerdere lijnen naar dezelfde bron: iets uit elkaar, zodat je ze apart ziet.
+      const b = middelpunt(it.geometrie);
+      const eind = voedingen.length > 1 ? verschuif({ type: 'Point', coordinates: b }, (i - (voedingen.length - 1) / 2) * 1.2, 0).coordinates : b;
+      f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: [middelpunt(v.geometrie), eind] }, properties: {} });
+    });
+  }
+  return f;
+}
+
 // Doorlussen (bibliotheek: eigenschappen.doorlus = { max, afstand }): units die samen staan, hangen aan elkaar,
 // zoals de composttoiletten van When Nature Calls (één aansluiting per 10 units). Units waarvan de middens hoogstens
 // `afstand` meter uit elkaar liggen, vormen een rij; die rij gaat in stukken van `max` units. Per stuk is er één kop

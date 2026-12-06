@@ -63,7 +63,7 @@ import PlanPaneel, { verschil } from './PlanPaneel';
 import OnderleggerGrepen from './OnderleggerGrepen';
 import { zetOnderleggers, naarLokaal, pasAan, pasAanVast, planTransform, nieuweOnderlegger, dxfGeojson, laadDxf, pdfLijnen, bewaarVectorOnderlegger } from './onderlegger';
 import StroomPaneel from './StroomPaneel';
-import { stroomVan, berekenStroom, kabellijstCsv, KABEL_KLEUR, kabelSpanning, kabelDoelen, kabelTypeVoor, koppelVoeding } from './stroom';
+import { stroomVan, berekenStroom, kabellijstCsv, KABEL_KLEUR, kabelSpanning, kabelDoelen, kabelTypeVoor, koppelVoeding, voedingLijnen } from './stroom';
 import SignalisatiePaneel from './SignalisatiePaneel';
 import CommandoPalet from './CommandoPalet';
 import { IcoonKiezer, IcoonBol, icoonNaam } from './kaarticonen';
@@ -2903,24 +2903,7 @@ export default function Editor({ planId }) {
     if (!map || !kaartKlaar) return;
     const f = [];
     if (tab === 'stroom' || werkruimte === 'stroom') {
-      const byId = new Map([...vastHier.filter(isStroomVa).map((v) => [vaId(v), alsStroomItem(v)]), ...items.map((i) => [i.id, i])]);
-      // Ligt er al een getekende kabel van deze voeding naar dit item (of deze aansluiting), dan geen stippellijn meer.
-      const getekend = new Set(items.filter((i) => i.velden?.stroom?.rol === 'kabel' && i.velden.stroom.van && i.velden.stroom.naar).map((i) => `${i.velden.stroom.van}>${i.velden.stroom.naar}`));
-      for (const it of items) {
-        const s2 = stroomVan(it, elementenMap.get(it.element_id));
-        if (!['kast', 'verbruiker'].includes(s2.rol) || !it.geometrie) continue;
-        // Eén stippellijn per voeding: een item met twee aansluitingen (podium 32 A + 63 A) krijgt er twee.
-        const voedingen = s2.aansluitingen?.length ? s2.aansluitingen.map((a) => a.voeding).filter(Boolean) : s2.voeding ? [s2.voeding] : [];
-        voedingen.forEach((vid, i) => {
-          if (getekend.has(`${vid}>${it.id}`) || getekend.has(`${vid}>${it.id}#${i}`)) return;
-          const v = byId.get(vid);
-          if (!v?.geometrie) return;
-          // Meerdere lijnen naar dezelfde bron: iets uit elkaar, zodat je ze apart ziet.
-          const b = geo.middelpunt(it.geometrie);
-          const eind = voedingen.length > 1 ? geo.verschuif({ type: 'Point', coordinates: b }, (i - (voedingen.length - 1) / 2) * 1.2, 0).coordinates : b;
-          f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: [geo.middelpunt(v.geometrie), eind] }, properties: {} });
-        });
-      }
+      f.push(...voedingLijnen(items, elementenMap, vastHier));
     }
     const data = { type: 'FeatureCollection', features: f };
     if (map.getSource('fm-voeding')) map.getSource('fm-voeding').setData(data);

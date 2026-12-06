@@ -48,7 +48,7 @@ function Avatar({ id, naam, groep = false, online = false, klein = false }) {
 
 // chatRef.current = (b) => …: Editor geeft uit Realtime nieuwe berichten, weggehaalde ({ _weg }) en typen ({ _typt }) door.
 export default function PlanChat({ planId, mijnId, mijnNaam, anderen = [], chatRef, gekozen = null, naamVan, onToon, zendTypt }) {
-  const [open, setOpen] = useState(false); const [lijst, setLijst] = useState([]); const [leden, setLeden] = useState([]);
+  const [uit, setUit] = useState(false); const [open, setOpen] = useState(false); const [lijst, setLijst] = useState([]); const [leden, setLeden] = useState([]);
   const [gesprek, setGesprek] = useState(null); // null = gesprekkenlijst, ALLE of het id van een collega
   const [tekst, setTekst] = useState(''); const [metItem, setMetItem] = useState(false); const [antwoord, setAntwoord] = useState(null);
   const [fout, setFout] = useState(''); const [bezig, setBezig] = useState(false); const [zoek, setZoek] = useState('');
@@ -274,17 +274,24 @@ export default function PlanChat({ planId, mijnId, mijnNaam, anderen = [], chatR
   return (
     <div className="fm-chat">
       <div className="fm-chatbollen">
-        {bollen.map((g) => (
+        {uit && bollen.map((g) => (
           <button key={g.key} type="button" className={`fm-chatbol${open && gesprek === g.key ? ' aan' : ''}`} aria-label={`Chat: ${titelVan(g.key)}`} onClick={() => openGesprek(g.key)}>
             <Avatar id={g.key} naam={titelVan(g.key)} groep={g.key === ALLE} online={g.key !== ALLE && online.has(g.key)} />
             {g.ongelezen > 0 && <span className="fm-chat-badge">{g.ongelezen > 9 ? '9+' : g.ongelezen}</span>}
             <span className="fm-chatbol-naam">{titelVan(g.key)}{typtIn(g.key).length ? ' · typt…' : ''}</span>
           </button>
         ))}
-        <button type="button" className={`fm-chatbol nieuw${open && !gesprek ? ' aan' : ''}`} aria-label="Alle gesprekken en nieuw bericht" onClick={() => { if (open && !gesprek) { setOpen(false); return; } setGesprek(null); setOpen(true); }}>
-          <Icoon naam="pen" maat={18} />
-          {totaalOngelezen - bollen.reduce((t, g) => t + g.ongelezen, 0) > 0 && <span className="fm-chat-badge">{totaalOngelezen - bollen.reduce((t, g) => t + g.ongelezen, 0)}</span>}
-          <span className="fm-chatbol-naam">Nieuw bericht</span>
+        {uit && (
+          <button type="button" className={`fm-chatbol nieuw${open && !gesprek ? ' aan' : ''}`} aria-label="Alle gesprekken en nieuw bericht" onClick={() => { if (open && !gesprek) { setOpen(false); return; } setGesprek(null); setOpen(true); }}>
+            <Icoon naam="tekenen" maat={18} />
+            <span className="fm-chatbol-naam">Nieuw bericht</span>
+          </button>
+        )}
+        {/* Eén chatknop: klik en de gesprekken klappen open als bolletjes erboven; nog eens klikken klapt alles dicht. */}
+        <button type="button" className={`fm-chatbol hoofd${uit ? ' aan' : ''}`} aria-expanded={uit} aria-label="Chat" onClick={() => { if (uit) { setUit(false); setOpen(false); } else setUit(true); }}>
+          <Icoon naam="gesprek" maat={20} />
+          {!uit && totaalOngelezen > 0 && <span className="fm-chat-badge">{totaalOngelezen > 99 ? '99+' : totaalOngelezen}</span>}
+          {!uit && <span className="fm-chatbol-naam">Chat{totaalOngelezen ? ` · ${totaalOngelezen} nieuw` : ''}</span>}
         </button>
       </div>
       {open && <div className="fm-chat-paneel" role="dialog" aria-label="Chat">{gesprek ? gesprekScherm : gesprekkenLijst}</div>}

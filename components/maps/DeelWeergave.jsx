@@ -27,6 +27,10 @@ import { isSign } from './signalisatie';
 import { maten, matenTekst } from './stijl';
 import BinnenScherm from './BinnenScherm';
 import StroomDeel, { useStroomDossier } from './StroomDeel';
+import { relevanteItems } from './werkruimtes';
+import { Icoon } from './iconen';
+import { voedingLijnen } from './stroom';
+import { naarGeojsonVa, zorgVoorVaIconen, vaKaartLagen } from './vasteAansluitingen';
 import { leesBeeld } from './camerabeeld';
 import OntwerpDuimen, { ontwerpenVan } from './OntwerpDuimen';
 import { heeft3d, Mini3D, Knop3D, Groot3D } from './drie3d';
@@ -201,6 +205,8 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
   // Deellink "Stroom": stroompunten met per punt het dossier.
   const sd = useStroomDossier(data, items, elementenMap);
   const [toonStroom, setToonStroom] = useState(true);
+  // Elektriciteit scherp, de rest grijs (zoals de werkplek Elektriciteit in de editor).
+  const stroomFocus = useMemo(() => (sd && toonStroom && data?.plan ? relevanteItems('stroom', { plan: data.plan, items, lagenMap, elementenMap }) : null), [sd, toonStroom, data, items, lagenMap, elementenMap]);
   useEffect(() => { if (data?.link?.opties?.stroom) setToonLagen(false); }, [data]);
   // Gebouwen, tenten en containers met een binnenplan (of iets dat erin staat): daar kan je binnenkijken.
   const binnenHosts = useMemo(() => {
@@ -287,7 +293,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     // Filter "Geleverd door": die items scherp, de rest gedimd.
     // Aangeklikt item met een levering of ophaling: alles wat mee in die levering zit licht op.
     const samen = gekozen ? new Set(momenten.filter((m) => m.item_ids.includes(gekozen)).flatMap((m) => m.item_ids)) : null;
-    const focus = matKies ? matKies.ids : momentIds && momentIds.size ? momentIds : samen && samen.size > 1 ? samen : herkomst ? new Set(items.filter((i) => i.herkomst === herkomst).map((i) => i.id)) : null;
+    const focus = matKies ? matKies.ids : momentIds && momentIds.size ? momentIds : samen && samen.size > 1 ? samen : herkomst ? new Set(items.filter((i) => i.herkomst === herkomst).map((i) => i.id)) : stroomFocus;
     const { vormen, labels } = naarGeojson(items.filter((i) => !i.velden?.binnen), lagenMap, elementenMap, { verborgenLagen: verborgen, verbergElementen: data?.plan?.instellingen?.verborgen_elementen, focus });
     zorgVoorPatronen(map, vormen.features, labels.features);
     map.getSource('fm-vormen')?.setData(vormen);
@@ -297,7 +303,19 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
       return { type: 'Feature', geometry: { type: 'Point', coordinates: x.parameters?.midden || [(k[0] + k[2]) / 2, (k[1] + k[3]) / 2] }, properties: { host: x.id, t: `▦ ${x.naam || elementenMap.get(x.element_id)?.naam || 'Binnenplan'}` } };
     });
     map.getSource('fm-binnen')?.setData({ type: 'FeatureCollection', features: bf });
-  }, [items, lagenMap, elementenMap, verborgen, klaar, herkomst, binnenHosts, gekozen, momenten, matKies, momentIds]);
+  }, [items, lagenMap, elementenMap, verborgen, klaar, herkomst, binnenHosts, gekozen, momenten, matKies, momentIds, stroomFocus]);
+  // Stroom gedeeld: zoals de werkplek Elektriciteit. Vaste aansluitingen (stad) en wie wie voedt (stippellijn).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !klaar) return;
+    const aan = !!sd && toonStroom;
+    zorgVoorVaIconen(map);
+    const va = naarGeojsonVa(aan ? data?.vast || [] : []);
+    if (map.getSource('fm-va')) map.getSource('fm-va').setData(va); else { map.addSource('fm-va', { type: 'geojson', data: va }); for (const l of vaKaartLagen()) map.addLayer(l); }
+    const vl = { type: 'FeatureCollection', features: aan ? voedingLijnen(items, elementenMap, data?.vast || []) : [] };
+    if (map.getSource('fm-voeding')) map.getSource('fm-voeding').setData(vl);
+    else { map.addSource('fm-voeding', { type: 'geojson', data: vl }); map.addLayer({ id: 'fm-voeding', type: 'line', source: 'fm-voeding', paint: { 'line-color': '#5B21B6', 'line-width': 1.5, 'line-dasharray': [1, 2], 'line-opacity': 0.8 } }); }
+  }, [klaar, sd, toonStroom, data, items, elementenMap]);
 
   useEffect(() => { if (mapRef.current && klaar) zetOndergrond(mapRef.current, ondergrond); }, [ondergrond, klaar]);
   useEffect(() => { if (mapRef.current && klaar) { zorgVoorVeldpuntLagen(mapRef.current); zetVeldpunten(mapRef.current, vpLijst, vpModus ? vpPlek : null); } }, [vpLijst, vpPlek, vpModus, klaar, ondergrond]);
@@ -406,7 +424,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
         {!sd && (opties.materialen !== false || levGroepen.length > 0) && (materialen.length > 0 || levGroepen.length > 0) && <button className="fm-knop klein" aria-pressed={toonLijst} onClick={() => { setToonLijst((x) => !x); if (gsm) { setToonLagen(false); setGekozen(null); } }}>{t.materialen}</button>}
         <button className="fm-knop klein" aria-pressed={meet} onClick={() => { setMeet((x) => !x); setMeetPunten([]); setVpModus(false); setGekozen(null); setVpKeuze(null); if (gsm) { setToonLagen(false); setToonLijst(false); } }}>📏 {(MEET_TEKST[taal] || MEET_TEKST.nl).knop}</button>
         {opties.opmerkingen && <button className="fm-knop klein" aria-pressed={vpModus} title={(VP_TEKST[taal] || VP_TEKST.nl).uitleg} onClick={() => { setVpModus((x) => !x); setVpPlek(null); setMeet(false); setGekozen(null); if (gsm) { setToonLagen(false); setToonLijst(false); } }}>📍 {(VP_TEKST[taal] || VP_TEKST.nl).knop}</button>}
-        {sd && <button className="fm-knop klein" aria-pressed={toonStroom} onClick={() => { setToonStroom((x) => !x); if (gsm) { setToonLagen(false); setToonLijst(false); setGekozen(null); } }}>⚡ Stroompunten</button>}
+        {sd && <button className="fm-knop klein" aria-pressed={toonStroom} onClick={() => { setToonStroom((x) => !x); if (gsm) { setToonLagen(false); setToonLijst(false); setGekozen(null); } }}><Icoon naam="bliksem" maat={14} /> Stroompunten</button>}
         <button className="fm-knop klein" aria-pressed={toonLagen} onClick={() => { setToonLagen((x) => !x); setToonMomenten(false); if (gsm) { setToonLijst(false); setGekozen(null); setToonStroom(false); } }}>{t.lagen}</button>
         {opties.pdf !== false && <button className="fm-knop klein rood" data-menuknop disabled={!!bezig} aria-expanded={pdfMenu} onClick={() => setPdfMenu((x) => !x)}>{bezig || t.pdf}</button>}
         </div>
