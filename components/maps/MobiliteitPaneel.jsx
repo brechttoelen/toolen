@@ -101,6 +101,7 @@ function ParkingKaart({ item, r, onKiesItem, planId, perDag }) {
       </div>
       {p.delen.length > 1 && <Regel titel="Delen">{p.delen.map((x, i) => rij(x.it.id, x.it.id === item.id ? `${x.naam} (dit vlak)` : `${x.naam}${p.delen.filter((y) => y.naam === x.naam).length > 1 ? ` ${i + 1}` : ''}`, p.samen != null ? '' : x.dicht ? 'dicht' : g0(x.plaatsen), x.it.id === item.id ? null : x.it.id))}</Regel>}
       <Regel titel="Aanrijroute">
+        {g?.afrit && <div className="fm-mobkaart-rij"><span>Afrit snelweg</span><b>{g.afrit}</b></div>}
         {p.routes.map((x) => rij(x.it.id, x.naam, `${g0(x.km, 1)} km`, x.it.id))}
         {!p.routes.length && <div className="leeg">{p.groep ? `Nog geen route voor ${g?.naam || 'deze zone'}${dagNaam ? ` op ${dagNaam.toLowerCase()}` : ''}.` : 'Kies eerst een zone.'}</div>}
       </Regel>
@@ -497,7 +498,7 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
             </div>
             {r.nodig != null && <div className="fm-sub" style={{ color: zeker < r.nodig ? '#B91C1C' : '#15803D' }}>{zeker < r.nodig ? `${g0(r.nodig - zeker)} te weinig (nodig ${g0(r.nodig)})` : `nodig ${g0(r.nodig)}`}</div>}
             <Regel titel="Zones" tel={r.groepen.length}>
-              {r.groepen.map((x) => <button key={x.id} type="button" className="fm-mobkaart-rij" onClick={() => onZone(x.id)}><span><i className="stipje" style={{ background: x.kleur }} />{x.naam}</span><b>{g0(x.plaatsen)}{x.nodig != null ? ` / ${g0(x.nodig)}` : ''}</b></button>)}
+              {r.groepen.map((x) => <button key={x.id} type="button" className="fm-mobkaart-rij" onClick={() => onZone(x.id)}><span><i className="stipje" style={{ background: x.kleur }} />{x.naam}{x.afrit ? <small className="afrit"> · {x.afrit}</small> : null}</span><b>{g0(x.plaatsen)}{x.nodig != null ? ` / ${g0(x.nodig)}` : ''}</b></button>)}
               {!r.groepen.length && <div className="leeg">Nog geen zones.</div>}
             </Regel>
             <Regel titel="Shuttlelijnen" tel={r.alleShuttles.length} klap open={false}>
@@ -551,6 +552,7 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
             {!g.parkings.length && <div className="leeg">Nog geen parkings in deze zone.</div>}
           </Regel>
           <Regel titel="Aanrijroute">
+            {g.afrit && <div className="fm-mobkaart-rij"><span>Afrit snelweg</span><b>{g.afrit}</b></div>}
             {g.routes.map((x) => rij(x.it.id, x.naam, `${g0(x.km, 1)} km`))}
             {!g.routes.length && <div className="leeg">Geen route{opDag}.</div>}
           </Regel>
@@ -571,6 +573,7 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
               <label className="fm-veld">Naam<TekstVeld waarde={g.naam} onBewaar={(v) => zetGroep({ naam: v || 'Zone' })} /></label>
               <label className="fm-veld">Plaatsen nodig<GetalVeld waarde={g.nodig} onBewaar={(v) => zetGroep({ nodig: v })} /></label>
             </div>
+            <label className="fm-veld">Afrit van de snelweg<TekstVeld waarde={g.afrit} placeholder="bv. E40 afrit 6 Jabbeke" onBewaar={(v) => zetGroep({ afrit: v })} /></label>
             <div className="fm-mobkleuren">{KLEUREN.map((k) => <button key={k} type="button" aria-label={`Kleur ${k}`} className={g.kleur === k ? 'aan' : ''} style={{ background: k }} onClick={() => zetGroep({ kleur: k })} />)}</div>
             <div className="fm-veld">Gebied van de zone
               {g.zones.map((z) => rij(z.it.id, z.naam, 'aanpassen'))}

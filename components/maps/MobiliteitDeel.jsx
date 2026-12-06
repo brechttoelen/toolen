@@ -92,7 +92,7 @@ export default function MobiliteitDeel({ r, map, gsm = false, onSluit }) {
       </div>
       {tab === 'parkeren' && (
         <>
-          {r.groepen.map((g) => groep(g.id, `${g.naam} · ${g0(g.plaatsen)}${g.nodig != null ? ` / ${g0(g.nodig)}` : ''}`, g.parkings.length, [
+          {r.groepen.map((g) => groep(g.id, `${g.naam} · ${g0(g.plaatsen)}${g.nodig != null ? ` / ${g0(g.nodig)}` : ''}${g.afrit ? ` · ${g.afrit}` : ''}`, g.parkings.length, [
             ...g.parkings.map(parkingRij),
             ...(g.los ? [<div key="los" className="fm-stroomkaart stil"><span className="nr" style={{ background: g.kleur }}>{g0(g.los)}</span><span className="tekst"><b>Wagens in de lagen</b><span>zonder parkingvlak</span></span></div>] : []),
           ], g.kleur))}

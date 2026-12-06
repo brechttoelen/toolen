@@ -5,7 +5,7 @@
 // de planning telt mee.
 //
 // plan.instellingen.mobiliteit = {
-//   groepen: [{ id, naam, kleur, nodig, laag_ids }]   doelgroepen (VIP, pers, vrijwilligers …), zelf in te stellen;
+//   groepen: [{ id, naam, kleur, nodig, laag_ids, afrit }]   zones of doelgroepen, zelf in te stellen (afrit = afrit van de snelweg);
 //                                                      laag_ids: wagens in die lagen tellen bij de groep
 //   bezoekers: aantal per uur dat de shuttles moeten vervoeren (op het drukste moment)
 //   dagen: [{ id, naam }]                              dagen van het evenement (vrijdag, zaterdag …), zelf in te stellen
@@ -314,6 +314,7 @@ export function mobOmschrijving(it, r, el) {
     if (p && hoofd) d.push(`Plaatsen: ${p.plaatsen} (${p.bron})`); else if (p) d.push(`Deel van ${p.naam}`);
     for (const [k, v] of Object.entries(m.dagen || {})) d.push(`${dagNaam(k)}: ${v.open === false ? 'dicht' : `${v.plaatsen} plaatsen`}`);
     if (m.open) d.push(`Open: ${m.open}`); if (m.steward) d.push(`Steward: ${m.steward}`);
+    { const afrit = r.groepen.find((x) => x.id === p?.groep)?.afrit; if (p && hoofd && afrit) d.push(`Afrit snelweg: ${afrit}`); }
     if (p && hoofd && p.routes.length) d.push(`Aanrijroute: ${p.routes.map((x) => x.naam).join(', ')}`);
     if (p && hoofd && p.materiaal.length) d.push(`Materiaal: ${p.materiaal.map((x) => `${x.stuks} × ${x.naam}${x.meter > 0 ? ` (${Math.round(x.meter)} m)` : ''}`).join(', ')}`);
   } else if (m?.soort === 'shuttle') {
@@ -322,6 +323,7 @@ export function mobOmschrijving(it, r, el) {
     if (s?.perUur) d.push(`${s.perUur} personen per uur, ${s.bussen} bussen, rit ${s.rit} min`);
   } else if (m) {
     if (groep(m.groep)) d.push(`Zone: ${groep(m.groep)}`); if (op) d.push(op);
+    { const afrit = r.groepen.find((x) => x.id === m.groep)?.afrit; if (m.soort === 'aanrijroute' && afrit) d.push(`Afrit snelweg: ${afrit}`); }
   } else if (el) {
     const mt = maten(it, el); const stuks = mt.stuks != null ? mt.stuks : Math.max(1, Math.round(Number(it.parameters?.aantal) || 1));
     d.push(`${stuks} × ${el.naam}${it.geometrie.type === 'LineString' && mt.lengte ? ` (${Math.round(mt.lengte)} m)` : ''}`);
