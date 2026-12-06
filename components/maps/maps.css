@@ -2850,7 +2850,7 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 @media (max-width: 1400px) { .fm-sb .fm-ws-kop > .fm-sub { display: none; } }
 @media (max-width: 1000px) { .fm-sb .fm-ws-kop { flex-wrap: wrap; } }
 /* Chat per plan (kopbalk van de editor) */
-.fm-chat { position: absolute; right: 52px; bottom: 12px; z-index: 6; pointer-events: none; }
+.fm-chat { position: absolute; right: calc(52px + var(--fm-r, 0px)); bottom: 12px; transition: right .15s; z-index: 6; pointer-events: none; }
 .fm-chatbollen { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: auto; }
 .fm-chatbol { position: relative; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.22); display: grid; place-items: center; transition: transform .12s; }
 .fm-chatbol:hover { transform: scale(1.06); }
