@@ -130,6 +130,13 @@ describe('mobiliteit: focus op één parking en omschrijving voor de export', ()
     ];
     const r = mobBerekening({ plan, items, lagenMap: new Map([['mh', { id: 'mh', naam: 'MOB Hekwerken' }]]), elementenMap: new Map([['auto', auto], ['nadar', nadar]]) });
     expect([...parkingFocus(r, 'a')].sort()).toEqual(['a', 'h', 'r', 'w']);
+    // een vlag 60 m naast de parking telt niet als materiaal, maar blijft bij de focus wel in kleur
+    const r2 = mobBerekening({ plan, items: [...items, { id: 'v', element_id: 'nadar', soort: 'element', laag_id: 'mh', geometrie: { type: 'Point', coordinates: [3.0005, 51.00105] }, parameters: {} }], lagenMap: new Map([['mh', { id: 'mh', naam: 'MOB Hekwerken' }]]), elementenMap: new Map([['auto', auto], ['nadar', nadar]]) });
+    expect(r2.parkings[0].materiaal.flatMap((m) => m.ids)).toEqual(['h']);
+    expect(parkingFocus(r2, 'a').has('v')).toBe(true);
+    const { zoneFocus } = await import('../components/maps/mobiliteit');
+    expect(zoneFocus(r2, 'rood').has('v')).toBe(true);
+    expect(zoneFocus(r2, 'rood').has('x')).toBe(false);
     expect(parkingFocus(r, 'x')).toBe(null);
     const t = mobOmschrijving(items[0], r, null);
     expect(t).toContain('Zone: Rood'); expect(t).toContain('Plaatsen: 100'); expect(t).toContain('Aanrijroute: Route rood'); expect(t).toContain('Nadar');

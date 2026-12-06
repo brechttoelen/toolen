@@ -174,6 +174,25 @@ export function mobBerekening({ plan, items, lagenMap, elementenMap, dag = null 
   }
   const lijst = (kaart) => [...kaart.values()].sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
   for (const p of parkings) p.materiaal = lijst(perParking.get(p));
+  // Omgeving van een parking (voor de focus op een zone): alles in een MOB-laag binnen 150 m van een van haar vlakken,
+  // ook wat te ver staat om bij het materiaal van de parking te tellen (vlaggen aan de inrit, een tent, toiletten).
+  const OMGEVING_M = 150; const graadOm = (OMGEVING_M + 5) / 70000;
+  const nabijVan = new Map(); // item-id → parking
+  for (const it of zichtbaar) {
+    if (mobVan(it)) continue;
+    const laag = lagenMap?.get?.(it.laag_id);
+    if (!(laag && (laag.map === 'Mobiliteit' || /^mob\b/i.test(laag.naam || '')))) continue;
+    const pts = hoekpunten(it.geometrie); if (!pts.length) continue;
+    const xs = pts.map((q) => q[0]); const ys = pts.map((q) => q[1]);
+    const b = [Math.min(...xs) - graadOm, Math.min(...ys) - graadOm, Math.max(...xs) + graadOm, Math.max(...ys) + graadOm];
+    let best = Infinity; let doel = null;
+    for (const v of vlakken) {
+      if (!v.poly || v.bbox[0] > b[2] || v.bbox[2] < b[0] || v.bbox[1] > b[3] || v.bbox[3] < b[1]) continue;
+      let a = Infinity; try { a = afstandTotVlak(it.geometrie, v.poly, v.rand); } catch { /* ongeldige vorm */ }
+      if (a <= OMGEVING_M && a < best) { best = a; doel = parkingVan.get(v.it.id); }
+    }
+    if (doel) nabijVan.set(it.id, doel);
+  }
   // Groepen: hun parkings, plus losse wagens in de gekoppelde lagen (bv. "MOB Parking Rood" zonder vlak).
   const groepen = (inst.groepen || []).map((g) => {
     const pk = parkings.filter((p) => p.groep === g.id);
@@ -220,7 +239,7 @@ export function mobBerekening({ plan, items, lagenMap, elementenMap, dag = null 
   });
   const fietsen = rekken.reduce((t, r) => t + r.fietsen, 0) + stallingen.filter((s) => s.zelf != null).reduce((t, s) => t + Math.max(0, s.zelf - s.geteld), 0);
   return {
-    inst, dag: dagId, marge, groepen, parkings, parkingVan, bijVan, materiaalLos: lijst(los), materiaalTotaal: lijst(totaal), zonderGroep, shuttles, alleShuttles, haltes, routes, zones, rekken, stallingen, bussenGetekend: bussenGetekend.length, zitStd,
+    inst, dag: dagId, marge, groepen, parkings, parkingVan, bijVan, nabijVan, items: zichtbaar, materiaalLos: lijst(los), materiaalTotaal: lijst(totaal), zonderGroep, shuttles, alleShuttles, haltes, routes, zones, rekken, stallingen, bussenGetekend: bussenGetekend.length, zitStd,
     plaatsen: groepen.reduce((t, g) => t + g.plaatsen, 0) + zonderGroep.reduce((t, p) => t + p.plaatsen, 0),
     // Wat daarvan alleen een schatting uit de oppervlakte is (parkings zonder opgegeven of geteld aantal).
     plaatsenGeschat: parkings.reduce((t, p) => t + (p.samen != null ? 0 : p.delen.reduce((u, x) => u + (x.bron === 'geschat' ? x.plaatsen : 0), 0)), 0),
@@ -253,6 +272,7 @@ export function parkingFocus(r, id) {
   for (const d of p.delen) { set.add(d.it.id); for (const w of d.wagenIds || []) set.add(w); }
   for (const m of p.materiaal) for (const x of m.ids) set.add(x);
   for (const x of [...p.routes, ...p.shuttles, ...p.haltes]) set.add(x.it.id);
+  for (const [id, q] of r.nabijVan || []) if (q === p) set.add(id);
   return set;
 }
 
@@ -290,5 +310,16 @@ export function zoneFocus(r, groepId) {
   const set = new Set();
   for (const p of g.parkings) for (const id of parkingFocus(r, p.it.id) || []) set.add(id);
   for (const x of [...g.zones, ...g.routes, ...g.shuttles, ...g.haltes]) set.add(x.it.id);
+  // Alles wat in de omgeving van haar parkings staat, in de lagen die aan de zone gekoppeld zijn, of binnen haar gebied.
+  const lagen = new Set(g.laag_ids || []); const eigen = new Set(g.parkings);
+  const gebieden = g.zones.map((z) => { try { return turf.polygon(z.it.geometrie.coordinates); } catch { return null; } }).filter(Boolean);
+  for (const it of r.items || []) {
+    if (set.has(it.id) || mobVan(it)) continue;
+    if (eigen.has(r.nabijVan.get(it.id)) || lagen.has(it.laag_id)) { set.add(it.id); continue; }
+    if (gebieden.length && r.lagenMap) {
+      const laag = r.lagenMap.get(it.laag_id); if (!(laag && (laag.map === 'Mobiliteit' || /^mob\b/i.test(laag.naam || '')))) continue;
+      const m = middelpunt(it.geometrie); if (m && gebieden.some((po) => turf.booleanPointInPolygon(m, po))) set.add(it.id);
+    }
+  }
   return set;
 }

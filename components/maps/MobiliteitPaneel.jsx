@@ -264,7 +264,7 @@ export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, sch
               const ok = g.nodig == null || g.plaatsen >= g.nodig; const aan = zone === g.id;
               return (
                 <div key={g.id} className={`fm-mobzone${aan ? ' aan' : ''}`}>
-                  <button type="button" className="kop" aria-expanded={aan} title="Naar deze zone: de kaart zoomt, de rest wordt grijs en rechts staat het detail" onClick={() => onZone?.(aan ? null : g.id)}>
+                  <button type="button" className="kop" aria-expanded={aan} onClick={() => onZone?.(aan ? null : g.id)}>
                     <span className="kleur" style={{ background: g.kleur }} />
                     <b>{g.naam}</b>
                     <small>{g.parkings.length} parking{g.parkings.length === 1 ? '' : 's'}</small>

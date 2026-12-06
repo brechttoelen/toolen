@@ -3130,7 +3130,7 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
 .fm-mobzone:last-child { border-bottom: 1px solid var(--fm-rand); }
 .fm-mobzone > .kop { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 8px 4px; font: inherit; font-size: 13px; cursor: pointer; text-align: left; box-sizing: border-box; }
 .fm-mobzone > .kop:hover { background: var(--fm-aan-bg); }
-.fm-mobzone.aan > .kop { background: var(--fm-aan-bg); box-shadow: inset 3px 0 0 var(--fm-donker, #022056); }
+.fm-mobzone.aan > .kop { background: var(--fm-aan-bg); box-shadow: none; border-radius: 0; }
 .fm-mobzone > .kop .kleur { width: 12px; height: 12px; border-radius: 3px; flex: none; }
 .fm-mobzone > .kop b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fm-mobzone > .kop small { flex: 1; color: var(--fm-grijs); font-size: 11px; white-space: nowrap; }
