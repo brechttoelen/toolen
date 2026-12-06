@@ -2363,6 +2363,9 @@ export default function Editor({ planId }) {
     for (const it of items) {
       const m = it.velden?.mob; if (!m) continue;
       if (m.soort === 'zone') { if (!(mobR && mobInstel && m.groep === mobInstel)) set.add(it.id); }
+      // Buiten Mobiliteit: aanrijroutes en shuttlelijnen zijn kilometers lange lijnen die niets met de opbouw te maken
+      // hebben; parkings, haltes en al het materiaal staan er wel (dat staat fysiek op het terrein).
+      else if (!mobR) { if (m.soort === 'aanrijroute' || m.soort === 'shuttle') set.add(it.id); }
       else if (fo && ['aanrijroute', 'shuttle', 'halte'].includes(m.soort) && !fo.has(it.id)) set.add(it.id);
     }
     return set.size ? set : null;
