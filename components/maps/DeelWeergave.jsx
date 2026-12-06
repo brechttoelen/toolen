@@ -190,7 +190,11 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     const vSo = new Set(o.verberg_soorten || []);
     const vIt = new Set(o.verberg_items || []);
     // Een gekozen levering of ophaling filtert niet meer: de rest blijft staan (gedimd), dat moment licht op.
-    return (data?.items || []).filter((i) => !vIt.has(i.id) && (i.element_id ? !vEl.has(i.element_id) : !vSo.has(i.soort)));
+    // Een plan-onderdeel met één fase (bv. "zoals ik het nu zie"): enkel die fase. Items zonder fase staan altijd.
+    const plannen = (o.onderdelen || []).filter((d) => d.soort === 'plan');
+    const fase = plannen.length && plannen.every((d) => d.fase && d.fase === plannen[0].fase) ? plannen[0].fase : null;
+    for (const d of plannen) for (const x of d.verberg_elementen || []) vEl.add(x);
+    return (data?.items || []).filter((i) => !vIt.has(i.id) && (i.element_id ? !vEl.has(i.element_id) : !vSo.has(i.soort)) && (!fase || !i.fase_ids?.length || i.fase_ids.includes(fase)));
   }, [data]);
   const itemsRef = useRef(items); itemsRef.current = items;
   // Deellink "Stroom": stroompunten met per punt het dossier.
