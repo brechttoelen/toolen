@@ -2411,10 +2411,11 @@ export default function Editor({ planId }) {
     try {
       const rijIds = zichtbaar.filter((x) => ['aanrijroute', 'shuttle'].includes(x.velden?.mob?.soort)).map((x) => x.id);
       const filter = ['all', ['==', ['get', 'vorm'], 'lijn'], ['in', ['get', 'id'], ['literal', rijIds]]];
-      if (map.getLayer('fm-rijrichting')) map.setFilter('fm-rijrichting', filter);
+      // Bovenaan houden: een geselecteerde lijn wordt door de tekenlaag overtekend, de pijltjes moeten daarboven blijven.
+      if (map.getLayer('fm-rijrichting')) { map.setFilter('fm-rijrichting', filter); map.moveLayer('fm-rijrichting'); }
       else if (rijIds.length && map.getSource('fm-vormen')) {
         map.addLayer({ id: 'fm-rijrichting', type: 'symbol', source: 'fm-vormen', filter, minzoom: 11,
-          layout: { 'symbol-placement': 'line', 'symbol-spacing': 110, 'text-field': '>', 'text-font': ['Noto Sans Bold'], 'text-size': 20, 'text-keep-upright': false, 'text-allow-overlap': true, 'text-ignore-placement': true, 'text-rotation-alignment': 'map' },
+          layout: { 'symbol-placement': 'line', 'symbol-spacing': 90, 'text-field': '>', 'text-font': ['Noto Sans Bold'], 'text-size': 22, 'text-keep-upright': false, 'text-allow-overlap': true, 'text-ignore-placement': true, 'text-rotation-alignment': 'map' },
           paint: { 'text-color': '#ffffff', 'text-halo-color': ['get', 'kleur'], 'text-halo-width': 2.5 } });
       }
     } catch { /* de stijl wordt nog geladen */ }
@@ -5135,6 +5136,8 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
         if (Array.isArray(p0.vlaggen)) par.vlaggen = p0.vlaggen.map((k) => n - Number(k));
         if (p0.vlagBegin || p0.vlagEind) { par.vlagBegin = p0.vlagEind; par.vlagEind = p0.vlagBegin; }
         if (p0.openingen?.length) par.openingen = keerOpeningen(p0.openingen, g.coordinates, p0.bogen);
+        // Een route langs de weg bewaart haar stuurpunten: die draaien mee, anders zet 'Route aanpassen' de oude richting terug.
+        if (Array.isArray(p0.route?.punten)) par.route = { ...p0.route, punten: [...p0.route.punten].reverse() };
         const velden = it.velden ? { ...it.velden } : undefined;
         if (velden?.doeken) velden.doeken = [...velden.doeken].reverse();
         if (velden?.vlaggen) velden.vlaggen = [...velden.vlaggen].reverse();
@@ -5142,7 +5145,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
         const geometrie = { type: 'LineString', coordinates: [...g.coordinates].reverse() };
         wijzigItem(it.id, { geometrie, parameters: par, ...(velden ? { velden } : {}) });
         try { tdRef.current?.updateFeatureGeometry(it.id, geo.rondGeom(geometrie)); } catch { setTimeout(syncTd, 0); }
-        setMelding('Tekenrichting omgekeerd: nummering, pootjes en doeken draaien mee.');
+        setMelding(it.velden?.mob ? 'Rijrichting omgekeerd: de pijltjes op de lijn wijzen nu de andere kant uit.' : 'Tekenrichting omgekeerd: nummering, pootjes en doeken draaien mee.');
         break;
       }
       case 'punten-wissen': setPuntWissen((v) => !v); break;
