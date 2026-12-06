@@ -3036,3 +3036,8 @@ button.fm-meldrij:hover { background: #EEF0F3; } button.fm-meldrij.fout:hover { 
 .fm-deel-hover .los { color: #FDBA74; font-weight: 600; }
 .fm-zweef .stroom { color: #FDE68A; font-weight: 600; }
 .fm-zweef .stroom.los { color: #FDBA74; }
+.fm-stroomstatus { flex: none; width: 12px; height: 12px; border-radius: 50%; background: #16A34A; margin: 0 9px 0 9px; box-shadow: 0 0 0 3px #DCFCE7; }
+.fm-stroomstatus.los { background: #EA580C; box-shadow: 0 0 0 3px #FFEDD5; }
+.fm-stroomkaart .tekst span.op { color: #15803D; font-size: 12px; }
+.fm-stroomkaart .tekst span.los { color: #C2410C; font-size: 12px; font-weight: 600; }
+.fm-stroomfilter { padding: 0 12px 8px; font-size: 12px; }

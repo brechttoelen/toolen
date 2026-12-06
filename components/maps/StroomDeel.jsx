@@ -50,7 +50,7 @@ export default function StroomDeel({ sd, map, items, lagen = [], onSluit, onBinn
   // Gsm: onderaan een blad dat lijst, detail of (na "Toon op de kaart") enkel een balkje toont.
   const [stand, setStand] = useState('lijst');
   const setOpen = (nr) => { setOpenS(nr); setStand(nr ? 'detail' : 'lijst'); };
-  const [tab, setTab] = useState('punten'); const [dicht, setDicht] = useState(() => new Set()); const [zoomNr, setZoomNr] = useState(0);
+  const [tab, setTab] = useState('punten'); const [alleenLos, setAlleenLos] = useState(false); const [dicht, setDicht] = useState(() => new Set()); const [zoomNr, setZoomNr] = useState(0);
   const markers = useRef([]);
   const { d } = sd;
   const punt = open ? d.punten.find((p) => p.nr === open) || d.binnen.find((b) => b.nr === open) : null;
@@ -109,6 +109,7 @@ export default function StroomDeel({ sd, map, items, lagen = [], onSluit, onBinn
     const los = (d.los || []).length; const alle = aan + (d.los || []).reduce((t, x) => t + x.aansl.length, 0);
     return { kva, kw, los, over: d.punten.filter((p) => p.procent > 100).length, pct: alle ? Math.round((aan / alle) * 100) : 100 };
   }, [d]);
+  const aantalV = useMemo(() => { const ids = new Set(); for (const p of d.punten) for (const r of p.rijen) if (r.k.s.rol === 'verbruiker' || r.k.s.rol === 'kast') ids.add(basisId(r.k.id)); for (const x of d.los || []) ids.add(x.rol === 'binnen' ? x.nr : basisId(x.item.id)); return ids.size; }, [d]);
   const zonesLijst = useMemo(() => {
     const m = new Map(); const voeg = (zone, el) => { if (!m.has(zone)) m.set(zone, []); m.get(zone).push(el); };
     if (tab === 'punten') {
@@ -120,23 +121,49 @@ export default function StroomDeel({ sd, map, items, lagen = [], onSluit, onBinn
         </button>
       ));
       for (const t of d.tanks) voeg(zoneVan(t.pos, t.item), <div key={t.nr} className="fm-stroomkaart stil"><span className="nr" style={{ background: KLEUR.tank }}>{t.nr}</span><span className="tekst"><b>{t.titel}</b><span>{t.lev}</span></span></div>);
-    } else if (tab === 'los') {
-      for (const x of d.los || []) voeg(zoneVan(x.pos, x.item), (
-        <button key={x.nr} className="fm-stroomkaart" onClick={() => { if (map && x.pos) { if (gsm) setStand('kaart'); map.flyTo({ center: x.pos, zoom: Math.max(map.getZoom(), 19), duration: 400 }); } }}>
-          <span className="nr" style={{ background: KLEUR.los }}>{x.nr}</span>
-          <span className="tekst"><b>{x.naam}</b><span>{[x.rol === 'kast' ? 'Kast' : null, x.aansluiting, x.kw ? `${g1(x.kw, 1)} kW` : null, x.lev || null].filter(Boolean).join(' · ')}</span></span>
-        </button>
-      ));
     } else {
-      for (const g of d.binnen) voeg(zoneVan(g.host?.geometrie ? middenVan(g.host.geometrie) : null, g.host), (
+      // Verbruikers: alles wat stroom nodig heeft onder elkaar, aangesloten (op welk stroompunt) of nog niet.
+      const vlieg = (pos) => { if (map && pos) { if (gsm) setStand('kaart'); map.flyTo({ center: pos, zoom: Math.max(map.getZoom(), 19), duration: 400 }); } };
+      const rijen = new Map();
+      for (const p of d.punten) for (const r of p.rijen) {
+        if (r.k.s.rol !== 'verbruiker' && r.k.s.rol !== 'kast') continue;
+        if (r.k.item.velden?.binnen) continue; // binnen: per gebouw hieronder
+        const id = basisId(r.k.id); const it = r.k.item;
+        const x = rijen.get(id) || { id, naam: (it.naam || r.k.el?.naam || r.k.naam || '').trim() || 'Zonder naam', rol: r.k.s.rol, aansl: [], kw: 0, op: new Set(), los: false, pos: it.geometrie ? middenVan(it.geometrie) : null, item: it };
+        x.aansl.push(`${r.k.s.ampere || '?'} A`); x.kw += Number(r.k.s.kw) || 0; x.op.add(p.nr); rijen.set(id, x);
+      }
+      for (const x of d.los || []) {
+        if (x.rol === 'binnen') continue;
+        const id = basisId(x.item.id); const y = rijen.get(id) || { id, naam: x.naam, rol: x.rol, aansl: [], kw: 0, op: new Set(), los: true, pos: x.pos, item: x.item };
+        y.los = true; y.losTekst = x.aansluiting; y.kw += Number(x.kw) || 0; rijen.set(id, y);
+      }
+      for (const x of rijen.values()) {
+        if (alleenLos && !x.los) continue;
+        const tel = new Map(); for (const t of x.aansl) tel.set(t, (tel.get(t) || 0) + 1);
+        const wat = [...[...tel].map(([t, c]) => (c > 1 ? `${c} × ${t}` : t)), x.losTekst].filter(Boolean).join(' + ');
+        voeg(zoneVan(x.pos, x.item), (
+          <button key={x.id} className="fm-stroomkaart" onClick={() => vlieg(x.pos)}>
+            <span className={`fm-stroomstatus${x.los ? ' los' : ''}`} aria-label={x.los ? 'Nog aan te sluiten' : 'Aangesloten'} />
+            <span className="tekst"><b>{x.naam}</b><span>{[x.rol === 'kast' ? 'Kast' : null, wat || null, x.kw ? `${g1(x.kw, 1)} kW` : null].filter(Boolean).join(' · ')}</span>
+              <span className={x.los ? 'los' : 'op'}>{x.los ? (x.op.size ? `deels op ${[...x.op].join(', ')} · rest nog aan te sluiten` : 'nog aan te sluiten') : `op ${[...x.op].join(', ')}`}</span></span>
+          </button>
+        ));
+      }
+      for (const g of d.binnen) voeg('Binnen', (
         <button key={g.nr} className="fm-stroomkaart" onClick={() => { setOpen(g.nr); toon(g); }}>
           <span className="nr" style={{ background: '#1d1d1b' }}>{g.nr}</span>
           <span className="tekst"><b>{g.naam}</b><span>gevoed vanuit {Array.from(g.punten).join(', ')} · {g.rijen.length} aansluitingen</span></span>
         </button>
       ));
+      for (const x of (d.los || []).filter((y) => y.rol === 'binnen')) voeg('Binnen', (
+        <button key={x.nr} className="fm-stroomkaart" onClick={() => vlieg(x.pos)}>
+          <span className="fm-stroomstatus los" aria-label="Nog aan te sluiten" />
+          <span className="tekst"><b>{x.naam}</b><span>{x.aansluiting}</span><span className="los">nog aan te sluiten</span></span>
+        </button>
+      ));
     }
     return [...m].sort((a2, b2) => (b2[0] === 'Power plants') - (a2[0] === 'Power plants') || a2[0].localeCompare(b2[0], 'nl'));
-  }, [tab, d, zoneVan, map, gsm]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tab, d, zoneVan, map, gsm, alleenLos]); // eslint-disable-line react-hooks/exhaustive-deps
   const toon = (p) => {
     if (!map) return;
     const ids = p.ids || new Set([p.host?.id]);
@@ -178,14 +205,15 @@ export default function StroomDeel({ sd, map, items, lagen = [], onSluit, onBinn
           {(som.over > 0 || som.los > 0) && (
             <div className="fm-stroomaandacht">
               {som.over > 0 && <span className="rood">{som.over} overbelast</span>}
-              {som.los > 0 && <button type="button" onClick={() => setTab('los')}>{som.los} nog aan te sluiten</button>}
+              {som.los > 0 && <button type="button" onClick={() => { setTab('verbruikers'); setAlleenLos(true); }}>{som.los} nog aan te sluiten</button>}
             </div>
           )}
           <div className="fm-stroomtabs" role="tablist">
-            {[['punten', 'Stroompunten', d.punten.length + d.tanks.length], ['los', 'Nog aan te sluiten', (d.los || []).length], ...(d.binnen.length ? [['binnen', 'Binnen', d.binnen.length]] : [])].map(([k, t, n]) => (
+            {[['punten', 'Bronnen', d.punten.length + d.tanks.length], ['verbruikers', 'Verbruikers', aantalV]].map(([k, t, n]) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'aan' : ''} onClick={() => setTab(k)}>{t} <span>{n}</span></button>
             ))}
           </div>
+          {tab === 'verbruikers' && <label className="fm-vink fm-stroomfilter"><input type="checkbox" checked={alleenLos} onChange={(e) => setAlleenLos(e.target.checked)} />Enkel nog aan te sluiten</label>}
           {zonesLijst.map(([zone, rijen]) => {
             const toe = dicht.has(`${tab}|${zone}`);
             return (
@@ -197,7 +225,7 @@ export default function StroomDeel({ sd, map, items, lagen = [], onSluit, onBinn
               </div>
             );
           })}
-          {!zonesLijst.length && <div className="fm-sub" style={{ padding: '10px 12px' }}>{tab === 'los' ? 'Alles is aangesloten.' : 'Niets in deze lijst.'}</div>}
+          {!zonesLijst.length && <div className="fm-sub" style={{ padding: '10px 12px' }}>{alleenLos && tab === 'verbruikers' ? 'Alles is aangesloten.' : 'Niets in deze lijst.'}</div>}
         </>
       ) : (
         <PuntDetail p={punt} gsm={gsm} gelijk={d.gelijktijdigheid} onTerug={() => setOpen(null)} onToon={() => toon(punt)} onBinnen={onBinnen} />
