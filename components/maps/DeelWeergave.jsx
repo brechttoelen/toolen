@@ -29,7 +29,7 @@ import BinnenScherm from './BinnenScherm';
 import StroomDeel, { useStroomDossier } from './StroomDeel';
 import { relevanteItems } from './werkruimtes';
 import { Icoon } from './iconen';
-import { voedingLijnen } from './stroom';
+import { voedingLijnen, doorlusGroepen } from './stroom';
 import { naarGeojsonVa, zorgVoorVaIconen, vaKaartLagen } from './vasteAansluitingen';
 import { leesBeeld } from './camerabeeld';
 import OntwerpDuimen, { ontwerpenVan } from './OntwerpDuimen';
@@ -593,12 +593,12 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
       {gsm && it && (
         <div className="fm-deel-blad" role="dialog" aria-label={it.naam || 'Info'}>
           <button className="fm-x fm-deel-blad-x" aria-label={t.sluiten || 'Sluiten'} onClick={() => setGekozen(null)}>×</button>
-          <DeelPopup key={it.id} item={it} laag={lagenMap.get(it.laag_id)} element={elementenMap.get(it.element_id)} elementenMap={elementenMap} items={items} taal={taal} t={t} token={token} momenten={momenten.filter((m) => m.item_ids.includes(it.id))} fotos={(data?.fotos || []).filter((f) => f.item_id === it.id).map((f) => ({ id: f.pad, pad: f.pad, meta: { mini: f.mini } }))}
+          <DeelPopup key={it.id} item={it} stroom={sd?.stroom || null} laag={lagenMap.get(it.laag_id)} element={elementenMap.get(it.element_id)} elementenMap={elementenMap} items={items} taal={taal} t={t} token={token} momenten={momenten.filter((m) => m.item_ids.includes(it.id))} fotos={(data?.fotos || []).filter((f) => f.item_id === it.id).map((f) => ({ id: f.pad, pad: f.pad, meta: { mini: f.mini } }))}
             opties={opties} opmerkingen={(data.opmerkingen || []).filter((o) => o.item_id === it.id)} onBinnen={binnenHosts.has(it.id) ? () => { setGekozen(null); setBinnenOpen(it.id); } : null} on3d={() => setGroot3d(it.id)} />
         </div>
       )}
       {popupDiv && it && createPortal(
-        <DeelPopup item={it} laag={lagenMap.get(it.laag_id)} element={elementenMap.get(it.element_id)} elementenMap={elementenMap} items={items} taal={taal} t={t} token={token} momenten={momenten.filter((m) => m.item_ids.includes(it.id))} fotos={(data?.fotos || []).filter((f) => f.item_id === it.id).map((f) => ({ id: f.pad, pad: f.pad, meta: { mini: f.mini } }))}
+        <DeelPopup item={it} stroom={sd?.stroom || null} laag={lagenMap.get(it.laag_id)} element={elementenMap.get(it.element_id)} elementenMap={elementenMap} items={items} taal={taal} t={t} token={token} momenten={momenten.filter((m) => m.item_ids.includes(it.id))} fotos={(data?.fotos || []).filter((f) => f.item_id === it.id).map((f) => ({ id: f.pad, pad: f.pad, meta: { mini: f.mini } }))}
           opties={opties} opmerkingen={(data.opmerkingen || []).filter((o) => o.item_id === it.id)} onBinnen={binnenHosts.has(it.id) ? () => { setGekozen(null); setBinnenOpen(it.id); } : null} on3d={() => setGroot3d(it.id)} />,
         popupDiv,
       )}
@@ -612,7 +612,37 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
   );
 }
 
-function DeelPopup({ item, laag, element, elementenMap, items = null, taal = 'nl', t, token, opties, opmerkingen, onBinnen = null, on3d = null, momenten = [], fotos = [] }) {
+// Wat dit item aan stroom nodig heeft of levert, en waar het op aangesloten is (deellink met stroom).
+function StroomNood({ item, stroom, items, elementenMap }) {
+  const ouder = new Map(); for (const k of stroom.knopen.values()) for (const c of k.kinderen || []) ouder.set(c.id, k);
+  const eigen = [...stroom.knopen.values()].filter((k) => String(k.id).split('#')[0] === item.id && k.s.rol !== 'kabel');
+  const dl = doorlusGroepen(items, elementenMap).get(item.id);
+  const kop = dl && dl.kop !== item.id ? items.find((x) => x.id === dl.kop) : null;
+  if (!eigen.length && !kop) return null;
+  const g = (x, d = 1) => Number(x || 0).toLocaleString('nl-BE', { maximumFractionDigits: d });
+  const fase = (f) => (f === '3F' ? '3 fasen' : f === '1F' ? '230 V' : f || '');
+  const naamVan = (k) => k.item.naam || elementenMap.get(k.item.element_id)?.naam || k.naam;
+  return (
+    <div className="blok fm-pop-stroom">
+      <div className="fm-kop"><Icoon naam="bliksem" maat={14} /> Elektriciteit</div>
+      {kop && <div className="rij"><span>Doorgelust</span><b>via {kop.naam || elementenMap.get(kop.element_id)?.naam || 'de eerste unit'} ({dl.groep.length} units)</b></div>}
+      {eigen.map((k) => {
+        const s = k.s; const o = ouder.get(k.id);
+        if (s.rol === 'bron') return <div key={k.id} className="rij"><span>Stroombron</span><b>{s.kva ? `${g(s.kva, 0)} kVA` : s.vast ? 'vaste aansluiting' : '?'}{k.procent != null ? ` · ${Math.round(k.procent)} % belast` : ''}</b></div>;
+        const wat = [s.ampere ? `${s.ampere} A` : null, fase(s.fase), Number(s.kw) > 0 ? `${g(s.kw)} kW` : null].filter(Boolean).join(' · ');
+        return (
+          <div key={k.id} className="rij">
+            <span>{s.rol === 'kast' ? 'Kast' : eigen.length > 1 ? `Aansluiting ${String(k.id).split('#')[1] * 1 + 1}` : 'Nodig'}</span>
+            <b>{wat || '?'}{k.doorlus > 1 ? ` · voor ${k.doorlus} units` : ''}</b>
+            <em className={o ? '' : 'los'}>{o ? `op ${naamVan(o)}` : 'nog aan te sluiten'}</em>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function DeelPopup({ item, laag, element, elementenMap, stroom = null, items = null, taal = 'nl', t, token, opties, opmerkingen, onBinnen = null, on3d = null, momenten = [], fotos = [] }) {
   const [naam, setNaam] = useState('');
   const [tekst, setTekst] = useState('');
   const [verstuurd, setVerstuurd] = useState(false);
@@ -636,6 +666,7 @@ function DeelPopup({ item, laag, element, elementenMap, items = null, taal = 'nl
       {onBinnen && <div className="blok"><button className="fm-knop zwart" style={{ width: '100%', whiteSpace: 'nowrap' }} onClick={onBinnen}>▦ {t.binnen || 'Binnen bekijken'}</button></div>}
       {on3d && heeft3d(item, element) && <div className="blok"><Knop3D it={item} el={element} elementenMap={elementenMap} items={items} onOpen={on3d} tekst={t.drie || 'In 3D bekijken'} /></div>}
       {isStellingBouw(item) && <div className="blok"><DoorgangLijst st={item.velden.stelling} kort /></div>}
+      {stroom && <StroomNood item={item} stroom={stroom} items={items || []} elementenMap={elementenMap} />}
       {element && elementenMap && !heeft3d(item, element) && ontwerpenVan(item, element, elementenMap).length > 0 && <div className="blok"><OntwerpDuimen it={item} el={element} elementenMap={elementenMap} groot max={8} zijNamen={binnenTekst(taal)} tekst={binnenTekst(taal)} /></div>}
       {elementenMap && materiaalVan(item, elementenMap).length > 0 && (
         <div className="blok">

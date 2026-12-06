@@ -3004,3 +3004,10 @@ button.fm-meldrij:hover { background: #EEF0F3; } button.fm-meldrij.fout:hover { 
 
 .fm-dl-zoalsnu { display: flex !important; flex-direction: row !important; align-items: center; justify-content: flex-start; gap: 8px; text-align: left; width: 100%; }
 .fm-dl-zoalsnu input { margin: 0; flex: none; }
+.fm-pop-stroom .fm-kop { display: flex; align-items: center; gap: 5px; }
+.fm-pop-stroom .rij { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; font-size: 13px; padding: 3px 0; border-top: 1px solid #F3F4F6; }
+.fm-pop-stroom .rij:first-of-type { border-top: 0; }
+.fm-pop-stroom .rij span { color: #6B7280; }
+.fm-pop-stroom .rij b { text-align: right; font-weight: 600; }
+.fm-pop-stroom .rij em { grid-column: 1 / -1; text-align: right; font-style: normal; font-size: 12px; color: #4B5563; }
+.fm-pop-stroom .rij em.los { color: #C2410C; font-weight: 600; }
