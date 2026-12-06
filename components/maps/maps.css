@@ -3101,3 +3101,14 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
 .fm-mobaanpassen { margin-top: 12px; border-top: 1px solid var(--fm-rand); padding-top: 8px; }
 .fm-mobaanpassen > summary { cursor: pointer; font-size: 12.5px; font-weight: 600; margin-bottom: 8px; }
 .fm-mobaanpassen[open] { display: flex; flex-direction: column; gap: 6px; }
+
+.fm-mobpaneel { min-width: 0; overflow-x: hidden; }
+.fm-mobpaneel .fm-sectie { min-width: 0; }
+.fm-mobpaneel .fm-knop { max-width: 100%; white-space: normal; height: auto; min-height: 24px; text-align: left; }
+.fm-mobgroep { max-width: 100%; box-sizing: border-box; }
+.fm-mobrij { box-sizing: border-box; min-width: 0; }
+.fm-mobrij.twee .naam { min-width: 0; overflow: hidden; }
+.fm-mobdagen { width: 100%; }
+.fm-mobdagen button { flex: 1; min-width: 0; padding: 0 4px; }
+.fm-mobtotaal { margin-top: 12px; }
+.fm-moblink { border: 0; background: none; padding: 0; margin-top: 8px; font: inherit; font-size: 11.5px; color: var(--fm-grijs); text-decoration: underline; cursor: pointer; }

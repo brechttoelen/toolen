@@ -220,6 +220,9 @@ export function mobBerekening({ plan, items, lagenMap, elementenMap, dag = null 
   return {
     inst, dag: dagId, marge, groepen, parkings, parkingVan, bijVan, materiaalLos: lijst(los), materiaalTotaal: lijst(totaal), zonderGroep, shuttles, alleShuttles, haltes, routes, zones, rekken, stallingen, bussenGetekend: bussenGetekend.length, zitStd,
     plaatsen: groepen.reduce((t, g) => t + g.plaatsen, 0) + zonderGroep.reduce((t, p) => t + p.plaatsen, 0),
+    // Wat daarvan alleen een schatting uit de oppervlakte is (parkings zonder opgegeven of geteld aantal).
+    plaatsenGeschat: parkings.reduce((t, p) => t + (p.samen != null ? 0 : p.delen.reduce((u, x) => u + (x.bron === 'geschat' ? x.plaatsen : 0), 0)), 0),
+    parkingsGeschat: parkings.filter((p) => p.samen == null && p.delen.some((x) => x.bron === 'geschat')).length,
     nodig: groepen.reduce((t, g) => t + (g.nodig || 0), 0) || null,
     perUur, bezoekers: Number(inst.bezoekers) > 0 ? Number(inst.bezoekers) : null, fietsen,
     lagenMap,

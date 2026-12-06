@@ -4785,6 +4785,7 @@ export default function Editor({ planId }) {
   const wrTools = mobModus ? wr.modusTools[signModus].map((t) => (t.lagenMenu ? { ...t, menu: mobLaagMenu } : t)) : verkeerModus ? wr.toolsVerkeer : wr.tools;
   const wrExports = mobModus ? [] : verkeerModus ? wr.exportsVerkeer : wr.exports;
   const wrToolActief = (t) => {
+    if (t.overzicht) return tab === 'sign';
     if (t.paneel) return tab === t.paneel || (tab === 'wrlijst' && mobModus) || (mobModus && tab === 'bibliotheek');
     if (t.actie === 'laag') return actieveLaag === t.laagId;
     if (t.lagenMenu) return wrUitklap?.id === t.id;
@@ -4800,6 +4801,7 @@ export default function Editor({ planId }) {
   };
   const kiesWrTool = (t, y) => {
     setWrUitklap(null); setUitklap(null);
+    if (t.overzicht) { setTab(tab === 'sign' ? null : 'sign'); return; }
     if (t.paneel) { setTab(tab === t.paneel ? wr.tab || null : t.paneel); return; }
     if (t.actie === 'bibliotheek') { setGereedschap('element'); setTab('bibliotheek'); return; }
     if (t.actie === 'laag') {
@@ -5495,7 +5497,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
 
         {paneelOpen && (
           <aside className="fm-paneel">
-            <div className="fm-paneelkop"><span>{tab === 'wrlijst' ? wrTool(wrLijst?.id)?.naam || 'Kiezen' : PANEELNAAM[tab]}</span><button className="fm-sluit" aria-label="Paneel sluiten" onClick={() => setTab(null)}>×</button></div>
+            <div className="fm-paneelkop"><span>{tab === 'wrlijst' ? wrTool(wrLijst?.id)?.naam || 'Kiezen' : tab === 'sign' && werkruimte === 'sign' ? 'Mobiliteit' : PANEELNAAM[tab]}</span><button className="fm-sluit" aria-label="Paneel sluiten" onClick={() => setTab(null)}>×</button></div>
             <div className="fm-paneel-inhoud">
               {tab === 'mobteken' && mobDelen && (
                 <div className="fm-teken">

@@ -175,21 +175,30 @@ export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, sch
   const parkingRij = (p) => (
     <button key={p.it.id} type="button" className={`fm-mobrij twee${r.parkingVan.get(geselecteerd) === p ? ' aan' : ''}${p.dicht ? ' dicht' : ''}`} onClick={() => onKiesItem(p.it.id)}>
       <span className="naam">{p.naam}<small>{[p.delen.length > 1 ? `${p.delen.length} delen` : null, p.routes.length ? p.routes[0].naam : 'geen route', p.shuttles.length ? 'shuttle' : null].filter(Boolean).join(' · ')}</small></span>
-      <span className="cijfer">{p.dicht ? <small>dicht</small> : <><b>{g0(p.plaatsen)}</b> <small>{p.delen.length > 1 ? '' : p.bron}</small></>}</span>
+      <span className="cijfer">{p.dicht ? <small>dicht</small> : p.bron === 'geschat' ? <small>± {g0(p.plaatsen)} geschat</small> : <b>{g0(p.plaatsen)}</b>}</span>
     </button>
   );
   const dagen = inst.dagen || [];
   const dagNaam = r.dag ? dagen.find((d) => d.id === r.dag)?.naam : null;
   const dagKeuze = (
     <div className="fm-sectie">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <div>
         <div className="fm-segment fm-mobdagen" role="group" aria-label="Dag">
           <button type="button" className={!r.dag ? 'aan' : ''} onClick={() => zetMobDag(plan.id, null)}>Alle</button>
           {dagen.map((d) => <button key={d.id} type="button" className={r.dag === d.id ? 'aan' : ''} onClick={() => zetMobDag(plan.id, d.id)}>{d.naam}</button>)}
         </div>
-        <span style={{ flex: 1 }} />
-        {!ro && <button type="button" className="fm-knop klein" aria-expanded={dagenOpen} onClick={() => setDagenOpen((v) => !v)}>{dagen.length ? 'Dagen' : 'Dagen instellen'}</button>}
       </div>
+      {modus === 'parkeren' && (() => {
+        const zeker = r.plaatsen - r.plaatsenGeschat;
+        return (
+          <div className="fm-mobtotaal">
+            <div className="fm-mobgroot"><b>{g0(zeker)}</b><span>plaatsen{dagNaam ? ` op ${dagNaam.toLowerCase()}` : ''} · {r.parkings.length} parkings</span></div>
+            {r.plaatsenGeschat > 0 && <div className="fm-sub">+ ongeveer {g0(r.plaatsenGeschat)} geschat uit de oppervlakte bij {r.parkingsGeschat} parking{r.parkingsGeschat === 1 ? '' : 's'} zonder aantal</div>}
+            {r.nodig != null && <div className="fm-sub" style={{ color: zeker < r.nodig ? '#B91C1C' : '#15803D' }}>{zeker < r.nodig ? `${g0(r.nodig - zeker)} te weinig (nodig ${g0(r.nodig)})` : `nodig ${g0(r.nodig)}`}</div>}
+          </div>
+        );
+      })()}
+      {!ro && <button type="button" className="fm-moblink" aria-expanded={dagenOpen} onClick={() => setDagenOpen((v) => !v)}>{dagenOpen ? 'Dagen sluiten' : dagen.length ? 'Dagen aanpassen' : 'Dagen instellen'}</button>}
       {dagenOpen && !ro && (
         <div style={{ marginTop: 8 }}>
           {dagen.map((d) => (
@@ -200,9 +209,6 @@ export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, sch
           ))}
           <button type="button" className="fm-knop klein" onClick={() => zetInst({ dagen: [...dagen, { id: nieuwId(), naam: ['Vrijdag', 'Zaterdag', 'Zondag'][dagen.length] || `Dag ${dagen.length + 1}` }] })}><Icoon naam="plus" maat={14} /> Dag</button>
         </div>
-      )}
-      {modus === 'parkeren' && (
-        <div className="fm-mobgroot" style={{ marginTop: 10 }}><b>{g0(r.plaatsen)}</b><span>plaatsen{dagNaam ? ` op ${dagNaam.toLowerCase()}` : ''} · {r.parkings.length} parkings{r.nodig != null ? (r.plaatsen < r.nodig ? ` · ${g0(r.nodig - r.plaatsen)} te weinig` : ` · nodig ${g0(r.nodig)}`) : ''}</span></div>
       )}
     </div>
   );
@@ -221,7 +227,7 @@ export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, sch
               {!ro && <button type="button" className="fm-knop klein" onClick={() => { const id = nieuwId(); zetGroepen([...groepenRuw, { id, naam: 'Nieuwe groep', kleur: KLEUREN[groepenRuw.length % KLEUREN.length], nodig: null, laag_ids: [] }]); setOpen(id); }}><Icoon naam="plus" maat={14} /> Groep</button>}
             </div>
             {!groepenRuw.length && <div className="fm-sub">Nog geen doelgroepen. Maak er een per soort bezoeker (VIP, pers, ploegen, vrijwilligers, publiek) met het aantal plaatsen dat nodig is.</div>}
-            {voorstel.length > 0 && !ro && <button type="button" className="fm-knop klein" onClick={() => zetGroepen([...groepenRuw, ...voorstel])}>{voorstel.length} groep{voorstel.length > 1 ? 'en' : ''} overnemen uit de MOB-parkinglagen</button>}
+            {voorstel.length > 0 && !groepenRuw.length && !ro && <button type="button" className="fm-knop klein" onClick={() => zetGroepen([...groepenRuw, ...voorstel])}>{voorstel.length} groep{voorstel.length > 1 ? 'en' : ''} overnemen uit de MOB-parkinglagen</button>}
             {r.groepen.map((g) => {
               const ok = g.nodig == null || g.plaatsen >= g.nodig;
               return (
