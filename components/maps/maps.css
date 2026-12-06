@@ -2820,3 +2820,20 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 .fm-trussvorm { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
 .fm-trussvorm .fm-segment button { flex: 1; }
 .fm-trussvorm .fm-ws-maat { flex-wrap: wrap; }
+
+/* 3D over het hele scherm op een gsm: kop binnen de breedte, knoppen vrij van de rand en van de hulptekst. */
+.fm-3d-groot { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.fm-3d-kop, .fm-3d-plan { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.fm-3d-kop > * { flex-shrink: 0; }
+.fm-3d-kop > strong { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fm-3d-kop > .fm-sub { flex-shrink: 1; min-width: 0; }
+@media (max-width: 700px) {
+  .fm-3d-kop { gap: 8px; padding-top: 8px; padding-bottom: 8px; }
+  .fm-3d-kop > .fm-sub, .fm-3d-kop > span[style] { display: none; }
+  .fm-3d-kop > strong { flex: 1 1 auto; }
+  .fm-3d-plan { padding-top: 8px; padding-bottom: 8px; }
+}
+@media (pointer: coarse) {
+  .fm-wz-hulp { display: none; }
+  .fm-wz-zoom { right: 16px; bottom: 16px; }
+}

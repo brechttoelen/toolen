@@ -173,8 +173,6 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
     if (top > g + (mini ? 0 : st.wielen ? WIEL_H : 0.2) + 0.05) lijn([x, y, g + (mini ? 0 : st.wielen ? WIEL_H : 0.2)], [x, y, top], '#5F6B78', mini ? 1.1 : 2.2);
     // voetplaat
     if (!mini) uit.voet([x, y, g], { h: n.h, wiel: !!st.wielen });
-    // Veiligheidsdop bovenaan: enkel waar de staander boven het dek uitkomt (leuning). Onder een dek stopt hij eronder.
-    if (!mini && n.leuning) uit.pen?.([x, y, top]);
     // rozetten om de 0,5 m (zoals Allround)
     if (!mini) for (let z = rozetVoet(g, n.h - DEK_ROZET) + ROZET; z <= top + 0.01; z += ROZET) { uit.rozet([x, y, z]); if (uit.doel) { const zr = Math.round(z * 100) / 100; uit.doel({ soort: 'rozet', deel: dl.id, s: `${n.i},${n.j}|${zr}`, kn: `${n.i},${n.j}`, z: zr, p: [x, y, z] }); } }
   }
@@ -255,7 +253,7 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
     }
   }
   // Leuningstaanders boven een vrije overspanning (op de ligger, om de 2 m).
-  for (const n of af.leuningPosten || []) { stuk(`Staander ${m2(Math.max(0.5, Math.round((n.lh || LEUNING_H) * 2) / 2))} m (leuning boven overspanning)`); const [x, y] = W(n.i, n.j); lijn([x, y, n.h - 0.05], [x, y, n.h + (n.lh || LEUNING_H)], '#5F6B78', mini ? 1.1 : 2.2); if (!mini) uit.pen?.([x, y, n.h + (n.lh || LEUNING_H)]); }
+  for (const n of af.leuningPosten || []) { stuk(`Staander ${m2(Math.max(0.5, Math.round((n.lh || LEUNING_H) * 2) / 2))} m (leuning boven overspanning)`); const [x, y] = W(n.i, n.j); lijn([x, y, n.h - 0.05], [x, y, n.h + (n.lh || LEUNING_H)], '#5F6B78', mini ? 1.1 : 2.2); }
   // Doorgangen: de vrije ruimte eronder zichtbaar (groen op de grond, met de vrije hoogte).
   for (const v of af.lijst) if (v.doorgang) {
     const g = grondVan(v);
