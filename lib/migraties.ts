@@ -82,4 +82,5 @@ export const MIGRATIES: { naam: string; handmatig?: boolean; vervangen?: boolean
   { naam: "0079_opslag_per_organisatie" },
   { naam: "0080_deellink_vervaldatum" },
   { naam: "0081_plan_chat" },
+  { naam: "0082_plan_chat_prive" },
 ];

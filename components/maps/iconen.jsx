@@ -4,6 +4,8 @@
 // dezelfde ontwerpfamilie als het lettertype IBM Plex. Enkel de gebruikte symbolen, als SVG in de code: geen plug-in.
 // Nieuw symbool nodig? Neem het uit de Carbon-bibliotheek (32 px) en voeg het hier toe onder een Nederlandse naam.
 const PADEN = {
+  // Chat: twee tekstballonnen (in de stijl van Carbon), anders dan feedback (één ballon met lijnen).
+  gesprek: '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M11 9V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-1v4l-4-4h-1"/><path d="M5 11h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H11l-5 4v-4H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"/></g>',
   // Machine op het terrein (Gator, Manitou): voertuig met cabine en arm. Eigen tekening in de stijl van Carbon.
   machine: '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 21v-4h24v4"/><path d="M6 17v-7h6l2 7"/><path d="M13 15 27 6"/><path d="M27 6v5h3"/></g><circle cx="9" cy="23" r="3.5"/><circle cx="22" cy="23" r="3.5"/>',
   // Weer (eigen tekening in de stijl van Carbon)

@@ -14,11 +14,11 @@ const gelezenSleutel = (planId) => `fm-chat-gelezen-${planId}`;
 // chatRef.current = (bericht) => …: Editor geeft nieuwe berichten uit Realtime door.
 export default function PlanChat({ planId, mijnId, mijnNaam, anderen = [], chatRef, gekozen = null, naamVan, onToon }) {
   const [open, setOpen] = useState(false); const [lijst, setLijst] = useState([]); const [tekst, setTekst] = useState('');
-  const [metItem, setMetItem] = useState(false); const [fout, setFout] = useState(''); const [bezig, setBezig] = useState(false);
+  const [metItem, setMetItem] = useState(false); const [aan, setAan] = useState(''); const [fout, setFout] = useState(''); const [bezig, setBezig] = useState(false);
   const [gelezen, setGelezen] = useState(() => { try { return Number(localStorage.getItem(gelezenSleutel(planId))) || 0; } catch { return 0; } });
   const lijstRef = useRef(null); const ref = useRef(null);
   const laad = useCallback(async () => {
-    const { data, error } = await maps().from('plan_chat').select('id, plan_id, user_id, naam, tekst, item_id, created_at').eq('plan_id', planId).order('created_at', { ascending: false }).limit(100);
+    const { data, error } = await maps().from('plan_chat').select('id, plan_id, user_id, naam, tekst, item_id, aan, aan_naam, created_at').eq('plan_id', planId).order('created_at', { ascending: false }).limit(100);
     if (error) { setFout('Chat niet beschikbaar.'); return; }
     setLijst((data || []).reverse());
   }, [planId]);
@@ -44,8 +44,9 @@ export default function PlanChat({ planId, mijnId, mijnNaam, anderen = [], chatR
   const stuur = async () => {
     const t = tekst.trim(); if (!t || bezig) return;
     setBezig(true); setFout('');
-    const rij = { plan_id: planId, user_id: mijnId, naam: (mijnNaam || '').slice(0, 120), tekst: t.slice(0, 2000), item_id: metItem && gekozen ? gekozen.id : null };
-    const { data, error } = await maps().from('plan_chat').insert(rij).select('id, plan_id, user_id, naam, tekst, item_id, created_at').single();
+    const ont = aan ? mensen.find((m) => m.uid === aan) : null;
+    const rij = { plan_id: planId, user_id: mijnId, naam: (mijnNaam || '').slice(0, 120), tekst: t.slice(0, 2000), item_id: metItem && gekozen ? gekozen.id : null, aan: ont ? ont.uid : null, aan_naam: ont ? ont.naam.slice(0, 120) : null };
+    const { data, error } = await maps().from('plan_chat').insert(rij).select('id, plan_id, user_id, naam, tekst, item_id, aan, aan_naam, created_at').single();
     setBezig(false);
     if (error) { setFout('Bericht niet verstuurd. Probeer opnieuw.'); return; }
     setTekst(''); setMetItem(false);
@@ -53,10 +54,14 @@ export default function PlanChat({ planId, mijnId, mijnNaam, anderen = [], chatR
   };
   const weg = async (b) => { const { error } = await maps().from('plan_chat').delete().eq('id', b.id); if (!error) setLijst((l) => l.filter((x) => x.id !== b.id)); };
   const online = new Set(anderen.map((p) => p.uid));
+  // Aan wie je kan schrijven: wie nu in het plan zit en wie hier eerder iets schreef (niet jezelf).
+  const mensen = []; const gezien = new Set([mijnId]);
+  for (const p of anderen) if (p.uid && !gezien.has(p.uid)) { gezien.add(p.uid); mensen.push({ uid: p.uid, naam: p.naam || 'Collega' }); }
+  for (const b of [...lijst].reverse()) if (!gezien.has(b.user_id)) { gezien.add(b.user_id); mensen.push({ uid: b.user_id, naam: b.naam || 'Collega' }); }
   return (
     <div className="fm-chat" ref={ref}>
       <button type="button" className={`fm-chat-knop${open ? ' aan' : ''}`} aria-expanded={open} title="Chat met wie in dit plan werkt" onClick={() => setOpen((o) => !o)}>
-        <Icoon naam="feedback" maat={16} />{ongelezen > 0 && <span className="fm-chat-badge">{ongelezen > 9 ? '9+' : ongelezen}</span>}
+        <Icoon naam="gesprek" maat={18} />{ongelezen > 0 && <span className="fm-chat-badge">{ongelezen > 9 ? '9+' : ongelezen}</span>}
       </button>
       {open && (
         <div className="fm-chat-paneel" role="dialog" aria-label="Chat">
@@ -66,8 +71,9 @@ export default function PlanChat({ planId, mijnId, mijnNaam, anderen = [], chatR
             {lijst.map((b) => {
               const ik = b.user_id === mijnId; const it = b.item_id ? naamVan?.(b.item_id) : null;
               return (
-                <div key={b.id} className={`fm-chat-bericht${ik ? ' ik' : ''}`}>
-                  {!ik && <div className="fm-chat-wie"><span className="fm-chat-stip" style={{ background: kleurVoor(b.user_id) }} />{b.naam || 'Collega'}{online.has(b.user_id) && <span className="fm-chat-online" title="Nu in het plan" />}</div>}
+                <div key={b.id} className={`fm-chat-bericht${ik ? ' ik' : ''}${b.aan ? ' prive' : ''}`}>
+                  {!ik && <div className="fm-chat-wie" title="Klik om privé te antwoorden" onClick={() => setAan(b.user_id)}><span className="fm-chat-stip" style={{ background: kleurVoor(b.user_id) }} />{b.naam || 'Collega'}{online.has(b.user_id) && <span className="fm-chat-online" title="Nu in het plan" />}</div>}
+                  {b.aan && <div className="fm-chat-prive">{ik ? `Privé aan ${b.aan_naam || 'collega'}` : 'Privé aan jou'}</div>}
                   <div className="fm-chat-tekst">{b.tekst}</div>
                   {it && <button type="button" className="fm-chat-item" onClick={() => onToon?.(b.item_id)}>{it}</button>}
                   <div className="fm-chat-tijd">{tijd(b.created_at)}{ik && <button type="button" className="fm-chat-weg" onClick={() => weg(b)}>weghalen</button>}</div>
@@ -77,9 +83,10 @@ export default function PlanChat({ planId, mijnId, mijnNaam, anderen = [], chatR
           </div>
           {fout && lijst.length > 0 && <div className="fm-melding fout" style={{ margin: '0 8px' }}>{fout}</div>}
           <div className="fm-chat-invoer">
+            {mensen.length > 0 && <label className="fm-chat-aan">Aan<select value={aan} onChange={(e) => setAan(e.target.value)}><option value="">Iedereen in het plan</option>{mensen.map((m) => <option key={m.uid} value={m.uid}>{m.naam}{online.has(m.uid) ? ' (nu in het plan)' : ''}</option>)}</select></label>}
             {gekozen && <label className="fm-vink" title="Het gekozen item meesturen: wie klikt, ziet het op de kaart"><input type="checkbox" checked={metItem} onChange={(e) => setMetItem(e.target.checked)} />Over {naamVan?.(gekozen.id) || 'het gekozen item'}</label>}
             <div className="fm-chat-rij">
-              <textarea rows={2} value={tekst} placeholder="Bericht…" maxLength={2000} onChange={(e) => setTekst(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); stuur(); } }} />
+              <textarea rows={2} value={tekst} placeholder={aan ? `Privébericht aan ${mensen.find((m) => m.uid === aan)?.naam || 'collega'}…` : 'Bericht aan iedereen…'} maxLength={2000} onChange={(e) => setTekst(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); stuur(); } }} />
               <button type="button" className="fm-knop zwart" disabled={!tekst.trim() || bezig} onClick={stuur}>Stuur</button>
             </div>
           </div>
