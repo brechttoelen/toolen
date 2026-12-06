@@ -73,7 +73,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
   const [toonLijst, setToonLijst] = useState(false);
   // Link van een leverancier met het hele plan: zijn materiaal staat gemarkeerd en in de lijst; klik = inzoomen op die stuks.
   const [matKies, setMatKies] = useState(null); // { k, ids }
-  const [toonLagen, setToonLagen] = useState(() => typeof window === 'undefined' || window.innerWidth > 640);
+  const [toonLagen, setToonLagen] = useState(() => !(data?.link?.opties?.mobiliteit && !data?.link?.opties?.stroom) && (typeof window === 'undefined' || window.innerWidth > 640)); // een mobiliteitslink opent met de mobiliteitsinfo, niet met de lagen
   // Leveringen en ophalingen: vast paneel links (op gsm een onderblad), open bij het laden op een groot scherm.
   const [toonMomenten, setToonMomenten] = useState(() => typeof window === 'undefined' || window.innerWidth > 640);
   const [dichtMap, setDichtMap] = useState(() => new Set());
@@ -430,7 +430,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
         {!sd && (opties.materialen !== false || levGroepen.length > 0) && (materialen.length > 0 || levGroepen.length > 0) && <button className="fm-knop klein" aria-pressed={toonLijst} onClick={() => { setToonLijst((x) => !x); if (gsm) { setToonLagen(false); setGekozen(null); } }}>{t.materialen}</button>}
         <button className="fm-knop klein" aria-pressed={meet} onClick={() => { setMeet((x) => !x); setMeetPunten([]); setVpModus(false); setGekozen(null); setVpKeuze(null); if (gsm) { setToonLagen(false); setToonLijst(false); } }}>📏 {(MEET_TEKST[taal] || MEET_TEKST.nl).knop}</button>
         {opties.opmerkingen && <button className="fm-knop klein" aria-pressed={vpModus} title={(VP_TEKST[taal] || VP_TEKST.nl).uitleg} onClick={() => { setVpModus((x) => !x); setVpPlek(null); setMeet(false); setGekozen(null); if (gsm) { setToonLagen(false); setToonLijst(false); } }}>📍 {(VP_TEKST[taal] || VP_TEKST.nl).knop}</button>}
-        {mob && <button className="fm-knop klein" aria-pressed={toonMob} onClick={() => { setToonMob((x) => !x); setToonStroom(false); if (gsm) { setToonLagen(false); setToonLijst(false); setGekozen(null); } }}><Icoon naam="auto" maat={14} /> Mobiliteit</button>}
+        {mob && <button className="fm-knop klein" aria-pressed={toonMob} onClick={() => { setToonMob((x) => (toonLagen ? true : !x)); setToonStroom(false); setToonLagen(false); if (gsm) { setToonLijst(false); setGekozen(null); } }}><Icoon naam="auto" maat={14} /> Mobiliteit</button>}
         {sd && <button className="fm-knop klein" aria-pressed={toonStroom} onClick={() => { setToonStroom((x) => !x); setToonMob(false); if (gsm) { setToonLagen(false); setToonLijst(false); setGekozen(null); } }}><Icoon naam="bliksem" maat={14} /> Stroompunten</button>}
         <button className="fm-knop klein" aria-pressed={toonLagen} onClick={() => { setToonLagen((x) => !x); setToonMomenten(false); if (gsm) { setToonLijst(false); setGekozen(null); setToonStroom(false); } }}>{t.lagen}</button>
         {opties.pdf !== false && <button className="fm-knop klein rood" data-menuknop disabled={!!bezig} aria-expanded={pdfMenu} onClick={() => setPdfMenu((x) => !x)}>{bezig || t.pdf}</button>}
