@@ -2407,6 +2407,17 @@ export default function Editor({ planId }) {
     // Enkel wat veranderde naar de kaart sturen: de features per item komen uit een cache (stijl.js), dus
     // een verplaatst hek is een paar features weg en erbij, niet het hele plan opnieuw indexeren.
     bronBijwerken(map, 'fm-vormen', vormen);
+    // Rijrichting van aanrijroutes en shuttlelijnen: pijltjes langs de lijn.
+    try {
+      const rijIds = zichtbaar.filter((x) => ['aanrijroute', 'shuttle'].includes(x.velden?.mob?.soort)).map((x) => x.id);
+      const filter = ['all', ['==', ['get', 'vorm'], 'lijn'], ['in', ['get', 'id'], ['literal', rijIds]]];
+      if (map.getLayer('fm-rijrichting')) map.setFilter('fm-rijrichting', filter);
+      else if (rijIds.length && map.getSource('fm-vormen')) {
+        map.addLayer({ id: 'fm-rijrichting', type: 'symbol', source: 'fm-vormen', filter, minzoom: 11,
+          layout: { 'symbol-placement': 'line', 'symbol-spacing': 110, 'text-field': '>', 'text-font': ['Noto Sans Bold'], 'text-size': 20, 'text-keep-upright': false, 'text-allow-overlap': true, 'text-ignore-placement': true, 'text-rotation-alignment': 'map' },
+          paint: { 'text-color': '#ffffff', 'text-halo-color': ['get', 'kleur'], 'text-halo-width': 2.5 } });
+      }
+    } catch { /* de stijl wordt nog geladen */ }
     bronBijwerken(map, 'fm-labels', labels);
   }, [items, lagenMap, elementenMap, verborgenLagen, actieveFase, selFocusSleutel, kaartKlaar, schrijven, plekItems, plan?.instellingen?.verborgen_elementen, verdFilter, iso, binnen, wrFocus, hkFocus, toonAlles, werkruimte, stroomRes, standNr, levens, mobVerberg]); // eslint-disable-line react-hooks/exhaustive-deps
 

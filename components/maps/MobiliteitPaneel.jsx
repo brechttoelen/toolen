@@ -370,11 +370,16 @@ export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWij
   const m = mobVan(item); if (!m) return null;
   const zet = (patch) => onWijzig({ velden: { ...(item.velden || {}), mob: { ...m, ...patch } } });
   const groepen = r.inst.groepen || [];
-  // Een getekende route of shuttlelijn over het wegennet leggen (langs haar knikpunten); Ctrl Z zet ze terug.
+  // Een route of shuttlelijn bijsturen: punten slepen of toevoegen (de lijn volgt meteen de weg), de rijrichting
+  // omkeren, of een losjes getekende lijn in één keer over het wegennet leggen. Ctrl Z zet elke stap terug.
   const opDeWeg = !ro && onActie && item.geometrie?.type === 'LineString' ? (
     <div className="fm-veld">
-      <button type="button" className="fm-knop" style={{ width: '100%' }} onClick={() => onActie('langs-weg', 'car')}><Icoon naam="navigeer" maat={15} /> Op de weg leggen</button>
-      <div className="fm-sub">De lijn volgt de weg langs de punten die je tekende. Zet eerst een punt op elke straat waar de bus of wagen moet afslaan; een punt naast de weg geeft een omweg. Ctrl Z zet de lijn terug.</div>
+      <button type="button" className="fm-knop" style={{ width: '100%' }} onClick={() => onActie('route')}><Icoon naam="navigeer" maat={15} /> Route aanpassen</button>
+      <div className="fm-sub">Sleep een punt, of sleep ergens op de lijn om een punt toe te voegen: de route volgt meteen de weg.</div>
+      <div className="fm-raster2" style={{ marginTop: 6 }}>
+        <button type="button" className="fm-knop klein" onClick={() => onActie('omkeren')}>Richting omkeren</button>
+        <button type="button" className="fm-knop klein" onClick={() => onActie('langs-weg', 'car')}>Hele lijn op de weg leggen</button>
+      </div>
     </div>
   ) : null;
   if (m.soort === 'parking') {
