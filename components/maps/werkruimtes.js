@@ -11,7 +11,7 @@ import { veiligheidVan, isPubliekeStructuur } from './veiligheid';
 import { isVerkeer } from './verkeer';
 import { dragerVan, brandingCijfers } from './branding';
 import { isKabelcam } from './kabelcam';
-import { isMobItem } from './mobiliteit';
+import { isMobItem, geldtOp } from './mobiliteit';
 
 export const WR_SLEUTEL = 'fm-werkruimte';
 // Module uit het pakket die een werkruimte nodig heeft (Plan heeft er geen nodig).
@@ -77,6 +77,8 @@ export const MOB_DELEN = {
     { naam: 'Parking', tools: [
       { id: 'parking', naam: 'Parking', icoon: 'rechthoek', kort: 'Rechthoek: klik twee hoeken', vlak: { gereedschap: 'rechthoek', naam: 'Parking', stijl: PARKING_STIJL, velden: { mob: { soort: 'parking' } }, ...PARKING_LAAG }, uitleg: 'Teken de parking als rechthoek · de planning schat de plaatsen uit de oppervlakte; zet er wagens in en ze worden geteld' },
       { id: 'parkingvrij', naam: 'Parking in vrije vorm', icoon: 'vlak', kort: 'Klik de hoekpunten', vlak: { gereedschap: 'vlak', naam: 'Parking', stijl: PARKING_STIJL, velden: { mob: { soort: 'parking' } }, ...PARKING_LAAG }, uitleg: 'Teken de parking als veelhoek (klik de hoeken, dubbelklik om te sluiten)' },
+      { id: 'aanrijroute', naam: 'Aanrijroute', icoon: 'navigeer', kort: 'Lijn naar de parking of de zone', lijn: { naam: 'Aanrijroute', stijl: { kleur: '#2563EB', dikte: 4 }, velden: { mob: { soort: 'aanrijroute' } }, laag: /^mob\s+aanrij/i, laagNaam: 'MOB Aanrijroutes', laagKleur: '#2563EB' }, uitleg: 'Teken de route naar de parking · kies daarna de zone en de dagen waarop ze geldt' },
+      { id: 'mobzone', naam: 'Zone', icoon: 'vlak', kort: 'Gebied van een kleurzone', vlak: { gereedschap: 'vlak', naam: 'Zone', stijl: { kleur: '#686D76', streep: 'streep', dikte: 2, vuldekking: 0.05, label: true }, velden: { mob: { soort: 'zone' } }, laag: /^mob\s+zones?\b/i, laagNaam: 'MOB Zones', laagKleur: '#686D76' }, uitleg: 'Teken het gebied van de zone (klik de hoeken, dubbelklik om te sluiten) · een zone telt geen plaatsen' },
     ] },
     { naam: 'Elementen', tools: [MOB_EL.wagens, MOB_EL.hekken, MOB_EL.rijplaten, MOB_EL.licht, MOB_EL.bib] },
   ],
@@ -198,13 +200,14 @@ export function onthoudWerkruimte(id) { try { localStorage.setItem(WR_SLEUTEL, i
 export function laatsteWerkruimte() { try { const v = localStorage.getItem(WR_SLEUTEL); return WERKRUIMTES.some((w) => w.id === v) ? v : 'plan'; } catch { return 'plan'; } }
 
 // Welke items horen bij een werkruimte (de rest wordt gedimd, blijft wel selecteerbaar).
-export function relevanteItems(wrId, { plan, items, lagenMap, elementenMap, modus = null }) {
+export function relevanteItems(wrId, { plan, items, lagenMap, elementenMap, modus = null, dag = null }) {
   if (wrId === 'plan') return null;
   const laagNaam = (it) => (lagenMap.get(it.laag_id)?.naam || '').toLowerCase();
   const el = (it) => (it.element_id ? elementenMap.get(it.element_id) : null);
   const set = new Set();
   if (wrId === 'sign' && ['parkeren', 'shuttle', 'fiets'].includes(modus)) {
-    for (const it of items) if (isMobItem(it, lagenMap.get(it.laag_id), el(it))) set.add(it.id);
+    // Met een gekozen dag wordt grijs wat op die dag niet geldt (een route of shuttle van een andere dag).
+    for (const it of items) if (isMobItem(it, lagenMap.get(it.laag_id), el(it)) && geldtOp(it, dag)) set.add(it.id);
   } else if (wrId === 'sign' && modus === 'verkeer') {
     for (const it of items) if (isVerkeer(it) || /^verkeer$/.test(laagNaam(it))) set.add(it.id);
   } else if (wrId === 'sign') {

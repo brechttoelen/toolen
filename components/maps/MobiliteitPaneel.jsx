@@ -28,6 +28,29 @@ export function useMobDag(planId) {
 }
 const materiaalTekst = (m) => `${g0(m.stuks)} × ${m.naam}${m.meter > 0 ? ` · ${g0(m.meter)} m` : ''}`;
 
+// Zone (doelgroep) en de dagen waarop een aanrijroute, shuttlelijn of halte geldt.
+function ZoneEnDagen({ item, r, ro, onWijzig, dagen = true }) {
+  const m = mobVan(item); const groepen = r.inst.groepen || []; const alle = r.inst.dagen || []; const op = Array.isArray(m.op) ? m.op : [];
+  const zet = (patch, extra = {}) => onWijzig({ velden: { ...(item.velden || {}), mob: { ...m, ...patch } }, ...extra });
+  return (
+    <>
+      <label className="fm-veld">Zone
+        <select value={m.groep || ''} disabled={ro} onChange={(e) => { const g = groepen.find((x) => x.id === e.target.value); zet({ groep: e.target.value || null }, g ? { stijl: { ...(item.stijl || {}), kleur: g.kleur } } : {}); }}>
+          <option value="">Geen zone</option>
+          {groepen.map((g) => <option key={g.id} value={g.id}>{g.naam}</option>)}
+        </select>
+      </label>
+      {dagen && alle.length > 0 && (
+        <div className="fm-veld">Geldt op{!op.length ? ' (elke dag)' : ''}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 4 }}>
+            {alle.map((d) => <label key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 5 }}><input type="checkbox" checked={op.includes(d.id)} disabled={ro} onChange={(e) => { const n = e.target.checked ? [...op, d.id] : op.filter((x) => x !== d.id); zet({ op: n.length ? n : null }); }} />{d.naam}</label>)}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 // Wat bij een parking hoort naast het aantal plaatsen: delen, wat per dag anders is en het materiaal.
 function ParkingExtra({ item, r, ro, zet, onKiesItem }) {
   const p = r.parkingVan.get(item.id); if (!p) return null;
@@ -59,6 +82,23 @@ function ParkingExtra({ item, r, ro, zet, onKiesItem }) {
             </div>
           ); })}
         </div>
+      )}
+      {hoofd && (
+        <>
+          <label className="fm-veld">Aanrijroute
+            <select value={p.eigenRoute ? m.route : ''} disabled={ro} onChange={(e) => zet({ route: e.target.value || null })}>
+              <option value="">{p.groep ? `Van de zone${p.routes.length && !p.eigenRoute ? `: ${p.routes.map((x) => x.naam).join(', ')}` : ' (nog geen route)'}` : 'Geen (kies eerst een doelgroep)'}</option>
+              {r.routes.map((x) => <option key={x.it.id} value={x.it.id}>{x.naam}</option>)}
+            </select>
+          </label>
+          {p.routes.map((x) => <button key={x.it.id} type="button" className="fm-mobrij" onClick={() => onKiesItem?.(x.it.id)}><span className="naam">{x.naam}</span><span className="cijfer"><small>{g0(x.km, 1)} km</small></span></button>)}
+          {(p.shuttles.length > 0 || p.haltes.length > 0) && (
+            <div className="fm-veld">Shuttle
+              {p.shuttles.map((x) => <button key={x.it.id} type="button" className="fm-mobrij" onClick={() => onKiesItem?.(x.it.id)}><span className="naam">{x.naam}</span><span className="cijfer"><small>{x.perUur ? `${g0(x.perUur)} p/u` : `${g0(x.km, 1)} km`}</small></span></button>)}
+              {p.haltes.map((x) => <button key={x.it.id} type="button" className="fm-mobrij" onClick={() => onKiesItem?.(x.it.id)}><span className="naam">{x.naam}</span><span className="cijfer"><small>halte</small></span></button>)}
+            </div>
+          )}
+        </>
       )}
       {hoofd && (
         <div className="fm-veld">Materiaal
@@ -181,7 +221,7 @@ export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, sch
           })()}
 
           <div className="fm-sectie">
-            <div className="fm-kop" style={{ display: 'flex', alignItems: 'center' }}>Doelgroepen<span style={{ flex: 1 }} />
+            <div className="fm-kop" style={{ display: 'flex', alignItems: 'center' }}>Zones en doelgroepen<span style={{ flex: 1 }} />
               {!ro && <button type="button" className="fm-knop klein" onClick={() => { const id = nieuwId(); zetGroepen([...groepenRuw, { id, naam: 'Nieuwe groep', kleur: KLEUREN[groepenRuw.length % KLEUREN.length], nodig: null, laag_ids: [] }]); setOpen(id); }}><Icoon naam="plus" maat={14} /> Groep</button>}
             </div>
             {!groepenRuw.length && <div className="fm-sub">Nog geen doelgroepen. Maak er een per soort bezoeker (VIP, pers, ploegen, vrijwilligers, publiek) met het aantal plaatsen dat nodig is.</div>}
@@ -214,6 +254,8 @@ export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, sch
                     </div>
                   )}
                   {g.parkings.map(parkingRij)}
+                  {g.routes.map((x) => <button key={x.it.id} type="button" className={`fm-mobrij${geselecteerd === x.it.id ? ' aan' : ''}`} onClick={() => onKiesItem(x.it.id)}><span className="naam">{x.naam}</span><span className="cijfer"><small>route · {g0(x.km, 1)} km</small></span></button>)}
+                  {g.shuttles.map((x) => <button key={x.it.id} type="button" className={`fm-mobrij${geselecteerd === x.it.id ? ' aan' : ''}`} onClick={() => onKiesItem(x.it.id)}><span className="naam">{x.naam}</span><span className="cijfer"><small>shuttle{x.perUur ? ` · ${g0(x.perUur)} p/u` : ''}</small></span></button>)}
                 </div>
               );
             })}
@@ -239,6 +281,7 @@ export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, sch
 
       {modus === 'shuttle' && (
         <>
+          {dagKeuze}
           <div className="fm-sectie">
             <label className="fm-veld">Bezoekers per uur op het drukste moment<GetalVeld waarde={inst.bezoekers} breed={110} uit={ro} onBewaar={(v) => zetInst({ bezoekers: v })} /></label>
             <div className="fm-sub">{r.bussenGetekend} bussen getekend · standaard {r.zitStd} plaatsen per bus</div>
@@ -329,6 +372,30 @@ export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWij
           <label className="fm-veld">Plaatsen/bus<GetalVeld waarde={m.zitplaatsen} placeholder={String(r.zitStd)} breed={56} uit={ro} onBewaar={(v) => zet({ zitplaatsen: v })} /></label>
         </div>
         {s && <div className="fm-sub">{g0(s.km, 1)} km{s.omloop ? ` · rondrit ${g0(s.omloop)} min` : ' · vul de rittijd en het aantal bussen in'}</div>}
+        {!s && <div className="fm-sub">Geldt niet op de gekozen dag.</div>}
+        <ZoneEnDagen item={item} r={r} ro={ro} onWijzig={onWijzig} />
+      </div>
+    );
+  }
+  if (m.soort === 'aanrijroute') {
+    const x = r.routes.find((y) => y.it.id === item.id); const n = r.parkings.filter((q) => q.routes.some((y) => y.it.id === item.id));
+    return (
+      <div className="fm-sectie fm-mobsel">
+        <div className="fm-mobgroot"><b>{g0(n.reduce((t, q) => t + q.plaatsen, 0))}</b><span>plaatsen langs deze route · {n.length} parking{n.length === 1 ? '' : 's'}</span></div>
+        <div className="fm-sub">{x ? `${g0(x.km, 1)} km` : 'Geldt niet op de gekozen dag.'}</div>
+        <ZoneEnDagen item={item} r={r} ro={ro} onWijzig={onWijzig} />
+        {n.map((q) => <button key={q.it.id} type="button" className="fm-mobrij" onClick={() => onKiesItem?.(q.it.id)}><span className="naam">{q.naam}</span><span className="cijfer"><b>{g0(q.plaatsen)}</b></span></button>)}
+      </div>
+    );
+  }
+  if (m.soort === 'halte') return <div className="fm-sectie fm-mobsel"><ZoneEnDagen item={item} r={r} ro={ro} onWijzig={onWijzig} /></div>;
+  if (m.soort === 'zone') {
+    const g = r.groepen.find((y) => y.id === m.groep);
+    return (
+      <div className="fm-sectie fm-mobsel">
+        {g && <div className="fm-mobgroot"><b>{g0(g.plaatsen)}</b><span>plaatsen in {g.naam} · {g.parkings.length} parking{g.parkings.length === 1 ? '' : 's'}</span></div>}
+        <ZoneEnDagen item={item} r={r} ro={ro} onWijzig={onWijzig} dagen={false} />
+        <div className="fm-sub">Een zone is het gebied van een kleur; de plaatsen komen van de parkings met dezelfde zone.</div>
       </div>
     );
   }

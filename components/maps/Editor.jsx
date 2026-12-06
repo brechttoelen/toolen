@@ -63,7 +63,7 @@ import PlanPaneel, { verschil } from './PlanPaneel';
 import OnderleggerGrepen from './OnderleggerGrepen';
 import { zetOnderleggers, naarLokaal, pasAan, pasAanVast, planTransform, nieuweOnderlegger, dxfGeojson, laadDxf, pdfLijnen, bewaarVectorOnderlegger } from './onderlegger';
 import StroomPaneel from './StroomPaneel';
-import MobiliteitPaneel from './MobiliteitPaneel';
+import MobiliteitPaneel, { useMobDag } from './MobiliteitPaneel';
 import { MOB_DELEN, mobLaagVoor } from './werkruimtes';
 import { stroomVan, berekenStroom, kabellijstCsv, KABEL_KLEUR, kabelSpanning, kabelDoelen, kabelTypeVoor, koppelVoeding, voedingLijnen } from './stroom';
 import SignalisatiePaneel from './SignalisatiePaneel';
@@ -2246,7 +2246,8 @@ export default function Editor({ planId }) {
 
   // ---------- Werkruimte: relevante items, kerncijfers ----------
   const itemsMap = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
-  const wrFocus = useMemo(() => (werkruimte === 'plan' ? null : relevanteItems(werkruimte, { plan, items, lagenMap, elementenMap, modus: signModus })), [werkruimte, plan, items, lagenMap, elementenMap, signModus]);
+  const mobDag = useMobDag(plan?.id);
+  const wrFocus = useMemo(() => (werkruimte === 'plan' ? null : relevanteItems(werkruimte, { plan, items, lagenMap, elementenMap, modus: signModus, dag: mobDag })), [werkruimte, plan, items, lagenMap, elementenMap, signModus, mobDag]);
   const veiligRes = useMemo(() => (werkruimte === 'veiligheid' && plan ? (() => { try { return tentChecklist({ plan, items, elementenMap, opDeGrond, afstand: afstandTussen }); } catch { return null; } })() : null), [werkruimte, plan, items, elementenMap]);
   const brandingRes = useMemo(() => (werkruimte === 'branding' ? brandingTelling(items, elementenMap) : null), [werkruimte, items, elementenMap]);
   const tvRes = useMemo(() => (werkruimte === 'tv' ? tvTelling(items, elementenMap, geo.lengte) : null), [werkruimte, items, elementenMap]);

@@ -88,3 +88,20 @@ describe('mobiliteit: delen, dagen en materiaal', () => {
     expect(r.materiaalTotaal[0].ids.length).toBe(4);
   });
 });
+
+describe('mobiliteit: aanrijroutes per zone en per dag', () => {
+  it('een parking volgt de route van haar zone op de gekozen dag, of haar eigen route', () => {
+    const plan = { instellingen: { mobiliteit: { groepen: [{ id: 'rood', naam: 'Rood', kleur: '#A52714' }], dagen: [{ id: 'za', naam: 'Zaterdag' }, { id: 'zo', naam: 'Zondag' }] } } };
+    const lijn = (id, mob) => ({ id, soort: 'lijn', naam: id, geometrie: { type: 'LineString', coordinates: [[3, 51], [3.01, 51]] }, velden: { mob } });
+    const pk = (id, mob) => ({ id, soort: 'vlak', geometrie: { type: 'Polygon', coordinates: vak }, velden: { mob: { soort: 'parking', groep: 'rood', ...mob } } });
+    const items = [pk('a', {}), pk('b', { route: 'eigen' }), lijn('za-route', { soort: 'aanrijroute', groep: 'rood', op: ['za'] }), lijn('zo-route', { soort: 'aanrijroute', groep: 'rood', op: ['zo'] }), lijn('eigen', { soort: 'aanrijroute' }), lijn('sh', { soort: 'shuttle', groep: 'rood', op: ['zo'] })];
+    const arg = { plan, items, lagenMap: new Map(), elementenMap: new Map() };
+    let r = mobBerekening({ ...arg, dag: 'za' });
+    expect(r.parkings.find((p) => p.it.id === 'a').routes.map((x) => x.it.id)).toEqual(['za-route']);
+    expect(r.parkings.find((p) => p.it.id === 'b').routes.map((x) => x.it.id)).toEqual(['eigen']);
+    expect(r.shuttles.length).toBe(0);
+    r = mobBerekening(arg);
+    expect(r.parkings.find((p) => p.it.id === 'a').routes.length).toBe(2);
+    expect(r.groepen[0].shuttles.length).toBe(1);
+  });
+});

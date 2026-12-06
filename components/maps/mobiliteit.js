@@ -15,7 +15,10 @@
 //   soort: 'parking'      (vlak) groep, plaatsen (zelf), m2_per_plaats, open, steward, inrit,
 //                                deel_van (id van de parking waarvan dit vlak een deel is),
 //                                dagen: { [dag-id]: { open: false, plaatsen } }  wat op die dag anders is
-//        | 'halte'        (punt) naam
+//                                route (id van een eigen aanrijroute; leeg = die van de zone)
+//        | 'zone'         (vlak) groep: het gebied van een kleurzone (telt geen plaatsen)
+//        | 'aanrijroute'  (lijn) groep, op: [dag-id] (leeg = elke dag)
+//        | 'halte'        (punt) naam, groep, op
 //        | 'shuttle'      (lijn) rittijd (min, enkele rit), bussen, zitplaatsen (per bus), wachttijd (min per halte)
 //        | 'fietsstalling' (vlak) plaatsen (zelf)
 // }
@@ -33,6 +36,8 @@ export const KLEUREN = ['#EAB308', '#7C3AED', '#EC4899', '#2563EB', '#DC2626', '
 export const MARGE_M = 5; // materiaal binnen deze afstand van een parking hoort er vanzelf bij
 export const mobInst = (plan) => ({ groepen: [], bezoekers: null, dagen: [], ...(plan?.instellingen?.mobiliteit || {}) });
 export const mobVan = (it) => it?.velden?.mob || null;
+// Geldt dit item op de gekozen dag? Zonder dag, of zonder eigen dagen, altijd.
+export const geldtOp = (it, dag) => { const op = it?.velden?.mob?.op; return !dag || !Array.isArray(op) || !op.length || op.includes(dag); };
 
 // Hoort dit item bij mobiliteit? Lagen in de map "Mobiliteit" of met "MOB" vooraan, voertuigen, fietsen,
 // parkeerrijen en alles wat de werkplek zelf tekent.
@@ -176,15 +181,26 @@ export function mobBerekening({ plan, items, lagenMap, elementenMap, dag = null 
   // Shuttles: zitplaatsen per uur = bussen × zitplaatsen × ritten per uur (heen en terug + wachten aan beide haltes).
   const bussenGetekend = zichtbaar.map((it) => ({ it, el: elVan(it) })).filter(({ el }) => el && isVoertuig(el) && isBus(el));
   const zitStd = bussenGetekend.length ? Math.round(bussenGetekend.reduce((t, b) => t + ZIT_BUS(b.el), 0) / bussenGetekend.length) : 80;
-  const shuttles = zichtbaar.filter((i) => mobVan(i)?.soort === 'shuttle').map((it) => {
+  const shuttles = zichtbaar.filter((i) => mobVan(i)?.soort === 'shuttle' && geldtOp(i, dagId)).map((it) => {
     const m = mobVan(it); const rit = Number(m.rittijd) > 0 ? Number(m.rittijd) : null; const wacht = Number(m.wachttijd) >= 0 && m.wachttijd !== '' && m.wachttijd != null ? Number(m.wachttijd) : 5;
     const bussen = Number(m.bussen) > 0 ? Number(m.bussen) : null; const zit = Number(m.zitplaatsen) > 0 ? Number(m.zitplaatsen) : zitStd;
     const omloop = rit ? 2 * rit + 2 * wacht : null; // minuten voor één rondje
     const perUur = omloop && bussen ? Math.floor(bussen * zit * (60 / omloop)) : null;
     const interval = omloop && bussen ? Math.round((omloop / bussen) * 10) / 10 : null;
-    return { it, naam: it.naam || 'Shuttle', rit, wacht, bussen, zit, omloop, perUur, interval, km: turf.length(it.geometrie, { units: 'kilometers' }) };
+    return { it, naam: it.naam || 'Shuttle', groep: m.groep || null, rit, wacht, bussen, zit, omloop, perUur, interval, km: turf.length(it.geometrie, { units: 'kilometers' }) };
   });
-  const haltes = zichtbaar.filter((i) => mobVan(i)?.soort === 'halte').map((it) => ({ it, naam: it.naam || 'Halte', pos: middelpunt(it.geometrie) }));
+  const haltes = zichtbaar.filter((i) => mobVan(i)?.soort === 'halte' && geldtOp(i, dagId)).map((it) => ({ it, naam: it.naam || 'Halte', groep: mobVan(it).groep || null, pos: middelpunt(it.geometrie) }));
+  // Aanrijroutes en zones: per kleurzone (doelgroep). Een parking volgt de route van haar zone, tenzij ze een eigen route heeft.
+  const routes = zichtbaar.filter((i) => mobVan(i)?.soort === 'aanrijroute' && i.geometrie.type === 'LineString' && geldtOp(i, dagId)).map((it) => ({ it, naam: it.naam || 'Aanrijroute', groep: mobVan(it).groep || null, op: mobVan(it).op || [], km: turf.length(it.geometrie, { units: 'kilometers' }) }));
+  const zones = zichtbaar.filter((i) => mobVan(i)?.soort === 'zone').map((it) => ({ it, naam: it.naam || 'Zone', groep: mobVan(it).groep || null }));
+  for (const p of parkings) {
+    const eigen = p.mob.route ? routes.filter((x) => x.it.id === p.mob.route) : [];
+    p.eigenRoute = eigen.length > 0;
+    p.routes = eigen.length ? eigen : p.groep ? routes.filter((x) => x.groep === p.groep) : [];
+    p.shuttles = p.groep ? shuttles.filter((x) => x.groep === p.groep) : [];
+    p.haltes = p.groep ? haltes.filter((x) => x.groep === p.groep) : [];
+  }
+  for (const g of groepen) { g.routes = routes.filter((x) => x.groep === g.id); g.shuttles = shuttles.filter((x) => x.groep === g.id); g.haltes = haltes.filter((x) => x.groep === g.id); g.zones = zones.filter((x) => x.groep === g.id); }
   const perUur = shuttles.reduce((t, s) => t + (s.perUur || 0), 0);
   // Fiets: rekken (fietsen per stuk uit de bibliotheek) en stallingen met een eigen aantal.
   const rekken = zichtbaar.map((it) => ({ it, el: elVan(it) })).filter(({ el }) => el?.eigenschappen?.fietsen_per_stuk > 0).map(({ it, el }) => ({ it, el, fietsen: maten(it, el).fietsen || Number(el.eigenschappen.fietsen_per_stuk) }));
@@ -195,7 +211,7 @@ export function mobBerekening({ plan, items, lagenMap, elementenMap, dag = null 
   });
   const fietsen = rekken.reduce((t, r) => t + r.fietsen, 0) + stallingen.filter((s) => s.zelf != null).reduce((t, s) => t + Math.max(0, s.zelf - s.geteld), 0);
   return {
-    inst, dag: dagId, marge, groepen, parkings, parkingVan, bijVan, materiaalLos: lijst(los), materiaalTotaal: lijst(totaal), zonderGroep, shuttles, haltes, rekken, stallingen, bussenGetekend: bussenGetekend.length, zitStd,
+    inst, dag: dagId, marge, groepen, parkings, parkingVan, bijVan, materiaalLos: lijst(los), materiaalTotaal: lijst(totaal), zonderGroep, shuttles, haltes, routes, zones, rekken, stallingen, bussenGetekend: bussenGetekend.length, zitStd,
     plaatsen: groepen.reduce((t, g) => t + g.plaatsen, 0) + zonderGroep.reduce((t, p) => t + p.plaatsen, 0),
     nodig: groepen.reduce((t, g) => t + (g.nodig || 0), 0) || null,
     perUur, bezoekers: Number(inst.bezoekers) > 0 ? Number(inst.bezoekers) : null, fietsen,
