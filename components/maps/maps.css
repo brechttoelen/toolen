@@ -3177,3 +3177,12 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
 .fm-sectie:has(> .fm-mobkaart) .fm-mobaanpassen[open] > summary { margin-bottom: 8px; }
 
 .fm-mobkaart-rij .afrit { color: var(--fm-grijs); font-weight: 400; }
+
+/* Aanpassen: de velden staan in een details, daar werkt gap niet: ruimte tussen de velden zelf */
+.fm-mobaanpassen > * + * { margin-top: 12px; }
+.fm-mobaanpassen > summary + * { margin-top: 10px; }
+.fm-mobaanpassen .fm-mobkleuren { display: flex; flex-wrap: wrap; gap: 6px; }
+.fm-mobaanpassen .fm-veld > .fm-mobkaart-rij:first-of-type { margin-top: 4px; }
+.fm-mobaanpassen .fm-veld > .fm-sub { margin-top: 6px; }
+.fm-mobaanpassen .fm-mobchips { margin-top: 6px; }
+.fm-sectie:has(> .fm-mobkaart) { padding-bottom: 44px; }
