@@ -5504,8 +5504,16 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                   olBewerk={olBewerk} onBewerkOl={(id) => { setOlBewerk(id); if (id) { setGereedschap('hand'); setGeselecteerd(null); setExtra([]); } }} />
               )}
               {tab === 'wrlijst' && wrLijst && (
-                <BibliotheekPaneel std={levStd} alleen={wrLijst.lijst} uitleg={wrTool(wrLijst.id)?.uitleg} elementen={zonderHuis} gekozen={gekozenElement} schrijven={schrijven}
-                  onKies={(el) => { setGekozenElement(el); setGereedschap('element'); }} />
+                <>
+                  <BibliotheekPaneel std={levStd} alleen={wrLijst.lijst} uitleg={wrTool(wrLijst.id)?.uitleg} elementen={zonderHuis} gekozen={gekozenElement} schrijven={schrijven}
+                    onKies={(el) => {
+                      // Elk soort element in zijn eigen laag van de werkplek (bv. hekken → MOB Hekwerken).
+                      const cfg = wrTool(wrLijst.id)?.laagPer?.(el);
+                      const kies = () => { setGekozenElement(el); setGereedschap('element'); };
+                      if (cfg) zorgLaag(cfg.laag, cfg.laagNaam, cfg.laagKleur || '#686D76', (id) => { setActieveLaag(id); st.current.actieveLaag = id; kies(); }); else kies();
+                    }} />
+                  {wrTool(wrLijst.id)?.volledig && <div className="fm-sectie"><button type="button" className="fm-knop" style={{ width: '100%' }} onClick={() => { setGereedschap('element'); setTab('bibliotheek'); }}>Volledige bibliotheek</button></div>}
+                </>
               )}
               {tab === 'bibliotheek' && (
                 <BibliotheekPaneel std={levStd} gebruikt={gebruiktInPlan} startCat={binnen ? 'Binnenruimte' : ({ stroom: 'Elektriciteit', veiligheid: 'Veiligheid', branding: 'Doeken en drukwerk' }[werkruimte] || wr.bibCat || null)} elementen={zonderHuis} gekozen={gekozenElement} schrijven={schrijven}
