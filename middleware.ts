@@ -51,7 +51,13 @@ async function route(req: NextRequest) {
     if (org && geldigeSlug(org) && orgPad) { url.pathname = `/${org}${pad === "/" ? "" : pad}`; doel = url; }
   }
 
-  const res = doel ? NextResponse.rewrite(doel) : NextResponse.next();
+  // Content-Security-Policy voor scripts, voorlopig in rapportmodus: overtredingen gaan naar /api/csp (Beheer › Systeem › Fouten).
+  // Next zet de nonce zelf op zijn scripts als de kop in de aanvraag staat (pagina's moeten dynamisch zijn).
+  const csp = pad.startsWith("/api/") || pad.startsWith("/b/") ? null : cspKop();
+  const kop = new Headers(req.headers);
+  if (csp) { kop.set("x-nonce", csp.nonce); kop.set("content-security-policy-report-only", csp.waarde); }
+  const res = doel ? NextResponse.rewrite(doel, { request: { headers: kop } }) : NextResponse.next({ request: { headers: kop } });
+  if (csp) res.headers.set("Content-Security-Policy-Report-Only", csp.waarde);
   if (zetOrg) res.cookies.set(ORG_COOKIE, zetOrg, { path: "/", sameSite: "lax" });
 
   // Sessie verversen (Supabase SSR), enkel als er een sessie-cookie is.
@@ -75,6 +81,18 @@ async function route(req: NextRequest) {
     }
   }
   return res;
+}
+
+function cspKop() {
+  const nonce = btoa(crypto.randomUUID());
+  const waarde = [
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "report-uri /api/csp",
+  ].join("; ");
+  return { nonce, waarde };
 }
 
 // Verversen kost bij elke paginavraag een aanroep naar de databank. Het hoeft enkel als de sessie binnen
