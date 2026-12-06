@@ -51,6 +51,9 @@ function LaagStijl({ l, aantalEigen, onWijzig, onStijlWissen, onSluit }) {
   );
 }
 
+// Eén sorteerder voor de hele lijst (localeCompare met opties is per vergelijking traag).
+const ALFABET = new Intl.Collator('nl', { numeric: true, sensitivity: 'base' });
+
 export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKies, onWijzig, onNieuw, onVerwijder, onRuimOp, geselecteerd, onKiesItem, groepNaam = () => '', onKiesGroep, onGroepNaam, onStijlWissen, elementenMap = new Map(), verbergElementen = [], onVerbergElementen, onItemZicht, onItemSlot, onItemLaag, onVolgorde, legeMappen = [], onLegeMappen, extra = [], onKiesItems, vasteLagen = null }) {
   const [dropLaag, setDropLaag] = useState(null);
   const [instellen, setInstellen] = useState(null);
@@ -194,7 +197,8 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
                   }
                   // Alfabetisch op de naam die in de lijst staat (cijfers in volgorde: punt 2 voor punt 10).
                   const naamVan = (x) => (x.groep ? groepNaam(x.groep) || 'Groep zonder naam' : x.naam || elementenMap.get(x.element_id)?.naam || SOORT[x.soort] || x.soort || '');
-                  rijen.sort((x, y) => naamVan(x).localeCompare(naamVan(y), 'nl', { numeric: true, sensitivity: 'base' }));
+                  const namen = new Map(rijen.map((x) => [x, naamVan(x)]));
+                  rijen.sort((x, y) => ALFABET.compare(namen.get(x), namen.get(y)));
                   return rijen;
                 })().slice(0, 60).map((i, _k, alle) => {
                   const eigenIds = alle.filter((x) => !x.groep).map((x) => x.id);

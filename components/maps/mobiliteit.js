@@ -90,8 +90,9 @@ export function mobBerekening(arg) {
   if (!lijst) { lijst = []; uitkomsten.set(items, lijst); }
   const inst0 = plan?.instellingen?.mobiliteit || null;
   // Elk onderdeel maakt zijn eigen kaart van dezelfde lagen: gelijk als er dezelfde laag-objecten in zitten.
-  const zelfde = (a, b) => a === b || (a && b && a.size === b.size && [...a].every(([k, v]) => b.get(k) === v));
-  const hit = lijst.find((x) => x.inst === inst0 && x.dag === (dag || null) && zelfde(x.elementenMap, elementenMap) && zelfde(x.lagenMap, lagenMap));
+  // (De bibliotheek is voor iedereen dezelfde kaart; alleen de lagen worden per onderdeel opnieuw in een kaart gezet.)
+  const zelfde = (a, b) => { if (a === b) return true; if (!a || !b || a.size !== b.size) return false; for (const [k, v] of a) if (b.get(k) !== v) return false; return true; };
+  const hit = lijst.find((x) => x.inst === inst0 && x.dag === (dag || null) && x.elementenMap === elementenMap && zelfde(x.lagenMap, lagenMap));
   if (hit) return hit.r;
   const r = mobReken(arg);
   lijst.push({ inst: inst0, lagenMap, elementenMap, dag: dag || null, r });
@@ -108,6 +109,7 @@ function afstandOnthouden(geom, v) {
   return a;
 }
 const stukkenCache = new WeakMap(); // item → wagens langs een parkeerlijn
+const matenCache = new WeakMap(); // item → { el, stuks, meter }
 function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
   const inst = mobInst(plan);
   const elVan = (it) => (it.element_id ? elementenMap.get(it.element_id) : null);
@@ -170,9 +172,14 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
   const bijVan = new Map(); // item-id → { parking, hand }
   const los = new Map(); const totaal = new Map();
   const tel = (kaart, it, el) => {
-    const m = maten(it, el);
-    const stuks = m.stuks != null ? m.stuks : Math.max(1, Math.round(Number(it.parameters?.aantal) || 1));
-    const meter = it.geometrie.type === 'LineString' && el.tekenwijze === 'lijn' ? m.lengte || 0 : 0;
+    // Stuks en meters van een item veranderen alleen als het item zelf verandert: één keer uitrekenen.
+    let sm = matenCache.get(it);
+    if (!sm || sm.el !== el) {
+      const m = maten(it, el);
+      sm = { el, stuks: m.stuks != null ? m.stuks : Math.max(1, Math.round(Number(it.parameters?.aantal) || 1)), meter: it.geometrie.type === 'LineString' && el.tekenwijze === 'lijn' ? m.lengte || 0 : 0 };
+      matenCache.set(it, sm);
+    }
+    const { stuks, meter } = sm;
     const r0 = kaart.get(el.id) || { el, naam: el.naam, stuks: 0, meter: 0, ids: [] };
     r0.stuks += stuks; r0.meter += meter; r0.ids.push(it.id); kaart.set(el.id, r0);
   };
