@@ -194,13 +194,24 @@ const zOp = (P, dz) => P.map((p) => {
 function wandPrims(x, el, doekMap, url) {
   const pts = wandPunten(x); const fr = wandStukken(pts, x, el); const d = wandInst(el).diepte / 2; const uit = [];
   for (const f of fr) {
-    const u = [Math.cos(f.r), Math.sin(f.r)]; const n = [-u[1], u[0]]; const z0 = f.z0 || 0; const z1 = z0 + f.h; const e = [f.a[0] + u[0] * f.b, f.a[1] + u[1] * f.b];
+    // Voorkant = rechts van de tekenrichting (zoals in de wandbouwer).
+    const u = [Math.cos(f.r), Math.sin(f.r)]; const n = [u[1], -u[0]]; const z0 = f.z0 || 0; const z1 = z0 + f.h; const e = [f.a[0] + u[0] * f.b, f.a[1] + u[1] * f.b];
     const P = (q, off, z) => [q[0] + n[0] * off, q[1] + n[1] * off, z];
     for (const [kant, s] of [['voor', 1], ['achter', -1]]) {
       const ont = f[kant] ? doekMap.get(f[kant]) : null; const off = s * (d + 0.002);
-      const [l, r] = s > 0 ? [f.a, e] : [e, f.a];
-      uit.push({ k: 'vlak', w: [P(l, off, z1), P(r, off, z1), P(r, off, z0), P(l, off, z0)], vul: ont?.eigenschappen?.kleur || '#F4F5F7', rand: null, op: 1 });
-      if (ont?.eigenschappen?.beeld && url) uit.push({ k: 'beeld', href: url(ont.eigenschappen.beeld), A: P(l, off * 1.01, z1), B: P(r, off * 1.01, z1), C: P(l, off * 1.01, z0) });
+      // Gezien van die kant: links → rechts.
+      const [l, r] = s > 0 ? [f.a, e] : [e, f.a]; const ru = s > 0 ? u : [-u[0], -u[1]];
+      const vlak = [P(l, off, z1), P(r, off, z1), P(r, off, z0), P(l, off, z0)];
+      uit.push({ k: 'vlak', w: vlak, vul: ont?.eigenschappen?.kleur || '#F4F5F7', rand: null, op: 1 });
+      if (!ont?.eigenschappen?.beeld || !url) continue;
+      const o2 = off * 1.02; const ov = f[`${kant}Over`];
+      if (ov && ov.b > 0 && ov.h > 0) {
+        // Eén ontwerp over meerdere frames: dit frame toont het stuk u0–u1 (breedte) en v0–v1 (van boven).
+        const A0 = [l[0] - ru[0] * ov.u0 * ov.b, l[1] - ru[1] * ov.u0 * ov.b];
+        const zt = z1 + ov.v0 * ov.h;
+        const A = P(A0, o2, zt); const B = P([A0[0] + ru[0] * ov.b, A0[1] + ru[1] * ov.b], o2, zt); const C = P(A0, o2, zt - ov.h);
+        uit.push({ k: 'beeld', href: url(ont.eigenschappen.beeld), A, B, C, omtrek: vlak.map((q) => P([q[0] - n[0] * off, q[1] - n[1] * off], o2, q[2])) });
+      } else uit.push({ k: 'beeld', href: url(ont.eigenschappen.beeld), A: P(l, o2, z1), B: P(r, o2, z1), C: P(l, o2, z0) });
     }
     // Aluminium kader rond het frame.
     for (const [a, b] of [[[f.a, z0], [e, z0]], [[f.a, z1], [e, z1]], [[f.a, z0], [f.a, z1]], [[e, z0], [e, z1]]]) uit.push({ k: 'balk', a: [a[0][0], a[0][1], a[1]], b: [b[0][0], b[0][1], b[1]], d: [d * 2 + 0.004, 0.03], kl: '#BCC2C9' });

@@ -1210,9 +1210,12 @@ export default function BinnenScherm({ opmerkingBlok = null, veldpunten = null, 
             const v = Math.min(f.b, 0.015); const t = Math.max(v, f.b - 0.015);
             return (
               <g key={f.i}>
-                <path d={padW([p(v, 0.06), p(t, 0.06)])} stroke={kl(f.voor) || '#D1D5DB'} strokeWidth={0.06} />
-                <path d={padW([p(v, -0.06), p(t, -0.06)])} stroke={kl(f.achter) || '#E5E7EB'} strokeWidth={0.06} />
+                {/* Kant met een doek: brede band in de kleur van het doek en een pijltje dat naar het publiek wijst. */}
+                <path d={padW([p(v, f.voor ? 0.08 : 0.05), p(t, f.voor ? 0.08 : 0.05)])} stroke={kl(f.voor) || '#E5E7EB'} strokeWidth={f.voor ? 0.1 : 0.04} />
+                <path d={padW([p(v, f.achter ? -0.08 : -0.05), p(t, f.achter ? -0.08 : -0.05)])} stroke={kl(f.achter) || '#E5E7EB'} strokeWidth={f.achter ? 0.1 : 0.04} />
                 <path d={padW([p(v, 0), p(t, 0)])} stroke="#1d1d1b" strokeWidth={0.062} />
+                {f.voor && f.b > 0.4 && <path d={padW([p(f.b / 2 - 0.12, 0.15), p(f.b / 2 + 0.12, 0.15), p(f.b / 2, 0.32)], true)} fill={kl(f.voor)} stroke="#fff" strokeWidth={0.015} />}
+                {f.achter && f.b > 0.4 && <path d={padW([p(f.b / 2 - 0.12, -0.15), p(f.b / 2 + 0.12, -0.15), p(f.b / 2, -0.32)], true)} fill={kl(f.achter)} stroke="#fff" strokeWidth={0.015} />}
               </g>
             );
           })}

@@ -34,7 +34,7 @@ function deelSchoon(d, verbonden) {
       if (!rs.length) { veranderd = true; continue; }
       let d1 = rs.length === (d0.randen || []).length ? d0 : { ...d0, randen: rs };
       // Oude soorten op een vlakke wand → tussen twee hoogtes (langs een helling blijven ze zoals ze zijn).
-      if (d1.soort !== 'vlak' && rs.every((s) => { const r = rand(s); return Math.abs(r.ha - r.hb) < 0.01; })) {
+      if (d1.soort !== 'vlak' && d1.soort !== 'wand' && rs.every((s) => { const r = rand(s); return Math.abs(r.ha - r.hb) < 0.01; })) {
         const r = rand(rs[0]); const hh = r.ha; const gz = grondVan(st.vakken?.[sleutel(r.i, r.j)]);
         const vt = d1.soort === 'zijkant' ? [gz, hh] : d1.soort === 'band' ? [Math.max(gz, hh - 1), hh] : d1.soort === 'onder' ? [gz, Math.min(hh, gz + 2)] : d1.soort === 'doorgang' ? null : [hh + 0.1, hh + LEUNING_H];
         if (vt) { d1 = { ...d1, soort: 'vlak', van: r2(vt[0]), tot: r2(vt[1]) }; veranderd = true; }
