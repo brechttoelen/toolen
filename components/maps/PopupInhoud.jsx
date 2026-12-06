@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 import { isStellingBouw } from './stellingbouw';
 import { usePlanning, kortPerItem } from '../fiche/itemPlanning';
 import { tvCamTekst } from './tvcamera';
@@ -65,7 +66,7 @@ export function PopupInfo({ item }) {
   if (!item.notitie && !rijen.length) return null;
   return (
     <div className="blok">
-      {item.notitie && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{item.notitie}</p>}
+      {item.notitie && <div className="fm-pop-notitie"><Icoon naam="feedback" maat={16} /><p>{item.notitie}</p></div>}
       {rijen.length > 0 && (
         <div className="velden">{rijen.map(([k, w]) => <div key={k}><span>{k}</span><strong>{w}</strong></div>)}</div>
       )}

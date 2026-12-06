@@ -1,5 +1,6 @@
 'use client';
 
+import { FotoStrook } from './fotos';
 import { materiaalVan } from './materiaalHier';
 import { getOrganisatie } from './merk';
 import { ToolenTeken } from '../ToolenLogo';
@@ -574,12 +575,12 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
       {gsm && it && (
         <div className="fm-deel-blad" role="dialog" aria-label={it.naam || 'Info'}>
           <button className="fm-x fm-deel-blad-x" aria-label={t.sluiten || 'Sluiten'} onClick={() => setGekozen(null)}>×</button>
-          <DeelPopup key={it.id} item={it} laag={lagenMap.get(it.laag_id)} element={elementenMap.get(it.element_id)} elementenMap={elementenMap} items={items} taal={taal} t={t} token={token} momenten={momenten.filter((m) => m.item_ids.includes(it.id))}
+          <DeelPopup key={it.id} item={it} laag={lagenMap.get(it.laag_id)} element={elementenMap.get(it.element_id)} elementenMap={elementenMap} items={items} taal={taal} t={t} token={token} momenten={momenten.filter((m) => m.item_ids.includes(it.id))} fotos={(data?.fotos || []).filter((f) => f.item_id === it.id).map((f) => ({ id: f.pad, pad: f.pad, meta: { mini: f.mini } }))}
             opties={opties} opmerkingen={(data.opmerkingen || []).filter((o) => o.item_id === it.id)} onBinnen={binnenHosts.has(it.id) ? () => { setGekozen(null); setBinnenOpen(it.id); } : null} on3d={() => setGroot3d(it.id)} />
         </div>
       )}
       {popupDiv && it && createPortal(
-        <DeelPopup item={it} laag={lagenMap.get(it.laag_id)} element={elementenMap.get(it.element_id)} elementenMap={elementenMap} items={items} taal={taal} t={t} token={token} momenten={momenten.filter((m) => m.item_ids.includes(it.id))}
+        <DeelPopup item={it} laag={lagenMap.get(it.laag_id)} element={elementenMap.get(it.element_id)} elementenMap={elementenMap} items={items} taal={taal} t={t} token={token} momenten={momenten.filter((m) => m.item_ids.includes(it.id))} fotos={(data?.fotos || []).filter((f) => f.item_id === it.id).map((f) => ({ id: f.pad, pad: f.pad, meta: { mini: f.mini } }))}
           opties={opties} opmerkingen={(data.opmerkingen || []).filter((o) => o.item_id === it.id)} onBinnen={binnenHosts.has(it.id) ? () => { setGekozen(null); setBinnenOpen(it.id); } : null} on3d={() => setGroot3d(it.id)} />,
         popupDiv,
       )}
@@ -593,7 +594,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
   );
 }
 
-function DeelPopup({ item, laag, element, elementenMap, items = null, taal = 'nl', t, token, opties, opmerkingen, onBinnen = null, on3d = null, momenten = [] }) {
+function DeelPopup({ item, laag, element, elementenMap, items = null, taal = 'nl', t, token, opties, opmerkingen, onBinnen = null, on3d = null, momenten = [], fotos = [] }) {
   const [naam, setNaam] = useState('');
   const [tekst, setTekst] = useState('');
   const [verstuurd, setVerstuurd] = useState(false);
@@ -640,6 +641,7 @@ function DeelPopup({ item, laag, element, elementenMap, items = null, taal = 'nl
         </div>
       )}
       {opties.notities && <PopupInfo item={item} />}
+      {fotos.length > 0 && <div className="blok"><FotoStrook itemId={item.id} schrijven={false} titel={t.fotos || "Foto's"} vast={fotos} kolommen={3} /></div>}
       {opties.attesten !== false && item.velden?.attesten?.length > 0 && <div className="blok"><div className="fm-kop">{t.attesten}</div><AttestenLijst attesten={item.velden.attesten} /></div>}
       {opties.opmerkingen && (
         <div className="blok">

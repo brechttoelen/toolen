@@ -2905,3 +2905,7 @@ body.fm-aanwijzen, body.fm-aanwijzen * { cursor: crosshair !important; }
 .fm-dgkort .fm-dglijst > div { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; padding: 3px 0; border-top: 1px solid #F1F3F5; }
 .fm-dgkort > summary { flex-wrap: wrap; row-gap: 0; }
 .fm-dgkort > summary span { white-space: nowrap; }
+/* Notitie in een popup: als opmerking met icoon, niet als losse grote tekst. */
+.fm-pop-notitie { display: flex; gap: 8px; align-items: flex-start; background: #F6F7F9; border-left: 3px solid #F59E0B; border-radius: 6px; padding: 8px 10px; }
+.fm-pop-notitie svg { flex: none; margin-top: 2px; color: #B45309; }
+.fm-pop-notitie p { margin: 0; font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; color: #1F2937; }
