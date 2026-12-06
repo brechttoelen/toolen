@@ -40,7 +40,7 @@ function leesGelezen(planId) {
 function Avatar({ id, naam, groep = false, online = false, klein = false }) {
   return (
     <span className={`fm-chat-av${klein ? ' klein' : ''}`} style={{ background: groep ? '#1d1d1b' : kleurVoor(id) }} aria-hidden="true">
-      {groep ? <Icoon naam="gesprek" maat={klein ? 12 : 16} /> : initialen(naam)}
+      {groep ? <Icoon naam="collegas" maat={klein ? 14 : 20} /> : initialen(naam)}
       {online && <span className="fm-chat-av-online" />}
     </span>
   );
@@ -283,7 +283,7 @@ export default function PlanChat({ planId, mijnId, mijnNaam, anderen = [], chatR
         ))}
         {uit && (
           <button type="button" className={`fm-chatbol nieuw${open && !gesprek ? ' aan' : ''}`} aria-label="Alle gesprekken en nieuw bericht" onClick={() => { if (open && !gesprek) { setOpen(false); return; } setGesprek(null); setOpen(true); }}>
-            <Icoon naam="tekenen" maat={18} />
+            <Icoon naam="plus" maat={20} />
             <span className="fm-chatbol-naam">Nieuw bericht</span>
           </button>
         )}
