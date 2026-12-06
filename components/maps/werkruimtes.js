@@ -42,21 +42,50 @@ export const elTvCamera = (el) => !elCameraStelling(el) && !el.eigenschappen?.kr
 export const elKraan = (el) => !!el.eigenschappen?.kraan || /crane|kraan|jib/i.test(`${el.naam} ${el.eigenschappen?.familie || ''}`) && el.categorie !== 'Veiligheid' && el.tekenwijze !== 'sjabloon';
 export const elCompound = (el) => el.categorie === 'TV-compound' && !elTvCamera(el) && !isKabelcam(el) && !el.eigenschappen?.kraan;
 
-// Mobiliteit: één knop Elementen met wat je er vaak zet (hekken, voertuigen, rijplaten, lichtmasten, fietsenrekken)
-// en de volledige bibliotheek eronder. Elk element komt in zijn eigen MOB-laag.
-const MOB_SOORT = [
-  [(el) => el.categorie === 'Hekken en afsluitingen', { laag: /^mob\s+hek/i, laagNaam: 'MOB Hekwerken', laagKleur: '#6B7280' }],
-  [(el) => el.categorie === 'Grondbescherming' || /rijplaat/i.test(el.naam || ''), { laag: /^mob\s+rijpla/i, laagNaam: 'MOB Rijplaten', laagKleur: '#92400E' }],
-  [(el) => /lichtmast/i.test(el.naam || ''), { laag: /^mob\s+licht/i, laagNaam: 'MOB Lichtmasten', laagKleur: '#F59E0B' }],
-  [(el) => el.eigenschappen?.fietsen_per_stuk > 0 || el.categorie === 'Fietsenstalling', { laag: /^mob\s+fiets/i, laagNaam: 'MOB Fietsenrekken', laagKleur: '#16A34A' }],
-  [(el) => el.categorie === 'Vervoer' && /bus/i.test(el.naam || ''), { laag: /^mob\s+(bussen|shuttle)/i, laagNaam: 'MOB Bussen', laagKleur: '#0EA5E9' }],
-  [(el) => el.categorie === 'Vervoer', null], // wagens: in de laag waarin je werkt (de parking van die kleur)
-];
-const MOB_ELEMENTEN = {
-  id: 'mobelement', naam: 'Elementen', icoon: 'element', volledig: true,
-  element: (el) => el.tekenwijze !== 'sjabloon' && MOB_SOORT.some(([test]) => test(el)),
-  laagPer: (el) => MOB_SOORT.find(([test]) => test(el))?.[1] || null,
-  uitleg: 'Hekken, voertuigen, rijplaten, lichtmasten en fietsenrekken · onderaan de volledige bibliotheek',
+// Mobiliteit: de knop Tekenen opent een paneel (zoals Tekenen in het plan) met wat je in dit onderdeel tekent en
+// de elementen die je er vaak zet. Elk element komt in zijn eigen MOB-laag; onderaan de volledige bibliotheek.
+const PARKING_STIJL = { kleur: '#2563EB', streep: 'streep', dikte: 3, vuldekking: 0.12, label: true };
+const PARKING_LAAG = { laag: /^mob\s+parkings?\b/i, laagNaam: 'MOB Parkings', laagKleur: '#2563EB' };
+const SHUTTLE_LAAG = { laag: /^mob\s+(shuttle|bussen|opstap)/i, laagNaam: 'MOB Shuttle', laagKleur: '#0EA5E9' };
+const MOB_EL = {
+  hekken: { id: 'mobhek', naam: 'Hekken', icoon: 'lijn', kort: 'Nadar, Heras, afzetpalen', element: (el) => el.categorie === 'Hekken en afsluitingen', laag: /^mob\s+hek/i, laagNaam: 'MOB Hekwerken', laagKleur: '#6B7280' },
+  wagens: { id: 'mobwagen', naam: 'Voertuigen', icoon: 'auto', kort: 'Wagens, bestelwagens, vrachtwagens', element: (el) => el.categorie === 'Vervoer' && el.tekenwijze !== 'sjabloon' && !/bus/i.test(el.naam || '') },
+  bussen: { id: 'mobbus', naam: 'Bussen', icoon: 'bus', kort: 'Shuttlebussen en reisbussen', element: (el) => el.categorie === 'Vervoer' && /bus/i.test(el.naam || ''), laag: /^mob\s+(bussen|shuttle)/i, laagNaam: 'MOB Bussen', laagKleur: '#0EA5E9' },
+  rijplaten: { id: 'mobrijplaat', naam: 'Rijplaten', icoon: 'rechthoek', kort: 'Grondbescherming', element: (el) => el.categorie === 'Grondbescherming' || /rijplaat/i.test(el.naam || ''), laag: /^mob\s+rijpla/i, laagNaam: 'MOB Rijplaten', laagKleur: '#92400E' },
+  licht: { id: 'moblicht', naam: 'Lichtmasten', icoon: 'bliksem', kort: 'Met eigen generator', element: (el) => /lichtmast/i.test(el.naam || '') && el.tekenwijze !== 'sjabloon', laag: /^mob\s+licht/i, laagNaam: 'MOB Lichtmasten', laagKleur: '#F59E0B' },
+  rekken: { id: 'mobrek', naam: 'Fietsenrekken', icoon: 'fiets', kort: 'Rekken per 20 fietsen', element: (el) => el.eigenschappen?.fietsen_per_stuk > 0 || el.categorie === 'Fietsenstalling', laag: /^mob\s+fiets/i, laagNaam: 'MOB Fietsenrekken', laagKleur: '#16A34A' },
+  bib: { id: 'mobbib', naam: 'Volledige bibliotheek', icoon: 'boek', kort: 'Alle elementen', actie: 'bibliotheek' },
+};
+export const MOB_DELEN = {
+  parkeren: [
+    { naam: 'Parking', tools: [
+      { id: 'parking', naam: 'Parking', icoon: 'rechthoek', kort: 'Rechthoek: klik twee hoeken', vlak: { gereedschap: 'rechthoek', naam: 'Parking', stijl: PARKING_STIJL, velden: { mob: { soort: 'parking' } }, ...PARKING_LAAG }, uitleg: 'Teken de parking als rechthoek · de planning schat de plaatsen uit de oppervlakte; zet er wagens in en ze worden geteld' },
+      { id: 'parkingvrij', naam: 'Parking in vrije vorm', icoon: 'vlak', kort: 'Klik de hoekpunten', vlak: { gereedschap: 'vlak', naam: 'Parking', stijl: PARKING_STIJL, velden: { mob: { soort: 'parking' } }, ...PARKING_LAAG }, uitleg: 'Teken de parking als veelhoek (klik de hoeken, dubbelklik om te sluiten)' },
+    ] },
+    { naam: 'Elementen', tools: [MOB_EL.wagens, MOB_EL.hekken, MOB_EL.rijplaten, MOB_EL.licht, MOB_EL.bib] },
+  ],
+  shuttle: [
+    { naam: 'Shuttle', tools: [
+      { id: 'halte', naam: 'Halte', icoon: 'punt', kort: 'Klik waar de halte is', punt: { naam: 'Halte', stijl: { kleur: '#0EA5E9', icoon: 'bus' }, velden: { mob: { soort: 'halte' } }, ...SHUTTLE_LAAG }, uitleg: 'Klik waar de halte is' },
+      { id: 'shuttlelijn', naam: 'Shuttlelijn', icoon: 'lijn', kort: 'Van halte tot halte', lijn: { naam: 'Shuttle', stijl: { kleur: '#0EA5E9', dikte: 4, streep: 'streep' }, velden: { mob: { soort: 'shuttle' } }, ...SHUTTLE_LAAG }, uitleg: 'Teken de rit van halte tot halte · vul daarna rittijd en aantal bussen in voor de capaciteit' },
+      { id: 'route', naam: 'Route langs de weg', icoon: 'navigeer', kort: 'Klik start en tussenpunten', profiel: 'car' },
+    ] },
+    { naam: 'Elementen', tools: [MOB_EL.bussen, MOB_EL.hekken, MOB_EL.licht, MOB_EL.bib] },
+  ],
+  fiets: [
+    { naam: 'Fiets', tools: [
+      { id: 'stalling', naam: 'Fietsstalling', icoon: 'rechthoek', kort: 'Rechthoek: de rekken erin worden geteld', vlak: { gereedschap: 'rechthoek', naam: 'Fietsstalling', stijl: { kleur: '#16A34A', streep: 'streep', dikte: 3, vuldekking: 0.12, label: true }, velden: { mob: { soort: 'fietsstalling' } }, laag: /^mob\s+fiets/i, laagNaam: 'MOB Fietsenrekken', laagKleur: '#16A34A' }, uitleg: 'Teken de stalling · de rekken erin worden geteld' },
+    ] },
+    { naam: 'Elementen', tools: [MOB_EL.rekken, MOB_EL.hekken, MOB_EL.bib] },
+  ],
+};
+
+// De balk links per onderdeel: een hoofdknop met een uitklapmenu (zoals Selectie in het plan) en Elementen.
+const balk = (hoofd, delen) => [{ id: 'selecteer' }, { ...hoofd, menu: delen[0].tools }, { id: 'mobelementen', naam: 'Elementen', icoon: 'element', menu: delen[1].tools, klikMenu: true }, { id: 'meten', naam: 'Meten' }];
+const MOB_BALK = {
+  parkeren: balk({ id: 'mobparking', naam: 'Parking', icoon: 'parkeren' }, MOB_DELEN.parkeren),
+  shuttle: balk({ id: 'mobshuttle', naam: 'Shuttle', icoon: 'bus' }, MOB_DELEN.shuttle),
+  fiets: balk({ id: 'mobfiets', naam: 'Stalling', icoon: 'fiets' }, MOB_DELEN.fiets),
 };
 
 export const WERKRUIMTES = [
@@ -66,30 +95,7 @@ export const WERKRUIMTES = [
     // Modi: parkeren (parkings per doelgroep), shuttle (haltes, lijnen, capaciteit), fiets (stallingen),
     // verkeer (C3, E1, afsluitingen, omleidingen met F41) en wegwijzers (bordpunten en routes).
     modi: [['parkeren', 'Parkeren'], ['shuttle', 'Shuttle'], ['fiets', 'Fiets'], ['verkeer', 'Verkeer'], ['wegwijzers', 'Wegwijzers']],
-    // Nieuwe items van de werkplek komen in hun eigen MOB-laag (die wordt aangemaakt als ze er nog niet is).
-    modusTools: {
-      parkeren: [
-        { id: 'selecteer' },
-        { id: 'parking', naam: 'Parking', icoon: 'rechthoek', vlak: { gereedschap: 'rechthoek', naam: 'Parking', stijl: { kleur: '#2563EB', streep: 'streep', dikte: 3, vuldekking: 0.12, label: true }, velden: { mob: { soort: 'parking' } }, laag: /^mob\s+parkings?\b/i, laagNaam: 'MOB Parkings', laagKleur: '#2563EB' }, uitleg: 'Teken de parking als rechthoek · de planning schat de plaatsen uit de oppervlakte; zet er wagens in en ze worden geteld' },
-        { id: 'parkingvrij', naam: 'Vrije vorm', icoon: 'vlak', vlak: { gereedschap: 'vlak', naam: 'Parking', stijl: { kleur: '#2563EB', streep: 'streep', dikte: 3, vuldekking: 0.12, label: true }, velden: { mob: { soort: 'parking' } }, laag: /^mob\s+parkings?\b/i, laagNaam: 'MOB Parkings', laagKleur: '#2563EB' }, uitleg: 'Teken de parking als veelhoek (klik de hoeken, dubbelklik om te sluiten)' },
-        MOB_ELEMENTEN,
-        { id: 'meten', naam: 'Meten' },
-      ],
-      shuttle: [
-        { id: 'selecteer' },
-        { id: 'halte', naam: 'Halte', icoon: 'punt', punt: { naam: 'Halte', stijl: { kleur: '#0EA5E9', icoon: 'bus' }, velden: { mob: { soort: 'halte' } }, laag: /^mob\s+(shuttle|bussen|opstap)/i, laagNaam: 'MOB Shuttle', laagKleur: '#0EA5E9' }, uitleg: 'Klik waar de halte is' },
-        { id: 'shuttlelijn', naam: 'Lijn', icoon: 'lijn', lijn: { naam: 'Shuttle', stijl: { kleur: '#0EA5E9', dikte: 4, streep: 'streep' }, velden: { mob: { soort: 'shuttle' } }, laag: /^mob\s+(shuttle|bussen|opstap)/i, laagNaam: 'MOB Shuttle', laagKleur: '#0EA5E9' }, uitleg: 'Teken de rit van halte tot halte · vul daarna rittijd en aantal bussen in voor de capaciteit' },
-        { id: 'route', naam: 'Route', icoon: 'navigeer', profiel: 'car' },
-        MOB_ELEMENTEN,
-        { id: 'meten', naam: 'Meten' },
-      ],
-      fiets: [
-        { id: 'selecteer' },
-        { id: 'stalling', naam: 'Stalling', icoon: 'rechthoek', vlak: { gereedschap: 'rechthoek', naam: 'Fietsstalling', stijl: { kleur: '#16A34A', streep: 'streep', dikte: 3, vuldekking: 0.12, label: true }, velden: { mob: { soort: 'fietsstalling' } }, laag: /^mob\s+fiets/i, laagNaam: 'MOB Fietsenrekken', laagKleur: '#16A34A' }, uitleg: 'Teken de stalling · de rekken erin worden geteld' },
-        MOB_ELEMENTEN,
-        { id: 'meten', naam: 'Meten' },
-      ],
-    },
+    modusTools: MOB_BALK,
     toolsVerkeer: [
       { id: 'selecteer' },
       { id: 'verkeerbord', naam: 'Bord', icoon: 'bord', actie: 'verkeerZet', uitleg: 'Kies een bord in het paneel en klik op de kaart waar het staat' },

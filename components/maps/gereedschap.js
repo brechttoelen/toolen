@@ -88,7 +88,7 @@ export const TEKEN_DELEN = [
   { naam: 'Punten en tekst', tools: ['punt', 'tekst', 'notitie', 'binnenlocatie'] },
 ];
 
-export const PANEELNAAM = { bestellingen: 'Bestellingen', tekenen: 'Tekenen', bouwers: 'Bouwers', lagen: 'Lagen', bibliotheek: 'Bibliotheek', lijsten: 'Lijsten', materiaal: 'Materiaal', stuklijst: 'Materiaal', stroom: 'Elektriciteit', sign: 'Signalisatie', draaiboek: 'Draaiboek', controle: 'Controle', plan: 'Plan', veiligheid: 'Veiligheid', branding: 'Branding' };
+export const PANEELNAAM = { mobteken: 'Tekenen', bestellingen: 'Bestellingen', tekenen: 'Tekenen', bouwers: 'Bouwers', lagen: 'Lagen', bibliotheek: 'Bibliotheek', lijsten: 'Lijsten', materiaal: 'Materiaal', stuklijst: 'Materiaal', stroom: 'Elektriciteit', sign: 'Signalisatie', draaiboek: 'Draaiboek', controle: 'Controle', plan: 'Plan', veiligheid: 'Veiligheid', branding: 'Branding' };
 
 export const PANEELTIP = {
   bestellingen: 'Bestellingen uit de fiche: per leverancier wat besteld is en hoeveel er al op de kaart staat',

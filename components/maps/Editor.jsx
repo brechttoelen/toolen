@@ -64,6 +64,7 @@ import OnderleggerGrepen from './OnderleggerGrepen';
 import { zetOnderleggers, naarLokaal, pasAan, pasAanVast, planTransform, nieuweOnderlegger, dxfGeojson, laadDxf, pdfLijnen, bewaarVectorOnderlegger } from './onderlegger';
 import StroomPaneel from './StroomPaneel';
 import MobiliteitPaneel from './MobiliteitPaneel';
+import { MOB_DELEN } from './werkruimtes';
 import { stroomVan, berekenStroom, kabellijstCsv, KABEL_KLEUR, kabelSpanning, kabelDoelen, kabelTypeVoor, koppelVoeding, voedingLijnen } from './stroom';
 import SignalisatiePaneel from './SignalisatiePaneel';
 import CommandoPalet from './CommandoPalet';
@@ -4763,6 +4764,7 @@ export default function Editor({ planId }) {
   const wrTools = mobModus ? wr.modusTools[signModus] : verkeerModus ? wr.toolsVerkeer : wr.tools;
   const wrExports = mobModus ? [] : verkeerModus ? wr.exportsVerkeer : wr.exports;
   const wrToolActief = (t) => {
+    if (t.menu) return t.menu.some((x) => wrToolActief(x)) || (tab === 'wrlijst' && t.menu.some((x) => x.id === wrLijst?.id));
     if (t.actie === 'signZet') return signZet === true;
     if (t.actie === 'verkeerZet') return typeof signZet === 'string';
     if (t.actie === 'brandPenseel') return !!brandPenseel;
@@ -4774,6 +4776,8 @@ export default function Editor({ planId }) {
   };
   const kiesWrTool = (t, y) => {
     setWrUitklap(null); setUitklap(null);
+    if (t.paneel) { setTab(tab === t.paneel ? wr.tab || null : t.paneel); return; }
+    if (t.actie === 'bibliotheek') { setGereedschap('element'); setTab('bibliotheek'); return; }
     if (t.actie === 'signZet') { setTab('sign'); setSignZet((v) => !v); return; }
     if (t.actie === 'verkeerZet') { setTab('sign'); setSignZet((v) => (typeof v === 'string' ? false : 'C3')); return; }
     if (t.actie === 'brandPenseel') {
@@ -4808,7 +4812,8 @@ export default function Editor({ planId }) {
     const gr = GROEPEN.find((x) => x.tools.includes(t.id));
     if (gr) setLaatsteTool((l) => ({ ...l, [gr.id]: t.id }));
   };
-  const wrTool = (id) => wrTools?.find((t) => t.id === id);
+  const mobDelen = mobModus ? MOB_DELEN[signModus] : null;
+  const wrTool = (id) => wrTools?.find((t) => t.id === id) || (mobDelen || []).flatMap((d) => d.tools).find((t) => t.id === id);
   // Keuzelijst links: klaar met kiezen/plaatsen (ander gereedschap, Esc) = terug naar het eigen paneel van de werkplek.
   useEffect(() => { if (gereedschap !== 'element' && tab === 'wrlijst') setTab(wr.tab || null); }, [gereedschap]); // eslint-disable-line react-hooks/exhaustive-deps
   // "Uitgang tekenen" vanuit de checklist: tent in beeld, lijn-element Nooduitgang, snappen op de tentwand.
@@ -5332,10 +5337,12 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 const aan = wrToolActief(t);
                 const uit = !schrijven && !['selecteer', 'meten'].includes(t.id);
                 return (
-                  <button key={t.id} data-menuknop className={aan ? 'aan' : ''} disabled={uit} title={t.uitleg || t.naam} 
-                    onClick={(e) => { e.stopPropagation(); kiesWrTool(t, e.currentTarget.getBoundingClientRect().top); }}>
+                  <button key={t.id} data-menuknop className={aan ? 'aan' : ''} disabled={uit} title={t.menu ? `${t.naam}: ${t.menu.map((x) => x.naam).join(', ')}` : t.uitleg || t.naam}
+                    onMouseEnter={t.menu ? (e) => { const y = e.currentTarget.getBoundingClientRect().top; clearTimeout(zweefTimer.current); zweefTimer.current = setTimeout(() => setWrUitklap({ id: t.id, y }), 90); } : undefined}
+                    onMouseLeave={t.menu ? () => { clearTimeout(zweefTimer.current); zweefTimer.current = setTimeout(() => setWrUitklap(null), 260); } : undefined}
+                    onClick={(e) => { e.stopPropagation(); clearTimeout(zweefTimer.current); const y = e.currentTarget.getBoundingClientRect().top; if (t.menu) { if (t.klikMenu) setWrUitklap((u) => (u?.id === t.id ? null : { id: t.id, y })); else kiesWrTool(t.menu.find((x) => wrToolActief(x)) || t.menu[0], y); return; } kiesWrTool(t, y); }}>
                     <Icoon naam={t.icoon || 'punt'} maat={22} /><span>{t.naam}</span>
-                    {t.element && elementen.filter(t.element).length > 1 && <i className="pijltje" />}
+                    {((t.element && elementen.filter(t.element).length > 1) || t.menu?.length > 1) && <i className="pijltje" />}
                   </button>
                 );
               })}
@@ -5404,6 +5411,11 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             <Icoon naam="instellingen" maat={22} /><span>Instellingen</span>
           </button>
         </nav>
+        {wrUitklap && (() => { const mt = wrTools?.find((x) => x.id === wrUitklap.id); if (!mt?.menu) return null; return (
+            <div className="fm-uitklap" style={{ top: wrUitklap.y }} onClick={(e) => e.stopPropagation()} onMouseEnter={zweefBlijf} onMouseLeave={() => { clearTimeout(zweefTimer.current); zweefTimer.current = setTimeout(() => setWrUitklap(null), 260); }}>
+              {mt.menu.map((x) => <Fragment key={x.id}>{x.actie === 'bibliotheek' && <hr />}<button disabled={!schrijven} className={wrToolActief(x) ? 'aan' : ''} title={x.kort || x.naam} onClick={() => kiesWrTool(x, wrUitklap.y)}><Icoon naam={x.icoon} maat={16} />{x.naam}</button></Fragment>)}
+            </div>
+        ); })()}
         {uitklap && (
             <div className="fm-uitklap" style={{ top: uitklapY }} onClick={(e) => e.stopPropagation()} onMouseEnter={zweefBlijf} onMouseLeave={zweefDicht}>
               {(() => { const gr = GROEPEN.find((g) => g.id === uitklap); return gr.tools.filter((x) => uitgebreid || !UITGEBREID_TOOLS.includes(x)).map((id) => {
@@ -5418,6 +5430,21 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           <aside className="fm-paneel">
             <div className="fm-paneelkop"><span>{tab === 'wrlijst' ? wrTool(wrLijst?.id)?.naam || 'Kiezen' : PANEELNAAM[tab]}</span><button className="fm-sluit" aria-label="Paneel sluiten" onClick={() => setTab(null)}>×</button></div>
             <div className="fm-paneel-inhoud">
+              {tab === 'mobteken' && mobDelen && (
+                <div className="fm-teken">
+                  {mobDelen.map((d) => (
+                    <section key={d.naam}>
+                      <h3>{d.naam}</h3>
+                      {d.tools.map((t) => (
+                        <button key={t.id} type="button" disabled={!schrijven} className={`fm-tekenrij${wrToolActief(t) ? ' aan' : ''}`} onClick={() => kiesWrTool(t, 200)}>
+                          <span className="ic"><Icoon naam={t.icoon} maat={20} /></span>
+                          <span className="tekst"><b>{t.naam}</b>{t.kort && <small>{t.kort}</small>}</span>
+                        </button>
+                      ))}
+                    </section>
+                  ))}
+                </div>
+              )}
               {tab === 'tekenen' && (
                 <div className="fm-teken">
                   {TEKEN_DELEN.map((d) => (
@@ -5551,7 +5578,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               {tab === 'sign' && heeftModule('signalisatie') && werkruimte === 'sign' && ['parkeren', 'shuttle', 'fiets'].includes(signModus) && (
                 <MobiliteitPaneel plan={plan} items={items} lagen={lagen} elementenMap={elementenMap} schrijven={schrijven} modus={signModus} onModus={setSignModus}
                   onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} onWijzigItem={(id, patch) => wijzigItem(id, patch)} geselecteerd={geselecteerd}
-                  onTool={(id) => { const t = (wr.modusTools?.[signModus] || []).find((x) => x.id === id); if (t) kiesWrTool(t, 200); }} />
+                  onTool={(id) => { const t = wrTool(id); if (t) kiesWrTool(t, 200); }} />
               )}
               {tab === 'sign' && heeftModule('signalisatie') && !(werkruimte === 'sign' && ['parkeren', 'shuttle', 'fiets'].includes(signModus)) && (
                 <SignalisatiePaneel plan={plan} items={items} schrijven={schrijven} geselecteerd={geselecteerd} onRouteAanpassen={routeAanpassen} zonderDetail={werkruimte === 'sign'}
