@@ -1,6 +1,6 @@
 // Scène van een stelling: elk onderdeel als tekenopdracht (3D, SVG, zijaanzicht). Los van React.
 // Wordt gebruikt door de 3D (StellingDrieGL), het SVG-voorbeeld, het zijaanzicht en (fase 0) de onderdelenlijst.
-import { VAK, LEUNING_H, LADDER_BOVEN, SOORTEN, soortVan, RICHTING, HOEKEN, RAND, sleutel, uitSleutel, hoogteOp, stellingAfgeleid, stellingKader, brugVakken, brugMaat, HELLINGEN, afwijking, stellingMaten, HALF, LEUNINGEN, leuningHoogte, delenVan, opCm, grondVan, grondHoek, PLATEN, AANLOOP, LIGGERS, liggerSoort, DOORGANG_FUNCTIES, functieNaam, TRAPMODULES, BORDES, OPSTAP, trapModule, hellingenVanzelf, brugDek, onderDek, WIEL_H, START_TYPES, cameraStelling, platform, tribune, voetgangersbrug, ROZET, schoorOpRand, horizontaleDiagonalen, liggerHoogtes, GEEN_STAANDER, doorgangWand, doorgangOpen, rozetVoet, DEK_ROZET, cameraPlek, cameraStandaard, CAMERA_OOG, CAMERA_SECTOR, isMetaal, metaalDelen, METAAL_OP, toren, randParen, paarSleutel, wandBoven, tussenVloeren, tussenOpen, vloerHoogtes, vloerRozet, vloerLoop, wandMaten, wandRozetten, wandLiggers, wandVloeren, wandVloerLeuning, schoorStukken, schoorStart } from '../stellingbouw';
+import { VAK, LEUNING_H, LADDER_BOVEN, SOORTEN, soortVan, RICHTING, HOEKEN, RAND, sleutel, uitSleutel, hoogteOp, stellingAfgeleid, stellingKader, brugVakken, brugMaat, HELLINGEN, afwijking, stellingMaten, HALF, LEUNINGEN, leuningHoogte, delenVan, opCm, grondVan, grondHoek, PLATEN, AANLOOP, LIGGERS, liggerSoort, DOORGANG_FUNCTIES, functieNaam, TRAPMODULES, BORDES, OPSTAP, trapModule, hellingenVanzelf, brugDek, onderDek, WIEL_H, START_TYPES, cameraStelling, platform, tribune, voetgangersbrug, ROZET, schoorOpRand, horizontaleDiagonalen, liggerHoogtes, GEEN_STAANDER, doorgangWand, doorgangOpen, rozetVoet, DEK_ROZET, cameraPlek, cameraStandaard, CAMERA_OOG, dakBoog, boogZ, CAMERA_SECTOR, isMetaal, metaalDelen, METAAL_OP, toren, randParen, paarSleutel, wandBoven, tussenVloeren, tussenOpen, vloerHoogtes, vloerRozet, vloerLoop, wandMaten, wandRozetten, wandLiggers, wandVloeren, wandVloerLeuning, schoorStukken, schoorStart } from '../stellingbouw';
 import { publiekeUrl } from '../db';
 import { grondFunctie } from './grond';
 import { opdelen, WIEL_NAAM, delenVan as delenVan2, stellingAfgeleid as afgeleid2 } from '../stellingbouw';
@@ -496,9 +496,24 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
   // Een zijkant of band volgt de helling (schuine kant), een doek op een doorgang hangt van de vrije hoogte tot het dek.
   for (const d of st?.doeken || []) {
     const ont = d.voor ? doekMap.get(d.voor) : null; const kl = ont?.eigenschappen?.kleur || d.kleur || '#FFFFFF'; // zonder ontwerp: wit canvas
+    if (d.soort === 'dak' && af.portaal?.boog) {
+      // Dakzeil op een gebogen dak: volgt de bogen, per vak in stroken.
+      const Bg = af.portaal.boog; const X = Bg.as === 'x'; const a0 = X ? Bg.i0 : Bg.j0; const a1 = X ? Bg.i1 : Bg.j1;
+      const L = X ? M.x(a1) - M.x(a0) : M.y(a1) - M.y(a0); const pos = (a) => (X ? M.x(a) : M.y(a)) - (X ? M.x(a0) : M.y(a0));
+      for (const key of d.vakken || []) {
+        if (!st.vakken?.[key]) continue; const [i, j] = uitSleutel(key); stuk(`Dakzeil gebogen ${m2(M.bx(i))} × ${m2(M.by(j))} m`);
+        const SEG = mini ? 3 : 8; const a = X ? i : j;
+        for (let q = 0; q < SEG; q++) {
+          const ta = a + q / SEG; const tb = a + (q + 1) / SEG; const za = boogZ(Bg.T, Bg.pijl, L, pos(ta) / L) + 0.04; const zb = boogZ(Bg.T, Bg.pijl, L, pos(tb) / L) + 0.04;
+          const c = X ? [[...W(ta, j), za], [...W(tb, j), zb], [...W(tb, j + 1), zb], [...W(ta, j + 1), za]] : [[...W(i, ta), za], [...W(i + 1, ta), za], [...W(i + 1, tb), zb], [...W(i, tb), zb]];
+          quad(c, kl, '#9CA3AF', { fillOpacity: ont ? 0.85 : 0.9 });
+        }
+      }
+      continue;
+    }
     if (d.soort === 'dak') {
       // Doek bovenop een toren: horizontaal op de bovenste liggers, per vak.
-      for (const key of d.vakken || []) { const v = st.vakken?.[key]; if (!v) continue; const [i, j] = uitSleutel(key); stuk(`Doek bovenop ${m2(M.bx(i))} × ${m2(M.by(j))} m`); const z = (v.soort === 'toren' ? Number(v.h) - DEK_ROZET : Number(v.h) + LEUNING_H) + 0.03;
+      for (const key of d.vakken || []) { const v = st.vakken?.[key]; if (!v) continue; const [i, j] = uitSleutel(key); stuk(`Doek bovenop ${m2(M.bx(i))} × ${m2(M.by(j))} m`); const z = (v.soort === 'toren' ? Number(v.h) - DEK_ROZET : Number(v.portaal) > 0 ? Number(v.h) + Number(v.portaal) : Number(v.h) + LEUNING_H) + 0.03;
         const c = HOEKEN.map(([u, w]) => { const [x, y] = W(i + u, j + w); return [x, y, z]; });
         quad(c, kl, '#9CA3AF', { fillOpacity: ont ? 0.85 : 1 }); uit.doekVorm?.({ id: d.id, soort: 'dak', kant: 'boven', voor: d.voor || null, dak: c, n: [0, 0] }); }
       continue;
@@ -636,6 +651,7 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
     const P = af.portaal;
     for (const p of P.knopen.values()) { for (const l of opdelen(Math.max(0.5, Math.round((p.T - p.h) * 2) / 2))) stuk(`Staander ${m2(l)} m (portaal)`); const [x, y] = W(p.i, p.j); lijn([x, y, p.h], [x, y, p.T], '#5F6B78', mini ? 1.1 : 2); if (!mini) uit.pen?.([x, y, p.T]); }
     for (const r of P.randen) {
+      if (r.boog) continue; // langs een boog: de boog zelf (hieronder)
       const [a, b] = RAND[r.k]; const A = W(r.i + HOEKEN[a][0], r.j + HOEKEN[a][1]); const B = W(r.i + HOEKEN[b][0], r.j + HOEKEN[b][1]);
       // Portaal: liggers in de rozetten (bovenaan en halverwege) en één schoor per zijde, om en om (zoals Gigant),
       // van de rozet boven de leuning (± 1,5 m boven het dek) naar de bovenste rozet. Waar het dek verder loopt
@@ -645,9 +661,29 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
       lijn([A[0], A[1], Tz], [B[0], B[1], Tz], '#7B8591', mini ? 1 : 1.6); if (!r.door && zm < Tz - 0.4 && zm > r.h + 0.4) lijn([A[0], A[1], zm], [B[0], B[1], zm], '#9AA3AD', mini ? 0.7 : 1.1);
       if (!r.door && Tz - z0 > 0.4) { const [P0, Q0] = (r.i + r.j) % 2 ? [A, B] : [B, A]; lijn([P0[0], P0[1], z0], [Q0[0], Q0[1], Tz], '#9AA3AD', mini ? 0.6 : 1); }
     }
+    // Gebogen dak: een boog op elke staanderlijn over de overspanning, gordingen ertussen op elke vaklijn.
+    const Bg = P.boog;
+    if (Bg) {
+      const X = Bg.as === 'x'; const n0 = X ? Bg.j0 : Bg.i0; const n1 = X ? Bg.j1 : Bg.i1; const a0 = X ? Bg.i0 : Bg.j0; const a1 = X ? Bg.i1 : Bg.j1;
+      const L = X ? M.x(a1) - M.x(a0) : M.y(a1) - M.y(a0);
+      const tVan = (a) => ((X ? M.x(a) : M.y(a)) - (X ? M.x(a0) : M.y(a0))) / L;
+      const Pt = (a, n, z) => { const [x, y] = X ? W(a, n) : W(n, a); return [x, y, z]; };
+      const SEG = mini ? 12 : 28;
+      stuk(`Boogligger ${m2(L)} m (gebogen dak, pijl ${m2(Bg.pijl)} m)`, n1 - n0 + 1);
+      for (let n = n0; n <= n1; n++) {
+        let vorige = null;
+        for (let q = 0; q <= SEG; q++) { const t = q / SEG; const a = a0 + (a1 - a0) * t; const z = boogZ(Bg.T, Bg.pijl, L, tVan(a)); const p = Pt(a, n, z); if (vorige) lijn(vorige, p, '#5F6B78', mini ? 1.2 : 2.2); vorige = p; }
+      }
+      // Gordingen: op elke vaklijn (en de randen) tussen twee bogen.
+      for (let a = a0; a <= a1; a++) {
+        const z = boogZ(Bg.T, Bg.pijl, L, tVan(a));
+        for (let n = n0; n < n1; n++) { stuk(`Gording ${m2(X ? M.by(n) : M.bx(n))} m (gebogen dak)`); lijn(Pt(a, n, z), Pt(a, n + 1, z), '#7B8591', mini ? 0.8 : 1.4); }
+      }
+    } else {
     // Bovenaan één horizontale diagonaal per vak, om en om.
     stuk('Horizontale diagonaal 2,07 m (portaal)', P.vakken.length);
     for (const v of P.vakken) { const T = rozOnder(v.h - DEK_ROZET, v.h + Number(v.portaal)); const c = HOEKEN.map(([u, w]) => W(v.i + u, v.j + w)); const [p0, q0] = (v.i + v.j) % 2 ? [c[0], c[2]] : [c[1], c[3]]; lijn([...p0, T], [...q0, T], '#9AA3AD', mini ? 0.6 : 1); }
+    }
   }
   });
   // TV-camera op statief op het dek (st.camera): drie poten, kolom, camerabody met lens, en de kijkhoek als een

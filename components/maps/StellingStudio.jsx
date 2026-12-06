@@ -1380,6 +1380,13 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                   <div className="fm-sb-rij">Platen <div className="fm-segment">{[{ k: '', naam: 'Standaard' }, ...PLATEN].map((p) => <button key={p.k} type="button" disabled={!schrijven} className={(kv.plaat || '') === p.k ? 'aan' : ''} onClick={() => zetKies({ plaat: p.k || undefined })}>{p.naam}</button>)}</div></div>
                   {isMetaal(kv, st) && kv.soort === 'vloer' && <div className="fm-sub">Stalen vloer: de delen hangen in de rozet op {getal(kv.h - DEK_ROZET, 2)} m, het loopvlak ligt op {getal(kv.h - DEK_ROZET + METAAL_OP, 2)} m.</div>}
                   {kv.soort !== 'toren' && <div className="fm-sb-rij">Portaal boven het dek <input type="number" step="0.1" min="0" disabled={!schrijven} value={kv.portaal ?? 0} onChange={(e) => zetKies({ portaal: Number(e.target.value) > 0 ? Math.round(Number(e.target.value) * 100) / 100 : undefined })} style={{ width: 56 }} /> m</div>}
+                  {Object.values(st.vakken || {}).some((v) => Number(v.portaal) > 0) && <>
+                    <div className="fm-sb-rij">Dak boven het portaal <div className="fm-segment">{[['', 'Plat'], ['boog', 'Gebogen']].map(([k, n]) => <button key={k || 'plat'} type="button" disabled={!schrijven} className={(st.dak?.vorm || '') === k ? 'aan' : ''} onClick={() => zet({ ...st, dak: k ? { vorm: 'boog', as: st.dak?.as || 'x', pijl: st.dak?.pijl || 0.8 } : undefined })}>{n}</button>)}</div></div>
+                    {st.dak?.vorm === 'boog' && <>
+                      <div className="fm-sb-rij" title="Richting waarin de bogen overspannen. De staanders staan enkel aan de uiteinden van de bogen.">Bogen over <div className="fm-segment">{[['x', 'De lengte (langs de lijn)'], ['y', 'De diepte']].map(([k, n]) => <button key={k} type="button" disabled={!schrijven} className={(st.dak.as || 'x') === k ? 'aan' : ''} onClick={() => zet({ ...st, dak: { ...st.dak, as: k } })}>{n}</button>)}</div></div>
+                      <div className="fm-sb-rij" title="Hoe hoog de top van de boog boven de staanders uitkomt">Pijl (top boven de rand) <input type="number" step="0.05" min="0.1" max="4" disabled={!schrijven} value={st.dak.pijl ?? 0.8} onChange={(e) => zet({ ...st, dak: { ...st.dak, pijl: Math.max(0.1, Math.round(Number(e.target.value) * 100) / 100) } })} style={{ width: 56 }} /> m</div>
+                    </>}
+                  </>}
                 </div>
               </details>
               <label className="fm-vink"><input type="checkbox" checked={heleKolom} onChange={(e) => setHeleKolom(e.target.checked)} />Aanpassing geldt voor de hele kolom</label>

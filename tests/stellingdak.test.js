@@ -1,0 +1,28 @@
+import { describe, it, expect } from 'vitest';
+import { stellingAfgeleid, boogZ } from '../components/maps/stellingbouw';
+import { stellingStuklijst } from '../components/maps/stelling/scene';
+
+const podium = (dak) => {
+  const vakken = {};
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) vakken[`${i},${j}`] = { soort: 'vloer', h: 1, portaal: 3 };
+  return { vakken, dak, doeken: [{ id: 'd', soort: 'dak', randen: [], vakken: Object.keys(vakken) }] };
+};
+
+describe('gebogen dak', () => {
+  it('boog: uiteinden op de rand, top op rand + pijl', () => {
+    expect(boogZ(4, 0.8, 8.29, 0)).toBeCloseTo(4, 3);
+    expect(boogZ(4, 0.8, 8.29, 1)).toBeCloseTo(4, 3);
+    expect(boogZ(4, 0.8, 8.29, 0.5)).toBeCloseTo(4.8, 3);
+  });
+  it('staanders enkel aan de uiteinden, bogen en gordingen in de stuklijst', () => {
+    const af = stellingAfgeleid(podium({ vorm: 'boog', as: 'x', pijl: 0.8 }));
+    expect([...af.portaal.knopen.values()].length).toBe(8);
+    const sl = Object.fromEntries(stellingStuklijst(podium({ vorm: 'boog', as: 'x', pijl: 0.8 })).map((r) => [r.naam, r.aantal]));
+    expect(sl['Boogligger 8,29 m (gebogen dak, pijl 0,8 m)']).toBe(4);
+    expect(sl['Staander 3 m (portaal)']).toBe(8);
+    expect(Object.keys(sl).some((k) => k.startsWith('Dakzeil gebogen'))).toBe(true);
+  });
+  it('plat dak blijft zoals vroeger', () => {
+    expect([...stellingAfgeleid(podium(undefined)).portaal.knopen.values()].length).toBe(14);
+  });
+});

@@ -200,6 +200,17 @@ const tegen = (k) => (k + 2) % 4;
 // opt.verbonden: randen die aansluiten op een ander deel (knik): geen leuning, geen buitenrand.
 // Hoogte van een zelf gekozen hoek (st.hoeken): laag 0,3 · midden 0,8 · hoog 1,3 m boven het dek.
 export const HOEK_H = { midden: 0.8, hoog: 1.3 };
+// Gebogen dak boven het portaal, of null (plat).
+export function dakBoog(st) {
+  const d = st?.dak; if (d?.vorm !== 'boog') return null;
+  return { as: d.as === 'y' ? 'y' : 'x', pijl: Math.max(0.1, Math.min(4, Number(d.pijl) || 0.8)) };
+}
+// Hoogte van de boog op fractie t (0..1) van de overspanning: cirkelboog door de twee uiteinden en de top.
+export function boogZ(T, pijl, L, t) {
+  const R = (L * L / 4 + pijl * pijl) / (2 * pijl); const x = (t - 0.5) * L;
+  return T + pijl - (R - Math.sqrt(Math.max(0, R * R - x * x)));
+}
+
 export function stellingAfgeleid(st, opt = {}) {
   const vakken = st?.vakken || {}; const handLeuning = st?.leuning || {}; const verbonden = opt.verbonden || new Set();
   const lijst = Object.entries(vakken).map(([s, v]) => { const [i, j] = uitSleutel(s); return { i, j, s, ...v, h: Number(v.h) || 0 }; });
@@ -379,13 +390,25 @@ export function stellingAfgeleid(st, opt = {}) {
     opstap.push({ i: v.i, j: v.j, k, z: v.h, g: grondVan(v) });
   }
   // Portaal boven het dek: staanders op de buitenhoeken, liggers en kruisen langs de buitenranden en bovenop.
-  const portaal = { vakken: lijst.filter((v) => Number(v.portaal) > 0), randen: [], knopen: new Map() };
+  // Gebogen dak (st.dak = { vorm: 'boog', as: 'x'|'y', pijl }): bogen over de overspanning (as), staanders enkel aan
+  // de twee uiteinden van de bogen, geen rechte liggers langs de bogen (zoals een Gigant Curved stage).
+  const portaal = { vakken: lijst.filter((v) => Number(v.portaal) > 0), randen: [], knopen: new Map(), boog: null };
   for (const v of portaal.vakken) for (let k = 0; k < 4; k++) {
     const nb = bij(...buur(v.i, v.j, k)); if (nb && Number(nb.portaal) > 0) continue;
     // Doorloop: aan deze zijde gaat het dek verder (een trap, bordes of helling): daar enkel de bovenste ligger,
     // geen schoor of tussenligger op hoofdhoogte.
     const T = v.h + Number(v.portaal); portaal.randen.push({ i: v.i, j: v.j, k, h: v.h, T, door: !!nb && nb.soort !== 'toren' });
     for (const c of RAND[k]) { const [u, w] = HOEKEN[c]; const s = sleutel(v.i + u, v.j + w); const p = portaal.knopen.get(s) || { i: v.i + u, j: v.j + w, h: v.h, T }; p.T = Math.max(p.T, T); portaal.knopen.set(s, p); }
+  }
+  const db = dakBoog(st);
+  if (db && portaal.vakken.length) {
+    const is = portaal.vakken.map((v) => v.i); const js = portaal.vakken.map((v) => v.j);
+    const B = { ...db, i0: Math.min(...is), i1: Math.max(...is) + 1, j0: Math.min(...js), j1: Math.max(...js) + 1, T: Math.max(...portaal.vakken.map((v) => v.h + Number(v.portaal))), h: Math.max(...portaal.vakken.map((v) => v.h)) };
+    portaal.boog = B;
+    // Langs de boog (randen evenwijdig aan de overspanning): geen rechte ligger, daar loopt de boog.
+    for (const r of portaal.randen) r.boog = db.as === 'x' ? r.k % 2 === 1 : r.k % 2 === 0;
+    // Staanders enkel aan de uiteinden van de bogen.
+    for (const [s2, p] of [...portaal.knopen]) if (db.as === 'x' ? p.i !== B.i0 && p.i !== B.i1 : p.j !== B.j0 && p.j !== B.j1) portaal.knopen.delete(s2);
   }
   // Kiesbaar: buitenranden, randen met een leuning en de naad tussen twee vakken (één keer, aan de +x/+y-kant,
   // tenzij de leuning aan de andere kant staat): daar kan een leuning tussen twee vloerdelen.
