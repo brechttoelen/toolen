@@ -107,11 +107,11 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
     return null;
   }, [r, p, g]);
   const weg = useMemo(() => {
-    const set = new Set(); const lijn = ['aanrijroute', 'shuttle', 'halte'];
+    const set = new Set(); const lijn = ['aanrijroute', 'shuttle', 'halte']; const inLijst = new Set(groepen.map((x) => x.id));
     for (const it of r.items || []) {
       const m = mobVan(it); if (!m) continue;
       if (m.soort === 'zone') set.add(it.id);
-      else if (lijn.includes(m.soort) && ((dag && !geldtOp(it, dag)) || (focus && !focus.has(it.id)))) set.add(it.id);
+      else if (lijn.includes(m.soort) && ((dag && !geldtOp(it, dag)) || (focus && !focus.has(it.id)) || (m.groep && !inLijst.has(m.groep)))) set.add(it.id); // ook niet van een zone zonder open parking
     }
     for (const q of r.parkings) {
       if (past(q)) continue;
@@ -119,7 +119,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
       for (const x of q.materiaal) for (const id of x.ids) set.add(id);
     }
     return set;
-  }, [r, focus, dag, type]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [r, focus, dag, type, groepen]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!onFocus) return undefined;
     onFocus(zone && !(focus && focus.size) ? new Set(['geen']) : focus, weg);
