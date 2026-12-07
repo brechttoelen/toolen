@@ -10,7 +10,7 @@ import { maps, sb, BUCKET } from './db';
 import { berekenStroom } from './stroom';
 import './maps.css';
 
-const NAMEN = { stroomplan: 'Stroomdossier', veiligheidsplan: 'Veiligheidsplan', brandingplan: 'Brandingplan', pdf: 'PDF op schaal', uitsneden: 'PDF met profielen', ontvanger: 'PDF voor een ontvanger' };
+const NAMEN = { mobpdf: 'Mobiliteitsplan', mobpdfcontact: 'Mobiliteitsplan met contactgegevens', stroomplan: 'Stroomdossier', veiligheidsplan: 'Veiligheidsplan', brandingplan: 'Brandingplan', pdf: 'PDF op schaal', uitsneden: 'PDF met profielen', ontvanger: 'PDF voor een ontvanger' };
 
 export default function ExportScherm({ planId }) {
   const [opdracht, setOpdracht] = useState(null);
@@ -102,6 +102,12 @@ export default function ExportScherm({ planId }) {
             const stroom = berekenStroom(d.items, d.elementenMap, { gelijktijdigheid: d.plan.instellingen?.stroom?.gelijktijdigheid ?? 0.8, fasen: d.fasen, vast: d.vast });
             m = await w.stroomplanPdf({ plan: d.plan, lagen: d.lagen, items: d.items, elementenMap: d.elementenMap, lagenMap, fase, fasen: d.fasen, stroom, voortgang: setTekst, stap: zetStap, onTegels: opTegels });
           } else if (o.id === 'veiligheidsplan') { zetStap(0, 1, 'Kaart'); m = await w.veiligheidsplanPdf({ plan: d.plan, lagen: d.lagen, items: d.items, elementenMap: d.elementenMap, lagenMap, fase, voortgang: setTekst, onTegels: opTegels }); }
+          else if (o.id === 'mobpdf' || o.id === 'mobpdfcontact') {
+            const { mobiliteitPdf } = await import('./mobPdf');
+            const r = await mobiliteitPdf({ plan: d.plan, items: d.items, lagenMap, elementenMap: d.elementenMap, contact: o.id === 'mobpdfcontact', voortgang: setTekst, stap: zetStap });
+            r.doc.save(`Mobiliteit - ${d.plan.naam}.pdf`.replace(/[\\/:*?"<>|]/g, ''));
+            m = r.meldingen;
+          }
           else if (o.id === 'brandingplan') { zetStap(0, 1, 'Kaart'); m = await w.brandingplanPdf({ plan: d.plan, lagen: d.lagen, items: d.items, elementenMap: d.elementenMap, lagenMap, fase, voortgang: setTekst, onTegels: opTegels }); }
         } else {
           const { maakPdf, maakBladen } = await import('./pdf');

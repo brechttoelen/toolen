@@ -4941,8 +4941,8 @@ export default function Editor({ planId }) {
     const s0 = st.current; const fase = fasen.find((f) => f.id === actieveFase) || null;
     setFout('');
     // Kaart-PDF's in een eigen tabblad, met voortgang; hier kan je verder werken.
-    if (['stroomplan', 'veiligheidsplan', 'brandingplan'].includes(id)) {
-      if (startExport(s0.plan.id, { soort: 'werkruimte', id, faseId: fase?.id || null }, { stroomplan: 'Stroomdossier', veiligheidsplan: 'Veiligheidsplan', brandingplan: 'Brandingplan' }[id])) { return 'De PDF wordt gemaakt in een eigen tabblad. Je ziet de voortgang rechtsonder en kan intussen verder werken.'; }
+    if (['stroomplan', 'veiligheidsplan', 'brandingplan', 'mobpdf', 'mobpdfcontact'].includes(id)) {
+      if (startExport(s0.plan.id, { soort: 'werkruimte', id, faseId: fase?.id || null }, { stroomplan: 'Stroomdossier', veiligheidsplan: 'Veiligheidsplan', brandingplan: 'Brandingplan', mobpdf: 'Mobiliteitsplan', mobpdfcontact: 'Mobiliteitsplan met contactgegevens' }[id])) { return 'De PDF wordt gemaakt in een eigen tabblad. Je ziet de voortgang rechtsonder en kan intussen verder werken.'; }
     }
     try {
       if (id === 'drukbestand') {

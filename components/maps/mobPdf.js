@@ -67,7 +67,7 @@ async function kaartMaker(ondergrond, centrum) {
   };
 }
 
-export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, contact = false, voortgang = () => {} }) {
+export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, contact = false, voortgang = () => {}, stap = () => {} }) {
   const r = mobBerekening({ plan, items, lagenMap, elementenMap });
   if (!r.parkings.length) throw new Error('Er zijn nog geen parkings in dit plan.');
   const dagen = (r.inst.dagen || []).map((d) => ({ ...d, r: mobBerekening({ plan, items, lagenMap, elementenMap, dag: d.id }) }));
@@ -102,8 +102,10 @@ export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, conta
     lijn(M, M + 5.5, W - M, M + 5.5, ZWART, 0.3);
     return M + 12;
   };
-  let eerste = true;
-  const blad = () => { if (eerste) eerste = false; else doc.addPage(); return kop(); };
+  let eerste = true; let teller = 0;
+  // Elk nieuw blad meldt de voortgang (blad x van ongeveer n) aan wie de export toont.
+  const verwacht = 2 + zones.reduce((t, g) => t + 2 + g.parkings.length + (g.routes || []).length + (g.shuttles || []).length, 0);
+  const blad = () => { if (eerste) eerste = false; else doc.addPage(); stap(Math.min(teller, verwacht - 1), verwacht, `Blad ${teller + 1}`); teller += 1; return kop(); };
   // Label op een kaart: wit vakje met de zonekleur als lijn eronder. Staat er op die plek al een label, dan schuift
   // het opzij (rechts, links, onder, boven) tot het vrij staat.
   let bezet = [];
