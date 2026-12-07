@@ -3632,14 +3632,14 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
   .dl-menu a { color: #fff; margin: 8px 20px 0; padding: 12px 14px; border: 1px solid rgba(255,255,255,.35); text-align: center; }
 }
 .dl-pagina .fm-3d-groot { top: 52px !important; }
-.dl-gsm { display: none; }
+.dl-blad .pf-tabel .dl-gsm { display: none; }
 @media (max-width: 760px) {
   .dl-planbalk { flex-wrap: wrap; }
   .dl-planbalk .pf-dagstrook { flex: 1 1 100%; }
   .dl-planbalk .dl-soort { flex: 1 1 100%; }
   .dl-planbalk .dl-soort select { flex: 1; }
   .dl-blad .dl-kol { display: none; }
-  .dl-blad .dl-gsm { display: block; color: var(--t-tekst-2, #4A5A75); font-size: 12.5px; }
+  .dl-blad .pf-tabel .dl-gsm { display: block; color: var(--t-tekst-2, #4A5A75); font-size: 12.5px; }
   .dl-blad .pf-tabel td, .dl-blad .pf-tabel th { padding-left: 8px; padding-right: 8px; }
   .dl-blad .pf-tabel th:first-child, .dl-blad .pf-tabel td:first-child { padding-left: 6px; }
   .dl-blad .pf-bandsoort { width: 86px; }
