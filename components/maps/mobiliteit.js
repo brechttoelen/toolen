@@ -276,9 +276,24 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
     const zelf = Number(mobVan(it).plaatsen) > 0 ? Number(mobVan(it).plaatsen) : null;
     return { it, naam: it.naam || 'Fietsstalling', geteld: n, zelf, plaatsen: zelf ?? n, pos: middelpunt(it.geometrie) };
   });
+  // Eventzones (het terrein waar men naartoe gaat; er kunnen er meerdere zijn) met hun ingangen. Een ingang hoort bij
+  // de eventzone waar ze in of het dichtst bij ligt. Een parking of zone kán naar een ingang verwijzen; het hoeft niet.
+  const eventzones = zichtbaar.filter((i) => mobVan(i)?.soort === 'eventzone' && i.geometrie.type === 'Polygon').map((it) => ({ it, naam: it.naam || 'Eventzone', ingangen: [] }));
+  const ingangen = zichtbaar.filter((i) => mobVan(i)?.soort === 'ingang' && i.geometrie.type === 'Point').map((it) => { const m = mobVan(it); return { it, naam: it.naam || 'Ingang', voor: m.voor || '', uren: m.uren || '', pos: it.geometrie.coordinates, eventzone: null }; });
+  for (const x of ingangen) {
+    let best = null; let bd = Infinity;
+    for (const e of eventzones) {
+      let d = Infinity;
+      try { d = turf.booleanPointInPolygon(x.pos, e.it.geometrie) ? 0 : turf.pointToLineDistance(x.pos, turf.lineString(e.it.geometrie.coordinates[0]), { units: 'meters' }); } catch {}
+      if (d < bd) { bd = d; best = e; }
+    }
+    if (best && bd <= 250) { x.eventzone = best; best.ingangen.push(x); }
+  }
+  const ingangVan = (id) => (id ? ingangen.find((x) => x.it.id === id) || null : null);
+  for (const p of parkings) p.ingang = ingangVan(p.mob.ingang) || ingangVan(groepen.find((g) => g.id === p.groep)?.ingang);
   const fietsen = rekken.reduce((t, r) => t + r.fietsen, 0) + stallingen.filter((s) => s.zelf != null).reduce((t, s) => t + Math.max(0, s.zelf - s.geteld), 0);
   return {
-    inst, dag: dagId, marge, groepen, parkings, parkingVan, bijVan, nabijVan, items: zichtbaar, materiaalLos: lijst(los), materiaalTotaal: lijst(totaal), zonderGroep, shuttles, alleShuttles, haltes, routes, zones, rekken, stallingen, bussenGetekend: bussenGetekend.length, zitStd,
+    inst, dag: dagId, marge, eventzones, ingangen, groepen, parkings, parkingVan, bijVan, nabijVan, items: zichtbaar, materiaalLos: lijst(los), materiaalTotaal: lijst(totaal), zonderGroep, shuttles, alleShuttles, haltes, routes, zones, rekken, stallingen, bussenGetekend: bussenGetekend.length, zitStd,
     // Het totaal telt alleen parkeerplaatsen voor wagens; fietsen, bussen en campers staan er apart naast.
     plaatsen: parkings.filter((p) => teltAls(p) === 'wagens').reduce((t, p) => t + p.plaatsen, 0),
     andere: TELT.filter(([k]) => k !== 'wagens').map(([k, naam]) => ({ k, naam, plaatsen: parkings.filter((p) => teltAls(p) === k).reduce((t, p) => t + p.plaatsen, 0), n: parkings.filter((p) => teltAls(p) === k && !p.dicht).length })).filter((x) => x.plaatsen > 0),
@@ -316,6 +331,7 @@ export function parkingFocus(r, id) {
   for (const m of p.materiaal) for (const x of m.ids) set.add(x);
   for (const x of [...p.routes, ...p.shuttles, ...p.haltes]) set.add(x.it.id);
   for (const [id, q] of r.nabijVan || []) if (q === p) set.add(id);
+  for (const x of [...(r.eventzones || []), ...(r.ingangen || [])]) set.add(x.it.id); // waar men naartoe gaat blijft altijd in beeld
   return set;
 }
 
@@ -357,7 +373,7 @@ export function zoneFocus(r, groepId) {
   const g = r?.groepen?.find((x) => x.id === groepId); if (!g) return null;
   const set = new Set();
   for (const p of g.parkings) for (const id of parkingFocus(r, p.it.id) || []) set.add(id);
-  for (const x of [...g.zones, ...g.routes, ...g.shuttles, ...g.haltes]) set.add(x.it.id);
+  for (const x of [...g.zones, ...g.routes, ...g.shuttles, ...g.haltes, ...(r.eventzones || []), ...(r.ingangen || [])]) set.add(x.it.id);
   // Alles wat in de omgeving van haar parkings staat, in de lagen die aan de zone gekoppeld zijn, of binnen haar gebied.
   const lagen = new Set(g.laag_ids || []); const eigen = new Set(g.parkings);
   const gebieden = g.zones.map((z) => { try { return turf.polygon(z.it.geometrie.coordinates); } catch { return null; } }).filter(Boolean);

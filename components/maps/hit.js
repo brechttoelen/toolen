@@ -39,7 +39,7 @@ function hitOp1(map, point, items, { tol = 6, mag = null } = {}) {
     if (it?.velden?.tentStuk?.tent) { const t = items.find((y) => y.id === it.velden.tentStuk.tent); if (t) { it = t; if (gezien.has(t.id)) continue; } }
     if (!it || (mag && !mag(it))) { gezien.set(id, {}); continue; }
     // Het gebied van een mobiliteitszone is alleen op zijn rand aan te klikken: binnenin ligt het nergens in de weg.
-    if (it.velden?.mob?.soort === 'zone' && it.geometrie?.type === 'Polygon') {
+    if (['zone', 'eventzone'].includes(it.velden?.mob?.soort) && it.geometrie?.type === 'Polygon') {
       let opRand = false;
       try {
         const ll = map.unproject([point.x, point.y]);

@@ -159,3 +159,19 @@ describe('mobiliteit: op elke dag dicht', () => {
     expect(mobBerekening({ plan, items: items2, lagenMap: new Map(), elementenMap: new Map() }).plaatsen).toBe(150);
   });
 });
+
+describe('eventzone en ingangen', () => {
+  it('koppelt een ingang aan de eventzone waar ze bij ligt en een parking aan haar ingang', () => {
+    const vlak = (id, x, soort, extra = {}) => ({ id, naam: id, laag_id: 'l', geometrie: { type: 'Polygon', coordinates: [[[x, 51], [x + 0.001, 51], [x + 0.001, 51.001], [x, 51.001], [x, 51]]] }, velden: { mob: { soort, ...extra } } });
+    const items = [
+      vlak('ez', 3, 'eventzone'),
+      { id: 'in1', naam: 'Ingang Noord', laag_id: 'l', geometrie: { type: 'Point', coordinates: [3.0005, 51.001] }, velden: { mob: { soort: 'ingang', voor: 'Publiek' } } },
+      vlak('p1', 3.01, 'parking', { ingang: 'in1', plaatsen: 10 }),
+      vlak('p2', 3.02, 'parking', { plaatsen: 10 }),
+    ];
+    const r = mobBerekening({ plan: { instellingen: {} }, items, lagenMap: new Map([['l', { id: 'l', naam: 'MOB Parkings' }]]), elementenMap: new Map() });
+    expect(r.eventzones[0].ingangen.map((x) => x.naam)).toEqual(['Ingang Noord']);
+    expect(r.parkingVan.get('p1').ingang.naam).toBe('Ingang Noord');
+    expect(r.parkingVan.get('p2').ingang).toBeNull(); // koppelen hoeft niet
+  });
+});

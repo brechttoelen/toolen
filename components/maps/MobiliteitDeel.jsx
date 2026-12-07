@@ -28,6 +28,8 @@ export function mobKort(it, r) {
   if (m.soort === 'shuttle') { const s = r.shuttles.find((x) => x.it.id === it.id); return s?.perUur ? `${g0(s.perUur)} personen per uur · om de ${g0(s.interval, 1)} min` : 'Shuttle'; }
   if (m.soort === 'fietsstalling') { const s = r.stallingen.find((x) => x.it.id === it.id); return s ? `${g0(s.plaatsen)} fietsplaatsen` : null; }
   if (m.soort === 'halte') return 'Halte';
+  if (m.soort === 'ingang') return ['Ingang', m.voor, m.uren].filter(Boolean).join(' · ');
+  if (m.soort === 'eventzone') return 'Eventzone';
   return null;
 }
 
@@ -150,7 +152,8 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
       const ps = x.parkings.filter((q) => q.pos); if (!ps.length) continue;
       lijst.push({ pos: [ps.reduce((t, q) => t + q.pos[0], 0) / ps.length, ps.reduce((t, q) => t + q.pos[1], 0) / ps.length], tekst: g0(som(x.parkings)), kleur: x.kleur, aan: false, klik: () => kiesZone(x.id) });
     }
-    markers.current = lijst.map((x) => { const e = label(x.tekst, x.kleur, x.aan); e.addEventListener('click', (ev) => { ev.stopPropagation(); x.klik(); }); return new maplibregl.Marker({ element: e }).setLngLat(x.pos).addTo(map); });
+    for (const x of r.ingangen || []) lijst.push({ pos: x.pos, tekst: x.naam, kleur: '#022056', aan: false, ingang: true, klik: () => {} });
+    markers.current = lijst.map((x) => { const e = label(x.tekst, x.kleur, x.aan); if (x.ingang) e.classList.add('ingang'); e.addEventListener('click', (ev) => { ev.stopPropagation(); x.klik(); }); return new maplibregl.Marker({ element: e }).setLngLat(x.pos).addTo(map); });
     return () => { for (const m of markers.current) m.remove(); markers.current = []; };
   }, [map, groepen, zone, parking]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -168,6 +171,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
     ['Afrit', hoofdletter(pg?.afrit)],
     ['Aanrijroute', (p.routes || []).map((x) => `${x.naam} (${g0(x.km, 1)} km)`).join(', ')],
     ['Opstappunt', p.mob.opstap],
+    ['Ingang', p.ingang ? [p.ingang.naam, p.ingang.eventzone?.naam].filter(Boolean).join(' · ') : ''],
     ['Shuttle', [...new Set((p.shuttles || []).map((x) => mobVan(x.it)?.uren).filter(Boolean))].join(', ')],
     ['Steward', p.mob.steward],
   ].filter((f) => f[1]) : [];

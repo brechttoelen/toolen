@@ -171,6 +171,14 @@ function ParkingAanpassen({ item, r, ro, zet, zetContact = null }) {
           </select>
         </label>
       )}
+      {hoofd && (r.ingangen || []).length > 0 && (
+        <label className="fm-veld">Naar ingang (mag leeg blijven)
+          <select value={m.ingang || ''} disabled={ro} onChange={(e) => zet({ ingang: e.target.value || null })}>
+            <option value="">{p.groep ? 'Die van de zone, of geen' : 'Geen'}</option>
+            {r.ingangen.map((x) => <option key={x.it.id} value={x.it.id}>{x.naam}{x.eventzone ? ` (${x.eventzone.naam})` : ''}</option>)}
+          </select>
+        </label>
+      )}
       {hoofd && zetContact && (() => { const c = item.velden?.mob_contact || {}; return (
         <div className="fm-veld">Eigenaar van de parking (contact)
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
@@ -455,6 +463,30 @@ export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWij
     );
   }
   if (m.soort === 'halte') return <div className="fm-sectie fm-mobsel"><ZoneEnDagen item={item} r={r} ro={ro} onWijzig={onWijzig} /></div>;
+  if (m.soort === 'eventzone') {
+    const e = (r.eventzones || []).find((x) => x.it.id === item.id);
+    return (
+      <div className="fm-sectie fm-mobsel">
+        <div className="fm-sub">Het terrein waar men naartoe gaat. Zet de ingangen op de rand met het gereedschap Ingang; een parking of zone kan je daarna aan een ingang koppelen.</div>
+        {(e?.ingangen || []).map((x) => <button key={x.it.id} type="button" className="fm-mobrij" onClick={() => onKiesItem?.(x.it.id)}><span className="naam">{x.naam}</span><span className="cijfer">{[x.voor, x.uren].filter(Boolean).join(' · ')}</span></button>)}
+        {!(e?.ingangen || []).length && <div className="fm-sub">Nog geen ingangen.</div>}
+      </div>
+    );
+  }
+  if (m.soort === 'ingang') {
+    const x = (r.ingangen || []).find((y) => y.it.id === item.id);
+    const naar = r.parkings.filter((q) => q.ingang?.it.id === item.id);
+    return (
+      <div className="fm-sectie fm-mobsel">
+        <div className="fm-sub">{x?.eventzone ? `Ingang van ${x.eventzone.naam}` : 'Ligt niet bij een eventzone'}</div>
+        <div className="fm-raster2">
+          <label className="fm-veld">Voor wie<TekstVeld waarde={m.voor} placeholder="bv. Publiek, VIP" uit={ro} onBewaar={(v) => zet({ voor: v })} /></label>
+          <label className="fm-veld">Open<TekstVeld waarde={m.uren} placeholder="bv. 08u - 18u" uit={ro} onBewaar={(v) => zet({ uren: v })} /></label>
+        </div>
+        {naar.length > 0 && <div className="fm-sub">{naar.length} {naar.length === 1 ? 'parking verwijst' : 'parkings verwijzen'} naar deze ingang.</div>}
+      </div>
+    );
+  }
   if (m.soort === 'zone') {
     const g = r.groepen.find((y) => y.id === m.groep);
     return (
@@ -622,6 +654,14 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
               <label className="fm-veld">Plaatsen nodig<GetalVeld waarde={g.nodig} onBewaar={(v) => zetGroep({ nodig: v })} /></label>
             </div>
             <label className="fm-veld">Afrit van de snelweg<TekstVeld waarde={g.afrit} placeholder="bv. E40 afrit 6 Jabbeke" onBewaar={(v) => zetGroep({ afrit: v })} /></label>
+            {(r.ingangen || []).length > 0 && (
+              <label className="fm-veld">Naar ingang (mag leeg blijven)
+                <select value={g.ingang || ''} onChange={(e) => zetGroep({ ingang: e.target.value || null })}>
+                  <option value="">Geen</option>
+                  {r.ingangen.map((x) => <option key={x.it.id} value={x.it.id}>{x.naam}{x.eventzone ? ` (${x.eventzone.naam})` : ''}</option>)}
+                </select>
+              </label>
+            )}
             <div className="fm-mobkleuren">{KLEUREN.map((k) => <button key={k} type="button" aria-label={`Kleur ${k}`} className={g.kleur === k ? 'aan' : ''} style={{ background: k }} onClick={() => zetGroep({ kleur: k })} />)}</div>
             <div className="fm-veld">Gebied van de zone
               {g.zones.map((z) => rij(z.it.id, z.naam, 'aanpassen'))}
