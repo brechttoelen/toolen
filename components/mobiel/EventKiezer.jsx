@@ -69,7 +69,7 @@ export default function EventKiezer({ planId, naam, kleur, onKies }) {
       </button>
       {open && (
         <div className="ed-kies-lijst" role="listbox" aria-label="Events">
-          {groepen.aantal > 6 && <label className="ed-kies-zoek"><Icoon naam="zoek" maat={18} /><input type="search" autoFocus placeholder="Zoek een event of plan" value={zoek} onChange={(e) => setZoek(e.target.value)} aria-label="Zoeken" /></label>}
+          {groepen.aantal > 5 && <label className="ed-kies-zoek"><Icoon naam="zoek" maat={18} /><input type="search" autoFocus placeholder="Zoek een event of plan" value={zoek} onChange={(e) => setZoek(e.target.value)} aria-label="Zoeken" /></label>}
           {groepen.komend.length > 0 && <div className="ed-kies-kop">Komend en bezig</div>}
           {groepen.komend.map((g) => <Groep key={g.e.id} g={g} />)}
           {groepen.voorbij.length > 0 && <div className="ed-kies-kop">Voorbij</div>}

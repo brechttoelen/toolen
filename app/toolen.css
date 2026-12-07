@@ -371,3 +371,20 @@ section.t-kaart:has(> .t-sys-kop), section.t-kaart:has(> .t-rij .t-sys-kop) { pa
 .t-sk-rij.kop { height: 38px; border-top: 0; border-bottom: 1px solid var(--t-rand, #E3E8EF); }
 .t-sk-kaarten { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
 .t-sk-kaart { background: #fff; border: 1px solid var(--t-rand, #E3E8EF); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+
+/* Zoeklijst: elke keuzelijst met meer dan vijf keuzes (components/zoekkeuzelijst.js) */
+.tz-zoeklijst { position: fixed; z-index: 2147483000; display: flex; flex-direction: column; background: #fff; border: 1px solid #C9D0DA; box-shadow: 0 10px 28px rgba(2,32,86,.18); border-radius: 0; color: #101828; font-family: inherit; overflow: hidden; }
+.tz-zoeklijst-zoek, .tz-zoekveld { flex: none; display: flex; align-items: center; gap: 7px; padding: 0 10px; height: 36px; border-bottom: 1px solid #E4E7EC; color: #667085; background: #fff; }
+.tz-zoeklijst-zoek input, .tz-zoekveld input { flex: 1; min-width: 0; height: 100%; border: 0 !important; outline: none; background: transparent !important; font: inherit; color: #101828; padding: 0 !important; box-shadow: none !important; border-radius: 0; }
+.tz-zoeklijst-zoek input::placeholder, .tz-zoekveld input::placeholder { color: #98A2B3; }
+.tz-zoeklijst-lijst { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0; overscroll-behavior: contain; }
+.tz-zoeklijst-kop { padding: 8px 12px 3px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: #667085; }
+.tz-zoeklijst-rij { padding: 6px 12px; line-height: 1.3; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tz-zoeklijst-rij.ingesprongen { padding-left: 20px; }
+.tz-zoeklijst-rij.actief { background: #EEF2F8; }
+.tz-zoeklijst-rij.gekozen { font-weight: 600; color: #022056; box-shadow: inset 3px 0 0 #022056; }
+.tz-zoeklijst-rij.uit { color: #98A2B3; cursor: default; }
+.tz-zoeklijst-niets { padding: 10px 12px; color: #98A2B3; }
+.tz-zoekveld { height: 32px; font-size: 12.5px; position: sticky; top: 0; z-index: 1; }
+.fm-menu label.tz-zoekveld, label.tz-zoekveld { display: flex; min-height: 0; height: 32px; padding: 0 10px; gap: 7px; cursor: text; background: #fff; border-bottom: 1px solid #E4E7EC; color: #667085; font-size: 12.5px; }
+.fm-menu label.tz-zoekveld:hover { background: #fff; }

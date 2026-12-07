@@ -18,6 +18,7 @@ import PdfDialoog from './PdfDialoog';
 import { PlanVoorbeeld } from './PlanVoorbeeld';
 import { SkeletRijen } from '../Skelet';
 import { Icoon } from './iconen';
+import { ZoekVeld, zoekPast, MIN_KEUZES } from '../ZoekVeld';
 import {
   nieuwId, soortenVoorPakket, WERKPLEKKEN, SOORT_NAAM, onderdelenVan, linkAan, onderdeelMeta,
   rijMetOnderdelen, pdfVerouderd, pdfOnderdelen, itemsVanOnderdeel,
@@ -43,7 +44,9 @@ export default function Delen({
   const [fout, setFout] = useState('');
   const [nieuw, setNieuw] = useState(false);
   const [bewerk, setBewerk] = useState(null); // { onderdeel } in PdfDialoog
-  const [kiezer, setKiezer] = useState(null); // 'drie' | 'binnen' | 'werkplek'
+  const [kiezer, setKiezerRuw] = useState(null); // 'drie' | 'binnen' | 'werkplek'
+  const [kiesQ, setKiesQ] = useState('');
+  const setKiezer = (k) => { setKiesQ(''); setKiezerRuw(k); };
   const [kop, setKop] = useState(false); // naam en contact wijzigen
   const [qr, setQr] = useState('');
   const [gekopieerd, setGekopieerd] = useState(false);
@@ -435,12 +438,13 @@ export default function Delen({
                     )}
                     {kiezer && (
                       <div className="fm-dl-kiezer" role="listbox" aria-label="Kies wat je toevoegt">
-                        {kiezer === 'drie' && drieLijst.map((x) => {
+                        {(kiezer === 'drie' ? drieLijst.length : kiezer === 'binnen' ? gebouwen.length : 0) >= MIN_KEUZES && <ZoekVeld waarde={kiesQ} onChange={setKiesQ} label="Zoeken" />}
+                        {kiezer === 'drie' && drieLijst.filter((x) => zoekPast(naamVan(x), kiesQ)).map((x) => {
                           const host = x.velden?.binnen?.host ? items.find((y) => y.id === x.velden.binnen.host) : null;
                           const al = onderdelen.some((d) => d.item === x.id);
                           return <button key={x.id} disabled={al} onClick={() => { zetOnderdelen([...onderdelen, { id: nieuwId(), soort: 'drie', naam: naamVan(x), item: x.id }]); setKiezer(null); }}>{naamVan(x)}{host ? <small> · In {naamVan(host)}</small> : null}{al ? <small> · Al toegevoegd</small> : null}</button>;
                         })}
-                        {kiezer === 'binnen' && gebouwen.map((x) => {
+                        {kiezer === 'binnen' && gebouwen.filter((x) => zoekPast(naamVan(x), kiesQ)).map((x) => {
                           const al = onderdelen.some((d) => d.item === x.id);
                           return <button key={x.id} disabled={al} onClick={() => { zetOnderdelen([...onderdelen, { id: nieuwId(), soort: 'binnen', naam: naamVan(x), item: x.id }]); setKiezer(null); }}>{naamVan(x)}{al ? <small> · Al toegevoegd</small> : null}</button>;
                         })}

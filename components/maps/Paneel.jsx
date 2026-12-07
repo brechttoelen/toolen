@@ -12,6 +12,7 @@ import { familieVanElement } from './familie';
 import { herkomstVan, GEEN_LEV } from './stijl';
 import { useLeveranciers, juisteNaam, zorgLeverancier } from './leveranciers';
 import { Keuze } from '../fiche/gedeeld';
+import { ZoekVeld, zoekPast, MIN_KEUZES } from '../ZoekVeld';
 import '../fiche/fiche.css';
 
 const SOORT = { punt: 'Punt', lijn: 'Lijn', vlak: 'Vlak', rechthoek: 'Rechthoek', cirkel: 'Cirkel', tekst: 'Tekst', element: 'Element', veelhoek: 'Regelmatige veelhoek', ellips: 'Ellips', sector: 'Kijkhoek', notitie: 'Notitie met pijl' };
@@ -44,19 +45,23 @@ function useOpen() {
 // Laag: het kleurtje staat in het veld en bij elke laag in de lijst. Lagen in een map staan onder de naam van de map.
 function LaagKiezer({ lagen, laagId, uitgeschakeld, onWijzig }) {
   const [open, setOpen, ref] = useOpen();
+  const [q, setQ] = useState('');
+  useEffect(() => { if (!open) setQ(''); }, [open]);
   const huidig = lagen.find((l) => l.id === laagId);
   const kies = (id) => { setOpen(false); if ((id || null) !== (laagId || null)) onWijzig(id || null); };
+  const metZoek = lagen.length + 1 >= MIN_KEUZES;
+  const zicht = q ? lagen.filter((l) => zoekPast(`${l.naam} ${l.map || ''}`, q)) : lagen;
   const rij = (l, diep = false) => (
     <button key={l.id} type="button" role="option" aria-selected={l.id === laagId} className={`${l.id === laagId ? 'aan' : ''}${diep ? ' diep' : ''}`} onClick={() => kies(l.id)}>
       <span className="bol" style={{ background: l.kleur || '#9A9EA6' }} />{l.naam}
     </button>
   );
   const lijst = []; const gezien = new Set();
-  for (const l of lagen) {
+  for (const l of zicht) {
     if (!l.map) { lijst.push(rij(l)); continue; }
     if (gezien.has(l.map)) continue;
     gezien.add(l.map);
-    lijst.push(<div key={`m:${l.map}`} className="kop">{l.map}</div>, ...lagen.filter((x) => x.map === l.map).map((x) => rij(x, true)));
+    lijst.push(<div key={`m:${l.map}`} className="kop">{l.map}</div>, ...zicht.filter((x) => x.map === l.map).map((x) => rij(x, true)));
   }
   return (
     <div className="fm-kiesrij fm-kies-open" ref={ref}><span className="l">Laag</span>
@@ -65,8 +70,10 @@ function LaagKiezer({ lagen, laagId, uitgeschakeld, onWijzig }) {
       </button>
       {open && (
         <div className="fm-menu fm-kiesmenu" role="listbox">
-          <button type="button" role="option" aria-selected={!laagId} className={!laagId ? 'aan' : ''} onClick={() => kies(null)}><span className="bol" style={{ background: '#9A9EA6' }} />Zonder laag</button>
+          {metZoek && <ZoekVeld waarde={q} onChange={setQ} label="Zoek een laag" onEnter={() => { if (zicht[0]) kies(zicht[0].id); }} />}
+          {(!q || zoekPast('Zonder laag', q)) && <button type="button" role="option" aria-selected={!laagId} className={!laagId ? 'aan' : ''} onClick={() => kies(null)}><span className="bol" style={{ background: '#9A9EA6' }} />Zonder laag</button>}
           {lijst}
+          {q && !zicht.length && !zoekPast('Zonder laag', q) && <div className="kop">Niets gevonden</div>}
         </div>
       )}
     </div>
@@ -76,6 +83,8 @@ function LaagKiezer({ lagen, laagId, uitgeschakeld, onWijzig }) {
 // Fasen: een veld met de gekozen fasen, opent een lijstje met vinkjes (geen vinkje = in alle fasen).
 export function FaseKiezer({ fasen, faseIds, uitgeschakeld, onWijzig }) {
   const [open, setOpen, ref] = useOpen();
+  const [q, setQ] = useState('');
+  useEffect(() => { if (!open) setQ(''); }, [open]);
   const gekozen = fasen.filter((f) => faseIds?.includes(f.id));
   const tekst = !gekozen.length ? 'Alle fasen' : gekozen.map((f) => f.naam).join(', ');
   return (
@@ -83,7 +92,8 @@ export function FaseKiezer({ fasen, faseIds, uitgeschakeld, onWijzig }) {
       <button type="button" className="fm-kiesveld" disabled={uitgeschakeld} aria-label="Fase" aria-expanded={open} onClick={() => setOpen((o) => !o)} title="In welke fasen dit item meetelt"><span className="w">{tekst}</span><Icoon naam="pijlomlaag" maat={11} /></button>
       {open && (
         <div className="fm-menu fm-kiesmenu">
-          {fasen.map((f) => {
+          {fasen.length >= MIN_KEUZES && <ZoekVeld waarde={q} onChange={setQ} label="Zoek een fase" />}
+          {fasen.filter((f) => zoekPast(f.naam, q)).map((f) => {
             const aan = !!faseIds?.includes(f.id);
             return <label key={f.id}><input type="checkbox" checked={aan} onChange={() => { const set = new Set(faseIds || []); if (aan) set.delete(f.id); else set.add(f.id); onWijzig(set.size ? [...set] : null); }} />{f.naam}</label>;
           })}
