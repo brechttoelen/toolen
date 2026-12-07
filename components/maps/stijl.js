@@ -933,11 +933,14 @@ export function hekPlekken(t, naden) {
 // driehoek ertegen. Geeft de index van het hek (tussen naad i en i+1) terug.
 export function driehoekPlekken(naden, om, plekken = null) {
   // Gekozen hekken: precies die, zolang ze nog op de lijn liggen.
-  if (Array.isArray(plekken)) return plekken.map(Number).filter((i) => i >= 0 && i < naden.length - 1 && naden[i].run === naden[i + 1].run).sort((a, b) => a - b);
+  // Een hek hoort bij het stuk van de naad erna: het eerste hek na een hoek begint op de hoeknaad (die bij het
+  // vorige stuk hoort). Zo kan ook een kop van één hek een driehoek krijgen. Enkel een hek zonder lengte valt weg.
+  const isHek = (i) => { const a = hekBegin(naden, i); const b = naden[i + 1]?.p; if (!a || !b) return false; try { return turf.distance(a, b, { units: 'meters' }) > 0.1; } catch { return false; } };
+  if (Array.isArray(plekken)) return [...new Set(plekken.map(Number))].filter((i) => i >= 0 && i < naden.length - 1 && isHek(i)).sort((a, b) => a - b);
   om = Math.max(1, om || 1);
   const uit = [];
   for (let i = 0; i < naden.length - 1; i++) {
-    if (naden[i].run !== naden[i + 1].run) continue;
+    if (!isHek(i)) continue;
     if ((i + Math.floor(om / 2)) % om === 0) uit.push(i);
   }
   return uit;
