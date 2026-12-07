@@ -72,7 +72,11 @@ describe('schermen van de fiche renderen zonder fouten', () => {
     const tl = renderToString(<TabLocaties f={f} start="tijdlijn" />);
     for (const t of ['CC Guldenberg', 'Wedstrijdweek', '09–18']) expect(tl).toContain(t);
     const gb = renderToString(<TabLocaties f={f} start="l1" />);
-    for (const t of ['Alle locaties', 'Ruimtes en openingsuren', 'Jury', '09:00–18:00', 'Juryvergadering', 'Materiaal van het huis', 'Contactpersonen']) expect(gb).toContain(t);
+    for (const t of ['Alle locaties', 'Ruimtes en openingsuren', 'Jury', '09:00–18:00', 'Juryvergadering', 'Materiaal van het huis', 'Contactpersonen', 'Dag ervoor']) expect(gb).toContain(t);
+    f.plan = { ...f.plan, instellingen: { ...f.plan.instellingen, locaties: [{ ...f.plan.instellingen.locaties[0], firma_id: id(10), contacten: [{ p: id(1400), rol: 'Aanspreekpunt' }], extra_dagen: [{ anker: 'start', dag: -3 }] }] } };
+    const gb2 = renderToString(<TabLocaties f={f} start="l1" />);
+    for (const t of ['Brecht Toelen', 'Aanspreekpunt', 'do 26 mrt']) expect(gb2).toContain(t);
+    expect(gb2).not.toContain('>Tom<');
   });
   it('planning toont taak, levering en programma op de juiste dag', () => {
     const f = fiche(true);

@@ -6,7 +6,7 @@
 // Rekenwerk en opslag: locaties.js.
 import { useEffect, useMemo, useState } from 'react';
 import { opId } from './data';
-import { Bewaarveld, TabNotities } from './gedeeld';
+import { Bewaarveld, TabNotities, Keuze } from './gedeeld';
 import TaakPaneel from './TaakPaneel';
 import { bevestig, vraagTekst } from '../maps/dialoog';
 import { maakXlsx, bewaarBestand } from '../maps/tabelExport';
@@ -21,6 +21,8 @@ const BRON = { plan: 'Binnenplan', kaart: 'Op de kaart', los: 'Nog te tekenen' }
 const ROLLEN = ['Aanspreekpunt', 'Technieker', 'Zaalverantwoordelijke', 'Veiligheid'];
 const kortDag = (plan, c) => dagNaam(plan, c.anker, c.dag).split(' ')[0];
 const tijd = (plan, c) => { const d = datumVan(plan, c.anker, c.dag); return d ? d.getTime() : (c.anker === 'einde' ? 1e6 : 0) + c.dag; };
+// Contactpersonen van een gebouw: [{ p: persoon-id, rol }] (vroeger rollen: { persoon-id: rol }).
+const contactenVan = (l) => (Array.isArray(l?.contacten) ? l.contacten : Object.entries(l?.rollen || {}).map(([p, rol]) => ({ p, rol })));
 const urenTekst = (o) => (o ? (o.van || o.tot ? `${o.van || ''}–${o.tot || ''}` : 'Open') : '');
 
 export function TabLocaties({ f, start = 'lijst' }) {
@@ -93,7 +95,7 @@ export function TabLocaties({ f, start = 'lijst' }) {
   const excel = async () => {
     const kol = ['Gebouw', 'Ruimte', 'Functie', ...urenDagen.map((d) => dagNaam(f.plan, d.anker, d.dag)), 'Aanspreekpunt', 'Technieker'];
     const pm = opId(f.d.personen || []);
-    const rol = (l, r) => Object.entries(l.rollen || {}).filter(([, x]) => x === r).map(([p]) => pm.get(p)?.naam).filter(Boolean).join(', ');
+    const rol = (l, r) => contactenVan(l).filter((c) => c.rol === r).map((c) => pm.get(c.p)?.naam).filter(Boolean).join(', ');
     const rijen = locs.flatMap((l) => [
       [l.naam, '', l.soort || '', ...urenDagen.map((d) => urenTekst(uren(l.key, d))), rol(l, 'Aanspreekpunt'), rol(l, 'Technieker')],
       ...l.ruimtes.filter((r) => functieVan(r)).map((r) => ['', r.naam, functieVan(r), ...urenDagen.map((d) => urenTekst(uren(r.key, d))), '', '']),
@@ -103,7 +105,7 @@ export function TabLocaties({ f, start = 'lijst' }) {
 
   const gekozen = locs.find((l) => l.id === scherm);
   const paneel = taakOpen && <TaakPaneel key={taakOpen.id} f={f} taakId={taakOpen.id} nieuw={!!taakOpen.nieuw} instelOpen={!!taakOpen.nieuw} onSluit={() => setTaakOpen(null)} />;
-  if (gekozen) return <><Gebouw f={f} l={gekozen} ruw={lijst.find((x) => x.id === gekozen.id)} lijst={lijst} items={perLoc.get(gekozen.id) || []} dagen={urenDagen} uren={uren} zetUren={zetUren} zetLoc={zetLoc} zetLijst={zetLijst} terug={() => setScherm('lijst')} openTaak={(id) => setTaakOpen({ id })} nieuweTaak={nieuweTaak} />{paneel}</>;
+  if (gekozen) return <><Gebouw f={f} l={gekozen} ruw={lijst.find((x) => x.id === gekozen.id)} lijst={lijst} items={perLoc.get(gekozen.id) || []} uren={uren} zetUren={zetUren} zetLoc={zetLoc} zetLijst={zetLijst} terug={() => setScherm('lijst')} openTaak={(id) => setTaakOpen({ id })} nieuweTaak={nieuweTaak} />{paneel}</>;
 
   const vandaag = Date.now() - 864e5;
   return (
@@ -235,14 +237,28 @@ function Tijdlijn({ f, locs, perLoc, uren, openOp, onGebouw, openTaak }) {
 }
 
 // ---- Eén gebouw ----
-function Gebouw({ f, l, ruw, lijst, items, dagen, uren, zetUren, zetLoc, zetLijst, terug, openTaak, nieuweTaak }) {
+function Gebouw({ f, l, ruw, lijst, items, uren, zetUren, zetLoc, zetLijst, terug, openTaak, nieuweTaak }) {
   const s = f.schrijven;
+  // Kolommen: de dag voor de wedstrijd tot de laatste wedstrijddag, elke dag met uren, en dagen die je erbij zette.
+  const extra = Array.isArray(l.extra_dagen) ? l.extra_dagen : [];
+  const dagen = useMemo(() => {
+    const keys = new Set([l.key, ...l.ruimtes.map((r) => r.key)]);
+    const ids = new Set((f.d.taken || []).filter((t) => t.openingsuren && keys.has(t.locatie)).map((t) => t.id));
+    const w = wedstrijd(f.plan);
+    return dagLijst(f.plan, [{ anker: 'start', dag: -1 }, ...(w ? [{ anker: 'start', dag: w.lengte - 1 }] : []), ...(f.d.taak_dagen || []).filter((d) => ids.has(d.taak_id)), ...extra]);
+  }, [l, f.d.taken, f.d.taak_dagen, f.plan, extra]);
+  const dagErbij = (voor) => { const d = voor ? dagen[0] : dagen[dagen.length - 1]; const c = canoniek(f.plan, d.anker, d.dag + (voor ? -1 : 1)); zetLoc(l.id, { extra_dagen: [...extra, c] }); };
   const [alleRuimtes, setAlleRuimtes] = useState(false);
   const pm = useMemo(() => opId(f.d.personen || []), [f.d.personen]);
-  const firma = (f.d.leveranciers || []).find((x) => x.id === l.firma_id) || null;
-  const personen = firma ? (f.d.personen || []).filter((p) => p.leverancier_id === firma.id && p.actief !== false) : [];
-  const rollen = l.rollen || {};
-  const metRol = (r) => Object.entries(rollen).filter(([, x]) => x === r).map(([p]) => pm.get(p)?.naam).filter(Boolean).join(', ');
+  const levMap = useMemo(() => opId(f.d.leveranciers || []), [f.d.leveranciers]);
+  const firma = levMap.get(l.firma_id) || null;
+  const contacten = contactenVan(l).filter((c) => pm.get(c.p));
+  const zetContacten = (lst) => zetLoc(l.id, { contacten: lst, rollen: null });
+  const metRol = (r) => contacten.filter((c) => c.rol === r).map((c) => pm.get(c.p)?.naam).filter(Boolean).join(', ');
+  // Kiezen uit de mensen van de uitbater eerst, daarna alle andere contacten.
+  const persOpties = useMemo(() => (f.d.personen || []).filter((p) => p.actief !== false && !contacten.some((c) => c.p === p.id))
+    .map((p) => ({ id: p.id, naam: p.naam, sub: p.functie || '', groep: p.leverancier_id === l.firma_id ? (firma?.naam || 'Uitbater') : (levMap.get(p.leverancier_id)?.naam || 'Andere contacten'), eerst: p.leverancier_id === l.firma_id ? 0 : 1 }))
+    .sort((a, b) => a.eerst - b.eerst || a.groep.localeCompare(b.groep, 'nl') || a.naam.localeCompare(b.naam, 'nl')), [f.d.personen, contacten, l.firma_id, firma, levMap]);
   const besch = beschikbaarheidVan(l, items);
   const moment = (m) => (m ? `${dagNaam(f.plan, m.c.anker, m.c.dag)}${m.uur ? ` ${m.uur}` : ''}` : '');
   const zetRuimte = (r, patch) => {
@@ -307,7 +323,7 @@ function Gebouw({ f, l, ruw, lijst, items, dagen, uren, zetUren, zetLoc, zetLijs
       <div className={`pf-lcgbkop${l.status === 'tbc' ? ' tbc' : ''}`}>
         <button type="button" className="pf-link" onClick={terug}>‹ Alle locaties</button>
         <div className="pf-rij" style={{ gap: 12 }}>
-          <h2><Bewaarveld waarde={l.naam} uit={!s} label="Naam" klasse="pf-mobveld groot vet" onBewaar={(v) => v.trim() && zetLoc(l.id, { naam: v.trim() })} /></h2>
+          <h2><Bewaarveld waarde={l.naam} uit={!s} label="Naam" klasse="pf-lcnaam" onBewaar={(v) => v.trim() && zetLoc(l.id, { naam: v.trim() })} /></h2>
           <em className={`pf-lcbron ${l.bron}`}>{BRON[l.bron]}</em>
           <select className={`pf-lcstatus${l.status === 'tbc' ? ' tbc' : ''}`} value={l.status === 'tbc' ? 'tbc' : 'ok'} disabled={!s} aria-label="Status" onChange={(e) => zetLoc(l.id, { status: e.target.value === 'tbc' ? 'tbc' : null })}><option value="ok">Bevestigd</option><option value="tbc">TBC</option></select>
           <div className="pf-vul" />
@@ -318,7 +334,7 @@ function Gebouw({ f, l, ruw, lijst, items, dagen, uren, zetUren, zetLoc, zetLijs
         <div className="pf-lcfeiten">
           <label><span>Soort</span><Bewaarveld klasse="pf-mobveld" waarde={l.soort || ''} uit={!s} label="Soort" placeholder="–" onBewaar={(v) => zetLoc(l.id, { soort: v.trim() || null })} /></label>
           <label><span>Adres</span><Bewaarveld klasse="pf-mobveld" waarde={l.adres || ''} uit={!s} label="Adres" placeholder="–" onBewaar={(v) => zetLoc(l.id, { adres: v.trim() || null })} /></label>
-          <label><span>Uitbater</span><select className="pf-mobveld" value={l.firma_id || ''} disabled={!s} aria-label="Uitbater" onChange={(e) => zetLoc(l.id, { firma_id: e.target.value || null, rollen: {} })}><option value="">–</option>{firmaOpties.map((x) => <option key={x.id} value={x.id}>{x.naam}</option>)}</select></label>
+          <label><span>Uitbater</span><select className="pf-mobveld" value={l.firma_id || ''} disabled={!s} aria-label="Uitbater" onChange={(e) => zetLoc(l.id, { firma_id: e.target.value || null })}><option value="">–</option>{firmaOpties.map((x) => <option key={x.id} value={x.id}>{x.naam}</option>)}</select></label>
           <label><span>Aanspreekpunt</span><b>{metRol('Aanspreekpunt') || <i>–</i>}</b></label>
           <label><span>Technieker</span><b>{metRol('Technieker') || <i>–</i>}</b></label>
           <label><span>Op de kaart</span><select className="pf-mobveld" value={l.item_id || ''} disabled={!s} aria-label="Item op de kaart" onChange={(e) => zetLoc(l.id, { item_id: e.target.value || null })}><option value="">Nog niet op de kaart</option>{f.items.filter((i) => i.naam && !i.velden?.ruimte).sort((a, b) => (b.velden?.binnenplan ? 1 : 0) - (a.velden?.binnenplan ? 1 : 0) || a.naam.localeCompare(b.naam, 'nl')).map((i) => <option key={i.id} value={i.id}>{i.naam}{i.velden?.binnenplan ? ' (binnenplan)' : ''}</option>)}</select></label>
@@ -339,8 +355,8 @@ function Gebouw({ f, l, ruw, lijst, items, dagen, uren, zetUren, zetLoc, zetLijs
             {!besch.length && <div className="pf-lct leeg">–</div>}
           </section>
 
-          <section className="pf-lcblok">
-            <h3>Ruimtes en openingsuren</h3>
+          <section className="pf-lcblok uren">
+            <h3>Ruimtes en openingsuren{s && <span className="acties"><button type="button" className="pf-link" onClick={() => dagErbij(true)}>+ Dag ervoor</button><button type="button" className="pf-link" onClick={() => dagErbij(false)}>+ Dag erna</button></span>}</h3>
             <div className="pf-lct uren kop" style={{ '--d': dagen.length }}><span>Ruimte</span><span>Functie</span>{dagen.map((c) => <span key={c.k} className="c">{dagNaam(f.plan, c.anker, c.dag)}</span>)}<span /></div>
             {toonGebouw && (
               <div className="pf-lct uren" style={{ '--d': dagen.length }}>
@@ -366,20 +382,20 @@ function Gebouw({ f, l, ruw, lijst, items, dagen, uren, zetUren, zetLoc, zetLijs
           </section>
 
           <section className="pf-lcblok">
-            <h3>Contactpersonen{firma && <small>{firma.naam}</small>}</h3>
-            {!firma && <div className="pf-lct leeg">Kies bovenaan de uitbater.</div>}
-            {firma && <>
-              <div className="pf-lct ct kop"><span>Naam</span><span>Functie</span><span>Rol bij dit gebouw</span><span /></div>
-              {personen.map((p) => (
-                <div key={p.id} className="pf-lct ct">
-                  <b>{p.naam}</b><span className="gr">{p.functie || '–'}</span>
-                  <select className={`pf-mobveld${rollen[p.id] ? ' vet' : ''}`} value={rollen[p.id] || ''} disabled={!s} aria-label={`Rol van ${p.naam}`} onChange={(e) => { const r = { ...rollen }; if (e.target.value) r[p.id] = e.target.value; else delete r[p.id]; zetLoc(l.id, { rollen: r }); }}><option value="">–</option>{ROLLEN.map((r) => <option key={r} value={r}>{r}</option>)}</select>
-                  <span className="lk">{p.telefoon && <a href={`tel:${p.telefoon}`}>Bellen</a>}{p.email && <a href={`mailto:${p.email}`}>Mailen</a>}</span>
-                </div>
-              ))}
-              {!personen.length && <div className="pf-lct leeg">Nog niemand bij {firma.naam}.</div>}
-              {s && <div className="pf-lct voet"><button type="button" className="pf-link" onClick={async () => { const n = await vraagTekst(`Naam van de persoon bij ${firma.naam}`, '', { titel: 'Persoon toevoegen', ok: 'Toevoegen' }); if (n?.trim()) await f.voegToe('personen', { naam: n.trim(), leverancier_id: firma.id, organisatie_id: f.plan.organisatie_id }); }}>+ Persoon bij {firma.naam}</button></div>}
-            </>}
+            <h3>Contactpersonen</h3>
+            {contacten.length > 0 && <div className="pf-lct ct kop"><span>Naam</span><span>Functie</span><span>Rol bij dit gebouw</span><span /></div>}
+            {contacten.map((c, i) => { const p = pm.get(c.p); const lev = levMap.get(p.leverancier_id); return (
+              <div key={c.p} className="pf-lct ct">
+                <span className="rn"><b>{p.naam}</b>{lev && <small>{lev.naam}</small>}</span><span className="gr">{p.functie || '–'}</span>
+                <select className={`pf-mobveld${c.rol ? ' vet' : ''}`} value={c.rol || ''} disabled={!s} aria-label={`Rol van ${p.naam}`} onChange={(e) => zetContacten(contacten.map((x, j) => (j === i ? { ...x, rol: e.target.value || null } : x)))}><option value="">–</option>{ROLLEN.map((r) => <option key={r} value={r}>{r}</option>)}</select>
+                <span className="lk">{p.telefoon && <a href={`tel:${p.telefoon}`}>Bellen</a>}{p.email && <a href={`mailto:${p.email}`}>Mailen</a>}{s && <button type="button" className="t-knop klein stil" aria-label={`${p.naam} weghalen`} onClick={() => zetContacten(contacten.filter((x) => x.p !== c.p))}>Weg</button>}</span>
+              </div>
+            ); })}
+            {!contacten.length && !s && <div className="pf-lct leeg">–</div>}
+            {s && <div className="pf-lct kies">
+              <Keuze waarde={null} opties={persOpties} label="Contactpersoon toevoegen" leeg="" placeholder={firma ? `+ Contactpersoon, bv. van ${firma.naam}` : '+ Contactpersoon'} wisbaar={false} onChange={(id) => id && zetContacten([...contacten, { p: id, rol: contacten.length ? null : 'Aanspreekpunt' }])} style={{ width: 320 }} />
+              {firma && <button type="button" className="pf-link" onClick={async () => { const n = await vraagTekst(`Naam van de nieuwe persoon bij ${firma.naam}`, '', { titel: 'Nieuwe persoon', ok: 'Toevoegen' }); if (!n?.trim()) return; const p = await f.voegToe('personen', { naam: n.trim(), leverancier_id: firma.id, organisatie_id: f.plan.organisatie_id }); if (p) zetContacten([...contacten, { p: p.id, rol: contacten.length ? null : 'Aanspreekpunt' }]); }}>Nieuwe persoon bij {firma.naam}</button>}
+            </div>}
           </section>
 
           <section className="pf-lcblok">

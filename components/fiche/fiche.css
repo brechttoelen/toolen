@@ -1039,14 +1039,20 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-lctl .tk span { display: block; font-size: 11px; color: #7A2E0B; white-space: nowrap; padding-top: 1px; }
 .pf-lcgbkop { background: #fff; border: 1px solid var(--t-rand); border-top: 4px solid #022056; padding: 14px 20px 16px; display: flex; flex-direction: column; gap: 10px; }
 .pf-lcgbkop.tbc { border-top-color: #E0A458; }
-.pf-lcgbkop h2 { margin: 0; min-width: 280px; }
-.pf-lcstatus { border: 1px solid #D5D9E0; background: #fff; font: inherit; font-size: 11.5px; font-weight: 600; padding: 2px 4px; border-radius: 0; height: 24px; }
+.pf-lcgbkop h2 { margin: 0; min-width: 0; }
+.pf-lcgbkop > .pf-rij { align-items: center; }
+.pf-lcgbkop .pf-lcbron { align-self: center; }
+.pf-lcnaam { field-sizing: content; min-width: 160px; max-width: 640px; height: 36px; box-sizing: border-box; margin-left: -7px; padding: 0 6px; border: 1px solid transparent; background: transparent; font: inherit; font-size: 22px; font-weight: 700; color: #101828; border-radius: 0; }
+.pf-lcnaam:hover:not(:disabled) { border-color: var(--t-rand); }
+.pf-lcnaam:focus { border-color: #0B5FD0; outline: none; background: #fff; }
+.pf-lcstatus { align-self: center; border: 1px solid #D5D9E0; background: #fff; font: inherit; font-size: 11.5px; font-weight: 600; padding: 0 4px; border-radius: 0; height: 22px; }
 .pf-lcstatus.tbc { color: #8A4B00; border-color: #E0A458; background: #FFF6E5; }
 .pf-lcfeiten { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px 18px; }
 .pf-lcfeiten label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--t-tekst-2); min-width: 0; }
-.pf-lcfeiten label b { font-size: 13px; color: #101828; font-weight: 600; padding: 5px 6px; }
+.pf-lcfeiten label b { font-size: 13px; color: #101828; font-weight: 600; line-height: 30px; height: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pf-lcfeiten label i { font-style: normal; color: #98A2B3; font-weight: 400; }
-.pf-lcfeiten .pf-mobveld { color: #101828; }
+.pf-lcfeiten .pf-mobveld { color: #101828; margin-left: -7px; width: calc(100% + 7px); padding-left: 6px; }
+.pf-lcfeiten select.pf-mobveld { padding-left: 2px; margin-left: -5px; }
 .pf-lcgbromp { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); gap: 18px; align-items: start; }
 .pf-lcgbromp .links { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .pf-lcblok { background: #fff; border: 1px solid var(--t-rand); min-width: 0; }
@@ -1065,8 +1071,14 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-lct .lk a { color: #0B5FD0; font-size: 12.5px; }
 .pf-lct.besch { grid-template-columns: minmax(0, 1.2fr) 1fr 1fr; }
 .pf-lct.uren { grid-template-columns: minmax(130px, 1fr) minmax(130px, 1.1fr) repeat(var(--d, 4), 92px) 44px; }
-.pf-lct.uren .rn { display: flex; flex-direction: column; min-width: 0; }
-.pf-lct.uren .rn small { font-size: 11px; color: var(--t-tekst-2); padding-left: 6px; }
+.pf-lct .rn { display: flex; flex-direction: column; min-width: 0; }
+.pf-lct .rn small { font-size: 11px; color: var(--t-tekst-2); padding-left: 6px; }
+.pf-lct.ct .rn small { padding-left: 0; }
+.pf-lct.kies { display: flex; align-items: center; gap: 16px; }
+.pf-lcblok.uren { overflow-x: auto; }
+.pf-lcblok.uren .pf-lct { min-width: calc(310px + var(--d, 4) * 102px + 44px); }
+.pf-lcblok h3 .acties { margin-left: auto; display: flex; gap: 16px; }
+.pf-lcblok h3 .acties .pf-link { font-size: 12.5px; margin-left: 0; }
 .pf-lckoppel { border: 0; background: none; font: inherit; font-size: 11px; color: #0B5FD0; padding: 0 0 0 2px; cursor: pointer; width: fit-content; }
 .pf-lccel { width: 100%; box-sizing: border-box; height: 30px; border: 1px solid transparent; background: #FAFBFC; text-align: center; font: inherit; font-size: 12.5px; font-variant-numeric: tabular-nums; color: #98A2B3; border-radius: 0; padding: 0 2px; }
 .pf-lccel.aan { background: #EEF2F8; color: #022056; font-weight: 600; }
