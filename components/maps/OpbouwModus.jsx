@@ -259,11 +259,6 @@ export default function OpbouwModus({ planId }) {
         <select value={filter.laag} onChange={(e) => setFilter({ ...filter, laag: e.target.value })} style={{ height: 36, flex: '1 1 120px' }} aria-label="Laag">
           <option value="">Alle lagen</option>{lagen.map((l) => <option key={l.id} value={l.id}>{l.naam}</option>)}
         </select>
-        {fasen.length > 0 && (
-          <select value={filter.fase} onChange={(e) => setFilter({ ...filter, fase: e.target.value })} style={{ height: 36, flex: '1 1 120px' }} aria-label="Fase">
-            <option value="">Alle fasen</option>{fasen.map((f) => <option key={f.id} value={f.id}>{f.naam}</option>)}
-          </select>
-        )}
         <button className={`fm-knop${filter.open ? ' zwart' : ''}`} onClick={() => setFilter({ ...filter, open: !filter.open })}>Nog te plaatsen</button>
       </div>
       {fout && <div className="fm-melding fout" style={{ margin: 8 }}>{fout}</div>}

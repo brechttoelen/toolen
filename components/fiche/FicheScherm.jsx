@@ -19,14 +19,19 @@ import TabMobiliteit from './TabMobiliteit';
 import { TabOverzicht, TabNotitiesPagina, TabInfo, ALLE_TABS } from './TabOverig';
 import { opId } from './data';
 import { SkeletFiche } from '../Skelet';
+import { useEffect, useMemo, useState } from 'react';
+import Delen from '../maps/Delen';
 
 const TAB_GELDIG = (t) => ALLE_TABS.some(([k]) => k === t);
 
 export default function FicheScherm({ planId }) {
   const f = useFiche(planId);
+  const [delen, setDelen] = useState(false);
+  useEffect(() => { const o = () => setDelen(true); window.addEventListener('fiche-delen', o); return () => window.removeEventListener('fiche-delen', o); }, []);
+  const elementenMap = useMemo(() => new Map((f.elementen || []).map((e) => [e.id, e])), [f.elementen]);
   // De tab en wat erin open staat, staan in de adresbalk: vorige, volgende en vernieuwen werken.
   const [tab] = useUrlStaat('tab', 'overzicht', { geldig: TAB_GELDIG });
-  const naar = (t, extra = {}) => { zetUrl({ tab: t === 'overzicht' ? null : t, lev: null, weergave: null, zonder: null, onderdeel: null, taak: null, ...extra }); window.scrollTo(0, 0); };
+  const naar = (t, extra = {}) => { zetUrl({ tab: t === 'overzicht' ? null : t, lev: null, weergave: null, zonder: null, onderdeel: null, taak: null, export: null, ...extra }); window.scrollTo(0, 0); };
 
   if (f.laden) return <SkeletFiche />;
   if (!f.plan) return <div className="pf"><div className="pf-romp"><div className="t-melding fout">{f.fout || 'Dit plan bestaat niet.'}</div></div></div>;
@@ -48,7 +53,10 @@ export default function FicheScherm({ planId }) {
         <div className="pf-kruimel"><a href="/maps">Overzicht</a><span>/</span><span>{event?.naam || plan.editie_naam || 'Zonder event'}</span></div>
         <div className="pf-kopregel">
           <h1 className="t-titel">{plan.naam}</h1>
-          <a className="t-knop hoofd" href={`/maps/${plan.id}`} style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>Open het plan</a>
+          <span className="pf-kopknoppen">
+            <button className="t-knop" onClick={() => setDelen(true)}>Delen en exporteren</button>
+            <a className="t-knop hoofd" href={`/maps/${plan.id}`} style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>Open het plan</a>
+          </span>
         </div>
         <div className="pf-meta">{meta}</div>
         <nav className="t-tabs" role="tablist" aria-label="Onderdelen van de fiche">
@@ -69,6 +77,12 @@ export default function FicheScherm({ planId }) {
       {actief === 'notities' && <TabNotitiesPagina f={f} naar={naar} />}
       {actief === 'info' && <TabInfo f={f} />}
       {f.melding && <div className="pf-toast" role="status">{f.melding}</div>}
+      {delen && (
+        <Delen plan={plan} lagen={f.lagen} fasen={[]} items={f.items.filter((i) => !i.vast)} elementenMap={elementenMap} schrijven={f.schrijven}
+          eventNaam={event?.naam || plan.editie_naam || ''} eventKleur={event?.kleur || '#108AED'}
+          leveranciers={[...new Set((f.d.site_leveranciers || []).map((x) => f.d.leveranciers?.find((l) => l.id === x.leverancier_id)?.naam).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'nl'))}
+          onSluit={() => setDelen(false)} onFiche={(t, e) => { setDelen(false); naar(t, e ? { export: e } : {}); }} />
+      )}
     </div>
   );
 }

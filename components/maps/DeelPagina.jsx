@@ -1,41 +1,82 @@
 'use client';
 
-// Deelpagina van een ontvanger: elk onderdeel (plan, 3D, binnenplan) als tab onderaan, en de laatste PDF.
+// Deelpagina van een ontvanger. Een link is een bundel van onderdelen (plan, mobiliteit, planning, locaties,
+// contacten); elk onderdeel is een tab bovenaan. Binnenplannen en 3D open je vanaf de kaart.
 // Een oude link zonder onderdelen toont gewoon de kaart.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import DeelWeergave from './DeelWeergave';
 import DeelTaken from '../fiche/DeelTaken';
-import { publiekeUrl } from './db';
+import ContactenDeel from '../fiche/ContactenDeel';
+import { DeelPlanning, DeelLocaties } from './DeelOnderdelen';
+import { sb, publiekeUrl } from './db';
 
 const T = {
-  nl: { pdf: 'Alles als PDF', delen: 'Onderdelen', plan: 'Plan', drie: '3D', binnen: 'Binnenplan' },
-  fr: { pdf: 'Tout en PDF', delen: 'Parties', plan: 'Plan', drie: '3D', binnen: 'Plan intérieur' },
-  en: { pdf: 'Everything as PDF', delen: 'Parts', plan: 'Plan', drie: '3D', binnen: 'Floor plan' },
+  nl: { pdf: 'Alles als PDF', delen: 'Onderdelen', plan: 'Plan', drie: '3D', binnen: 'Binnenplan', mobiliteit: 'Mobiliteit', planning: 'Planning', locaties: 'Locaties', contacten: 'Contacten', voor: 'Voor', weg: 'Deze link is niet (meer) geldig. Vraag de organisator om een nieuwe link.' },
+  fr: { pdf: 'Tout en PDF', delen: 'Parties', plan: 'Plan', drie: '3D', binnen: 'Plan intérieur', mobiliteit: 'Mobilité', planning: 'Planning', locaties: 'Lieux', contacten: 'Contacts', voor: 'Pour', weg: "Ce lien n'est pas (ou plus) valable. Demandez un nouveau lien à l'organisateur." },
+  en: { pdf: 'Everything as PDF', delen: 'Parts', plan: 'Plan', drie: '3D', binnen: 'Floor plan', mobiliteit: 'Mobility', planning: 'Planning', locaties: 'Locations', contacten: 'Contacts', voor: 'For', weg: 'This link is not (or no longer) valid. Ask the organiser for a new link.' },
 };
+const BALK = 52;
+const KAART = new Set(['plan', 'werkplek', 'drie', 'binnen']);
+
+export function tabNaam(o, lijst, t) {
+  if (o.soort === 'werkplek') return t.mobiliteit;
+  if (o.soort === 'plan') return lijst.filter((x) => x.soort === 'plan').length > 1 ? o.naam || t.plan : t.plan;
+  if (o.soort === 'drie' || o.soort === 'binnen') return o.naam || t[o.soort];
+  return t[o.soort] || o.naam;
+}
 
 export default function DeelPagina({ token }) {
+  const [bundel, setBundel] = useState(undefined); // undefined = laden, null = geen geldige link
   const [deel, setDeel] = useState(() => (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('deel') : null));
-  const [info, setInfo] = useState(null); // { lijst, huidig, pdf, taal }
+  const [focus, setFocus] = useState(null); // { ids, binnen } vanuit een andere tab
+  const [locOpen, setLocOpen] = useState(null);
+  const [oud, setOud] = useState(null); // oude link: { lijst, huidig, pdf, taal } uit deel_link_lezen
+  useEffect(() => { sb().schema('maps').rpc('deel_link_bundel', { p_token: token }).then(({ data }) => setBundel(data || null), () => setBundel(null)); }, [token]);
   const kies = (id) => {
     setDeel(id);
     try { const u = new URL(window.location.href); u.searchParams.set('deel', id); window.history.replaceState(null, '', u); } catch {}
+    window.scrollTo(0, 0);
   };
-  const t = T[info?.taal] || T.nl;
-  const toonBalk = info && (info.lijst.length > 1 || info.pdf?.pad);
+
+  if (bundel === undefined) return null;
+  const lijst = bundel?.onderdelen || [];
+
+  // Oude link (of enkel een kaart): de kaart zoals vroeger.
+  if (!lijst.length) {
+    const t = T[oud?.taal] || T.nl;
+    return (
+      <>
+        <DeelTaken token={token} />
+        <DeelWeergave token={token} onData={(d) => setOud(d ? { pdf: d.pdf || null, taal: d.link?.opties?.taal } : null)} />
+        {oud?.pdf?.pad && <nav className="fm-deelbalk" aria-label={t.delen}><a className="pdf" href={publiekeUrl(oud.pdf.pad)} target="_blank" rel="noreferrer">{t.pdf}</a></nav>}
+      </>
+    );
+  }
+
+  const t = T[bundel.taal] || T.nl;
+  const huidig = lijst.find((o) => o.id === deel) || lijst[0];
+  const eerstePlan = lijst.find((o) => o.soort === 'plan') || lijst.find((o) => o.soort === 'werkplek');
+  const locTab = lijst.find((o) => o.soort === 'locaties');
+  const naarKaart = eerstePlan ? (ids, binnen = null) => { setFocus({ ids, binnen }); kies(eerstePlan.id); } : null;
+  const naarLocatie = locTab ? (key) => { setLocOpen(String(key || '').startsWith('loc:') ? key.slice(4) : null); kies(locTab.id); } : null;
+  const titel = bundel.event || bundel.plan?.editie_naam || bundel.plan?.naam || '';
+
   return (
-    <>
-      <DeelTaken token={token} />
-      <DeelWeergave key={deel || '-'} token={token} deel={deel} onData={(d) => setInfo(d ? { lijst: d.onderdelen || [], huidig: d.deel || null, pdf: d.pdf || null, taal: d.link?.opties?.taal } : null)} />
-      {toonBalk && (
-        <nav className="fm-deelbalk" aria-label={t.delen}>
-          {info.lijst.length > 1 && info.lijst.map((o) => (
-            <button key={o.id} aria-current={o.id === info.huidig ? 'page' : undefined} className={o.id === info.huidig ? 'aan' : ''} onClick={() => o.id !== info.huidig && kies(o.id)}>
-              <small>{t[o.soort] || o.soort}</small>{o.naam}
-            </button>
-          ))}
-          {info.pdf?.pad && <a className="pdf" href={publiekeUrl(info.pdf.pad)} target="_blank" rel="noreferrer">{t.pdf}</a>}
-        </nav>
-      )}
-    </>
+    <div className="dl-pagina">
+      <header className="dl-balk" style={{ height: BALK }}>
+        <div className="dl-titel"><b>{titel}</b>{bundel.naam && <span>{t.voor} {bundel.naam}</span>}</div>
+        {lijst.length > 1 && (
+          <nav className="dl-tabs" aria-label={t.delen}>
+            {lijst.map((o) => <button key={o.id} aria-current={o.id === huidig.id ? 'page' : undefined} className={o.id === huidig.id ? 'aan' : ''} onClick={() => { if (o.id !== huidig.id) { setFocus(null); kies(o.id); } }}>{tabNaam(o, lijst, t)}</button>)}
+          </nav>
+        )}
+        <span style={{ flex: 1 }} />
+        {bundel.pdf?.pad && <a className="dl-pdf" href={publiekeUrl(bundel.pdf.pad)} target="_blank" rel="noreferrer">{t.pdf}</a>}
+      </header>
+      {KAART.has(huidig.soort) && <DeelWeergave key={huidig.id} token={token} deel={huidig.id} boven={BALK} inBundel focus={focus?.ids || null} openBinnen={focus?.binnen || null} />}
+      {huidig.soort === 'planning' && <div style={{ paddingTop: BALK }}><DeelPlanning token={token} deel={huidig.id} taal={bundel.taal} onKaart={naarKaart} onLocatie={naarLocatie} /></div>}
+      {huidig.soort === 'locaties' && <div style={{ paddingTop: BALK }}><DeelLocaties token={token} deel={huidig.id} taal={bundel.taal} open={locOpen} onKaart={naarKaart} /></div>}
+      {huidig.soort === 'contacten' && <div style={{ paddingTop: BALK }}><ContactenDeel token={token} deel={huidig.id} /></div>}
+    </div>
   );
 }

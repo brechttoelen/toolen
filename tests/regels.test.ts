@@ -55,8 +55,8 @@ describe("deellinks: wat een ontvanger ziet", () => {
   it("Een map neemt al haar lagen mee", () => {
     expect(laagIdsVan({ laag_ids: [], mappen: ["Stroom"] }, lagen)).toEqual(["b"]);
   });
-  it("Een fase verbergt items van andere fasen", () => {
-    expect(itemsVanOnderdeel({ laag_ids: ["a"], fase: "f1" }, items, lagen).map((i: { id: string }) => i.id)).toEqual(["1"]);
+  it("Een oude fase in een onderdeel verbergt niets meer", () => {
+    expect(itemsVanOnderdeel({ laag_ids: ["a"], fase: "f1" }, items, lagen).map((i: { id: string }) => i.id)).toEqual(itemsVanOnderdeel({ laag_ids: ["a"] }, items, lagen).map((i: { id: string }) => i.id));
   });
   it("Verborgen elementen en items blijven weg", () => {
     expect(itemsVanOnderdeel({ laag_ids: ["a", "b"], verberg_elementen: ["e1"], verberg_items: ["1"] }, items, lagen).map((i: { id: string }) => i.id)).toEqual(["5"]);
@@ -67,5 +67,30 @@ describe("deellinks: wat een ontvanger ziet", () => {
   });
   it("Een oude link zonder onderdelen wordt één plan", () => {
     expect(onderdelenVan({ laag_ids: ["a"], opties: {} })[0].soort).toBe("plan");
+  });
+});
+
+import { keuzeVan, mappenVan } from "../components/maps/PlanInstellen";
+import { onderdeelMeta, isLinkWerkplek, pdfOnderdelen } from "../components/maps/ontvangers";
+describe("Plan instellen: lagen per map", () => {
+  const ls = [{ id: "a", map: "Hek", volgorde: 1 }, { id: "b", map: "Hek", volgorde: 2 }, { id: "c", map: "Stroom", volgorde: 3 }, { id: "d", map: null, volgorde: 4 }];
+  it("Groepeert per map in volgorde", () => {
+    expect(mappenVan(ls).map((g: { naam: string }) => g.naam)).toEqual(["Hek", "Stroom", "Zonder map"]);
+  });
+  it("Een volle map wordt een map, de rest losse lagen", () => {
+    expect(keuzeVan(new Set(["a", "b", "c", "d"]), ls)).toEqual({ mappen: ["Hek", "Stroom"], laag_ids: ["d"] });
+    expect(keuzeVan(new Set(["a"]), ls)).toEqual({ mappen: [], laag_ids: ["a"] });
+  });
+});
+describe("Onderdelen van een deellink", () => {
+  it("Mobiliteit is een werkplek in de link, zonder eigen PDF", () => {
+    const m = { id: "m", soort: "werkplek", werkplek: "mobiliteit" };
+    expect(isLinkWerkplek(m)).toBe(true);
+    expect(pdfOnderdelen([m, { id: "s", soort: "werkplek", werkplek: "stroomplan" }]).map((x: { id: string }) => x.id)).toEqual(["s"]);
+  });
+  it("Korte omschrijving van planning, locaties en contacten", () => {
+    expect(onderdeelMeta({ soort: "planning", soorten: ["Programma"] }, { lagen: [] })).toBe("Soorten: Programma");
+    expect(onderdeelMeta({ soort: "locaties", gebouwen: ["x"] }, { lagen: [], locaties: [{ id: "x", naam: "Bibliotheek" }] as never[] })).toBe("Bibliotheek");
+    expect(onderdeelMeta({ soort: "contacten", contacten: { enkel_sleutel: true } }, { lagen: [] })).toBe("Enkel hoofdcontacten");
   });
 });

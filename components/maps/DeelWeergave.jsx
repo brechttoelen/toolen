@@ -48,7 +48,7 @@ const T = {
   en: { laden: 'Loading plan…', weg: 'This link is not (or no longer) valid. Ask the organiser for a new link.', lagen: 'Layers', pdf: 'Print PDF', bezig: 'Creating PDF…', navigeer: 'Navigate', opm: 'Comments', naam: 'Your name', tekst: 'Your comment', plaats: 'Post', dank: 'Thank you, your comment has been sent.', kaart: 'Aerial photo', lijn: 'Line drawing', straat: 'Street map', versie: 'version', geen: 'No comments yet.', attesten: 'Inspection certificates', herkomst: 'Supplied by', alleLev: 'All suppliers', materialen: 'Materials', zonderLeg: 'Map without legend', metLeg: 'Map with legend', binnen: 'Look inside', drie: 'View in 3D', },
 };
 
-export default function DeelWeergave({ token, deel = null, onData = null }) {
+export default function DeelWeergave({ token, deel = null, onData = null, boven = 0, inBundel = false, focus = null, openBinnen = null }) {
   zetDeelToken(token);
   const [data, setData] = useState(undefined); // undefined = laden, null = ongeldig
   // Na vernieuwen terug waar je was: kaartbeeld, ondergrond, verborgen lagen en het gebouw waar je binnenkeek
@@ -110,7 +110,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
       // Een mobiliteitslink start op de stratenkaart: die laadt veel sneller dan de luchtfoto en routes zijn er leesbaarder
       // op. Een eerder bewaarde keuze telt pas als ze onder die nieuwe standaard gemaakt is.
       const mobLink = d.link?.opties?.mobiliteit && !d.link?.opties?.stroom;
-      setOndergrond(mobLink ? (bewaard.current?.om && bewaard.current?.o) || 'stratenkaart' : bewaard.current?.o || d.plan.basiskaart || 'luchtfoto');
+      setOndergrond(bewaard.current?.o && (!mobLink || bewaard.current?.om) ? bewaard.current.o : d.link?.opties?.ondergrond || (mobLink ? 'stratenkaart' : d.plan.basiskaart || 'luchtfoto'));
       if (Array.isArray(bewaard.current?.v)) setVerborgen(new Set(bewaard.current.v));
       if (bewaard.current?.binnen) setBinnenOpen(bewaard.current.binnen);
       if (typeof document !== 'undefined') document.title = `${d.plan.naam} · ${getOrganisatie()?.huisstijl?.toolen_verbergen ? (getOrganisatie()?.huisstijl?.kort || getOrganisatie()?.naam) : 'Toolen Maps'}`;
@@ -154,6 +154,15 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
   }, [planning, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const momentIds = useMemo(() => { const m = momenten.find((x) => x.id === moment); return m ? new Set(m.item_ids) : null; }, [momenten, moment]);
   const lagenMap = useMemo(() => new Map((data?.lagen || []).map((l) => [l.id, l])), [data]);
+  // Vanuit een andere tab (planning, locaties): op deze items inzoomen en ze in kleur zetten.
+  const focusSleutel = (focus || []).join(',');
+  useEffect(() => {
+    if (!klaar || !focusSleutel || !data) return;
+    const ids = new Set(focusSleutel.split(','));
+    setMatKies({ k: 'focus', ids }); setGekozen(null);
+    const b = bbox((data.items || []).filter((i) => ids.has(i.id) && !i.velden?.binnen).map((i) => i.geometrie));
+    if (b && mapRef.current) mapRef.current.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 80, maxZoom: 19, duration: 0 });
+  }, [klaar, focusSleutel, data]); // eslint-disable-line react-hooks/exhaustive-deps
   // Materiaallijst: zoals de stuklijst in de editor, per leverancier ("geleverd door").
   const materialen = useMemo(() => {
     if (!data) return [];
@@ -226,10 +235,12 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
   useEffect(() => { if (data?.link?.opties?.stroom) setToonLagen(false); }, [data]);
   // Gebouwen, tenten en containers met een binnenplan (of iets dat erin staat): daar kan je binnenkijken.
   const binnenHosts = useMemo(() => {
+    if (data?.link?.opties?.binnen_uit) return new Set();
     const tel = new Set(items.filter((i) => i.velden?.binnen?.host).map((i) => i.velden.binnen.host));
     const ols = new Set((data?.plan?.instellingen?.onderleggers || []).map((o) => o.binnen?.host).filter(Boolean));
     return new Set(items.filter((i) => !i.velden?.binnen && i.geometrie && (tel.has(i.id) || ols.has(i.id))).map((i) => i.id));
   }, [items, data]);
+  useEffect(() => { if (klaar && openBinnen && binnenHosts.has(openBinnen)) setBinnenOpen(openBinnen); }, [klaar, openBinnen, binnenHosts]);
 
   useEffect(() => { if (data) bewaar({ o: ondergrond, om: !!(data.link?.opties?.mobiliteit && !data.link?.opties?.stroom), v: [...verborgen], binnen: binnenOpen || null }); }, [data, ondergrond, verborgen, binnenOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   // Kaart opstarten
@@ -429,15 +440,16 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
   const hs = getOrganisatie()?.huisstijl || null;
 
   return (
-    <div className="fm" style={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column' }}>
-      <header className="fm-deelkop" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '8px 16px', background: 'var(--t-navy, #022056)', color: '#fff' }}>
-        {hs && (hs.logo_donker || hs.logo_licht)
+    <div className="fm" style={{ position: 'fixed', inset: `${boven}px 0 0 0`, display: 'flex', flexDirection: 'column' }}>
+      <header className={`fm-deelkop${inBundel ? ' bundel' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '8px 16px', background: inBundel ? '#fff' : 'var(--t-navy, #022056)', color: inBundel ? 'var(--t-tekst, #101828)' : '#fff', borderBottom: inBundel ? '1px solid #E4E7EC' : 0 }}>
+        {!inBundel && (hs && (hs.logo_donker || hs.logo_licht)
           ? <img src={hs.logo_donker || hs.logo_licht} alt={hs.naam || ''} style={{ height: 26, width: 'auto', maxWidth: 160, objectFit: 'contain' }} />
-          : <span aria-hidden style={{ width: 12, height: 12, borderRadius: 3, background: 'var(--t-blauw, #108AED)' }} />}
-        <div className="fm-deeltitel">
+          : <span aria-hidden style={{ width: 12, height: 12, borderRadius: 3, background: 'var(--t-blauw, #108AED)' }} />)}
+        {!inBundel && <div className="fm-deeltitel">
           <strong>{data.plan.naam}{data.link.naam && data.link.naam !== data.plan.naam ? <span className="fm-deeltitel-link"> · {data.link.naam}</span> : null}</strong>
           <span>{[data.plan.editie_naam, data.plan.locatie, `${t.versie} ${data.plan.versie}`, data.link.stand ? new Date(data.link.stand.op).toLocaleDateString(taal === 'en' ? 'en-GB' : taal === 'fr' ? 'fr-BE' : 'nl-BE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : (data.link.live ? 'live' : null)].filter(Boolean).join(' · ')}</span>
-        </div>
+        </div>}
+        {inBundel && <span style={{ flex: 1 }} />}
         <div className="fm-deel-tools">
         <select aria-label="Ondergrond" value={ondergrond} onChange={(e) => setOndergrond(e.target.value)} style={{ height: 30, border: 0, padding: '0 8px', flex: '1 1 140px', maxWidth: 220 }}>
           <option value="luchtfoto">{t.kaart}</option><option value="luchtfoto_straten">{t.kaart} + {t.straat.toLowerCase()}</option><option value="lijntekening">{t.lijn}</option><option value="stratenkaart">{t.straat}</option>
@@ -620,12 +632,12 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
         <div className="fm-deel-blad" role="dialog" aria-label={it.naam || 'Info'}>
           <button className="fm-x fm-deel-blad-x" aria-label={t.sluiten || 'Sluiten'} onClick={() => setGekozen(null)}>×</button>
           <DeelPopup key={it.id} item={it} stroom={sd?.stroom || null} laag={lagenMap.get(it.laag_id)} element={elementenMap.get(it.element_id)} elementenMap={elementenMap} items={items} taal={taal} t={t} token={token} momenten={momenten.filter((m) => m.item_ids.includes(it.id))} fotos={(data?.fotos || []).filter((f) => f.item_id === it.id).map((f) => ({ id: f.pad, pad: f.pad, meta: { mini: f.mini } }))}
-            opties={opties} opmerkingen={(data.opmerkingen || []).filter((o) => o.item_id === it.id)} onBinnen={binnenHosts.has(it.id) ? () => { setGekozen(null); setBinnenOpen(it.id); } : null} on3d={() => setGroot3d(it.id)} />
+            opties={opties} opmerkingen={(data.opmerkingen || []).filter((o) => o.item_id === it.id)} onBinnen={binnenHosts.has(it.id) ? () => { setGekozen(null); setBinnenOpen(it.id); } : null} on3d={data?.link?.opties?.drie_uit ? null : () => setGroot3d(it.id)} />
         </div>
       )}
       {popupDiv && it && createPortal(
         <DeelPopup item={it} stroom={sd?.stroom || null} laag={lagenMap.get(it.laag_id)} element={elementenMap.get(it.element_id)} elementenMap={elementenMap} items={items} taal={taal} t={t} token={token} momenten={momenten.filter((m) => m.item_ids.includes(it.id))} fotos={(data?.fotos || []).filter((f) => f.item_id === it.id).map((f) => ({ id: f.pad, pad: f.pad, meta: { mini: f.mini } }))}
-          opties={opties} opmerkingen={(data.opmerkingen || []).filter((o) => o.item_id === it.id)} onBinnen={binnenHosts.has(it.id) ? () => { setGekozen(null); setBinnenOpen(it.id); } : null} on3d={() => setGroot3d(it.id)} />,
+          opties={opties} opmerkingen={(data.opmerkingen || []).filter((o) => o.item_id === it.id)} onBinnen={binnenHosts.has(it.id) ? () => { setGekozen(null); setBinnenOpen(it.id); } : null} on3d={data?.link?.opties?.drie_uit ? null : () => setGroot3d(it.id)} />,
         popupDiv,
       )}
       {groot3d && (() => { const gi = items.find((x) => x.id === groot3d); return gi ? <Groot3D it={gi} el={elementenMap.get(gi.element_id)} elementenMap={elementenMap} items={items} plannen={(data.stellingplannen || []).filter((p) => p.item_id === gi.id).map((p) => ({ pad: p.pad, meta: { naam: p.naam } }))} onSluit={() => setGroot3d(null)} /> : null; })()}

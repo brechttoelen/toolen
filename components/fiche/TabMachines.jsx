@@ -7,6 +7,7 @@
 // Plannen: sleep over de dagen van een toestel (of klik de eerste en de laatste dag). Een blokje versleep je
 // naar andere dagen of een ander toestel van dezelfde soort; zijn rand maakt het korter of langer.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useExportVraag } from './exportVraag';
 import { machineSoorten, toewijzingen, isMachineRegel, machineNamen, beschikbaarOp, opSite, soortSleutel, dagRang, nummersTeBewaren } from './machines';
 import { momentKort, momentCel, momentNaam, zetMoment, regelsVan } from './bestelling';
 import { wedstrijd, dagLijst, dagNaam, datumVan, isWeekend, canoniek, isoDag, isoWeek, label as dagLabel } from './dagen';
@@ -203,6 +204,7 @@ export default function TabMachines({ f, naar }) {
   };
   // Echte datum voor Excel; zonder wedstrijddatum op het plan blijft het de tekst (D-3).
   const dagCel = (x) => datumVan(f.plan, x.anker, x.dag) || dagNaam(f.plan, x.anker, x.dag);
+  useExportVraag({ excel: () => excel() });
   const excel = async () => {
     const rij = (x) => { const r = randen(x); const so = soorten.find((y) => y.sleutel === soortSleutel(x.m.soort)); const e = so?.eenheden.find((y) => y.nummer === x.m.nummer);
       return { wie: wieVan(x), machine: x.m.soort, nummer: x.m.nummer || '', van: r ? dagCel(r[0]) : '', tot: r ? dagCel(r[1]) : '', dagen: r ? r[1].rang - r[0].rang + 1 : '', bij: x.bij?.titel || '', lev: e?.regel?.lev?.naam || '', rang: r ? r[0].rang : 0 }; };

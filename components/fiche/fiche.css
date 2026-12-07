@@ -7,6 +7,7 @@
 .pf-kruimel a:hover { text-decoration: underline; }
 .pf-kopregel { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .pf-kopregel .t-titel { flex: 1 1 320px; font-size: 28px; margin: 0; }
+.pf-kopknoppen { display: flex; gap: 8px; flex-wrap: wrap; }
 .pf-meta { font-size: 13.5px; color: var(--t-tekst-2); }
 .pf-kop .t-tabs { margin: 8px 0 0; border-bottom: 0; overflow-x: auto; scrollbar-width: none; }
 .pf-kop .t-tabs button { white-space: nowrap; }

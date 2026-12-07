@@ -8,10 +8,10 @@ import { SkeletRijen } from '../Skelet';
 
 const telLink = (t) => `tel:${String(t).replace(/[^+\d]/g, '')}`;
 
-export default function ContactenDeel({ token }) {
+export default function ContactenDeel({ token, deel = null }) {
   const [d, setD] = useState(undefined);
   const [zoek, setZoek] = useState('');
-  useEffect(() => { sb().schema('maps').rpc('deel_link_contacten', { p_token: token }).then(({ data }) => setD(data || null), () => setD(null)); }, [token]);
+  useEffect(() => { sb().schema('maps').rpc('deel_link_contacten', deel ? { p_token: token, p_deel: deel } : { p_token: token }).then(({ data }) => setD(data || null), () => setD(null)); }, [token, deel]);
   if (d === undefined) return <main className="pf-lf"><SkeletRijen rijen={8} kolommen={['1fr', '20%', 120]} /></main>;
   if (!d) return <main className="pf-lf"><h1>Contacten</h1><p>Deze link bestaat niet of is ingetrokken.</p></main>;
   const q = zoek.trim().toLowerCase();

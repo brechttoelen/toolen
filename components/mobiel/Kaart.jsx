@@ -631,12 +631,6 @@ export default function Kaart({ planId, profiel, doel, onKiesPlan, dag = null, o
             {opties.map((o) => <option key={o.k} value={o.k}>{o.naam}</option>)}
           </select>
         )}
-        {!dag && fasen.length > 0 && (
-          <select className="mb-kopknop" value={fase} onChange={(e) => setFase(e.target.value)} aria-label="Fase">
-            <option value="">Alle fasen</option>
-            {fasen.map((f) => <option key={f.id} value={f.id}>{f.naam}</option>)}
-          </select>
-        )}
       </header>
       <div className="mb-kaart">
         {fout && <div className="mb-pad"><div className="mb-melding fout">{fout}</div><button type="button" className="mb-knop" onClick={onKiesPlan}>Ander plan kiezen</button></div>}

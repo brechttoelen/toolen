@@ -2,7 +2,8 @@
 
 // Budget per vennootschap (kostendrager): budgetposten, offertes en facturen van de leveranciers
 // en catering met een prijs. Enkel voor wie het recht financieel heeft.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useExportVraag } from './exportVraag';
 import { opId, euro, getal, getalTekst } from './data';
 import { Bewaarveld, TabNotities } from './gedeeld';
 import { somVan } from './TabLeveranciers';
@@ -11,6 +12,8 @@ import { maakXlsx, bewaarBestand } from '../maps/tabelExport';
 
 export default function TabBudget({ f }) {
   const [np, setNp] = useState({ omschrijving: '', venn: '', budget: '' });
+  const excelRef = useRef(null);
+  useExportVraag({ excel: () => excelRef.current?.() });
   if (!f.financieel) return <div className="pf-romp"><div className="t-melding">Het budget is enkel zichtbaar voor eigenaars, beheerders en leden met het recht financieel.</div></div>;
   const s = f.schrijven;
   const venn = opId(f.d.vennootschappen); const lev = opId(f.d.leveranciers);
@@ -55,6 +58,7 @@ export default function TabBudget({ f }) {
     ...groepen.flatMap((g) => g.regels.map((r) => [g.naam, r.naam, r.vorig ?? '', r.budget ?? '', r.offT ?? '', r.facT ?? '', r.offT != null && r.facT != null ? Math.round((r.facT - r.offT) * 100) / 100 : '']))] }]), `budget ${f.plan.naam}.xlsx`);
 
   const totaal = { budget: tot(regels, 'budget'), off: tot(regels, 'offT'), fac: tot(regels, 'facT'), prog: regels.reduce((a, r) => a + (Number(prognose(r)) || 0), 0) };
+  excelRef.current = excel;
   return (
     <div className="pf-romp">
       <div className="pf-raster vier">

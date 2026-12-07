@@ -333,7 +333,6 @@ export function PaneelKop({ std = null, item, el, elementen, lagen, fasen, items
       </div>
       <ElementKeuze item={item} el={el} elementen={elementen} uitgeschakeld={ro} onWissel={onWissel} />
       <LaagKiezer lagen={lagen} laagId={item.laag_id} uitgeschakeld={ro} onWijzig={(id) => onWijzig({ laag_id: id })} />
-      {fasen.length > 0 && <FaseKiezer fasen={fasen} faseIds={item.fase_ids} uitgeschakeld={ro} onWijzig={(ids) => onWijzig({ fase_ids: ids })} />}
       {el && el.tekenwijze !== 'doek' && (
         <div className="fm-kiesrij" title="Wie brengt dit voor dit event. Leeg = de leverancier uit de bibliotheek; 'Nog geen leverancier' koppelt het los. De stuklijst en Leveranciers in de fiche splitsen hierop."><span className="l">Leverancier</span>
           {/* Zelfde keuzeveld als in de fiche: typen om te zoeken, of een nieuwe naam. */}

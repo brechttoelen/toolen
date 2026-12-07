@@ -5,6 +5,7 @@
 // welk materiaal het huis heeft en wat er gepland is. Drie schermen: Gebouwen, Tijdlijn en één gebouw.
 // Rekenwerk en opslag: locaties.js.
 import { useEffect, useMemo, useState } from 'react';
+import { useExportVraag } from './exportVraag';
 import { opId } from './data';
 import { Bewaarveld, TabNotities, Keuze } from './gedeeld';
 import TaakPaneel from './TaakPaneel';
@@ -105,6 +106,7 @@ export function TabLocaties({ f, start = 'lijst' }) {
 
   const gekozen = locs.find((l) => l.id === scherm);
   const paneel = taakOpen && <TaakPaneel key={taakOpen.id} f={f} taakId={taakOpen.id} nieuw={!!taakOpen.nieuw} instelOpen={!!taakOpen.nieuw} onSluit={() => setTaakOpen(null)} />;
+  useExportVraag({ excel });
   if (gekozen) return <><Gebouw f={f} l={gekozen} ruw={lijst.find((x) => x.id === gekozen.id)} lijst={lijst} items={perLoc.get(gekozen.id) || []} uren={uren} zetUren={zetUren} zetLoc={zetLoc} zetLijst={zetLijst} terug={() => setScherm('lijst')} openTaak={(id) => setTaakOpen({ id })} nieuweTaak={nieuweTaak} />{paneel}</>;
 
   return (

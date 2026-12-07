@@ -5,6 +5,7 @@
 // De telling en de regels zelf zitten in bestelling.js.
 import { kortPerItems, uitFiche } from './itemPlanning';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useExportVraag } from './exportVraag';
 import { StatusKeuze, Bewaarveld, Bewaartekst, Kiezer, Keuze, DagKiezer, Chips, Zoek, Seg, TabNotities, Paneel, KnopPaneel, useVolHoogte } from './gedeeld';
 import Toewijzen, { zonderLeverancier } from './Toewijzen';
 import { useUrlStaat, zetUrl } from '../urlStaat';
@@ -186,6 +187,7 @@ export default function TabLeveranciers({ f }) {
     if (!lev) lev = await f.voegToe('leveranciers', { naam: n, organisatie_id: f.plan.organisatie_id });
     if (lev) await voegLevToe(lev.id);
   };
+  useExportVraag({ excel: () => exportAlles() });
   const exportAlles = async () => {
     const overzicht = { naam: 'Overzicht', rijen: [['Leverancier', 'Wat', 'Status', 'Regels', 'Besteld', 'Geplaatst', 'Eerste levering', 'Laatste ophaling', 'Opvolgen', ...(fin ? ['Offerte', 'Factuur', 'Verschil'] : [])],
       ...rijen.map((r) => [r.lev.naam, r.x.wat || '', STATUS_LEV.find((s) => s[0] === r.x.status)?.[1] || '', r.s.regels, r.s.telbaar ? r.s.besteld : '', r.s.telbaar ? r.s.geplaatst : '', momentCel(f.plan, r.s.eerste), momentCel(f.plan, r.s.laatste), r.s.punten.map((p) => p.t).join('; '), ...(fin ? [r.offT ?? '', r.facT ?? '', r.verschil ?? ''] : [])])] };

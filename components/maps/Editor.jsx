@@ -4,6 +4,7 @@ import { isVoertuig } from './parkeren';
 import dynamic from 'next/dynamic';
 import { heeftModule, nietInPakket } from './merk';
 const GEEN_DOEKEN = [];
+const GEEN_FASEN = []; // fasen staan niet meer in de schermen (ongebruikt); de stroomberekening gebruikt ze nog voor brandstof
 import { zorgVoorVeldpuntLagen, zetVeldpunten } from './veldpunten';
 import { zetCursor } from './cursor';
 import { bevestig, vraagTekst, AppDialogen, useSluitBuiten } from './dialoog';
@@ -475,6 +476,13 @@ export default function Editor({ planId }) {
     const id = new URLSearchParams(window.location.search).get('taak'); if (!id) return;
     maps().from('taken').select('id, titel').eq('id', id).maybeSingle().then(({ data }) => { if (data) { setTaakDoel({ id: data.id, titel: data.titel, n: 0 }); setGereedschap('lasso'); } });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Vanuit Delen en exporteren in de fiche: ?uitvoer=<id> opent meteen dat exportscherm.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !plan?.id) return;
+    const u = new URLSearchParams(window.location.search).get('uitvoer'); if (!u) return;
+    if (u === 'pdf') setDialoog('pdf'); else setUitvoer({ tab: 'exporteren', id: u });
+    try { const x = new URL(window.location.href); x.searchParams.delete('uitvoer'); window.history.replaceState(null, '', x); } catch {}
+  }, [plan?.id]);
   // Ingebed naast de planning (fiche › taak › Items aanduiden): de fiche blijft open en volgt mee via berichten.
   const ingebed = typeof window !== 'undefined' && window.parent !== window && new URLSearchParams(window.location.search).get('ingebed') === '1';
   const toonTerug = useRef(null);
@@ -1612,7 +1620,7 @@ export default function Editor({ planId }) {
     routeTekenRef.current?.();
     setGereedschap('selecteer');
     if (id) setTimeout(() => { setGeselecteerd(id); try { tdRef.current?.selectFeature(id); } catch {} }, 40);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // ---------- Tekenhulp: maat aan de cursor, lengte typen, kader-selectie, verlengen, knippen, rechtermuisklik ----------
   const tipRef = useRef(null);
   const getypt = useRef('');
@@ -5035,7 +5043,6 @@ export default function Editor({ planId }) {
       ...(heeftModule('veiligheid') ? [['Keuringsattesten', () => { setControleBlok('attesten'); zetTab('controle'); }, 'controle attesten'], ['Brandveiligheid', () => { setControleBlok('brand'); toonPlan('regels'); }, 'controle brandweer regels']] : []),
       ['Controle', () => zetTab('controle'), 'fouten veiligheid'],
       ['Instellingen van het plan', () => toonPlan('algemeen'), 'titelblok naam gegevens'],
-      ['Fasen', () => toonPlan('fasen'), 'opbouw afbraak fase'],
       ['Achtergrondtekeningen', () => zetTab('lagen'), 'onderlegger pdf dxf'],
       ['Locatie en vaste items', () => toonPlan('algemeen'), 'plaatsfiche contactpersonen'],
       ['Regels voor de controle', () => toonPlan('regels'), 'afstandsregels hulpdiensten brandveiligheid'],
@@ -5418,14 +5425,6 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                       </div>
                     );
                   })()}
-                  {fasen.length > 0 && (
-                    <label className="fm-veld">Fase
-                      <select aria-label="Fase" value={actieveFase || ''} onChange={(e) => setActieveFase(e.target.value || null)}>
-                        <option value="">Alle fasen</option>
-                        {fasen.map((f) => <option key={f.id} value={f.id}>{f.naam}</option>)}
-                      </select>
-                    </label>
-                  )}
                   {heeftModule('fiche') && (
                     <label className="fm-veld" title="Toon scherp wat nog niet in de fiche-planning staat; de rest dimt">Planning
                       <select aria-label="Planning" value={planFilter || ''} onChange={(e) => { setFocusLijst(null); setHerkomstFilter(null); setPlanFilter(e.target.value || null); }}>
@@ -6088,7 +6087,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 onWijzigElement={async (id, patch) => { setElementen((e) => e.map((x) => (x.id === id ? { ...x, ...patch } : x))); const { error } = await maps().from('bibliotheek').update(patch).eq('id', id); if (error) setFout(foutTekst(error)); }}
                 onHost={(patch) => wijzigItem(host.id, patch)}
                 stroom={stroomRes} vast={vastHier} onKabelBuiten={(id, alleen) => tekenKabel(id, { alleen })}
-                fasen={fasen} actieveFase={actieveFase} onFase={setActieveFase}
+                fasen={GEEN_FASEN} actieveFase={null} onFase={setActieveFase}
                 onOngedaan={(opnieuw) => { ongedaan(opnieuw); setTimeout(syncTd, 0); }}
                 doeken={heeftModule('branding') ? doeken : GEEN_DOEKEN}
                 onGrondplan={(f) => grondplanToevoegen(f, { host: host.id, verd: ol ? ol.binnen.verd : (verd === vs[0].id ? null : verd) })}
@@ -6269,7 +6268,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           <aside className="fm-eigenschappen fm-planzij" aria-label="Instellingen">
             <div className="fm-paneelkop"><span className="fm-paneelnaam">Instellingen</span><button className="fm-sluit" aria-label="Instellingen sluiten" onClick={() => zetPlanZicht(false)}>×</button></div>
             <div className="fm-plantabs" role="tablist" aria-label="Instellingen">
-              {[['algemeen', 'Algemeen'], ['fasen', 'Fasen'], ['regels', 'Regels'], ['geschiedenis', 'Versies']].map(([k, t]) => (
+              {[['algemeen', 'Algemeen'], ['regels', 'Regels'], ['geschiedenis', 'Versies']].map(([k, t]) => (
                 <button key={k} role="tab" aria-selected={planTab === k} className={planTab === k ? 'aan' : ''} onClick={() => setPlanTab(k)}>{t}</button>
               ))}
             </div>
@@ -6291,7 +6290,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
         )}
         {(() => { slotInfo.current = item ? { slot: slotVan(item.id), kijkers: anderen.filter((a) => a.selectie?.includes(item.id) && !(a.bewerkt === item.id && Date.now() - (a.actief || 0) < 30000)) } : { slot: null, kijkers: [] }; return null; })()}
         {eigenschappenOpen && veelSel && (
-          <SelectieInfo acties={selectieActies} plan={plan} sel={items.filter((x) => selectie.includes(x.id))} lagen={lagen} lagenMap={lagenMap} fasen={fasen} elementenMap={elementenMap} schrijven={schrijven}
+          <SelectieInfo acties={selectieActies} plan={plan} sel={items.filter((x) => selectie.includes(x.id))} lagen={lagen} lagenMap={lagenMap} fasen={GEEN_FASEN} elementenMap={elementenMap} schrijven={schrijven}
             onWijzig={(id, patch) => { wijzigItem(id, patch); setTimeout(syncTd, 0); }} onVerwijder={(ids) => ids.length && verwijderItems(ids)}
             onSluit={() => { setGeselecteerd(null); setExtra([]); }} onKies={(ids) => { setGeselecteerd(ids[0]); setExtra(ids.slice(1)); }}
             onMaak={(lijst) => { const n = lijst.map((x) => maakItem(x)); try { tdRef.current?.addFeatures(n.map((x) => tdFeature(x))); } catch { setTimeout(syncTd, 0); } setMelding?.(`${n.length} schuine hekken geplaatst`); }} />
@@ -6386,7 +6385,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             <Eigenschappen onKiesItem={kiesItemOpKaart}
               binnenplan={!binnen && isDekHost(item) ? { dek: true, open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id && !x.velden?.ruimte).length } : item?.geometrie?.type === 'Polygon' ? (binnen ? (item.id !== binnen.host && item.soort !== 'element' ? { ruimte: true } : null) : { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length }) : !binnen && isBinnenPunt(item) ? { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length } : null}
               groepNaam={item?.groep_id ? groepNaam(item.groep_id) : ''} onGroepNaam={(n) => item?.groep_id && zetGroepNaam(item.groep_id, n)} groepAantal={item?.groep_id ? items.filter((x) => x.groep_id === item.groep_id).length : 0}
-              item={item} plan={plan} lagen={lagen} fasen={fasen} elementen={elementen} doeken={heeftModule('branding') ? doeken : GEEN_DOEKEN} doekPenseel={doekPenseel} onDoekPenseel={setDoekPenseel} elementenMap={elementenMap} lagenMap={lagenMap}
+              item={item} plan={plan} lagen={lagen} fasen={GEEN_FASEN} elementen={elementen} doeken={heeftModule('branding') ? doeken : GEEN_DOEKEN} doekPenseel={doekPenseel} onDoekPenseel={setDoekPenseel} elementenMap={elementenMap} lagenMap={lagenMap}
               items={items} schrijven={schrijven && !slotInfo.current.slot && magWp(item)} uitgebreid={uitgebreid}
               onWijzig={(patch) => { if (!item) return; if ('laag_id' in patch && item.groep_id) { for (const x of items.filter((y) => y.groep_id === item.groep_id)) wijzigItem(x.id, { laag_id: patch.laag_id }); const { laag_id, ...rest } = patch; if (Object.keys(rest).length) wijzigItem(item.id, rest); return; } wijzigItem(item.id, patch); if (patch.geometrie) { try { tdRef.current?.updateFeatureGeometry(item.id, geo.rondGeom(patch.geometrie)); } catch { setTimeout(syncTd, 0); } } }}
               onStijl={(patch) => item && wijzigItem(item.id, { stijl: { ...item.stijl, ...patch } })}
@@ -6435,7 +6434,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
         const hosts = !heeftModule('binnen') ? [] : [...new Set(items.map((x) => x.velden?.binnen?.host).filter(Boolean))].map((id) => items.find((x) => x.id === id)).filter(Boolean)
           .flatMap((h) => { const vs = verdiepingenVan(h); return vs.map((v) => ({ host: h.id, verd: v.id, naam: `${h.naam || elementenMap.get(h.element_id)?.naam || ''}${vs.length > 1 ? ` · ${v.naam}` : ''}` })); });
         return (
-          <Uitvoer plan={plan} lagen={lagen} fasen={fasen} items={items} elementenMap={elementenMap} actieveFase={actieveFase} schrijven={schrijven} binnenHosts={hosts} kaart={mapRef.current} binnen={binnen}
+          <Uitvoer plan={plan} lagen={lagen} fasen={GEEN_FASEN} items={items} elementenMap={elementenMap} actieveFase={null} schrijven={schrijven} binnenHosts={hosts} kaart={mapRef.current} binnen={binnen}
             startTab={uitvoer.tab} startId={uitvoer.id} onSluit={() => setUitvoer(null)} onPlan={wijzigPlan}
             onExport={exporteer}
             onSignPdf={async () => { const { signalisatiePdf } = await import('./signPdf'); const { doc, meldingen } = await signalisatiePdf({ plan, items, voortgang: () => {} }); doc.save(`Signalisatie - ${plan.naam} v${plan.versie}.pdf`.replace(/[\\/:*?"<>|]/g, '')); return meldingen.join(' ') || undefined; }}
@@ -6452,9 +6451,9 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
       )}
       <CommandoPalet open={palet} onSluit={() => setPalet(false)} bronnen={paletBronnen} />
       <AppDialogen />
-      {dialoog === 'delen' && <Delen zicht={{ laag_ids: lagen.filter((l) => !verborgenLagen.has(l.id)).map((l) => l.id), fase: actieveFase || null, verberg_elementen: plan?.instellingen?.verborgen_elementen || [] }} plan={plan} lagen={lagen} fasen={fasen} items={items} elementenMap={elementenMap} schrijven={schrijven} eventNaam={planEvent?.naam || plan.editie_naam || ''} eventKleur={planEvent?.kleur || '#108AED'} leveranciers={[...new Set(items.filter((i) => i.element_id).map((i) => herkomstVan(i, elementenMap.get(i.element_id), levStd)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'nl'))} onSluit={() => setDialoog(null)} onSnel={(x) => setUitvoer(x)} onPdfBeeld={() => { setPdfNaDelen(true); setDialoog('pdf'); }} />}
+      {dialoog === 'delen' && <Delen zicht={{ laag_ids: lagen.filter((l) => !verborgenLagen.has(l.id)).map((l) => l.id), verberg_elementen: plan?.instellingen?.verborgen_elementen || [], beeld: mapRef.current ? { c: [mapRef.current.getCenter().lng, mapRef.current.getCenter().lat], z: mapRef.current.getZoom(), b: mapRef.current.getBearing() } : null }} plan={plan} lagen={lagen} fasen={fasen} items={items} elementenMap={elementenMap} schrijven={schrijven} eventNaam={planEvent?.naam || plan.editie_naam || ''} eventKleur={planEvent?.kleur || '#108AED'} leveranciers={[...new Set(items.filter((i) => i.element_id).map((i) => herkomstVan(i, elementenMap.get(i.element_id), levStd)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'nl'))} onSluit={() => setDialoog(null)} onSnel={(x) => setUitvoer(x)} onPdfBeeld={() => { setPdfNaDelen(true); setDialoog('pdf'); }} />}
       {tekenscherm && <Tekenscherm start={tekenscherm} elementen={elementen} elementenMap={elementenMap} onKlaar={tekenschermKlaar} onSluit={() => setTekenscherm(null)} />}
-      {dialoog === 'pdf' && <PdfDialoog nieuwTab={!binnen} plan={plan} lagen={lagen} fasen={fasen} items={binnen ? items.filter((x) => x.id === binnen.host || inBinnen(x, binnen)) : items.filter((x) => !x.velden?.binnen)} elementenMap={elementenMap} actieveFase={actieveFase} kaart={mapRef.current} onPlan={wijzigPlan} onSluit={() => { setDialoog(pdfNaDelen ? 'delen' : null); setPdfNaDelen(false); }} />}
+      {dialoog === 'pdf' && <PdfDialoog nieuwTab={!binnen} plan={plan} lagen={lagen} fasen={GEEN_FASEN} items={binnen ? items.filter((x) => x.id === binnen.host || inBinnen(x, binnen)) : items.filter((x) => !x.velden?.binnen)} elementenMap={elementenMap} actieveFase={null} kaart={mapRef.current} onPlan={wijzigPlan} onSluit={() => { setDialoog(pdfNaDelen ? 'delen' : null); setPdfNaDelen(false); }} />}
     </div>
   );
 }

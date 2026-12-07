@@ -8,6 +8,7 @@
 // Partners die niet leveren (bv. een veiligheidspartner) voeg je zelf toe (plan.instellingen.contacten_extra).
 // Export naar Excel en PDF.
 import { useState, useEffect } from 'react';
+import { useExportVraag } from './exportVraag';
 import { opId } from './data';
 import { leveranciersOpKaart, betrokken } from './TabLeveranciers';
 import { losseLeveranciers } from './bestelling';
@@ -219,6 +220,7 @@ export default function TabContacten({ f, naar }) {
   const naarExcel = async () => bewaarBestand(await maakXlsx([{ naam: 'Contacten', rijen: exportRijen() }]), `${bestand}.xlsx`);
   const naarPdf = () => bewaarBestand(maakPdf({ titel: `Contacten · ${f.plan.naam}`, regels: [f.event?.naam || ''], rijen: exportRijen().map((r) => [r[0], r[1], r[4], r[2], r[3]]), breedtes: [2.2, 2.4, 2, 1.7, 3], liggend: true }), `${bestand}.pdf`);
 
+  useExportVraag({ excel: naarExcel, pdf: naarPdf });
   const veld = (p, k, label, waarde, onBewaar) => (
     <Bewaarveld waarde={waarde || ''} uit={!s} label={`${label} van ${p.naam}`} klasse="pf-cel breed" placeholder={s ? label : ''} onBewaar={onBewaar || ((v) => f.wijzig('personen', p.id, { [k]: (k === 'telefoon' ? telNorm(v.trim()) : v.trim()) || (k === 'naam' ? p.naam : null) }))} />
   );
@@ -542,7 +544,7 @@ export default function TabContacten({ f, naar }) {
           <div className="pf-vul" />
           <button className="t-knop" onClick={naarExcel}>Excel</button>
           <button className="t-knop" onClick={naarPdf}>PDF</button>
-          {s && <button className="t-knop" onClick={() => setOpen({ soort: 'delen' })}>Delen</button>}
+          {s && <button className="t-knop" onClick={() => window.dispatchEvent(new Event('fiche-delen'))}>Delen</button>}
           {s && <button className="t-knop hoofd" onClick={() => { setNc({ org: '', naam: '', rol: '', telefoon: '', email: '', cat: '', ster: false }); setOpen({ soort: 'nieuw' }); }}>+ Toevoegen</button>}
         </div>
         <div className="pf-tabvak pf-contactscroll" style={{ border: 0 }}>

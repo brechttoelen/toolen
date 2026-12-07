@@ -36,7 +36,6 @@ import { MEUBEL_GROEPEN, tegelMeubel, meubelTekening, maatMeubel, naamMeubel, zi
 import StroomDetail from './StroomDetail';
 import { Icoon } from './iconen';
 import FicheItemBlok from '../fiche/ItemBlok';
-import { FaseKiezer } from './Paneel';
 import { useLeveranciers, juisteNaam, zorgLeverancier } from './leveranciers';
 import { stroomVan, kabelDoelen, kabelTypeVoor, koppelVoeding, KABEL_KLEUR, kabelSpanning } from './stroom';
 import { elKast, elStekkerdoos, elVerwarming, elVerbruiker } from './werkruimtes';
@@ -2823,7 +2822,6 @@ export default function BinnenScherm({ opmerkingBlok = null, veldpunten = null, 
                         <datalist id="fm-bs-leveranciers">{levLijst.filter((l) => l.actief !== false).map((l) => <option key={l.id} value={l.naam} />)}</datalist>
                       </label>
                     ))}
-                  {fasen.length > 0 && <FaseKiezer fasen={fasen} faseIds={een.fase_ids} onWijzig={(ids) => onWijzig(een.id, { fase_ids: ids })} />}
                 </div>
               )}
               {een && (

@@ -24,7 +24,11 @@ export const WERKPLEKKEN = [
   { id: 'brandingplan', naam: 'Brandingplan', module: 'branding' },
 ];
 
-export const SOORT_NAAM = { plan: 'Plan', drie: '3D', binnen: 'Binnenplan', werkplek: 'Werkplek' };
+export const SOORT_NAAM = { plan: 'Plan', drie: '3D', binnen: 'Binnenplan', werkplek: 'Werkplek', planning: 'Planning', locaties: 'Locaties', contacten: 'Contacten' };
+
+// Werkplek in de link (kaart met de info van die werkplek). Voorlopig enkel mobiliteit.
+export const LINK_WERKPLEKKEN = [{ id: 'mobiliteit', naam: 'Mobiliteit', module: 'signalisatie' }];
+export const isLinkWerkplek = (d) => d?.soort === 'werkplek' && LINK_WERKPLEKKEN.some((w) => w.id === d.werkplek);
 
 // Oude deellinks (zonder onderdelen) als één onderdeel.
 function afgeleid(l) {
@@ -32,7 +36,7 @@ function afgeleid(l) {
   if (o.drie) return [{ id: 'd1', soort: 'drie', naam: 'In 3D', item: o.drie }];
   if (o.binnen) return [{ id: 'b1', soort: 'binnen', naam: 'Binnenplan', item: o.binnen }];
   return [{
-    id: 'p1', soort: 'plan', naam: 'Plan', laag_ids: l.laag_ids || [], fase: l.fase_ids?.[0] || null,
+    id: 'p1', soort: 'plan', naam: 'Plan', laag_ids: l.laag_ids || [],
     verberg_elementen: o.verberg_elementen, verberg_soorten: o.verberg_soorten, verberg_items: o.verberg_items, beeld: o.beeld || undefined,
   }];
 }
@@ -56,21 +60,25 @@ export function itemsVanOnderdeel(d, items, lagen) {
   const lg = new Set(laagIdsVan(d, lagen));
   const vEl = new Set(d.verberg_elementen || []); const vSo = new Set(d.verberg_soorten || []); const vIt = new Set(d.verberg_items || []);
   return items.filter((i) => !i.verborgen && (!i.laag_id || lg.has(i.laag_id))
-    && (!d.fase || !i.fase_ids?.length || i.fase_ids.includes(d.fase))
     && !vIt.has(i.id) && (i.element_id ? !vEl.has(i.element_id) : !vSo.has(i.soort)));
 }
 
 // Korte omschrijving van een onderdeel voor de lijst.
-export function onderdeelMeta(d, { lagen, fasen }) {
+export function onderdeelMeta(d, { lagen, locaties = [] }) {
   if (d.soort === 'plan') {
     const n = laagIdsVan(d, lagen).length;
-    const f = d.fase ? fasen.find((x) => x.id === d.fase)?.naam : null;
-    const i = d.inst || {};
-    const papier = i.papier === 'vrij' ? 'Vrij formaat' : i.papier || 'A3';
     const fijn = ['verberg_elementen', 'verberg_soorten', 'verberg_items'].some((k) => d[k]?.length);
-    return [`${n} van ${lagen.length} lagen${d.mappen?.length ? ` (${d.mappen.length === 1 ? 'map' : 'mappen'} ${d.mappen.join(', ')})` : ''}`, fijn ? 'deels verborgen' : null, f ? `Fase ${f}` : 'Alle fasen', `${papier} · ${i.schaal ? `1:${Number(i.schaal).toLocaleString('nl-BE')}` : 'Passend'}`].filter(Boolean).join(' · ');
+    const kaart = [!d.binnen_uit ? 'binnenplannen' : null, !d.drie_uit ? '3D' : null].filter(Boolean);
+    return [`${n} van ${lagen.length} lagen`, fijn ? 'deels verborgen' : null, kaart.length ? `${kaart.join(' en ')} vanaf de kaart` : null].filter(Boolean).join(' · ');
   }
+  if (isLinkWerkplek(d)) return 'Parkings, zones, routes en shuttles per dag';
   if (d.soort === 'werkplek') return 'Eigen PDF, niet in de link';
+  if (d.soort === 'planning') return d.soorten?.length ? `Soorten: ${d.soorten.join(', ')}` : 'Alle soorten, per dag';
+  if (d.soort === 'locaties') {
+    const g = Array.isArray(d.gebouwen) ? locaties.filter((l) => d.gebouwen.includes(l.id)).map((l) => l.naam) : null;
+    return g ? (g.length ? g.join(', ') : 'Nog geen gebouw gekozen') : 'Alle gebouwen';
+  }
+  if (d.soort === 'contacten') { const c = d.contacten || {}; return c.enkel_sleutel ? 'Enkel hoofdcontacten' : c.categorieen?.length ? c.categorieen.join(', ') : 'Alle contacten'; }
   if (d.soort === 'drie') return 'In de link: draaien en zoomen. Niet in de PDF.';
   if (d.soort === 'binnen') return 'In de link: alle verdiepingen en inrichting. Niet in de PDF.';
   return '';
@@ -85,4 +93,4 @@ export function rijMetOnderdelen(link, onderdelen, lagen) {
 }
 
 export const pdfVerouderd = (link, plan) => !!link.opties?.laatste_pdf && Number(link.opties.laatste_pdf.versie) < Number(plan.versie);
-export const pdfOnderdelen = (lijst) => lijst.filter((d) => d.soort === 'plan' || d.soort === 'werkplek');
+export const pdfOnderdelen = (lijst) => lijst.filter((d) => d.soort === 'plan' || (d.soort === 'werkplek' && !isLinkWerkplek(d)));
