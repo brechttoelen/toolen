@@ -27,6 +27,21 @@ export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocat
   const [soort, setSoort] = useState('');
   const [actief, setActief] = useState(null);
   const rijRef = useRef(new Map());
+  const strook = useRef(null);
+  // Zoals in de fiche: de dag bovenaan het scherm is de gekozen dag in de strook, en die schuift mee in beeld.
+  useEffect(() => {
+    const op = () => {
+      let k = null;
+      for (const [kk, el] of rijRef.current) { const top = el.getBoundingClientRect().top; if (top < 190 && (!k || top > k.top)) k = { k: kk, top }; }
+      if (k) setActief((x) => (x === k.k ? x : k.k));
+    };
+    window.addEventListener('scroll', op, { passive: true });
+    return () => window.removeEventListener('scroll', op);
+  }, []);
+  useEffect(() => {
+    const b = actief && strook.current?.querySelector(`[data-k="${actief}"]`);
+    if (b && strook.current) { const s0 = strook.current; const l = b.offsetLeft - s0.offsetLeft; if (l < s0.scrollLeft || l + b.offsetWidth > s0.scrollLeft + s0.clientWidth) s0.scrollTo({ left: l - 40, behavior: 'smooth' }); }
+  }, [actief]);
   useEffect(() => { sb().schema('maps').rpc('deel_link_planning', { p_token: token, p_deel: deel }).then(({ data }) => setD(data || null), () => setD(null)); }, [token, deel]);
   const plan = d?.plan || {};
   const f = useMemo(() => ({ event: { soortkleuren: d?.soorten || {} }, plan }), [d]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -53,16 +68,16 @@ export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocat
     return [...uit.filter((x) => x.groep), ...uit.filter((x) => !x.groep)];
   };
   const groepen = dagen.map((c) => ({ c, k: sleutel(c.anker, c.dag), rijen: samen(zicht.filter((r) => r.k === sleutel(c.anker, c.dag)).sort((a, b) => (uurKort(a.uur_van) || '99').localeCompare(uurKort(b.uur_van) || '99'))) })).filter((g) => g.rijen.length);
-  const naarDag = (k) => { setActief(k); const el = rijRef.current.get(k); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 150, behavior: 'smooth' }); };
+  const naarDag = (k) => { setActief(k); const el = rijRef.current.get(k); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 140, behavior: 'smooth' }); };
   const ik = (x) => (soortInst(f, x).icoon ? <SoortIcoon naam={soortInst(f, x).icoon} kleur={soortKleur(f, x) || undefined} /> : null);
   const soortKlas = (sn) => (soortKleur(f, sn) ? `pf-soortrij ${soortVol(f, sn) ? 'vol' : ''} ${soortVol(f, sn) === 'beide' ? 'streep' : ''}` : '');
   return (
     <main className="dl-blad dl-planning">
-      <div className="dl-planbalk">
-        <div className="pf-dagstrook" role="tablist" aria-label="Spring naar een dag">
+      <div className="dl-planbalk dl-vast">
+        <div className="pf-dagstrook" ref={strook} role="tablist" aria-label="Spring naar een dag" onWheel={(e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && strook.current) strook.current.scrollLeft += e.deltaY; }}>
           {groepen.map((g) => {
             const dt = datumVan(plan, g.c.anker, g.c.dag);
-            return <button key={g.k} role="tab" aria-selected={actief === g.k} className={`${actief === g.k ? 'aan' : ''} ${fase(plan, g.c.anker, g.c.dag)}`} onClick={() => naarDag(g.k)}>
+            return <button key={g.k} data-k={g.k} role="tab" aria-selected={actief === g.k} className={`${actief === g.k ? 'aan' : ''} ${fase(plan, g.c.anker, g.c.dag)}`} onClick={() => naarDag(g.k)}>
               <span>{dt ? dt.toLocaleDateString(taal === 'fr' ? 'fr-BE' : taal === 'en' ? 'en-GB' : 'nl-BE', { weekday: 'short', day: 'numeric' }) : label(plan, g.c.anker, g.c.dag)}</span><small>{label(plan, g.c.anker, g.c.dag)}</small>
             </button>;
           })}
