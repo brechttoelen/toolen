@@ -391,6 +391,7 @@ export default function DeelWeergave({ token, deel = null, onData = null, boven 
   }, [gekozen, gsm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [pdfMenu, setPdfMenu] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false); // gsm in een bundel: de knoppen zitten achter één knop
   const [kijkMenu, setKijkMenu] = useState(null); // 'drie' | 'binnen'
   const stroomPdf = async () => {
     setPdfMenu(false); setFout('');
@@ -445,7 +446,7 @@ export default function DeelWeergave({ token, deel = null, onData = null, boven 
 
   return (
     <div className="fm" style={{ position: 'fixed', inset: `${boven}px 0 0 0`, display: 'flex', flexDirection: 'column' }}>
-      <header className={`fm-deelkop${inBundel ? ' bundel' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '8px 16px', background: inBundel ? '#fff' : 'var(--t-navy, #022056)', color: inBundel ? 'var(--t-tekst, #101828)' : '#fff', borderBottom: inBundel ? '1px solid #E4E7EC' : 0 }}>
+      <header className={`fm-deelkop${inBundel ? ' bundel' : ''}${toolsOpen ? ' open' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '8px 16px', background: inBundel ? '#fff' : 'var(--t-navy, #022056)', color: inBundel ? 'var(--t-tekst, #101828)' : '#fff', borderBottom: inBundel ? '1px solid #E4E7EC' : 0 }}>
         {!inBundel && (hs && (hs.logo_donker || hs.logo_licht)
           ? <img src={hs.logo_donker || hs.logo_licht} alt={hs.naam || ''} style={{ height: 26, width: 'auto', maxWidth: 160, objectFit: 'contain' }} />
           : <span aria-hidden style={{ width: 12, height: 12, borderRadius: 3, background: 'var(--t-blauw, #108AED)' }} />)}
@@ -454,7 +455,8 @@ export default function DeelWeergave({ token, deel = null, onData = null, boven 
           <span>{[data.plan.editie_naam, data.plan.locatie, `${t.versie} ${data.plan.versie}`, data.link.stand ? new Date(data.link.stand.op).toLocaleDateString(taal === 'en' ? 'en-GB' : taal === 'fr' ? 'fr-BE' : 'nl-BE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : (data.link.live ? 'live' : null)].filter(Boolean).join(' · ')}</span>
         </div>}
         {inBundel && <span style={{ flex: 1 }} />}
-        <div className="fm-deel-tools">
+        {inBundel && <button className="fm-deel-toolsknop" aria-expanded={toolsOpen} aria-label="Kaartopties" title="Kaartopties" onClick={() => setToolsOpen((x) => !x)}><Icoon naam="lagen" maat={20} /></button>}
+        <div className="fm-deel-tools" onClick={(e) => { if (inBundel && e.target.closest('button')) setToolsOpen(false); }}>
         <select aria-label="Ondergrond" value={ondergrond} onChange={(e) => setOndergrond(e.target.value)} style={{ height: 30, border: inBundel ? '1px solid #D5D9E0' : 0, padding: '0 8px', flex: '1 1 140px', maxWidth: 220, ...(inBundel ? { color: '#101828', background: '#fff' } : {}) }}>
           <option value="luchtfoto">{t.kaart}</option><option value="luchtfoto_straten">{t.kaart} + {t.straat.toLowerCase()}</option><option value="lijntekening">{t.lijn}</option><option value="stratenkaart">{t.straat}</option>
         </select>

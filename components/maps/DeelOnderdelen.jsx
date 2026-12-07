@@ -8,7 +8,6 @@ import { SoortIcoon, soortBalk } from '../fiche/gedeeld';
 import { soortInst, soortKleur, soortVol } from '../fiche/data';
 import { sb } from './db';
 import { useGsm } from './gsm';
-import { PlanVoorbeeld } from './PlanVoorbeeld';
 import { Icoon } from './iconen';
 import { SkeletRijen } from '../Skelet';
 import { dagNaam, canoniek, sleutel, volgorde, label, uurKort, datumVan, dagLijst, fase, FASE_NAAM } from '../fiche/dagen';
@@ -21,15 +20,41 @@ const T = {
 };
 const telLink = (t) => `tel:${String(t).replace(/[^+\d]/g, '')}`;
 
-// Kaartje dat onder een regel openklapt: de items van die regel op de luchtfoto, zonder de planning te verlaten.
+// Kaartje dat onder een regel openklapt: het plan zoals op de kaart, met de items van die regel in kleur en de
+// rest gedimd. Staat vast (de pagina blijft scrollen); in- en uitzoomen kan met de knoppen.
 function MiniKaart({ ids, laad, t, onOpen }) {
-  const [items, setItems] = useState(null);
-  useEffect(() => { let weg = false; laad().then((l) => { if (!weg) setItems(l || []); }, () => { if (!weg) setItems([]); }); return () => { weg = true; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const set = new Set(ids);
-  const eigen = (items || []).filter((i) => set.has(i.id) && !i.velden?.binnen);
+  const vak = useRef(null);
+  const [leeg, setLeeg] = useState(false);
+  useEffect(() => {
+    let weg = false; let map = null;
+    Promise.all([laad(), import('maplibre-gl'), import('./ondergronden'), import('./stijl'), import('./tekeningen'), import('./geo'), import('./kaartwerker'), import('maplibre-gl/dist/maplibre-gl.css')]).then(([d, ml, og, st, tk, geo]) => {
+      if (weg || !vak.current || !d) return;
+      const set = new Set(ids);
+      const items = (d.items || []).filter((i) => !i.velden?.binnen);
+      const b = geo.kader(items.filter((i) => set.has(i.id)).map((i) => i.geometrie));
+      if (!b) { setLeeg(true); return; }
+      og.registreerProtocollen();
+      map = new ml.Map({ container: vak.current, style: og.basisStijl('luchtfoto'), bounds: [[b[0], b[1]], [b[2], b[3]]], fitBoundsOptions: { padding: 40, maxZoom: 19.5 }, maxZoom: 21, interactive: false, attributionControl: false });
+      map.addControl(new ml.NavigationControl({ showCompass: false }), 'bottom-right');
+      let gedaan = false;
+      const doe = () => {
+        if (gedaan || !map.style?._loaded) return; gedaan = true;
+        og.zetOndergrond(map, 'luchtfoto');
+        const lagenMap = new Map((d.lagen || []).map((l) => [l.id, l]));
+        const elementenMap = new Map(tk.metTekeningen(d.elementen || []).map((e) => [e.id, e]));
+        const { vormen, labels } = st.naarGeojson(items, lagenMap, elementenMap, { focus: set });
+        map.addSource('fm-vormen', { type: 'geojson', data: vormen });
+        map.addSource('fm-labels', { type: 'geojson', data: labels });
+        for (const l of st.kaartLagen((b[1] + b[3]) / 2)) map.addLayer(l);
+        st.zorgVoorPatronen(map, vormen.features, labels.features);
+      };
+      map.on('styledata', doe); map.once('load', doe); setTimeout(doe, 0);
+    }, () => setLeeg(true));
+    return () => { weg = true; map?.remove(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="dl-mini">
-      {items === null ? <div className="dl-mini-laad" /> : <PlanVoorbeeld items={eigen} hoogte={230} label={t.kaart} />}
+      {leeg ? <div className="dl-mini-laad" /> : <div ref={vak} className="dl-mini-kaart" />}
       {onOpen && <button className="dl-mini-open" onClick={onOpen}>{t.openPlan}</button>}
     </div>
   );

@@ -62,7 +62,7 @@ export default function DeelPagina({ token }) {
   const naarKaart = eerstePlan ? (ids, binnen = null) => { setFocus({ ids, binnen }); kies(eerstePlan.id); } : null;
   const naarLocatie = locTab ? (key) => { setLocOpen(String(key || '').startsWith('loc:') ? key.slice(4) : null); kies(locTab.id); } : null;
   // De items van het plan, één keer opgehaald: voor het kaartje dat in de planning openklapt.
-  const laadItems = eerstePlan ? () => { if (!itemsRef.current) itemsRef.current = sb().schema('maps').rpc('deel_link_lezen', { p_token: token, p_deel: eerstePlan.id }).then(({ data }) => data?.items || []); return itemsRef.current; } : null;
+  const laadItems = eerstePlan ? () => { if (!itemsRef.current) itemsRef.current = sb().schema('maps').rpc('deel_link_lezen', { p_token: token, p_deel: eerstePlan.id }).then(({ data }) => data || null); return itemsRef.current; } : null;
   const IK = { plan: 'kaart', werkplek: 'auto', planning: 'kalender', locaties: 'gebouw', contacten: 'collegas', drie: 'kaart', binnen: 'gebouw' };
   const titel = bundel.event || bundel.plan?.editie_naam || bundel.plan?.naam || '';
 
