@@ -35,6 +35,7 @@ import { naarGeojsonVa, zorgVoorVaIconen, vaKaartLagen } from './vasteAansluitin
 import { leesBeeld } from './camerabeeld';
 import OntwerpDuimen, { ontwerpenVan } from './OntwerpDuimen';
 import { heeft3d, Mini3D, Knop3D, Groot3D } from './drie3d';
+import { RenderKnoppen } from './renders';
 import { DoorgangLijst } from './StellingBlok';
 import { isStellingBouw } from './stellingbouw';
 import { hitOp } from './hit';
@@ -659,7 +660,7 @@ export default function DeelWeergave({ token, deel = null, onData = null, boven 
       {groot3d && (() => { const gi = items.find((x) => x.id === groot3d); return gi ? <Groot3D it={gi} el={elementenMap.get(gi.element_id)} elementenMap={elementenMap} items={items} plannen={(data.stellingplannen || []).filter((p) => p.item_id === gi.id).map((p) => ({ pad: p.pad, meta: { naam: p.naam } }))} onSluit={() => setGroot3d(null)} /> : null; })()}
       {binnenOpen && (
         <div className="fm-deel-binnen" style={boven ? { top: boven } : undefined}>
-          <DeelBinnen data={data} elementenMap={elementenMap} taal={taal} token={token} hostId={binnenOpen} onSluit={() => setBinnenOpen(null)} />
+          <DeelBinnen data={data} elementenMap={elementenMap} taal={taal} token={token} hostId={binnenOpen} onSluit={() => setBinnenOpen(null)} on3d={(id) => setGroot3d(id)} />
         </div>
       )}
     </div>
@@ -781,7 +782,7 @@ function DeelPopup({ item, laag, element, elementenMap, stroom = null, items = n
   );
 }
 
-function DeelBinnen({ data, elementenMap, taal, token = null, hostId = null, onSluit = null }) {
+function DeelBinnen({ data, elementenMap, taal, token = null, hostId = null, onSluit = null, on3d = null }) {
   const items = data.items || [];
   const host = items.find((i) => i.id === (hostId || data.link.opties.binnen));
   const vs = (Array.isArray(host?.velden?.binnenplan?.verdiepingen) && host.velden.binnenplan.verdiepingen.length) ? host.velden.binnenplan.verdiepingen : [{ id: 'g', naam: 'Gelijkvloers' }];
@@ -812,7 +813,7 @@ function DeelBinnen({ data, elementenMap, taal, token = null, hostId = null, onS
   for (const f of data.fotos || []) { const l = fotosVast.get(f.item_id) || []; l.push({ id: f.pad, pad: f.pad, meta: { mini: f.mini } }); fotosVast.set(f.item_id, l); }
   const merk = <span className="fm-bs-merk"><i aria-hidden="true" />{[data.plan.editie_naam, data.plan.naam].filter(Boolean)[0] || 'Toolen Maps'}</span>;
   return (
-    <BinnenScherm host={host} verdiepingen={vs} verd={verd} onVerd={setVerd} onderlegger={ol} items={items} taal={taal} fotosVast={fotosVast} merk={merk}
+    <BinnenScherm kopExtra={<>{on3d && !data.link?.opties?.drie_uit && heeft3d(host, elementenMap.get(host.element_id)) && <button className="fm-knop klein" onClick={() => on3d(host.id)}>3D</button>}<RenderKnoppen renders={host.velden?.renders} /></>} host={host} verdiepingen={vs} verd={verd} onVerd={setVerd} onderlegger={ol} items={items} taal={taal} fotosVast={fotosVast} merk={merk}
       elementen={data.elementen || []} elementenMap={elementenMap} schrijven={false} beginCamera={camIt ? cam : null} beginCameraBeeld={(() => { try { return leesBeeld(new URLSearchParams(window.location.search).get('v')); } catch { return null; } })()}
       veldpunten={vpLijst} onPunt={magPunt ? bewaarPunt : null} onPuntWijzig={magPunt ? wijzigPunt : null}
       opmerkingBlok={token && data.link?.opties?.opmerkingen ? (id) => <DeelOpmerkingen key={id} token={token} itemId={id} begin={(data.opmerkingen || []).filter((o) => o.item_id === id)} t={T[taal] || T.nl} /> : null}

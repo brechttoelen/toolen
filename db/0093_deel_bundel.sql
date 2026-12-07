@@ -221,3 +221,13 @@ begin
   if n = d then raise exception 'deel_link_planning: volledig niet gevonden'; end if;
   execute n;
 end $mig$;
+
+-- Deellink: 3D-renders van een element (velden.renders) mee, zodat de knop ook in de link staat.
+do $mig$
+declare d text; n text;
+begin
+  d := pg_get_functiondef('maps.deel_link_lezen(text,text)'::regprocedure);
+  n := replace(d, $a$'tvcamera', 'stelling', 'tent', 'licht', 'kabelcam', 'tvkabel', 'gevel')$a$, $a$'tvcamera', 'stelling', 'tent', 'licht', 'kabelcam', 'tvkabel', 'gevel', 'renders')$a$);
+  if n = d then raise exception 'deel_link_lezen: veldenlijst niet gevonden'; end if;
+  execute n;
+end $mig$;

@@ -145,7 +145,7 @@ const zaalNaam = (t) => String(t || '').replace(/\s*\([^)]*m²\)\s*$/, '').trim(
 
 // Leesweergave (deel-link) op gsm en tablet in staande stand: onderbladen in plaats van drie kolommen.
 const SMAL_MAX = 1024;
-export default function BinnenScherm({ opmerkingBlok = null, veldpunten = null, onPunt = null, onPuntWijzig = null, host, verdiepingen, verd, onVerd, onNieuweVerdieping, onderlegger, items, elementen, elementenMap, schrijven,
+export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, veldpunten = null, onPunt = null, onPuntWijzig = null, host, verdiepingen, verd, onVerd, onNieuweVerdieping, onderlegger, items, elementen, elementenMap, schrijven,
   onMaak, onWijzig, onVerwijder, onGrondplan, onPassen, onOnderlegger, onSluit, onMaakElement, onWijzigElement, onHost, fasen = [], actieveFase = null, onFase, onOngedaan, doeken = [], taal = 'nl', fotosVast = null, merk = null, autoPdf = false, onPdfKlaar, beginCamera = null, beginCameraBeeld = null, onDeelCamera = null,
   stroom = null, vast = [], onKabelBuiten = null, planInfo = null, fiche = false, beginSel = null, beginPaneel = null }) {
   const tx = binnenTekst(taal); const vn = (n) => vertaalNaam(n, taal);
@@ -2194,6 +2194,7 @@ export default function BinnenScherm({ opmerkingBlok = null, veldpunten = null, 
         {onSluit && <TerugKnop onClick={onSluit} />}
         {merk}
         <button className={`fm-bs-titel${gebouwKaart ? ' aan' : ''}`} title="Gebouw: foto's en info" onClick={() => { setGebouwKaart((x) => !x); setSel([]); setActieveRuimte(null); setLijstOpen(false); }}>{naamHost}<span className="fm-sub"> ▾</span></button>
+        {kopExtra}
         {!schrijven && <button className="fm-knop klein fm-bs-ruimteknop" aria-pressed={lijstOpen} onClick={() => { setLijstOpen((x) => !x); setSel([]); setActieveRuimte(null); setGebouwKaart(false); if (leesTool) kiesLeesTool(leesTool); }}>{tx.ruimtes} · {ruimtes.length}</button>}
         <div className="fm-segment fm-bs-verd">
           {verdiepingen.map((v) => <button key={v.id} className={v.id === verd ? 'aan' : ''} onClick={() => { setSel([]); setActieveRuimte(null); onVerd(v.id); }}>{tx[v.naam] || v.naam}</button>)}
