@@ -6,12 +6,15 @@ import { sb } from '../maps/db';
 import './fiche.css';
 import '../maps/maps.css';
 import { SkeletRijen } from '../Skelet';
+import { useGsm } from '../maps/gsm';
 
 const telLink = (t) => `tel:${String(t).replace(/[^+\d]/g, '')}`;
 
 export default function ContactenDeel({ token, deel = null }) {
   const [d, setD] = useState(undefined);
   const [zoek, setZoek] = useState('');
+  const gsm = useGsm();
+  const [groep, setGroep] = useState('');
   useEffect(() => { sb().schema('maps').rpc('deel_link_contacten', deel ? { p_token: token, p_deel: deel } : { p_token: token }).then(({ data }) => setD(data || null), () => setD(null)); }, [token, deel]);
   if (d === undefined) return <main className="dl-blad"><SkeletRijen rijen={8} kolommen={['1fr', '20%', 120]} /></main>;
   if (!d) return <main className="dl-blad"><p>Deze link bestaat niet of is ingetrokken.</p></main>;
@@ -23,6 +26,27 @@ export default function ContactenDeel({ token, deel = null }) {
   if (sleutel.length && !d.enkel_sleutel) groepen.push(['Sleutelcontacten', sleutel]);
   if (d.enkel_sleutel) groepen.push(['Sleutelcontacten', ps]);
   else for (const c of [...new Set(ps.map((p) => p.cat))].sort((a, b) => (volg.indexOf(a) + 1 || 99) - (volg.indexOf(b) + 1 || 99))) groepen.push([c, ps.filter((p) => p.cat === c)]);
+  if (gsm) return (
+    <main className="dl-blad dl-m">
+      <div className="dl-mvast">
+        <input className="dl-mzoek" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Zoek naam, rol of firma" aria-label="Zoeken" />
+        {groepen.length > 1 && <div className="dl-chips">
+          <button className={!groep ? 'aan' : ''} aria-pressed={!groep} onClick={() => setGroep('')}>Alles</button>
+          {groepen.map(([c]) => <button key={c} className={groep === c ? 'aan' : ''} aria-pressed={groep === c} onClick={() => setGroep(groep === c ? '' : c)}>{c}</button>)}
+        </div>}
+      </div>
+      {!ps.length && <p className="dl-leeg">Geen contacten.</p>}
+      {groepen.filter(([c]) => !groep || c === groep).map(([c, rij]) => (
+        <section key={c} className="dl-mdag">
+          <h2><b>{c}</b><span className="vul" /><span>{rij.length}</span></h2>
+          {rij.map((p, i) => (
+            <div key={`${p.naam}${i}`} className="dl-mcon"><span className="tekst"><b>{p.naam}</b><small>{[p.rol, p.org].filter(Boolean).join(' · ')}</small></span>
+              {p.email && <a className="licht" href={`mailto:${p.email}`}>Mail</a>}{p.telefoon && <a href={telLink(p.telefoon)}>Bellen</a>}</div>
+          ))}
+        </section>
+      ))}
+    </main>
+  );
   return (
     <main className="dl-blad">
       {!deel && <div className="dl-kop"><h1>Contacten · {d.plan}</h1>{d.event && <span>{d.event}</span>}</div>}

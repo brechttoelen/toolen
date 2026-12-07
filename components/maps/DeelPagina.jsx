@@ -3,7 +3,8 @@
 // Deelpagina van een ontvanger. Een link is een bundel van onderdelen (plan, mobiliteit, planning, locaties,
 // contacten); elk onderdeel is een tab bovenaan. Binnenplannen en 3D open je vanaf de kaart.
 // Een oude link zonder onderdelen toont gewoon de kaart.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Icoon } from './iconen';
 import DeelWeergave from './DeelWeergave';
 import DeelTaken from '../fiche/DeelTaken';
 import ContactenDeel from '../fiche/ContactenDeel';
@@ -31,12 +32,12 @@ export default function DeelPagina({ token }) {
   const [focus, setFocus] = useState(null); // { ids, binnen } vanuit een andere tab
   const [locOpen, setLocOpen] = useState(null);
   const [oud, setOud] = useState(null);
-  const [menu, setMenu] = useState(false); // oude link: { lijst, huidig, pdf, taal } uit deel_link_lezen
+  const itemsRef = useRef(null); // oude link: { lijst, huidig, pdf, taal } uit deel_link_lezen
   useEffect(() => { sb().schema('maps').rpc('deel_link_bundel', { p_token: token }).then(({ data }) => setBundel(data || null), () => setBundel(null)); }, [token]);
   const kies = (id) => {
     setDeel(id);
     try { const u = new URL(window.location.href); u.searchParams.set('deel', id); window.history.replaceState(null, '', u); } catch {}
-    window.scrollTo(0, 0); setMenu(false);
+    window.scrollTo(0, 0);
   };
 
   if (bundel === undefined) return null;
@@ -60,6 +61,9 @@ export default function DeelPagina({ token }) {
   const locTab = lijst.find((o) => o.soort === 'locaties');
   const naarKaart = eerstePlan ? (ids, binnen = null) => { setFocus({ ids, binnen }); kies(eerstePlan.id); } : null;
   const naarLocatie = locTab ? (key) => { setLocOpen(String(key || '').startsWith('loc:') ? key.slice(4) : null); kies(locTab.id); } : null;
+  // De items van het plan, één keer opgehaald: voor het kaartje dat in de planning openklapt.
+  const laadItems = eerstePlan ? () => { if (!itemsRef.current) itemsRef.current = sb().schema('maps').rpc('deel_link_lezen', { p_token: token, p_deel: eerstePlan.id }).then(({ data }) => data?.items || []); return itemsRef.current; } : null;
+  const IK = { plan: 'kaart', werkplek: 'auto', planning: 'kalender', locaties: 'gebouw', contacten: 'collegas', drie: 'kaart', binnen: 'gebouw' };
   const titel = bundel.event || bundel.plan?.editie_naam || bundel.plan?.naam || '';
 
   return (
@@ -73,25 +77,16 @@ export default function DeelPagina({ token }) {
         )}
         <span style={{ flex: 1 }} />
         {bundel.pdf?.pad && <a className="dl-pdf" href={publiekeUrl(bundel.pdf.pad)} target="_blank" rel="noreferrer">{t.pdf}</a>}
-        {(lijst.length > 1 || bundel.pdf?.pad) && (
-          <button className="dl-hamburger" aria-expanded={menu} aria-label={t.delen} onClick={() => setMenu((x) => !x)}>
-            <span className="nu">{tabNaam(huidig, lijst, t)}</span><span className="streepjes" aria-hidden="true"><i /><i /><i /></span>
-          </button>
-        )}
       </header>
-      {menu && (
-        <>
-          <div className="dl-menuachter" style={{ top: BALK }} onClick={() => setMenu(false)} />
-          <nav className="dl-menu" style={{ top: BALK }} aria-label={t.delen}>
-            {lijst.map((o) => <button key={o.id} aria-current={o.id === huidig.id ? 'page' : undefined} className={o.id === huidig.id ? 'aan' : ''} onClick={() => { setFocus(null); kies(o.id); }}>{tabNaam(o, lijst, t)}</button>)}
-            {bundel.pdf?.pad && <a href={publiekeUrl(bundel.pdf.pad)} target="_blank" rel="noreferrer">{t.pdf}</a>}
-          </nav>
-        </>
-      )}
       {KAART.has(huidig.soort) && <DeelWeergave key={huidig.id} token={token} deel={huidig.id} boven={BALK} inBundel focus={focus?.ids || null} openBinnen={focus?.binnen || null} />}
-      {huidig.soort === 'planning' && <div style={{ paddingTop: BALK }}><DeelPlanning token={token} deel={huidig.id} taal={bundel.taal} onKaart={naarKaart} onLocatie={naarLocatie} /></div>}
+      {huidig.soort === 'planning' && <div style={{ paddingTop: BALK }}><DeelPlanning token={token} deel={huidig.id} taal={bundel.taal} onKaart={naarKaart} onLocatie={naarLocatie} laadItems={laadItems} /></div>}
       {huidig.soort === 'locaties' && <div style={{ paddingTop: BALK }}><DeelLocaties token={token} deel={huidig.id} taal={bundel.taal} open={locOpen} onKaart={naarKaart} /></div>}
       {huidig.soort === 'contacten' && <div style={{ paddingTop: BALK }}><ContactenDeel token={token} deel={huidig.id} /></div>}
+      {lijst.length > 1 && (
+        <nav className="dl-onder" aria-label={t.delen}>
+          {lijst.map((o) => <button key={o.id} aria-current={o.id === huidig.id ? 'page' : undefined} className={o.id === huidig.id ? 'aan' : ''} onClick={() => { if (o.id !== huidig.id) { setFocus(null); kies(o.id); } }}><Icoon naam={IK[o.soort] || 'kaart'} maat={22} /><span>{tabNaam(o, lijst, t)}</span></button>)}
+        </nav>
+      )}
     </div>
   );
 }
