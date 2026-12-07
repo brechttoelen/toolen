@@ -268,7 +268,9 @@ function Gebouw({ f, l, ruw, lijst, items, uren, zetUren, zetLoc, zetLijst, teru
   const heeft = (r) => functieVan(r) || urenTaak(f.d.taken, r.key);
   const zicht = l.ruimtes.filter((r) => alleRuimtes || heeft(r) || !r.vanPlan);
   const verborgen = l.ruimtes.filter((r) => !zicht.includes(r));
-  const toonGebouw = !l.ruimtes.length || dagen.some((c) => uren(l.key, c));
+  const toonGebouw = dagen.some((c) => uren(l.key, c));
+  // Wat jullie van het gebouw hebben: de enige ruimte, anders het gebouw zelf.
+  const geheel = l.ruimtes.length === 1 ? l.ruimtes[0].naam : l.naam;
   const plaatsenPlan = l.item?.velden?.binnenplan ? f.items.filter((r) => r.velden?.ruimte && r.velden?.binnen?.host === l.item.id && r.naam) : [];
   const cel = (key, nm, c) => {
     const o = uren(key, c);
@@ -343,7 +345,7 @@ function Gebouw({ f, l, ruw, lijst, items, uren, zetUren, zetLoc, zetLijst, teru
             <div className="pf-lct besch kop"><span>Wat</span><span>Van</span><span>Tot</span></div>
             {besch.map((g) => (
               <div key={g.wat || '_'} className="pf-lct besch">
-                <b>{g.wat || 'Hele gebouw'}</b>
+                <b>{g.wat || geheel}</b>
                 {g.start ? <button type="button" className="lk" onClick={() => openTaak(g.start.t.id)}>{moment(g.start)}</button> : <i>–</i>}
                 {g.eind ? <button type="button" className="lk" onClick={() => openTaak(g.eind.t.id)}>{moment(g.eind)}</button> : <i>–</i>}
               </div>
@@ -356,7 +358,7 @@ function Gebouw({ f, l, ruw, lijst, items, uren, zetUren, zetLoc, zetLijst, teru
             <div className="pf-lct uren kop" style={{ '--d': dagen.length }}><span>Ruimte</span><span>Functie</span>{dagen.map((c) => <span key={c.k} className="c">{dagNaam(f.plan, c.anker, c.dag)}</span>)}<span /></div>
             {toonGebouw && (
               <div className="pf-lct uren" style={{ '--d': dagen.length }}>
-                <b>Hele gebouw</b><span />{dagen.map((c) => cel(l.key, l.naam, c))}<span />
+                <b>{l.naam}</b><span />{dagen.map((c) => cel(l.key, l.naam, c))}<span />
               </div>
             )}
             {zicht.map((r) => (
