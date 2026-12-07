@@ -241,6 +241,9 @@ export default function DeelWeergave({ token, deel = null, onData = null, boven 
     return new Set(items.filter((i) => !i.velden?.binnen && i.geometrie && (tel.has(i.id) || ols.has(i.id))).map((i) => i.id));
   }, [items, data]);
   useEffect(() => { if (klaar && openBinnen && binnenHosts.has(openBinnen)) setBinnenOpen(openBinnen); }, [klaar, openBinnen, binnenHosts]);
+  // Wat in 3D of binnen te bekijken is: ook als knop bovenaan, niet enkel via een klik op de kaart.
+  const kijkDrie = useMemo(() => (data?.link?.opties?.drie_uit ? [] : items.filter((i) => !i.velden?.binnen && heeft3d(i, elementenMap.get(i.element_id)))).sort((a, b) => String(a.naam || '').localeCompare(String(b.naam || ''), 'nl')), [items, elementenMap, data]);
+  const kijkBinnen = useMemo(() => items.filter((i) => binnenHosts.has(i.id)).sort((a, b) => String(a.naam || '').localeCompare(String(b.naam || ''), 'nl')), [items, binnenHosts]);
 
   useEffect(() => { if (data) bewaar({ o: ondergrond, om: !!(data.link?.opties?.mobiliteit && !data.link?.opties?.stroom), v: [...verborgen], binnen: binnenOpen || null }); }, [data, ondergrond, verborgen, binnenOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   // Kaart opstarten
@@ -388,6 +391,7 @@ export default function DeelWeergave({ token, deel = null, onData = null, boven 
   }, [gekozen, gsm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [pdfMenu, setPdfMenu] = useState(false);
+  const [kijkMenu, setKijkMenu] = useState(null); // 'drie' | 'binnen'
   const stroomPdf = async () => {
     setPdfMenu(false); setFout('');
     try {
@@ -461,13 +465,25 @@ export default function DeelWeergave({ token, deel = null, onData = null, boven 
         {mob && !mobLink && <button className="fm-knop klein" aria-pressed={toonMob} onClick={() => { setToonMob((x) => (toonLagen ? true : !x)); setToonStroom(false); setToonLagen(false); if (gsm) { setToonLijst(false); setGekozen(null); } }}><Icoon naam="auto" maat={14} /> Mobiliteit</button>}
         {sd && <button className="fm-knop klein" aria-pressed={toonStroom} onClick={() => { setToonStroom((x) => !x); setToonMob(false); if (gsm) { setToonLagen(false); setToonLijst(false); setGekozen(null); } }}><Icoon naam="bliksem" maat={14} /> Stroompunten</button>}
         {!(mob && mobLink) && <button className="fm-knop klein" aria-pressed={toonLagen} onClick={() => { setToonLagen((x) => !x); setToonMomenten(false); if (gsm) { setToonLijst(false); setGekozen(null); setToonStroom(false); } }}>{t.lagen}</button>}
+        {kijkDrie.length > 0 && <button className="fm-knop klein" aria-expanded={kijkMenu === 'drie'} onClick={() => setKijkMenu((x) => (x === 'drie' ? null : 'drie'))}>3D</button>}
+        {kijkBinnen.length > 0 && <button className="fm-knop klein" aria-expanded={kijkMenu === 'binnen'} onClick={() => setKijkMenu((x) => (x === 'binnen' ? null : 'binnen'))}>{t.binnen || 'Binnenplan'}</button>}
         {opties.pdf !== false && <button className="fm-knop klein rood" data-menuknop disabled={!!bezig} aria-expanded={pdfMenu} onClick={() => setPdfMenu((x) => !x)}>{bezig || t.pdf}</button>}
         </div>
       </header>
+      {kijkMenu && (
+        <>
+          <div className="fm-deel-pdfachter" onClick={() => setKijkMenu(null)} />
+          <div className="fm-menu fm-deel-pdfmenu fm-deel-kijkmenu" role="menu" style={boven && !gsm ? { top: boven + 46 } : undefined}>
+            {(kijkMenu === 'drie' ? kijkDrie : kijkBinnen).map((x) => (
+              <button key={x.id} role="menuitem" onClick={() => { setKijkMenu(null); setGekozen(null); if (kijkMenu === 'drie') setGroot3d(x.id); else setBinnenOpen(x.id); }}>{x.naam || elementenMap.get(x.element_id)?.naam || 'Element'}</button>
+            ))}
+          </div>
+        </>
+      )}
       {pdfMenu && (
         <>
           <div className="fm-deel-pdfachter" onClick={() => setPdfMenu(false)} />
-          <div className="fm-menu fm-deel-pdfmenu" role="menu">
+          <div className="fm-menu fm-deel-pdfmenu" role="menu" style={boven && !gsm ? { top: boven + 46 } : undefined}>
             <button role="menuitem" onClick={() => pdf(false)}>{t.zonderLeg}</button>
             <button role="menuitem" onClick={() => pdf(true)}>{t.metLeg}</button>
             {sd && <button role="menuitem" onClick={stroomPdf}>Stroomdossier (alle punten)</button>}

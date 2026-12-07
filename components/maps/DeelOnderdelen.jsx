@@ -71,7 +71,7 @@ export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocat
       </div>
       <div className="pf-tabvak dl-planvak">
         <table className="pf-tabel">
-          <thead><tr><th style={{ width: 20 }} /><th style={{ width: 64 }}>{t.uur}</th><th>{t.wat}</th><th style={{ width: '22%' }}>{t.waar}</th><th style={{ width: '18%' }}>{t.wie}</th><th style={{ width: 150 }} /></tr></thead>
+          <thead><tr><th style={{ width: 20 }} /><th style={{ width: 64 }}>{t.uur}</th><th>{t.wat}</th><th className="dl-kol" style={{ width: '22%' }}>{t.waar}</th><th className="dl-kol" style={{ width: '18%' }}>{t.wie}</th><th style={{ width: 150 }} /></tr></thead>
           <tbody>
             {!groepen.length && <tr><td colSpan={6} className="pf-leeg">{t.leeg}</td></tr>}
             {groepen.map((g, gi) => {
@@ -90,9 +90,9 @@ export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocat
                         <tr key={x.id} className={`pf-bandrij ${i === 0 ? 'eerste' : ''} ${i === r.rijen.length - 1 ? 'laatste' : ''} ${x.status === 'klaar' ? 'klaar' : ''} ${soortKlas(r.naam)}`} style={soortKleur(f, r.naam) ? { '--soort': soortKleur(f, r.naam) } : undefined}>
                           <td className="pf-pijlcel"><span className="pf-bandik">{i === 0 && ik(r.naam)}</span></td>
                           <td className="pf-uur">{van && <span>{van}</span>}{tot && <small>{tot}</small>}</td>
-                          <td><span className="pf-bandwat"><span className="pf-bandsoort">{i === 0 ? r.naam : ''}</span><span>{titel}</span></span></td>
-                          <td>{x.waar || ''}</td>
-                          <td>{x.wie || ''}</td>
+                          <td><span className="pf-bandwat"><span className="pf-bandsoort">{i === 0 ? r.naam : ''}</span><span>{titel}{(x.waar || x.wie) && <small className="dl-gsm">{[x.waar, x.wie].filter(Boolean).join(' · ')}</small>}</span></span></td>
+                          <td className="dl-kol">{x.waar || ''}</td>
+                          <td className="dl-kol">{x.wie || ''}</td>
                           <td><span className="naar">
                             {onLocatie && x.locatie && <button onClick={() => onLocatie(x.locatie)}>{t.locatie}</button>}
                             {onKaart && x.item_ids?.length > 0 && <button onClick={() => onKaart(x.item_ids)}>{t.kaart}</button>}
@@ -107,9 +107,9 @@ export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocat
                     <tr key={r.id} className={`${r.status === 'klaar' ? 'klaar' : ''} ${soortKlas(r.sn)}`} style={soortKleur(f, r.sn) ? { '--soort': soortKleur(f, r.sn) } : undefined}>
                       <td className="pf-pijlcel" />
                       <td className="pf-uur">{van && <span>{van}</span>}{tot && <small className={van && tot < van ? 'pf-uurlicht' : ''}>{tot}</small>}</td>
-                      <td><span className="pf-watkop">{ik(r.sn) || <span className="pf-soortik taak" aria-hidden="true" />}<span className="dl-wat">{r.titel || r.wat || r.lab}</span></span><small>{sub}</small></td>
-                      <td>{r.waar || <span className="pf-stil">–</span>}</td>
-                      <td>{r.wie || ''}</td>
+                      <td><span className="pf-watkop">{ik(r.sn) || <span className="pf-soortik taak" aria-hidden="true" />}<span className="dl-wat">{r.titel || r.wat || r.lab}</span></span><small>{sub}</small>{(r.waar || r.wie) && <small className="dl-gsm">{[r.waar, r.wie].filter(Boolean).join(' · ')}</small>}</td>
+                      <td className="dl-kol">{r.waar || <span className="pf-stil">–</span>}</td>
+                      <td className="dl-kol">{r.wie || ''}</td>
                       <td><span className="naar">
                         {onLocatie && r.locatie && <button onClick={() => onLocatie(r.locatie)}>{t.locatie}</button>}
                         {onKaart && r.item_ids?.length > 0 && <button onClick={() => onKaart(r.item_ids)}>{t.kaart}</button>}
