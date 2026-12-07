@@ -248,9 +248,17 @@ export default function tekenhulp(ctx) {
       // Een lus die zichzelf kruist: opsplitsen in geldige stukken.
       if (k.vrij) { try { const stukken = turf.unkinkPolygon(vak).features; if (stukken.length > 1) vak = turf.multiPolygon(stukken.map((f) => f.geometry.coordinates)); } catch {} }
       const wat = k.vrij ? 'de vrije selectie' : 'het kader';
-      const ids = st.current.items.filter((it) => it.geometrie && bewerkbaarRef.current(it)).filter((it) => {
+      const geraakt = st.current.items.filter((it) => it.geometrie && bewerkbaarRef.current(it)).filter((it) => {
         try { return turf.booleanIntersects(turf.feature(it.geometrie), vak); } catch { return false; }
-      }).map((it) => it.id);
+      });
+      // Een vlak waar de selectie helemaal binnen valt (een zone, een terrein) hoort er niet bij: je selecteert wat erin
+      // staat. Het telt pas mee als de selectie zijn rand raakt, of als er niets anders geraakt is.
+      const omvat = (it) => {
+        if (it.geometrie.type !== 'Polygon' && it.geometrie.type !== 'MultiPolygon') return false;
+        try { return !turf.booleanIntersects(turf.polygonToLine(turf.feature(it.geometrie)), vak); } catch { return false; }
+      };
+      const binnen = geraakt.filter((it) => !omvat(it));
+      const ids = (binnen.length ? binnen : geraakt).map((it) => it.id);
       // Raakt het kader een deel van een groep: dan de hele groep (buiten "Groep bewerken").
       if (!st.current.iso) {
         const groepen = new Set(st.current.items.filter((it) => ids.includes(it.id) && it.groep_id).map((it) => it.groep_id));
