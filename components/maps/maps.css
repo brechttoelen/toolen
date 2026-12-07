@@ -3636,8 +3636,14 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
 /* De 3D staat via een portal in body, dus buiten .dl-pagina: boven de balk en de onderbalk leggen, anders is de kop met Terug en de plannen niet te zien. */
 body:has(.dl-pagina) > .fm-3d-groot { z-index: 1350; padding-top: env(safe-area-inset-top, 0px); }
 @media (max-width: 700px) {
-  body:has(.dl-pagina) > .fm-3d-groot .fm-3d-kop { flex-wrap: wrap; }
-  body:has(.dl-pagina) > .fm-3d-groot .fm-stplan.kop .fm-stplan-pdf b { display: inline; }
+  /* Eén rij: terug als icoon, titel, rechts de plannen kort. */
+  body:has(.dl-pagina) > .fm-3d-groot .fm-3d-kop { flex-wrap: nowrap; gap: 10px; padding: 8px 12px; }
+  body:has(.dl-pagina) > .fm-3d-groot .fm-terugknop { width: 40px; height: 40px; padding: 0; justify-content: center; gap: 0; font-size: 0; border-radius: 0; }
+  body:has(.dl-pagina) > .fm-3d-groot .fm-3d-kop > strong { font-size: 15px; line-height: 1.25; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  body:has(.dl-pagina) > .fm-3d-groot .fm-stplan.kop .fm-stplan-rij a.fm-stplan-pdf, body:has(.dl-pagina) > .fm-3d-groot a.fm-3d-render { height: 40px; box-sizing: border-box; padding: 0 12px 0 10px; gap: 6px; border-radius: 0; box-shadow: none; margin: 0; max-width: 130px; }
+  body:has(.dl-pagina) > .fm-3d-groot .fm-stplan.kop .fm-stplan-pdf b { display: inline; font-size: 0; }
+  body:has(.dl-pagina) > .fm-3d-groot .fm-stplan.kop .fm-stplan-pdf b::after { content: 'Plan'; font-size: 13px; }
+  body:has(.dl-pagina) > .fm-3d-groot .fm-sb-oog { height: 40px; border-radius: 0; }
 }
 .dl-blad .pf-tabel .dl-gsm { display: none; }
 @media (max-width: 760px) {
