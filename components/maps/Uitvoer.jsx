@@ -34,6 +34,8 @@ export default function Uitvoer({
     l.push({ id: 'signpdf', groep: 'werkplek', naam: 'Wegwijzers', uitleg: 'Per bordpunt de borden en de richting, om te plaatsen.', module: 'signalisatie', soort: 'sign' });
     l.push({ id: 'drukbestand', groep: 'werkplek', naam: 'Drukbestand borden', uitleg: 'Elk bord op ware grootte, klaar voor de drukker.', module: 'signalisatie', soort: 'export' });
     l.push({ id: 'verkeersplan', groep: 'werkplek', naam: 'Verkeersplan', uitleg: 'Afsluitingen en verkeersborden voor de politie en de gemeente.', module: 'signalisatie', soort: 'export' });
+    l.push({ id: 'mobpdf', groep: 'werkplek', naam: 'Mobiliteitsplan', uitleg: 'Overzicht, een blad per zone en per parking met luchtfoto, dagen, bereikbaarheid en materiaal per leverancier.', module: 'signalisatie', soort: 'export' });
+    l.push({ id: 'mobpdfcontact', groep: 'werkplek', naam: 'Mobiliteitsplan met contactgegevens', uitleg: 'Hetzelfde plan, met naam, telefoon en e-mail van de parkingeigenaars erbij. Alleen voor intern gebruik.', module: 'signalisatie', soort: 'export' });
     binnenHosts.forEach((b) => l.push({ id: `binnen:${b.host}:${b.verd}`, groep: 'werkplek', naam: `Binnenplan ${b.naam}`, uitleg: 'Grondplan met inrichting, op A3.', module: 'binnen', soort: 'binnen', b }));
     l.push({ id: 'materiaal', groep: 'lijst', naam: 'Materiaal per leverancier', uitleg: 'Wat er nodig is, per leverancier, categorie of laag. Als Excel of PDF, met bestellijsten en leverlijsten.', soort: 'materiaal' });
     l.push({ id: 'bestellijst', groep: 'lijst', naam: 'Bestellijst borden', uitleg: 'Aantallen per bord en formaat, met reserve (CSV).', module: 'signalisatie', soort: 'export' });
