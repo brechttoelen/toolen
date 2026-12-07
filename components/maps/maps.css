@@ -3645,3 +3645,4 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
   .dl-blad .pf-bandsoort { width: 86px; }
   .dl-blad .naar { flex-direction: column; gap: 6px; align-items: flex-end; }
 }
+.fm-deel-renders { display: flex; flex-wrap: wrap; gap: 6px; }
