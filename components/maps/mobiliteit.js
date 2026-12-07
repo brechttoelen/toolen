@@ -42,8 +42,13 @@ export const TELT = [['wagens', 'Wagens'], ['fietsen', 'Fietsen'], ['bussen', 'B
 export const isTbc = (p) => p?.mob?.status === 'tbc';
 // Types parking: de drie gebruikelijke, plus elk type dat in dit plan al op een parking staat. Een nieuw type maak je
 // door het op een parking te zetten; een type dat nergens meer gebruikt wordt, verdwijnt vanzelf uit de keuzelijst.
+// Een parking kan op een dag een andere functie hebben (bv. zondag busparking, de andere dagen accreditatie): per dag
+// mogen voor wie, type, telt als en zone afwijken (mob.dagen[dag].doelgroep / type / telt / groep).
+export const DAG_FUNCTIE = ['doelgroep', 'type', 'telt', 'groep'];
+export const heeftDagFunctie = (mob, dag) => { const d = mob?.dagen?.[dag]; return !!d && DAG_FUNCTIE.some((k) => d[k]); };
+const mobOpDag = (mob, dag) => (dag && heeftDagFunctie(mob, dag) ? { ...mob, ...Object.fromEntries(DAG_FUNCTIE.filter((k) => mob.dagen[dag][k]).map((k) => [k, mob.dagen[dag][k]])), dagFunctie: true } : mob);
 export const MOB_TYPES = ['Park & Shuttle', 'Park & Walk', 'Park & Bike'];
-export const mobTypes = (r, extra = null) => [...new Set([...MOB_TYPES, ...((r?.parkings || []).map((p) => p.mob?.type)), extra].filter(Boolean))];
+export const mobTypes = (r, extra = null) => [...new Set([...MOB_TYPES, ...((r?.parkings || []).flatMap((p) => [p.mob?.type, ...Object.values(p.mob?.dagen || {}).map((d) => d?.type)])), extra].filter(Boolean))];
 export const teltAls = (p) => (TELT.some(([k]) => k === p?.mob?.telt) ? p.mob.telt : 'wagens');
 export const MARGE_M = 5; // materiaal binnen deze afstand van een parking hoort er vanzelf bij
 export const mobInst = (plan) => ({ groepen: [], bezoekers: null, dagen: [], ...(plan?.instellingen?.mobiliteit || {}) });
@@ -134,7 +139,7 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
   const dagId = dag && (inst.dagen || []).some((d) => d.id === dag) ? dag : null;
   // Elk getekend vlak apart; daarna worden de delen van één parking samengeteld.
   const vlakken = zichtbaar.filter((i) => mobVan(i)?.soort === 'parking' && i.geometrie.type === 'Polygon').map((it) => {
-    const mob = mobVan(it); let n = 0; let poly = null; let rand = null; let bbox = null; const wagenIds = new Set();
+    const mob = mobOpDag(mobVan(it), dagId); let n = 0; let poly = null; let rand = null; let bbox = null; const wagenIds = new Set();
     try {
       poly = turf.polygon(it.geometrie.coordinates); rand = turf.lineString(it.geometrie.coordinates[0]); bbox = turf.bbox(poly);
       const [x0, y0, x1, y1] = bbox;
@@ -179,7 +184,7 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
   // het aantal dat opgegeven is en staan in elke lijst, maar hebben geen vlak, dus geen plek op de kaart.
   for (const l of Array.isArray(inst.los) ? inst.los : []) {
     if (!l || !l.id) continue;
-    const mob = { ...(l.mob || {}), soort: 'parking' };
+    const mob = mobOpDag({ ...(l.mob || {}), soort: 'parking' }, dagId);
     const it = { id: `los:${l.id}`, naam: l.naam || 'Parking', geometrie: null, laag_id: null, velden: { mob }, los: l.id };
     const zelf = Number(mob.plaatsen) > 0 ? Number(mob.plaatsen) : null;
     const d = dagId ? mob.dagen?.[dagId] : null;
@@ -353,7 +358,9 @@ export function parkingFocus(r, id) {
   for (const m of p.materiaal) for (const x of m.ids) set.add(x);
   for (const x of [...p.routes, ...p.shuttles, ...p.haltes]) set.add(x.it.id);
   for (const [id, q] of r.nabijVan || []) if (q === p) set.add(id);
-  for (const x of [...(r.eventzones || []), ...(r.ingangen || [])]) set.add(x.it.id); // waar men naartoe gaat blijft altijd in beeld
+  // Waar men naartoe gaat blijft in beeld: is er een ingang gekoppeld, dan alleen die; anders alle ingangen.
+  for (const x of r.eventzones || []) set.add(x.it.id);
+  for (const x of p.ingang ? [p.ingang] : r.ingangen || []) set.add(x.it.id);
   return set;
 }
 
@@ -396,6 +403,8 @@ export function zoneFocus(r, groepId) {
   const set = new Set();
   for (const p of g.parkings) for (const id of parkingFocus(r, p.it.id) || []) set.add(id);
   for (const x of [...g.zones, ...g.routes, ...g.shuttles, ...g.haltes, ...(r.eventzones || []), ...(r.ingangen || [])]) set.add(x.it.id);
+  // Zijn er ingangen gekoppeld (aan de zone of aan haar parkings), dan blijven alleen die in beeld.
+  { const gekoppeld = new Set(g.parkings.map((p) => p.ingang?.it.id).filter(Boolean)); if (gekoppeld.size) for (const x of r.ingangen || []) if (!gekoppeld.has(x.it.id)) set.delete(x.it.id); }
   // Alles wat in de omgeving van haar parkings staat, in de lagen die aan de zone gekoppeld zijn, of binnen haar gebied.
   const lagen = new Set(g.laag_ids || []); const eigen = new Set(g.parkings);
   const gebieden = g.zones.map((z) => { try { return turf.polygon(z.it.geometrie.coordinates); } catch { return null; } }).filter(Boolean);

@@ -198,3 +198,18 @@ describe('status van een parking', () => {
     expect(r.plaatsenTbc).toBe(40);
   });
 });
+
+describe('andere functie op een dag', () => {
+  it('telt de parking die dag als bussen in een andere zone', () => {
+    const plan = { instellingen: { mobiliteit: { dagen: [{ id: 'za', naam: 'Zaterdag' }, { id: 'zo', naam: 'Zondag' }], groepen: [{ id: 'acc', naam: 'Accreditatie' }, { id: 'bus', naam: 'Bussen' }],
+      los: [{ id: 'n', naam: 'Northlaan', mob: { groep: 'acc', plaatsen: 60, doelgroep: 'Accreditatie', dagen: { zo: { telt: 'bussen', groep: 'bus', doelgroep: 'Supportersbussen', plaatsen: 20 } } } }] } } };
+    const reken = (dag) => mobBerekening({ plan, items: [], lagenMap: new Map(), elementenMap: new Map(), dag });
+    const za = reken('za'); const zo = reken('zo');
+    expect(za.plaatsen).toBe(60);
+    expect(za.groepen.find((g) => g.id === 'acc').parkings).toHaveLength(1);
+    expect(zo.plaatsen).toBe(0); // bussen tellen niet bij de wagens
+    expect(zo.groepen.find((g) => g.id === 'bus').parkings[0].mob.doelgroep).toBe('Supportersbussen');
+    expect(zo.groepen.find((g) => g.id === 'acc').parkings).toHaveLength(0);
+    expect(reken(null).groepen.find((g) => g.id === 'acc').parkings).toHaveLength(1); // zonder dag: de gewone functie
+  });
+});

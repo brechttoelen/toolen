@@ -3186,6 +3186,14 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
 .fm-mobaanpassen .fm-veld > .fm-sub { margin-top: 6px; }
 .fm-mobaanpassen .fm-mobchips { margin-top: 6px; }
 .fm-sectie:has(> .fm-mobkaart) { padding-bottom: 44px; }
+/* Velden in een blok: dezelfde marge binnenin als de leesregels (10px links en rechts) */
+.fm-mobkaart-blok .inhoud > .fm-veld, .fm-mobkaart-blok .inhoud > .fm-raster2, .fm-mobkaart-blok .inhoud > .fm-knop, .fm-mobkaart-blok .inhoud > .fm-mobdagfunctie { margin: 10px 10px 0; }
+.fm-mobkaart-blok .inhoud > .fm-raster2 { gap: 8px; }
+.fm-mobkaart-blok .inhoud > .fm-raster2 > .fm-veld { margin: 0; min-width: 0; }
+.fm-mobkaart-blok .inhoud > :last-child:not(.fm-mobkaart-rij):not(.leeg):not(.fm-sub) { margin-bottom: 10px; }
+.fm-mobkaart-blok .inhoud > .fm-mobkaart-rij + .fm-veld, .fm-mobkaart-blok .inhoud > .leeg + .fm-veld { border-top: 1px solid var(--fm-rand); margin: 0; padding: 10px; }
+.fm-mobkaart-blok .inhoud > .fm-veld + .fm-sub, .fm-mobkaart-blok .inhoud > .fm-raster2 + .fm-sub { border-top: 0; padding-top: 6px; }
+.fm-mobkaart-blok .inhoud select, .fm-mobkaart-blok .inhoud input:not([type="checkbox"]) { max-width: 100%; box-sizing: border-box; }
 
 /* Deellink Mobiliteit: meer ruimte voor de cijfers dan voor de kaart */
 .fm-mobdeel:not(.gsm) { width: min(64vw, 940px); }
@@ -3353,3 +3361,8 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
 .fm-moblabel.ingang { height: 20px; min-width: 0; padding: 0 6px; font-size: 10.5px; font-weight: 600; border-bottom-width: 0; background: #022056; color: #fff; cursor: default; }
 .fm-mobdeel3 .rij .naam i.tbc { font-style: normal; font-size: 10.5px; font-weight: 700; color: #8A4B00; border: 1px solid #E0A458; background: #FFF6E5; padding: 1px 5px; margin-left: 6px; }
 .fm-mobdeel3 .rij.tbc .cap { color: #8A4B00; font-weight: 600; }
+.fm-mobdagfunctie { margin-top: 8px; }
+.fm-mobdagfunctie summary { cursor: pointer; font-weight: 600; font-size: 12.5px; }
+.fm-mobdagfunctie .fm-veld { margin-top: 8px; }
+.fm-mobdagfunctie .fm-raster2 { margin-top: 4px; gap: 6px; }
+.fm-mobinfo .week button i { font-style: normal; color: #5B6472; font-weight: 400; flex: 1; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

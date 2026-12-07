@@ -4,7 +4,7 @@
 // plaatsen, parkings, shuttles met hun capaciteit en fietsstallingen. Verkeer en Wegwijzers hebben hun eigen paneel.
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { ModusKeuze } from './SignalisatiePaneel';
-import { mobBerekening, mobVan, groepenUitLagen, KLEUREN, M2_PER_PLAATS, MARGE_M, TELT, teltAls, mobTypes } from './mobiliteit';
+import { mobBerekening, mobVan, groepenUitLagen, KLEUREN, M2_PER_PLAATS, MARGE_M, TELT, teltAls, mobTypes, DAG_FUNCTIE, heeftDagFunctie } from './mobiliteit';
 import { Icoon } from './iconen';
 import { vraagTekst } from './dialoog';
 
@@ -142,7 +142,7 @@ function parkingVelden({ item, r, ro, zet, zetContact, neemOver, onWijzig, zoneK
   const ik = p.delen.find((x) => x.it.id === item.id);
   const g = r.groepen.find((x) => x.id === p.groep); const groepen = r.inst.groepen || [];
   const anderen = r.parkings.filter((x) => x.it.id !== item.id && !x.los);
-  const zetDag = (id, patch) => { const nu = { ...(m.dagen?.[id] || {}), ...patch }; if (nu.open !== false) delete nu.open; if (!(Number(nu.plaatsen) > 0)) delete nu.plaatsen; if (!nu.uren) delete nu.uren; const alle = { ...(m.dagen || {}) }; if (Object.keys(nu).length) alle[id] = nu; else delete alle[id]; zet({ dagen: Object.keys(alle).length ? alle : null }); };
+  const zetDag = (id, patch) => { const nu = { ...(m.dagen?.[id] || {}), ...patch }; if (nu.open !== false) delete nu.open; if (!(Number(nu.plaatsen) > 0)) delete nu.plaatsen; for (const k of ['uren', ...DAG_FUNCTIE]) if (!nu[k]) delete nu[k]; const alle = { ...(m.dagen || {}) }; if (Object.keys(nu).length) alle[id] = nu; else delete alle[id]; zet({ dagen: Object.keys(alle).length ? alle : null }); };
   const los = Array.isArray(r.inst.los) ? r.inst.los : [];
   const types = mobTypes(r, m.type);
   const kiesType = async (v) => { if (v !== '__nieuw') { zet({ type: v || null }); return; } const t = await vraagTekst('Naam van het nieuwe type', '', { titel: 'Nieuw type parking', ok: 'Toevoegen' }); if (t && t.trim()) zet({ type: t.trim() }); };
@@ -150,6 +150,7 @@ function parkingVelden({ item, r, ro, zet, zetContact, neemOver, onWijzig, zoneK
     hoofd,
     parking: (
       <>
+        <label className="fm-veld">Naam<TekstVeld waarde={item.naam} placeholder="Naam van de parking" uit={ro} onBewaar={(v) => onWijzig({ naam: v || '' })} /></label>
         {hoofd && !ro && neemOver && los.length > 0 && (
           <label className="fm-veld">Dit is een parking uit de fiche (nog te tekenen)
             <select value="" onChange={(e) => { if (e.target.value) neemOver(e.target.value); }}>
@@ -222,6 +223,31 @@ function parkingVelden({ item, r, ro, zet, zetContact, neemOver, onWijzig, zoneK
             </div>
           ); })}
         </div>
+        {hoofd && (
+          <details className="fm-mobdagfunctie" open={dagen.some((d) => heeftDagFunctie(m, d.id))}>
+            <summary>Andere functie op een dag</summary>
+            <div className="fm-sub">Bv. zondag busparking en de andere dagen accreditatie. Leeg = zoals hierboven bij Parking.</div>
+            {dagen.filter((d) => m.dagen?.[d.id]?.open !== false).map((d) => { const dd = m.dagen?.[d.id] || {}; return (
+              <div key={d.id} className="fm-veld"><b>{d.naam}</b>
+                <div className="fm-raster2">
+                  <TekstVeld waarde={dd.doelgroep} placeholder={m.doelgroep ? `Voor wie (${m.doelgroep})` : 'Voor wie'} uit={ro} onBewaar={(v) => zetDag(d.id, { doelgroep: v })} />
+                  <select value={dd.type || ''} disabled={ro} aria-label={`Type op ${d.naam}`} onChange={(e) => zetDag(d.id, { type: e.target.value || null })}>
+                    <option value="">Type{m.type ? ` (${m.type})` : ''}</option>
+                    {types.map((t) => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                  <select value={dd.telt || ''} disabled={ro} aria-label={`Telt als op ${d.naam}`} onChange={(e) => zetDag(d.id, { telt: e.target.value || null })}>
+                    <option value="">Telt als ({(TELT.find(([k]) => k === (m.telt || 'wagens')) || TELT[0])[1]})</option>
+                    {TELT.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+                  </select>
+                  <select value={dd.groep || ''} disabled={ro} aria-label={`Zone op ${d.naam}`} onChange={(e) => zetDag(d.id, { groep: e.target.value || null })}>
+                    <option value="">Zone{g ? ` (${g.naam})` : ''}</option>
+                    {groepen.map((x) => <option key={x.id} value={x.id}>{x.naam}</option>)}
+                  </select>
+                </div>
+              </div>
+            ); })}
+          </details>
+        )}
       </>
     ) : null,
     route: hoofd ? (

@@ -116,6 +116,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
       const m = mobVan(it); if (!m) continue;
       if (m.soort === 'zone') set.add(it.id);
       else if (lijn.includes(m.soort) && ((dag && !geldtOp(it, dag)) || (focus && !focus.has(it.id)) || (m.groep && !inLijst.has(m.groep)))) set.add(it.id); // ook niet van een zone zonder open parking
+      else if (m.soort === 'ingang' && focus && !focus.has(it.id)) set.add(it.id); // bij een gekoppelde ingang alleen die
     }
     for (const q of r.parkings) {
       if (past(q)) continue;
@@ -154,7 +155,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
       const ps = x.parkings.filter((q) => q.pos); if (!ps.length) continue;
       lijst.push({ pos: [ps.reduce((t, q) => t + q.pos[0], 0) / ps.length, ps.reduce((t, q) => t + q.pos[1], 0) / ps.length], tekst: g0(som(vast(x.parkings))), kleur: x.kleur, aan: false, klik: () => kiesZone(x.id) });
     }
-    for (const x of r.ingangen || []) lijst.push({ pos: x.pos, tekst: x.naam, kleur: '#022056', aan: false, ingang: true, klik: () => {} });
+    for (const x of r.ingangen || []) if (!focus || focus.has(x.it.id)) lijst.push({ pos: x.pos, tekst: x.naam, kleur: '#022056', aan: false, ingang: true, klik: () => {} });
     markers.current = lijst.map((x) => { const e = label(x.tekst, x.kleur, x.aan); if (x.ingang) e.classList.add('ingang'); e.addEventListener('click', (ev) => { ev.stopPropagation(); x.klik(); }); return new maplibregl.Marker({ element: e }).setLngLat(x.pos).addTo(map); });
     return () => { for (const m of markers.current) m.remove(); markers.current = []; };
   }, [map, groepen, zone, parking]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -241,9 +242,9 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
       <div className="cap"><b>{plaats(p)}</b><span>{EENHEID[teltAls(p)]}{dagNaam ? ` op ${dagNaam}` : ''}</span></div>
       {perDag.length > 0 && (
         <div className="week">
-          {perDag.map((d) => { const x = d.r.parkingVan.get(p.it.id); const open = x && !x.dicht; return (
+          {perDag.map((d) => { const x = d.r.parkingVan.get(p.it.id); const open = x && !x.dicht; const anders = perDag.some((y) => y.r.parkingVan.get(p.it.id)?.mob.dagFunctie); return (
             <button key={d.id} type="button" className={`${dag === d.id ? 'nu' : ''}${open ? '' : ' dicht'}`} aria-pressed={dag === d.id} onClick={() => kiesDag(d.id)}>
-              <span>{d.naam}</span><span>{open ? urenOp(p, d.id) || 'Open' : 'Dicht'}</span>
+              <span>{d.naam}</span>{open && anders ? <i>{[x.mob.doelgroep, x.mob.type].filter(Boolean).join(' · ')}</i> : null}<span>{open ? urenOp(p, d.id) || 'Open' : 'Dicht'}</span>
             </button>
           ); })}
         </div>

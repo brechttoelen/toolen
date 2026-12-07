@@ -2371,7 +2371,7 @@ export default function Editor({ planId }) {
       // Buiten Mobiliteit: aanrijroutes en shuttlelijnen zijn kilometers lange lijnen die niets met de opbouw te maken
       // hebben; parkings, haltes en al het materiaal staan er wel (dat staat fysiek op het terrein).
       else if (!mobR) { if (m.soort === 'aanrijroute' || m.soort === 'shuttle' || m.soort === 'eventzone') set.add(it.id); } // ingangen blijven wel staan
-      else if (fo && ['aanrijroute', 'shuttle', 'halte'].includes(m.soort) && !fo.has(it.id)) set.add(it.id);
+      else if (fo && ['aanrijroute', 'shuttle', 'halte', 'ingang'].includes(m.soort) && !fo.has(it.id)) set.add(it.id);
     }
     return set.size ? set : null;
   }, [items, mobR, mobZone, mobInstel, geselecteerd, extra]);

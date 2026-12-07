@@ -973,3 +973,9 @@ select.pf-mobveld { padding-left: 2px; }
 .pf-mobte { flex: none; font-size: 10.5px; font-weight: 600; color: #8A4B00; border: 1px solid #E0A458; background: #FFF6E5; padding: 2px 6px; white-space: nowrap; }
 select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-mob .zonekop .l.tbc { color: #8A4B00; font-weight: 600; }
+.pf-mobte.dag { color: #1D4E89; border-color: #9DBBE0; background: #EEF4FB; }
+.pf-mobfunctie { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 4px 16px 6px 16px; min-width: 1290px; box-sizing: border-box; border-left: 10px solid #98A2B3; border-bottom: 1px solid #EEF1F5; background: #FAFBFD; }
+.pf-mobfunctie .l { font-size: 11px; color: #667085; }
+.pf-mobfunctie .dag { display: flex; align-items: center; gap: 4px; }
+.pf-mobfunctie .dag b { font-size: 12px; margin-right: 2px; }
+.pf-mobfunctie .dag .pf-mobveld { width: 120px; }

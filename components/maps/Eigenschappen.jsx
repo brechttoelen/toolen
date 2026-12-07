@@ -1499,7 +1499,7 @@ export default function Eigenschappen(props) {
         {tab === 'stroom' && lichtJsx}
         {tab === 'stroom' && <StroomSectie item={item} el={el} items={items} elementenMap={elementenMap} ro={ro} isLijn={isLijn} vast={vast} open
           onZet={(patch) => onWijzig({ velden: { ...velden, stroom: { ...(velden.stroom || {}), ...patch } } })} onKabel={onKabel} />}
-        {tab === 'in' && <>{!stroomTab && lichtJsx}{metBinnen ? <div className="fm-sectie">{binnenplanJsx}</div> : binnenplanJsx}{materiaalJsx}{instellenKop}{matenEnOpstelling}{!isBouwer && bouwerBlokken}{labelVinkjes && <div className="fm-sectie">{labelVinkjes}</div>}</>}
+        {tab === 'in' && <>{!stroomTab && lichtJsx}{metBinnen ? <div className="fm-sectie">{binnenplanJsx}</div> : binnenplanJsx}{item.velden?.mob?.soort !== 'parking' && materiaalJsx}{instellenKop}{item.velden?.mob?.soort !== 'parking' && matenEnOpstelling}{!isBouwer && bouwerBlokken}{labelVinkjes && <div className="fm-sectie">{labelVinkjes}</div>}</>}
         {tab === 'binnen' && <div className="fm-sectie">{binnenplanJsx}</div>}
         {tab === 'stijl' && metStijl && renderStijl()}
         {tab === 'planning' && <PlanningBlok items={[item]} plan={plan} schrijven={schrijven} elementenMap={elementenMap} groepAantal={groepAantal} groepNaam={groepNaam} />}

@@ -9,7 +9,7 @@ import { useMemo, useState } from 'react';
 import { Bewaarveld, TabNotities } from './gedeeld';
 import { OudeParkinglijst } from './TabLocaties';
 import { bevestig, vraagTekst } from '../maps/dialoog';
-import { mobBerekening, mobVan, teltAls, isTbc, mobTypes, TELT } from '../maps/mobiliteit';
+import { mobBerekening, mobVan, teltAls, isTbc, mobTypes, TELT, DAG_FUNCTIE, heeftDagFunctie } from '../maps/mobiliteit';
 
 const g0 = (x) => Number(x || 0).toLocaleString('nl-BE', { maximumFractionDigits: 0 });
 const nieuwId = () => Math.random().toString(36).slice(2, 10);
@@ -21,6 +21,7 @@ export default function TabMobiliteit({ f }) {
   const inst = f.plan.instellingen?.mobiliteit || {};
   const dagen = Array.isArray(inst.dagen) ? inst.dagen : [];
   const [dagKeuze, setDag] = useState(null);
+  const [functieOpen, setFunctieOpen] = useState({}); // per parking: de regel "andere functie per dag" open
   const dag = dagen.some((d) => d.id === dagKeuze) ? dagKeuze : dagen[0]?.id || null;
   const lagenMap = useMemo(() => new Map((f.lagen || []).map((l) => [l.id, l])), [f.lagen]);
   const elementenMap = useMemo(() => new Map((f.elementen || []).map((e) => [e.id, e])), [f.elementen]);
@@ -36,12 +37,12 @@ export default function TabMobiliteit({ f }) {
   const zetMob = (p, patch) => {
     const schoon = (m) => { const n = { ...m, ...patch }; for (const k of Object.keys(n)) if (n[k] == null || n[k] === '') delete n[k]; return n; };
     if (p.los) return zetLos(p.los, (x) => ({ ...x, mob: schoon(x.mob || {}) }));
-    return f.itemWijzig(p.it.id, { velden: { ...(p.it.velden || {}), mob: { ...schoon(p.mob), soort: 'parking' } } });
+    return f.itemWijzig(p.it.id, { velden: { ...(p.it.velden || {}), mob: { ...schoon(mobVan(p.it)), soort: 'parking' } } });
   };
   const zetNaam = (p, naam) => (p.los ? zetLos(p.los, (x) => ({ ...x, naam })) : f.itemWijzig(p.it.id, { naam }));
   const zetDagVan = (p, id, patch) => {
     const nu = { ...(p.mob.dagen?.[id] || {}), ...patch };
-    if (nu.open !== false) delete nu.open; if (!(Number(nu.plaatsen) > 0)) delete nu.plaatsen; if (!nu.uren) delete nu.uren;
+    if (nu.open !== false) delete nu.open; if (!(Number(nu.plaatsen) > 0)) delete nu.plaatsen; for (const k of ['uren', ...DAG_FUNCTIE]) if (!nu[k]) delete nu[k];
     const alle = { ...(p.mob.dagen || {}) }; if (Object.keys(nu).length) alle[id] = nu; else delete alle[id];
     return zetMob(p, { dagen: Object.keys(alle).length ? alle : null });
   };
@@ -63,6 +64,14 @@ export default function TabMobiliteit({ f }) {
   const getal = (v) => { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) && n > 0 ? Math.round(n) : null; };
 
   // ---- De lijst: alle parkings per zone (ook de gesloten), zones in de volgorde van het plan ----
+  const groepenVan = (rr) => {
+    const uit = rr.groepen.map((g) => ({ id: g.id, naam: g.naam, kleur: g.kleur || '#686D76', afrit: g.afrit || '', ingang: g.ingang || '', shuttles: g.shuttles || [], parkings: g.parkings }));
+    if (rr.zonderGroep.length) uit.push({ id: '', naam: 'Zonder zone', kleur: '#98A2B3', afrit: '', ingang: '', shuttles: [], parkings: rr.zonderGroep, zonder: true });
+    return uit;
+  };
+  const groepenDag = useMemo(() => groepenVan(rDag), [rDag]); // eslint-disable-line react-hooks/exhaustive-deps
+  // In Per dag: heeft de parking die dag een eigen functie, dan pas je die aan; anders haar gewone gegevens.
+  const zetFunctie = (p, veld, v) => (dag && heeftDagFunctie(p.mob, dag) ? zetDagVan(p, dag, { [veld]: v }) : zetMob(p, { [veld]: v }));
   const groepen = useMemo(() => {
     const uit = r.groepen.map((g) => ({ id: g.id, naam: g.naam, kleur: g.kleur || '#686D76', afrit: g.afrit || '', ingang: g.ingang || '', shuttles: g.shuttles || [], parkings: g.parkings }));
     if (r.zonderGroep.length) uit.push({ id: '', naam: 'Zonder zone', kleur: '#98A2B3', afrit: '', ingang: '', shuttles: [], parkings: r.zonderGroep, zonder: true });
@@ -83,6 +92,7 @@ export default function TabMobiliteit({ f }) {
     <div className="naam">
       <Bewaarveld klasse="pf-mobveld vet" waarde={p.los ? (los.find((x) => x.id === p.los)?.naam || '') : p.naam} uit={!s} label="Naam van de parking" placeholder="Naam van de parking" selecteer={!!p.los && !p.it.naam.trim()} onBewaar={(v) => zetNaam(p, v.trim())} />
       {p.los && <span className="pf-mobte">Nog te tekenen</span>}
+      {p.mob.dagFunctie && <span className="pf-mobte dag">Functie van deze dag</span>}
     </div>
   );
   const statusVeld = (p) => (
@@ -91,8 +101,8 @@ export default function TabMobiliteit({ f }) {
       <option value="tbc">TBC</option>
     </select>
   );
-  const typeVeld = (p) => (
-    <select className="pf-mobveld" value={p.mob.type || ''} disabled={!s} aria-label="Type" onChange={async (e) => { const v = e.target.value; if (v !== '__nieuw') { zetMob(p, { type: v || null }); return; } const t = await vraagTekst('Naam van het nieuwe type', '', { titel: 'Nieuw type parking', ok: 'Toevoegen' }); if (t && t.trim()) zetMob(p, { type: t.trim() }); }}>
+  const typeVeld = (p, zet = (v) => zetMob(p, { type: v })) => (
+    <select className="pf-mobveld" value={p.mob.type || ''} disabled={!s} aria-label="Type" onChange={async (e) => { const v = e.target.value; if (v !== '__nieuw') { zet(v || null); return; } const t = await vraagTekst('Naam van het nieuwe type', '', { titel: 'Nieuw type parking', ok: 'Toevoegen' }); if (t && t.trim()) zet(t.trim()); }}>
       <option value="">{teltAls(p) !== 'wagens' ? EENHEID[teltAls(p)] : 'Geen'}</option>
       {mobTypes(r).map((t) => <option key={t} value={t}>{t}</option>)}
       <option value="__nieuw">+ Nieuw type</option>
@@ -151,7 +161,7 @@ export default function TabMobiliteit({ f }) {
           </div>
           <div className="pf-mobvak">
             <div className="pf-mobrooster dag kop"><span>Open</span><span>Parking</span><span>Status</span><span>Type</span><span>Voor</span><span>Uren</span><span className="r">Capaciteit</span><span>Opstappunt</span><span>Eigenaar</span><span>Telefoon</span><span /></div>
-            {groepen.map((g) => { const open = g.parkings.filter((p) => !(op(p, dag) || p).dicht); return (
+            {groepenDag.map((g) => { const open = g.parkings.filter((p) => !(op(p, dag) || p).dicht); return (
               <div key={g.id || 'zonder'}>
                 {zoneKop(g, <><span className="l">{dagen.length ? `${open.length} van ${g.parkings.length} open` : `${g.parkings.length} ${g.parkings.length === 1 ? 'Parking' : 'Parkings'}`}</span>{plusTbc(g.parkings.map((p) => op(p, dag) || p)) && <span className="l tbc">{plusTbc(g.parkings.map((p) => op(p, dag) || p))}</span>}<b className="tot">{g0(som(vast(g.parkings.map((p) => op(p, dag) || p))))}</b></>)}
                 {g.parkings.map((p) => { const x = op(p, dag) || p; const dd = p.mob.dagen?.[dag] || {}; const o = !x.dicht; return (
@@ -159,8 +169,8 @@ export default function TabMobiliteit({ f }) {
                     <span>{dag ? <input type="checkbox" checked={o} disabled={!s} aria-label={`${p.naam} open op ${dagNaam}`} onChange={(e) => zetDagVan(p, dag, { open: e.target.checked ? true : false })} /> : null}</span>
                     {naamVeld(p)}
                     {statusVeld(p)}
-                    {typeVeld(p)}
-                    <Bewaarveld klasse="pf-mobveld" waarde={p.mob.doelgroep || ''} uit={!s} label="Voor wie" placeholder="Voor wie" onBewaar={(v) => zetMob(p, { doelgroep: v.trim() })} />
+                    {typeVeld(p, (v) => zetFunctie(p, 'type', v))}
+                    <Bewaarveld klasse="pf-mobveld" waarde={p.mob.doelgroep || ''} uit={!s} label="Voor wie" placeholder="Voor wie" onBewaar={(v) => zetFunctie(p, 'doelgroep', v.trim())} />
                     {dag ? <Bewaarveld klasse="pf-mobveld" waarde={o ? dd.uren || '' : ''} uit={!s || !o} label={`Uren op ${dagNaam}`} placeholder={o ? 'Uren' : 'Dicht'} onBewaar={(v) => zetDagVan(p, dag, { uren: v.trim() })} /> : <span />}
                     {dag
                       ? <Bewaarveld klasse="pf-mobveld r vet" waarde={o ? dd.plaatsen || '' : ''} uit={!s || !o} label={`Capaciteit op ${dagNaam}`} placeholder={o ? (p.zelf != null ? g0(p.zelf) : standaard(p)) : ''} onBewaar={(v) => zetDagVan(p, dag, { plaatsen: getal(v) })} />
@@ -209,9 +219,9 @@ export default function TabMobiliteit({ f }) {
           {groepen.map((g) => (
             <div key={g.id || 'zonder'}>
               {zoneKop(g, <span className="l">{g.parkings.length} {g.parkings.length === 1 ? 'Parking' : 'Parkings'}</span>)}
-              {g.parkings.map((p) => (
+              {g.parkings.map((p) => [(
                 <div key={p.it.id} className="pf-mobrooster park rij" style={{ borderLeftColor: g.kleur, '--dagen': Math.max(1, perDag.length) }}>
-                  {naamVeld(p)}
+                  <span className="naam">{naamVeld(p)}{s && dagen.length > 0 && <button type="button" className="pf-link" style={{ flex: 'none', fontSize: 11.5 }} aria-expanded={!!(functieOpen[p.it.id] ?? dagen.some((d) => heeftDagFunctie(p.mob, d.id)))} onClick={() => setFunctieOpen((o) => ({ ...o, [p.it.id]: !(o[p.it.id] ?? dagen.some((d) => heeftDagFunctie(p.mob, d.id))) }))}>Per dag anders</button>}</span>
                   {statusVeld(p)}
                   <select className="pf-mobveld" value={p.groep || ''} disabled={!s} aria-label="Zone" onChange={(e) => zetMob(p, { groep: e.target.value || null })}>
                     <option value="">Geen zone</option>
@@ -233,7 +243,20 @@ export default function TabMobiliteit({ f }) {
                   {!perDag.length && <span />}
                   {eigenaarVeld(p)}
                 </div>
-              ))}
+              ), (functieOpen[p.it.id] ?? dagen.some((d) => heeftDagFunctie(p.mob, d.id))) && (
+                <div key={`${p.it.id}-functie`} className="pf-mobfunctie" style={{ borderLeftColor: g.kleur }}>
+                  <span className="l">Andere functie op een dag (leeg = zoals hierboven)</span>
+                  {dagen.filter((d) => p.mob.dagen?.[d.id]?.open !== false).map((d) => { const dd = p.mob.dagen?.[d.id] || {}; return (
+                    <span key={d.id} className="dag">
+                      <b>{d.naam}</b>
+                      <Bewaarveld klasse="pf-mobveld" waarde={dd.doelgroep || ''} uit={!s} label={`Voor wie op ${d.naam}`} placeholder="Voor wie" onBewaar={(v) => zetDagVan(p, d.id, { doelgroep: v.trim() })} />
+                      <select className="pf-mobveld" value={dd.type || ''} disabled={!s} aria-label={`Type op ${d.naam}`} onChange={(e) => zetDagVan(p, d.id, { type: e.target.value || null })}><option value="">Type</option>{mobTypes(r).map((t) => <option key={t} value={t}>{t}</option>)}</select>
+                      <select className="pf-mobveld" value={dd.telt || ''} disabled={!s} aria-label={`Telt als op ${d.naam}`} onChange={(e) => zetDagVan(p, d.id, { telt: e.target.value || null })}><option value="">Telt als</option>{TELT.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
+                      <select className="pf-mobveld" value={dd.groep || ''} disabled={!s} aria-label={`Zone op ${d.naam}`} onChange={(e) => zetDagVan(p, d.id, { groep: e.target.value || null })}><option value="">Zone</option>{(inst.groepen || []).map((x) => <option key={x.id} value={x.id}>{x.naam}</option>)}</select>
+                    </span>
+                  ); })}
+                </div>
+              )])}
             </div>
           ))}
         </div>
