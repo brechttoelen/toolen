@@ -240,7 +240,7 @@ export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, conta
         y += kh + 7;
         if (b.stappen) {
           y = tabel(y, [{ t: 'Stap', w: 12 }, { t: 'Aanwijzing', w: 66 }, { t: 'Weg', w: B - 12 - 66 - 22 }, { t: 'Daarna', w: 22, r: true }], b.stappen.map((st, i) => ({ vetKol: [0, 1], c: [String(i + 1), st.tekst, st.weg, afstandTekst(st.m)] })));
-          if (b.afwijking > 0.05) { tekst(`Let op: de beschrijving is ${afstandTekst(b.meter)} lang en de getekende lijn ${afstandTekst(b.getekend)}. De routedienst volgt op een stuk een andere weg dan de lijn; controleer de stappen op de kaart.`.match(/.{1,118}(\s|$)/g).forEach((regel, k) => tekst(regel.trim(), M, y + 5 + k * 3.8, { maat: 8, vet: true })); meldingen.push(`De beschrijving van ${x.naam} wijkt af van de getekende lijn.`); }
+          if (b.afwijking > 0.05) { `Let op: de beschrijving is ${afstandTekst(b.meter)} lang en de getekende lijn ${afstandTekst(b.getekend)}. De routedienst volgt op een stuk een andere weg dan de lijn; controleer de stappen op de kaart.`.match(/.{1,118}(\s|$)/g).forEach((regel, k) => tekst(regel.trim(), M, y + 5 + k * 3.8, { maat: 8, vet: true })); meldingen.push(`De beschrijving van ${x.naam} wijkt af van de getekende lijn.`); }
           else tekst('De stappen volgen de getekende lijn. De afstand in de laatste kolom is wat je na die aanwijzing rijdt.', M, y + 5, { maat: 7.5, kleur: GRIJS, breed: B });
         } else { tekst(`Geen routebeschrijving: ${b.fout || 'onbekende fout'}`, M, y + 5, { maat: 9, kleur: GRIJS }); meldingen.push(`Geen routebeschrijving voor ${x.naam}.`); }
       }
