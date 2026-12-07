@@ -3655,7 +3655,7 @@ html:has(.dl-pagina), body:has(.dl-pagina) { overflow-x: hidden; max-width: 100%
 @media (max-width: 760px) {
   .dl-blad .pf-tabvak.dl-planvak { overflow-x: visible; }
   .dl-blad .pf-tabel { table-layout: fixed; width: 100%; }
-  .dl-blad .pf-tabel td { overflow-wrap: anywhere; }
+  .dl-blad .pf-tabel td { overflow-wrap: break-word; }
   .dl-stapel .pf-tabel thead { display: none; }
   .dl-stapel .pf-tabel, .dl-stapel .pf-tabel tbody, .dl-stapel .pf-tabel tr, .dl-stapel .pf-tabel td { display: block; width: auto; }
   .dl-stapel .pf-tabel tr { padding: 8px 4px; border-top: 1px solid #EEF1F5; }
@@ -3675,4 +3675,10 @@ html:has(.dl-pagina), body:has(.dl-pagina) { overflow-x: hidden; max-width: 100%
   .dl-planning .pf-tabel th:nth-child(2) { width: 52px !important; }
   .dl-planning .pf-tabel th:last-child { width: 78px !important; }
   .dl-planning .naar button { font-size: 12px; }
+}
+@media (max-width: 760px) {
+  .dl-blad .pf-bandwat { flex-direction: column; gap: 0; align-items: flex-start; }
+  .dl-blad .pf-bandsoort { width: auto; }
+  .dl-blad .pf-bandwat > span:last-child { min-width: 0; }
+  .dl-blad .pf-tabel td { overflow-wrap: break-word; word-break: normal; }
 }
