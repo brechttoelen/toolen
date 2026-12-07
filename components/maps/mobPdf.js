@@ -20,14 +20,18 @@ const km1 = (v) => Number(v || 0).toLocaleString('nl-BE', { maximumFractionDigit
 const hoofdletter = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : '');
 const GRIJS = [91, 100, 114]; const LIJN = [208, 213, 221]; const ZWART = [16, 24, 40];
 
-function wachtIdle(map, ms = 20000) {
-  return new Promise((ok) => {
-    let klaar = false;
-    const t = setTimeout(() => { if (!klaar) { klaar = true; ok(false); } }, ms);
-    const check = () => { if (!klaar && map.loaded() && map.areTilesLoaded()) { klaar = true; clearTimeout(t); ok(true); } };
-    map.once('idle', check);
-    setTimeout(check, 400);
-  });
+// Wachten tot de kaart echt klaar is: alle tegels van het nieuwe kader binnen en drie keer na elkaar stil. Eén keer
+// "idle" volstaat niet: vlak na het verleggen van het kader meldt de kaart zich nog even klaar met de oude tegels,
+// en dan staan er vlakken in een andere scherpte of tint op de foto.
+async function wachtKlaar(map, ms = 30000) {
+  const slaap = (t) => new Promise((ok) => setTimeout(ok, t));
+  const t0 = Date.now(); let goed = 0;
+  await slaap(250);
+  while (Date.now() - t0 < ms) {
+    if (map.loaded() && map.areTilesLoaded() && !(map.isMoving && map.isMoving())) { goed += 1; if (goed >= 3) return true; } else goed = 0;
+    await slaap(250);
+  }
+  return false;
 }
 
 // Eén onzichtbare kaart voor alle kaartjes: per blad andere vormen erop, ander kader, en een beeld nemen.
@@ -54,7 +58,7 @@ async function kaartMaker(ondergrond, centrum) {
       doos.style.height = `${hoogteMm * PX}px`; map.resize();
       map.getSource('mob').setData({ type: 'FeatureCollection', features });
       if (kader) { if (kader[0] === kader[2] && kader[1] === kader[3]) map.jumpTo({ center: [kader[0], kader[1]], zoom: 17 }); else map.fitBounds([[kader[0], kader[1]], [kader[2], kader[3]]], { padding: rand, maxZoom, duration: 0 }); }
-      await wachtIdle(map);
+      await wachtKlaar(map);
       try { return map.getCanvas().toDataURL('image/jpeg', 0.82); } catch { return null; }
     },
     punt(lngLat, x0, y0) { const q = map.project(lngLat); return [x0 + q.x / PX, y0 + q.y / PX]; },
@@ -99,10 +103,15 @@ export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, conta
   };
   let eerste = true;
   const blad = () => { if (eerste) eerste = false; else doc.addPage(); return kop(); };
-  // Label op een kaart: wit vakje met de zonekleur als lijn eronder.
+  // Label op een kaart: wit vakje met de zonekleur als lijn eronder. Staat er op die plek al een label, dan schuift
+  // het opzij (rechts, links, onder, boven) tot het vrij staat.
+  let bezet = [];
   const etiket = (x, y, t, kleur, { vet = true, midden = true } = {}) => {
     doc.setFont('helvetica', vet ? 'bold' : 'normal'); doc.setFontSize(7.5);
-    const w = doc.getTextWidth(String(t)) + 3; const x0 = midden ? x - w / 2 : x;
+    const w = doc.getTextWidth(String(t)) + 3; let x0 = midden ? x - w / 2 : x;
+    const raakt = (ax, ay) => bezet.some((b) => ax < b.x + b.w + 0.6 && ax + w + 0.6 > b.x && ay < b.y + 5.6 && ay + 5.6 > b.y);
+    if (raakt(x0, y)) { for (const [dx, dy] of [[w + 1, 0], [-(w + 1), 0], [0, 6], [0, -6], [w + 1, 6], [-(w + 1), 6], [w + 1, -6], [-(w + 1), -6], [2 * (w + 1), 0], [0, 12]]) { if (!raakt(x0 + dx, y + dy)) { x0 += dx; y += dy; break; } } }
+    bezet.push({ x: x0, y, w });
     vlak(x0, y - 2.6, w, 4.4, [255, 255, 255]); if (kleur) vlak(x0, y + 1.8, w, 0.9, kleur);
     tk(ZWART); doc.text(String(t), x0 + 1.5, y + 0.6);
   };
@@ -116,7 +125,7 @@ export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, conta
       if (rij.balk) vlak(M, y, 1.8, rh, rij.balk);
       let x = M;
       const span = rij.span || 0; const spanW = span ? kol.slice(0, span).reduce((t, k) => t + k.w, 0) : 0;
-      rij.c.forEach((c, i) => { if (span && i > 0 && i < span) { x += 0; return; } const k = span && i === 0 ? { ...kol[0], w: spanW } : kol[i]; const gr = rij.grijs?.[i] || c === 'Dicht' || c === '—'; tekst(c, k.r ? x + k.w - 1.5 : x + (i === 0 && rij.balk ? 3.4 : 1.5), y + rh - 2, { maat: 8.5, vet: rij.vet || rij.vetKol?.includes(i), kleur: gr ? GRIJS : ZWART, rechts: !!k.r, breed: k.w - (i === 0 && rij.balk ? 5 : 2.5) }); x += k.w; });
+      rij.c.forEach((c, i) => { if (span && i > 0 && i < span) { x += 0; return; } const k = span && i === 0 ? { ...kol[0], w: spanW } : kol[i]; const gr = rij.grijs?.[i] || c === 'Dicht' || c === '—'; tekst(c, k.r ? x + k.w - 1.5 : x + (i === 0 && rij.balk ? 3.4 : 1.5) + (i === 0 ? rij.inspring || 0 : 0), y + rh - 2, { maat: 8.5, vet: rij.vet || rij.vetKol?.includes(i), kleur: gr ? GRIJS : ZWART, rechts: !!k.r, breed: k.w - (i === 0 && rij.balk ? 5 : 2.5) }); x += k.w; });
       lijn(M, y + rh, M + B, y + rh, rij.vet ? ZWART : LIJN, rij.vet ? 0.45 : 0.2);
       y += rh;
     }
@@ -138,6 +147,7 @@ export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, conta
     return f;
   };
   const kaartVak = (y, h, beeld) => {
+    bezet = [];
     if (beeld) doc.addImage(beeld, 'JPEG', M, y, B, h, undefined, 'FAST'); else { vlak(M, y, B, h, [238, 242, 234]); if (!meldingen.length) meldingen.push('De luchtfoto kon niet in de PDF: de kaartjes zijn zonder ondergrond.'); }
     doc.setDrawColor(ZWART[0], ZWART[1], ZWART[2]); doc.setLineWidth(0.25); doc.rect(M, y, B, h);
   };
@@ -177,7 +187,7 @@ export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, conta
       y = blad();
       vlak(M, y, 4, 13, g.kleur);
       tekst('Zone', M + 7, y + 4, { maat: 8, kleur: GRIJS }); tekst(g.naam, M + 7, y + 11.5, { maat: 20, vet: true, breed: 90 });
-      dagen.slice().reverse().forEach((d, i) => { const o = g.parkings.map((p) => opDag(p, d)).filter((q) => !q.dicht); const x = W - M - i * 27; tekst(d.naam, x, y + 4, { maat: 8, kleur: GRIJS, rechts: true }); tekst(o.length ? g0(som(vast(o))) : 'Dicht', x, y + 10.5, { maat: 13, vet: true, kleur: o.length ? ZWART : GRIJS, rechts: true }); if (som(o.filter(isTbc))) tekst(`+ ${g0(som(o.filter(isTbc)))} TBC`, x, y + 14, { maat: 7, kleur: GRIJS, rechts: true }); });
+      dagen.slice().reverse().forEach((d, i) => { const o = g.parkings.map((p) => opDag(p, d)).filter((q) => !q.dicht); const x = W - M - 1.5 - i * 26; tekst(d.naam, x, y + 4, { maat: 8, kleur: GRIJS, rechts: true }); tekst(o.length ? g0(som(vast(o))) : 'Dicht', x, y + 11.5, { maat: 13, vet: true, kleur: o.length ? ZWART : GRIJS, rechts: true }); if (som(o.filter(isTbc))) tekst(`+ ${g0(som(o.filter(isTbc)))} TBC`, x, y + 15, { maat: 7, kleur: GRIJS, rechts: true }); });
       if (!dagen.length) { tekst(g0(som(vast(g.parkings))), W - M, y + 10.5, { maat: 15, vet: true, rechts: true }); }
       y += 18;
       const ingangen = [...new Set(g.parkings.map((p) => p.ingang?.naam).filter(Boolean))];
@@ -191,18 +201,19 @@ export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, conta
       const getekend = g.parkings.filter((p) => p.delen.some((d) => d.it.geometrie));
       if (getekend.length) {
         const kh = 88; const fo = echte ? zoneFocus(r, echte.id) : null;
-        const geo = [...getekend.flatMap((p) => p.delen.map((d) => d.it.geometrie)), ...(g.routes || []).map((x) => x.it.geometrie)].filter(Boolean);
-        kaartVak(y, kh, await km.beeld(vormen(getekend, { routes: g.routes || [], shuttles: g.shuttles || [], licht: r.parkings.filter((p) => !g.parkings.includes(p)) }), bbox(geo), kh, { maxZoom: 17.5 }));
+        // Het kader volgt de parkings en haltes van de zone (met ruime rand); de hele aanrijroute staat op het overzicht.
+        const geo = [...getekend.flatMap((p) => p.delen.map((d) => d.it.geometrie)), ...(g.haltes || []).map((x) => x.it.geometrie)].filter(Boolean);
+        kaartVak(y, kh, await km.beeld(vormen(getekend, { routes: g.routes || [], shuttles: g.shuttles || [], licht: r.parkings.filter((p) => !g.parkings.includes(p)) }), bbox(geo), kh, { maxZoom: 17, rand: 110 }));
         g.parkings.forEach((p, i) => { if (!p.pos) return; const [x, yy] = km.punt(p.pos, M, y); if (x > M + 3 && x < M + B - 3 && yy > y + 3 && yy < y + kh - 3) etiket(x, yy, String(i + 1), g.kleur); });
         for (const x of (r.ingangen || []).filter((q) => !fo || fo.has(q.it.id))) { const [px, py] = km.punt(x.pos, M, y); if (px > M + 8 && px < M + B - 8 && py > y + 4 && py < y + kh - 4) etiket(px, py, x.naam, null, { vet: false }); }
-        tekst('Volle lijn: aanrijroute · Streeplijn: shuttle · Lichter vlak: TBC of andere zone', M, y + kh + 3.2, { maat: 7, kleur: GRIJS });
+        tekst('Volle lijn: aanrijroute (volledig op het overzicht) · Streeplijn: shuttle · Lichter vlak: TBC of andere zone', M, y + kh + 3.2, { maat: 7, kleur: GRIJS });
         y += kh + 6;
       }
-      const dk2 = dagen.length ? dagen.map((d) => ({ t: d.naam, w: 27, r: true })) : [{ t: 'Capaciteit', w: 26, r: true }];
+      const dk2 = dagen.length ? dagen.map((d) => ({ t: d.naam, w: 26, r: true })) : [{ t: 'Capaciteit', w: 26, r: true }];
       const vb = B - dk2.reduce((t, k) => t + k.w, 0);
-      y = tabel(y, [{ t: 'Nr', w: 8 }, { t: 'Parking', w: (vb - 8) * 0.4 }, { t: 'Type', w: (vb - 8) * 0.24 }, { t: 'Voor', w: (vb - 8) * 0.2 }, { t: 'Status', w: (vb - 8) * 0.16 }, ...dk2], [
+      y = tabel(y, [{ t: 'Nr', w: 8 }, { t: 'Parking', w: (vb - 8) * 0.38 }, { t: 'Type', w: (vb - 8) * 0.25 }, { t: 'Voor', w: (vb - 8) * 0.16 }, { t: 'Status', w: (vb - 8) * 0.21 }, ...dk2], [
         ...g.parkings.map((p, i) => ({ vetKol: [0, 1], c: [String(i + 1), p.naam, p.mob.type || (teltAls(p) !== 'wagens' ? EENHEID[teltAls(p)] : ''), p.mob.doelgroep || '', isTbc(p) ? 'TBC' : 'Bevestigd', ...(dagen.length ? dagen.map((d) => { const q = opDag(p, d); return q.dicht ? 'Dicht' : [p.mob.dagen?.[d.id]?.uren, plaats(q)].filter(Boolean).join(' · '); }) : [plaats(p)])] })),
-        { vet: true, span: 5, c: ['Totaal zone, bevestigd', '', '', '', '', ...(dagen.length ? dagen.map((d) => { const o = g.parkings.map((p) => opDag(p, d)).filter((q) => !q.dicht); return o.length ? g0(som(vast(o))) : 'Dicht'; }) : [g0(som(vast(g.parkings)))])] },
+        { vet: true, span: 5, inspring: 8, c: ['Totaal zone, bevestigd', '', '', '', '', ...(dagen.length ? dagen.map((d) => { const o = g.parkings.map((p) => opDag(p, d)).filter((q) => !q.dicht); return o.length ? g0(som(vast(o))) : 'Dicht'; }) : [g0(som(vast(g.parkings)))])] },
       ]);
 
       // Eén blad per parking
