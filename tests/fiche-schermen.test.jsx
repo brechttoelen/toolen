@@ -18,7 +18,7 @@ import { TabOverzicht, TabNotitiesPagina, TabInfo } from '../components/fiche/Ta
 const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 function fiche(wedstrijd = true) {
   const plan = { id: id(1), naam: 'Wevelgem', organisatie_id: id(2), locatie: 'Wevelgem', ...(wedstrijd ? { wedstrijd_van: '2026-03-29', wedstrijd_tot: '2026-03-29' } : {}),
-    instellingen: { fiche: { locaties: [{ id: 'l1', naam: 'CC Guldenberg', item_id: id(30), ruimtes: [{ naam: 'Zaal', functie: 'Jury' }] }], parkings: [{ id: 'p1', nr: '5', voor: 'Teams', locatie: 'Kortrijkstraat', wanneer: 'Zondag' }] } } };
+    instellingen: { locaties: [{ id: 'l1', naam: 'CC Guldenberg', item_id: id(30), ruimtes: [{ id: 'z1', naam: 'Zaal', functie: 'Jury' }] }], fiche: { locaties: [{ id: 'l1', naam: 'CC Guldenberg', item_id: id(30), ruimtes: [{ naam: 'Zaal', functie: 'Jury' }] }], parkings: [{ id: 'p1', nr: '5', voor: 'Teams', locatie: 'Kortrijkstraat', wanneer: 'Zondag' }] } } };
   const leveranciers = [{ id: id(10), naam: 'Delrue' }, { id: id(11), naam: 'Nammielicious' }, { id: id(12), naam: 'Gigant' }];
   const items = [{ id: id(30), naam: 'Aankomstzone', laag_id: id(40), element_id: id(50), velden: {} }, { id: id(31), naam: 'Trailer', element_id: id(51), velden: { herkomst: 'Delrue' }, groep_id: id(60) }];
   const d = {
@@ -63,6 +63,13 @@ describe('schermen van de fiche renderen zonder fouten', () => {
       expect(renderToString(<TaakPaneel f={f} taakId={id(101)} onSluit={() => {}} instelOpen />)).toContain('Deadline');
     });
   }
+  it('locaties toont uren en taken van de dag', () => {
+    const f = fiche(true);
+    f.d = { ...f.d, taken: [...f.d.taken, { id: id(110), titel: 'CC Guldenberg open', soort: 'Programma', openingsuren: true, locatie: 'loc:l1' }, { id: id(111), titel: 'Juryvergadering', locatie: 'ruimte:z1' }],
+      taak_dagen: [...f.d.taak_dagen, { id: id(210), taak_id: id(110), anker: 'start', dag: 0, uur_van: '09:00:00', uur_tot: '18:00:00' }, { id: id(211), taak_id: id(111), anker: 'start', dag: 0, uur_van: '08:00:00', uur_tot: '09:00:00' }] };
+    const html = renderToString(<TabLocaties f={f} />);
+    for (const t of ['CC Guldenberg', 'Zaal', 'Jury', '09:00', '18:00', 'Juryvergadering', 'Buiten openingsuren']) expect(html).toContain(t);
+  });
   it('planning toont taak, levering en programma op de juiste dag', () => {
     const f = fiche(true);
     const html = renderToString(<TabPlanning f={f} planId={f.plan.id} />);

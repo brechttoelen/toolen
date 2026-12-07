@@ -16,6 +16,7 @@ import RijKaart from './RijKaart';
 import { Icoon } from '../maps/iconen';
 import { bevestig } from '../maps/dialoog';
 import { teamVan, wieVan, teamNaam, getypteNamen, onthoudNaam, uitvoerdersVan } from './team';
+import { locaties as locatiesVan, plekIndex, plekNaam } from './locaties';
 
 export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige = null, volgende = null, instelOpen = false, nieuw = false, onLevering = null }) {
   const t = (f.d.taken || []).find((x) => x.id === taakId);
@@ -152,8 +153,14 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
   const laaggroepen = [...new Set(f.lagen.map((l) => l.map).filter(Boolean))];
   const koppel = (rij) => f.voegToe('taak_koppelingen', { taak_id: t.id, ...rij });
   // Plaatsen die al in de planning gebruikt zijn (vrije tekst), om opnieuw te kiezen; een nieuwe typ je en bevestig je met Tab of Enter.
-  const plaatsen = [...new Set((f.d.taken || []).map((x) => (x.waar_tekst || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'nl'));
+  // Locaties uit de fiche (en hun ruimtes) eerst: een taak op een locatie staat ook in de tab Locaties.
+  const locs = locatiesVan(f.plan, f.items);
+  const plekIdx = plekIndex(locs);
+  const plekOpties = locs.flatMap((l) => [{ id: `plek:${l.key}`, naam: l.naam, sub: l.soort || '', groep: 'Locatie' }, ...l.ruimtes.map((r) => ({ id: `plek:${r.key}`, naam: `${l.naam} – ${r.naam}`, groep: 'Locatie' }))]);
+  const plekNamen = new Set(plekOpties.map((o) => o.naam.toLowerCase()));
+  const plaatsen = [...new Set((f.d.taken || []).map((x) => (x.waar_tekst || '').trim()).filter(Boolean))].filter((n) => !plekNamen.has(n.toLowerCase())).sort((a, b) => a.localeCompare(b, 'nl'));
   const waarOpties = [
+    ...plekOpties,
     ...plaatsen.map((n) => ({ id: `plaats:${n}`, naam: n, groep: 'Plaats' })),
     ...f.lagen.map((l) => ({ id: `laag:${l.id}`, naam: l.naam, groep: 'Hele laag' })),
     ...laaggroepen.map((g) => ({ id: `map:${g}`, naam: g, groep: 'Laaggroep' })),
@@ -161,7 +168,8 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
     ...f.items.filter((i) => i.naam && !kop.some((x) => x.item_id === i.id)).map((i) => ({ id: `item:${i.id}`, naam: i.naam, sub: laagMap.get(i.laag_id)?.naam || (i.vast ? 'Vast item van de locatie' : ''), groep: 'Item op de kaart' })),
   ];
   const kiesWaar = (id) => {
-    if (id && String(id).startsWith('plaats:')) { w({ waar_tekst: String(id).slice(7) }); return; }
+    if (id && String(id).startsWith('plek:')) { const k = String(id).slice(5); const p = plekIdx.opKey.get(k); w({ locatie: k, waar_tekst: plekNaam(p) || null }); return; }
+    if (id && String(id).startsWith('plaats:')) { w({ waar_tekst: String(id).slice(7), locatie: null }); return; }
     if (!id) return;
     const [soort, ...rest] = id.split(':'); const v = rest.join(':');
     if (soort === 'laag') koppel({ soort: 'laag', laag_id: v, label: laagMap.get(v)?.naam });
@@ -379,8 +387,8 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
       {!t.voorbereiding && <>
       <div className="pf-blok"><b>Waar</b>
       {s ? <label className="pf-veld"><span className="t-label">Plaats · kies of typ een nieuwe (Tab of Enter)</span>
-          <Keuze waarde={null} opties={waarOpties} vrij tekst={t.waar_tekst || ''} label="Waar" leeg="Vrije tekst wissen" placeholder="Plaats, of een item, laag of groep op de kaart"
-            onChange={kiesWaar} onVrij={(v) => w({ waar_tekst: v || null })} style={{ width: '100%' }} /></label> : <span>{t.waar_tekst || 'Geen plaats'}</span>}
+          <Keuze waarde={t.locatie && plekIdx.opKey.has(t.locatie) ? `plek:${t.locatie}` : null} opties={waarOpties} vrij tekst={t.waar_tekst || ''} label="Waar" leeg="Plaats wissen" placeholder="Locatie, plaats, of een item, laag of groep op de kaart"
+            onChange={(id) => { if (!id) { w({ locatie: null, waar_tekst: null }); return; } kiesWaar(id); }} onVrij={(v) => w({ waar_tekst: v || null, locatie: null })} style={{ width: '100%' }} /></label> : <span>{t.waar_tekst || 'Geen plaats'}</span>}
       </div>
 
       <MachineBlok f={f} t={t} s={s} />
