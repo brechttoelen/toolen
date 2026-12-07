@@ -38,6 +38,8 @@ export const KLEUREN = ['#EAB308', '#7C3AED', '#EC4899', '#2563EB', '#DC2626', '
 
 // Wat een parking telt: wagens (standaard), of fietsen, bussen of campers. Alleen wagens gaan in het totaal.
 export const TELT = [['wagens', 'Wagens'], ['fietsen', 'Fietsen'], ['bussen', 'Bussen'], ['campers', 'Campers en teamvoertuigen']];
+// Status van een parking: bevestigd (standaard) of nog te bevestigen (TBC). TBC telt apart, niet bij het vaste totaal.
+export const isTbc = (p) => p?.mob?.status === 'tbc';
 export const teltAls = (p) => (TELT.some(([k]) => k === p?.mob?.telt) ? p.mob.telt : 'wagens');
 export const MARGE_M = 5; // materiaal binnen deze afstand van een parking hoort er vanzelf bij
 export const mobInst = (plan) => ({ groepen: [], bezoekers: null, dagen: [], ...(plan?.instellingen?.mobiliteit || {}) });
@@ -311,6 +313,7 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
     inst, dag: dagId, marge, eventzones, ingangen, groepen, parkings, parkingVan, bijVan, nabijVan, items: zichtbaar, materiaalLos: lijst(los), materiaalTotaal: lijst(totaal), zonderGroep, shuttles, alleShuttles, haltes, routes, zones, rekken, stallingen, bussenGetekend: bussenGetekend.length, zitStd,
     // Het totaal telt alleen parkeerplaatsen voor wagens; fietsen, bussen en campers staan er apart naast.
     plaatsen: parkings.filter((p) => teltAls(p) === 'wagens').reduce((t, p) => t + p.plaatsen, 0),
+    plaatsenTbc: parkings.filter((p) => teltAls(p) === 'wagens' && isTbc(p)).reduce((t, p) => t + p.plaatsen, 0),
     andere: TELT.filter(([k]) => k !== 'wagens').map(([k, naam]) => ({ k, naam, plaatsen: parkings.filter((p) => teltAls(p) === k).reduce((t, p) => t + p.plaatsen, 0), n: parkings.filter((p) => teltAls(p) === k && !p.dicht).length })).filter((x) => x.plaatsen > 0),
     perDoelgroep: (() => { const m = new Map(); for (const p of parkings) { if (teltAls(p) !== 'wagens' || p.dicht) continue; const k = (p.mob.doelgroep || '').trim() || 'Zonder doelgroep'; const x = m.get(k) || { naam: k, plaatsen: 0, n: 0 }; x.plaatsen += p.plaatsen; x.n += 1; m.set(k, x); } return [...m.values()].sort((a, b) => b.plaatsen - a.plaatsen); })(),
     // Wat daarvan alleen een schatting uit de oppervlakte is (parkings zonder opgegeven of geteld aantal).

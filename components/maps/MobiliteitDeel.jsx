@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import './kaartwerker';
-import { mobBerekening, mobVan, teltAls, geldtOp, zoneFocus, parkingFocus } from './mobiliteit';
+import { mobBerekening, mobVan, teltAls, isTbc, geldtOp, zoneFocus, parkingFocus } from './mobiliteit';
 import { kader as bbox } from './geo';
 
 const g0 = (x, d = 0) => Number(x || 0).toLocaleString('nl-BE', { maximumFractionDigits: d });
@@ -78,6 +78,8 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
   const plaats = (q) => (q.bron === 'geschat' ? `± ${g0(q.plaatsen)}` : g0(q.plaatsen));
   const som = (xs) => xs.reduce((t, q) => t + (q.plaatsen || 0), 0);
   const wagens = (xs) => xs.filter((q) => teltAls(q) === 'wagens');
+  // Cijfers tonen het bevestigde aantal; wat nog te bevestigen is (TBC) staat er apart naast.
+  const vast = (xs) => xs.filter((q) => !isTbc(q)); const tbcVan = (xs) => som(xs.filter(isTbc));
   const openOp = (rd) => rd.parkings.filter((q) => !q.dicht);
   const types = useMemo(() => [...new Set(wagens(openOp(r)).map((q) => q.mob.type || '').filter(Boolean))].sort(), [r]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (type !== 'alle' && !types.includes(type)) setType('alle'); }, [types, type]);
@@ -150,7 +152,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
     if (g) for (const q of g.parkings) { if (q.pos) lijst.push({ pos: q.pos, tekst: plaats(q), kleur: g.kleur, aan: q.it.id === parking, klik: () => kiesParking(q, false) }); }
     else for (const x of groepen) {
       const ps = x.parkings.filter((q) => q.pos); if (!ps.length) continue;
-      lijst.push({ pos: [ps.reduce((t, q) => t + q.pos[0], 0) / ps.length, ps.reduce((t, q) => t + q.pos[1], 0) / ps.length], tekst: g0(som(x.parkings)), kleur: x.kleur, aan: false, klik: () => kiesZone(x.id) });
+      lijst.push({ pos: [ps.reduce((t, q) => t + q.pos[0], 0) / ps.length, ps.reduce((t, q) => t + q.pos[1], 0) / ps.length], tekst: g0(som(vast(x.parkings))), kleur: x.kleur, aan: false, klik: () => kiesZone(x.id) });
     }
     for (const x of r.ingangen || []) lijst.push({ pos: x.pos, tekst: x.naam, kleur: '#022056', aan: false, ingang: true, klik: () => {} });
     markers.current = lijst.map((x) => { const e = label(x.tekst, x.kleur, x.aan); if (x.ingang) e.classList.add('ingang'); e.addEventListener('click', (ev) => { ev.stopPropagation(); x.klik(); }); return new maplibregl.Marker({ element: e }).setLngLat(x.pos).addTo(map); });
@@ -158,7 +160,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
   }, [map, groepen, zone, parking]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const kiesDag = (id) => { setDag(id); setMatOpen(false); };
-  const dagTabs = perDag.map((d) => { const w = wagens(openOp(d.r)); return { ...d, n: som(w), parkings: w.length, zones: new Set(w.map((q) => q.groep || 'zonder')).size }; });
+  const dagTabs = perDag.map((d) => { const w = wagens(openOp(d.r)); return { ...d, n: som(vast(w)), tbc: tbcVan(w), parkings: w.length, zones: new Set(w.map((q) => q.groep || 'zonder')).size }; });
   const urenOp = (q, d) => q.mob.dagen?.[d]?.uren || '';
   const onderRegel = (q) => [q.mob.doelgroep, q.mob.opstap ? `Opstap ${q.mob.opstap}` : null].filter(Boolean).join(' · ');
   const compact = (q) => [q.mob.type || (teltAls(q) !== 'wagens' ? EENHEID[teltAls(q)] : ''), q.mob.doelgroep, urenOp(q, dag)].filter(Boolean).join(' · ');
@@ -186,7 +188,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
         <div className="dagen" role="group" aria-label="Dag">
           {dagTabs.map((d) => (
             <button key={d.id} type="button" className={dag === d.id ? 'aan' : ''} aria-pressed={dag === d.id} onClick={() => kiesDag(d.id)}>
-              <span>{d.naam}</span><b>{g0(d.n)}</b><small>{d.parkings} {d.parkings === 1 ? 'Parking' : 'Parkings'}{gsm ? '' : ` open · ${d.zones} ${d.zones === 1 ? 'Zone' : 'Zones'}`}</small>
+              <span>{d.naam}</span><b>{g0(d.n)}</b><small>{d.tbc > 0 ? `+ ${g0(d.tbc)} TBC · ` : ''}{d.parkings} {d.parkings === 1 ? 'Parking' : 'Parkings'}{gsm || d.tbc > 0 ? '' : ` open · ${d.zones} ${d.zones === 1 ? 'Zone' : 'Zones'}`}</small>
             </button>
           ))}
         </div>
@@ -195,7 +197,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
         <div className="types" role="group" aria-label="Type parking">
           {!gsm && <span className="t">Type</span>}
           {['alle', ...types].map((t) => (
-            <button key={t} type="button" className={type === t ? 'aan' : ''} aria-pressed={type === t} onClick={() => { setType(t); setParking(null); }}>{t === 'alle' ? 'Alle types' : t} <b>{g0(som(wagens(openOp(r)).filter((q) => t === 'alle' || (q.mob.type || '') === t)))}</b></button>
+            <button key={t} type="button" className={type === t ? 'aan' : ''} aria-pressed={type === t} onClick={() => { setType(t); setParking(null); }}>{t === 'alle' ? 'Alle types' : t} <b>{g0(som(vast(wagens(openOp(r))).filter((q) => t === 'alle' || (q.mob.type || '') === t)))}</b></button>
           ))}
         </div>
       )}
@@ -212,11 +214,11 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
               <b>{x.naam}</b>
               <span className="info">{zoneInfo(x)}</span>
               <span className="aantal">{x.parkings.length} {x.parkings.length === 1 ? 'Parking' : 'Parkings'}</span>
-              <span className="cap">{g0(som(x.parkings))}{eenh ? <small>{eenh}</small> : null}</span>
+              <span className="cap">{g0(som(vast(x.parkings)))}{tbcVan(x.parkings) > 0 ? <small>+ {g0(tbcVan(x.parkings))} TBC</small> : eenh ? <small>{eenh}</small> : null}</span>
             </button>
             {!dim && x.parkings.map((q) => (
-              <button key={q.it.id} type="button" ref={(e) => { if (e) rijen.current.set(q.it.id, e); else rijen.current.delete(q.it.id); }} className={`rij${parking === q.it.id ? ' aan' : ''}`} aria-pressed={parking === q.it.id} onClick={() => (parking === q.it.id && !gsm ? setParking(null) : kiesParking(q))}>
-                <span className="naam"><span>{q.naam}</span><small className="breed">{onderRegel(q)}</small><small className="smal">{compact(q)}</small></span>
+              <button key={q.it.id} type="button" ref={(e) => { if (e) rijen.current.set(q.it.id, e); else rijen.current.delete(q.it.id); }} className={`rij${parking === q.it.id ? ' aan' : ''}${isTbc(q) ? ' tbc' : ''}`} aria-pressed={parking === q.it.id} onClick={() => (parking === q.it.id && !gsm ? setParking(null) : kiesParking(q))}>
+                <span className="naam"><span>{q.naam}{isTbc(q) ? <i className="tbc">TBC</i> : null}</span><small className="breed">{onderRegel(q)}</small><small className="smal">{compact(q)}</small></span>
                 <span className="kol">{q.mob.type || (teltAls(q) !== 'wagens' ? EENHEID[teltAls(q)] : '')}</span>
                 <span className="kol uren">{urenOp(q, dag) || (dag ? 'Open' : '')}</span>
                 <span className="cap">{plaats(q)}</span>
@@ -226,14 +228,14 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
         );
       })}
       {!groepen.length && <div className="leeg">Geen open parkings{dagNaam ? ` op ${dagNaam}` : ''}.</div>}
-      <div className="voet">± = Geschat uit de oppervlakte, nog geen vast aantal ingevuld. Fietsen, bussen en campers tellen niet mee in het dagtotaal voor wagens.</div>
+      <div className="voet">TBC = Nog te bevestigen; die plaatsen staan apart en zitten niet in het totaal. ± = Geschat uit de oppervlakte, nog geen vast aantal ingevuld. Fietsen, bussen en campers tellen niet mee in het dagtotaal voor wagens.</div>
     </div>
   );
 
   const info = p && (!gsm || scherm === 'kaart') ? (
     <div ref={kader} className={`fm-mobinfo${gsm ? ' gsm' : ''}`} style={{ borderTopColor: kleurVan(p) }}>
       <div className="boven">
-        <div className="titel"><b>{p.naam}</b><small>{[pg ? `Zone ${pg.naam}` : null, p.mob.type].filter(Boolean).join(' · ')}</small></div>
+        <div className="titel"><b>{p.naam}</b><small>{[pg ? `Zone ${pg.naam}` : null, p.mob.type, isTbc(p) ? 'TBC, nog te bevestigen' : null].filter(Boolean).join(' · ')}</small></div>
         <button className="fm-x" aria-label="Detail sluiten" onClick={() => setParking(null)}>×</button>
       </div>
       <div className="cap"><b>{plaats(p)}</b><span>{EENHEID[teltAls(p)]}{dagNaam ? ` op ${dagNaam}` : ''}</span></div>

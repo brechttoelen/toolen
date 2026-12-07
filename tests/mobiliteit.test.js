@@ -189,3 +189,12 @@ describe('parking uit de fiche, nog niet getekend', () => {
     expect(za.plaatsen).toBe(0);
   });
 });
+
+describe('status van een parking', () => {
+  it('telt TBC apart', () => {
+    const plan = { instellingen: { mobiliteit: { los: [{ id: 'a', naam: 'A', mob: { plaatsen: 100 } }, { id: 'b', naam: 'B', mob: { plaatsen: 40, status: 'tbc' } }] } } };
+    const r = mobBerekening({ plan, items: [], lagenMap: new Map(), elementenMap: new Map() });
+    expect(r.plaatsen).toBe(140);
+    expect(r.plaatsenTbc).toBe(40);
+  });
+});

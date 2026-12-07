@@ -165,6 +165,14 @@ function ParkingAanpassen({ item, r, ro, zet, zetContact = null, neemOver = null
         </div>
       )}
       {hoofd && (
+        <label className="fm-veld">Status
+          <select value={m.status === 'tbc' ? 'tbc' : ''} disabled={ro} onChange={(e) => zet({ status: e.target.value || null })}>
+            <option value="">Bevestigd</option>
+            <option value="tbc">TBC (nog te bevestigen, telt apart)</option>
+          </select>
+        </label>
+      )}
+      {hoofd && (
         <label className="fm-veld">Telt als
           <select value={teltAls(p)} disabled={ro} onChange={(e) => zet({ telt: e.target.value === 'wagens' ? null : e.target.value })}>
             {TELT.map(([k, t]) => <option key={k} value={k}>{t}{k === 'wagens' ? '' : ' (niet in het totaal)'}</option>)}

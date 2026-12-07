@@ -9,7 +9,7 @@ import { useMemo, useState } from 'react';
 import { Bewaarveld, TabNotities } from './gedeeld';
 import { OudeParkinglijst } from './TabLocaties';
 import { bevestig } from '../maps/dialoog';
-import { mobBerekening, mobVan, teltAls, TELT } from '../maps/mobiliteit';
+import { mobBerekening, mobVan, teltAls, isTbc, TELT } from '../maps/mobiliteit';
 
 const g0 = (x) => Number(x || 0).toLocaleString('nl-BE', { maximumFractionDigits: 0 });
 const nieuwId = () => Math.random().toString(36).slice(2, 10);
@@ -73,6 +73,9 @@ export default function TabMobiliteit({ f }) {
   const wagens = (xs) => xs.filter((q) => teltAls(q) === 'wagens');
   const som = (xs) => xs.reduce((t, q) => t + (q.plaatsen || 0), 0);
   const openOp = (rd) => rd.parkings.filter((q) => !q.dicht);
+  // Cijfers = bevestigd; TBC (nog te bevestigen) staat er apart naast.
+  const vast = (xs) => xs.filter((q) => !isTbc(q)); const tbcVan = (xs) => som(xs.filter(isTbc));
+  const plusTbc = (xs) => (tbcVan(xs) > 0 ? `+ ${g0(tbcVan(xs))} TBC` : '');
   const standaard = (p) => (p.zelf != null ? '' : p.los ? 'Aantal' : `± ${g0(p.standaard)}`);
   const shuttleUren = (g) => [...new Set(g.shuttles.map((x) => mobVan(x.it)?.uren).filter(Boolean))].join(', ');
   const zetShuttle = (g, v) => { if (g.shuttles.length === 1) { const it = g.shuttles[0].it; f.itemWijzig(it.id, { velden: { ...(it.velden || {}), mob: { ...mobVan(it), uren: v.trim() || undefined } } }); } };
@@ -82,6 +85,12 @@ export default function TabMobiliteit({ f }) {
       <Bewaarveld klasse="pf-mobveld vet" waarde={p.los ? (los.find((x) => x.id === p.los)?.naam || '') : p.naam} uit={!s} label="Naam van de parking" placeholder="Naam van de parking" selecteer={!!p.los && !p.it.naam.trim()} onBewaar={(v) => zetNaam(p, v.trim())} />
       {p.los && <span className="pf-mobte">Nog te tekenen</span>}
     </div>
+  );
+  const statusVeld = (p) => (
+    <select className={`pf-mobveld${isTbc(p) ? ' tbc' : ''}`} value={isTbc(p) ? 'tbc' : ''} disabled={!s} aria-label={`Status van ${p.naam}`} onChange={(e) => zetMob(p, { status: e.target.value || null })}>
+      <option value="">Bevestigd</option>
+      <option value="tbc">TBC</option>
+    </select>
   );
   const typeVeld = (p) => (
     <select className="pf-mobveld" value={p.mob.type || ''} disabled={!s} aria-label="Type" onChange={(e) => zetMob(p, { type: e.target.value || null })}>
@@ -131,23 +140,25 @@ export default function TabMobiliteit({ f }) {
           <div className="pf-mobdagen">
             {perDag.map((d) => { const w = wagens(openOp(d.r)); return (
               <button key={d.id} type="button" className={dag === d.id ? 'aan' : ''} aria-pressed={dag === d.id} onClick={() => setDag(d.id)}>
-                <span>{d.naam}</span><b>{g0(som(w))}</b><small>{w.length} {w.length === 1 ? 'Parking' : 'Parkings'} open</small>
+                <span>{d.naam}</span><b>{g0(som(vast(w)))}</b><small>{plusTbc(w) ? `${plusTbc(w)} · ` : ''}{w.length} {w.length === 1 ? 'Parking' : 'Parkings'} open</small>
               </button>
             ); })}
             {!dagen.length && <div className="pf-stil" style={{ alignSelf: 'center' }}>Nog geen dagen ingesteld. Stel ze in de werkplek Mobiliteit in om per dag te werken.</div>}
             <span style={{ flex: 1 }} />
-            {types.map((t) => <div key={t} className="tegel"><b>{g0(som(wagens(openOp(rDag)).filter((q) => q.mob.type === t)))}</b><span>{t}</span></div>)}
+            {types.map((t) => <div key={t} className="tegel"><b>{g0(som(vast(wagens(openOp(rDag))).filter((q) => q.mob.type === t)))}</b><span>{t}</span></div>)}
+            <div className="tegel"><b>{g0(tbcVan(wagens(openOp(rDag))))}</b><span>TBC, nog te bevestigen</span></div>
             <div className="tegel"><b>{zonderEigenaar}</b><span>Zonder eigenaar</span></div>
           </div>
           <div className="pf-mobvak">
-            <div className="pf-mobrooster dag kop"><span>Open</span><span>Parking</span><span>Type</span><span>Voor</span><span>Uren</span><span className="r">Capaciteit</span><span>Opstappunt</span><span>Eigenaar</span><span>Telefoon</span><span /></div>
+            <div className="pf-mobrooster dag kop"><span>Open</span><span>Parking</span><span>Status</span><span>Type</span><span>Voor</span><span>Uren</span><span className="r">Capaciteit</span><span>Opstappunt</span><span>Eigenaar</span><span>Telefoon</span><span /></div>
             {groepen.map((g) => { const open = g.parkings.filter((p) => !(op(p, dag) || p).dicht); return (
               <div key={g.id || 'zonder'}>
-                {zoneKop(g, <><span className="l">{dagen.length ? `${open.length} van ${g.parkings.length} open` : `${g.parkings.length} ${g.parkings.length === 1 ? 'Parking' : 'Parkings'}`}</span><b className="tot">{g0(som(g.parkings.map((p) => op(p, dag) || p)))}</b></>)}
+                {zoneKop(g, <><span className="l">{dagen.length ? `${open.length} van ${g.parkings.length} open` : `${g.parkings.length} ${g.parkings.length === 1 ? 'Parking' : 'Parkings'}`}</span>{plusTbc(g.parkings.map((p) => op(p, dag) || p)) && <span className="l tbc">{plusTbc(g.parkings.map((p) => op(p, dag) || p))}</span>}<b className="tot">{g0(som(vast(g.parkings.map((p) => op(p, dag) || p))))}</b></>)}
                 {g.parkings.map((p) => { const x = op(p, dag) || p; const dd = p.mob.dagen?.[dag] || {}; const o = !x.dicht; return (
                   <div key={p.it.id} className={`pf-mobrooster dag rij${o ? '' : ' dicht'}`} style={{ borderLeftColor: g.kleur }}>
                     <span>{dag ? <input type="checkbox" checked={o} disabled={!s} aria-label={`${p.naam} open op ${dagNaam}`} onChange={(e) => zetDagVan(p, dag, { open: e.target.checked ? true : false })} /> : null}</span>
                     {naamVeld(p)}
+                    {statusVeld(p)}
                     {typeVeld(p)}
                     <Bewaarveld klasse="pf-mobveld" waarde={p.mob.doelgroep || ''} uit={!s} label="Voor wie" placeholder="Voor wie" onBewaar={(v) => zetMob(p, { doelgroep: v.trim() })} />
                     {dag ? <Bewaarveld klasse="pf-mobveld" waarde={o ? dd.uren || '' : ''} uit={!s || !o} label={`Uren op ${dagNaam}`} placeholder={o ? 'Uren' : 'Dicht'} onBewaar={(v) => zetDagVan(p, dag, { uren: v.trim() })} /> : <span />}
@@ -162,7 +173,7 @@ export default function TabMobiliteit({ f }) {
               </div>
             ); })}
           </div>
-          {dag && <div className="pf-stil">Capaciteit en uren gelden hier voor {dagNaam}. Laat de capaciteit leeg om het vaste aantal van de parking te nemen (grijs getoond); dat pas je aan in Per parking. ± = geschat uit de oppervlakte.</div>}
+          {dag && <div className="pf-stil">De totalen tellen alleen bevestigde parkings; wat op TBC staat, staat er apart naast. Capaciteit en uren gelden hier voor {dagNaam}. Laat de capaciteit leeg om het vaste aantal van de parking te nemen (grijs getoond); dat pas je aan in Per parking. ± = geschat uit de oppervlakte.</div>}
         </>
       )}
 
@@ -182,25 +193,26 @@ export default function TabMobiliteit({ f }) {
               )}
               <span className="tekst">{[...new Set(g.parkings.map((p) => p.mob.type).filter(Boolean))].join(', ')}<small>{[...new Set(g.parkings.map((p) => p.mob.doelgroep).filter(Boolean))].join(', ')}</small></span>
               <span className="tekst"><b>{g.parkings.length}</b></span>
-              {perDag.map((d) => { const ps = g.parkings.map((p) => d.r.parkingVan.get(p.it.id) || p); const o = ps.filter((q) => !q.dicht); return <span key={d.id} className={`dagcel${o.length ? '' : ' dicht'}`}><b>{o.length ? g0(som(o)) : 'Dicht'}</b>{o.length ? <small>{o.length} van {ps.length} open</small> : null}</span>; })}
-              {!perDag.length && <span className="tekst r"><b>{g0(som(g.parkings))}</b></span>}
+              {perDag.map((d) => { const ps = g.parkings.map((p) => d.r.parkingVan.get(p.it.id) || p); const o = ps.filter((q) => !q.dicht); return <span key={d.id} className={`dagcel${o.length ? '' : ' dicht'}`}><b>{o.length ? g0(som(vast(o))) : 'Dicht'}</b>{o.length ? <small>{plusTbc(o) ? `${plusTbc(o)} · ` : ''}{o.length} van {ps.length} open</small> : null}</span>; })}
+              {!perDag.length && <span className="tekst r"><b>{g0(som(vast(g.parkings)))}</b><small>{plusTbc(g.parkings)}</small></span>}
             </div>
           ))}
           {perDag.length > 0 && (
-            <div className="pf-mobrooster zone rij totaal"><b style={{ gridColumn: '1 / span 6' }}>Totaal wagens (zonder fietsen, bussen en campers)</b>{perDag.map((d) => <span key={d.id} className="dagcel"><b>{g0(som(wagens(openOp(d.r))))}</b></span>)}</div>
+            <div className="pf-mobrooster zone rij totaal"><b style={{ gridColumn: '1 / span 6' }}>Totaal wagens, bevestigd (zonder fietsen, bussen en campers)</b>{perDag.map((d) => <span key={d.id} className="dagcel"><b>{g0(som(vast(wagens(openOp(d.r)))))}</b><small>{plusTbc(wagens(openOp(d.r)))}</small></span>)}</div>
           )}
         </div>
       )}
 
       {weergave === 'parking' && r.parkings.length > 0 && (
         <div className="pf-mobvak">
-          <div className="pf-mobrooster park kop" style={{ '--dagen': Math.max(1, perDag.length) }}><span>Parking</span><span>Zone</span><span>Type</span><span>Voor</span><span>Telt als</span><span className="r">Capaciteit</span>{perDag.map((d) => <span key={d.id}>{d.naam} · Uren en capaciteit</span>)}{!perDag.length && <span />}<span>Eigenaar</span><span>Telefoon</span></div>
+          <div className="pf-mobrooster park kop" style={{ '--dagen': Math.max(1, perDag.length) }}><span>Parking</span><span>Status</span><span>Zone</span><span>Type</span><span>Voor</span><span>Telt als</span><span className="r">Capaciteit</span>{perDag.map((d) => <span key={d.id}>{d.naam} · Uren en capaciteit</span>)}{!perDag.length && <span />}<span>Eigenaar</span><span>Telefoon</span></div>
           {groepen.map((g) => (
             <div key={g.id || 'zonder'}>
               {zoneKop(g, <span className="l">{g.parkings.length} {g.parkings.length === 1 ? 'Parking' : 'Parkings'}</span>)}
               {g.parkings.map((p) => (
                 <div key={p.it.id} className="pf-mobrooster park rij" style={{ borderLeftColor: g.kleur, '--dagen': Math.max(1, perDag.length) }}>
                   {naamVeld(p)}
+                  {statusVeld(p)}
                   <select className="pf-mobveld" value={p.groep || ''} disabled={!s} aria-label="Zone" onChange={(e) => zetMob(p, { groep: e.target.value || null })}>
                     <option value="">Geen zone</option>
                     {(inst.groepen || []).map((x) => <option key={x.id} value={x.id}>{x.naam}</option>)}
@@ -240,7 +252,7 @@ export default function TabMobiliteit({ f }) {
                 <Bewaarveld klasse="pf-mobveld" waarde={m.uren || ''} uit={!s} label="Open" placeholder="Uren" onBewaar={(v) => zet({ uren: v.trim() })} />
                 <span className="tekst">{[...new Set(ps.map((p) => r.groepen.find((g) => g.id === p.groep)?.naam).filter(Boolean))].join(', ')}</span>
                 <span className="tekst"><b>{ps.length}</b></span>
-                {perDag.map((d) => { const o = ps.map((p) => d.r.parkingVan.get(p.it.id) || p).filter((q) => !q.dicht); return <span key={d.id} className={`dagcel${o.length ? '' : ' dicht'}`}><b>{o.length ? g0(som(o)) : ps.length ? 'Dicht' : ''}</b></span>; })}
+                {perDag.map((d) => { const o = ps.map((p) => d.r.parkingVan.get(p.it.id) || p).filter((q) => !q.dicht); return <span key={d.id} className={`dagcel${o.length ? '' : ' dicht'}`}><b>{o.length ? g0(som(vast(o))) : ps.length ? 'Dicht' : ''}</b><small>{plusTbc(o)}</small></span>; })}
                 {!perDag.length && <span className="tekst r"><b>{g0(som(ps))}</b></span>}
               </div>
             ); })}
