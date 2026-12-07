@@ -210,3 +210,14 @@ begin
   if n = d then raise exception 'deel_link_contacten: team niet gevonden'; end if;
   execute n;
 end $mig$;
+
+-- Gedeelde planning: de soortkleuren en iconen van het event mee, zodat ze eruitziet zoals in de fiche.
+do $mig$
+declare d text; n text;
+begin
+  d := pg_get_functiondef('maps.deel_link_planning(text,text)'::regprocedure);
+  n := replace(d, $a$'volledig', true,$a$, $a$'volledig', true,
+      'soorten', coalesce((select nullif(e.soortkleuren, '{}'::jsonb) from maps.events e where e.id = pl.event_id), pl.instellingen->'soortkleuren', '{}'::jsonb),$a$);
+  if n = d then raise exception 'deel_link_planning: volledig niet gevonden'; end if;
+  execute n;
+end $mig$;

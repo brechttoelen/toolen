@@ -2,68 +2,95 @@
 
 // Tabs van een deellink zonder kaart: Planning en Locaties. Alleen lezen, altijd de laatste stand.
 // "Op de kaart" en "Locatie" springen naar de tab Plan of Locaties van dezelfde link.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import '../fiche/fiche.css';
+import { SoortIcoon } from '../fiche/gedeeld';
+import { soortInst, soortKleur, soortVol } from '../fiche/data';
 import { sb } from './db';
 import { SkeletRijen } from '../Skelet';
-import { dagNaam, canoniek, sleutel, volgorde, label, uurKort, datumVan, dagLijst } from '../fiche/dagen';
+import { dagNaam, canoniek, sleutel, volgorde, label, uurKort, datumVan, dagLijst, fase, FASE_NAAM } from '../fiche/dagen';
 import { locaties, functieVan, plekIndex, plekVanTaak, urenTaak, urenOp, beschikbaarheidVan, samenOpen, groepeerUren, spanTekst } from '../fiche/locaties';
 
 const T = {
-  nl: { alles: 'Alles', soort: 'Soort', alleSoorten: 'Alle soorten', kaart: 'Op de kaart', locatie: 'Locatie', weg: 'Deze link bestaat niet of is ingetrokken.', leeg: 'Niets gepland.', gebouw: 'Gebouw', besch: 'Beschikbaar', open: 'Open', ruimtes: 'Ruimtes', geenUren: 'Geen openingsuren', binnen: 'Binnenplan', contact: 'Contactpersonen', planning: 'Planning', vanaf: 'Vanaf', tot: 'tot', bellen: 'Bellen', mailen: 'Mailen', uitbater: 'Uitbater' },
-  fr: { alles: 'Tout', soort: 'Type', alleSoorten: 'Tous les types', kaart: 'Sur la carte', locatie: 'Lieu', weg: "Ce lien n'existe pas ou a été retiré.", leeg: 'Rien de prévu.', gebouw: 'Bâtiment', besch: 'Disponible', open: 'Ouvert', ruimtes: 'Salles', geenUren: "Pas d'horaires", binnen: 'Plan intérieur', contact: 'Contacts', planning: 'Planning', vanaf: 'À partir de', tot: "jusqu'à", bellen: 'Appeler', mailen: 'E-mail', uitbater: 'Exploitant' },
-  en: { alles: 'All', soort: 'Type', alleSoorten: 'All types', kaart: 'On the map', locatie: 'Location', weg: 'This link does not exist or was withdrawn.', leeg: 'Nothing planned.', gebouw: 'Building', besch: 'Available', open: 'Open', ruimtes: 'Rooms', geenUren: 'No opening hours', binnen: 'Floor plan', contact: 'Contacts', planning: 'Planning', vanaf: 'From', tot: 'until', bellen: 'Call', mailen: 'Email', uitbater: 'Operator' },
+  nl: { uur: 'Uur', wat: 'Wat', waar: 'Waar', wie: 'Wie', alles: 'Alles', soort: 'Soort', alleSoorten: 'Alle soorten', kaart: 'Op de kaart', locatie: 'Locatie', weg: 'Deze link bestaat niet of is ingetrokken.', leeg: 'Niets gepland.', gebouw: 'Gebouw', besch: 'Beschikbaar', open: 'Open', ruimtes: 'Ruimtes', geenUren: 'Geen openingsuren', binnen: 'Binnenplan', contact: 'Contactpersonen', planning: 'Planning', vanaf: 'Vanaf', tot: 'tot', bellen: 'Bellen', mailen: 'Mailen', uitbater: 'Uitbater' },
+  fr: { uur: 'Heure', wat: 'Quoi', waar: 'Où', wie: 'Qui', alles: 'Tout', soort: 'Type', alleSoorten: 'Tous les types', kaart: 'Sur la carte', locatie: 'Lieu', weg: "Ce lien n'existe pas ou a été retiré.", leeg: 'Rien de prévu.', gebouw: 'Bâtiment', besch: 'Disponible', open: 'Ouvert', ruimtes: 'Salles', geenUren: "Pas d'horaires", binnen: 'Plan intérieur', contact: 'Contacts', planning: 'Planning', vanaf: 'À partir de', tot: "jusqu'à", bellen: 'Appeler', mailen: 'E-mail', uitbater: 'Exploitant' },
+  en: { uur: 'Time', wat: 'What', waar: 'Where', wie: 'Who', alles: 'All', soort: 'Type', alleSoorten: 'All types', kaart: 'On the map', locatie: 'Location', weg: 'This link does not exist or was withdrawn.', leeg: 'Nothing planned.', gebouw: 'Building', besch: 'Available', open: 'Open', ruimtes: 'Rooms', geenUren: 'No opening hours', binnen: 'Floor plan', contact: 'Contacts', planning: 'Planning', vanaf: 'From', tot: 'until', bellen: 'Call', mailen: 'Email', uitbater: 'Operator' },
 };
 const telLink = (t) => `tel:${String(t).replace(/[^+\d]/g, '')}`;
 
 // ---------- Planning ----------
+// Zoals de planning in de fiche: dagstrook bovenaan, per dag een donkere kop, rijen met de kleur en het icoon van hun soort.
+const MOMENT = { levering: 'Levering', ophaling: 'Ophaling', plaatsen: '', weghalen: '' };
 export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocatie = null }) {
   const t = T[taal] || T.nl;
   const [d, setD] = useState(undefined);
-  const [dag, setDag] = useState('');
   const [soort, setSoort] = useState('');
+  const [actief, setActief] = useState(null);
+  const rijRef = useRef(new Map());
   useEffect(() => { sb().schema('maps').rpc('deel_link_planning', { p_token: token, p_deel: deel }).then(({ data }) => setD(data || null), () => setD(null)); }, [token, deel]);
   const plan = d?.plan || {};
+  const f = useMemo(() => ({ event: { soortkleuren: d?.soorten || {} }, plan }), [d]); // eslint-disable-line react-hooks/exhaustive-deps
   const rijen = useMemo(() => (d?.momenten || []).map((m) => {
     const c = canoniek(plan, m.anker, m.dag);
-    return { ...m, c, k: sleutel(c.anker, c.dag), lab: m.label || (m.soort === 'levering' ? 'Levering' : m.soort === 'ophaling' ? 'Ophaling' : 'Taak') };
+    const lab = m.label || MOMENT[m.soort] || (m.soort === 'levering' ? 'Levering' : 'Taak');
+    return { ...m, c, k: sleutel(c.anker, c.dag), lab, sn: m.label || (['levering', 'ophaling'].includes(m.soort) ? 'Levering' : m.label || '') };
   }), [d]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (d === undefined) return <main className="dl-blad"><SkeletRijen rijen={8} kolommen={[110, '1fr', 140]} /></main>;
+  if (d === undefined) return <main className="dl-blad"><SkeletRijen rijen={8} kolommen={[64, '1fr', 160, 140]} /></main>;
   if (!d) return <main className="dl-blad"><p>{t.weg}</p></main>;
   const dagen = [...new Map(rijen.map((r) => [r.k, r.c])).values()].sort((a, b) => volgorde(plan, a, b));
   const soorten = [...new Set(rijen.map((r) => r.lab))].sort((a, b) => a.localeCompare(b, 'nl'));
-  const zicht = rijen.filter((r) => (!dag || r.k === dag) && (!soort || r.lab === soort));
-  const perDag = dagen.map((c) => ({ c, k: sleutel(c.anker, c.dag), rijen: zicht.filter((r) => r.k === sleutel(c.anker, c.dag)).sort((a, b) => (uurKort(a.uur_van) || '99').localeCompare(uurKort(b.uur_van) || '99')) })).filter((g) => g.rijen.length);
-  const kort = (c) => dagNaam(plan, c.anker, c.dag).split(' ').slice(0, 2).join(' ');
+  const zicht = rijen.filter((r) => !soort || r.lab === soort);
+  const groepen = dagen.map((c) => ({ c, k: sleutel(c.anker, c.dag), rijen: zicht.filter((r) => r.k === sleutel(c.anker, c.dag)).sort((a, b) => (uurKort(a.uur_van) || '99').localeCompare(uurKort(b.uur_van) || '99')) })).filter((g) => g.rijen.length);
+  const naarDag = (k) => { setActief(k); const el = rijRef.current.get(k); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 150, behavior: 'smooth' }); };
+  const ik = (x) => (soortInst(f, x).icoon ? <SoortIcoon naam={soortInst(f, x).icoon} kleur={soortKleur(f, x) || undefined} /> : null);
+  const soortKlas = (sn) => (soortKleur(f, sn) ? `pf-soortrij ${soortVol(f, sn) ? 'vol' : ''} ${soortVol(f, sn) === 'beide' ? 'streep' : ''}` : '');
   return (
-    <main className="dl-blad">
-      <div className="dl-filters">
-        <div className="dl-seg" role="group" aria-label="Dag">
-          <button aria-pressed={!dag} className={!dag ? 'aan' : ''} onClick={() => setDag('')}>{t.alles}</button>
-          {dagen.map((c) => { const k = sleutel(c.anker, c.dag); return <button key={k} aria-pressed={dag === k} className={dag === k ? 'aan' : ''} onClick={() => setDag(k)}>{kort(c)}</button>; })}
+    <main className="dl-blad dl-planning">
+      <div className="dl-planbalk">
+        <div className="pf-dagstrook" role="tablist" aria-label="Spring naar een dag">
+          {groepen.map((g) => {
+            const dt = datumVan(plan, g.c.anker, g.c.dag);
+            return <button key={g.k} role="tab" aria-selected={actief === g.k} className={`${actief === g.k ? 'aan' : ''} ${fase(plan, g.c.anker, g.c.dag)}`} onClick={() => naarDag(g.k)}>
+              <span>{dt ? dt.toLocaleDateString(taal === 'fr' ? 'fr-BE' : taal === 'en' ? 'en-GB' : 'nl-BE', { weekday: 'short', day: 'numeric' }) : label(plan, g.c.anker, g.c.dag)}</span><small>{label(plan, g.c.anker, g.c.dag)}</small>
+            </button>;
+          })}
         </div>
-        <span style={{ flex: 1 }} />
         {soorten.length > 1 && <label className="dl-soort"><span>{t.soort}</span><select value={soort} onChange={(e) => setSoort(e.target.value)}><option value="">{t.alleSoorten}</option>{soorten.map((s) => <option key={s}>{s}</option>)}</select></label>}
       </div>
-      {!perDag.length && <p className="dl-leeg">{t.leeg}</p>}
-      {perDag.map((g) => (
-        <section key={g.k} className="dl-dag">
-          <h2><b>{dagNaam(plan, g.c.anker, g.c.dag)}</b><span>{label(plan, g.c.anker, g.c.dag)}</span></h2>
-          {g.rijen.map((r) => {
-            const uur = [uurKort(r.uur_van), uurKort(r.uur_tot)].filter(Boolean).join('–');
-            return (
-              <div key={r.id} className="dl-prij">
-                <b className="uur">{uur || '–'}</b>
-                <span className="wat"><span>{r.titel || r.wat || r.lab}</span>{(r.waar || r.wie) && <small>{[r.waar, r.wie].filter(Boolean).join(' · ')}</small>}</span>
-                <span className="lab">{r.lab}</span>
-                <span className="naar">
-                  {onLocatie && r.locatie && <button onClick={() => onLocatie(r.locatie)}>{t.locatie}</button>}
-                  {onKaart && r.item_ids?.length > 0 && <button onClick={() => onKaart(r.item_ids)}>{t.kaart}</button>}
-                </span>
-              </div>
-            );
-          })}
-        </section>
-      ))}
+      <div className="pf-tabvak dl-planvak">
+        <table className="pf-tabel">
+          <thead><tr><th style={{ width: 20 }} /><th style={{ width: 64 }}>{t.uur}</th><th>{t.wat}</th><th style={{ width: '22%' }}>{t.waar}</th><th style={{ width: '18%' }}>{t.wie}</th><th style={{ width: 150 }} /></tr></thead>
+          <tbody>
+            {!groepen.length && <tr><td colSpan={6} className="pf-leeg">{t.leeg}</td></tr>}
+            {groepen.map((g, gi) => {
+              const fs = fase(plan, g.c.anker, g.c.dag);
+              return [
+                gi > 0 && <tr key={`s${g.k}`} className="pf-dagruimte" aria-hidden="true"><td colSpan={6} /></tr>,
+                <tr key={`g${g.k}`} ref={(el) => { if (el) rijRef.current.set(g.k, el); else rijRef.current.delete(g.k); }} className={`groep dag ${fs}`}><td colSpan={6}>
+                  <span className="pf-dagkop"><b>{dagNaam(plan, g.c.anker, g.c.dag)}</b><span>{FASE_NAAM[fs]}</span><span>{label(plan, g.c.anker, g.c.dag)}</span></span>
+                </td></tr>,
+                ...g.rijen.map((r) => {
+                  const van = uurKort(r.uur_van); const tot = uurKort(r.uur_tot);
+                  const sub = [r.lab, r.wat && r.titel ? r.wat : null].filter(Boolean).join(' · ');
+                  return (
+                    <tr key={r.id} className={`${r.status === 'klaar' ? 'klaar' : ''} ${soortKlas(r.sn)}`} style={soortKleur(f, r.sn) ? { '--soort': soortKleur(f, r.sn) } : undefined}>
+                      <td className="pf-pijlcel" />
+                      <td className="pf-uur">{van && <span>{van}</span>}{tot && <small className={van && tot < van ? 'pf-uurlicht' : ''}>{tot}</small>}</td>
+                      <td><span className="pf-watkop">{ik(r.sn) || <span className="pf-soortik taak" aria-hidden="true" />}<span className="dl-wat">{r.titel || r.wat || r.lab}</span></span><small>{sub}</small></td>
+                      <td>{r.waar || <span className="pf-stil">–</span>}</td>
+                      <td>{r.wie || ''}</td>
+                      <td><span className="naar">
+                        {onLocatie && r.locatie && <button onClick={() => onLocatie(r.locatie)}>{t.locatie}</button>}
+                        {onKaart && r.item_ids?.length > 0 && <button onClick={() => onKaart(r.item_ids)}>{t.kaart}</button>}
+                      </span></td>
+                    </tr>
+                  );
+                }),
+              ];
+            })}
+          </tbody>
+        </table>
+      </div>
     </main>
   );
 }
@@ -107,63 +134,63 @@ export function DeelLocaties({ token, deel, taal = 'nl', open: startOpen = null,
   const fm = new Map((d.firmas || []).map((x) => [x.id, x.naam]));
   return (
     <main className="dl-blad">
-      <div className="dl-lclijst">
-        <div className="dl-lcrij kop"><span>{t.gebouw}</span>{tonen.beschikbaarheid !== false && <span>{t.besch}</span>}{tonen.uren !== false && <span>{t.open}</span>}{tonen.ruimtes !== false && <span>{t.ruimtes}</span>}</div>
-        {locs.map((l) => {
-          const it = perLoc.get(l.id) || [];
-          const b = beschikbaarheidVan(l, it).find((g) => !g.wat);
-          const ur = groepeerUren(urenDagen.map((c) => ({ kort: kortDag(plan, c), o: openOp(l, c) })));
-          const rs = l.ruimtes.filter((r) => functieVan(r) || tonen.ruimtes !== false);
-          const isOpen = open === l.id;
-          const cs = contactenVan(l).map((c) => ({ ...c, p: pm.get(c.p) })).filter((c) => c.p);
-          const planning = it.filter((x) => !/beschikbaar/i.test(`${x.t.soort || ''} ${x.t.titel || ''}`));
-          return (
-            <div key={l.id} className={`dl-lcblok${isOpen ? ' open' : ''}`}>
-              <div className="dl-lcrij">
-                <span className="gb">
-                  <button className="naam" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : l.id)}><b>{l.naam}</b></button>
-                  {l.soort && <small>{l.soort}</small>}
-                  {onKaart && l.item_id && <span className="naar"><button onClick={() => onKaart([l.item_id])}>{t.kaart}</button>{l.bron === 'plan' && <button onClick={() => onKaart([l.item_id], l.item_id)}>{t.binnen}</button>}</span>}
-                </span>
-                {tonen.beschikbaarheid !== false && <span className="tx">{b ? (b.start && b.eind ? `${moment(b.start)}\n${t.tot} ${moment(b.eind)}` : b.start ? `${t.vanaf} ${moment(b.start)}` : `${t.tot} ${moment(b.eind)}`) : '–'}</span>}
-                {tonen.uren !== false && <span className="tx">{ur.length ? ur.map((g) => <span key={g.dagen} className="ur"><span>{g.dagen}</span>{g.uren}</span>) : <i>{t.geenUren}</i>}</span>}
-                {tonen.ruimtes !== false && <span className="rm">{rs.map((r) => <span key={r.key}><span>{r.naam}</span>{functieVan(r) && <b>{functieVan(r)}</b>}</span>)}</span>}
-              </div>
-              {isOpen && (
-                <div className="dl-lcdetail">
-                  {l.adres && <p>{l.adres}{l.firma_id && fm.get(l.firma_id) ? ` · ${t.uitbater} ${fm.get(l.firma_id)}` : ''}</p>}
-                  {tonen.uren !== false && urenDagen.length > 0 && (
-                    <table className="dl-uren">
-                      <thead><tr><th />{urenDagen.map((c) => <th key={sleutel(c.anker, c.dag)}>{dagNaam(plan, c.anker, c.dag)}</th>)}</tr></thead>
-                      <tbody>
-                        {[{ key: l.key, naam: l.naam }, ...l.ruimtes].filter((r) => urenDagen.some((c) => uren(r.key, c))).map((r) => (
-                          <tr key={r.key}><th>{r.naam}</th>{urenDagen.map((c) => <td key={sleutel(c.anker, c.dag)}>{spanTekst(uren(r.key, c)) || '–'}</td>)}</tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                  {cs.length > 0 && (
-                    <div className="dl-lcsectie"><h3>{t.contact}</h3>
-                      {cs.map((c) => (
-                        <div key={c.p.id} className="dl-crij"><b>{c.p.naam}</b><span>{[c.rol, c.p.functie].filter(Boolean).join(' · ')}</span>
-                          <span className="naar">{c.p.telefoon && <a href={telLink(c.p.telefoon)}>{t.bellen}</a>}{c.p.email && <a href={`mailto:${c.p.email}`}>{t.mailen}</a>}</span></div>
-                      ))}
+      <div className="pf-tabvak dl-planvak">
+        <table className="pf-tabel">
+          <thead><tr><th>{t.gebouw}</th>{tonen.beschikbaarheid !== false && <th style={{ width: '18%' }}>{t.besch}</th>}{tonen.uren !== false && <th style={{ width: '18%' }}>{t.open}</th>}{tonen.ruimtes !== false && <th style={{ width: '30%' }}>{t.ruimtes}</th>}<th style={{ width: 170 }} /></tr></thead>
+          <tbody>
+            {!locs.length && <tr><td colSpan={5} className="pf-leeg">{t.leeg}</td></tr>}
+            {locs.map((l) => {
+              const it = perLoc.get(l.id) || [];
+              const b = beschikbaarheidVan(l, it).find((g) => !g.wat);
+              const ur = groepeerUren(urenDagen.map((c) => ({ kort: kortDag(plan, c), o: openOp(l, c) })));
+              const isOpen = open === l.id;
+              const cs = contactenVan(l).map((c) => ({ ...c, p: pm.get(c.p) })).filter((c) => c.p);
+              const planning = it.filter((x) => !/beschikbaar/i.test(`${x.t.soort || ''} ${x.t.titel || ''}`));
+              const kol = 2 + (tonen.beschikbaarheid !== false) + (tonen.uren !== false) + (tonen.ruimtes !== false);
+              return [
+                <tr key={l.id} className={isOpen ? 'gekozen' : ''}>
+                  <td><button className="pf-rijknop wat dl-wat" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : l.id)}>{l.naam}</button>{(l.soort || l.adres) && <small className="dl-sub">{[l.soort, l.adres].filter(Boolean).join(' · ')}</small>}</td>
+                  {tonen.beschikbaarheid !== false && <td className="dl-pre">{b ? (b.start && b.eind ? `${moment(b.start)}\n${t.tot} ${moment(b.eind)}` : b.start ? `${t.vanaf} ${moment(b.start)}` : `${t.tot} ${moment(b.eind)}`) : <span className="pf-stil">–</span>}</td>}
+                  {tonen.uren !== false && <td>{ur.length ? ur.map((g) => <span key={g.dagen} className="dl-ur"><span>{g.dagen}</span>{g.uren}</span>) : <span className="pf-stil">{t.geenUren}</span>}</td>}
+                  {tonen.ruimtes !== false && <td>{l.ruimtes.map((r) => <span key={r.key} className="dl-rm"><span>{r.naam}</span>{functieVan(r) && <b>{functieVan(r)}</b>}</span>)}</td>}
+                  <td><span className="naar">{onKaart && l.item_id && <button onClick={() => onKaart([l.item_id])}>{t.kaart}</button>}{onKaart && l.item_id && l.bron === 'plan' && <button onClick={() => onKaart([l.item_id], l.item_id)}>{t.binnen}</button>}</span></td>
+                </tr>,
+                isOpen && (
+                  <tr key={`${l.id}-d`} className="dl-detailrij"><td colSpan={kol}>
+                    <div className="dl-lcdetail">
+                      {l.firma_id && fm.get(l.firma_id) && <p>{t.uitbater}: {fm.get(l.firma_id)}</p>}
+                      {tonen.uren !== false && urenDagen.length > 0 && (
+                        <table className="dl-uren">
+                          <thead><tr><th />{urenDagen.map((c) => <th key={sleutel(c.anker, c.dag)}>{dagNaam(plan, c.anker, c.dag)}</th>)}</tr></thead>
+                          <tbody>
+                            {[{ key: l.key, naam: l.naam }, ...l.ruimtes].filter((r) => urenDagen.some((c) => uren(r.key, c))).map((r) => (
+                              <tr key={r.key}><th>{r.naam}</th>{urenDagen.map((c) => <td key={sleutel(c.anker, c.dag)}>{spanTekst(uren(r.key, c)) || '–'}</td>)}</tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
+                      {cs.length > 0 && (
+                        <div className="dl-lcsectie"><h3>{t.contact}</h3>
+                          {cs.map((c) => (
+                            <div key={c.p.id} className="dl-crij"><b>{c.p.naam}</b><span>{[c.rol, c.p.functie].filter(Boolean).join(' · ')}</span>
+                              <span className="naar">{c.p.telefoon && <a href={telLink(c.p.telefoon)}>{t.bellen}</a>}{c.p.email && <a href={`mailto:${c.p.email}`}>{t.mailen}</a>}</span></div>
+                          ))}
+                        </div>
+                      )}
+                      {tonen.planning !== false && planning.length > 0 && (
+                        <div className="dl-lcsectie"><h3>{t.planning}</h3>
+                          {planning.map((x, i) => (
+                            <div key={`${x.t.id}${i}`} className="dl-crij"><b>{[x.van, x.tot].filter(Boolean).join('–') || '–'} · {dagNaam(plan, x.c.anker, x.c.dag)}</b><span>{x.t.titel}{x.plek?.ruimte ? ` · ${x.plek.ruimte.naam}` : ''}</span><span>{x.t.soort || ''}</span></div>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  )}
-                  {tonen.planning !== false && planning.length > 0 && (
-                    <div className="dl-lcsectie"><h3>{t.planning}</h3>
-                      {planning.map((x, i) => (
-                        <div key={`${x.t.id}${i}`} className="dl-prij"><b className="uur">{[x.van, x.tot].filter(Boolean).join('–') || '–'}</b>
-                          <span className="wat"><span>{x.t.titel}</span><small>{[dagNaam(plan, x.c.anker, x.c.dag), x.plek?.ruimte?.naam].filter(Boolean).join(' · ')}</small></span>
-                          <span className="lab">{x.t.soort || ''}</span><span /></div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })}
+                  </td></tr>
+                ),
+              ];
+            })}
+          </tbody>
+        </table>
       </div>
     </main>
   );

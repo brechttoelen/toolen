@@ -3592,3 +3592,26 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
 .fm-dl-exgroep .rij button { height: 28px; padding: 0 10px; border: 1px solid #D5D9E0; background: #fff; font-size: 12px; font-weight: 600; cursor: pointer; color: #101828; }
 .fm-dl-exgroep .rij button:hover { border-color: #022056; }
 @media (max-width: 900px) { .fm-dl-twee { grid-template-columns: 1fr; } .fm-dl-links { border-right: 0; } }
+
+/* Deelpagina: planning, locaties en contacten in de stijl van de fiche, over de volle breedte. */
+.dl-blad { max-width: none; padding: 16px 24px 48px; background: var(--t-vlak, #F4F6F9); min-height: calc(100vh - 52px); }
+.dl-kop { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.dl-kop h1 { margin: 0; font-size: 20px; }
+.dl-kop span { color: var(--t-tekst-2, #4A5A75); font-size: 13px; }
+.dl-planbalk { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.dl-planbalk .pf-dagstrook { flex: 1; min-width: 0; }
+.dl-zoek { width: 280px; max-width: 100%; height: 34px; }
+.dl-planvak { max-height: none; overflow: visible; }
+.dl-planvak .pf-tabel th { position: static; }
+.dl-wat { font-weight: 600; }
+.dl-sub { display: block; color: var(--t-tekst-2, #4A5A75); font-size: 12.5px; }
+.dl-pre { white-space: pre-line; }
+.dl-ur { display: flex; gap: 8px; font-variant-numeric: tabular-nums; }
+.dl-ur span { color: var(--t-tekst-2, #4A5A75); min-width: 54px; }
+.dl-rm { display: flex; justify-content: space-between; gap: 10px; }
+.dl-rm b { font-weight: 600; }
+.dl-a { color: #0B5FD0; text-decoration: none; }
+.dl-a:hover { text-decoration: underline; }
+.pf-tabel tr.dl-detailrij td { background: #FAFBFD; padding: 12px 16px 16px; }
+.dl-planvak .naar { justify-content: flex-end; }
+@media (max-width: 760px) { .dl-blad { padding: 12px; } .dl-planvak { overflow-x: auto; } }

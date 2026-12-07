@@ -110,7 +110,7 @@ export default function DeelWeergave({ token, deel = null, onData = null, boven 
       // Een mobiliteitslink start op de stratenkaart: die laadt veel sneller dan de luchtfoto en routes zijn er leesbaarder
       // op. Een eerder bewaarde keuze telt pas als ze onder die nieuwe standaard gemaakt is.
       const mobLink = d.link?.opties?.mobiliteit && !d.link?.opties?.stroom;
-      setOndergrond(bewaard.current?.o && (!mobLink || bewaard.current?.om) ? bewaard.current.o : d.link?.opties?.ondergrond || (mobLink ? 'stratenkaart' : d.plan.basiskaart || 'luchtfoto'));
+      setOndergrond(mobLink ? 'luchtfoto_straten' : bewaard.current?.o || d.link?.opties?.ondergrond || d.plan.basiskaart || 'luchtfoto');
       if (Array.isArray(bewaard.current?.v)) setVerborgen(new Set(bewaard.current.v));
       if (bewaard.current?.binnen) setBinnenOpen(bewaard.current.binnen);
       if (typeof document !== 'undefined') document.title = `${d.plan.naam} · ${getOrganisatie()?.huisstijl?.toolen_verbergen ? (getOrganisatie()?.huisstijl?.kort || getOrganisatie()?.naam) : 'Toolen Maps'}`;
@@ -451,7 +451,7 @@ export default function DeelWeergave({ token, deel = null, onData = null, boven 
         </div>}
         {inBundel && <span style={{ flex: 1 }} />}
         <div className="fm-deel-tools">
-        <select aria-label="Ondergrond" value={ondergrond} onChange={(e) => setOndergrond(e.target.value)} style={{ height: 30, border: 0, padding: '0 8px', flex: '1 1 140px', maxWidth: 220 }}>
+        <select aria-label="Ondergrond" value={ondergrond} onChange={(e) => setOndergrond(e.target.value)} style={{ height: 30, border: inBundel ? '1px solid #D5D9E0' : 0, padding: '0 8px', flex: '1 1 140px', maxWidth: 220, ...(inBundel ? { color: '#101828', background: '#fff' } : {}) }}>
           <option value="luchtfoto">{t.kaart}</option><option value="luchtfoto_straten">{t.kaart} + {t.straat.toLowerCase()}</option><option value="lijntekening">{t.lijn}</option><option value="stratenkaart">{t.straat}</option>
         </select>
         {momenten.length > 0 && <button className="fm-knop klein" aria-pressed={toonMomenten} onClick={() => { setToonMomenten((x) => !x); setToonLagen(false); if (gsm) { setToonLijst(false); setGekozen(null); } }}>{planning?.volledig ? 'Planning' : 'Leveringen'}{moment ? ' · 1 gekozen' : ''}</button>}
