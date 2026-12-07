@@ -107,7 +107,6 @@ export function TabLocaties({ f, start = 'lijst' }) {
   const paneel = taakOpen && <TaakPaneel key={taakOpen.id} f={f} taakId={taakOpen.id} nieuw={!!taakOpen.nieuw} instelOpen={!!taakOpen.nieuw} onSluit={() => setTaakOpen(null)} />;
   if (gekozen) return <><Gebouw f={f} l={gekozen} ruw={lijst.find((x) => x.id === gekozen.id)} lijst={lijst} items={perLoc.get(gekozen.id) || []} uren={uren} zetUren={zetUren} zetLoc={zetLoc} zetLijst={zetLijst} terug={() => setScherm('lijst')} openTaak={(id) => setTaakOpen({ id })} nieuweTaak={nieuweTaak} />{paneel}</>;
 
-  const vandaag = Date.now() - 864e5;
   return (
     <div className="pf-romp pf-lc">
       <div className="pf-rij pf-lckop">
@@ -123,15 +122,13 @@ export function TabLocaties({ f, start = 'lijst' }) {
       {!locs.length && <div className="pf-leeg" style={{ padding: 24 }}>Nog geen gebouwen.</div>}
       {locs.length > 0 && scherm === 'lijst' && (
         <div className="pf-lclijst">
-          <div className="pf-lcrij kop"><span>Gebouw</span><span>Beschikbaar</span><span>Open</span><span>Ruimtes met een functie</span><span>Volgende in de planning</span></div>
+          <div className="pf-lcrij kop"><span>Gebouw</span><span>Beschikbaar</span><span>Open</span><span>Ruimtes met een functie</span></div>
           {locs.map((l) => {
             const it = perLoc.get(l.id) || [];
             const b = beschikbaarheidVan(l, it).find((g) => !g.wat);
             const open = groepeerUren(urenDagen.map((c) => ({ kort: kortDag(f.plan, c), o: openOp(l, c) })));
             const metF = l.ruimtes.filter((r) => functieVan(r));
             const zonder = l.ruimtes.length - metF.length;
-            const taken2 = it.filter((x) => !isBeschikbaarheid(x.t));
-            const volgende = it.find((x) => x.ms >= vandaag) || it[0] || null;
             const moment = (m) => (m ? `${dagNaam(f.plan, m.c.anker, m.c.dag)}${m.uur ? ` ${m.uur}` : ''}` : '');
             return (
               <button key={l.id} type="button" className={`pf-lcrij${l.status === 'tbc' ? ' tbc' : ''}`} onClick={() => setScherm(l.id)}>
@@ -142,7 +139,6 @@ export function TabLocaties({ f, start = 'lijst' }) {
                   {metF.slice(0, 3).map((r) => <span key={r.key}><span>{r.naam}</span><b>{functieVan(r)}</b></span>)}
                   <small>{[metF.length > 3 ? `+ ${metF.length - 3} met functie` : '', zonder ? `${zonder} zonder functie` : '', !l.ruimtes.length ? 'Nog geen ruimtes' : ''].filter(Boolean).join(' · ')}</small>
                 </span>
-                <span className="vg">{volgende ? <><b>{dagNaam(f.plan, volgende.c.anker, volgende.c.dag)}{volgende.van ? ` ${volgende.van}` : ''}</b><span>{volgende.t.titel}</span></> : <i>Niets gepland</i>}<small>{taken2.length} {taken2.length === 1 ? 'taak' : 'taken'}</small></span>
               </button>
             );
           })}

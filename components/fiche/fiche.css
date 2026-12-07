@@ -987,7 +987,7 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-lcbron.plan { color: #022056; border-color: #9DB2D6; }
 .pf-lcbron.los { color: #8A4B00; border-color: #E0A458; background: #FFF6E5; }
 .pf-lclijst { background: #fff; border: 1px solid var(--t-rand); }
-.pf-lcrij { display: grid; grid-template-columns: 250px 190px 190px minmax(0, 1fr) 270px; gap: 0 14px; width: 100%; box-sizing: border-box; padding: 14px 18px 14px 14px; border: 0; border-left: 6px solid #022056; border-bottom: 1px solid #EEF1F5; background: #fff; text-align: left; font: inherit; color: inherit; cursor: pointer; border-radius: 0; height: 120px; align-items: stretch; }
+.pf-lcrij { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(200px, 0.9fr) minmax(200px, 0.9fr) minmax(0, 2fr); gap: 0 14px; width: 100%; box-sizing: border-box; padding: 14px 18px 14px 14px; border: 0; border-left: 6px solid #022056; border-bottom: 1px solid #EEF1F5; background: #fff; text-align: left; font: inherit; color: inherit; cursor: pointer; border-radius: 0; height: 120px; align-items: stretch; }
 .pf-lcrij:hover { background: #FAFBFD; }
 .pf-lcrij.tbc { border-left-color: #E0A458; }
 .pf-lcrij.kop { height: auto; cursor: default; background: #F7F8FA; border-left-color: #F7F8FA; padding: 9px 18px 9px 14px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--t-tekst-2); border-bottom: 1px solid var(--t-rand); }
@@ -999,7 +999,7 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-lcrij .tx { white-space: pre-line; line-height: 1.5; font-variant-numeric: tabular-nums; }
 .pf-lcrij .ur { display: flex; gap: 8px; }
 .pf-lcrij .ur span { width: 44px; color: var(--t-tekst-2); }
-.pf-lcrij .rm > span { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; }
+.pf-lcrij .rm > span { display: grid; grid-template-columns: minmax(110px, 0.4fr) minmax(0, 1fr); gap: 12px; }
 .pf-lcrij .rm > span span { color: var(--t-tekst-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf-lcrij .rm > span b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf-lcrij .rm small, .pf-lcrij .vg small { color: var(--t-tekst-2); font-size: 12px; }

@@ -68,7 +68,7 @@ describe('schermen van de fiche renderen zonder fouten', () => {
     f.d = { ...f.d, taken: [...f.d.taken, { id: id(110), titel: 'CC Guldenberg open', soort: 'Programma', openingsuren: true, locatie: 'loc:l1' }, { id: id(111), titel: 'Juryvergadering', locatie: 'ruimte:z1' }],
       taak_dagen: [...f.d.taak_dagen, { id: id(210), taak_id: id(110), anker: 'start', dag: 0, uur_van: '09:00:00', uur_tot: '18:00:00' }, { id: id(211), taak_id: id(111), anker: 'start', dag: 0, uur_van: '08:00:00', uur_tot: '09:00:00' }] };
     const html = renderToString(<TabLocaties f={f} />);
-    for (const t of ['CC Guldenberg', 'Zaal', 'Jury', '09–18', 'Juryvergadering']) expect(html).toContain(t);
+    for (const t of ['CC Guldenberg', 'Zaal', 'Jury', '09–18']) expect(html).toContain(t);
     const tl = renderToString(<TabLocaties f={f} start="tijdlijn" />);
     for (const t of ['CC Guldenberg', 'Wedstrijdweek', '09–18']) expect(tl).toContain(t);
     const gb = renderToString(<TabLocaties f={f} start="l1" />);
