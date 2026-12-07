@@ -3366,3 +3366,6 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
 .fm-mobdagfunctie .fm-veld { margin-top: 8px; }
 .fm-mobdagfunctie .fm-raster2 { margin-top: 4px; gap: 6px; }
 .fm-mobinfo .week button i { font-style: normal; color: #5B6472; font-weight: 400; flex: 1; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-mobtitel span.groot { font-size: 18px; font-weight: 700; color: #1d1d1b; }
+.fm-mobkaart-blok .inhoud > .fm-mobchips { margin: 8px 10px 0; }
+.fm-mobkaart-blok .inhoud .fm-mobkleuren { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }

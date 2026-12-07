@@ -1491,7 +1491,7 @@ export default function Eigenschappen(props) {
       <div className="fm-paneel2" data-familie={familie}>
         <PaneelKop std={plan?.instellingen?.leveranciers || null} item={item} el={el} elementen={elementen} lagen={lagen} fasen={fasen} items={items} elementenMap={elementenMap} schrijven={schrijven}
           onWijzig={onWijzig} onWissel={wissel} onActie={(a, arg) => onMenu?.(a, arg)} groepNaam={groepNaam} groepAantal={groepAantal} iso={iso} />
-        <Kern groot={kern.groot} klein={kern.klein} />
+        {item.velden?.mob?.soort !== 'parking' && <Kern groot={kern.groot} klein={kern.klein} />}
         <PaneelTabs tabs={tabs} tab={tab} onTab={setTabKeuze} />
         {tab === 'bouwer' && <>{cameraJsx}{bouwerBlokken}</>}
         {tab === 'in' && !isBouwer && <>{cameraJsx}{kabelcamJsx}</>}

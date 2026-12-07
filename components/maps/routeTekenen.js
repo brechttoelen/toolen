@@ -28,9 +28,25 @@ export default function routeTekenen(ctx) {
       setRouteInfo(r.punten.length ? { n: r.punten.length, km: L / 1000, bewerk: !!r.bewerk } : null);
     };
     routeTekenRef.current = teken;
-    const haal = async (a, b) => {
+    // Hulp bij het tekenen, zoals in routeplanners: een hol bolletje op de lijn waar je kan slepen voor een nieuw punt,
+    // en een stippellijn van het uiteinde waar je verder tekent naar de muis.
+    const hulp = (punt, band) => {
+      const f = [];
+      if (punt) f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: punt }, properties: {} });
+      if (band) f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: band }, properties: {} });
+      const data = { type: 'FeatureCollection', features: f };
+      if (map.getSource('fm-route-hulp')) map.getSource('fm-route-hulp').setData(data);
+      else if (f.length) {
+        map.addSource('fm-route-hulp', { type: 'geojson', data });
+        map.addLayer({ id: 'fm-route-hb', type: 'line', source: 'fm-route-hulp', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#E11D48', 'line-width': 2, 'line-dasharray': [1.5, 2], 'line-opacity': 0.8 } });
+        map.addLayer({ id: 'fm-route-hp', type: 'circle', source: 'fm-route-hulp', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 6, 'circle-color': '#ffffff', 'circle-opacity': 0.9, 'circle-stroke-color': '#E11D48', 'circle-stroke-width': 2 } });
+      }
+    };
+    // Het uiteinde waar een klik verder tekent: bij een nieuwe route het laatste punt, bij aanpassen het gekozen uiteinde.
+    const actiefEinde = () => { const r = routeRef.current; if (!r.punten.length) return null; if (!r.bewerk) return r.punten[r.punten.length - 1]; return r.verleng === 'begin' ? r.punten[0] : r.verleng ? r.punten[r.punten.length - 1] : null; };
+    const haal = async (a, b, recht = false) => {
       const prof = profielRef.current;
-      if (prof === 'recht') return [a, b];
+      if (recht || prof === 'recht') return [a, b];
       try {
         const url = `https://routing.openstreetmap.de/routed-${prof}/route/v1/driving/${a[0]},${a[1]};${b[0]},${b[1]}?overview=full&geometries=geojson`;
         const res = await fetch(url);
@@ -45,7 +61,7 @@ export default function routeTekenen(ctx) {
       }
     };
     // Punten verslepen terwijl je nog tekent: de stukken ervoor en erna volgen opnieuw de weg.
-    let sleep = null; let negeerTot = 0;
+    let sleep = null; let negeerTot = 0; let volgTimer = null;
     const neer = (e) => {
       if (st.current.gereedschap !== 'route' || !routeRef.current.punten.length || !map.getLayer('fm-route-p')) return;
       const box = [[e.point.x - 7, e.point.y - 7], [e.point.x + 7, e.point.y + 7]];
@@ -80,21 +96,40 @@ export default function routeTekenen(ctx) {
       if (!sleep) {
         if (st.current.gereedschap === 'route' && map.getLayer('fm-route-p')) {
           const box = [[e.point.x - 7, e.point.y - 7], [e.point.x + 7, e.point.y + 7]];
-          zetCursor(map, 'route', map.queryRenderedFeatures(box, { layers: ['fm-route-p'] }).length ? 'grab'
-            : routeRef.current.punten.length > 1 && map.getLayer('fm-route-l') && map.queryRenderedFeatures(box, { layers: ['fm-route-l'] }).length ? 'copy' : '');
-        }
+          const opPunt = map.queryRenderedFeatures(box, { layers: ['fm-route-p'] }).length > 0;
+          const opLijn = !opPunt && routeRef.current.punten.length > 1 && map.getLayer('fm-route-l') && map.queryRenderedFeatures(box, { layers: ['fm-route-l'] }).length > 0;
+          zetCursor(map, 'route', opPunt ? 'grab' : opLijn ? 'copy' : '');
+          let spook = null;
+          if (opLijn) { try { spook = turf.nearestPointOnLine(turf.lineString(routeRef.current.segmenten.flat()), [e.lngLat.lng, e.lngLat.lat]).geometry.coordinates; } catch {} }
+          const eind = !opPunt && !opLijn ? actiefEinde() : null;
+          hulp(spook, eind ? [eind, [e.lngLat.lng, e.lngLat.lat]] : null);
+        } else if (map.getSource('fm-route-hulp')) hulp(null, null);
         return;
       }
+      hulp(null, null);
+      sleep.recht = !!e.originalEvent?.shiftKey;
       const r = routeRef.current; const i = sleep.i;
       const p = [e.lngLat.lng, e.lngLat.lat];
       r.punten[i] = p; sleep.bewogen = true;
       if (i > 0) r.segmenten[i - 1] = [r.punten[i - 1], p];
       if (i < r.punten.length - 1) r.segmenten[i] = [p, r.punten[i + 1]];
       teken();
+      // Even stilhouden tijdens het slepen: de lijn volgt dan al de weg, zodat je ziet wat loslaten geeft.
+      clearTimeout(volgTimer);
+      if (!sleep.recht) volgTimer = setTimeout(async () => {
+        const werk = [];
+        if (i > 0) werk.push([i - 1, r.punten[i - 1], p]);
+        if (i < r.punten.length - 1) werk.push([i, p, r.punten[i + 1]]);
+        for (const [k, a, b] of werk) {
+          const seg = await haal(a, b);
+          if (sleep && sleep.i === i && routeRef.current === r && r.punten[i] === p) r.segmenten[k] = seg; else return;
+        }
+        teken();
+      }, 220);
     };
     const los = async () => {
       if (!sleep) return;
-      const { i, bewogen, nieuw, oud } = sleep; sleep = null;
+      const { i, bewogen, nieuw, oud, recht } = sleep; sleep = null; clearTimeout(volgTimer);
       map.dragPan.enable(); zetCursor(map, 'sleep', '');
       if (!bewogen) {
         if (nieuw) {
@@ -112,7 +147,7 @@ export default function routeTekenen(ctx) {
       if (i > 0) werk.push([i - 1, r.punten[i - 1], r.punten[i]]);
       if (i < r.punten.length - 1) werk.push([i, r.punten[i], r.punten[i + 1]]);
       for (const [k, a, b] of werk) {
-        const seg = await haal(a, b);
+        const seg = await haal(a, b, recht);
         if (routeRef.current === r && r.punten[k] === a) r.segmenten[k] = seg;
       }
       teken();
@@ -124,29 +159,34 @@ export default function routeTekenen(ctx) {
       if (Date.now() < negeerTot) return;
       const p = [e.lngLat.lng, e.lngLat.lat];
       const r = routeRef.current;
-      // Een bestaande route aanpassen: een klik naast de lijn verlengt ze aan het dichtste uiteinde (begin of einde).
+      const recht = !!e.originalEvent?.shiftKey; // Shift ingedrukt: dit stuk recht, zonder de weg te volgen
+      // Een bestaande route aanpassen. Verlengen doe je vanaf een uiteinde: klik op het begin- of eindpunt (of op de
+      // groene +) en klik dan verder. Een losse klik naast de lijn doet niets, zodat je nooit per ongeluk een stuk bijzet.
       if (r.bewerk) {
         if (r.punten.length < 2) return;
-        // Een klik op een punt of op de lijn zelf verlengt niet (dat is slepen of, met een dubbelklik, een punt weghalen).
         const box = [[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]];
-        const opRoute = ['fm-route-p', 'fm-route-l'].filter((l) => map.getLayer(l));
-        if (opRoute.length && map.queryRenderedFeatures(box, { layers: opRoute }).length) return;
+        const puntHit = map.getLayer('fm-route-p') && map.queryRenderedFeatures(box, { layers: ['fm-route-p'] })[0];
+        if (puntHit) {
+          const k = puntHit.properties.i;
+          if (k === 0 || k === r.punten.length - 1) { const kant = k === 0 ? 'begin' : 'einde'; r.verleng = r.verleng === kant ? null : kant; setMelding(r.verleng ? `Klik verder om de route aan het ${kant} te verlengen. Klik nog eens op het punt om te stoppen.` : 'Verlengen gestopt.'); hulp(null, null); }
+          return;
+        }
+        if (map.getLayer('fm-route-l') && map.queryRenderedFeatures(box, { layers: ['fm-route-l'] }).length) return;
+        if (!r.verleng) { setMelding('Verlengen: klik eerst op het begin- of eindpunt van de route en klik dan verder.'); return; }
         // Even wachten: de eerste klik van een dubbelklik mag geen stuk bijzetten.
         const beurt = ++klikBeurt;
-        await new Promise((res) => setTimeout(res, 280));
+        await new Promise((res) => setTimeout(res, 220));
         if (beurt !== klikBeurt || routeRef.current !== r) return;
         const eerste = r.punten[0]; const laatste = r.punten[r.punten.length - 1];
-        const d0 = map.project(eerste); const d1 = map.project(laatste);
-        const a0 = Math.hypot(d0.x - e.point.x, d0.y - e.point.y); const a1 = Math.hypot(d1.x - e.point.x, d1.y - e.point.y);
-        if (Math.min(a0, a1) < 8) return;
-        // Begonnen met de '+' aan één uiteinde: daar verlengen; anders aan het dichtste uiteinde.
-        if (r.verleng ? r.verleng === 'begin' : a0 < a1) {
+        const d = map.project(r.verleng === 'begin' ? eerste : laatste);
+        if (Math.hypot(d.x - e.point.x, d.y - e.point.y) < 8) return;
+        if (r.verleng === 'begin') {
           r.punten.unshift(p); r.segmenten.unshift([p, eerste]); teken();
-          const seg = await haal(p, eerste);
+          const seg = await haal(p, eerste, recht);
           if (routeRef.current === r && r.punten[0] === p) r.segmenten[0] = seg;
         } else {
           r.punten.push(p); const plek = r.segmenten.length; r.segmenten.push([laatste, p]); teken();
-          const seg = await haal(laatste, p);
+          const seg = await haal(laatste, p, recht);
           if (routeRef.current === r && r.punten[plek + 1] === p) r.segmenten[plek] = seg;
         }
         teken();
@@ -157,7 +197,7 @@ export default function routeTekenen(ctx) {
       r.punten.push(p);
       if (vorige) {
         const plek = r.segmenten.length; r.segmenten.push([vorige, p]); teken();
-        const seg = await haal(vorige, p);
+        const seg = await haal(vorige, p, recht);
         if (routeRef.current === r && r.segmenten[plek]) { r.segmenten[plek] = seg; }
       }
       teken();
@@ -166,6 +206,7 @@ export default function routeTekenen(ctx) {
       const r = routeRef.current;
       const coords = r.segmenten.flat().filter((c, i, a) => i === 0 || c[0] !== a[i - 1][0] || c[1] !== a[i - 1][1]);
       routeRef.current = { punten: [], segmenten: [] };
+      hulp(null, null);
       teken();
       if (coords.length < 2) return;
       // Vereenvoudigen (±1 m): de weg blijft gevolgd, maar zonder honderden knooppunten.
@@ -194,6 +235,31 @@ export default function routeTekenen(ctx) {
     };
     routeKlaarRef.current = klaar;
     routeTerugRef.current = terug;
+    // Een punt weghalen (dubbelklik of rechtsklik op het punt): de stukken ervoor en erna worden één stuk langs de weg.
+    const puntWeg = async (i) => {
+      const r = routeRef.current;
+      if (!(i >= 0 && r.punten.length > 2 && (r.bewerk || i < r.punten.length - 1))) return false;
+      r.punten.splice(i, 1);
+      if (i === 0) r.segmenten.splice(0, 1);
+      else if (i === r.punten.length) r.segmenten.splice(i - 1, 1);
+      else {
+        const a = r.punten[i - 1]; const b = r.punten[i];
+        r.segmenten.splice(i - 1, 2, [a, b]);
+        teken();
+        const seg = await haal(a, b);
+        if (routeRef.current === r && r.punten[i - 1] === a && r.punten[i] === b) r.segmenten[i - 1] = seg;
+      }
+      teken();
+      return true;
+    };
+    const rechts = (e) => {
+      if (st.current.gereedschap !== 'route' || !routeRef.current.punten.length || !map.getLayer('fm-route-p')) return;
+      const box = [[e.point.x - 7, e.point.y - 7], [e.point.x + 7, e.point.y + 7]];
+      const hit = map.queryRenderedFeatures(box, { layers: ['fm-route-p'] })[0];
+      if (!hit) return;
+      e.preventDefault(); e.originalEvent?.stopPropagation?.();
+      puntWeg(hit.properties.i);
+    };
     const dubbel = async (e) => {
       if (st.current.gereedschap !== 'route' || !routeRef.current.punten.length) return;
       e.preventDefault();
@@ -203,20 +269,7 @@ export default function routeTekenen(ctx) {
       const box = [[e.point.x - 7, e.point.y - 7], [e.point.x + 7, e.point.y + 7]];
       const hit = map.getLayer('fm-route-p') && map.queryRenderedFeatures(box, { layers: ['fm-route-p'] })[0];
       const i = hit ? hit.properties.i : -1;
-      if (i >= 0 && r.punten.length > 2 && (r.bewerk || i < r.punten.length - 1)) {
-        r.punten.splice(i, 1);
-        if (i === 0) r.segmenten.splice(0, 1);
-        else if (i === r.punten.length) r.segmenten.splice(i - 1, 1);
-        else {
-          const a = r.punten[i - 1]; const b = r.punten[i];
-          r.segmenten.splice(i - 1, 2, [a, b]);
-          teken();
-          const seg = await haal(a, b);
-          if (routeRef.current === r && r.punten[i - 1] === a && r.punten[i] === b) r.segmenten[i - 1] = seg;
-        }
-        teken();
-        return;
-      }
+      if (await puntWeg(i)) return;
       if (r.bewerk) return;
       // Enkel afwerken bij een echte dubbelklik op hetzelfde punt (niet bij twee snelle klikken op andere plaatsen).
       const laatste = routeRef.current.punten[routeRef.current.punten.length - 1];
@@ -225,10 +278,12 @@ export default function routeTekenen(ctx) {
     };
     map.on('click', klik);
     map.on('dblclick', dubbel);
+    map.on('contextmenu', rechts);
     map.on('mousedown', neer); map.on('mousemove', beweeg); map.on('mouseup', los);
     map.on('touchstart', neer); map.on('touchmove', beweeg); map.on('touchend', los);
     return () => {
-      map.off('click', klik); map.off('dblclick', dubbel);
+      map.off('click', klik); map.off('dblclick', dubbel); map.off('contextmenu', rechts); clearTimeout(volgTimer);
+      try { if (map.getSource('fm-route-hulp')) map.getSource('fm-route-hulp').setData({ type: 'FeatureCollection', features: [] }); } catch {}
       map.off('mousedown', neer); map.off('mousemove', beweeg); map.off('mouseup', los);
       map.off('touchstart', neer); map.off('touchmove', beweeg); map.off('touchend', los);
     };

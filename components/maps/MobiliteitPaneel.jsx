@@ -95,8 +95,7 @@ function ParkingKaart({ item, r, onKiesItem, planId, perDag, v = null }) {
       <div className="fm-mobkop">
       <div className="fm-mobtitel" style={{ borderColor: g?.kleur || '#686D76' }}>
         <small>{g?.naam || 'Geen zone'}{!hoofd ? ` · deel van ${p.naam}` : ''}</small>
-        <strong>{item.naam || 'Parking'}</strong>
-        <span>{p.dicht ? 'dicht' : `${g0(p.plaatsen)} ${{ wagens: 'plaatsen', fietsen: 'fietsplaatsen', bussen: 'bussen', campers: 'campers' }[teltAls(p)]}`}{dagNaam ? ` op ${dagNaam.toLowerCase()}` : ''}{p.dicht ? '' : ` · ${p.bron}`}</span>
+        <span className="groot">{p.dicht ? 'dicht' : `${g0(p.plaatsen)} ${{ wagens: 'plaatsen', fietsen: 'fietsplaatsen', bussen: 'bussen', campers: 'campers' }[teltAls(p)]}`}{dagNaam ? ` op ${dagNaam.toLowerCase()}` : ''}{p.dicht ? '' : ` · ${p.bron}`}</span>
       </div>
       {perDag && <DagTabs planId={planId} dag={r.dag} perDag={perDag} cijfer={(rr) => { const q = rr.parkingVan.get(p.it.id); return q ? (q.dicht ? 'dicht' : q.plaatsen) : null; }} />}
         {(hm.type || hm.doelgroep) && <div className="fm-mobchips">{hm.type && <span>{hm.type}</span>}{hm.doelgroep && <span>{hm.doelgroep}</span>}</div>}
@@ -150,7 +149,6 @@ function parkingVelden({ item, r, ro, zet, zetContact, neemOver, onWijzig, zoneK
     hoofd,
     parking: (
       <>
-        <label className="fm-veld">Naam<TekstVeld waarde={item.naam} placeholder="Naam van de parking" uit={ro} onBewaar={(v) => onWijzig({ naam: v || '' })} /></label>
         {hoofd && !ro && neemOver && los.length > 0 && (
           <label className="fm-veld">Dit is een parking uit de fiche (nog te tekenen)
             <select value="" onChange={(e) => { if (e.target.value) neemOver(e.target.value); }}>
@@ -493,7 +491,7 @@ export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWij
   const opDeWeg = !ro && onActie && item.geometrie?.type === 'LineString' ? (
     <div className="fm-veld">
       <button type="button" className="fm-knop" style={{ width: '100%' }} onClick={() => onActie('route')}><Icoon naam="navigeer" maat={15} /> Punten aanpassen</button>
-      <div className="fm-sub">Een punt verslepen, of op de lijn slepen voor een nieuw punt. Verlengen: klik op de groene + aan het begin of einde van de lijn en klik dan verder. De lijn volgt meteen de weg; Bewaren of Enter sluit af.</div>
+      <div className="fm-sub">Sleep een punt, of sleep de lijn zelf voor een nieuw punt (het bolletje toont waar). Verlengen: klik op het begin- of eindpunt en klik dan verder. Punt weg: rechtsklik of dubbelklik erop. Shift ingedrukt houden tekent een stuk recht, voor waar de weg niet gekend is. Bewaren of Enter sluit af.</div>
       <div className="fm-raster2" style={{ marginTop: 6 }}>
         <button type="button" className="fm-knop klein" onClick={() => onActie('omkeren')}>Richting omkeren</button>
         <button type="button" className="fm-knop klein" onClick={() => onActie('langs-weg', 'car')}>Hele lijn op de weg leggen</button>
@@ -708,33 +706,37 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
           </div>
           <DagTabs planId={plan.id} dag={r.dag} perDag={perDag} cijfer={(rr) => rr.groepen.find((x) => x.id === zone)?.plaatsen ?? 0} />
           </div>
+          {!ro && (
+            <Regel titel="Zone" klap>
+            <div className="fm-raster2">
+              <label className="fm-veld">Naam<TekstVeld waarde={g.naam} onBewaar={(v) => zetGroep({ naam: v || 'Zone' })} /></label>
+              <label className="fm-veld">Plaatsen nodig<GetalVeld waarde={g.nodig} onBewaar={(v) => zetGroep({ nodig: v })} /></label>
+            </div>
+              <div className="fm-veld">Kleur
+            <div className="fm-mobkleuren">{KLEUREN.map((k) => <button key={k} type="button" aria-label={`Kleur ${k}`} className={g.kleur === k ? 'aan' : ''} style={{ background: k }} onClick={() => zetGroep({ kleur: k })} />)}</div>
+              </div>
+            </Regel>
+          )}
           <Regel titel="Parkings" tel={g.parkings.length}>
             {g.parkings.map((p) => rij(p.it.id, <>{p.naam}{p.mob.type || p.mob.doelgroep ? <small className="afrit"> · {[p.mob.type, p.mob.doelgroep].filter(Boolean).join(' · ')}</small> : null}</>, plaatsTekst(p)))}
             {!g.parkings.length && <div className="leeg">Nog geen parkings in deze zone.</div>}
           </Regel>
           <Regel titel="Aanrijroute">
-            {g.afrit && <div className="fm-mobkaart-rij"><span>Afrit snelweg</span><b>{g.afrit}</b></div>}
+            {ro && g.afrit && <div className="fm-mobkaart-rij"><span>Afrit snelweg</span><b>{g.afrit}</b></div>}
             {g.routes.map((x) => rij(x.it.id, x.naam, `${g0(x.km, 1)} km`))}
             {!g.routes.length && <div className="leeg">Geen route{opDag}.</div>}
+            {!ro && (
+            <label className="fm-veld">Afrit van de snelweg<TekstVeld waarde={g.afrit} placeholder="bv. E40 afrit 6 Jabbeke" onBewaar={(v) => zetGroep({ afrit: v })} /></label>
+            )}
           </Regel>
           <Regel titel="Shuttle">
             {g.shuttles.map((x) => rij(x.it.id, x.naam, mobVan(x.it)?.uren || (x.perUur ? `${g0(x.perUur)} p/u` : `${g0(x.km, 1)} km`)))}
             {g.haltes.map((x) => rij(x.it.id, x.naam, 'halte'))}
             {!g.shuttles.length && !g.haltes.length && <div className="leeg">Geen shuttle{opDag}.</div>}
           </Regel>
-          <Regel titel="Materiaal" tel={mat.size} klap open={mat.size <= 4}>
-            {matRijen([...mat.values()].sort((a, b) => a.naam.localeCompare(b.naam, 'nl')))}
-            {!mat.size && <div className="leeg">Nog niets bij de parkings van deze zone.</div>}
-          </Regel>
-        </div>
-        {!ro && (
-          <details className="fm-mobaanpassen" open={open} onToggle={(e) => { if (e.currentTarget.open !== open) setOpen(e.currentTarget.open); }}>
-            <summary>Aanpassen</summary>
-            <div className="fm-raster2">
-              <label className="fm-veld">Naam<TekstVeld waarde={g.naam} onBewaar={(v) => zetGroep({ naam: v || 'Zone' })} /></label>
-              <label className="fm-veld">Plaatsen nodig<GetalVeld waarde={g.nodig} onBewaar={(v) => zetGroep({ nodig: v })} /></label>
-            </div>
-            <label className="fm-veld">Afrit van de snelweg<TekstVeld waarde={g.afrit} placeholder="bv. E40 afrit 6 Jabbeke" onBewaar={(v) => zetGroep({ afrit: v })} /></label>
+          {!ro && (r.ingangen || []).length > 0 && (
+            <Regel titel="Ingang">
+              {(() => { const x = r.ingangen.find((y) => y.it.id === g.ingang); return x ? <div className="fm-mobkaart-rij"><span>{x.eventzone?.naam || 'Ingang'}</span><b>{x.naam}</b></div> : null; })()}
             {(r.ingangen || []).length > 0 && (
               <label className="fm-veld">Naar ingang (mag leeg blijven)
                 <select value={g.ingang || ''} onChange={(e) => zetGroep({ ingang: e.target.value || null })}>
@@ -743,11 +745,20 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
                 </select>
               </label>
             )}
-            <div className="fm-mobkleuren">{KLEUREN.map((k) => <button key={k} type="button" aria-label={`Kleur ${k}`} className={g.kleur === k ? 'aan' : ''} style={{ background: k }} onClick={() => zetGroep({ kleur: k })} />)}</div>
+            </Regel>
+          )}
+          <Regel titel="Materiaal" tel={mat.size} klap open={mat.size <= 4}>
+            {matRijen([...mat.values()].sort((a, b) => a.naam.localeCompare(b.naam, 'nl')))}
+            {!mat.size && <div className="leeg">Nog niets bij de parkings van deze zone.</div>}
+          </Regel>
+          {!ro && (
+            <details className="fm-mobkaart-blok" open={open} onToggle={(e) => { if (e.currentTarget.open !== open) setOpen(e.currentTarget.open); }}>
+              <summary className="titel"><span>Gebied en lagen</span></summary>
+              <div className="inhoud">
             <div className="fm-veld">Gebied van de zone
               {g.zones.map((z) => rij(z.it.id, z.naam, 'aanpassen'))}
               <button type="button" className="fm-knop klein" style={{ marginTop: 4 }} onClick={() => onTool('mobzone', { naam: `Zone ${g.naam}`, stijl: { kleur: g.kleur, streep: 'streep', dikte: 3, wit_rand: true, label: true }, velden: { mob: { soort: 'zone', groep: g.id } } })}><Icoon naam="plus" maat={14} /> {g.zones.length ? 'Nog een gebied tekenen' : 'Gebied tekenen'}</button>
-              <div className="fm-sub">Het gebied staat alleen op de kaart zolang Aanpassen open staat.</div>
+              <div className="fm-sub">Het gebied staat alleen op de kaart zolang dit blok open staat.</div>
             </div>
             <label className="fm-veld">Wagens in deze lagen tellen mee
               <select value="" onChange={(e) => { if (e.target.value) zetGroep({ laag_ids: [...new Set([...(g.laag_ids || []), e.target.value])] }); }}>
@@ -757,8 +768,10 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
             </label>
             {(g.laag_ids || []).length > 0 && <div className="fm-mobchips">{g.laag_ids.map((id) => <span key={id}>{lagenMap.get(id)?.naam || 'Laag'}<button type="button" aria-label="Laag loskoppelen" onClick={() => zetGroep({ laag_ids: g.laag_ids.filter((x) => x !== id) })}>×</button></span>)}</div>}
             <button type="button" className="fm-knop klein" onClick={() => { zetInst({ groepen: groepenRuw.filter((x) => x.id !== zone) }); onZone(null); }}><Icoon naam="prullenbak" maat={13} /> Zone weghalen</button>
-          </details>
-        )}
+              </div>
+            </details>
+          )}
+        </div>
       </div>
     </aside>
   );
