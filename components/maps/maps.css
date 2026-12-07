@@ -3665,6 +3665,9 @@ body:has(.dl-pagina) > .fm-3d-groot { z-index: 1350; padding-top: env(safe-area-
   .dl-blad .naar { flex-direction: column; gap: 6px; align-items: flex-end; }
 }
 .fm-deel-renders { display: flex; flex-wrap: wrap; gap: 6px; }
+.fm-deel-renders a.fm-3d-render { max-width: 100%; min-height: 40px; box-sizing: border-box; padding: 8px 12px 8px 10px; margin: 0; border-radius: 0; }
+.fm-deel-renders a.fm-3d-render b { display: inline; }
+body:has(.dl-pagina) > .fm-3d-groot a.fm-3d-render b { display: inline; }
 .dl-planbalk.dl-vast { position: sticky; top: 52px; z-index: 20; background: var(--t-vlak, #F4F6F9); margin: -16px -24px 12px; padding: 12px 24px; border-bottom: 1px solid var(--t-rand, #E3E8EF); }
 .dl-planbalk.dl-vast .pf-dagstrook { overflow-x: auto; }
 @media (max-width: 760px) { .dl-planbalk.dl-vast { margin: -12px -12px 12px; padding: 10px 12px; } }
