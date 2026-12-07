@@ -117,7 +117,11 @@ export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, conta
   };
   // Tabel: kolommen [{ t, w, r }], rijen [{ c: [...], vet, grijs: [bool], balk, groep }]. Breekt zelf af op een nieuw blad.
   const tabel = (y, kol, rijen, { rh = 6.2 } = {}) => {
-    const hoofd = (yy) => { let x = M; for (const k of kol) { tekst(k.t, k.r ? x + k.w - 1.5 : x + 1.5, yy + 4, { maat: 7.5, vet: true, kleur: GRIJS, rechts: !!k.r, breed: k.w - 2 }); x += k.w; } lijn(M, yy + 5.6, M + B, yy + 5.6, ZWART, 0.45); return yy + 5.6; };
+    // Kolomkoppen: een lange kop (de naam van een parking) breekt af over hoogstens drie regels, onderaan uitgelijnd.
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5);
+    const koppen = kol.map((k) => doc.splitTextToSize(String(k.t), Math.max(4, k.w - 2.5)).slice(0, 3));
+    const kh = Math.max(...koppen.map((l) => l.length)) * 3.2 + 2.4;
+    const hoofd = (yy) => { let x = M; kol.forEach((k, i) => { const l = koppen[i]; l.forEach((regel, j) => tekst(regel, k.r ? x + k.w - 1.5 : x + 1.5, yy + kh - 1.6 - (l.length - 1 - j) * 3.2, { maat: 7.5, vet: true, kleur: GRIJS, rechts: !!k.r, breed: k.w - 2 })); x += k.w; }); lijn(M, yy + kh, M + B, yy + kh, ZWART, 0.45); return yy + kh; };
     y = hoofd(y);
     for (const rij of rijen) {
       if (y + rh > H - 16) { y = blad(); y = hoofd(y); }
@@ -268,14 +272,14 @@ export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, conta
         y = blad();
         vlak(M, y, 4, 13, g.kleur); tekst(`Zone ${g.naam}`, M + 7, y + 4, { maat: 8, kleur: GRIJS }); tekst('Materiaal per leverancier', M + 7, y + 11.5, { maat: 17, vet: true });
         tekst(`${perLev.size} ${perLev.size === 1 ? 'Leverancier' : 'Leveranciers'}`, W - M, y + 11.5, { maat: 8, kleur: GRIJS, rechts: true }); y += 18;
-        const kolP = g.parkings.length <= 8; const pw = kolP ? Math.min(18, (B - 60 - 20) / g.parkings.length) : 0;
+        const kolP = g.parkings.length <= 8; const pw = kolP ? Math.min(30, (B - 52 - 20) / g.parkings.length) : 0;
         const rijen = [];
         for (const lev of [...perLev.keys()].sort((a, b) => (a === '—') - (b === '—') || a.localeCompare(b, 'nl'))) {
           rijen.push({ groep: lev === '—' ? 'Zonder leverancier' : lev });
           for (const [naam, ns] of [...perLev.get(lev)].sort((a, b) => a[0].localeCompare(b[0], 'nl'))) rijen.push({ vetKol: [0, kolP ? g.parkings.length + 1 : 1], c: [naam, ...(kolP ? ns.map((n) => (n ? g0(n) : '—')) : []), g0(ns.reduce((t, n) => t + n, 0))] });
         }
-        y = tabel(y, [{ t: 'Materiaal', w: B - 20 - pw * (kolP ? g.parkings.length : 0) }, ...(kolP ? g.parkings.map((p, i) => ({ t: String(i + 1), w: pw, r: true })) : []), { t: 'Totaal', w: 20, r: true }], rijen);
-        if (kolP) tekst(`De kolommen zijn de parkings van de zone: ${g.parkings.map((p, i) => `${i + 1} ${p.naam}`).join(' · ')}`, M, y + 5, { maat: 7.5, kleur: GRIJS, breed: B });
+        y = tabel(y, [{ t: 'Materiaal', w: B - 20 - pw * (kolP ? g.parkings.length : 0) }, ...(kolP ? g.parkings.map((p) => ({ t: p.naam, w: pw, r: true })) : []), { t: 'Totaal', w: 20, r: true }], rijen);
+        if (!kolP) tekst('Meer dan acht parkings: de verdeling per parking staat op de parkingbladen.', M, y + 5, { maat: 7.5, kleur: GRIJS, breed: B });
       }
     }
 
