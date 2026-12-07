@@ -4973,6 +4973,12 @@ export default function Editor({ planId }) {
         const { verkeersplanPdf } = await import('./verkeerPdf');
         const m = await verkeersplanPdf({ plan: s0.plan, items: s0.items, voortgang: setExportBezig });
         if (m?.length) bericht = (m.join(' '));
+      } else if (id === 'mobpdf' || id === 'mobpdfcontact') {
+        setExportBezig('Mobiliteits-PDF…');
+        const { mobiliteitPdf } = await import('./mobPdf');
+        const { doc, meldingen, bladen } = await mobiliteitPdf({ plan: s0.plan, items: s0.items, lagenMap, elementenMap, contact: id === 'mobpdfcontact', voortgang: setExportBezig });
+        doc.save(`Mobiliteit - ${s0.plan.naam}.pdf`.replace(/[\\/:*?"<>|]/g, ''));
+        bericht = [`Mobiliteits-PDF gemaakt: ${bladen} bladen.`, ...meldingen].join(' ');
       } else if (id === 'mobkml') {
         const { naarKml, download } = await import('./uitwisseling');
         const mobL = s0.lagen.filter((l) => l.map === 'Mobiliteit' || /^mob\b/i.test(l.naam || ''));

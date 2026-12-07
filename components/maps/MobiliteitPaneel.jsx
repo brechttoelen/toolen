@@ -670,7 +670,13 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
               {r.materiaalLos.length > 0 && <div className="fm-sub" style={{ marginTop: 4 }}>Hoort nog nergens bij: {r.materiaalLos.map((x) => `${g0(x.stuks)} × ${x.naam}`).join(', ')}</div>}
             </Regel>
           </div>
-          {onExport && <button type="button" className="fm-knop" style={{ width: '100%', marginTop: 12 }} onClick={() => onExport('mobkml')}><Icoon naam="pijlomlaag" maat={15} /> Exporteren naar KML</button>}
+          {onExport && (
+            <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <button type="button" className="fm-knop" style={{ width: '100%' }} onClick={() => onExport(document.getElementById('fm-mobpdf-contact')?.checked ? 'mobpdfcontact' : 'mobpdf')}><Icoon naam="pijlomlaag" maat={15} /> PDF per zone en parking</button>
+              <label className="fm-vink"><input type="checkbox" id="fm-mobpdf-contact" />Met contactgegevens van de eigenaars</label>
+              <button type="button" className="fm-knop" style={{ width: '100%' }} onClick={() => onExport('mobkml')}><Icoon naam="pijlomlaag" maat={15} /> Exporteren naar KML</button>
+            </div>
+          )}
           {!ro && (
             <details className="fm-mobaanpassen">
               <summary>Aanpassen</summary>
