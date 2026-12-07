@@ -3369,3 +3369,18 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
 .fm-mobtitel span.groot { font-size: 18px; font-weight: 700; color: #1d1d1b; }
 .fm-mobkaart-blok .inhoud > .fm-mobchips { margin: 8px 10px 0; }
 .fm-mobkaart-blok .inhoud .fm-mobkleuren { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+/* Gsm: het paneel vult de breedte zonder afronding of inspringing; in de kaartweergave blijft de kop één smalle regel */
+.fm-mobdeel3.gsm { left: 0 !important; right: 0 !important; top: 0 !important; margin: 0 !important; padding: 0 !important; border-radius: 0 !important; box-shadow: none; width: auto !important; }
+.fm-mobdeel3.gsm.kaart { box-shadow: 0 2px 10px rgba(16,24,40,.15); }
+.fm-mobdeel3.gsm .kop .boven strong { font-size: 14px; }
+.fm-mobdeel3.gsm.kaart .kop { padding: 6px 8px; border-bottom: 0; }
+.fm-mobdeel3.gsm.kaart .kop .boven, .fm-mobdeel3.gsm.kaart .types { display: none; }
+.fm-mobdeel3.gsm.kaart .dagen { gap: 4px; }
+.fm-mobdeel3.gsm.kaart .dagen button { flex-direction: row; align-items: baseline; justify-content: center; gap: 6px; padding: 8px 4px; min-height: 40px; }
+.fm-mobdeel3.gsm.kaart .dagen button b { font-size: 14px; }
+.fm-mobdeel3.gsm.kaart .dagen button small { display: none; }
+.fm-mobinfo.gsm { max-height: 60%; padding: 10px 14px 12px; gap: 8px; border-radius: 0; }
+.fm-mobinfo.gsm .boven .fm-x { margin: -4px -6px 0 0; }
+.fm-mobinfo.gsm .cap { flex-wrap: wrap; }
+.fm-mobinfo.gsm .cap b { font-size: 22px; }
+.fm-mobinfo .cap .meer { margin-left: auto; border: 1px solid #D5D9E0; background: #fff; border-radius: 0; min-height: 36px; padding: 0 12px; font: inherit; font-weight: 600; color: #101828; cursor: pointer; }

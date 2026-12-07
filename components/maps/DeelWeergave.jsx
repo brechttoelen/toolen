@@ -215,6 +215,8 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
   const [toonMob, setToonMob] = useState(() => !data?.link?.opties?.stroom);
   const [mobKlik, setMobKlik] = useState({ id: null, n: 0 }); // een klik op de kaart terwijl de mobiliteitsinfo openstaat
   const [mobKijk, setMobKijk] = useState({ focus: null, weg: null }); // wat de mobiliteitsinfo op de kaart in kleur wil en wat ze verbergt
+  // Een link die alleen mobiliteit toont: de mobiliteitsinfo staat er altijd, zonder knoppen Mobiliteit en Lagen in de kop.
+  const mobLink = !!(data?.link?.opties?.mobiliteit && !data?.link?.opties?.stroom);
   mobAanRef.current = !!(mob && toonMob && !toonLagen && !(sd && toonStroom));
   // De link wordt pas na het laden bekend: een mobiliteitslink opent dan met de mobiliteitsinfo, niet met de lagen.
   const mobStart = useRef(false);
@@ -444,9 +446,9 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
         {!sd && (opties.materialen !== false || levGroepen.length > 0) && (materialen.length > 0 || levGroepen.length > 0) && <button className="fm-knop klein" aria-pressed={toonLijst} onClick={() => { setToonLijst((x) => !x); if (gsm) { setToonLagen(false); setGekozen(null); } }}>{t.materialen}</button>}
         <button className="fm-knop klein" aria-pressed={meet} onClick={() => { setMeet((x) => !x); setMeetPunten([]); setVpModus(false); setGekozen(null); setVpKeuze(null); if (gsm) { setToonLagen(false); setToonLijst(false); } }}>📏 {(MEET_TEKST[taal] || MEET_TEKST.nl).knop}</button>
         {opties.opmerkingen && <button className="fm-knop klein" aria-pressed={vpModus} title={(VP_TEKST[taal] || VP_TEKST.nl).uitleg} onClick={() => { setVpModus((x) => !x); setVpPlek(null); setMeet(false); setGekozen(null); if (gsm) { setToonLagen(false); setToonLijst(false); } }}>📍 {(VP_TEKST[taal] || VP_TEKST.nl).knop}</button>}
-        {mob && <button className="fm-knop klein" aria-pressed={toonMob} onClick={() => { setToonMob((x) => (toonLagen ? true : !x)); setToonStroom(false); setToonLagen(false); if (gsm) { setToonLijst(false); setGekozen(null); } }}><Icoon naam="auto" maat={14} /> Mobiliteit</button>}
+        {mob && !mobLink && <button className="fm-knop klein" aria-pressed={toonMob} onClick={() => { setToonMob((x) => (toonLagen ? true : !x)); setToonStroom(false); setToonLagen(false); if (gsm) { setToonLijst(false); setGekozen(null); } }}><Icoon naam="auto" maat={14} /> Mobiliteit</button>}
         {sd && <button className="fm-knop klein" aria-pressed={toonStroom} onClick={() => { setToonStroom((x) => !x); setToonMob(false); if (gsm) { setToonLagen(false); setToonLijst(false); setGekozen(null); } }}><Icoon naam="bliksem" maat={14} /> Stroompunten</button>}
-        <button className="fm-knop klein" aria-pressed={toonLagen} onClick={() => { setToonLagen((x) => !x); setToonMomenten(false); if (gsm) { setToonLijst(false); setGekozen(null); setToonStroom(false); } }}>{t.lagen}</button>
+        {!(mob && mobLink) && <button className="fm-knop klein" aria-pressed={toonLagen} onClick={() => { setToonLagen((x) => !x); setToonMomenten(false); if (gsm) { setToonLijst(false); setGekozen(null); setToonStroom(false); } }}>{t.lagen}</button>}
         {opties.pdf !== false && <button className="fm-knop klein rood" data-menuknop disabled={!!bezig} aria-expanded={pdfMenu} onClick={() => setPdfMenu((x) => !x)}>{bezig || t.pdf}</button>}
         </div>
       </header>
@@ -543,7 +545,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
             </table>
           </div>
         )}
-        {mob && toonMob && !(sd && toonStroom) && !toonLagen && <MobiliteitDeel r={mob} map={mapRef.current} gsm={gsm} onSluit={() => setToonMob(false)} onFocus={(focus, weg) => setMobKijk({ focus, weg })} klik={mobKlik} />}
+        {mob && toonMob && !(sd && toonStroom) && !toonLagen && <MobiliteitDeel r={mob} map={mapRef.current} gsm={gsm} onSluit={mobLink ? null : () => setToonMob(false)} onFocus={(focus, weg) => setMobKijk({ focus, weg })} klik={mobKlik} />}
         {sd && toonStroom && !toonLagen && <StroomDeel sd={sd} map={mapRef.current} items={items} lagen={data?.lagen || []} gsm={gsm} onSluit={() => setToonStroom(false)} onBinnen={(id) => setBinnenOpen(id)} />}
         {momenten.length > 0 && toonMomenten && (
           <div className="fm-zwevend fm-deel-lagenpaneel fm-deel-momenten">

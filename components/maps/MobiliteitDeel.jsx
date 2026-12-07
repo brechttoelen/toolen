@@ -60,6 +60,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
   const [parking, setParking] = useState(null); // gekozen parking (id van het hoofdvlak)
   const [scherm, setScherm] = useState('lijst'); // gsm: 'lijst' of 'kaart'
   const [matOpen, setMatOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false); // gsm: het kader toont eerst alleen naam en capaciteit, zodat de kaart zichtbaar blijft
   const paneel = useRef(null); const kader = useRef(null);
   const markers = useRef([]); const rijen = useRef(new Map());
   const r = perDag.find((d) => d.id === dag)?.r || rAlle; // de cijfers van de gekozen dag
@@ -90,7 +91,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
     for (const q of r.parkings) { for (const d of q.delen) { m.set(d.it.id, q); for (const w of d.wagenIds || []) m.set(w, q); } for (const x of q.materiaal) for (const id of x.ids) m.set(id, q); }
     return m;
   }, [r]);
-  const kiesParking = (q, naarKaart = true) => { setZone(q.groep && r.groepen.some((x) => x.id === q.groep) ? q.groep : 'zonder'); setParking(q.it.id); setMatOpen(false); if (gsm && naarKaart) setScherm('kaart'); };
+  const kiesParking = (q, naarKaart = true) => { setZone(q.groep && r.groepen.some((x) => x.id === q.groep) ? q.groep : 'zonder'); setParking(q.it.id); setMatOpen(false); setInfoOpen(false); if (gsm && naarKaart) setScherm('kaart'); };
   const kiesZone = (id) => { setParking(null); setZone((z) => (z === id ? null : id)); };
   useEffect(() => {
     if (!klik || !klik.n) return;
@@ -141,7 +142,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
     else geoms = groepen.flatMap((x) => x.parkings.flatMap((q) => q.delen.map((d) => d.it.geometrie)));
     const b = bbox(geoms.filter(Boolean)); if (!b) return;
     const links = gsm ? 0 : (paneel.current?.offsetWidth || 0);
-    const pad = gsm ? { top: 170, bottom: p ? 330 : 90, left: 30, right: 30 } : { top: 70, bottom: 70, left: links + 50, right: p ? 350 : 60 };
+    const pad = gsm ? { top: 80, bottom: p ? 170 : 80, left: 30, right: 30 } : { top: 70, bottom: 70, left: links + 50, right: p ? 350 : 60 };
     if (b[0] === b[2] && b[1] === b[3]) map.easeTo({ center: [b[0], b[1]], zoom: Math.max(map.getZoom(), 17), duration: 350, padding: pad });
     else map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: pad, maxZoom: p ? 18 : 17, duration: 350 });
   }, [zone, parking, dag, type, map]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -183,7 +184,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
     <div className="kop">
       <div className="boven">
         <strong>Mobiliteit{dagNaam ? ` · ${dagNaam}` : ''}</strong>
-        <button className="fm-x" aria-label="Sluiten" onClick={onSluit}>×</button>
+        {onSluit && <button className="fm-x" aria-label="Sluiten" onClick={onSluit}>×</button>}
       </div>
       {dagTabs.length > 0 && (
         <div className="dagen" role="group" aria-label="Dag">
@@ -239,7 +240,8 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
         <div className="titel"><b>{p.naam}</b><small>{[pg ? `Zone ${pg.naam}` : null, p.mob.type, isTbc(p) ? 'TBC, nog te bevestigen' : null].filter(Boolean).join(' · ')}</small></div>
         <button className="fm-x" aria-label="Detail sluiten" onClick={() => setParking(null)}>×</button>
       </div>
-      <div className="cap"><b>{plaats(p)}</b><span>{EENHEID[teltAls(p)]}{dagNaam ? ` op ${dagNaam}` : ''}</span></div>
+      <div className="cap"><b>{plaats(p)}</b><span>{EENHEID[teltAls(p)]}{dagNaam ? ` op ${dagNaam}` : ''}{gsm && urenOp(p, dag) ? ` · ${urenOp(p, dag)}` : ''}</span>{gsm && <button type="button" className="meer" aria-expanded={infoOpen} onClick={() => setInfoOpen((x) => !x)}>{infoOpen ? 'Minder' : 'Meer info'}</button>}</div>
+      {(!gsm || infoOpen) && <>
       {perDag.length > 0 && (
         <div className="week">
           {perDag.map((d) => { const x = d.r.parkingVan.get(p.it.id); const open = x && !x.dicht; const anders = perDag.some((y) => y.r.parkingVan.get(p.it.id)?.mob.dagFunctie); return (
@@ -262,6 +264,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
       {matOpen && p.materiaal.length > 0 && (
         <div className="matlijst">{p.materiaal.map((x) => <div key={x.el?.id || x.naam}><span>{x.naam}</span><b>{g0(x.stuks)}{x.meter > 0 ? ` · ${g0(x.meter)} m` : ''}</b></div>)}</div>
       )}
+      </>}
     </div>
   ) : null;
 
