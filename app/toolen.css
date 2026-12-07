@@ -94,7 +94,7 @@ select.t-veld { padding-right: 6px; }
 .t-pil.let-op { background: var(--t-let-op-zacht); color: var(--t-let-op); }
 .t-pil.fout { background: var(--t-fout-zacht); color: var(--t-fout); }
 .t-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--t-rand); margin: 24px 0 20px; }
-.t-tabs a, .t-tabs button { border: 0; background: none; font: inherit; font-size: 14px; color: var(--t-tekst-2); padding: 10px 12px;
+.t-tabs a, .t-tabs button { border: 0; border-radius: 0; background: none; font: inherit; font-size: 14px; color: var(--t-tekst-2); padding: 10px 12px;
   border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
 .t-tabs .aan { color: var(--t-tekst); font-weight: 500; border-bottom-color: var(--t-blauw); }
 .t-melding { padding: 10px 14px; border-radius: var(--t-r-klein); font-size: 13.5px; background: var(--t-vlak-2); color: var(--t-tekst-2); }
