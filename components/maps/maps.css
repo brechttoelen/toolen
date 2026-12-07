@@ -1125,6 +1125,8 @@ button.fm-lijstkop.fm-subgroep:hover { color: var(--fm-zwart); }
     max-height: 62dvh !important; overflow-y: auto; z-index: 30; background: #fff; border-radius: 14px 14px 0 0; box-shadow: 0 -4px 24px rgba(0,0,0,.16);
     padding: 18px 16px calc(16px + env(safe-area-inset-bottom)) !important; overscroll-behavior: contain; animation: fm-blad-op .22s ease-out; }
   .fm-deel-lagenpaneel::before, .fm-deel-matpaneel::before, .fm-deel-blad::before { content: ''; position: absolute; top: 7px; left: 50%; margin-left: -18px; width: 36px; height: 4px; border-radius: 2px; background: #D1D5DB; }
+  /* De kop vult ook de bovenmarge van het blad, zodat de lijst er niet boven uit scrolt. */
+  .fm-deel-lagenpaneel .fm-deel-lagenkop { top: -18px; margin: -18px -16px 4px; padding: 20px 16px 8px; border-radius: 14px 14px 0 0; }
   .fm-deel-lagenpaneel .fm-vink { min-height: 40px; font-size: 14px; }
   .fm-deel-lagenpaneel .fm-deel-mapkop2 { min-height: 40px; }
   .fm-deel-blad { display: block; padding-top: 14px !important; }
@@ -3631,7 +3633,12 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
   .dl-menu button.aan { color: #fff; border-left-color: #fff; background: rgba(255,255,255,.06); }
   .dl-menu a { color: #fff; margin: 8px 20px 0; padding: 12px 14px; border: 1px solid rgba(255,255,255,.35); text-align: center; }
 }
-.dl-pagina .fm-3d-groot { top: 52px !important; }
+/* De 3D staat via een portal in body, dus buiten .dl-pagina: boven de balk en de onderbalk leggen, anders is de kop met Terug en de plannen niet te zien. */
+body:has(.dl-pagina) > .fm-3d-groot { z-index: 1350; padding-top: env(safe-area-inset-top, 0px); }
+@media (max-width: 700px) {
+  body:has(.dl-pagina) > .fm-3d-groot .fm-3d-kop { flex-wrap: wrap; }
+  body:has(.dl-pagina) > .fm-3d-groot .fm-stplan.kop .fm-stplan-pdf b { display: inline; }
+}
 .dl-blad .pf-tabel .dl-gsm { display: none; }
 @media (max-width: 760px) {
   .dl-planbalk { flex-wrap: wrap; }
