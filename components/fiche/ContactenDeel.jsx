@@ -31,7 +31,7 @@ export default function ContactenDeel({ token, deel = null }) {
         <span style={{ flex: 1 }} />
         <button className="t-knop pf-lf-geen-druk" onClick={() => window.print()}>Afdrukken of PDF</button>
       </div>
-      <div className="pf-tabvak dl-planvak">
+      <div className="pf-tabvak dl-planvak dl-stapel dl-contact">
         <table className="pf-tabel">
           <thead><tr><th>Naam</th><th style={{ width: '20%' }}>Rol</th><th style={{ width: '22%' }}>Organisatie</th><th style={{ width: 160 }}>Telefoon</th><th style={{ width: '22%' }}>E-mail</th></tr></thead>
           <tbody>

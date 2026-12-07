@@ -180,7 +180,7 @@ export function DeelLocaties({ token, deel, taal = 'nl', open: startOpen = null,
   const fm = new Map((d.firmas || []).map((x) => [x.id, x.naam]));
   return (
     <main className="dl-blad">
-      <div className="pf-tabvak dl-planvak">
+      <div className="pf-tabvak dl-planvak dl-stapel">
         <table className="pf-tabel">
           <thead><tr><th>{t.gebouw}</th>{tonen.beschikbaarheid !== false && <th style={{ width: '18%' }}>{t.besch}</th>}{tonen.uren !== false && <th style={{ width: '18%' }}>{t.open}</th>}{tonen.ruimtes !== false && <th style={{ width: '30%' }}>{t.ruimtes}</th>}<th style={{ width: 170 }} /></tr></thead>
           <tbody>
