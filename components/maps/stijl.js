@@ -91,6 +91,7 @@ import { PALET_HEX } from './kleuren';
 import { isWand, wandFrames, zijLengtes, wandStukken, naarMeterLijn, isVrij } from './framewand';
 import { isTrussBouw, trussStukken, trussKnopen, knoopRichting, trussTypeVoor } from './trussbouw';
 import { isStellingBouw, stellingAfgeleid, stellingAnker, stellingMaten, delenVan as stellingDelen, soortVan as stellingSoort, VAK as STELLING_VAK, RICHTING as STELLING_RICHTING, RAND as STELLING_RAND, AANLOOP as STELLING_AANLOOP, OPSTAP as STELLING_OPSTAP, cameraPlek, CAMERA_SECTOR } from './stellingbouw';
+import { tentTypeVan } from './tentbouw';
 import { isCameraStelling, camStipTekst, CAMERA_ZOOM, CAMERA_MIN } from './tvcamera';
 // Losse TV-camera (tekening met een kijkvlak, zie camerabeeld.jsx).
 const isLosseCamera = (el) => !!el?.eigenschappen?.tekening?.vlakken?.some((v) => v.zicht);
@@ -1342,6 +1343,15 @@ export const tentVloerItem = (it, vloerEl) => {
   if (!vloerEl || !p.midden || !(p.breedte > 0) || !(p.diepte > 0)) return null;
   return { ...it, element_id: vloerEl.id, geometrie: it.geometrie, parameters: { midden: p.midden, breedte: Number(p.breedte), diepte: Number(p.diepte), rot: Number(p.rot) || 0, ...(vloerEl.eigenschappen?.verspringend_standaard ? { verspringend: true } : {}) } };
 };
+// Aantal modules van een pagode of vouwtent die breder is dan haar element (aan elkaar gezet in de tentbouwer).
+export function tentModules(it, el) {
+  const type = it?.velden?.tent?.type || tentTypeVan(el);
+  if (type !== 'pagode' && type !== 'vouw') return 1;
+  const p = it?.parameters || {}; const eb = Number(el?.breedte_m);
+  if (!p.midden || !(eb > 0) || !(Number(p.breedte) > 0)) return 1;
+  const f = Number(p.breedte) / eb; const n = Math.round(f);
+  return n > 1 && n <= 60 && Math.abs(f - n) < 0.05 ? n : 1;
+}
 function vloerInTent(it, elementenMap, basis) {
   const vloerEl = it.velden?.vloer ? elementenMap.get(it.velden.vloer) : null;
   const vi = tentVloerItem(it, vloerEl);
@@ -1764,12 +1774,17 @@ function tekenItem(it, { lagenMap, elementenMap, doek, toebehoren, doeknaam, hek
       // Gedetailleerde tekening: de omtrek blijft (bijna) onzichtbaar maar aanklikbaar.
       vormen.push({ type: 'Feature', geometry: g, properties: { ...basis, vuldekking: 0.01, vulkleur: '#ffffff', patroon: '', dekking: 0 } });
       const n = Number(it.parameters?.aantal) > 1 && it.parameters?.midden ? Math.round(Number(it.parameters.aantal)) : 1;
-      if (n > 1) {
+      // Pagodes en vouwtenten die in de tentbouwer aan elkaar gezet zijn: het item is n modules breed (zonder aantal).
+      // Elke module krijgt haar eigen tekening, anders rekt één puntdak over de hele rij.
+      const nTent = n === 1 ? tentModules(it, el) : 1;
+      if (n > 1 || nTent > 1) {
         // Rij: dezelfde tekening n keer naast elkaar.
         // Elk stuk op zijn eigen plaats en draaiing (achter elkaar, haaks of schuin geparkeerd).
         const p0 = it.parameters;
         const T = plaatser(p0.midden, Number(p0.rot) || 0);
-        const stukken = rijStukken(p0);
+        const mb = Number(p0.breedte) / nTent;
+        const stukken = nTent > 1 ? Array.from({ length: nTent }, (_, i) => ({ x: -Number(p0.breedte) / 2 + mb / 2 + i * mb, y: 0, rot: 0, L: mb, W: Number(p0.diepte) || Number(el.diepte_m) || mb })) : rijStukken(p0);
+        if (nTent > 1) vormen.push(...vloerInTent(it, elementenMap, basis));
         for (let i = 0; i < stukken.length && i < 200; i++) {
           const st = stukken[i];
           const tk = pasTekeningAan(el.eigenschappen.tekening, it, el, i);
