@@ -3645,6 +3645,12 @@ body:has(.dl-pagina) > .fm-3d-groot { z-index: 1350; padding-top: env(safe-area-
   body:has(.dl-pagina) > .fm-3d-groot .fm-stplan.kop .fm-stplan-pdf b::after { content: 'Plan'; font-size: 13px; }
   body:has(.dl-pagina) > .fm-3d-groot .fm-sb-oog { height: 40px; border-radius: 0; }
 }
+/* Onderbladen (info, lagen, materialen) boven de onderbalk laten eindigen en hoger laten openen. */
+@media (max-width: 760px) {
+  .dl-pagina:has(.dl-onder) .fm-deel-lagenpaneel, .dl-pagina:has(.dl-onder) .fm-deel-matpaneel, .dl-pagina:has(.dl-onder) .fm-deel-blad {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important; max-height: calc(100dvh - 64px - env(safe-area-inset-bottom, 0px) - 52px - 96px) !important;
+    padding-bottom: 16px !important; }
+}
 .dl-blad .pf-tabel .dl-gsm { display: none; }
 @media (max-width: 760px) {
   .dl-planbalk { flex-wrap: wrap; }
