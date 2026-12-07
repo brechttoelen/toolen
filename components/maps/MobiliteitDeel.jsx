@@ -157,7 +157,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
   const kiesDag = (id) => { setDag(id); setMatOpen(false); };
   const dagTabs = perDag.map((d) => { const w = wagens(openOp(d.r)); return { ...d, n: som(w), parkings: w.length, zones: new Set(w.map((q) => q.groep || 'zonder')).size }; });
   const urenOp = (q, d) => q.mob.dagen?.[d]?.uren || '';
-  const onderRegel = (q) => (q.mob.opstap ? `Opstap ${q.mob.opstap}` : teltAls(q) !== 'wagens' ? EENHEID[teltAls(q)] : '');
+  const onderRegel = (q) => [q.mob.doelgroep, q.mob.opstap ? `Opstap ${q.mob.opstap}` : null].filter(Boolean).join(' · ');
   const compact = (q) => [q.mob.type || (teltAls(q) !== 'wagens' ? EENHEID[teltAls(q)] : ''), q.mob.doelgroep, urenOp(q, dag)].filter(Boolean).join(' · ');
   const zoneEenheid = (x) => { const s = new Set(x.parkings.map((q) => teltAls(q))); return s.size === 1 && !s.has('wagens') ? EENHEID[[...s][0]] : ''; };
   const zoneInfo = (x) => { const uren = [...new Set(x.shuttles.map((y) => mobVan(y.it)?.uren).filter(Boolean))][0]; return [hoofdletter(x.afrit), uren ? `Shuttle ${uren}` : null].filter(Boolean).join(' · '); };
@@ -214,7 +214,6 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
               <button key={q.it.id} type="button" ref={(e) => { if (e) rijen.current.set(q.it.id, e); else rijen.current.delete(q.it.id); }} className={`rij${parking === q.it.id ? ' aan' : ''}`} aria-pressed={parking === q.it.id} onClick={() => (parking === q.it.id && !gsm ? setParking(null) : kiesParking(q))}>
                 <span className="naam"><span>{q.naam}</span><small className="breed">{onderRegel(q)}</small><small className="smal">{compact(q)}</small></span>
                 <span className="kol">{q.mob.type || (teltAls(q) !== 'wagens' ? EENHEID[teltAls(q)] : '')}</span>
-                <span className="kol">{q.mob.doelgroep || ''}</span>
                 <span className="kol uren">{urenOp(q, dag) || (dag ? 'Open' : '')}</span>
                 <span className="cap">{plaats(q)}</span>
               </button>
@@ -278,7 +277,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
     <>
       <div ref={paneel} className="fm-mobdeel3">
         {kop}
-        <div className="kolkop"><span>Parking</span><span>Type</span><span>Voor</span><span>Open</span><span className="cap">Capaciteit</span></div>
+        <div className="kolkop"><span>Parking</span><span>Type</span><span>Open</span><span className="cap">Capaciteit</span></div>
         {lijst}
       </div>
       {info}

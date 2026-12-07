@@ -107,7 +107,10 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
         setToonLijst(true); setToonLagen(false);
         if (typeof window !== 'undefined' && window.innerWidth <= 640) setToonMomenten(false);
       }
-      setOndergrond(bewaard.current?.o || d.plan.basiskaart || 'luchtfoto');
+      // Een mobiliteitslink start op de stratenkaart: die laadt veel sneller dan de luchtfoto en routes zijn er leesbaarder
+      // op. Een eerder bewaarde keuze telt pas als ze onder die nieuwe standaard gemaakt is.
+      const mobLink = d.link?.opties?.mobiliteit && !d.link?.opties?.stroom;
+      setOndergrond(mobLink ? (bewaard.current?.om && bewaard.current?.o) || 'stratenkaart' : bewaard.current?.o || d.plan.basiskaart || 'luchtfoto');
       if (Array.isArray(bewaard.current?.v)) setVerborgen(new Set(bewaard.current.v));
       if (bewaard.current?.binnen) setBinnenOpen(bewaard.current.binnen);
       if (typeof document !== 'undefined') document.title = `${d.plan.naam} · ${getOrganisatie()?.huisstijl?.toolen_verbergen ? (getOrganisatie()?.huisstijl?.kort || getOrganisatie()?.naam) : 'Toolen Maps'}`;
@@ -226,7 +229,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     return new Set(items.filter((i) => !i.velden?.binnen && i.geometrie && (tel.has(i.id) || ols.has(i.id))).map((i) => i.id));
   }, [items, data]);
 
-  useEffect(() => { if (data) bewaar({ o: ondergrond, v: [...verborgen], binnen: binnenOpen || null }); }, [data, ondergrond, verborgen, binnenOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (data) bewaar({ o: ondergrond, om: !!(data.link?.opties?.mobiliteit && !data.link?.opties?.stroom), v: [...verborgen], binnen: binnenOpen || null }); }, [data, ondergrond, verborgen, binnenOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   // Kaart opstarten
   useEffect(() => {
     if (!data || !kaartRef.current || mapRef.current) return;

@@ -3254,7 +3254,7 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
 .fm-mobdeel2 .leeg, .fm-mobdeel2 .voet { font-size: 12px; color: #686D76; }
 
 /* Deellink Mobiliteit, derde opzet: per dag, lijst per zone met type en capaciteit, rechte hoeken, kleur als rechte balk */
-.fm-mobdeel3 { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; min-width: 440px; max-width: 800px; z-index: 5; background: #fff; border-right: 1px solid #D5D9E0; display: flex; flex-direction: column; font-size: 13px; color: #101828; container-type: inline-size; }
+.fm-mobdeel3 { position: absolute; left: 0; top: 0; bottom: 0; width: 40%; min-width: 400px; max-width: 620px; z-index: 5; background: #fff; border-right: 1px solid #D5D9E0; display: flex; flex-direction: column; font-size: 13px; color: #101828; container-type: inline-size; }
 .fm-mobdeel3 button { font: inherit; color: inherit; cursor: pointer; border-radius: 0; }
 .fm-mobdeel3 .kop { flex: none; padding: 12px 20px 14px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #E4E7EC; background: #fff; }
 .fm-mobdeel3 .kop .boven { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -3271,7 +3271,7 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
 .fm-mobdeel3 .types button { padding: 5px 10px; border: 1px solid #D5D9E0; background: #fff; font-size: 12.5px; white-space: nowrap; }
 .fm-mobdeel3 .types button b { margin-left: 4px; }
 .fm-mobdeel3 .types button.aan { border-color: #022056; background: #E8EEF9; font-weight: 600; }
-.fm-mobdeel3 .kolkop, .fm-mobdeel3 .rij { display: grid; grid-template-columns: minmax(0, 1fr) 124px 100px 104px 84px; gap: 0 12px; align-items: center; }
+.fm-mobdeel3 .kolkop, .fm-mobdeel3 .rij { display: grid; grid-template-columns: minmax(0, 1fr) 116px 100px 76px; gap: 0 12px; align-items: center; }
 .fm-mobdeel3 .kolkop { flex: none; padding: 8px 20px 8px 24px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #5B6472; background: #F7F8FA; border-bottom: 1px solid #E4E7EC; }
 .fm-mobdeel3 .cap { text-align: right; font-variant-numeric: tabular-nums; }
 .fm-mobdeel3 .lijst { flex: 1; min-height: 0; overflow-y: auto; }
@@ -3282,7 +3282,7 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
 .fm-mobdeel3 .zonekop b { font-size: 16px; min-width: 64px; }
 .fm-mobdeel3 .zonekop .info { flex: 1; min-width: 0; font-size: 11px; color: #667085; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fm-mobdeel3 .zonekop .aantal { font-size: 11px; color: #667085; white-space: nowrap; }
-.fm-mobdeel3 .zonekop .cap { font-size: 15px; font-weight: 700; min-width: 84px; }
+.fm-mobdeel3 .zonekop .cap { font-size: 15px; font-weight: 700; min-width: 64px; }
 .fm-mobdeel3 .zonekop .cap small { display: block; font-size: 10.5px; font-weight: 400; color: #667085; }
 .fm-mobdeel3 .rij { width: 100%; text-align: left; padding: 8px 20px 8px 14px; min-height: 44px; border: 0; border-bottom: 1px solid #EEF0F3; background: #fff; }
 .fm-mobdeel3 .rij:hover { background: #F2F5FA; }
@@ -3296,7 +3296,7 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
 .fm-mobdeel3 .rij .kol.uren { font-variant-numeric: tabular-nums; }
 .fm-mobdeel3 .rij .cap { font-size: 14px; font-weight: 700; }
 .fm-mobdeel3 .leeg, .fm-mobdeel3 .voet { padding: 12px 20px; font-size: 11.5px; color: #5B6472; }
-@container (max-width: 620px) {
+@container (max-width: 500px) {
   .fm-mobdeel3 .kolkop { display: none; }
   .fm-mobdeel3 .rij { grid-template-columns: minmax(0, 1fr) auto; }
   .fm-mobdeel3 .rij .kol, .fm-mobdeel3 .rij .naam small.breed { display: none; }
