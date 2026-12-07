@@ -59,7 +59,7 @@ describe('mobiliteits-PDF', () => {
     globalThis.fetch = async () => ({ json: async () => ({ code: 'Ok', routes: [{ distance: 1400, legs: [{ steps: STAPPEN }] }] }) });
     const lagenMap = new Map([['l', { id: 'l', naam: 'MOB Parkings' }]]);
     const elementenMap = new Map([['e1', { id: 'e1', naam: 'Herashek', categorie: 'Hekken en afsluitingen', tekenwijze: 'lijn', eenheid_m: 3.5 }]]);
-    const { doc, bladen } = await mobiliteitPdf({ plan, items, lagenMap, elementenMap, contact: true });
+    const { doc, bladen } = await mobiliteitPdf({ plan, items, lagenMap, elementenMap, contact: true, routes: true });
     // overzicht + 2 zonebladen + 4 parkingbladen (drie getekend, één nog te tekenen) + eventuele materiaalbladen
     expect(bladen).toBeGreaterThanOrEqual(7);
     expect(doc.getNumberOfPages()).toBe(bladen);

@@ -35,7 +35,6 @@ export default function Uitvoer({
     l.push({ id: 'drukbestand', groep: 'werkplek', naam: 'Drukbestand borden', uitleg: 'Elk bord op ware grootte, klaar voor de drukker.', module: 'signalisatie', soort: 'export' });
     l.push({ id: 'verkeersplan', groep: 'werkplek', naam: 'Verkeersplan', uitleg: 'Afsluitingen en verkeersborden voor de politie en de gemeente.', module: 'signalisatie', soort: 'export' });
     l.push({ id: 'mobpdf', groep: 'werkplek', naam: 'Mobiliteitsplan', uitleg: 'Overzicht, een blad per zone en per parking met luchtfoto, dagen, bereikbaarheid en materiaal per leverancier.', module: 'signalisatie', soort: 'export' });
-    l.push({ id: 'mobpdfcontact', groep: 'werkplek', naam: 'Mobiliteitsplan met contactgegevens', uitleg: 'Hetzelfde plan, met naam, telefoon en e-mail van de parkingeigenaars erbij. Alleen voor intern gebruik.', module: 'signalisatie', soort: 'export' });
     binnenHosts.forEach((b) => l.push({ id: `binnen:${b.host}:${b.verd}`, groep: 'werkplek', naam: `Binnenplan ${b.naam}`, uitleg: 'Grondplan met inrichting, op A3.', module: 'binnen', soort: 'binnen', b }));
     l.push({ id: 'materiaal', groep: 'lijst', naam: 'Materiaal per leverancier', uitleg: 'Wat er nodig is, per leverancier, categorie of laag. Als Excel of PDF, met bestellijsten en leverlijsten.', soort: 'materiaal' });
     l.push({ id: 'bestellijst', groep: 'lijst', naam: 'Bestellijst borden', uitleg: 'Aantallen per bord en formaat, met reserve (CSV).', module: 'signalisatie', soort: 'export' });
@@ -51,6 +50,7 @@ export default function Uitvoer({
   const [kies, setKies] = useState(() => (startId && lijst.some((x) => x.id === startId) ? startId : lijst[0].id));
   const gekozen = lijst.find((x) => x.id === kies) || lijst[0];
   const [bezig, setBezig] = useState('');
+  const [mobOpties, setMobOpties] = useState({ contact: false, route: false }); // Mobiliteitsplan: wat er extra in komt
   const [melding, setMelding] = useState(null);
   const [kaartLagen, setKaartLagen] = useState(() => lagen.map((l) => l.id));
   useEffect(() => { setMelding(null); }, [kies]);
@@ -70,6 +70,7 @@ export default function Uitvoer({
   const hoofdknop = (() => {
     const g = gekozen;
     if (g.slot) return null;
+    if (g.id === 'mobpdf') return { tekst: 'PDF maken', doe: () => doe(() => onExport(`mobpdf:${mobOpties.contact ? 'c' : ''}${mobOpties.route ? 'r' : ''}`)) };
     if (g.soort === 'export') return { tekst: g.id.endsWith('lijst') ? 'Lijst maken' : 'PDF maken', doe: () => doe(() => onExport(g.id)) };
     if (g.soort === 'sign') return { tekst: 'PDF maken', doe: () => doe(() => onSignPdf()) };
     if (g.soort === 'binnen') return { tekst: 'PDF maken', doe: () => onBinnenPdf(g.b.host, g.b.verd) };
@@ -115,6 +116,12 @@ export default function Uitvoer({
               <h2>{gekozen.naam}</h2>
               <p className="fm-uitvoer-uitleg">{gekozen.uitleg}</p>
 
+              {gekozen.id === 'mobpdf' && !gekozen.slot && (
+                <div className="fm-uitvoer-keuze" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <label className="fm-vink"><input type="checkbox" checked={mobOpties.contact} onChange={(e) => setMobOpties((o) => ({ ...o, contact: e.target.checked }))} />Met contactgegevens van de parkingeigenaars (alleen voor intern gebruik)</label>
+                  <label className="fm-vink"><input type="checkbox" checked={mobOpties.route} onChange={(e) => setMobOpties((o) => ({ ...o, route: e.target.checked }))} />Routebeschrijving per aanrijroute en shuttle, stap voor stap (BETA)</label>
+                </div>
+              )}
               {gekozen.slot && <p className="t-melding">{nietInPakket(gekozen.module)}</p>}
               {toontFase && <p className="fm-uitvoer-fase">Fase: <b>{fasenaam}</b>. Wissel van fase in het plan om een andere fase te exporteren.</p>}
 

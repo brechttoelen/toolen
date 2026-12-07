@@ -102,9 +102,9 @@ export default function ExportScherm({ planId }) {
             const stroom = berekenStroom(d.items, d.elementenMap, { gelijktijdigheid: d.plan.instellingen?.stroom?.gelijktijdigheid ?? 0.8, fasen: d.fasen, vast: d.vast });
             m = await w.stroomplanPdf({ plan: d.plan, lagen: d.lagen, items: d.items, elementenMap: d.elementenMap, lagenMap, fase, fasen: d.fasen, stroom, voortgang: setTekst, stap: zetStap, onTegels: opTegels });
           } else if (o.id === 'veiligheidsplan') { zetStap(0, 1, 'Kaart'); m = await w.veiligheidsplanPdf({ plan: d.plan, lagen: d.lagen, items: d.items, elementenMap: d.elementenMap, lagenMap, fase, voortgang: setTekst, onTegels: opTegels }); }
-          else if (o.id === 'mobpdf' || o.id === 'mobpdfcontact') {
+          else if (String(o.id).startsWith('mobpdf')) {
             const { mobiliteitPdf } = await import('./mobPdf');
-            const r = await mobiliteitPdf({ plan: d.plan, items: d.items, lagenMap, elementenMap: d.elementenMap, contact: o.id === 'mobpdfcontact', voortgang: setTekst, stap: zetStap });
+            const r = await mobiliteitPdf({ plan: d.plan, items: d.items, lagenMap, elementenMap: d.elementenMap, contact: o.id === 'mobpdfcontact' || /:.*c/.test(o.id), routes: /:.*r/.test(o.id), voortgang: setTekst, stap: zetStap });
             r.doc.save(`Mobiliteit - ${d.plan.naam}.pdf`.replace(/[\\/:*?"<>|]/g, ''));
             m = r.meldingen;
           }

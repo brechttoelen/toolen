@@ -67,7 +67,7 @@ async function kaartMaker(ondergrond, centrum) {
   };
 }
 
-export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, contact = false, voortgang = () => {}, stap = () => {} }) {
+export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, contact = false, routes = false, voortgang = () => {}, stap = () => {} }) {
   const r = mobBerekening({ plan, items, lagenMap, elementenMap });
   if (!r.parkings.length) throw new Error('Er zijn nog geen parkings in dit plan.');
   const dagen = (r.inst.dagen || []).map((d) => ({ ...d, r: mobBerekening({ plan, items, lagenMap, elementenMap, dag: d.id }) }));
@@ -104,7 +104,7 @@ export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, conta
   };
   let eerste = true; let teller = 0;
   // Elk nieuw blad meldt de voortgang (blad x van ongeveer n) aan wie de export toont.
-  const verwacht = 2 + zones.reduce((t, g) => t + 2 + g.parkings.length + (g.routes || []).length + (g.shuttles || []).length, 0);
+  const verwacht = 2 + zones.reduce((t, g) => t + 2 + g.parkings.length + (routes ? (g.routes || []).length + (g.shuttles || []).length : 0), 0);
   const blad = () => { if (eerste) eerste = false; else doc.addPage(); stap(Math.min(teller, verwacht - 1), verwacht, `Blad ${teller + 1}`); teller += 1; return kop(); };
   // Label op een kaart: wit vakje met de zonekleur als lijn eronder. Staat er op die plek al een label, dan schuift
   // het opzij (rechts, links, onder, boven) tot het vrij staat.
@@ -224,7 +224,7 @@ export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, conta
       ]);
 
       // Eén blad per aanrijroute en per shuttlelijn: kaart met genummerde stappen en de route uitgeschreven
-      for (const [soort, x] of [...(g.routes || []).map((q) => ['Aanrijroute', q]), ...(g.shuttles || []).map((q) => ['Shuttle', q])]) {
+      for (const [soort, x] of routes ? [...(g.routes || []).map((q) => ['Aanrijroute', q]), ...(g.shuttles || []).map((q) => ['Shuttle', q])] : []) {
         voortgang(`Mobiliteits-PDF: ${g.naam}, ${soort.toLowerCase()} ${x.naam}…`);
         const b = await routeBeschrijving(x.it.geometrie);
         y = blad();

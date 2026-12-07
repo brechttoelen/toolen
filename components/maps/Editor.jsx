@@ -4941,8 +4941,8 @@ export default function Editor({ planId }) {
     const s0 = st.current; const fase = fasen.find((f) => f.id === actieveFase) || null;
     setFout('');
     // Kaart-PDF's in een eigen tabblad, met voortgang; hier kan je verder werken.
-    if (['stroomplan', 'veiligheidsplan', 'brandingplan', 'mobpdf', 'mobpdfcontact'].includes(id)) {
-      if (startExport(s0.plan.id, { soort: 'werkruimte', id, faseId: fase?.id || null }, { stroomplan: 'Stroomdossier', veiligheidsplan: 'Veiligheidsplan', brandingplan: 'Brandingplan', mobpdf: 'Mobiliteitsplan', mobpdfcontact: 'Mobiliteitsplan met contactgegevens' }[id])) { return 'De PDF wordt gemaakt in een eigen tabblad. Je ziet de voortgang rechtsonder en kan intussen verder werken.'; }
+    if (['stroomplan', 'veiligheidsplan', 'brandingplan'].includes(id) || id.startsWith('mobpdf')) {
+      if (startExport(s0.plan.id, { soort: 'werkruimte', id, faseId: fase?.id || null }, { stroomplan: 'Stroomdossier', veiligheidsplan: 'Veiligheidsplan', brandingplan: 'Brandingplan', }[id] || 'Mobiliteitsplan')) { return 'De PDF wordt gemaakt in een eigen tabblad. Je ziet de voortgang rechtsonder en kan intussen verder werken.'; }
     }
     try {
       if (id === 'drukbestand') {
@@ -4973,10 +4973,10 @@ export default function Editor({ planId }) {
         const { verkeersplanPdf } = await import('./verkeerPdf');
         const m = await verkeersplanPdf({ plan: s0.plan, items: s0.items, voortgang: setExportBezig });
         if (m?.length) bericht = (m.join(' '));
-      } else if (id === 'mobpdf' || id === 'mobpdfcontact') {
+      } else if (id.startsWith('mobpdf')) {
         setExportBezig('Mobiliteits-PDF…');
         const { mobiliteitPdf } = await import('./mobPdf');
-        const { doc, meldingen, bladen } = await mobiliteitPdf({ plan: s0.plan, items: s0.items, lagenMap, elementenMap, contact: id === 'mobpdfcontact', voortgang: setExportBezig });
+        const { doc, meldingen, bladen } = await mobiliteitPdf({ plan: s0.plan, items: s0.items, lagenMap, elementenMap, contact: id === 'mobpdfcontact' || /:.*c/.test(id), routes: /:.*r/.test(id), voortgang: setExportBezig });
         doc.save(`Mobiliteit - ${s0.plan.naam}.pdf`.replace(/[\\/:*?"<>|]/g, ''));
         bericht = [`Mobiliteits-PDF gemaakt: ${bladen} bladen.`, ...meldingen].join(' ');
       } else if (id === 'mobkml') {

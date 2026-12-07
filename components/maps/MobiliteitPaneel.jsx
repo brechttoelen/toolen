@@ -672,8 +672,9 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
           </div>
           {onExport && (
             <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <button type="button" className="fm-knop" style={{ width: '100%' }} onClick={() => onExport(document.getElementById('fm-mobpdf-contact')?.checked ? 'mobpdfcontact' : 'mobpdf')}><Icoon naam="pijlomlaag" maat={15} /> PDF per zone en parking</button>
+              <button type="button" className="fm-knop" style={{ width: '100%' }} onClick={() => onExport(`mobpdf:${document.getElementById('fm-mobpdf-contact')?.checked ? 'c' : ''}${document.getElementById('fm-mobpdf-route')?.checked ? 'r' : ''}`)}><Icoon naam="pijlomlaag" maat={15} /> PDF per zone en parking</button>
               <label className="fm-vink"><input type="checkbox" id="fm-mobpdf-contact" />Met contactgegevens van de eigenaars</label>
+              <label className="fm-vink"><input type="checkbox" id="fm-mobpdf-route" />Routebeschrijving stap voor stap (BETA)</label>
               <button type="button" className="fm-knop" style={{ width: '100%' }} onClick={() => onExport('mobkml')}><Icoon naam="pijlomlaag" maat={15} /> Exporteren naar KML</button>
             </div>
           )}
