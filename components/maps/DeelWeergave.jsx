@@ -213,6 +213,9 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
   const [mobKlik, setMobKlik] = useState({ id: null, n: 0 }); // een klik op de kaart terwijl de mobiliteitsinfo openstaat
   const [mobKijk, setMobKijk] = useState({ focus: null, weg: null }); // wat de mobiliteitsinfo op de kaart in kleur wil en wat ze verbergt
   mobAanRef.current = !!(mob && toonMob && !toonLagen && !(sd && toonStroom));
+  // De link wordt pas na het laden bekend: een mobiliteitslink opent dan met de mobiliteitsinfo, niet met de lagen.
+  const mobStart = useRef(false);
+  useEffect(() => { if (mobStart.current || !data?.link) return; mobStart.current = true; if (data.link.opties?.mobiliteit && !data.link.opties?.stroom) { setToonLagen(false); setToonMob(true); } }, [data]);
   // Elektriciteit scherp, de rest grijs (zoals de werkplek Elektriciteit in de editor).
   const stroomFocus = useMemo(() => (sd && toonStroom && data?.plan ? relevanteItems('stroom', { plan: data.plan, items, lagenMap, elementenMap }) : mob && toonMob && data?.plan ? (mobKijk.focus || relevanteItems('sign', { plan: data.plan, items, lagenMap, elementenMap, modus: 'parkeren' })) : null), [mobKijk, sd, toonStroom, mob, toonMob, data, items, lagenMap, elementenMap]);
   useEffect(() => { if (data?.link?.opties?.stroom) setToonLagen(false); }, [data]);
