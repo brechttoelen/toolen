@@ -11,7 +11,8 @@ import TabLaadlijst from '../components/fiche/TabLaadlijst';
 import TabCatering from '../components/fiche/TabCatering';
 import TabBudget from '../components/fiche/TabBudget';
 import TabContacten from '../components/fiche/TabContacten';
-import { TabLocaties, TabMobiliteit } from '../components/fiche/TabLocaties';
+import { TabLocaties } from '../components/fiche/TabLocaties';
+import TabMobiliteit from '../components/fiche/TabMobiliteit';
 import { TabOverzicht, TabNotitiesPagina, TabInfo } from '../components/fiche/TabOverig';
 
 const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;

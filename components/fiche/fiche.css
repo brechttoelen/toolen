@@ -920,3 +920,54 @@
 .pf-infolinks { display: flex; flex-wrap: wrap; gap: 6px; }
 .pf-todofotos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .pf-todofotos img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; display: block; }
+
+/* Mobiliteit in de fiche: rechte hoeken, de zonekleur als brede rechte balk vooraan */
+.pf-mobwissel { display: flex; }
+.pf-mobwissel button { padding: 8px 14px; border: 1px solid var(--t-rand); margin-left: -1px; background: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 0; }
+.pf-mobwissel button.aan { background: #022056; border-color: #022056; color: #fff; position: relative; }
+.pf-mobdagen { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; }
+.pf-mobdagen > button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; min-width: 150px; padding: 8px 14px; border: 1px solid var(--t-rand); background: #fff; font: inherit; cursor: pointer; border-radius: 0; }
+.pf-mobdagen > button span { font-size: 12px; font-weight: 600; opacity: 0.85; }
+.pf-mobdagen > button b { font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pf-mobdagen > button small { font-size: 11px; opacity: 0.8; }
+.pf-mobdagen > button.aan { background: #022056; border-color: #022056; color: #fff; }
+.pf-mobdagen .tegel { border: 1px solid var(--t-rand); background: #fff; padding: 8px 14px; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 96px; }
+.pf-mobdagen .tegel b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.pf-mobdagen .tegel span { font-size: 11.5px; color: var(--t-tekst-2); }
+.pf-mobvak { background: #fff; border: 1px solid var(--t-rand); overflow: auto; max-height: calc(100vh - 300px); min-height: 160px; }
+.pf-mobrooster { display: grid; gap: 0 8px; align-items: center; min-width: 1180px; box-sizing: border-box; }
+.pf-mobrooster.dag { grid-template-columns: 44px minmax(180px, 1.5fr) 140px 110px 120px 92px minmax(110px, 1fr) minmax(120px, 1fr) 124px 44px; }
+.pf-mobrooster.zone { grid-template-columns: 130px minmax(160px, 1.2fr) 130px 150px minmax(140px, 1fr) 70px repeat(auto-fit, minmax(110px, 130px)); grid-auto-flow: column; grid-auto-columns: 130px; }
+.pf-mobrooster.park { grid-template-columns: minmax(180px, 1.4fr) 110px 136px 100px 110px 84px repeat(var(--dagen, 1), 196px) minmax(120px, 1fr) 124px; min-width: calc(960px + var(--dagen, 1) * 204px); }
+.pf-mobrooster.ingang { grid-template-columns: minmax(160px, 1.2fr) 150px 130px 130px minmax(140px, 1fr) 70px; grid-auto-flow: column; grid-auto-columns: 130px; }
+.pf-mobrooster.kop { position: sticky; top: 0; z-index: 3; padding: 8px 16px 8px 26px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--t-tekst-2); background: #F7F8FA; border-bottom: 1px solid var(--t-rand); white-space: nowrap; }
+.pf-mobrooster.rij { padding: 3px 16px 3px 16px; border-left: 10px solid #98A2B3; border-bottom: 1px solid #EEF1F5; min-height: 38px; }
+.pf-mobrooster.rij.dicht { background: #FAFAFB; }
+.pf-mobrooster.rij.dicht .pf-mobveld { color: #667085; }
+.pf-mobrooster.rij.totaal { background: #F7F8FA; border-left-color: #F7F8FA; padding-top: 10px; padding-bottom: 10px; }
+.pf-mobrooster .r { text-align: right; }
+.pf-mobrooster .naam { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pf-mobrooster .tekst { font-size: 12.5px; color: #344054; min-width: 0; padding: 0 6px; }
+.pf-mobrooster .tekst small { display: block; color: var(--t-tekst-2); font-size: 11.5px; }
+.pf-mobrooster .zn { font-size: 15px; padding: 0 6px; }
+.pf-mobrooster .dagcel { display: flex; flex-direction: column; gap: 1px; padding: 5px 8px; }
+.pf-mobrooster .dagcel b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.pf-mobrooster .dagcel small { font-size: 11px; color: var(--t-tekst-2); }
+.pf-mobrooster .dagcel.dicht { background: #F2F4F7; color: #667085; }
+.pf-mobrooster .dagveld { display: flex; align-items: center; gap: 4px; padding: 0 4px; }
+.pf-mobrooster .dagveld.dicht { background: #F2F4F7; }
+.pf-mobrooster input[type="checkbox"] { width: 16px; height: 16px; flex: none; }
+.pf-mob .zonekop { display: flex; align-items: center; gap: 10px; padding: 6px 16px 6px 16px; min-width: 1180px; box-sizing: border-box; border-left: 10px solid #98A2B3; background: #F7F8FA; border-bottom: 1px solid var(--t-rand); min-height: 40px; }
+.pf-mob .zonekop > b { font-size: 15px; min-width: 70px; }
+.pf-mob .zonekop .l { font-size: 11px; color: #667085; white-space: nowrap; }
+.pf-mob .zonekop .tot { font-size: 15px; min-width: 60px; text-align: right; font-variant-numeric: tabular-nums; }
+.pf-mobveld { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid transparent; background: transparent; padding: 5px 6px; font: inherit; font-size: 12.5px; color: inherit; border-radius: 0; height: 30px; }
+select.pf-mobveld { padding-left: 2px; }
+.pf-mobveld:hover:not(:disabled) { border-color: var(--t-rand); background: #fff; }
+.pf-mobveld:focus { border-color: #0B5FD0; background: #fff; outline: none; }
+.pf-mobveld::placeholder { color: #98A2B3; }
+.pf-mobveld.vet { font-weight: 600; }
+.pf-mobveld.groot { font-size: 15px; }
+.pf-mobveld.r { text-align: right; font-variant-numeric: tabular-nums; }
+.pf-mobveld.smal { width: 60px; flex: none; }
+.pf-mobte { flex: none; font-size: 10.5px; font-weight: 600; color: #8A4B00; border: 1px solid #E0A458; background: #FFF6E5; padding: 2px 6px; white-space: nowrap; }

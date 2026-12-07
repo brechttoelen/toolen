@@ -76,14 +76,12 @@ export function TabLocaties({ f }) {
   );
 }
 
-export function TabMobiliteit({ f }) {
+export function OudeParkinglijst({ f }) {
   const s = f.schrijven; const { lijst, zet, weg, toe } = useLijst(f, 'parkings');
   const items = opId(f.items);
   const gesorteerd = [...lijst].sort((a, b) => String(a.nr || '').localeCompare(String(b.nr || ''), 'nl', { numeric: true }));
   return (
-    <div className="pf-romp">
-      <div className="pf-rij"><span className="pf-stil">Parkings met hun nummer, voor wie en wanneer. Hang ze aan een item op de kaart, dan staan ze ook op de plannen.</span><div className="pf-vul" />
-        {s && <button className="t-knop hoofd" onClick={() => toe({ nr: '', voor: '', locatie: '', wanneer: '' })}>Parking toevoegen</button>}</div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div className="pf-tabvak">
         <table className="pf-tabel" style={{ minWidth: 900 }}>
           <thead><tr><th style={{ width: 70 }}>Nr</th><th>Voor wie</th><th>Locatie</th><th style={{ width: 180 }}>Wanneer</th><th style={{ width: 220 }}>Op de kaart</th><th style={{ width: 50 }} /></tr></thead>
@@ -102,11 +100,6 @@ export function TabMobiliteit({ f }) {
           </tbody>
         </table>
       </div>
-      <section className="pf-kaart" style={{ background: '#FAFBFD' }}>
-        <div className="pf-kaartkop"><h2>Signalisatie en omleidingen</h2><span className="pf-stil">volgt</span></div>
-        <div className="pf-stil">Komt hier zodra de module Signalisatie af is: pijlen naar de parkings, afsluitingen, omleidingen en de borden per parking. Tot dan typ je borden en pijlen in de Laadlijst.</div>
-      </section>
-      <TabNotities f={f} tab="mobiliteit" />
     </div>
   );
 }

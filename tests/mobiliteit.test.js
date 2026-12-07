@@ -175,3 +175,17 @@ describe('eventzone en ingangen', () => {
     expect(r.parkingVan.get('p2').ingang).toBeNull(); // koppelen hoeft niet
   });
 });
+
+describe('parking uit de fiche, nog niet getekend', () => {
+  it('telt mee met het opgegeven aantal en volgt de dagen', () => {
+    const plan = { instellingen: { mobiliteit: { dagen: [{ id: 'za', naam: 'Zaterdag' }, { id: 'zo', naam: 'Zondag' }], groepen: [{ id: 'g1', naam: 'Rood', kleur: '#c00' }], los: [{ id: 'a1', naam: 'Straatparkeren', mob: { groep: 'g1', plaatsen: 80, dagen: { za: { open: false } } } }] } } };
+    const reken = (dag) => mobBerekening({ plan, items: [], lagenMap: new Map(), elementenMap: new Map(), dag });
+    const zo = reken('zo'); const za = reken('za');
+    expect(zo.parkings).toHaveLength(1);
+    expect(zo.parkings[0].los).toBe('a1');
+    expect(zo.groepen[0].parkings[0].naam).toBe('Straatparkeren');
+    expect(zo.plaatsen).toBe(80);
+    expect(za.parkings[0].dicht).toBe(true);
+    expect(za.plaatsen).toBe(0);
+  });
+});

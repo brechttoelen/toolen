@@ -169,6 +169,21 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
     for (const x of delen) parkingVan.set(x.it.id, p);
     parkings.push(p);
   }
+  // Parkings die nog niet getekend zijn (toegevoegd in de fiche, plan.instellingen.mobiliteit.los): ze tellen mee met
+  // het aantal dat opgegeven is en staan in elke lijst, maar hebben geen vlak, dus geen plek op de kaart.
+  for (const l of Array.isArray(inst.los) ? inst.los : []) {
+    if (!l || !l.id) continue;
+    const mob = { ...(l.mob || {}), soort: 'parking' };
+    const it = { id: `los:${l.id}`, naam: l.naam || 'Parking', geometrie: null, laag_id: null, velden: { mob }, los: l.id };
+    const zelf = Number(mob.plaatsen) > 0 ? Number(mob.plaatsen) : null;
+    const d = dagId ? mob.dagen?.[dagId] : null;
+    const altijdDicht = !dagId && (inst.dagen || []).length > 0 && inst.dagen.every((x) => mob.dagen?.[x.id]?.open === false);
+    const dicht = d?.open === false || altijdDicht; const dagPlaatsen = Number(d?.plaatsen) > 0 ? Number(d.plaatsen) : null;
+    const v = { it, mob, naam: it.naam, opp: 0, geteld: 0, geschat: 0, zelf, dicht, plaatsen: dicht ? 0 : dagPlaatsen ?? zelf ?? 0, standaard: zelf ?? 0,
+      bron: dicht ? 'dicht' : dagPlaatsen != null ? 'deze dag' : zelf != null ? 'opgegeven' : 'nog te tekenen', pos: null, poly: null, rand: null, bbox: null, wagenIds: new Set() };
+    const p = { ...v, groep: mob.groep || null, delen: [v], samen: null, materiaal: [], los: l.id };
+    parkingVan.set(it.id, p); parkings.push(p);
+  }
   // Materiaal per parking: elementen in de MOB-lagen (geen voertuigen) die in of vlak naast een deel staan, of die
   // met de hand aan een parking gekoppeld zijn. Tussen twee parkings: de dichtste.
   const marge = Number(inst.marge) >= 0 && inst.marge != null && inst.marge !== '' ? Number(inst.marge) : MARGE_M;

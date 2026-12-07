@@ -126,14 +126,23 @@ function ParkingKaart({ item, r, onKiesItem, planId, perDag }) {
     </div>
   );
 }
-function ParkingAanpassen({ item, r, ro, zet, zetContact = null }) {
+function ParkingAanpassen({ item, r, ro, zet, zetContact = null, neemOver = null }) {
   const p = r.parkingVan.get(item.id); if (!p) return null;
   const m = mobVan(item); const hoofd = p.it.id === item.id; const dagen = r.inst.dagen || [];
   const ik = p.delen.find((x) => x.it.id === item.id);
   const anderen = r.parkings.filter((x) => x.it.id !== item.id);
   const zetDag = (id, patch) => { const nu = { ...(m.dagen?.[id] || {}), ...patch }; if (nu.open !== false) delete nu.open; if (!(Number(nu.plaatsen) > 0)) delete nu.plaatsen; if (!nu.uren) delete nu.uren; const alle = { ...(m.dagen || {}) }; if (Object.keys(nu).length) alle[id] = nu; else delete alle[id]; zet({ dagen: Object.keys(alle).length ? alle : null }); };
+  const los = Array.isArray(r.inst.los) ? r.inst.los : [];
   return (
     <>
+      {hoofd && !ro && neemOver && los.length > 0 && (
+        <label className="fm-veld">Dit is een parking uit de fiche (nog te tekenen)
+          <select value="" onChange={(e) => { if (e.target.value) neemOver(e.target.value); }}>
+            <option value="">Kies om naam en gegevens over te nemen</option>
+            {los.map((x) => <option key={x.id} value={x.id}>{x.naam || 'Parking zonder naam'}</option>)}
+          </select>
+        </label>
+      )}
       {hoofd && p.delen.length > 1
         ? <label className="fm-veld">Plaatsen voor alle delen samen (leeg = som van de delen)<GetalVeld waarde={m.plaatsen_samen} placeholder={String(p.delen.reduce((t, x) => t + (x.standaard || 0), 0))} uit={ro} onBewaar={(v) => zet({ plaatsen_samen: v })} /></label>
         : (
@@ -391,6 +400,17 @@ export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWij
   const zet = (patch) => onWijzig({ velden: { ...(item.velden || {}), mob: { ...m, ...patch } } });
   // Contact van de eigenaar staat apart van de mobiliteitsvelden, zodat een deellink het alleen toont als dat aanstaat.
   const zetContact = (patch) => { const c = { ...(item.velden?.mob_contact || {}), ...patch }; for (const k of Object.keys(c)) if (!c[k]) delete c[k]; const velden = { ...(item.velden || {}) }; if (Object.keys(c).length) velden.mob_contact = c; else delete velden.mob_contact; onWijzig({ velden }); };
+  // Een parking die in de fiche is toegevoegd zonder vlak: dit vlak neemt haar naam, gegevens en contact over en ze
+  // verdwijnt uit de lijst "nog te tekenen".
+  const neemOver = (losId) => {
+    const l = (r.inst.los || []).find((x) => x.id === losId); if (!l) return;
+    const inst0 = plan?.instellingen || {}; const contact = inst0.mobiliteit_contact?.[losId];
+    const velden = { ...(item.velden || {}), mob: { ...m, ...(l.mob || {}), soort: 'parking' } }; if (contact) velden.mob_contact = contact;
+    const g = (r.inst.groepen || []).find((x) => x.id === l.mob?.groep);
+    onWijzig({ naam: l.naam || item.naam, velden, ...(g ? { stijl: { ...(item.stijl || {}), kleur: g.kleur } } : {}) });
+    const rest = { ...(inst0.mobiliteit_contact || {}) }; delete rest[losId];
+    onPlan({ instellingen: { ...inst0, mobiliteit: { ...r.inst, los: (r.inst.los || []).filter((x) => x.id !== losId) }, mobiliteit_contact: rest } });
+  };
   const groepen = r.inst.groepen || [];
   // Een route of shuttlelijn bijsturen: punten slepen of toevoegen (de lijn volgt meteen de weg), de rijrichting
   // omkeren, of een losjes getekende lijn in één keer over het wegennet leggen. Ctrl Z zet elke stap terug.
@@ -423,7 +443,7 @@ export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWij
             <label className="fm-veld">m² per plaats<GetalVeld waarde={m.m2_per_plaats} placeholder={String(M2_PER_PLAATS)} uit={ro} onBewaar={(v) => zet({ m2_per_plaats: v })} /></label>
           </div>
           {p && <div className="fm-sub">{g0(p.opp)} m² · geschat {g0(p.geschat)} plaatsen{p.geteld ? ` · ${g0(p.geteld)} wagens getekend` : ''}</div>}
-          <ParkingAanpassen item={item} r={r} ro={ro} zet={zet} zetContact={zetContact} />
+          <ParkingAanpassen item={item} r={r} ro={ro} zet={zet} zetContact={zetContact} neemOver={neemOver} />
           <div className="fm-raster2">
             <label className="fm-veld">Open<TekstVeld waarde={m.open} placeholder="bv. za 7–20 u" uit={ro} onBewaar={(v) => zet({ open: v })} /></label>
             <label className="fm-veld">Steward<TekstVeld waarde={m.steward} placeholder="naam of team" uit={ro} onBewaar={(v) => zet({ steward: v })} /></label>
