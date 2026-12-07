@@ -10,6 +10,7 @@ import { basisStijl, registreerProtocollen, bronvermelding } from './ondergronde
 import { kader as bbox, middelpunt } from './geo';
 import { mobBerekening, mobVan, teltAls, isTbc, zoneFocus } from './mobiliteit';
 import { herkomstVan } from './stijl';
+import { routeBeschrijving, afstandTekst } from './routeBeschrijving';
 
 const W = 210; const H = 297; const M = 12; const B = W - 2 * M; // blad, marge en bruikbare breedte in mm
 const PX = 7; // kaartpixels per mm
@@ -219,6 +220,30 @@ export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, conta
         ...g.parkings.map((p, i) => ({ vetKol: [0, 1], c: [String(i + 1), p.naam, p.mob.type || (teltAls(p) !== 'wagens' ? EENHEID[teltAls(p)] : ''), p.mob.doelgroep || '', isTbc(p) ? 'TBC' : 'Bevestigd', ...(dagen.length ? dagen.map((d) => { const q = opDag(p, d); return q.dicht ? 'Dicht' : [p.mob.dagen?.[d.id]?.uren, plaats(q)].filter(Boolean).join(' · '); }) : [plaats(p)])] })),
         { vet: true, span: 5, inspring: 8, c: ['Totaal zone, bevestigd', '', '', '', '', ...(dagen.length ? dagen.map((d) => { const o = g.parkings.map((p) => opDag(p, d)).filter((q) => !q.dicht); return o.length ? g0(som(vast(o))) : 'Dicht'; }) : [g0(som(vast(g.parkings)))])] },
       ]);
+
+      // Eén blad per aanrijroute en per shuttlelijn: kaart met genummerde stappen en de route uitgeschreven
+      for (const [soort, x] of [...(g.routes || []).map((q) => ['Aanrijroute', q]), ...(g.shuttles || []).map((q) => ['Shuttle', q])]) {
+        voortgang(`Mobiliteits-PDF: ${g.naam}, ${soort.toLowerCase()} ${x.naam}…`);
+        const b = await routeBeschrijving(x.it.geometrie);
+        y = blad();
+        vlak(M, y, 4, 13, g.kleur);
+        tekst(`Zone ${g.naam} · ${soort}`, M + 7, y + 4, { maat: 8, kleur: GRIJS }); tekst(x.naam, M + 7, y + 11.5, { maat: 18, vet: true, breed: 120 });
+        tekst(`${km1(x.km)} km`, W - M, y + 9, { maat: 16, vet: true, rechts: true });
+        tekst(b.stappen ? `${b.stappen.length} Stappen` : '', W - M, y + 13.5, { maat: 8, kleur: GRIJS, rechts: true });
+        y += 18;
+        const info = soort === 'Shuttle' ? [['Rijdt', mobVan(x.it)?.uren], ['Capaciteit', x.perUur ? `${g0(x.perUur)} personen per uur · ${x.bussen} bussen · om de ${km1(x.interval)} min` : ''], ['Haltes', (g.haltes || []).map((h) => h.naam).join(', ')]] : [['Afrit snelweg', hoofdletter(g.afrit)], ['Naar', g.parkings.map((p) => p.naam).join(', ')]];
+        y = feiten(y, info, { kolommen: 1 }) + 3;
+        const kh = 92;
+        kaartVak(y, kh, await km.beeld(vormen(g.parkings.filter((p) => p.delen.some((d) => d.it.geometrie)), { routes: soort === 'Aanrijroute' ? [x] : [], shuttles: soort === 'Shuttle' ? [x] : [] }), bbox([x.it.geometrie]), kh, { maxZoom: 17, rand: 70 }));
+        (b.stappen || []).forEach((st, i) => { if (!st.pos) return; const [px, py] = km.punt(st.pos, M, y); if (px > M + 3 && px < M + B - 3 && py > y + 3 && py < y + kh - 3) etiket(px, py, String(i + 1), g.kleur); });
+        tekst(bronvermelding(og, centrum) || '', M, y + kh + 3, { maat: 6, kleur: GRIJS, breed: B });
+        y += kh + 7;
+        if (b.stappen) {
+          y = tabel(y, [{ t: 'Stap', w: 12 }, { t: 'Aanwijzing', w: 66 }, { t: 'Weg', w: B - 12 - 66 - 22 }, { t: 'Daarna', w: 22, r: true }], b.stappen.map((st, i) => ({ vetKol: [0, 1], c: [String(i + 1), st.tekst, st.weg, afstandTekst(st.m)] })));
+          if (b.afwijking > 0.05) { tekst(`Let op: de beschrijving is ${afstandTekst(b.meter)} lang en de getekende lijn ${afstandTekst(b.getekend)}. De routedienst volgt op een stuk een andere weg dan de lijn; controleer de stappen op de kaart.`.match(/.{1,118}(\s|$)/g).forEach((regel, k) => tekst(regel.trim(), M, y + 5 + k * 3.8, { maat: 8, vet: true })); meldingen.push(`De beschrijving van ${x.naam} wijkt af van de getekende lijn.`); }
+          else tekst('De stappen volgen de getekende lijn. De afstand in de laatste kolom is wat je na die aanwijzing rijdt.', M, y + 5, { maat: 7.5, kleur: GRIJS, breed: B });
+        } else { tekst(`Geen routebeschrijving: ${b.fout || 'onbekende fout'}`, M, y + 5, { maat: 9, kleur: GRIJS }); meldingen.push(`Geen routebeschrijving voor ${x.naam}.`); }
+      }
 
       // Eén blad per parking
       for (let i = 0; i < g.parkings.length; i++) {
