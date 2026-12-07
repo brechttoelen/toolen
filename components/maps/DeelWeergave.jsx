@@ -237,7 +237,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     const b = bbox(items.filter((i) => !i.velden?.binnen).map((i) => i.geometrie));
     const centrum = Array.isArray(data.plan.centrum) ? data.plan.centrum : [4.4, 50.9];
     const map = new maplibregl.Map({
-      container: kaartRef.current, style: (kiesFotoVl(data.plan.instellingen), basisStijl(data.plan.basiskaart || 'luchtfoto')),
+      container: kaartRef.current, style: (kiesFotoVl(data.plan.instellingen), basisStijl(ondergrond || data.plan.basiskaart || 'luchtfoto')), // meteen de gekozen ondergrond: geen luchtfoto laden die daarna verborgen wordt
       center: centrum, zoom: Number(data.plan.zoom) || 16, maxZoom: 22, dragRotate: false,
       attributionControl: { compact: true },
     });
@@ -253,7 +253,10 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     else if (sb && Array.isArray(sb.c)) map.jumpTo({ center: sb.c, zoom: Number(sb.z) || 16, bearing: Number(sb.b) || 0 });
     else if (b) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 60, maxZoom: 19, duration: 0 });
     map.on('moveend', () => { const c = map.getCenter(); bewaar({ beeld: { c: [c.lng, c.lat], z: map.getZoom(), b: map.getBearing() } }); });
-    map.on('load', () => {
+    // Het plan komt op de kaart zodra de stijl er is; niet wachten tot alle achtergrondtegels (een trage luchtfoto) binnen zijn.
+    let gestart = false;
+    const start = () => {
+      if (gestart) return; gestart = true;
       map.addSource('fm-vormen', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       map.addSource('fm-labels', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       for (const l of kaartLagen(centrum[1])) map.addLayer(l);
@@ -263,7 +266,8 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
       zorgVoorVeldpuntLagen(map);
       map.addLayer({ id: 'fm-binnen', type: 'symbol', source: 'fm-binnen', minzoom: 15, layout: { 'text-field': ['get', 't'], 'text-size': 12, 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true, 'text-offset': [0, 1.4] }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#1d1d1b', 'text-halo-width': 2.5, 'text-halo-blur': 0.5 } });
       setKlaar(true);
-    });
+    };
+    map.once('style.load', start); map.once('load', start);
     const lagenIds = ['fm-punt', 'fm-tekst', 'fm-lijn-vol', 'fm-lijn-streep', 'fm-lijn-stip', 'fm-lijn-streeppunt', 'fm-stuk-vulling', 'fm-stuk-lijn-vol', 'fm-vulling', 'fm-patroon', 'fm-vloer', 'fm-vloer-lijn'];
     map.on('click', (e) => {
       if (meetRef.current) { setMeetPunten((l) => [...l, [e.lngLat.lng, e.lngLat.lat]]); return; }
