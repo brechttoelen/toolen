@@ -49,3 +49,32 @@ describe('locaties', () => {
     expect(buitenUren(null, '12:00', '13:00')).toBe(true);
   });
 });
+
+import { groepeerUren, beschikbaarheidVan, leesSpan, voorstellen } from '../components/fiche/locaties';
+import { leesUur } from '../components/fiche/dagen';
+describe('locaties: overzicht', () => {
+  it('voegt dagen met dezelfde uren samen', () => {
+    const o = (van, tot) => ({ van, tot });
+    expect(groepeerUren([{ kort: 'do', o: o('09:00', '18:00') }, { kort: 'vr', o: o('09:00', '18:00') }, { kort: 'za', o: o('09:00', '16:00') }, { kort: 'zo', o: o('08:30', '12:00') }]))
+      .toEqual([{ dagen: 'do–vr', uren: '09–18' }, { dagen: 'za', uren: '09–16' }, { dagen: 'zo', uren: '08:30–12' }]);
+    expect(groepeerUren([{ kort: 'do', o: null }])).toEqual([]);
+  });
+  it('leest uren zoals je ze typt', () => {
+    expect(leesSpan('10-19', leesUur)).toEqual({ van: '10:00', tot: '19:00' });
+    expect(leesSpan('08:30 – 12', leesUur)).toEqual({ van: '08:30', tot: '12:00' });
+    expect(leesSpan('', leesUur)).toEqual({ van: '', tot: '' });
+    expect(leesSpan('x', leesUur)).toBeNull();
+  });
+  it('haalt beschikbaarheid uit de planning, het hele gebouw en een deel apart', () => {
+    const g = beschikbaarheidVan({ naam: 'Zwembad Brigitte Becue' }, [
+      { t: { titel: 'Einde beschikbaarheid Zwembad', soort: 'Beschikbaarheid' }, c: { anker: 'start', dag: 3 }, van: '', tot: '18:00' },
+      { t: { titel: 'Start beschikbaarheid Stroombank + Ravelingen', soort: 'Beschikbaarheid' }, c: { anker: 'start', dag: -2 }, van: '09:00', tot: '' },
+    ]);
+    expect(g.map((x) => [x.wat, x.start?.uur || null, x.eind?.uur || null])).toEqual([['', null, '18:00'], ['Stroombank + Ravelingen', '09:00', null]]);
+  });
+  it('stelt plaatsen uit Waar voor die nog geen locatie zijn, behalve genegeerde', () => {
+    const idx = plekIndex(locaties(plan, items));
+    const taken = [{ id: 1, waar_tekst: 'Koningin Astridlaan · aan de bruggen' }, { id: 2, waar_tekst: 'Koningin Astridlaan · Kinepolis' }, { id: 3, waar_tekst: 'Thermae Palace' }, { id: 4, waar_tekst: 'Strand' }];
+    expect(voorstellen(taken, idx, [], ['strand']).map((v) => [v.naam, v.taken.length])).toEqual([['Koningin Astridlaan', 2]]);
+  });
+});

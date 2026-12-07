@@ -981,52 +981,111 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-mobfunctie .dag .pf-mobveld { width: 120px; }
 
 /* ---- Locaties ---- */
-.pf-loc .pf-mobvak { max-height: calc(100vh - 330px); }
-.pf-locrooster { display: grid; grid-template-columns: 44px minmax(200px, 1.3fr) minmax(130px, 0.8fr) 76px 76px 120px minmax(280px, 2fr); gap: 0 8px; align-items: start; min-width: 1060px; box-sizing: border-box; }
-.pf-locrooster.kop, .pf-locdagen.kop, .pf-locruimtes.kop { position: sticky; top: 0; z-index: 3; padding: 8px 16px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--t-tekst-2); background: #F7F8FA; border-bottom: 1px solid var(--t-rand); }
-.pf-locrooster .r, .pf-locdagen .r { text-align: right; }
-.pf-locrooster.rij { padding: 4px 16px; border-bottom: 1px solid #EEF1F5; min-height: 38px; }
-.pf-locrooster.rij > div { padding-top: 0; min-width: 0; }
-.pf-locrooster.rij > div:first-child { padding-top: 7px; }
-.pf-locrooster.rij.loc { background: #FBFBFC; border-left: 6px solid #022056; padding-left: 10px; }
-.pf-locblok.tbc .pf-locrooster.rij.loc { border-left-color: #E0A458; }
-.pf-locrooster.rij.ruimte { border-left: 6px solid #D5DCE6; padding-left: 10px; }
-.pf-locrooster.rij.dicht .pf-mobveld, .pf-locrooster.rij.dicht .pf-locnaam { color: #98A2B3; }
-.pf-locrooster input[type="checkbox"], .pf-locdagen input[type="checkbox"] { width: 16px; height: 16px; }
-.pf-loc .naam { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 30px; }
-.pf-loc .naam.inspring { padding-left: 18px; font-size: 13px; }
-.pf-loc .naam > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pf-loc .tekst { font-size: 12.5px; color: #344054; padding: 7px 6px 0; min-width: 0; }
-.pf-loc .tekst.klein { font-size: 12px; color: var(--t-tekst-2); }
-.pf-locnaam { border: 0; background: none; padding: 0; font: inherit; font-size: 13.5px; font-weight: 700; color: #101828; cursor: pointer; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pf-locnaam:hover { text-decoration: underline; }
-.pf-locbron { flex: none; font-size: 10.5px; font-weight: 600; padding: 1px 6px; border: 1px solid #D5D9E0; color: #344054; white-space: nowrap; }
-.pf-locbron.plan { color: #022056; border-color: #9DB2D6; }
-.pf-locbron.los { color: #8A4B00; border-color: #E0A458; background: #FFF6E5; }
-.pf-loctaken { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 4px 0; }
-.pf-loctaken > button { display: flex; align-items: baseline; gap: 8px; border: 0; background: none; padding: 2px 4px; margin: 0 -4px; font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; color: inherit; min-width: 0; }
-.pf-loctaken > button:hover { background: #F2F5FA; }
-.pf-loctaken .u { flex: none; width: 92px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.pf-loctaken .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pf-loctaken .w { flex: none; color: var(--t-tekst-2); font-size: 11.5px; }
-.pf-loctaken .let { flex: none; color: #8A4B00; font-size: 11.5px; font-weight: 600; }
-.pf-loctaken .leeg { color: #98A2B3; font-size: 12.5px; padding-top: 3px; }
-.pf-locdeel { display: flex; border: 1px solid var(--t-rand); background: #fff; min-height: 480px; }
-.pf-loclijst { width: 260px; flex: none; border-right: 1px solid var(--t-rand); background: #F7F8FA; overflow-y: auto; }
-.pf-loclijst > button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; padding: 11px 14px 11px 11px; border: 0; border-bottom: 1px solid var(--t-rand); border-left: 5px solid transparent; background: transparent; font: inherit; cursor: pointer; border-radius: 0; }
-.pf-loclijst > button b { font-size: 13.5px; }
-.pf-loclijst > button small { font-size: 11.5px; color: var(--t-tekst-2); }
-.pf-loclijst > button.aan { background: #fff; border-left-color: #022056; }
-.pf-locdetail { flex: 1; min-width: 0; padding: 18px 24px 24px; display: flex; flex-direction: column; gap: 14px; }
-.pf-locvelden { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 18px; }
-.pf-locvelden label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--t-tekst-2); }
-.pf-mobveld.kader { border-color: var(--t-rand); background: #fff; color: #101828; }
-.pf-lockop { margin: 8px 0 0; font-size: 14px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.pf-lockop small { font-size: 12px; font-weight: 400; color: var(--t-tekst-2); }
-.pf-locdagen { display: grid; grid-template-columns: 130px 50px 76px 76px minmax(260px, 1fr); gap: 0 8px; align-items: start; min-width: 640px; box-sizing: border-box; }
-.pf-locdagen.rij { padding: 4px 16px; border-bottom: 1px solid #EEF1F5; }
-.pf-locdagen.rij > div:nth-child(2) { padding-top: 7px; }
-.pf-locdagen.rij.dicht { background: #FAFAFB; }
-.pf-locruimtes { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(160px, 1.2fr) minmax(160px, 1.3fr) 170px 56px; gap: 0 8px; align-items: center; min-width: 760px; box-sizing: border-box; }
-.pf-locruimtes.rij { padding: 3px 16px; border-bottom: 1px solid #EEF1F5; }
-.pf-locruimtes.rij .tekst { padding-top: 0; }
+.pf-lckop { flex-wrap: wrap; gap: 10px; }
+.pf-mobwissel.klein button { padding: 6px 12px; font-size: 12.5px; }
+.pf-lcbron { flex: none; align-self: flex-start; font-style: normal; font-size: 10.5px; font-weight: 600; padding: 1px 6px; border: 1px solid #D5D9E0; color: #344054; white-space: nowrap; }
+.pf-lcbron.plan { color: #022056; border-color: #9DB2D6; }
+.pf-lcbron.los { color: #8A4B00; border-color: #E0A458; background: #FFF6E5; }
+.pf-lclijst { background: #fff; border: 1px solid var(--t-rand); }
+.pf-lcrij { display: grid; grid-template-columns: 250px 190px 190px minmax(0, 1fr) 270px; gap: 0 14px; width: 100%; box-sizing: border-box; padding: 14px 18px 14px 14px; border: 0; border-left: 6px solid #022056; border-bottom: 1px solid #EEF1F5; background: #fff; text-align: left; font: inherit; color: inherit; cursor: pointer; border-radius: 0; height: 120px; align-items: stretch; }
+.pf-lcrij:hover { background: #FAFBFD; }
+.pf-lcrij.tbc { border-left-color: #E0A458; }
+.pf-lcrij.kop { height: auto; cursor: default; background: #F7F8FA; border-left-color: #F7F8FA; padding: 9px 18px 9px 14px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--t-tekst-2); border-bottom: 1px solid var(--t-rand); }
+.pf-lcrij > span { min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; }
+.pf-lcrij i { font-style: normal; color: #98A2B3; }
+.pf-lcrij .gb b { font-size: 15.5px; }
+.pf-lcrij .gb small { color: var(--t-tekst-2); font-size: 12px; }
+.pf-lcrij .gb em { margin-top: 4px; }
+.pf-lcrij .tx { white-space: pre-line; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.pf-lcrij .ur { display: flex; gap: 8px; }
+.pf-lcrij .ur span { width: 44px; color: var(--t-tekst-2); }
+.pf-lcrij .rm > span { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; }
+.pf-lcrij .rm > span span { color: var(--t-tekst-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-lcrij .rm > span b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-lcrij .rm small, .pf-lcrij .vg small { color: var(--t-tekst-2); font-size: 12px; }
+.pf-lcrij .vg span { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pf-lcrij .vg small { margin-top: auto; }
+.pf-lcvoorstel { position: relative; }
+.pf-lcvoorstel .pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 460px; max-height: 420px; overflow-y: auto; background: #fff; border: 1px solid #D5D9E0; box-shadow: 0 10px 28px rgba(2,32,86,.16); }
+.pf-lcvoorstel .rij { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid #EEF1F5; }
+.pf-lcvoorstel .rij > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.pf-lcvoorstel .rij b { font-size: 13px; font-weight: 600; }
+.pf-lcvoorstel .rij small { font-size: 11.5px; color: var(--t-tekst-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-lclegende { display: inline-flex; align-items: center; gap: 7px; color: #344054; }
+.pf-lclegende i { display: inline-block; width: 26px; height: 11px; }
+.pf-lclegende i.b { background: #DCE4F1; } .pf-lclegende i.o { background: #022056; } .pf-lclegende i.t { height: 4px; background: #C2410C; }
+.pf-lctlvak { max-height: calc(100vh - 290px); }
+.pf-lctl { display: grid; grid-template-columns: 230px minmax(0, 1fr); min-width: 1000px; }
+.pf-lctl.kop { position: sticky; top: 0; z-index: 3; background: #fff; border-bottom: 1px solid var(--t-rand); }
+.pf-lctl.kop .nm { padding: 10px 14px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--t-tekst-2); }
+.pf-lctl .dg { display: grid; }
+.pf-lctl .dg > div { padding: 8px 8px; border-left: 1px solid #EEF1F5; border-top: 3px solid transparent; font-size: 12px; white-space: nowrap; overflow: hidden; }
+.pf-lctl .dg > div.wd { border-top-color: #022056; background: #F5F7FB; }
+.pf-lctl.rij { border-bottom: 1px solid #EEF1F5; }
+.pf-lctl.rij.sub { background: #FCFCFD; }
+.pf-lctl .nm { padding: 9px 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; border-right: 1px solid #EEF1F5; min-width: 0; }
+.pf-lctl.rij .nm > button, .pf-lctl.rij .nm > span { border: 0; background: none; padding: 0; font: inherit; font-size: 13.5px; font-weight: 700; color: #101828; cursor: pointer; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.pf-lctl.rij.sub .nm > span { font-size: 12.5px; font-weight: 500; padding-left: 12px; cursor: default; }
+.pf-lctl .nm .uit { border: 0; background: none; padding: 0; font: inherit; font-size: 11.5px; color: #0B5FD0; cursor: pointer; }
+.pf-lctl .spoor { position: relative; height: 62px; background-image: linear-gradient(to right, #EEF1F5 1px, transparent 1px); }
+.pf-lctl .band { position: absolute; top: 9px; height: 24px; background: #DCE4F1; overflow: hidden; }
+.pf-lctl .band.tbc { background: #FDE7C8; }
+.pf-lctl .band.open { border-right: 2px dashed #9DB2D6; }
+.pf-lctl .band span { position: absolute; left: 6px; line-height: 24px; font-size: 10.5px; color: #344054; white-space: nowrap; }
+.pf-lctl .op { position: absolute; top: 9px; height: 24px; background: #022056; display: flex; align-items: center; overflow: hidden; }
+.pf-lctl .op span { font-size: 10.5px; font-weight: 600; color: #fff; padding: 0 4px; white-space: nowrap; }
+.pf-lctl .tk { position: absolute; top: 38px; height: 18px; padding: 0; border: 0; background: none; cursor: pointer; overflow: visible; text-align: left; }
+.pf-lctl .tk::before { content: ''; display: block; height: 4px; background: #C2410C; }
+.pf-lctl .tk span { display: block; font-size: 11px; color: #7A2E0B; white-space: nowrap; padding-top: 1px; }
+.pf-lcgbkop { background: #fff; border: 1px solid var(--t-rand); border-top: 4px solid #022056; padding: 14px 20px 16px; display: flex; flex-direction: column; gap: 10px; }
+.pf-lcgbkop.tbc { border-top-color: #E0A458; }
+.pf-lcgbkop h2 { margin: 0; min-width: 280px; }
+.pf-lcstatus { border: 1px solid #D5D9E0; background: #fff; font: inherit; font-size: 11.5px; font-weight: 600; padding: 2px 4px; border-radius: 0; height: 24px; }
+.pf-lcstatus.tbc { color: #8A4B00; border-color: #E0A458; background: #FFF6E5; }
+.pf-lcfeiten { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px 18px; }
+.pf-lcfeiten label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--t-tekst-2); min-width: 0; }
+.pf-lcfeiten label b { font-size: 13px; color: #101828; font-weight: 600; padding: 5px 6px; }
+.pf-lcfeiten label i { font-style: normal; color: #98A2B3; font-weight: 400; }
+.pf-lcfeiten .pf-mobveld { color: #101828; }
+.pf-lcgbromp { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); gap: 18px; align-items: start; }
+.pf-lcgbromp .links { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.pf-lcblok { background: #fff; border: 1px solid var(--t-rand); min-width: 0; }
+.pf-lcblok h3 { margin: 0; padding: 12px 16px; font-size: 14.5px; display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid var(--t-rand); }
+.pf-lcblok h3 small { font-size: 12px; font-weight: 400; color: var(--t-tekst-2); }
+.pf-lcblok h3 .pf-link { margin-left: auto; font-size: 12.5px; }
+.pf-lct { display: grid; gap: 0 10px; align-items: center; padding: 6px 16px; border-top: 1px solid #EEF1F5; font-size: 13px; }
+.pf-lct.kop { padding: 8px 16px; background: #F7F8FA; border-top: 0; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--t-tekst-2); }
+.pf-lct.kop .c { text-align: center; }
+.pf-lct.leeg, .pf-lct.voet { display: block; color: #98A2B3; font-size: 12.5px; }
+.pf-lct i { font-style: normal; color: #98A2B3; }
+.pf-lct .gr { color: var(--t-tekst-2); }
+.pf-lct .r { text-align: right; }
+.pf-lct .u { font-variant-numeric: tabular-nums; }
+.pf-lct .lk { border: 0; background: none; padding: 0; font: inherit; color: #0B5FD0; cursor: pointer; text-align: left; font-variant-numeric: tabular-nums; display: flex; gap: 12px; }
+.pf-lct .lk a { color: #0B5FD0; font-size: 12.5px; }
+.pf-lct.besch { grid-template-columns: minmax(0, 1.2fr) 1fr 1fr; }
+.pf-lct.uren { grid-template-columns: minmax(130px, 1fr) minmax(130px, 1.1fr) repeat(var(--d, 4), 92px) 44px; }
+.pf-lct.uren .rn { display: flex; flex-direction: column; min-width: 0; }
+.pf-lct.uren .rn small { font-size: 11px; color: var(--t-tekst-2); padding-left: 6px; }
+.pf-lckoppel { border: 0; background: none; font: inherit; font-size: 11px; color: #0B5FD0; padding: 0 0 0 2px; cursor: pointer; width: fit-content; }
+.pf-lccel { width: 100%; box-sizing: border-box; height: 30px; border: 1px solid transparent; background: #FAFBFC; text-align: center; font: inherit; font-size: 12.5px; font-variant-numeric: tabular-nums; color: #98A2B3; border-radius: 0; padding: 0 2px; }
+.pf-lccel.aan { background: #EEF2F8; color: #022056; font-weight: 600; }
+.pf-lccel:hover:not(:disabled) { border-color: var(--t-rand); }
+.pf-lccel:focus { border-color: #0B5FD0; outline: none; background: #fff; color: #101828; }
+.pf-lct.meer { grid-template-columns: auto minmax(0, 1fr) auto; background: #FAFBFC; font-size: 12.5px; }
+.pf-lct.meer > span { color: var(--t-tekst-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-lct.ct { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 200px 120px; }
+.pf-lct.hm { grid-template-columns: minmax(0, 1.4fr) 84px 96px 70px minmax(60px, 1fr); }
+.pf-lct.hm .balk { height: 6px; background: #EEF1F5; position: relative; }
+.pf-lct.hm .balk span { position: absolute; left: 0; top: 0; bottom: 0; background: #022056; }
+.pf-lcblok.rechts { position: sticky; top: 12px; max-height: calc(100vh - 120px); display: flex; flex-direction: column; }
+.pf-lcblok.rechts .pl { overflow-y: auto; padding: 4px 0 10px; }
+.pf-lcblok .dag { display: flex; flex-direction: column; padding: 8px 16px 2px; }
+.pf-lcblok .dag > b { font-size: 13px; padding-bottom: 4px; }
+.pf-lcblok .rg { display: flex; gap: 10px; padding: 6px 10px; margin-bottom: 2px; border: 0; border-left: 4px solid #C2410C; background: none; font: inherit; font-size: 13px; text-align: left; cursor: pointer; color: inherit; }
+.pf-lcblok .rg:hover { background: #F7F8FA; }
+.pf-lcblok .rg.open { border-left-color: #022056; }
+.pf-lcblok .rg.besch { border-left-color: #9DB2D6; }
+.pf-lcblok .rg .u { width: 92px; flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pf-lcblok .rg > span:last-child { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pf-lcblok .rg small { font-size: 11.5px; color: var(--t-tekst-2); }

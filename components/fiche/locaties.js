@@ -87,3 +87,69 @@ export function buitenUren(o, van, tot) {
   return false;
 }
 export const isoVan = (plan, anker, dag) => { const d = datumVan(plan, anker, dag); return d ? isoDag(d) : null; };
+
+// ---- Beschikbaarheid: taken van soort "Beschikbaarheid" ("Start beschikbaarheid Bibliotheek", "Einde …") ----
+// Gegroepeerd per wat ze beschrijven: het hele gebouw, of een deel ("Stroombank + Ravelingen + Testerep").
+const BESCH = /^\s*(start|begin|einde?|eind)\s+(?:van\s+de\s+)?beschikbaarheid\s*(?:van\s+)?(?:zone\s+)?(.*)$/i;
+export const isBeschikbaarheid = (t) => /beschikbaar/i.test(`${t?.soort || ''} ${t?.titel || ''}`);
+export function beschikbaarheidVan(loc, items) {
+  // items: [{ t, c: {anker, dag}, van, tot, plek }] van deze locatie (en haar ruimtes)
+  const groepen = new Map();
+  for (const x of items) {
+    if (!isBeschikbaarheid(x.t)) continue;
+    const m = String(x.t.titel || '').match(BESCH);
+    const soort = m ? (/^(start|begin)/i.test(m[1]) ? 'start' : 'eind') : (/einde?|eind|tot/i.test(x.t.titel || '') ? 'eind' : 'start');
+    let wat = (m?.[2] || '').trim();
+    if (x.plek?.ruimte) wat = x.plek.ruimte.naam;
+    const n = norm(wat); const ln = norm(loc.naam);
+    const heel = !wat || ln.includes(n) || n.includes(ln);
+    const k = heel ? '' : n;
+    if (!groepen.has(k)) groepen.set(k, { wat: heel ? '' : wat, start: null, eind: null });
+    const g = groepen.get(k);
+    const moment = { c: x.c, uur: soort === 'start' ? x.van || x.tot : x.tot || x.van, t: x.t };
+    if (soort === 'start' && !g.start) g.start = moment; else if (soort === 'eind' && !g.eind) g.eind = moment;
+  }
+  return [...groepen.values()].sort((a, b) => (a.wat ? 1 : 0) - (b.wat ? 1 : 0));
+}
+
+// "09:00" → "09", "08:30" → "08:30"
+export const uurMini = (u) => (!u ? '' : u.endsWith(':00') ? u.slice(0, 2) : u);
+export const spanTekst = (o) => (!o ? '' : o.van || o.tot ? `${uurMini(o.van) || '?'}–${uurMini(o.tot) || '?'}` : 'Open');
+// Eén span per dag uit meerdere (gebouw en ruimtes): vroegste opening tot laatste sluiting.
+export function samenOpen(lijst) {
+  const l = lijst.filter(Boolean); if (!l.length) return null;
+  const v = l.map((o) => o.van).filter(Boolean).sort(); const t = l.map((o) => o.tot).filter(Boolean).sort();
+  return { van: v[0] || '', tot: t[t.length - 1] || '' };
+}
+// Dagen met dezelfde uren samen: [{ dagen: 'do–vr', uren: '09–18' }]. dagen: [{ kort, o }] in volgorde.
+export function groepeerUren(dagen) {
+  const uit = [];
+  for (let i = 0; i < dagen.length;) {
+    let j = i; const s = spanTekst(dagen[i].o);
+    while (j + 1 < dagen.length && spanTekst(dagen[j + 1].o) === s) j++;
+    if (s) uit.push({ dagen: i === j ? dagen[i].kort : `${dagen[i].kort}–${dagen[j].kort}`, uren: s });
+    i = j + 1;
+  }
+  return uit;
+}
+// Leest "10-19", "10:00 – 19:00", "08u30-12" → { van, tot } (HH:MM) of null.
+export function leesSpan(s, leesUur) {
+  const t = String(s || '').trim(); if (!t) return { van: '', tot: '' };
+  const [a, b] = t.split(/\s*[-–—]\s*|\s+tot\s+/);
+  const van = leesUur(a); const tot = b ? leesUur(b) : null;
+  if (!van || (b && !tot)) return null;
+  return { van: String(van).slice(0, 5), tot: tot ? String(tot).slice(0, 5) : '' };
+}
+// Voorstellen: plaatsen bij Waar die (nog) geen locatie zijn. "Koningin Astridlaan · aan de bruggen" → "Koningin Astridlaan".
+export function voorstellen(taken, idx, koppelingen, genegeerd = []) {
+  const weg = new Set(genegeerd.map(norm));
+  const m = new Map();
+  for (const t of taken || []) {
+    if (t.voorbereiding || t.openingsuren || !t.waar_tekst || plekVanTaak(t, idx, koppelingen)) continue;
+    const naam = String(t.waar_tekst).split(/\s+[·–—]\s+/)[0].trim(); if (!naam) continue;
+    const k = norm(naam); if (weg.has(k) || idx.opNaam.has(k)) continue;
+    if (!m.has(k)) m.set(k, { naam, taken: [] });
+    m.get(k).taken.push(t);
+  }
+  return [...m.values()].sort((a, b) => b.taken.length - a.taken.length || a.naam.localeCompare(b.naam, 'nl'));
+}
