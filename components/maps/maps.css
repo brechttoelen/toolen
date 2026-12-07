@@ -3252,3 +3252,101 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
 .fm-mobdeel2 .fm-mobtabel tr:last-child td { border-bottom: 0; }
 .fm-mobdeel2 .fm-mobtabel tr.nu td { background: #eef2fb; }
 .fm-mobdeel2 .leeg, .fm-mobdeel2 .voet { font-size: 12px; color: #686D76; }
+
+/* Deellink Mobiliteit, derde opzet: per dag, lijst per zone met type en capaciteit, rechte hoeken, kleur als rechte balk */
+.fm-mobdeel3 { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; min-width: 440px; max-width: 800px; z-index: 5; background: #fff; border-right: 1px solid #D5D9E0; display: flex; flex-direction: column; font-size: 13px; color: #101828; container-type: inline-size; }
+.fm-mobdeel3 button { font: inherit; color: inherit; cursor: pointer; border-radius: 0; }
+.fm-mobdeel3 .kop { flex: none; padding: 12px 20px 14px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #E4E7EC; background: #fff; }
+.fm-mobdeel3 .kop .boven { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fm-mobdeel3 .kop .boven strong { font-size: 15px; }
+.fm-mobdeel3 .dagen { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.fm-mobdeel3 .dagen button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 14px; border: 1px solid #D5D9E0; background: #fff; min-width: 0; }
+.fm-mobdeel3 .dagen button span { font-size: 12.5px; font-weight: 600; opacity: 0.85; }
+.fm-mobdeel3 .dagen button b { font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.fm-mobdeel3 .dagen button small { font-size: 11.5px; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.fm-mobdeel3 .dagen button:hover { background: #F2F5FA; }
+.fm-mobdeel3 .dagen button.aan { background: #022056; border-color: #022056; color: #fff; }
+.fm-mobdeel3 .types { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fm-mobdeel3 .types .t { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #5B6472; margin-right: 4px; }
+.fm-mobdeel3 .types button { padding: 5px 10px; border: 1px solid #D5D9E0; background: #fff; font-size: 12.5px; white-space: nowrap; }
+.fm-mobdeel3 .types button b { margin-left: 4px; }
+.fm-mobdeel3 .types button.aan { border-color: #022056; background: #E8EEF9; font-weight: 600; }
+.fm-mobdeel3 .kolkop, .fm-mobdeel3 .rij { display: grid; grid-template-columns: minmax(0, 1fr) 124px 100px 104px 84px; gap: 0 12px; align-items: center; }
+.fm-mobdeel3 .kolkop { flex: none; padding: 8px 20px 8px 24px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #5B6472; background: #F7F8FA; border-bottom: 1px solid #E4E7EC; }
+.fm-mobdeel3 .cap { text-align: right; font-variant-numeric: tabular-nums; }
+.fm-mobdeel3 .lijst { flex: 1; min-height: 0; overflow-y: auto; }
+.fm-mobdeel3 .zone { border-left: 10px solid #98A2B3; }
+.fm-mobdeel3 .zone.dim { opacity: 0.5; }
+.fm-mobdeel3 .zonekop { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px 20px 10px 14px; min-height: 44px; border: 0; border-bottom: 1px solid #E4E7EC; background: #F7F8FA; }
+.fm-mobdeel3 .zonekop:hover, .fm-mobdeel3 .zonekop[aria-pressed="true"] { background: #E8EEF9; }
+.fm-mobdeel3 .zonekop b { font-size: 16px; min-width: 64px; }
+.fm-mobdeel3 .zonekop .info { flex: 1; min-width: 0; font-size: 11px; color: #667085; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fm-mobdeel3 .zonekop .aantal { font-size: 11px; color: #667085; white-space: nowrap; }
+.fm-mobdeel3 .zonekop .cap { font-size: 15px; font-weight: 700; min-width: 84px; }
+.fm-mobdeel3 .zonekop .cap small { display: block; font-size: 10.5px; font-weight: 400; color: #667085; }
+.fm-mobdeel3 .rij { width: 100%; text-align: left; padding: 8px 20px 8px 14px; min-height: 44px; border: 0; border-bottom: 1px solid #EEF0F3; background: #fff; }
+.fm-mobdeel3 .rij:hover { background: #F2F5FA; }
+.fm-mobdeel3 .rij.aan { background: #E8EEF9; }
+.fm-mobdeel3 .rij .naam { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.fm-mobdeel3 .rij .naam span { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fm-mobdeel3 .rij .naam small { font-size: 11.5px; color: #5B6472; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fm-mobdeel3 .rij .naam small:empty { display: none; }
+.fm-mobdeel3 .rij .naam small.smal { display: none; }
+.fm-mobdeel3 .rij .kol { color: #344054; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-mobdeel3 .rij .kol.uren { font-variant-numeric: tabular-nums; }
+.fm-mobdeel3 .rij .cap { font-size: 14px; font-weight: 700; }
+.fm-mobdeel3 .leeg, .fm-mobdeel3 .voet { padding: 12px 20px; font-size: 11.5px; color: #5B6472; }
+@container (max-width: 620px) {
+  .fm-mobdeel3 .kolkop { display: none; }
+  .fm-mobdeel3 .rij { grid-template-columns: minmax(0, 1fr) auto; }
+  .fm-mobdeel3 .rij .kol, .fm-mobdeel3 .rij .naam small.breed { display: none; }
+  .fm-mobdeel3 .rij .naam small.smal { display: block; }
+  .fm-mobdeel3 .zonekop .aantal { display: none; }
+  .fm-mobdeel3 .dagen button b { font-size: 20px; }
+}
+.fm-mobdeel3.gsm { width: auto; min-width: 0; max-width: none; right: 0; bottom: 60px; border-right: 0; }
+.fm-mobdeel3.gsm.kaart { bottom: auto; border-bottom: 1px solid #D5D9E0; box-shadow: 0 2px 10px rgba(16,24,40,.15); }
+.fm-mobdeel3.gsm .kop { padding: 8px 12px 10px; gap: 8px; }
+.fm-mobdeel3.gsm .dagen { gap: 6px; }
+.fm-mobdeel3.gsm .dagen button { padding: 8px 10px; }
+.fm-mobdeel3.gsm .dagen button span { font-size: 11.5px; }
+.fm-mobdeel3.gsm .dagen button small { font-size: 10.5px; }
+.fm-mobdeel3.gsm .types { flex-wrap: nowrap; overflow-x: auto; }
+.fm-mobdeel3.gsm .types button { flex: none; min-height: 36px; }
+.fm-mobdeel3.gsm .zonekop { padding-right: 14px; min-height: 52px; flex-wrap: wrap; row-gap: 0; }
+.fm-mobdeel3.gsm .zonekop b { flex: 1; }
+.fm-mobdeel3.gsm .zonekop .info { order: 3; flex: 0 0 100%; }
+.fm-mobdeel3.gsm .zonekop .cap { min-width: 0; font-size: 16px; }
+.fm-mobdeel3.gsm .rij { padding-right: 14px; min-height: 48px; }
+.fm-mobdeel3.gsm .rij .cap { font-size: 15px; }
+.fm-mobwissel { position: absolute; left: 0; right: 0; bottom: 0; height: 60px; z-index: 6; box-sizing: border-box; display: flex; padding: 8px 12px; background: #fff; border-top: 1px solid #E4E7EC; }
+.fm-mobwissel button { flex: 1; border: 1px solid #D5D9E0; background: #fff; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; border-radius: 0; color: #101828; }
+.fm-mobwissel button.aan { background: #022056; border-color: #022056; color: #fff; }
+/* Het kader met het detail van één parking, op de kaart */
+.fm-mobinfo { position: absolute; right: 16px; top: 16px; width: 300px; max-height: calc(100% - 32px); overflow-y: auto; z-index: 5; box-sizing: border-box; background: #fff; border: 1px solid #D5D9E0; border-top: 6px solid #98A2B3; box-shadow: 0 6px 20px rgba(16,24,40,.18); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; font-size: 12.5px; color: #101828; }
+.fm-mobinfo.gsm { left: 0; right: 0; top: auto; bottom: 60px; width: auto; max-height: 55%; border-left: 0; border-right: 0; border-bottom: 0; box-shadow: 0 -6px 20px rgba(16,24,40,.22); z-index: 6; }
+.fm-mobinfo .boven { display: flex; align-items: flex-start; gap: 10px; }
+.fm-mobinfo .titel { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fm-mobinfo .titel b { font-size: 15px; }
+.fm-mobinfo .titel small { font-size: 12px; color: #5B6472; }
+.fm-mobinfo .cap { display: flex; align-items: baseline; gap: 8px; }
+.fm-mobinfo .cap b { font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; }
+.fm-mobinfo .cap span { color: #5B6472; }
+.fm-mobinfo .week { display: flex; flex-direction: column; border-top: 1px solid #E4E7EC; border-bottom: 1px solid #E4E7EC; padding: 4px 0; }
+.fm-mobinfo .week button { display: flex; justify-content: space-between; gap: 10px; border: 0; background: none; padding: 5px 0; font: inherit; color: #101828; cursor: pointer; text-align: left; font-variant-numeric: tabular-nums; }
+.fm-mobinfo .week button.nu { font-weight: 700; }
+.fm-mobinfo .week button.dicht { color: #667085; }
+.fm-mobinfo dl { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.fm-mobinfo dl > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
+.fm-mobinfo dt { color: #5B6472; }
+.fm-mobinfo dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.fm-mobinfo dl.contact { border-top: 1px solid #E4E7EC; padding-top: 10px; }
+.fm-mobinfo dd a { color: #0B5FD0; }
+.fm-mobinfo .mat { border: 1px solid #D5D9E0; background: #fff; min-height: 40px; font: inherit; font-weight: 600; cursor: pointer; border-radius: 0; color: #101828; }
+.fm-mobinfo .mat:hover { background: #F2F5FA; }
+.fm-mobinfo .matlijst { max-height: 150px; overflow-y: auto; border: 1px solid #E4E7EC; padding: 4px 10px; flex: none; }
+.fm-mobinfo .matlijst > div { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px solid #F2F4F7; }
+.fm-mobinfo .matlijst > div:last-child { border-bottom: 0; }
+/* Recht label op de kaart: aantal plaatsen met de zonekleur als lijn eronder */
+.fm-moblabel { box-sizing: border-box; min-width: 40px; height: 26px; padding: 0 7px; border: 0; border-bottom: 4px solid #98A2B3; border-radius: 0; background: #fff; color: #101828; font: 700 12px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; box-shadow: 0 1px 4px rgba(0,0,0,.3); cursor: pointer; white-space: nowrap; }
+.fm-moblabel.aan { background: #022056; color: #fff; }

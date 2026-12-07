@@ -203,13 +203,16 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
     return (data?.items || []).filter((i) => !vIt.has(i.id) && (i.element_id ? !vEl.has(i.element_id) : !vSo.has(i.soort)) && (!fase || !i.fase_ids?.length || i.fase_ids.includes(fase)));
   }, [data]);
   const itemsRef = useRef(items); itemsRef.current = items;
+  const mobAanRef = useRef(false);
   // Deellink "Stroom": stroompunten met per punt het dossier.
   const sd = useStroomDossier(data, items, elementenMap);
   const [toonStroom, setToonStroom] = useState(true);
   // Deellink mobiliteit: parkings, shuttles en fiets (naast of in plaats van stroom).
   const mob = useMobiliteit(data, items, elementenMap, lagenMap);
   const [toonMob, setToonMob] = useState(() => !data?.link?.opties?.stroom);
+  const [mobKlik, setMobKlik] = useState({ id: null, n: 0 }); // een klik op de kaart terwijl de mobiliteitsinfo openstaat
   const [mobKijk, setMobKijk] = useState({ focus: null, weg: null }); // wat de mobiliteitsinfo op de kaart in kleur wil en wat ze verbergt
+  mobAanRef.current = !!(mob && toonMob && !toonLagen && !(sd && toonStroom));
   // Elektriciteit scherp, de rest grijs (zoals de werkplek Elektriciteit in de editor).
   const stroomFocus = useMemo(() => (sd && toonStroom && data?.plan ? relevanteItems('stroom', { plan: data.plan, items, lagenMap, elementenMap }) : mob && toonMob && data?.plan ? (mobKijk.focus || relevanteItems('sign', { plan: data.plan, items, lagenMap, elementenMap, modus: 'parkeren' })) : null), [mobKijk, sd, toonStroom, mob, toonMob, data, items, lagenMap, elementenMap]);
   useEffect(() => { if (data?.link?.opties?.stroom) setToonLagen(false); }, [data]);
@@ -275,6 +278,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
       if (bh[0]?.properties?.host) { setGekozen(null); setBinnenOpen(bh[0].properties.host); return; }
       // Zoals in de editor: ruime zone met de vinger, voorrang voor punten en lijnen boven grote vlakken.
       const it0 = hitOp(map, e.point, itemsRef.current || []);
+      if (mobAanRef.current) { setGekozen(null); setMobKlik((k) => ({ id: it0?.id || null, n: k.n + 1 })); return; } // de mobiliteitsinfo volgt de klik
       setGekozen(it0?.id || null);
     });
     map.on('mousemove', (e) => {
@@ -529,7 +533,7 @@ export default function DeelWeergave({ token, deel = null, onData = null }) {
             </table>
           </div>
         )}
-        {mob && toonMob && !(sd && toonStroom) && !toonLagen && <MobiliteitDeel r={mob} map={mapRef.current} gsm={gsm} onSluit={() => setToonMob(false)} onFocus={(focus, weg) => setMobKijk({ focus, weg })} />}
+        {mob && toonMob && !(sd && toonStroom) && !toonLagen && <MobiliteitDeel r={mob} map={mapRef.current} gsm={gsm} onSluit={() => setToonMob(false)} onFocus={(focus, weg) => setMobKijk({ focus, weg })} klik={mobKlik} />}
         {sd && toonStroom && !toonLagen && <StroomDeel sd={sd} map={mapRef.current} items={items} lagen={data?.lagen || []} gsm={gsm} onSluit={() => setToonStroom(false)} onBinnen={(id) => setBinnenOpen(id)} />}
         {momenten.length > 0 && toonMomenten && (
           <div className="fm-zwevend fm-deel-lagenpaneel fm-deel-momenten">

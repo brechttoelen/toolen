@@ -126,7 +126,7 @@ function ParkingKaart({ item, r, onKiesItem, planId, perDag }) {
     </div>
   );
 }
-function ParkingAanpassen({ item, r, ro, zet }) {
+function ParkingAanpassen({ item, r, ro, zet, zetContact = null }) {
   const p = r.parkingVan.get(item.id); if (!p) return null;
   const m = mobVan(item); const hoofd = p.it.id === item.id; const dagen = r.inst.dagen || [];
   const ik = p.delen.find((x) => x.it.id === item.id);
@@ -171,6 +171,19 @@ function ParkingAanpassen({ item, r, ro, zet }) {
           </select>
         </label>
       )}
+      {hoofd && zetContact && (() => { const c = item.velden?.mob_contact || {}; return (
+        <div className="fm-veld">Eigenaar van de parking (contact)
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
+            <TekstVeld waarde={c.naam} placeholder="Naam of bedrijf" uit={ro} onBewaar={(v) => zetContact({ naam: v })} />
+            <div className="fm-raster2">
+              <TekstVeld waarde={c.tel} placeholder="Telefoon" uit={ro} onBewaar={(v) => zetContact({ tel: v })} />
+              <TekstVeld waarde={c.mail} placeholder="E-mail" uit={ro} onBewaar={(v) => zetContact({ mail: v })} />
+            </div>
+            <TekstVeld waarde={c.notitie} placeholder="Opmerking, bv. bereikbaar na 17 u" uit={ro} onBewaar={(v) => zetContact({ notitie: v })} />
+          </div>
+          <div className="fm-sub">Alleen zichtbaar in een deellink waar je 'Contactgegevens van parkingeigenaars tonen' aanzet.</div>
+        </div>
+      ); })()}
       {dagen.length > 0 && (
         <div className="fm-veld">Per dag: open, uren en plaatsen (leeg = standaard)
           {dagen.map((d) => { const dd = m.dagen?.[d.id] || {}; const openD = dd.open !== false; return (
@@ -368,6 +381,8 @@ export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWij
   const r = useMemo(() => mobBerekening({ plan, items, lagenMap, elementenMap, dag }), [plan, items, lagenMap, elementenMap, dag]);
   const m = mobVan(item); if (!m) return null;
   const zet = (patch) => onWijzig({ velden: { ...(item.velden || {}), mob: { ...m, ...patch } } });
+  // Contact van de eigenaar staat apart van de mobiliteitsvelden, zodat een deellink het alleen toont als dat aanstaat.
+  const zetContact = (patch) => { const c = { ...(item.velden?.mob_contact || {}), ...patch }; for (const k of Object.keys(c)) if (!c[k]) delete c[k]; const velden = { ...(item.velden || {}) }; if (Object.keys(c).length) velden.mob_contact = c; else delete velden.mob_contact; onWijzig({ velden }); };
   const groepen = r.inst.groepen || [];
   // Een route of shuttlelijn bijsturen: punten slepen of toevoegen (de lijn volgt meteen de weg), de rijrichting
   // omkeren, of een losjes getekende lijn in één keer over het wegennet leggen. Ctrl Z zet elke stap terug.
@@ -400,7 +415,7 @@ export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWij
             <label className="fm-veld">m² per plaats<GetalVeld waarde={m.m2_per_plaats} placeholder={String(M2_PER_PLAATS)} uit={ro} onBewaar={(v) => zet({ m2_per_plaats: v })} /></label>
           </div>
           {p && <div className="fm-sub">{g0(p.opp)} m² · geschat {g0(p.geschat)} plaatsen{p.geteld ? ` · ${g0(p.geteld)} wagens getekend` : ''}</div>}
-          <ParkingAanpassen item={item} r={r} ro={ro} zet={zet} />
+          <ParkingAanpassen item={item} r={r} ro={ro} zet={zet} zetContact={zetContact} />
           <div className="fm-raster2">
             <label className="fm-veld">Open<TekstVeld waarde={m.open} placeholder="bv. za 7–20 u" uit={ro} onBewaar={(v) => zet({ open: v })} /></label>
             <label className="fm-veld">Steward<TekstVeld waarde={m.steward} placeholder="naam of team" uit={ro} onBewaar={(v) => zet({ steward: v })} /></label>

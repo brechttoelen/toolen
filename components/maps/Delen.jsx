@@ -460,6 +460,7 @@ export default function Delen({
                       ))}
                       {heeftModule('stroom') && <label className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={!!link.opties?.stroom} onChange={(e) => zetOptie('stroom', e.target.checked)} />Stroompunten en aansluitschema</label>}
                       {heeftModule('signalisatie') && <label className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={!!link.opties?.mobiliteit} onChange={(e) => zetOptie('mobiliteit', e.target.checked)} />Mobiliteit: parkings, shuttles en fiets</label>}
+                      {heeftModule('signalisatie') && !!link.opties?.mobiliteit && <label className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={!!link.opties?.mob_contact} onChange={(e) => zetOptie('mob_contact', e.target.checked)} />Contactgegevens van parkingeigenaars tonen</label>}
                       {heeftModule('fiche') && <label className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={!!link.opties?.planning} onChange={(e) => zetOptie('planning', e.target.checked)} />Productieplanning zien (taken en leveringen per dag, met waar en wie)</label>}
                     </div>
                     <div className="fm-dl-velden">

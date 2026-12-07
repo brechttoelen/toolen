@@ -6,14 +6,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import './kaartwerker';
-import { mobBerekening, mobVan, teltAls, zoneFocus, parkingFocus } from './mobiliteit';
+import { mobBerekening, mobVan, teltAls, geldtOp, zoneFocus, parkingFocus } from './mobiliteit';
 import { kader as bbox } from './geo';
 
 const g0 = (x, d = 0) => Number(x || 0).toLocaleString('nl-BE', { maximumFractionDigits: d });
 
-function bol(tekst, kleur) {
-  const e = document.createElement('div');
-  e.className = 'fm-stroombol groot'; e.style.background = kleur; e.textContent = tekst;
+// Recht label op de kaart: het aantal plaatsen, met een lijn in de kleur van de zone eronder.
+function label(tekst, kleur, aan) {
+  const e = document.createElement('button');
+  e.type = 'button'; e.className = `fm-moblabel${aan ? ' aan' : ''}`; e.style.borderBottomColor = kleur; e.textContent = tekst;
   return e;
 }
 
@@ -42,178 +43,245 @@ export function useMobiliteit(data, items, elementenMap, lagenMap) {
   }, [data, items, elementenMap, lagenMap]);
 }
 
-// Het scherm is in twee helften: links de info, rechts de kaart. De info heeft drie niveaus, zoals de werkplek:
-// alle zones → één zone → één parking. De kaart kijkt mee: wat gekozen is blijft in kleur, de rest wordt grijs, en de
-// routes en haltes van andere zones verdwijnen.
-export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, onFocus = null }) {
-  const [dag, setDag] = useState(null);
-  const [zone, setZone] = useState(null);     // gekozen zone (groep-id) of 'zonder'
-  const [parking, setParking] = useState(null); // gekozen parking (id van het hoofdvlak)
-  const paneel = useRef(null);
-  const markers = useRef([]);
+const EENHEID = { wagens: 'Plaatsen', fietsen: 'Fietsen', bussen: 'Bussen', campers: 'Campers' };
+const hoofdletter = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+
+// Deellink Mobiliteit. Links de info (de helft van het scherm), rechts de kaart. Alles draait om één dag: de lijst
+// toont de parkings die die dag open zijn, gegroepeerd per zone, met type en capaciteit. Een zone of parking aanklikken
+// (in de lijst of op de kaart) zet ze centraal op de kaart; het detail van een parking staat in een kader op de kaart.
+// Op een gsm zijn lijst en kaart twee schermen met een schakelaar onderaan.
+export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, onFocus = null, klik = null }) {
   const perDag = rAlle.perDag || [];
+  const [dag, setDag] = useState(() => perDag[0]?.id || null);
+  const [type, setType] = useState('alle');
+  const [zone, setZone] = useState(null);       // gekozen zone (groep-id) of 'zonder'
+  const [parking, setParking] = useState(null); // gekozen parking (id van het hoofdvlak)
+  const [scherm, setScherm] = useState('lijst'); // gsm: 'lijst' of 'kaart'
+  const [matOpen, setMatOpen] = useState(false);
+  const paneel = useRef(null); const kader = useRef(null);
+  const markers = useRef([]); const rijen = useRef(new Map());
   const r = perDag.find((d) => d.id === dag)?.r || rAlle; // de cijfers van de gekozen dag
-  const dagNaam = dag ? (perDag.find((d) => d.id === dag)?.naam || '') : '';
-  const opDag = dagNaam ? ` op ${dagNaam.toLowerCase()}` : '';
-  const g = zone && zone !== 'zonder' ? r.groepen.find((x) => x.id === zone) : null;
-  // Met een gekozen dag telt alleen wat die dag open is: gesloten parkings en lege zones verdwijnen uit de lijst en van de kaart.
-  const telt = (q) => !dag || !q.dicht;
-  const zoneParkings = (zone === 'zonder' ? r.zonderGroep : g ? g.parkings : []).filter(telt);
-  const dagKolommen = dag ? perDag.filter((d) => d.id === dag) : perDag;
-  const p = parking ? r.parkings.find((x) => x.it.id === parking) : null;
-  const kleurVan = (q) => r.groepen.find((x) => x.id === q.groep)?.kleur || '#686D76';
-  const plaats = (q) => (q.dicht ? null : q.bron === 'geschat' ? `± ${g0(q.plaatsen)}` : g0(q.plaatsen));
-  const eenheid = (q) => ({ wagens: 'plaatsen', fietsen: 'fietsplaatsen', bussen: 'bussen', campers: 'campers' }[teltAls(q)]);
+  const dagNaam = perDag.find((d) => d.id === dag)?.naam || '';
 
-  const naar = (geoms) => {
-    if (!map) return; const b = bbox(geoms.filter(Boolean)); if (!b) return;
-    const links = gsm ? 0 : (paneel.current?.offsetWidth || 0);
-    if (b[0] === b[2] && b[1] === b[3]) map.easeTo({ center: [b[0], b[1]], zoom: Math.max(map.getZoom(), 17), duration: 400, padding: gsm ? 0 : { left: links } });
-    else map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: gsm ? 60 : { top: 70, bottom: 70, left: links + 50, right: 60 }, maxZoom: 19, duration: 400 });
-  };
+  // De lijst: per zone de parkings die open zijn en bij het gekozen type passen.
+  const past = (q) => !q.dicht && (type === 'alle' || (q.mob.type || '') === type);
+  const groepen = useMemo(() => {
+    const uit = r.groepen.map((g) => ({ id: g.id, naam: g.naam, kleur: g.kleur || '#686D76', afrit: g.afrit || '', shuttles: g.shuttles || [], parkings: g.parkings.filter(past) }));
+    if (r.zonderGroep.some(past)) uit.push({ id: 'zonder', naam: 'Zonder zone', kleur: '#98A2B3', afrit: '', shuttles: [], parkings: r.zonderGroep.filter(past) });
+    return uit.filter((g) => g.parkings.length);
+  }, [r, type]); // eslint-disable-line react-hooks/exhaustive-deps
+  const g = zone ? groepen.find((x) => x.id === zone) : null;
+  const p = parking ? r.parkings.find((x) => x.it.id === parking && past(x)) : null;
+  const kleurVan = (q) => r.groepen.find((x) => x.id === q.groep)?.kleur || '#98A2B3';
+  const plaats = (q) => (q.bron === 'geschat' ? `± ${g0(q.plaatsen)}` : g0(q.plaatsen));
+  const som = (xs) => xs.reduce((t, q) => t + (q.plaatsen || 0), 0);
+  const wagens = (xs) => xs.filter((q) => teltAls(q) === 'wagens');
+  const openOp = (rd) => rd.parkings.filter((q) => !q.dicht);
+  const types = useMemo(() => [...new Set(wagens(openOp(r)).map((q) => q.mob.type || '').filter(Boolean))].sort(), [r]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (type !== 'alle' && !types.includes(type)) setType('alle'); }, [types, type]);
 
-  // Focus op de kaart: de gekozen parking of zone in kleur; zonegebieden nooit, andere routes en haltes niet.
-  const focus = useMemo(() => (p ? parkingFocus(r, p.it.id) : g ? zoneFocus(r, g.id) : zone === 'zonder' ? new Set(r.zonderGroep.flatMap((q) => [...(parkingFocus(r, q.it.id) || [])])) : null), [r, p, g, zone]);
+  // Van een item op de kaart naar zijn parking of zone (voor een klik op de kaart).
+  const vanItem = useMemo(() => {
+    const m = new Map();
+    for (const q of r.parkings) { for (const d of q.delen) { m.set(d.it.id, q); for (const w of d.wagenIds || []) m.set(w, q); } for (const x of q.materiaal) for (const id of x.ids) m.set(id, q); }
+    return m;
+  }, [r]);
+  const kiesParking = (q, naarKaart = true) => { setZone(q.groep && r.groepen.some((x) => x.id === q.groep) ? q.groep : 'zonder'); setParking(q.it.id); setMatOpen(false); if (gsm && naarKaart) setScherm('kaart'); };
+  const kiesZone = (id) => { setParking(null); setZone((z) => (z === id ? null : id)); };
+  useEffect(() => {
+    if (!klik || !klik.n) return;
+    const q = klik.id ? vanItem.get(klik.id) : null;
+    if (q && past(q)) { kiesParking(q, false); return; }
+    const m = klik.id ? mobVan((r.items || []).find((x) => x.id === klik.id)) : null;
+    if (m?.groep && groepen.some((x) => x.id === m.groep)) { setParking(null); setZone(m.groep); return; }
+    if (!klik.id) { if (parking) setParking(null); else setZone(null); } // lege plek: één stap terug
+  }, [klik?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (parking) rijen.current.get(parking)?.scrollIntoView({ block: 'nearest' }); }, [parking, scherm]);
+
+  // Wat de kaart in kleur toont en wat ze verbergt: zonegebieden nooit, parkings die niet in de lijst staan niet,
+  // routes en haltes die die dag niet rijden niet, en bij een gekozen zone of parking ook niet die van andere zones.
+  const focus = useMemo(() => {
+    if (p) return parkingFocus(r, p.it.id);
+    if (g && g.id !== 'zonder') { const set = new Set(zoneFocus(r, g.id) || []); return set; }
+    if (g) return new Set(g.parkings.flatMap((q) => [...(parkingFocus(r, q.it.id) || [])]));
+    return null;
+  }, [r, p, g]);
+  const weg = useMemo(() => {
+    const set = new Set(); const lijn = ['aanrijroute', 'shuttle', 'halte'];
+    for (const it of r.items || []) {
+      const m = mobVan(it); if (!m) continue;
+      if (m.soort === 'zone') set.add(it.id);
+      else if (lijn.includes(m.soort) && ((dag && !geldtOp(it, dag)) || (focus && !focus.has(it.id)))) set.add(it.id);
+    }
+    for (const q of r.parkings) {
+      if (past(q)) continue;
+      for (const d of q.delen) { set.add(d.it.id); for (const w of d.wagenIds || []) set.add(w); }
+      for (const x of q.materiaal) for (const id of x.ids) set.add(id);
+    }
+    return set;
+  }, [r, focus, dag, type]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!onFocus) return undefined;
-    const weg = new Set();
-    for (const it of r.items || []) { const m = mobVan(it); if (!m) continue; if (m.soort === 'zone') weg.add(it.id); else if (focus && ['aanrijroute', 'shuttle', 'halte'].includes(m.soort) && !focus.has(it.id)) weg.add(it.id); }
-    for (const it of rAlle.items || []) { const m = mobVan(it); if (m && ['aanrijroute', 'shuttle', 'halte'].includes(m.soort) && !(r.items || []).includes(it)) weg.add(it.id); }
-    if (dag) for (const q of r.parkings) { if (!q.dicht) continue; for (const d of q.delen) { weg.add(d.it.id); for (const w of d.wagenIds || []) weg.add(w); } for (const m of q.materiaal) for (const id of m.ids) weg.add(id); for (const [id, x] of r.nabijVan || []) if (x === q) weg.add(id); }
-    onFocus(zone && !(focus && focus.size) ? new Set(['geen']) : focus, weg); // een zone zonder iets open die dag: de rest blijft grijs
-    return () => onFocus(null, null);
-  }, [focus, r, rAlle, dag]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!zone) { naar((r.items || []).filter((x) => mobVan(x) && mobVan(x).soort !== 'zone' && !(dag && r.parkingVan.get(x.id)?.dicht)).map((x) => x.geometrie)); return; } // overzicht: alles van die dag in beeld, naast het paneel
-    if (!focus || !focus.size) return;
-    const ids = focus; naar((r.items || []).filter((x) => ids.has(x.id) && mobVan(x)?.soort !== 'zone' && (p ? !['aanrijroute', 'shuttle'].includes(mobVan(x)?.soort) : true)).map((x) => x.geometrie));
-  }, [zone, parking, dag, map]); // eslint-disable-line react-hooks/exhaustive-deps
+    onFocus(zone && !(focus && focus.size) ? new Set(['geen']) : focus, weg);
+    return undefined;
+  }, [focus, weg]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (onFocus) onFocus(null, null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Bolletjes op de kaart: het aantal plaatsen per parking (in de kleur van de zone); bij een zone alleen de hare.
+  // De kaart volgt: overzicht → alles van die dag, zone → haar parkings en route, parking → de parking zelf.
+  useEffect(() => {
+    if (!map) return;
+    let geoms;
+    if (p) geoms = p.delen.map((d) => d.it.geometrie);
+    else if (focus && focus.size) geoms = (r.items || []).filter((x) => focus.has(x.id) && !weg.has(x.id)).map((x) => x.geometrie);
+    else geoms = groepen.flatMap((x) => x.parkings.flatMap((q) => q.delen.map((d) => d.it.geometrie)));
+    const b = bbox(geoms.filter(Boolean)); if (!b) return;
+    const links = gsm ? 0 : (paneel.current?.offsetWidth || 0);
+    const pad = gsm ? { top: 170, bottom: p ? 330 : 90, left: 30, right: 30 } : { top: 70, bottom: 70, left: links + 50, right: p ? 350 : 60 };
+    if (b[0] === b[2] && b[1] === b[3]) map.easeTo({ center: [b[0], b[1]], zoom: Math.max(map.getZoom(), 17), duration: 350, padding: pad });
+    else map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: pad, maxZoom: p ? 18 : 17, duration: 350 });
+  }, [zone, parking, dag, type, map]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Labels op de kaart: in het overzicht één per zone (het dagtotaal), binnen een zone één per parking.
   useEffect(() => {
     if (!map) return undefined;
-    for (const m of markers.current) m.remove(); markers.current = [];
-    const lijst = (zone ? zoneParkings : r.parkings).filter(telt);
-    for (const q of lijst) {
-      if (!q.pos) continue;
-      const e = bol(q.dicht ? '×' : g0(q.plaatsen), q.dicht ? '#9CA3AF' : kleurVan(q));
-      e.addEventListener('click', (ev) => { ev.stopPropagation(); setZone(q.groep && r.groepen.some((x) => x.id === q.groep) ? q.groep : 'zonder'); setParking(q.it.id); });
-      markers.current.push(new maplibregl.Marker({ element: e }).setLngLat(q.pos).addTo(map));
+    const lijst = [];
+    if (g) for (const q of g.parkings) { if (q.pos) lijst.push({ pos: q.pos, tekst: plaats(q), kleur: g.kleur, aan: q.it.id === parking, klik: () => kiesParking(q, false) }); }
+    else for (const x of groepen) {
+      const ps = x.parkings.filter((q) => q.pos); if (!ps.length) continue;
+      lijst.push({ pos: [ps.reduce((t, q) => t + q.pos[0], 0) / ps.length, ps.reduce((t, q) => t + q.pos[1], 0) / ps.length], tekst: g0(som(x.parkings)), kleur: x.kleur, aan: false, klik: () => kiesZone(x.id) });
     }
+    markers.current = lijst.map((x) => { const e = label(x.tekst, x.kleur, x.aan); e.addEventListener('click', (ev) => { ev.stopPropagation(); x.klik(); }); return new maplibregl.Marker({ element: e }).setLngLat(x.pos).addTo(map); });
     return () => { for (const m of markers.current) m.remove(); markers.current = []; };
-  }, [map, r, zone, dag]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [map, groepen, zone, parking]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const dagCel = (q, d) => { const x = d.r.parkingVan.get(q.it.id); const uren = q.mob.dagen?.[d.id]?.uren; return x && !x.dicht ? <><b>{x.bron === 'geschat' ? `± ${g0(x.plaatsen)}` : g0(x.plaatsen)}</b>{uren ? <small>{uren}</small> : null}</> : <span className="dicht">dicht</span>; };
-  const feit = (titel, waarde) => (waarde ? <div className="feit"><small>{titel}</small><b>{waarde}</b></div> : null);
+  const kiesDag = (id) => { setDag(id); setMatOpen(false); };
+  const dagTabs = perDag.map((d) => { const w = wagens(openOp(d.r)); return { ...d, n: som(w), parkings: w.length, zones: new Set(w.map((q) => q.groep || 'zonder')).size }; });
+  const urenOp = (q, d) => q.mob.dagen?.[d]?.uren || '';
+  const onderRegel = (q) => (q.mob.opstap ? `Opstap ${q.mob.opstap}` : teltAls(q) !== 'wagens' ? EENHEID[teltAls(q)] : '');
+  const compact = (q) => [q.mob.type || (teltAls(q) !== 'wagens' ? EENHEID[teltAls(q)] : ''), q.mob.doelgroep, urenOp(q, dag)].filter(Boolean).join(' · ');
+  const zoneEenheid = (x) => { const s = new Set(x.parkings.map((q) => teltAls(q))); return s.size === 1 && !s.has('wagens') ? EENHEID[[...s][0]] : ''; };
+  const zoneInfo = (x) => { const uren = [...new Set(x.shuttles.map((y) => mobVan(y.it)?.uren).filter(Boolean))][0]; return [hoofdletter(x.afrit), uren ? `Shuttle ${uren}` : null].filter(Boolean).join(' · '); };
+  const contact = p?.it.velden?.mob_contact || null;
+  const pg = p ? r.groepen.find((x) => x.id === p.groep) : null;
+  const feiten = p ? [
+    ['Voor', p.mob.doelgroep],
+    ['Afrit', hoofdletter(pg?.afrit)],
+    ['Aanrijroute', (p.routes || []).map((x) => `${x.naam} (${g0(x.km, 1)} km)`).join(', ')],
+    ['Opstappunt', p.mob.opstap],
+    ['Shuttle', [...new Set((p.shuttles || []).map((x) => mobVan(x.it)?.uren).filter(Boolean))].join(', ')],
+    ['Steward', p.mob.steward],
+  ].filter((f) => f[1]) : [];
 
-  return (
-    <div ref={paneel} className={`fm-mobdeel2${gsm ? ' gsm' : ''}`}>
-      <div className="kop">
-        <div className="titel">
-          {zone ? <button type="button" className="terug" onClick={() => { if (p) setParking(null); else setZone(null); }}>‹ {p ? (g?.naam || 'Zonder zone') : 'Alle zones'}</button> : <small>Mobiliteit</small>}
-          <strong>{p ? p.naam : g ? <><i style={{ background: g.kleur }} />{g.naam}</> : zone === 'zonder' ? 'Zonder zone' : 'Alle zones'}</strong>
-        </div>
+  const kop = (
+    <div className="kop">
+      <div className="boven">
+        <strong>Mobiliteit{dagNaam ? ` · ${dagNaam}` : ''}</strong>
         <button className="fm-x" aria-label="Sluiten" onClick={onSluit}>×</button>
       </div>
-      {perDag.length > 0 && (
-        <div className="fm-mobdagtabs" role="group" aria-label="Dag">
-          {[{ id: null, naam: 'Alle dagen', r: rAlle }, ...perDag].map((d) => {
-            const n = p ? (() => { const x = d.r.parkingVan.get(p.it.id); return !x || x.dicht ? 'dicht' : g0(x.plaatsen); })() : g ? g0(d.r.groepen.find((x) => x.id === g.id)?.plaatsen || 0) : zone === 'zonder' ? g0(d.r.zonderGroep.reduce((t, x) => t + x.plaatsen, 0)) : g0(d.r.plaatsen - d.r.plaatsenGeschat);
-            return <button key={d.id || 'alle'} type="button" className={dag === d.id ? 'aan' : ''} aria-pressed={dag === d.id} onClick={() => setDag(d.id)}><small>{d.naam}</small><b>{n}</b></button>;
-          })}
+      {dagTabs.length > 0 && (
+        <div className="dagen" role="group" aria-label="Dag">
+          {dagTabs.map((d) => (
+            <button key={d.id} type="button" className={dag === d.id ? 'aan' : ''} aria-pressed={dag === d.id} onClick={() => kiesDag(d.id)}>
+              <span>{d.naam}</span><b>{g0(d.n)}</b><small>{d.parkings} {d.parkings === 1 ? 'Parking' : 'Parkings'}{gsm ? '' : ` open · ${d.zones} ${d.zones === 1 ? 'Zone' : 'Zones'}`}</small>
+            </button>
+          ))}
         </div>
       )}
-      <div className="inhoud">
-        {!zone && (
-          <>
-            <div className="strook">
-              <div className="groot"><b>{g0(r.plaatsen - r.plaatsenGeschat)}</b><span>plaatsen voor wagens{opDag}</span></div>
-              {r.perDoelgroep.map((x) => <div key={x.naam}><b>{g0(x.plaatsen)}</b><span>{x.naam}</span></div>)}
-              {r.andere.map((x) => <div key={x.k} className="licht"><b>{g0(x.plaatsen)}</b><span>{x.naam.toLowerCase()}</span></div>)}
-            </div>
-            <div className="blokkop"><span>Zones</span><small>Klik een zone voor haar parkings, route en shuttle</small></div>
-            <div className="zones">
-              {r.groepen.filter((x) => (dag ? x.parkings.some(telt) : x.parkings.length || x.routes.length || x.shuttles.length)).map((x) => {
-                const uren = [...new Set(x.shuttles.map((y) => mobVan(y.it)?.uren).filter(Boolean))][0];
-                return (
-                  <button key={x.id} type="button" className={`zone${x.plaatsen ? '' : ' leeg'}`} style={{ borderLeftColor: x.kleur }} onClick={() => { setZone(x.id); setParking(null); }}>
-                    <span className="naam"><b>{x.naam}</b><small>{[x.afrit, dag ? `${x.parkings.filter(telt).length} parking${x.parkings.filter(telt).length === 1 ? '' : 's'}` : `${x.parkings.length} parking${x.parkings.length === 1 ? '' : 's'}`, uren ? `shuttle ${uren}` : null].filter(Boolean).join(' · ')}</small></span>
-                    <span className="cijfer"><b>{g0(x.plaatsen)}</b><small>{eenheidZone(x)}</small></span>
-                  </button>
-                );
-              })}
-              {r.zonderGroep.filter(telt).length > 0 && (
-                <button type="button" className="zone" style={{ borderLeftColor: '#9CA3AF' }} onClick={() => { setZone('zonder'); setParking(null); }}>
-                  <span className="naam"><b>Zonder zone</b><small>{r.zonderGroep.filter(telt).length} parkings</small></span>
-                  <span className="cijfer"><b>{g0(r.zonderGroep.reduce((t, x) => t + x.plaatsen, 0))}</b><small>plaatsen</small></span>
-                </button>
-              )}
-              {!r.parkings.length && <div className="leeg">Nog geen parkings.</div>}
-            </div>
-          </>
-        )}
-
-        {zone && !p && (
-          <>
-            {g && (
-              <div className="feiten">
-                {feit('Afrit snelweg', g.afrit)}
-                {feit('Aanrijroute', g.routes.map((x) => `${x.naam} (${g0(x.km, 1)} km)`).join(', ') || `geen${opDag}`)}
-                {feit('Shuttle', g.shuttles.length ? g.shuttles.map((x) => [x.naam, mobVan(x.it)?.uren, x.perUur ? `${g0(x.perUur)} p/u` : null].filter(Boolean).join(' · ')).join(', ') : `geen${opDag}`)}
-                {feit('Opstappunten', [...new Set(g.parkings.map((q) => q.mob.opstap).filter(Boolean))].join(', '))}
-              </div>
-            )}
-            <div className="blokkop"><span>Parkings</span><small>{dag ? `${zoneParkings.length} open${opDag}` : `${zoneParkings.length} in deze zone`}</small></div>
-            <table className="fm-mobtabel">
-              <thead><tr><th>Parking</th>{dagKolommen.length ? dagKolommen.map((d) => <th key={d.id} className="dag">{d.naam}</th>) : <th className="dag">Plaatsen</th>}</tr></thead>
-              <tbody>
-                {zoneParkings.map((q) => (
-                  <tr key={q.it.id} className="rij" onClick={() => setParking(q.it.id)}>
-                    <td className="naam"><b>{q.naam}</b><small>{[q.mob.type, q.mob.doelgroep, teltAls(q) !== 'wagens' ? eenheid(q) : null, q.mob.opstap ? `opstap ${q.mob.opstap}` : null].filter(Boolean).join(' · ')}</small></td>
-                    {dagKolommen.length ? dagKolommen.map((d) => <td key={d.id} className="dag">{dagCel(q, d)}</td>) : <td className="dag"><b>{plaats(q) || 'dicht'}</b></td>}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {!zoneParkings.length && <div className="leeg">Geen open parkings in deze zone{opDag}.</div>}
-            <div className="voet">Klik een parking voor het detail. ± = geschat uit de oppervlakte.</div>
-          </>
-        )}
-
-        {p && (
-          <>
-            <div className="strook">
-              <div className="groot"><b>{plaats(p) || 'dicht'}</b><span>{p.dicht ? `gesloten${opDag}` : `${eenheid(p)}${opDag}`}</span></div>
-              {p.mob.type && <div><b>{p.mob.type}</b><span>type</span></div>}
-              {p.mob.doelgroep && <div><b>{p.mob.doelgroep}</b><span>doelgroep</span></div>}
-            </div>
-            {perDag.length > 0 && (
-              <>
-                <div className="blokkop"><span>Per dag</span></div>
-                <table className="fm-mobtabel">
-                  <tbody>{dagKolommen.map((d) => { const x = d.r.parkingVan.get(p.it.id); const open = x && !x.dicht; return <tr key={d.id} className={dag === d.id ? 'nu' : ''}><td className="naam"><b>{d.naam}</b></td><td>{open ? p.mob.dagen?.[d.id]?.uren || 'open' : <span className="dicht">dicht</span>}</td><td className="dag">{open ? <b>{x.bron === 'geschat' ? `± ${g0(x.plaatsen)}` : g0(x.plaatsen)}</b> : ''}</td></tr>; })}</tbody>
-                </table>
-              </>
-            )}
-            <div className="feiten">
-              {feit('Afrit snelweg', g?.afrit)}
-              {feit('Aanrijroute', p.routes.map((x) => `${x.naam} (${g0(x.km, 1)} km)`).join(', '))}
-              {feit('Opstappunt shuttle', p.mob.opstap)}
-              {feit('Shuttle rijdt', [...new Set(p.shuttles.map((x) => mobVan(x.it)?.uren).filter(Boolean))].join(', '))}
-              {feit('Steward', p.mob.steward)}
-              {feit('Delen', p.delen.length > 1 ? `${p.delen.length} vlakken` : null)}
-            </div>
-            {p.materiaal.length > 0 && (
-              <>
-                <div className="blokkop"><span>Materiaal op de parking</span></div>
-                <table className="fm-mobtabel"><tbody>{p.materiaal.map((x) => <tr key={x.el.id}><td className="naam"><b>{x.naam}</b></td><td className="dag"><b>{g0(x.stuks)}</b>{x.meter > 0 ? <small>{g0(x.meter)} m</small> : null}</td></tr>)}</tbody></table>
-              </>
-            )}
-            {p.it.notitie && <div className="voet">{p.it.notitie}</div>}
-          </>
-        )}
-      </div>
+      {types.length > 1 && (
+        <div className="types" role="group" aria-label="Type parking">
+          {!gsm && <span className="t">Type</span>}
+          {['alle', ...types].map((t) => (
+            <button key={t} type="button" className={type === t ? 'aan' : ''} aria-pressed={type === t} onClick={() => { setType(t); setParking(null); }}>{t === 'alle' ? 'Alle types' : t} <b>{g0(som(wagens(openOp(r)).filter((q) => t === 'alle' || (q.mob.type || '') === t)))}</b></button>
+          ))}
+        </div>
+      )}
     </div>
   );
+
+  const lijst = (
+    <div className="lijst">
+      {groepen.map((x) => {
+        const dim = zone && zone !== x.id; const eenh = zoneEenheid(x);
+        return (
+          <div key={x.id} className={`zone${dim ? ' dim' : ''}`} style={{ borderLeftColor: x.kleur }}>
+            <button type="button" className="zonekop" aria-pressed={zone === x.id} onClick={() => kiesZone(x.id)}>
+              <b>{x.naam}</b>
+              <span className="info">{zoneInfo(x)}</span>
+              <span className="aantal">{x.parkings.length} {x.parkings.length === 1 ? 'Parking' : 'Parkings'}</span>
+              <span className="cap">{g0(som(x.parkings))}{eenh ? <small>{eenh}</small> : null}</span>
+            </button>
+            {!dim && x.parkings.map((q) => (
+              <button key={q.it.id} type="button" ref={(e) => { if (e) rijen.current.set(q.it.id, e); else rijen.current.delete(q.it.id); }} className={`rij${parking === q.it.id ? ' aan' : ''}`} aria-pressed={parking === q.it.id} onClick={() => (parking === q.it.id && !gsm ? setParking(null) : kiesParking(q))}>
+                <span className="naam"><span>{q.naam}</span><small className="breed">{onderRegel(q)}</small><small className="smal">{compact(q)}</small></span>
+                <span className="kol">{q.mob.type || (teltAls(q) !== 'wagens' ? EENHEID[teltAls(q)] : '')}</span>
+                <span className="kol">{q.mob.doelgroep || ''}</span>
+                <span className="kol uren">{urenOp(q, dag) || (dag ? 'Open' : '')}</span>
+                <span className="cap">{plaats(q)}</span>
+              </button>
+            ))}
+          </div>
+        );
+      })}
+      {!groepen.length && <div className="leeg">Geen open parkings{dagNaam ? ` op ${dagNaam}` : ''}.</div>}
+      <div className="voet">± = Geschat uit de oppervlakte, nog geen vast aantal ingevuld. Fietsen, bussen en campers tellen niet mee in het dagtotaal voor wagens.</div>
+    </div>
+  );
+
+  const info = p && (!gsm || scherm === 'kaart') ? (
+    <div ref={kader} className={`fm-mobinfo${gsm ? ' gsm' : ''}`} style={{ borderTopColor: kleurVan(p) }}>
+      <div className="boven">
+        <div className="titel"><b>{p.naam}</b><small>{[pg ? `Zone ${pg.naam}` : null, p.mob.type].filter(Boolean).join(' · ')}</small></div>
+        <button className="fm-x" aria-label="Detail sluiten" onClick={() => setParking(null)}>×</button>
+      </div>
+      <div className="cap"><b>{plaats(p)}</b><span>{EENHEID[teltAls(p)]}{dagNaam ? ` op ${dagNaam}` : ''}</span></div>
+      {perDag.length > 0 && (
+        <div className="week">
+          {perDag.map((d) => { const x = d.r.parkingVan.get(p.it.id); const open = x && !x.dicht; return (
+            <button key={d.id} type="button" className={`${dag === d.id ? 'nu' : ''}${open ? '' : ' dicht'}`} aria-pressed={dag === d.id} onClick={() => kiesDag(d.id)}>
+              <span>{d.naam}</span><span>{open ? urenOp(p, d.id) || 'Open' : 'Dicht'}</span>
+            </button>
+          ); })}
+        </div>
+      )}
+      {feiten.length > 0 && <dl>{feiten.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+      {contact && (contact.naam || contact.tel || contact.mail || contact.notitie) && (
+        <dl className="contact">
+          {contact.naam && <div><dt>Eigenaar</dt><dd>{contact.naam}</dd></div>}
+          {contact.tel && <div><dt>Telefoon</dt><dd><a href={`tel:${String(contact.tel).replace(/[^\d+]/g, '')}`}>{contact.tel}</a></dd></div>}
+          {contact.mail && <div><dt>E-mail</dt><dd><a href={`mailto:${contact.mail}`}>{contact.mail}</a></dd></div>}
+          {contact.notitie && <div><dt>Opmerking</dt><dd>{contact.notitie}</dd></div>}
+        </dl>
+      )}
+      {p.materiaal.length > 0 && <button type="button" className="mat" aria-expanded={matOpen} onClick={() => setMatOpen((x) => !x)}>{matOpen ? 'Verberg materiaallijst' : 'Toon materiaallijst'}</button>}
+      {matOpen && p.materiaal.length > 0 && (
+        <div className="matlijst">{p.materiaal.map((x) => <div key={x.el?.id || x.naam}><span>{x.naam}</span><b>{g0(x.stuks)}{x.meter > 0 ? ` · ${g0(x.meter)} m` : ''}</b></div>)}</div>
+      )}
+    </div>
+  ) : null;
+
+  if (gsm) {
+    return (
+      <>
+        <div ref={paneel} className={`fm-mobdeel3 gsm ${scherm}`}>
+          {kop}
+          {scherm === 'lijst' && lijst}
+        </div>
+        {info}
+        <div className="fm-mobwissel" role="group" aria-label="Weergave">
+          <button type="button" className={scherm === 'lijst' ? 'aan' : ''} aria-pressed={scherm === 'lijst'} onClick={() => setScherm('lijst')}>Lijst</button>
+          <button type="button" className={scherm === 'kaart' ? 'aan' : ''} aria-pressed={scherm === 'kaart'} onClick={() => setScherm('kaart')}>Kaart</button>
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      <div ref={paneel} className="fm-mobdeel3">
+        {kop}
+        <div className="kolkop"><span>Parking</span><span>Type</span><span>Voor</span><span>Open</span><span className="cap">Capaciteit</span></div>
+        {lijst}
+      </div>
+      {info}
+    </>
+  );
 }
-const eenheidZone = (x) => { const s = new Set(x.parkings.map((q) => teltAls(q))); return s.size === 1 ? ({ wagens: 'plaatsen', fietsen: 'fietsplaatsen', bussen: 'bussen', campers: 'campers' }[[...s][0]]) : 'plaatsen'; };
