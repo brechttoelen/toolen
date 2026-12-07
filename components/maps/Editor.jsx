@@ -4836,6 +4836,8 @@ export default function Editor({ planId }) {
   const wrExports = mobModus ? [] : verkeerModus ? wr.exportsVerkeer : wr.exports;
   const wrToolActief = (t) => {
     if (t.overzicht) return tab === 'sign';
+    if (t.paneel === 'mobtekenen') return tab === t.paneel || t.tekenTools.some((x) => wrToolActief(x));
+    if (t.paneel === 'lagen') return tab === 'lagen';
     if (t.paneel) return tab === t.paneel || (tab === 'wrlijst' && mobModus) || (mobModus && tab === 'bibliotheek');
     if (t.actie === 'laag') return actieveLaag === t.laagId;
     if (t.lagenMenu) return wrUitklap?.id === t.id;
@@ -5580,6 +5582,19 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           <aside className="fm-paneel">
             <div className="fm-paneelkop"><span>{tab === 'wrlijst' ? wrTool(wrLijst?.id)?.naam || 'Kiezen' : tab === 'sign' && werkruimte === 'sign' ? 'Mobiliteit' : PANEELNAAM[tab]}</span><button className="fm-sluit" aria-label="Paneel sluiten" onClick={() => setTab(null)}>×</button></div>
             <div className="fm-paneel-inhoud">
+              {tab === 'mobtekenen' && mobDelen && (
+                <div className="fm-teken">
+                  <section>
+                    <h3>{mobDelen[0].naam}</h3>
+                    {mobDelen[0].tools.filter((t) => !t.viaZone).map((t) => (
+                      <button key={t.id} type="button" disabled={!schrijven} className={`fm-tekenrij${wrToolActief(t) ? ' aan' : ''}`} onClick={() => kiesWrTool(t, 200)}>
+                        <span className="ic"><Icoon naam={t.icoon} maat={20} /></span>
+                        <span className="tekst"><b>{t.naam}</b>{t.kort && <small>{t.kort}</small>}</span>
+                      </button>
+                    ))}
+                  </section>
+                </div>
+              )}
               {tab === 'mobteken' && mobDelen && (
                 <div className="fm-teken">
                   {mobDelen.slice(1).map((d) => (

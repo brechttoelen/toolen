@@ -4,8 +4,9 @@
 // plaatsen, parkings, shuttles met hun capaciteit en fietsstallingen. Verkeer en Wegwijzers hebben hun eigen paneel.
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { ModusKeuze } from './SignalisatiePaneel';
-import { mobBerekening, mobVan, groepenUitLagen, KLEUREN, M2_PER_PLAATS, MARGE_M, TELT, teltAls } from './mobiliteit';
+import { mobBerekening, mobVan, groepenUitLagen, KLEUREN, M2_PER_PLAATS, MARGE_M, TELT, teltAls, mobTypes } from './mobiliteit';
 import { Icoon } from './iconen';
+import { vraagTekst } from './dialoog';
 
 const g0 = (x, d = 0) => Number(x || 0).toLocaleString('nl-BE', { maximumFractionDigits: d });
 const nieuwId = () => `g${Math.random().toString(36).slice(2, 8)}`;
@@ -81,7 +82,7 @@ function Regel({ titel, tel = null, klap = false, open = true, children }) {
   if (klap) return <details className="fm-mobkaart-blok" open={open}><summary className="titel">{kop}</summary><div className="inhoud">{children}</div></details>;
   return <div className="fm-mobkaart-blok"><div className="titel">{kop}</div><div className="inhoud">{children}</div></div>;
 }
-function ParkingKaart({ item, r, onKiesItem, planId, perDag }) {
+function ParkingKaart({ item, r, onKiesItem, planId, perDag, v = null }) {
   const p = r.parkingVan.get(item.id); if (!p) return null;
   const g = r.groepen.find((x) => x.id === p.groep); const dagen = r.inst.dagen || [];
   const dagNaam = r.dag ? dagen.find((d) => d.id === r.dag)?.naam : null;
@@ -100,8 +101,11 @@ function ParkingKaart({ item, r, onKiesItem, planId, perDag }) {
       {perDag && <DagTabs planId={planId} dag={r.dag} perDag={perDag} cijfer={(rr) => { const q = rr.parkingVan.get(p.it.id); return q ? (q.dicht ? 'dicht' : q.plaatsen) : null; }} />}
         {(hm.type || hm.doelgroep) && <div className="fm-mobchips">{hm.type && <span>{hm.type}</span>}{hm.doelgroep && <span>{hm.doelgroep}</span>}</div>}
       </div>
+      {v && <Regel titel="Parking" klap>{v.parking}</Regel>}
+      {v && <Regel titel="Capaciteit" klap open={!(hm.plaatsen || hm.plaatsen_samen)}>{v.capaciteit}</Regel>}
+      {v?.dagen && <Regel titel="Per dag" klap>{v.dagen}</Regel>}
       {p.delen.length > 1 && <Regel titel="Delen">{p.delen.map((x, i) => rij(x.it.id, x.it.id === item.id ? `${x.naam} (dit vlak)` : `${x.naam}${p.delen.filter((y) => y.naam === x.naam).length > 1 ? ` ${i + 1}` : ''}`, p.samen != null ? '' : x.dicht ? 'dicht' : g0(x.plaatsen), x.it.id === item.id ? null : x.it.id))}</Regel>}
-      {dagen.some((d) => hm.dagen?.[d.id]?.uren) && (
+      {!v?.dagen && dagen.some((d) => hm.dagen?.[d.id]?.uren) && (
         <Regel titel="Open">
           {dagen.map((d) => { const dd = hm.dagen?.[d.id] || {}; return <div key={d.id} className={`fm-mobkaart-rij${r.dag === d.id ? ' nu' : ''}`}><span>{d.naam}</span><b>{dd.open === false ? 'dicht' : dd.uren || 'open'}</b></div>; })}
         </Regel>
@@ -110,42 +114,51 @@ function ParkingKaart({ item, r, onKiesItem, planId, perDag }) {
         {g?.afrit && <div className="fm-mobkaart-rij"><span>Afrit snelweg</span><b>{g.afrit}</b></div>}
         {p.routes.map((x) => rij(x.it.id, x.naam, `${g0(x.km, 1)} km`, x.it.id))}
         {!p.routes.length && <div className="leeg">{p.groep ? `Nog geen route voor ${g?.naam || 'deze zone'}${dagNaam ? ` op ${dagNaam.toLowerCase()}` : ''}.` : 'Kies eerst een zone.'}</div>}
+        {v?.route}
       </Regel>
       <Regel titel="Shuttle">
         {p.shuttles.map((x) => rij(x.it.id, x.naam, x.perUur ? `${g0(x.perUur)} p/u` : `${g0(x.km, 1)} km`, x.it.id))}
-        {hm.opstap && <div className="fm-mobkaart-rij"><span>Opstappunt</span><b>{hm.opstap}</b></div>}
+        {!v && hm.opstap && <div className="fm-mobkaart-rij"><span>Opstappunt</span><b>{hm.opstap}</b></div>}
         {[...new Set(p.shuttles.map((x) => mobVan(x.it)?.uren).filter(Boolean))].map((u) => <div key={u} className="fm-mobkaart-rij"><span>Shuttle rijdt</span><b>{u}</b></div>)}
         {p.haltes.map((x) => rij(x.it.id, x.naam, 'halte', x.it.id))}
         {!p.shuttles.length && !p.haltes.length && !hm.opstap && <div className="leeg">Geen shuttle{dagNaam ? ` op ${dagNaam.toLowerCase()}` : ''}.</div>}
+        {v?.opstap}
       </Regel>
+      {v?.ingang && <Regel titel="Ingang">{p.ingang && <div className="fm-mobkaart-rij"><span>{p.ingang.eventzone?.naam || 'Ingang'}</span><b>{p.ingang.naam}</b></div>}{v.ingang}</Regel>}
+      {v?.terrein && <Regel titel="Op het terrein en eigenaar" klap open={false}>{v.terrein}</Regel>}
       <Regel titel="Materiaal" tel={p.materiaal.length} klap open={p.materiaal.length <= 4}>
         {p.materiaal.map((x) => <div key={x.el.id} className="fm-mobkaart-rij"><span>{x.naam}</span><b>{g0(x.stuks)}{x.meter > 0 ? ` · ${g0(x.meter)} m` : ''}</b></div>)}
         {!p.materiaal.length && <div className="leeg">Nog niets in of binnen {g0(r.marge)} m van de parking.</div>}
       </Regel>
-      {(hm.open || hm.steward) && <div className="fm-sub">{[hm.open ? `Open ${hm.open}` : null, hm.steward ? `Steward ${hm.steward}` : null].filter(Boolean).join(' · ')}</div>}
+      {!v && (hm.open || hm.steward) && <div className="fm-sub">{[hm.open ? `Open ${hm.open}` : null, hm.steward ? `Steward ${hm.steward}` : null].filter(Boolean).join(' · ')}</div>}
     </div>
   );
 }
-function ParkingAanpassen({ item, r, ro, zet, zetContact = null, neemOver = null }) {
+// De velden van een parking, per blok van de kaart. Zo staat alles wat je over één onderwerp weet en instelt bij
+// elkaar (bv. de aanrijroute: afrit, lijn en keuze), in plaats van lezen bovenaan en instellen onder "Aanpassen".
+function parkingVelden({ item, r, ro, zet, zetContact, neemOver, onWijzig, zoneKnop }) {
   const p = r.parkingVan.get(item.id); if (!p) return null;
   const m = mobVan(item); const hoofd = p.it.id === item.id; const dagen = r.inst.dagen || [];
   const ik = p.delen.find((x) => x.it.id === item.id);
-  const anderen = r.parkings.filter((x) => x.it.id !== item.id);
+  const g = r.groepen.find((x) => x.id === p.groep); const groepen = r.inst.groepen || [];
+  const anderen = r.parkings.filter((x) => x.it.id !== item.id && !x.los);
   const zetDag = (id, patch) => { const nu = { ...(m.dagen?.[id] || {}), ...patch }; if (nu.open !== false) delete nu.open; if (!(Number(nu.plaatsen) > 0)) delete nu.plaatsen; if (!nu.uren) delete nu.uren; const alle = { ...(m.dagen || {}) }; if (Object.keys(nu).length) alle[id] = nu; else delete alle[id]; zet({ dagen: Object.keys(alle).length ? alle : null }); };
   const los = Array.isArray(r.inst.los) ? r.inst.los : [];
-  return (
-    <>
-      {hoofd && !ro && neemOver && los.length > 0 && (
-        <label className="fm-veld">Dit is een parking uit de fiche (nog te tekenen)
-          <select value="" onChange={(e) => { if (e.target.value) neemOver(e.target.value); }}>
-            <option value="">Kies om naam en gegevens over te nemen</option>
-            {los.map((x) => <option key={x.id} value={x.id}>{x.naam || 'Parking zonder naam'}</option>)}
-          </select>
-        </label>
-      )}
-      {hoofd && p.delen.length > 1
-        ? <label className="fm-veld">Plaatsen voor alle delen samen (leeg = som van de delen)<GetalVeld waarde={m.plaatsen_samen} placeholder={String(p.delen.reduce((t, x) => t + (x.standaard || 0), 0))} uit={ro} onBewaar={(v) => zet({ plaatsen_samen: v })} /></label>
-        : (
+  const types = mobTypes(r, m.type);
+  const kiesType = async (v) => { if (v !== '__nieuw') { zet({ type: v || null }); return; } const t = await vraagTekst('Naam van het nieuwe type', '', { titel: 'Nieuw type parking', ok: 'Toevoegen' }); if (t && t.trim()) zet({ type: t.trim() }); };
+  return {
+    hoofd,
+    parking: (
+      <>
+        {hoofd && !ro && neemOver && los.length > 0 && (
+          <label className="fm-veld">Dit is een parking uit de fiche (nog te tekenen)
+            <select value="" onChange={(e) => { if (e.target.value) neemOver(e.target.value); }}>
+              <option value="">Kies om naam en gegevens over te nemen</option>
+              {los.map((x) => <option key={x.id} value={x.id}>{x.naam || 'Parking zonder naam'}</option>)}
+            </select>
+          </label>
+        )}
+        {!(hoofd && p.delen.length > 1) && (
           <label className="fm-veld">Deel van
             <select value={hoofd ? '' : p.it.id} disabled={ro} onChange={(e) => zet({ deel_van: e.target.value || null })}>
               <option value="">Eigen parking</option>
@@ -153,50 +166,88 @@ function ParkingAanpassen({ item, r, ro, zet, zetContact = null, neemOver = null
             </select>
           </label>
         )}
-      {hoofd && (
+        <label className="fm-veld">Zone
+          <select value={m.groep || ''} disabled={ro} onChange={(e) => { const gg = groepen.find((x) => x.id === e.target.value); onWijzig({ velden: { ...(item.velden || {}), mob: { ...m, groep: e.target.value || null } }, ...(gg ? { stijl: { ...(item.stijl || {}), kleur: gg.kleur } } : {}) }); }}>
+            <option value="">{g && !m.groep ? `${g.naam} (via de laag)` : 'Geen zone'}</option>
+            {groepen.map((x) => <option key={x.id} value={x.id}>{x.naam}</option>)}
+          </select>
+        </label>
+        {zoneKnop}
+        {hoofd && (
+          <>
+            <div className="fm-raster2">
+              <label className="fm-veld">Status
+                <select value={m.status === 'tbc' ? 'tbc' : ''} disabled={ro} onChange={(e) => zet({ status: e.target.value || null })}>
+                  <option value="">Bevestigd</option>
+                  <option value="tbc">TBC (telt apart)</option>
+                </select>
+              </label>
+              <label className="fm-veld">Telt als
+                <select value={teltAls(p)} disabled={ro} onChange={(e) => zet({ telt: e.target.value === 'wagens' ? null : e.target.value })}>
+                  {TELT.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="fm-raster2">
+              <label className="fm-veld">Type
+                <select value={m.type || ''} disabled={ro} onChange={(e) => kiesType(e.target.value)}>
+                  <option value="">Geen</option>
+                  {types.map((t) => <option key={t} value={t}>{t}</option>)}
+                  <option value="__nieuw">+ Nieuw type</option>
+                </select>
+              </label>
+              <label className="fm-veld">Voor wie<TekstVeld waarde={m.doelgroep} placeholder="bv. Publiek, VIP" uit={ro} onBewaar={(v) => zet({ doelgroep: v })} /></label>
+            </div>
+          </>
+        )}
+      </>
+    ),
+    capaciteit: (
+      <>
+        {hoofd && p.delen.length > 1 && <label className="fm-veld">Plaatsen voor alle delen samen (leeg = som van de delen)<GetalVeld waarde={m.plaatsen_samen} placeholder={String(p.delen.reduce((t, x) => t + (x.standaard || 0), 0))} uit={ro} onBewaar={(v) => zet({ plaatsen_samen: v })} /></label>}
         <div className="fm-raster2">
-          <label className="fm-veld">Type
-            <select value={m.type || ''} disabled={ro} onChange={(e) => zet({ type: e.target.value || null })}>
-              <option value="">Geen</option>
-              {['Park & Walk', 'Park & Bike', 'Park & Shuttle', ...(m.type && !['Park & Walk', 'Park & Bike', 'Park & Shuttle'].includes(m.type) ? [m.type] : [])].map((t) => <option key={t} value={t}>{t}</option>)}
-            </select>
-          </label>
-          <label className="fm-veld">Doelgroep<TekstVeld waarde={m.doelgroep} placeholder="bv. Publiek, VIP" uit={ro} onBewaar={(v) => zet({ doelgroep: v })} /></label>
+          <label className="fm-veld">Plaatsen van dit vlak<GetalVeld waarde={m.plaatsen} placeholder={ik ? String(ik.geteld || ik.geschat) : ''} uit={ro} onBewaar={(v) => zet({ plaatsen: v })} /></label>
+          <label className="fm-veld">m² per plaats<GetalVeld waarde={m.m2_per_plaats} placeholder={String(M2_PER_PLAATS)} uit={ro} onBewaar={(v) => zet({ m2_per_plaats: v })} /></label>
         </div>
-      )}
-      {hoofd && (
-        <label className="fm-veld">Status
-          <select value={m.status === 'tbc' ? 'tbc' : ''} disabled={ro} onChange={(e) => zet({ status: e.target.value || null })}>
-            <option value="">Bevestigd</option>
-            <option value="tbc">TBC (nog te bevestigen, telt apart)</option>
-          </select>
-        </label>
-      )}
-      {hoofd && (
-        <label className="fm-veld">Telt als
-          <select value={teltAls(p)} disabled={ro} onChange={(e) => zet({ telt: e.target.value === 'wagens' ? null : e.target.value })}>
-            {TELT.map(([k, t]) => <option key={k} value={k}>{t}{k === 'wagens' ? '' : ' (niet in het totaal)'}</option>)}
-          </select>
-        </label>
-      )}
-      {hoofd && <label className="fm-veld">Opstappunt shuttle<TekstVeld waarde={m.opstap} placeholder="bv. Zandvoordestraat" uit={ro} onBewaar={(v) => zet({ opstap: v })} /></label>}
-      {hoofd && (
-        <label className="fm-veld">Aanrijroute
-          <select value={p.eigenRoute ? m.route : ''} disabled={ro} onChange={(e) => zet({ route: e.target.value || null })}>
-            <option value="">{p.groep ? 'Die van de zone' : 'Geen (kies eerst een zone)'}</option>
-            {r.routes.map((x) => <option key={x.it.id} value={x.it.id}>{x.naam}</option>)}
-          </select>
-        </label>
-      )}
-      {hoofd && (r.ingangen || []).length > 0 && (
-        <label className="fm-veld">Naar ingang (mag leeg blijven)
-          <select value={m.ingang || ''} disabled={ro} onChange={(e) => zet({ ingang: e.target.value || null })}>
-            <option value="">{p.groep ? 'Die van de zone, of geen' : 'Geen'}</option>
-            {r.ingangen.map((x) => <option key={x.it.id} value={x.it.id}>{x.naam}{x.eventzone ? ` (${x.eventzone.naam})` : ''}</option>)}
-          </select>
-        </label>
-      )}
-      {hoofd && zetContact && (() => { const c = item.velden?.mob_contact || {}; return (
+        {ik && <div className="fm-sub">{g0(ik.opp)} m² · geschat {g0(ik.geschat)} plaatsen{ik.geteld ? ` · ${g0(ik.geteld)} wagens getekend` : ''}. Leeg laten = geteld of geschat.</div>}
+      </>
+    ),
+    dagen: dagen.length > 0 ? (
+      <>
+        <div className="fm-veld">Per dag: open, uren en plaatsen (leeg = standaard)
+          {dagen.map((d) => { const dd = m.dagen?.[d.id] || {}; const openD = dd.open !== false; return (
+            <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1 }}><input type="checkbox" checked={openD} disabled={ro} onChange={(e) => zetDag(d.id, { open: e.target.checked ? true : false })} />{d.naam}</label>
+              {openD ? <><span style={{ width: 96 }}><TekstVeld waarde={dd.uren} placeholder="uren" uit={ro} onBewaar={(v) => zetDag(d.id, { uren: v })} /></span><GetalVeld waarde={dd.plaatsen} placeholder={String(ik?.standaard ?? '')} uit={ro} breed={58} onBewaar={(v) => zetDag(d.id, { plaatsen: v })} /></> : <small>dicht</small>}
+            </div>
+          ); })}
+        </div>
+      </>
+    ) : null,
+    route: hoofd ? (
+      <label className="fm-veld">Volgt aanrijroute
+        <select value={p.eigenRoute ? m.route : ''} disabled={ro} onChange={(e) => zet({ route: e.target.value || null })}>
+          <option value="">{p.groep ? 'Die van de zone' : 'Geen (kies eerst een zone)'}</option>
+          {r.routes.map((x) => <option key={x.it.id} value={x.it.id}>{x.naam}</option>)}
+        </select>
+      </label>
+    ) : null,
+    opstap: hoofd ? <label className="fm-veld">Opstappunt shuttle<TekstVeld waarde={m.opstap} placeholder="bv. Zandvoordestraat" uit={ro} onBewaar={(v) => zet({ opstap: v })} /></label> : null,
+    ingang: hoofd && (r.ingangen || []).length > 0 ? (
+      <label className="fm-veld">Naar ingang (mag leeg blijven)
+        <select value={m.ingang || ''} disabled={ro} onChange={(e) => zet({ ingang: e.target.value || null })}>
+          <option value="">{p.groep ? 'Die van de zone, of geen' : 'Geen'}</option>
+          {r.ingangen.map((x) => <option key={x.it.id} value={x.it.id}>{x.naam}{x.eventzone ? ` (${x.eventzone.naam})` : ''}</option>)}
+        </select>
+      </label>
+    ) : null,
+    terrein: hoofd ? (
+      <>
+        <div className="fm-raster2">
+          <label className="fm-veld">Steward<TekstVeld waarde={m.steward} placeholder="naam of team" uit={ro} onBewaar={(v) => zet({ steward: v })} /></label>
+          <label className="fm-veld">Opmerking uren<TekstVeld waarde={m.open} placeholder="bv. za 7–20 u" uit={ro} onBewaar={(v) => zet({ open: v })} /></label>
+        </div>
+        {hoofd && zetContact && (() => { const c = item.velden?.mob_contact || {}; return (
         <div className="fm-veld">Eigenaar van de parking (contact)
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
             <TekstVeld waarde={c.naam} placeholder="Naam of bedrijf" uit={ro} onBewaar={(v) => zetContact({ naam: v })} />
@@ -209,18 +260,9 @@ function ParkingAanpassen({ item, r, ro, zet, zetContact = null, neemOver = null
           <div className="fm-sub">Alleen zichtbaar in een deellink waar je 'Contactgegevens van parkingeigenaars tonen' aanzet.</div>
         </div>
       ); })()}
-      {dagen.length > 0 && (
-        <div className="fm-veld">Per dag: open, uren en plaatsen (leeg = standaard)
-          {dagen.map((d) => { const dd = m.dagen?.[d.id] || {}; const openD = dd.open !== false; return (
-            <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1 }}><input type="checkbox" checked={openD} disabled={ro} onChange={(e) => zetDag(d.id, { open: e.target.checked ? true : false })} />{d.naam}</label>
-              {openD ? <><span style={{ width: 96 }}><TekstVeld waarde={dd.uren} placeholder="uren" uit={ro} onBewaar={(v) => zetDag(d.id, { uren: v })} /></span><GetalVeld waarde={dd.plaatsen} placeholder={String(ik?.standaard ?? '')} uit={ro} breed={58} onBewaar={(v) => zetDag(d.id, { plaatsen: v })} /></> : <small>dicht</small>}
-            </div>
-          ); })}
-        </div>
-      )}
-    </>
-  );
+      </>
+    ) : null,
+  };
 }
 
 // Getal dat pas bewaard wordt bij verlaten of Enter (zoals elders in de app).
@@ -433,30 +475,15 @@ export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWij
     </div>
   ) : null;
   if (m.soort === 'parking') {
-    const pk = r.parkingVan.get(item.id); const p = pk?.delen.find((x) => x.it.id === item.id); const g = r.groepen.find((x) => x.id === pk?.groep);
+    const zoneKnop = (
+      <>
+          {!groepen.length && !ro && <button type="button" className="fm-knop klein" onClick={() => { const id = nieuwId(); onPlan({ instellingen: { ...(plan?.instellingen || {}), mobiliteit: { ...r.inst, groepen: [{ id, naam: 'Nieuwe zone', kleur: KLEUREN[0], nodig: null, laag_ids: [] }] } } }); zet({ groep: id }); }}><Icoon naam="plus" maat={14} /> Zone maken</button>}
+      </>
+    );
+    const v = parkingVelden({ item, r, ro, zet, zetContact, neemOver, onWijzig, zoneKnop });
     return (
       <div className="fm-sectie">
-        <ParkingKaart item={item} r={r} onKiesItem={onKiesItem} planId={plan?.id} perDag={perDag} />
-        <details className="fm-mobaanpassen" open={!ro && !(m.plaatsen || m.plaatsen_samen || m.groep || m.deel_van)}>
-          <summary>Aanpassen</summary>
-          <label className="fm-veld">Zone
-            <select value={m.groep || ''} disabled={ro} onChange={(e) => { const gg = groepen.find((x) => x.id === e.target.value); onWijzig({ velden: { ...(item.velden || {}), mob: { ...m, groep: e.target.value || null } }, ...(gg ? { stijl: { ...(item.stijl || {}), kleur: gg.kleur } } : {}) }); }}>
-              <option value="">{g && !m.groep ? `${g.naam} (via de laag)` : 'Geen zone'}</option>
-              {groepen.map((x) => <option key={x.id} value={x.id}>{x.naam}</option>)}
-            </select>
-          </label>
-          {!groepen.length && !ro && <button type="button" className="fm-knop klein" onClick={() => { const id = nieuwId(); onPlan({ instellingen: { ...(plan?.instellingen || {}), mobiliteit: { ...r.inst, groepen: [{ id, naam: 'Nieuwe zone', kleur: KLEUREN[0], nodig: null, laag_ids: [] }] } } }); zet({ groep: id }); }}><Icoon naam="plus" maat={14} /> Zone maken</button>}
-          <div className="fm-raster2">
-            <label className="fm-veld">Plaatsen (zelf)<GetalVeld waarde={m.plaatsen} placeholder={p ? String(p.geteld || p.geschat) : ''} uit={ro} onBewaar={(v) => zet({ plaatsen: v })} /></label>
-            <label className="fm-veld">m² per plaats<GetalVeld waarde={m.m2_per_plaats} placeholder={String(M2_PER_PLAATS)} uit={ro} onBewaar={(v) => zet({ m2_per_plaats: v })} /></label>
-          </div>
-          {p && <div className="fm-sub">{g0(p.opp)} m² · geschat {g0(p.geschat)} plaatsen{p.geteld ? ` · ${g0(p.geteld)} wagens getekend` : ''}</div>}
-          <ParkingAanpassen item={item} r={r} ro={ro} zet={zet} zetContact={zetContact} neemOver={neemOver} />
-          <div className="fm-raster2">
-            <label className="fm-veld">Open<TekstVeld waarde={m.open} placeholder="bv. za 7–20 u" uit={ro} onBewaar={(v) => zet({ open: v })} /></label>
-            <label className="fm-veld">Steward<TekstVeld waarde={m.steward} placeholder="naam of team" uit={ro} onBewaar={(v) => zet({ steward: v })} /></label>
-          </div>
-        </details>
+        <ParkingKaart item={item} r={r} onKiesItem={onKiesItem} planId={plan?.id} perDag={perDag} v={v} />
       </div>
     );
   }

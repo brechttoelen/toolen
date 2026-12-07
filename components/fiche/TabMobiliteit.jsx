@@ -8,12 +8,11 @@
 import { useMemo, useState } from 'react';
 import { Bewaarveld, TabNotities } from './gedeeld';
 import { OudeParkinglijst } from './TabLocaties';
-import { bevestig } from '../maps/dialoog';
-import { mobBerekening, mobVan, teltAls, isTbc, TELT } from '../maps/mobiliteit';
+import { bevestig, vraagTekst } from '../maps/dialoog';
+import { mobBerekening, mobVan, teltAls, isTbc, mobTypes, TELT } from '../maps/mobiliteit';
 
 const g0 = (x) => Number(x || 0).toLocaleString('nl-BE', { maximumFractionDigits: 0 });
 const nieuwId = () => Math.random().toString(36).slice(2, 10);
-const TYPES = ['Park & Shuttle', 'Park & Walk', 'Park & Bike'];
 const EENHEID = { wagens: '', fietsen: 'Fietsen', bussen: 'Bussen', campers: 'Campers' };
 
 export default function TabMobiliteit({ f }) {
@@ -93,9 +92,10 @@ export default function TabMobiliteit({ f }) {
     </select>
   );
   const typeVeld = (p) => (
-    <select className="pf-mobveld" value={p.mob.type || ''} disabled={!s} aria-label="Type" onChange={(e) => zetMob(p, { type: e.target.value || null })}>
+    <select className="pf-mobveld" value={p.mob.type || ''} disabled={!s} aria-label="Type" onChange={async (e) => { const v = e.target.value; if (v !== '__nieuw') { zetMob(p, { type: v || null }); return; } const t = await vraagTekst('Naam van het nieuwe type', '', { titel: 'Nieuw type parking', ok: 'Toevoegen' }); if (t && t.trim()) zetMob(p, { type: t.trim() }); }}>
       <option value="">{teltAls(p) !== 'wagens' ? EENHEID[teltAls(p)] : 'Geen'}</option>
-      {[...TYPES, ...(p.mob.type && !TYPES.includes(p.mob.type) ? [p.mob.type] : [])].map((t) => <option key={t} value={t}>{t}</option>)}
+      {mobTypes(r).map((t) => <option key={t} value={t}>{t}</option>)}
+      <option value="__nieuw">+ Nieuw type</option>
     </select>
   );
   const eigenaarVeld = (p) => { const c = contactVan(p); return (

@@ -40,6 +40,10 @@ export const KLEUREN = ['#EAB308', '#7C3AED', '#EC4899', '#2563EB', '#DC2626', '
 export const TELT = [['wagens', 'Wagens'], ['fietsen', 'Fietsen'], ['bussen', 'Bussen'], ['campers', 'Campers en teamvoertuigen']];
 // Status van een parking: bevestigd (standaard) of nog te bevestigen (TBC). TBC telt apart, niet bij het vaste totaal.
 export const isTbc = (p) => p?.mob?.status === 'tbc';
+// Types parking: de drie gebruikelijke, plus elk type dat in dit plan al op een parking staat. Een nieuw type maak je
+// door het op een parking te zetten; een type dat nergens meer gebruikt wordt, verdwijnt vanzelf uit de keuzelijst.
+export const MOB_TYPES = ['Park & Shuttle', 'Park & Walk', 'Park & Bike'];
+export const mobTypes = (r, extra = null) => [...new Set([...MOB_TYPES, ...((r?.parkings || []).map((p) => p.mob?.type)), extra].filter(Boolean))];
 export const teltAls = (p) => (TELT.some(([k]) => k === p?.mob?.telt) ? p.mob.telt : 'wagens');
 export const MARGE_M = 5; // materiaal binnen deze afstand van een parking hoort er vanzelf bij
 export const mobInst = (plan) => ({ groepen: [], bezoekers: null, dagen: [], ...(plan?.instellingen?.mobiliteit || {}) });

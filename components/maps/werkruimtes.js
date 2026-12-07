@@ -101,11 +101,12 @@ export const MOB_DELEN = {
 };
 
 // De balk links per onderdeel: een hoofdknop met een uitklapmenu (zoals Selectie in het plan) en Elementen.
-const balk = (hoofd, delen) => [{ id: 'selecteer' }, { id: 'moboverzicht', naam: 'Overzicht', icoon: 'lijstje', overzicht: true }, { ...hoofd, menu: delen[0].tools.filter((t) => !t.viaZone) }, { id: 'mobelementen', naam: 'Elementen', icoon: 'element', paneel: 'mobteken' }, { id: 'moblagen', naam: 'Lagen', icoon: 'lagen', lagenMenu: true, klikMenu: true, menu: [] }, { id: 'meten', naam: 'Meten' }];
+// Tekenen en Elementen openen elk een paneel links (zoals in het plan); Lagen opent de volledige lagenlijst.
+const balk = (hoofd, delen) => [{ id: 'selecteer' }, { id: 'moboverzicht', naam: 'Overzicht', icoon: 'lijstje', overzicht: true }, { ...hoofd, naam: 'Tekenen', paneel: 'mobtekenen', tekenTools: delen[0].tools.filter((t) => !t.viaZone) }, { id: 'mobelementen', naam: 'Elementen', icoon: 'element', paneel: 'mobteken' }, { id: 'moblagen', naam: 'Lagen', icoon: 'lagen', paneel: 'lagen' }, { id: 'meten', naam: 'Meten' }];
 const MOB_BALK = {
-  parkeren: balk({ id: 'mobparking', naam: 'Parking', icoon: 'parkeren' }, MOB_DELEN.parkeren),
-  shuttle: balk({ id: 'mobshuttle', naam: 'Shuttle', icoon: 'bus' }, MOB_DELEN.shuttle),
-  fiets: balk({ id: 'mobfiets', naam: 'Stalling', icoon: 'fiets' }, MOB_DELEN.fiets),
+  parkeren: balk({ id: 'mobparking', icoon: 'tekenen' }, MOB_DELEN.parkeren),
+  shuttle: balk({ id: 'mobshuttle', icoon: 'tekenen' }, MOB_DELEN.shuttle),
+  fiets: balk({ id: 'mobfiets', icoon: 'tekenen' }, MOB_DELEN.fiets),
 };
 
 export const WERKRUIMTES = [
