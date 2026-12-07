@@ -30,12 +30,13 @@ export default function DeelPagina({ token }) {
   const [deel, setDeel] = useState(() => (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('deel') : null));
   const [focus, setFocus] = useState(null); // { ids, binnen } vanuit een andere tab
   const [locOpen, setLocOpen] = useState(null);
-  const [oud, setOud] = useState(null); // oude link: { lijst, huidig, pdf, taal } uit deel_link_lezen
+  const [oud, setOud] = useState(null);
+  const [menu, setMenu] = useState(false); // oude link: { lijst, huidig, pdf, taal } uit deel_link_lezen
   useEffect(() => { sb().schema('maps').rpc('deel_link_bundel', { p_token: token }).then(({ data }) => setBundel(data || null), () => setBundel(null)); }, [token]);
   const kies = (id) => {
     setDeel(id);
     try { const u = new URL(window.location.href); u.searchParams.set('deel', id); window.history.replaceState(null, '', u); } catch {}
-    window.scrollTo(0, 0);
+    window.scrollTo(0, 0); setMenu(false);
   };
 
   if (bundel === undefined) return null;
@@ -72,7 +73,21 @@ export default function DeelPagina({ token }) {
         )}
         <span style={{ flex: 1 }} />
         {bundel.pdf?.pad && <a className="dl-pdf" href={publiekeUrl(bundel.pdf.pad)} target="_blank" rel="noreferrer">{t.pdf}</a>}
+        {(lijst.length > 1 || bundel.pdf?.pad) && (
+          <button className="dl-hamburger" aria-expanded={menu} aria-label={t.delen} onClick={() => setMenu((x) => !x)}>
+            <span className="nu">{tabNaam(huidig, lijst, t)}</span><span className="streepjes" aria-hidden="true"><i /><i /><i /></span>
+          </button>
+        )}
       </header>
+      {menu && (
+        <>
+          <div className="dl-menuachter" style={{ top: BALK }} onClick={() => setMenu(false)} />
+          <nav className="dl-menu" style={{ top: BALK }} aria-label={t.delen}>
+            {lijst.map((o) => <button key={o.id} aria-current={o.id === huidig.id ? 'page' : undefined} className={o.id === huidig.id ? 'aan' : ''} onClick={() => { setFocus(null); kies(o.id); }}>{tabNaam(o, lijst, t)}</button>)}
+            {bundel.pdf?.pad && <a href={publiekeUrl(bundel.pdf.pad)} target="_blank" rel="noreferrer">{t.pdf}</a>}
+          </nav>
+        </>
+      )}
       {KAART.has(huidig.soort) && <DeelWeergave key={huidig.id} token={token} deel={huidig.id} boven={BALK} inBundel focus={focus?.ids || null} openBinnen={focus?.binnen || null} />}
       {huidig.soort === 'planning' && <div style={{ paddingTop: BALK }}><DeelPlanning token={token} deel={huidig.id} taal={bundel.taal} onKaart={naarKaart} onLocatie={naarLocatie} /></div>}
       {huidig.soort === 'locaties' && <div style={{ paddingTop: BALK }}><DeelLocaties token={token} deel={huidig.id} taal={bundel.taal} open={locOpen} onKaart={naarKaart} /></div>}

@@ -4,7 +4,7 @@
 // "Op de kaart" en "Locatie" springen naar de tab Plan of Locaties van dezelfde link.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import '../fiche/fiche.css';
-import { SoortIcoon } from '../fiche/gedeeld';
+import { SoortIcoon, soortBalk } from '../fiche/gedeeld';
 import { soortInst, soortKleur, soortVol } from '../fiche/data';
 import { sb } from './db';
 import { SkeletRijen } from '../Skelet';
@@ -40,7 +40,19 @@ export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocat
   const dagen = [...new Map(rijen.map((r) => [r.k, r.c])).values()].sort((a, b) => volgorde(plan, a, b));
   const soorten = [...new Set(rijen.map((r) => r.lab))].sort((a, b) => a.localeCompare(b, 'nl'));
   const zicht = rijen.filter((r) => !soort || r.lab === soort);
-  const groepen = dagen.map((c) => ({ c, k: sleutel(c.anker, c.dag), rijen: zicht.filter((r) => r.k === sleutel(c.anker, c.dag)).sort((a, b) => (uurKort(a.uur_van) || '99').localeCompare(uurKort(b.uur_van) || '99')) })).filter((g) => g.rijen.length);
+  // Zoals in de fiche: soorten "in één balk" (bv. Beschikbaarheid, Externe events) samen in een smalle balk bovenaan de dag.
+  const inBalk = (sn) => !!sn && soortBalk(soortInst(f, sn), soortVol(f, sn));
+  const samen = (rs) => {
+    const per = new Map();
+    for (const x of rs) if (inBalk(x.label)) { if (!per.has(x.label)) per.set(x.label, []); per.get(x.label).push(x); }
+    const uit = []; const gedaan = new Set();
+    for (const x of rs) {
+      if (per.has(x.label) && inBalk(x.label)) { if (gedaan.has(x.label)) continue; gedaan.add(x.label); uit.push({ groep: true, id: `g${x.label}${x.k}`, naam: x.label, rijen: per.get(x.label) }); continue; }
+      uit.push(x);
+    }
+    return [...uit.filter((x) => x.groep), ...uit.filter((x) => !x.groep)];
+  };
+  const groepen = dagen.map((c) => ({ c, k: sleutel(c.anker, c.dag), rijen: samen(zicht.filter((r) => r.k === sleutel(c.anker, c.dag)).sort((a, b) => (uurKort(a.uur_van) || '99').localeCompare(uurKort(b.uur_van) || '99'))) })).filter((g) => g.rijen.length);
   const naarDag = (k) => { setActief(k); const el = rijRef.current.get(k); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 150, behavior: 'smooth' }); };
   const ik = (x) => (soortInst(f, x).icoon ? <SoortIcoon naam={soortInst(f, x).icoon} kleur={soortKleur(f, x) || undefined} /> : null);
   const soortKlas = (sn) => (soortKleur(f, sn) ? `pf-soortrij ${soortVol(f, sn) ? 'vol' : ''} ${soortVol(f, sn) === 'beide' ? 'streep' : ''}` : '');
@@ -69,7 +81,26 @@ export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocat
                 <tr key={`g${g.k}`} ref={(el) => { if (el) rijRef.current.set(g.k, el); else rijRef.current.delete(g.k); }} className={`groep dag ${fs}`}><td colSpan={6}>
                   <span className="pf-dagkop"><b>{dagNaam(plan, g.c.anker, g.c.dag)}</b><span>{FASE_NAAM[fs]}</span><span>{label(plan, g.c.anker, g.c.dag)}</span></span>
                 </td></tr>,
-                ...g.rijen.map((r) => {
+                ...g.rijen.flatMap((r) => {
+                  if (r.groep) {
+                    return r.rijen.map((x, i) => {
+                      const van = uurKort(x.uur_van); const tot = uurKort(x.uur_tot);
+                      const titel = String(x.titel || '').replace(new RegExp(`^(start\\s+)?${r.naam.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*`, 'i'), '') || x.titel;
+                      return (
+                        <tr key={x.id} className={`pf-bandrij ${i === 0 ? 'eerste' : ''} ${i === r.rijen.length - 1 ? 'laatste' : ''} ${x.status === 'klaar' ? 'klaar' : ''} ${soortKlas(r.naam)}`} style={soortKleur(f, r.naam) ? { '--soort': soortKleur(f, r.naam) } : undefined}>
+                          <td className="pf-pijlcel"><span className="pf-bandik">{i === 0 && ik(r.naam)}</span></td>
+                          <td className="pf-uur">{van && <span>{van}</span>}{tot && <small>{tot}</small>}</td>
+                          <td><span className="pf-bandwat"><span className="pf-bandsoort">{i === 0 ? r.naam : ''}</span><span>{titel}</span></span></td>
+                          <td>{x.waar || ''}</td>
+                          <td>{x.wie || ''}</td>
+                          <td><span className="naar">
+                            {onLocatie && x.locatie && <button onClick={() => onLocatie(x.locatie)}>{t.locatie}</button>}
+                            {onKaart && x.item_ids?.length > 0 && <button onClick={() => onKaart(x.item_ids)}>{t.kaart}</button>}
+                          </span></td>
+                        </tr>
+                      );
+                    });
+                  }
                   const van = uurKort(r.uur_van); const tot = uurKort(r.uur_tot);
                   const sub = [r.lab, r.wat && r.titel ? r.wat : null].filter(Boolean).join(' · ');
                   return (

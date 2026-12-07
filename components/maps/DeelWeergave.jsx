@@ -642,7 +642,7 @@ export default function DeelWeergave({ token, deel = null, onData = null, boven 
       )}
       {groot3d && (() => { const gi = items.find((x) => x.id === groot3d); return gi ? <Groot3D it={gi} el={elementenMap.get(gi.element_id)} elementenMap={elementenMap} items={items} plannen={(data.stellingplannen || []).filter((p) => p.item_id === gi.id).map((p) => ({ pad: p.pad, meta: { naam: p.naam } }))} onSluit={() => setGroot3d(null)} /> : null; })()}
       {binnenOpen && (
-        <div className="fm-deel-binnen">
+        <div className="fm-deel-binnen" style={boven ? { top: boven } : undefined}>
           <DeelBinnen data={data} elementenMap={elementenMap} taal={taal} token={token} hostId={binnenOpen} onSluit={() => setBinnenOpen(null)} />
         </div>
       )}
