@@ -501,9 +501,12 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
   const leveranciers = useMemo(() => [...(f.d.leveranciers || [])].filter((x) => x.actief !== false).sort((a, b) => a.naam.localeCompare(b.naam, 'nl')), [f.d.leveranciers]);
   const ref = refVan(p);
   const bronnen = beeld.bronnen.filter((b) => b.ref === ref || !puntVanRef.has(b.ref));
-  const generatoren = beeld.bronnen.filter((b) => b.item && (b.ref === p.item_id || !puntVanRef.has(b.ref)));
+  const generatoren = beeld.bronnen.filter((b) => b.item);
   const register = vastFeiten(beeld.bronnen.find((b) => b.ref === vaRef(p))?.va);
-  const vasten = beeld.bronnen.filter((b) => b.va && (b.ref === vaRef(p) || !puntVanRef.has(b.ref)));
+  // Ook wat al bij een ander stroompunt hoort: kiezen verhuist het naar dit punt (het andere blijft bestaan, zonder die bron).
+  const vasten = beeld.bronnen.filter((b) => b.va);
+  const nuBij = (b) => { const q = puntVanRef.get(b.ref); return q && q.id !== p.id ? ` · nu bij ${q.code || q.naam}` : ''; };
+  const verhuis = async (ref, veld) => { const q = ref ? puntVanRef.get(ref) : null; if (q && q.id !== p.id) await f.wijzig('stroompunten', q.id, { [veld]: null }); };
   const verwijder = async () => {
     if (!(await bevestig(`Stroompunt "${p.naam}" verwijderen? Wat op de kaart staat, blijft staan. De planningslijnen blijven in de planning.`, { ok: 'Verwijderen', gevaar: true }))) return;
     for (const v of vanKaart) if (v.expliciet === p.id) await koppel(f, v.item, null);
@@ -553,15 +556,15 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
             {ref && !bronnen.some((b) => b.ref === ref) && <option value={ref}>Niet meer op de kaart</option>}
             {bronnen.map((b) => <option key={b.ref} value={b.ref}>{b.naam} · {b.tekst}</option>)}
           </select></label>
-          {!vast && p.item_id && <label><span>Vaste aansluiting erbij</span><select className="pf-mobveld" value={vaRef(p) || ''} disabled={!s} aria-label="Vaste aansluiting erbij" onChange={(e) => zet({ vast_id: e.target.value ? vaUuid(e.target.value) : null })}>
+          {!vast && p.item_id && <label><span>Vaste aansluiting erbij</span><select className="pf-mobveld" value={vaRef(p) || ''} disabled={!s} aria-label="Vaste aansluiting erbij" onChange={async (e) => { const v = e.target.value; await verhuis(v, 'vast_id'); zet({ vast_id: v ? vaUuid(v) : null }); }}>
             <option value="">Geen</option>
             {p.vast_id && !vasten.some((b) => b.ref === vaRef(p)) && <option value={vaRef(p)}>Niet meer in het register</option>}
-            {vasten.map((b) => <option key={b.ref} value={b.ref}>{b.naam} · {b.tekst}</option>)}
+            {vasten.map((b) => <option key={b.ref} value={b.ref}>{b.naam} · {b.tekst}{nuBij(b)}</option>)}
           </select></label>}
-          {vast && p.vast_id && <label><span>Generator erbij</span><select className="pf-mobveld" value={p.item_id || ''} disabled={!s} aria-label="Generator erbij" onChange={(e) => { const b = generatoren.find((x) => x.ref === e.target.value); zet({ item_id: b ? b.ref : null, ...(b && !(p.samenstelling || []).length && b.kva ? { samenstelling: [{ id: nieuwId(), soort: 'generator', waarde: `${getalTekst(b.kva)} kVA` }] } : {}) }); }}>
+          {vast && p.vast_id && <label><span>Generator erbij</span><select className="pf-mobveld" value={p.item_id || ''} disabled={!s} aria-label="Generator erbij" onChange={async (e) => { const b = generatoren.find((x) => x.ref === e.target.value); await verhuis(b?.ref, 'item_id'); zet({ item_id: b ? b.ref : null, ...(b && !(p.samenstelling || []).length && b.kva ? { samenstelling: [{ id: nieuwId(), soort: 'generator', waarde: `${getalTekst(b.kva)} kVA` }] } : {}) }); }}>
             <option value="">Geen</option>
             {p.item_id && !generatoren.some((b) => b.ref === p.item_id) && <option value={p.item_id}>Niet meer op de kaart</option>}
-            {generatoren.map((b) => <option key={b.ref} value={b.ref}>{b.naam} · {b.tekst}</option>)}
+            {generatoren.map((b) => <option key={b.ref} value={b.ref}>{b.naam} · {b.tekst}{nuBij(b)}</option>)}
           </select></label>}
           <label><span>Binnenlocatie</span><select className="pf-mobveld" value={p.locatie || ''} disabled={!s} aria-label="Binnenlocatie" onChange={(e) => zet({ locatie: e.target.value || null })}>
             <option value="">Geen, buiten</option>
