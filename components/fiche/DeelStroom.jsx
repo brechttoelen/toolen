@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './fiche.css';
-import { sb } from '../maps/db';
+import { sb, maps, BUCKET, publiekeUrl } from '../maps/db';
 import { isStroomVa, naarGeojsonVa, zorgVoorVaIconen, vaKaartLagen } from '../maps/vasteAansluitingen';
 import { metTekeningen } from '../maps/tekeningen';
 import { DeelBinnen } from '../maps/DeelWeergave';
@@ -94,13 +94,18 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
   const [d, setD] = useState(undefined);
   const [open, setOpen] = useState(null);
   const [zicht, setZicht] = useState('punten'); // punten | algemeen
-  const [bezig, setBezig] = useState('');
+  const [bezig, setBezig] = useState(null); // de export: { tekst, tel, deel (0 tot 1) }
+  const stand0 = useRef(null); // de stand van de gegevens toen dit blad geladen werd
   const [vd, setVd] = useState(null); // het hele plan, als de link dat ook deelt
   useEffect(() => { let weg = false; if (laadPlan) laadPlan().then((x) => { if (!weg) setVd(x || null); }, () => {}); return () => { weg = true; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const samen = useMemo(() => (d ? voegSamen(d, vd) : null), [d, vd]);
   const vol = useMemo(() => (samen ? { items: samen.items.filter((i) => !i.velden?.binnen && !i.vast && i.geometrie), lagenMap: new Map(samen.lagen.map((l) => [l.id, l])), elementenMap: new Map(metTekeningen(samen.elementen).map((e) => [e.id, e])), verberg: samen.plan.instellingen?.verborgen_elementen } : null), [samen]);
   const vast = useMemo(() => (d?.vast_kaart || d?.vast || []).filter(isStroomVa), [d]); // op de kaart: alle vaste aansluitingen in de buurt
-  useEffect(() => { sb().schema('maps').rpc('deel_link_stroom', { p_token: token, p_deel: deel }).then(({ data }) => setD(data || null), () => setD(null)); }, [token, deel]);
+  useEffect(() => {
+    stand0.current = null;
+    sb().schema('maps').rpc('deel_link_stroom_pdf', { p_token: token, p_deel: deel }).then(({ data }) => { stand0.current = data?.stand || null; }, () => {});
+    sb().schema('maps').rpc('deel_link_stroom', { p_token: token, p_deel: deel }).then(({ data }) => setD(data || null), () => setD(null));
+  }, [token, deel]);
   const ov = useMemo(() => (d ? stroomOverzicht({ plan: d.plan, items: d.items || [], elementenMap: new Map((d.elementen || []).map((e) => [e.id, e])), vast: (d.vast || []).filter(isStroomVa), stroompunten: d.stroompunten || [], leveranciers: d.leveranciers || [], taken: d.taken || [], taakDagen: d.taak_dagen || [] }) : null), [d]);
   const punten = useMemo(() => (ov ? ov.volledig().map((p) => voorPartij(p, d.partij || null)).filter(Boolean) : []), [ov, d]);
   // Focus: alles van het open stroompunt (met de doorgeluste units), of van alle stroompunten samen.
@@ -133,11 +138,19 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
   const algemeen = d.partij ? [] : (sn.materiaal || []).filter((m) => m.naam);
   const permanentie = d.partij ? [] : ov.periodesVan(sn.permanentie);
 
-  // De PDF: dezelfde als "Stroomnoden voor de leverancier" in de fiche. Met kaart als de link ook het plan deelt.
+  // De PDF: dezelfde als "Stroomnoden voor de leverancier" in de fiche. Maakt de eigenaar van de link ze hier (ingelogd),
+  // dan blijft ze bij de link bewaard: wie de link daarna opent, downloadt ze meteen, zolang er niets gewijzigd is.
   const pdf = async () => {
     if (bezig) return;
-    setBezig('PDF maken…');
+    const naam = `stroomnoden ${plan.naam}${versie ? ` v${versie.nr}` : ''}.pdf`.replace(/[\\/:*?"<>|]/g, '');
+    setBezig({ tekst: 'Nakijken of er al een PDF klaarstaat', tel: '', deel: 0.02 });
     try {
+      const nu = (await sb().schema('maps').rpc('deel_link_stroom_pdf', { p_token: token, p_deel: deel })).data || null;
+      if (nu?.pdf?.pad && nu.pdf.stand && nu.pdf.stand === nu.stand) {
+        const a = document.createElement('a'); a.href = publiekeUrl(nu.pdf.pad); a.download = naam; a.target = '_blank'; a.rel = 'noreferrer'; document.body.appendChild(a); a.click(); a.remove();
+        setBezig(null); return;
+      }
+      setBezig({ tekst: 'Plan laden', tel: '', deel: 0.05 });
       const [{ stroomnodenPdf }, volPlan] = await Promise.all([import('./stroomnodenPdf'), laadPlan ? laadPlan() : Promise.resolve(null)]);
       const w = wedstrijd(plan);
       const kop = [
@@ -152,10 +165,26 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
         materiaal: algemeen.map((m) => ({ ...m, aantal: getalTekst(m.aantal) })),
       };
       const bron = voegSamen(d, volPlan);
-      const { doc } = await stroomnodenPdf({ plan: bron.plan, lagen: bron.lagen, items: bron.items.filter((i) => !i.vast), elementenMap: new Map(bron.elementen.map((e) => [e.id, e])), gegevens, voortgang: (t) => setBezig(`PDF maken: ${t}`) });
-      doc.save(`stroomnoden ${plan.naam}${versie ? ` v${versie.nr}` : ''}.pdf`.replace(/[\\/:*?"<>|]/g, ''));
+      const { doc } = await stroomnodenPdf({ plan: bron.plan, lagen: bron.lagen, items: bron.items.filter((i) => !i.vast), elementenMap: new Map(bron.elementen.map((e) => [e.id, e])), gegevens,
+        voortgang: (t, n, totaal, wat) => setBezig({ tekst: wat || t, tel: totaal ? `${n} van ${totaal}` : '', deel: totaal ? 0.08 + 0.86 * ((n - 1) / totaal) : 0.5 }) });
+      setBezig({ tekst: 'Downloaden', tel: '', deel: 0.96 });
+      doc.save(naam);
+      // Bewaren bij de link: enkel voor wie ingelogd is en de link mag beheren, en enkel als de gegevens op dit blad
+      // nog de laatste zijn. Lukt het niet, dan heeft de kijker gewoon zijn download.
+      try {
+        const sessie = (await sb().auth.getSession()).data?.session;
+        if (sessie && stand0.current && nu?.stand === stand0.current) {
+          const { data: link } = await maps().from('deel_links').select('id, organisatie_id, opties').eq('token', token).maybeSingle();
+          if (link?.id && Array.isArray(link.opties?.onderdelen)) {
+            setBezig({ tekst: 'Bewaren bij de link', tel: '', deel: 0.98 });
+            const pad = `${link.organisatie_id}/ontvangers/${link.id}/stroom-${deel}-${Date.now()}.pdf`;
+            const up = await sb().storage.from(BUCKET).upload(pad, doc.output('blob'), { contentType: 'application/pdf', cacheControl: '31536000' });
+            if (!up.error) await maps().from('deel_links').update({ opties: { ...link.opties, onderdelen: link.opties.onderdelen.map((o) => (o.id === deel ? { ...o, pdf: { pad, stand: nu.stand, op: new Date().toISOString() } } : o)) } }).eq('id', link.id);
+          }
+        }
+      } catch (e) { console.error('pdf stroom bewaren', e); }
     } catch (e) { console.error('pdf stroom', e); }
-    setBezig('');
+    setBezig(null);
   };
 
   const kaartPunten = p
@@ -184,8 +213,12 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
             <div className="knoppen">
               <div className="dl-stseg">{[['punten', 'Stroompunten'], (algemeen.length > 0 || permanentie.length > 0) && ['algemeen', 'Algemeen']].filter(Boolean).map(([k, n]) => <button key={k} type="button" className={zicht === k ? 'aan' : ''} aria-pressed={zicht === k} onClick={() => setZicht(k)}>{n}</button>)}</div>
               <span style={{ flex: 1 }} />
-              <button type="button" className="dl-stknop" disabled={!!bezig || !punten.length} onClick={pdf}>{bezig || 'PDF'}</button>
+              <button type="button" className="dl-stknop" disabled={!!bezig || !punten.length} onClick={pdf}>PDF</button>
             </div>
+            {bezig && <div className="dl-stlaad" role="status" aria-live="polite">
+              <div className="regel"><b>PDF maken</b><span className="wat">{bezig.tekst}</span><span className="u">{bezig.tel}</span></div>
+              <div className="balk"><i style={{ width: `${Math.round(Math.max(0.02, Math.min(1, bezig.deel)) * 100)}%` }} /></div>
+            </div>}
           </div>
           {zicht === 'punten' && <>
             {!punten.length && <p className="dl-stleeg">Er zijn nog geen stroompunten.</p>}

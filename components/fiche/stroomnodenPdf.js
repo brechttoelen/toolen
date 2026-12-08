@@ -126,7 +126,7 @@ export async function stroomnodenPdf({ plan, lagen, items, elementenMap: element
   const kaartB = L.kader.b - PANEEL;
   let n = 0;
   for (const p of gegevens.punten) {
-    n += 1; voortgang(`${p.code} · ${p.naam} (${n} van ${gegevens.punten.length})`);
+    n += 1; voortgang(`${p.code} · ${p.naam} (${n} van ${gegevens.punten.length})`, n, gegevens.punten.length, [p.code, p.naam].filter(Boolean).join(' · '));
     const opKaart = gegevens.kaart === false ? [] : [p.pos, p.netPos, ...p.verbruikers.map((v) => v.pos)].filter(Boolean);
     if (!opKaart.length) {
       doc.addPage([PB, PH], 'landscape');
