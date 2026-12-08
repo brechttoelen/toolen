@@ -22,8 +22,9 @@ const getalTekst = (n) => (n == null || n === '' ? '' : Number(n).toLocaleString
 const leesGetal = (v) => { const t = String(v ?? '').trim().replace(',', '.'); if (t === '') return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? n : undefined; };
 const maal = (t) => String(t || '').trim().replace(/(\d)\s*[xX*]\s*(?=\d)/g, '$1 × ');
 // Hybride: een vaste aansluiting met een generator erbij heeft er twee; de vaste aansluiting is dan de hoofdbron.
-const refVan = (p) => (p.vast_id ? `va:${p.vast_id}` : p.item_id || null);
-const refsVan = (p) => [p.vast_id ? `va:${p.vast_id}` : null, p.item_id || null].filter(Boolean);
+const vaRef = (p) => (p.vast_id ? `va:${p.vast_id}` : null);
+const refVan = (p) => (p.soort === 'vast' ? vaRef(p) || p.item_id || null : p.item_id || vaRef(p));
+const refsVan = (p) => [vaRef(p), p.item_id || null].filter(Boolean);
 // Wat het register over een vaste aansluiting weet: welke stopcontacten er zijn, hoeveel ze aankan, wie ze beheert.
 const vastFeiten = (va) => (!va ? [] : [
   ['Beschikbaar', [uitgangenTekst(va), va.max_ampere ? `maximaal ${getalTekst(va.max_ampere)} A` : '', va.kva ? `${getalTekst(va.kva)} kVA` : ''].filter(Boolean).join(' · ')],
@@ -239,7 +240,7 @@ export default function TabStroom({ f, naar }) {
       ].filter(([, v]) => v);
       // Alles over één stroompunt, zoals het in de PDF komt.
       const volledig = punten.map((p) => {
-        const vast0 = p.soort === 'vast'; const b = bronVan(p); const hyb = vast0 && !!p.vast_id && !!p.item_id;
+        const vast0 = p.soort === 'vast'; const b = bronVan(p); const hyb = !!p.vast_id && !!p.item_id; const vaErbij = !vast0 && hyb ? beeld.bronnen.find((x) => x.ref === vaRef(p))?.va : null;
         const vk = kaartV.filter((v) => v.punt === p.id); const eigen = (p.verbruikers || []).filter((v) => v.naam);
         const kw = kwTotaal(vk) + kwTotaal(eigen);
         const onderdelen = (p.samenstelling || []).map((x) => `${naamVan(ONDERDELEN, x.soort)}${x.waarde ? ` ${x.waarde}` : ''}`);
@@ -247,9 +248,9 @@ export default function TabStroom({ f, naar }) {
         const lev = (f.d.leveranciers || []).find((x) => x.id === p.leverancier_id);
         const planning = takenVan(p).map(({ t, d }) => `${t.titel}${d ? `: ${dagNaam(plan, d.anker, d.dag)}${d.uur_van ? ` ${uurKort(d.uur_van)}` : ''}${d.uur_tot ? ` tot ${uurKort(d.uur_tot)}` : ''}` : ''}`);
         const rijen = [
-          ['Oplossing', vast0 ? [samenstellingTekst(p), ...(hyb ? onderdelen : [])].join(' + ') : onderdelen.length ? onderdelen.join(', ') : samenstellingTekst(p)],
+          ['Oplossing', vast0 ? [samenstellingTekst(p), ...(hyb ? onderdelen : [])].join(' + ') : [onderdelen.length ? onderdelen.join(', ') : samenstellingTekst(p), ...(vaErbij ? [`vaste aansluiting ${vaErbij.naam || ''}${vaErbij.max_ampere ? `, ${vaErbij.max_ampere} A` : ''}`.trim()] : [])].join(' + ')],
           vast0 ? ['Aansluiting', [p.aansluiting, p.waar].filter(Boolean).join(' · ')] : ['Inschatting', p.kva ? `${getalTekst(p.kva)} kVA` : ''],
-          ...vastFeiten(b?.va).filter(([l]) => l !== 'Opmerking uit het register'),
+          ...vastFeiten(b?.va || vaErbij).filter(([l]) => l !== 'Opmerking uit het register'),
           [vast0 ? 'Uren' : 'Draaitijd', ps.length ? `${ps.join('\n')}${u ? `\nSamen ${urenTekst(u)}` : ''}` : ''],
           ['Planning', planning.join('\n')],
           !vast0 && ['Opstelling', p.waar || ''],
@@ -494,14 +495,15 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
   const kw = kwTotaal(vanKaart) + kwTotaal(eigen);
   const vast = p.soort === 'vast';
   const opwek = !vast || (!!p.vast_id && !!p.item_id); // onderdelen, opstelling en bijtanken tonen
-  const hybride = vast && !!p.vast_id && !!p.item_id; // vaste aansluiting met een generator erbij
+  const hybride = !!p.vast_id && !!p.item_id; // vaste aansluiting met een generator erbij
   const onderdelen = p.samenstelling || [];
   const zetO = (id, patch) => lijst('samenstelling')((ls) => ls.map((o) => (o.id === id ? { ...o, ...patch } : o)));
   const leveranciers = useMemo(() => [...(f.d.leveranciers || [])].filter((x) => x.actief !== false).sort((a, b) => a.naam.localeCompare(b.naam, 'nl')), [f.d.leveranciers]);
   const ref = refVan(p);
   const bronnen = beeld.bronnen.filter((b) => b.ref === ref || !puntVanRef.has(b.ref));
   const generatoren = beeld.bronnen.filter((b) => b.item && (b.ref === p.item_id || !puntVanRef.has(b.ref)));
-  const register = vastFeiten(beeld.bronnen.find((b) => b.ref === ref)?.va);
+  const register = vastFeiten(beeld.bronnen.find((b) => b.ref === vaRef(p))?.va);
+  const vasten = beeld.bronnen.filter((b) => b.va && (b.ref === vaRef(p) || !puntVanRef.has(b.ref)));
   const verwijder = async () => {
     if (!(await bevestig(`Stroompunt "${p.naam}" verwijderen? Wat op de kaart staat, blijft staan. De planningslijnen blijven in de planning.`, { ok: 'Verwijderen', gevaar: true }))) return;
     for (const v of vanKaart) if (v.expliciet === p.id) await koppel(f, v.item, null);
@@ -546,11 +548,16 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
             ? <label><span>Aansluiting</span><Bewaarveld klasse="pf-mobveld" waarde={p.aansluiting || ''} uit={!s} label="Aansluiting" placeholder="bv. CEE 63 A 3F" onBewaar={(v) => zet({ aansluiting: v.trim() || null })} /></label>
             : <label><span>Inschatting in kVA</span><Bewaarveld klasse="pf-mobveld" waarde={getalTekst(p.kva)} uit={!s} label="Inschatting in kVA" placeholder="–" onBewaar={(v) => { const n = leesGetal(v); if (n !== undefined) zet({ kva: n }); }} /></label>}
           <label><span>Gevraagd door de verbruikers</span><b className="u">{kw > 0 ? (vast ? `${getalTekst(kw)} kW` : `${getalTekst(kw)} kW · ${kvaNodig(kw)} kVA`) : <i>–</i>}</b></label>
-          <label><span>Bron op de kaart</span><select className="pf-mobveld" value={ref || ''} disabled={!s} aria-label="Bron op de kaart" onChange={(e) => { const v = e.target.value; zet(!v ? { item_id: null, vast_id: null } : isVaId(v) ? { vast_id: vaUuid(v), item_id: vast ? p.item_id || null : null } : { item_id: v, vast_id: null }); }}>
+          <label><span>Bron op de kaart</span><select className="pf-mobveld" value={ref || ''} disabled={!s} aria-label="Bron op de kaart" onChange={(e) => { const v = e.target.value; zet(!v ? { item_id: null, vast_id: null } : isVaId(v) ? { vast_id: vaUuid(v), item_id: vast ? p.item_id || null : null } : { item_id: v, vast_id: vast ? null : p.vast_id || null }); }}>
             <option value="">Nog niet geplaatst</option>
             {ref && !bronnen.some((b) => b.ref === ref) && <option value={ref}>Niet meer op de kaart</option>}
             {bronnen.map((b) => <option key={b.ref} value={b.ref}>{b.naam} · {b.tekst}</option>)}
           </select></label>
+          {!vast && p.item_id && <label><span>Vaste aansluiting erbij</span><select className="pf-mobveld" value={vaRef(p) || ''} disabled={!s} aria-label="Vaste aansluiting erbij" onChange={(e) => zet({ vast_id: e.target.value ? vaUuid(e.target.value) : null })}>
+            <option value="">Geen</option>
+            {p.vast_id && !vasten.some((b) => b.ref === vaRef(p)) && <option value={vaRef(p)}>Niet meer in het register</option>}
+            {vasten.map((b) => <option key={b.ref} value={b.ref}>{b.naam} · {b.tekst}</option>)}
+          </select></label>}
           {vast && p.vast_id && <label><span>Generator erbij</span><select className="pf-mobveld" value={p.item_id || ''} disabled={!s} aria-label="Generator erbij" onChange={(e) => { const b = generatoren.find((x) => x.ref === e.target.value); zet({ item_id: b ? b.ref : null, ...(b && !(p.samenstelling || []).length && b.kva ? { samenstelling: [{ id: nieuwId(), soort: 'generator', waarde: `${getalTekst(b.kva)} kVA` }] } : {}) }); }}>
             <option value="">Geen</option>
             {p.item_id && !generatoren.some((b) => b.ref === p.item_id) && <option value={p.item_id}>Niet meer op de kaart</option>}
@@ -605,7 +612,7 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
 
         <div className="links">
           <section className="pf-lcblok">
-            <h3>{hybride ? 'Aansluiting en generator' : vast ? 'Aansluiting' : 'Samenstelling'}{s && opwek && <span className="acties"><button type="button" className="pf-link" onClick={() => lijst('samenstelling')((ls) => [...ls, { id: nieuwId(), soort: 'generator', waarde: '' }])}>+ Onderdeel</button></span>}</h3>
+            <h3>{hybride ? (vast ? 'Aansluiting en generator' : 'Samenstelling en aansluiting') : vast ? 'Aansluiting' : 'Samenstelling'}{s && opwek && <span className="acties"><button type="button" className="pf-link" onClick={() => lijst('samenstelling')((ls) => [...ls, { id: nieuwId(), soort: 'generator', waarde: '' }])}>+ Onderdeel</button></span>}</h3>
             {opwek && onderdelen.length > 0 && <div className="pf-lct st-ond kop"><span>Onderdeel</span><span>Grootte</span><span /></div>}
             {opwek && onderdelen.map((o) => (
               <div key={o.id} className="pf-lct st-ond">
