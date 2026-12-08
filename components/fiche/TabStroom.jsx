@@ -21,7 +21,9 @@ import { SOORTEN, STATUS, ONDERDELEN, naamVan, nieuwId, vrijeCode, lijnMinuten, 
 const getalTekst = (n) => (n == null || n === '' ? '' : Number(n).toLocaleString('nl-BE'));
 const leesGetal = (v) => { const t = String(v ?? '').trim().replace(',', '.'); if (t === '') return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? n : undefined; };
 const maal = (t) => String(t || '').trim().replace(/(\d)\s*[xX*]\s*(?=\d)/g, '$1 × ');
-const refVan = (p) => p.item_id || (p.vast_id ? `va:${p.vast_id}` : null);
+// Hybride: een vaste aansluiting met een generator erbij heeft er twee; de vaste aansluiting is dan de hoofdbron.
+const refVan = (p) => (p.vast_id ? `va:${p.vast_id}` : p.item_id || null);
+const refsVan = (p) => [p.vast_id ? `va:${p.vast_id}` : null, p.item_id || null].filter(Boolean);
 // Wat het register over een vaste aansluiting weet: welke stopcontacten er zijn, hoeveel ze aankan, wie ze beheert.
 const vastFeiten = (va) => (!va ? [] : [
   ['Beschikbaar', [uitgangenTekst(va), va.max_ampere ? `maximaal ${getalTekst(va.max_ampere)} A` : '', va.kva ? `${getalTekst(va.kva)} kVA` : ''].filter(Boolean).join(' · ')],
@@ -199,7 +201,7 @@ export default function TabStroom({ f, naar }) {
   const { dagNr, volgende, naamVanNr, dagVanNr } = dagHulp(plan);
 
   // Bij welk stroompunt een verbruiker hoort: zelf gekozen, anders dat van de bron die hem op de kaart voedt.
-  const puntVanRef = useMemo(() => new Map(punten.map((p) => [refVan(p), p]).filter(([r]) => r)), [punten]);
+  const puntVanRef = useMemo(() => new Map(punten.flatMap((p) => refsVan(p).map((r) => [r, p]))), [punten]);
   const kaartV = useMemo(() => { const ids = new Set(punten.map((p) => p.id)); return beeld.verbruikers.map((v) => { const eigen = v.expliciet && ids.has(v.expliciet) ? v.expliciet : null; return { ...v, punt: eigen || puntVanRef.get(v.wortel)?.id || null, viaBron: !eigen && !!puntVanRef.get(v.wortel) }; }); }, [beeld, punten, puntVanRef]);
   const bronVan = (p) => beeld.bronnen.find((b) => b.ref === refVan(p)) || null;
   const vanPunt = (p) => [...kaartV.filter((v) => v.punt === p.id), ...(p.verbruikers || [])];
@@ -237,7 +239,7 @@ export default function TabStroom({ f, naar }) {
       ].filter(([, v]) => v);
       // Alles over één stroompunt, zoals het in de PDF komt.
       const volledig = punten.map((p) => {
-        const vast0 = p.soort === 'vast'; const b = bronVan(p);
+        const vast0 = p.soort === 'vast'; const b = bronVan(p); const hyb = vast0 && !!p.vast_id && !!p.item_id;
         const vk = kaartV.filter((v) => v.punt === p.id); const eigen = (p.verbruikers || []).filter((v) => v.naam);
         const kw = kwTotaal(vk) + kwTotaal(eigen);
         const onderdelen = (p.samenstelling || []).map((x) => `${naamVan(ONDERDELEN, x.soort)}${x.waarde ? ` ${x.waarde}` : ''}`);
@@ -245,13 +247,13 @@ export default function TabStroom({ f, naar }) {
         const lev = (f.d.leveranciers || []).find((x) => x.id === p.leverancier_id);
         const planning = takenVan(p).map(({ t, d }) => `${t.titel}${d ? `: ${dagNaam(plan, d.anker, d.dag)}${d.uur_van ? ` ${uurKort(d.uur_van)}` : ''}${d.uur_tot ? ` tot ${uurKort(d.uur_tot)}` : ''}` : ''}`);
         const rijen = [
-          ['Oplossing', onderdelen.length ? onderdelen.join(', ') : samenstellingTekst(p)],
+          ['Oplossing', vast0 ? [samenstellingTekst(p), ...(hyb ? onderdelen : [])].join(' + ') : onderdelen.length ? onderdelen.join(', ') : samenstellingTekst(p)],
           vast0 ? ['Aansluiting', [p.aansluiting, p.waar].filter(Boolean).join(' · ')] : ['Inschatting', p.kva ? `${getalTekst(p.kva)} kVA` : ''],
           ...vastFeiten(b?.va).filter(([l]) => l !== 'Opmerking uit het register'),
           [vast0 ? 'Uren' : 'Draaitijd', ps.length ? `${ps.join('\n')}${u ? `\nSamen ${urenTekst(u)}` : ''}` : ''],
           ['Planning', planning.join('\n')],
           !vast0 && ['Opstelling', p.waar || ''],
-          !vast0 && ['Bijtanken', p.bijtanken == null ? '' : p.bijtanken ? 'Bereikbaar' : 'Niet bereikbaar. Externe tank voorzien als de interne te klein is.'],
+          (!vast0 || hyb) && ['Bijtanken', p.bijtanken == null ? '' : p.bijtanken ? 'Bereikbaar' : 'Niet bereikbaar. Externe tank voorzien als de interne te klein is.'],
           ['Leverancier', lev?.naam || ''],
           ['Opmerking', p.opmerking || ''],
         ].filter((x) => x && x[1]);
@@ -261,7 +263,7 @@ export default function TabStroom({ f, naar }) {
           id: p.id, binnen: !!p.locatie, leverancier_id: p.leverancier_id || null,
           code: p.code || '', naam: p.naam, sub: p.locatie ? plekken.get(p.locatie) || '' : '', rijen, verbruikers, materiaal,
           oplossing: samenstellingTekst(p), inschatting: vast0 ? '' : p.kva ? `${getalTekst(p.kva)} kVA` : '', draaitijd: ps.join('\n'), uren: urenTekst(u),
-          pos: b?.pos || null, itemIds: [b?.item?.id, ...verbruikers.map((v) => v.id)].filter(Boolean),
+          pos: b?.pos || null, itemIds: [b?.item?.id, p.item_id, ...verbruikers.map((v) => v.id)].filter(Boolean),
         };
       });
       // De stand van nu, om de volgende keer te tonen wat veranderde.
@@ -491,11 +493,14 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
   const zetV = (id, patch) => lijst('verbruikers')((ls) => ls.map((v) => (v.id === id ? { ...v, ...patch } : v)));
   const kw = kwTotaal(vanKaart) + kwTotaal(eigen);
   const vast = p.soort === 'vast';
+  const opwek = !vast || (!!p.vast_id && !!p.item_id); // onderdelen, opstelling en bijtanken tonen
+  const hybride = vast && !!p.vast_id && !!p.item_id; // vaste aansluiting met een generator erbij
   const onderdelen = p.samenstelling || [];
   const zetO = (id, patch) => lijst('samenstelling')((ls) => ls.map((o) => (o.id === id ? { ...o, ...patch } : o)));
   const leveranciers = useMemo(() => [...(f.d.leveranciers || [])].filter((x) => x.actief !== false).sort((a, b) => a.naam.localeCompare(b.naam, 'nl')), [f.d.leveranciers]);
   const ref = refVan(p);
   const bronnen = beeld.bronnen.filter((b) => b.ref === ref || !puntVanRef.has(b.ref));
+  const generatoren = beeld.bronnen.filter((b) => b.item && (b.ref === p.item_id || !puntVanRef.has(b.ref)));
   const register = vastFeiten(beeld.bronnen.find((b) => b.ref === ref)?.va);
   const verwijder = async () => {
     if (!(await bevestig(`Stroompunt "${p.naam}" verwijderen? Wat op de kaart staat, blijft staan. De planningslijnen blijven in de planning.`, { ok: 'Verwijderen', gevaar: true }))) return;
@@ -541,11 +546,16 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
             ? <label><span>Aansluiting</span><Bewaarveld klasse="pf-mobveld" waarde={p.aansluiting || ''} uit={!s} label="Aansluiting" placeholder="bv. CEE 63 A 3F" onBewaar={(v) => zet({ aansluiting: v.trim() || null })} /></label>
             : <label><span>Inschatting in kVA</span><Bewaarveld klasse="pf-mobveld" waarde={getalTekst(p.kva)} uit={!s} label="Inschatting in kVA" placeholder="–" onBewaar={(v) => { const n = leesGetal(v); if (n !== undefined) zet({ kva: n }); }} /></label>}
           <label><span>Gevraagd door de verbruikers</span><b className="u">{kw > 0 ? (vast ? `${getalTekst(kw)} kW` : `${getalTekst(kw)} kW · ${kvaNodig(kw)} kVA`) : <i>–</i>}</b></label>
-          <label><span>Bron op de kaart</span><select className="pf-mobveld" value={ref || ''} disabled={!s} aria-label="Bron op de kaart" onChange={(e) => { const v = e.target.value; zet(!v ? { item_id: null, vast_id: null } : isVaId(v) ? { vast_id: vaUuid(v), item_id: null } : { item_id: v, vast_id: null }); }}>
+          <label><span>Bron op de kaart</span><select className="pf-mobveld" value={ref || ''} disabled={!s} aria-label="Bron op de kaart" onChange={(e) => { const v = e.target.value; zet(!v ? { item_id: null, vast_id: null } : isVaId(v) ? { vast_id: vaUuid(v), item_id: vast ? p.item_id || null : null } : { item_id: v, vast_id: null }); }}>
             <option value="">Nog niet geplaatst</option>
             {ref && !bronnen.some((b) => b.ref === ref) && <option value={ref}>Niet meer op de kaart</option>}
             {bronnen.map((b) => <option key={b.ref} value={b.ref}>{b.naam} · {b.tekst}</option>)}
           </select></label>
+          {vast && p.vast_id && <label><span>Generator erbij</span><select className="pf-mobveld" value={p.item_id || ''} disabled={!s} aria-label="Generator erbij" onChange={(e) => { const b = generatoren.find((x) => x.ref === e.target.value); zet({ item_id: b ? b.ref : null, ...(b && !(p.samenstelling || []).length && b.kva ? { samenstelling: [{ id: nieuwId(), soort: 'generator', waarde: `${getalTekst(b.kva)} kVA` }] } : {}) }); }}>
+            <option value="">Geen</option>
+            {p.item_id && !generatoren.some((b) => b.ref === p.item_id) && <option value={p.item_id}>Niet meer op de kaart</option>}
+            {generatoren.map((b) => <option key={b.ref} value={b.ref}>{b.naam} · {b.tekst}</option>)}
+          </select></label>}
           <label><span>Binnenlocatie</span><select className="pf-mobveld" value={p.locatie || ''} disabled={!s} aria-label="Binnenlocatie" onChange={(e) => zet({ locatie: e.target.value || null })}>
             <option value="">Geen, buiten</option>
             {p.locatie && !plekken.has(p.locatie) && <option value={p.locatie}>Locatie niet gevonden</option>}
@@ -595,22 +605,22 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
 
         <div className="links">
           <section className="pf-lcblok">
-            <h3>{vast ? 'Aansluiting' : 'Samenstelling'}{s && !vast && <span className="acties"><button type="button" className="pf-link" onClick={() => lijst('samenstelling')((ls) => [...ls, { id: nieuwId(), soort: 'generator', waarde: '' }])}>+ Onderdeel</button></span>}</h3>
-            {!vast && onderdelen.length > 0 && <div className="pf-lct st-ond kop"><span>Onderdeel</span><span>Grootte</span><span /></div>}
-            {!vast && onderdelen.map((o) => (
+            <h3>{hybride ? 'Aansluiting en generator' : vast ? 'Aansluiting' : 'Samenstelling'}{s && opwek && <span className="acties"><button type="button" className="pf-link" onClick={() => lijst('samenstelling')((ls) => [...ls, { id: nieuwId(), soort: 'generator', waarde: '' }])}>+ Onderdeel</button></span>}</h3>
+            {opwek && onderdelen.length > 0 && <div className="pf-lct st-ond kop"><span>Onderdeel</span><span>Grootte</span><span /></div>}
+            {opwek && onderdelen.map((o) => (
               <div key={o.id} className="pf-lct st-ond">
                 <select className="pf-mobveld vet" value={o.soort} disabled={!s} aria-label="Onderdeel" onChange={(e) => zetO(o.id, { soort: e.target.value })}>{ONDERDELEN.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
                 <Bewaarveld klasse="pf-mobveld" waarde={o.waarde || ''} uit={!s} label="Grootte" placeholder={o.soort === 'generator' ? 'bv. 60 kVA' : o.soort === 'batterij' ? 'bv. 100 kWh' : 'bv. 1.000 l'} onBewaar={(v) => zetO(o.id, { waarde: v.trim() })} />
                 <span>{s && <button type="button" className="t-knop klein stil" onClick={() => lijst('samenstelling')((ls) => ls.filter((x) => x.id !== o.id))}>Weg</button>}</span>
               </div>
             ))}
-            {!vast && !onderdelen.length && <div className="pf-lct leeg">Nog te bepalen</div>}
+            {opwek && !onderdelen.length && <div className="pf-lct leeg">Nog te bepalen</div>}
             {register.map(([l, v]) => <div key={l} className="pf-lct st-kies"><span>{l}</span><b className="st-waarde">{v}</b></div>)}
             <div className="pf-lct st-kies">
               <span>{vast ? 'Waar in het gebouw' : 'Opstelling'}</span>
               <Bewaarveld klasse="pf-mobveld" waarde={p.waar || ''} uit={!s} label={vast ? 'Waar in het gebouw' : 'Opstelling'} placeholder="–" onBewaar={(v) => zet({ waar: v.trim() || null })} />
             </div>
-            {!vast && (
+            {opwek && (
               <div className="pf-lct st-kies">
                 <span>Bijtanken</span>
                 <select className="pf-mobveld" value={p.bijtanken == null ? '' : p.bijtanken ? 'ja' : 'nee'} disabled={!s} aria-label="Bijtanken" onChange={(e) => zet({ bijtanken: e.target.value === '' ? null : e.target.value === 'ja' })}>
