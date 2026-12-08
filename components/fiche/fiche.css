@@ -1104,7 +1104,7 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-lcblok .rg small { font-size: 11.5px; color: var(--t-tekst-2); }
 
 /* Stroom: zelfde bouwstenen als Locaties (pf-lc…), met eigen kolommen. */
-.pf-st .pf-lct.st-pt { grid-template-columns: 30px minmax(0, 1.5fr) minmax(0, 1.2fr) 92px minmax(0, 1.8fr) 64px 110px 92px; gap: 0 14px; padding: 9px 16px; }
+.pf-st .pf-lct.st-pt { grid-template-columns: 30px minmax(0, 1.5fr) minmax(0, 1.2fr) 92px minmax(0, 1.8fr) 64px 110px 96px 88px; gap: 0 14px; padding: 9px 16px; }
 .pf-st .pf-lct.st-pt.kop { padding: 9px 16px; }
 .pf-st .pf-lct.rij { width: 100%; box-sizing: border-box; border: 0; border-top: 1px solid #EEF1F5; background: #fff; font: inherit; font-size: 13px; color: inherit; text-align: left; cursor: pointer; min-height: 44px; }
 .pf-st .pf-lct.rij:hover { background: #FAFBFD; }
@@ -1115,14 +1115,24 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-st .pf-lct.st-groep { display: block; padding: 7px 16px; background: #FAFBFC; font-size: 12px; font-weight: 700; }
 .pf-st .pf-lct.st-los { grid-template-columns: minmax(0, 1.5fr) 60px minmax(0, 1fr) 90px 280px; gap: 0 14px; }
 .pf-st .pf-lct.st-lijn { grid-template-columns: 150px 74px 74px minmax(0, 1fr) 56px; }
-.pf-st .pf-lct.st-vb { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) 70px 84px 56px; }
+.pf-st .pf-lct.st-vb { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 52px minmax(0, 1.2fr) 76px 52px; }
+.pf-st .pf-lct.st-bron { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 120px 280px; gap: 0 14px; }
+.pf-st .pf-lct.st-pl { grid-template-columns: minmax(0, 1fr) 132px 60px 60px 52px; }
+.pf-st .pf-lct.st-acties { display: flex; justify-content: flex-end; gap: 16px; background: #FAFBFC; }
+.pf-st .pf-lct.st-acties .pf-link { font-size: 12.5px; }
+.pf-st .pf-stsub { background: #FAFBFC; border-top: 1px solid #EEF1F5; padding-left: 24px; }
+.pf-st .pf-stsub .pf-lct.kop { background: none; }
+.pf-st .pf-lct button.lk { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-size: 12.5px; }
+.pf-st .pf-lctl .spoor.st { height: 40px; }
+.pf-st .pf-lctl.rij.sub .spoor.st { height: 30px; }
+.pf-st .pf-lctl.rij.sub .band { top: 7px; height: 16px; background: #9DB2D6; }
 .pf-st .pf-lct.st-mat { grid-template-columns: minmax(0, 1fr) 80px 56px; }
 .pf-st .pf-lct.st-matw { grid-template-columns: minmax(0, 1fr) 80px minmax(0, 1fr) 56px; }
 .pf-st .pf-lct.st-ond { grid-template-columns: 150px minmax(0, 1fr) 56px; }
 .pf-st .pf-lct.st-kies { grid-template-columns: 150px minmax(0, 1fr); color: var(--t-tekst-2); }
 .pf-st .pf-lct.st-kies .pf-mobveld { color: #101828; }
 .pf-st .pf-lct > span:last-child { text-align: right; }
-.pf-st .pf-lct.kop > span:last-child, .pf-st .pf-lct.st-pt > span:last-child, .pf-st .pf-lct.st-los > span:last-child { text-align: left; }
+.pf-st .pf-lct.kop > span:last-child, .pf-st .pf-lct.st-pt > span:last-child { text-align: left; }
 .pf-st .pf-lct .pf-dag .t-veld { height: 30px; box-sizing: border-box; border-radius: 0; padding: 0 6px; font-size: 12.5px; width: 100%; }
 .pf-st .pf-lct .pf-mobveld { margin-left: -7px; width: calc(100% + 7px); }
 .pf-st .pf-lct select.pf-mobveld { margin-left: -5px; padding-left: 2px; }

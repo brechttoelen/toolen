@@ -234,14 +234,14 @@ function voet(doc, plan, pb, ph) {
   doc.text(`blz. ${doc.getNumberOfPages()}`, pb - 14, ph - 7, { align: 'right' });
   doc.setTextColor(...ZWART);
 }
-function bol(doc, x, y, r, tekst, kleur, wit = true) {
+export function bol(doc, x, y, r, tekst, kleur, wit = true) {
   doc.setFillColor(...kleur); doc.setDrawColor(255); doc.setLineWidth(r * 0.12); doc.circle(x, y, r, 'FD');
   doc.setTextColor(...(wit ? [255, 255, 255] : ZWART)); doc.setFont('helvetica', 'bold'); doc.setFontSize(r * 3.2);
   doc.text(tekst, x, y + r * 0.42, { align: 'center' }); doc.setTextColor(...ZWART); doc.setLineWidth(0.2);
 }
 // Plaatsing zonder overlap: elk nummer en elk etiket zoekt een vrije plek rond zijn punt, met een lijntje naar het
 // symbool, zodat het nummer nooit over de generator, kast of verbruiker zelf valt.
-function plaatser(kader) {
+export function plaatser(kader) {
   const bezet = [];
   const binnen = (r) => r[0] >= kader.x + 1 && r[1] >= kader.y + 1 && r[2] <= kader.x + kader.b - 1 && r[3] <= kader.y + kader.h - 1;
   const vrij = (r) => binnen(r) && !bezet.some((o) => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1]);
@@ -249,7 +249,7 @@ function plaatser(kader) {
 }
 const RICHTINGEN = [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7], [0, -1], [0, 1], [-1, 0], [1, 0]];
 // Nummerbol naast het punt, met een lijntje ernaartoe.
-function bolNaast(doc, pl, x, y, r, tekst, kleur, afstand) {
+export function bolNaast(doc, pl, x, y, r, tekst, kleur, afstand) {
   let best = null;
   for (const f of [1, 1.6, 2.3, 3.2]) {
     for (const [dx, dy] of RICHTINGEN) { const cx = x + dx * afstand * f; const cy = y + dy * afstand * f; const rr = [cx - r - 0.6, cy - r - 0.6, cx + r + 0.6, cy + r + 0.6]; if (pl.vrij(rr)) { best = [cx, cy, rr]; break; } }

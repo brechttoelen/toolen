@@ -70,7 +70,7 @@ export default function FicheScherm({ planId }) {
       {actief === 'planning' && <TabPlanning f={f} planId={planId} naar={naar} />}
       {actief === 'leveranciers' && <TabLeveranciers f={f} />}
       {actief === 'machines' && <TabMachines f={f} naar={naar} />}
-      {actief === 'stroom' && <TabStroom f={f} />}
+      {actief === 'stroom' && <TabStroom f={f} naar={naar} />}
       {actief === 'laadlijst' && <TabLaadlijst f={f} />}
       {actief === 'catering' && <TabCatering f={f} />}
       {actief === 'budget' && <TabBudget f={f} />}

@@ -282,6 +282,7 @@ export default function Delen({
                 tabAan('leveranciers') && ['Bestelling per leverancier', [['Excel', () => naarFiche('leveranciers')]]],
                 tabAan('leveranciers') && ['Leverfiche per leverancier', [['PDF', () => naarFiche('leveranciers')]]],
                 tabAan('contacten') && ['Contacten', [['Excel', () => naarFiche('contacten', 'excel')], ['PDF', () => naarFiche('contacten', 'pdf')]]],
+                tabAan('stroom') && heeftModule('stroom') && ['Stroomnoden voor de leverancier', [['PDF', () => naarFiche('stroom', 'pdf')]]],
                 tabAan('machines') && ['Machines', [['Excel', () => naarFiche('machines', 'excel')]]],
                 tabAan('locaties') && ['Locaties voor de gemeente', [['Excel', () => naarFiche('locaties', 'excel')]]],
                 tabAan('catering') && ['Catering: bestelbonnen', [['Excel', () => naarFiche('catering')]]],

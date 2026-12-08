@@ -1,0 +1,160 @@
+'use client';
+
+// PDF "Stroomnoden voor de leverancier" (A4 liggend): een overzicht met de algemene gegevens en alle stroompunten,
+// daarna één blad per stroompunt met links de kaart (de verbruikers genummerd tegenover de bron) en rechts wat de
+// leverancier moet weten. Een stroompunt zonder plaats op de kaart krijgt een blad zonder kaart.
+import { jsPDF } from 'jspdf';
+import { maakPdf, indeling, passendeSchaal } from '../maps/pdf';
+import { plaatser, bolNaast } from '../maps/stroomDossier';
+import * as geo from '../maps/geo';
+
+const NAVY = [2, 32, 86]; const BLAUW = [3, 105, 161]; const GRIJS = [91, 100, 114]; const LIJN = [201, 206, 214]; const VLAK = [241, 243, 246];
+const PB = 297; const PH = 210; const M = 12;
+const veilig = (t) => String(t ?? '').replace(/→/g, '>').replace(/≈/g, '±').replace(/[‘’]/g, "'");
+
+function voet(doc, plan) {
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...GRIJS);
+  doc.text(veilig(`${plan.naam} · Stroomnoden · versie van ${new Date().toLocaleDateString('nl-BE')}`), M, PH - 6);
+  doc.text(`blz. ${doc.getNumberOfPages()}`, PB - M, PH - 6, { align: 'right' });
+  doc.setTextColor(0);
+}
+// Rijen met een label links en de waarde rechts (meerdere regels mag). Geeft de nieuwe y terug.
+function feiten(doc, x, y, b, rijen, labelB = 34) {
+  doc.setFontSize(8.5); doc.setLineWidth(0.15); doc.setDrawColor(...LIJN);
+  for (const [l, v] of rijen) {
+    const regels = doc.splitTextToSize(veilig(v), b - labelB - 4);
+    const h = Math.max(1, regels.length) * 3.9 + 2.6;
+    doc.setFillColor(...VLAK); doc.rect(x, y, labelB, h, 'F');
+    doc.rect(x, y, b, h);
+    doc.setFont('helvetica', 'bold'); doc.text(veilig(l), x + 2, y + 4.3);
+    doc.setFont('helvetica', 'normal'); doc.text(regels, x + labelB + 2, y + 4.3);
+    y += h;
+  }
+  return y;
+}
+// Tabel met een kop. kol: [{ t, b, r? }]. Geeft de nieuwe y terug; nieuweBlz() begint een blad en geeft de start-y.
+function tabel(doc, x, y, kol, rijen, { maxY = PH - 12, nieuweBlz = null, pt = 8.5 } = {}) {
+  const b = kol.reduce((t, k) => t + k.b, 0);
+  const kop = () => {
+    doc.setFillColor(...VLAK); doc.rect(x, y, b, 5.6, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...GRIJS);
+    let cx = x; for (const k of kol) { doc.text(veilig(k.t), k.r ? cx + k.b - 1.5 : cx + 1.5, y + 3.9, k.r ? { align: 'right' } : undefined); cx += k.b; }
+    doc.setTextColor(0); y += 5.6;
+  };
+  kop();
+  doc.setLineWidth(0.15); doc.setDrawColor(...LIJN);
+  for (const rij of rijen) {
+    doc.setFontSize(pt);
+    const cellen = rij.map((c, i) => doc.splitTextToSize(veilig(c), kol[i].b - 3));
+    const h = Math.max(...cellen.map((c) => c.length), 1) * 3.8 + 2.2;
+    if (y + h > maxY && nieuweBlz) { y = nieuweBlz(); kop(); doc.setFontSize(pt); }
+    let cx = x;
+    cellen.forEach((c, i) => { doc.setFont('helvetica', kol[i].vet ? 'bold' : 'normal'); doc.text(c, kol[i].r ? cx + kol[i].b - 1.5 : cx + 1.5, y + 4, kol[i].r ? { align: 'right' } : undefined); cx += kol[i].b; });
+    y += h; doc.line(x, y, x + b, y);
+  }
+  return y;
+}
+const titel = (doc, x, y, t, sub = '') => {
+  doc.setTextColor(...NAVY); doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text(doc.splitTextToSize(veilig(t), PB - 2 * M)[0], x, y);
+  if (sub) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...GRIJS); doc.text(veilig(sub), x, y + 5); }
+  doc.setTextColor(0);
+};
+const tussenkop = (doc, x, y, t) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...NAVY); doc.text(veilig(t), x, y); doc.setTextColor(0); return y + 2.5; };
+
+// Wat de leverancier over één stroompunt moet weten, in een kolom van breedte b. Loopt het blad vol, dan gaat het
+// verder op een nieuw blad over de volle breedte.
+function puntBlok(doc, plan, p, x, y, b) {
+  let bx = x; let bb = b;
+  const nieuw = () => { voet(doc, plan); doc.addPage([PB, PH], 'landscape'); bx = M; bb = PB - 2 * M; titel(doc, M, 16, `${p.code} · ${p.naam} (vervolg)`); return 24; };
+  doc.setTextColor(...NAVY); doc.setFont('helvetica', 'bold'); doc.setFontSize(14);
+  const tr = doc.splitTextToSize(veilig(`${p.code} · ${p.naam}`), bb); doc.text(tr, bx, y); y += tr.length * 5.6;
+  if (p.sub) { doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...GRIJS); doc.text(doc.splitTextToSize(veilig(p.sub), bb)[0], bx, y); y += 4.5; }
+  doc.setTextColor(0); y += 1;
+  y = feiten(doc, bx, y, bb, p.rijen, 30);
+  if (p.verbruikers.length) {
+    y += 7; if (y > PH - 40) y = nieuw();
+    y = tussenkop(doc, bx, y, 'Verbruikers');
+    const uren = p.verbruikers.some((v) => v.uren);
+    const kol = uren
+      ? [{ t: 'Nr', b: 8, vet: true }, { t: 'Verbruiker', b: bb * 0.32, vet: true }, { t: 'Aansluiting', b: bb * 0.26 }, { t: 'kW', b: 11, r: true }, { t: 'Uren', b: bb - 19 - bb * 0.58 }]
+      : [{ t: 'Nr', b: 8, vet: true }, { t: 'Verbruiker', b: bb * 0.46, vet: true }, { t: 'Aansluiting', b: bb - 19 - bb * 0.46 }, { t: 'kW', b: 11, r: true }];
+    y = tabel(doc, bx, y, kol, p.verbruikers.map((v) => (uren ? [v.nr, v.naam, v.aansluiting, v.kw, v.uren || ''] : [v.nr, v.naam, v.aansluiting, v.kw])), { nieuweBlz: nieuw, pt: 8 });
+  }
+  if (p.materiaal.length) {
+    y += 7; if (y > PH - 30) y = nieuw();
+    y = tussenkop(doc, bx, y, 'Materiaal');
+    y = tabel(doc, bx, y, [{ t: 'Aantal', b: 16, r: true }, { t: 'Materiaal', b: bb - 16, vet: true }], p.materiaal.map((m) => [m.aantal, m.naam]), { nieuweBlz: nieuw, pt: 8 });
+  }
+  return y;
+}
+
+export async function stroomnodenPdf({ plan, lagen, items, elementenMap, gegevens, voortgang = () => {} }) {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [PB, PH], compress: true });
+  const meldingen = [];
+
+  // 1. Overzicht.
+  titel(doc, M, 17, `Stroomnoden · ${plan.naam}`, gegevens.sub);
+  let y = feiten(doc, M, 27, 150, gegevens.kop, 38) + 9;
+  const nieuweBlz = (t) => () => { voet(doc, plan); doc.addPage([PB, PH], 'landscape'); titel(doc, M, 17, t); return 25; };
+  if (gegevens.punten.length) {
+    y = tussenkop(doc, M, y, 'Stroompunten');
+    y = tabel(doc, M, y, [{ t: '', b: 10, vet: true }, { t: 'Stroompunt', b: 70, vet: true }, { t: 'Oplossing', b: 62 }, { t: 'Inschatting', b: 26 }, { t: 'Draaitijd', b: 85 }, { t: 'Uren', b: 20, r: true }],
+      gegevens.punten.map((p) => [p.code, p.sub ? `${p.naam}\n${p.sub}` : p.naam, p.oplossing, p.inschatting, p.draaitijd, p.uren]), { nieuweBlz: nieuweBlz('Stroompunten (vervolg)') });
+  }
+  if (gegevens.materiaal.length) {
+    y += 9; if (y > PH - 40) y = nieuweBlz('Algemeen materiaal')();
+    y = tussenkop(doc, M, y, 'Algemeen materiaal');
+    tabel(doc, M, y, [{ t: 'Aantal', b: 20, r: true }, { t: 'Materiaal', b: 120, vet: true }, { t: 'Waarvoor', b: 133 }], gegevens.materiaal.map((m) => [m.aantal, m.naam, m.waarvoor || '']), { nieuweBlz: nieuweBlz('Algemeen materiaal (vervolg)') });
+  }
+  voet(doc, plan);
+
+  // 2. Eén blad per stroompunt.
+  const ondergrond = plan.basiskaart === 'stratenkaart' ? 'lijntekening' : plan.basiskaart || 'luchtfoto';
+  const inst0 = { papier: 'A4', orientatie: 'liggend', ondergrond, legende: false, stuklijst: false, maten: false, dpi: 130, raster: { aan: false }, lagen: lagen.filter((l) => l.printbaar !== false).map((l) => l.id), doek: false, toebehoren: 'nooit', onderleggers: true, titelblok: false };
+  const L = indeling(inst0);
+  const PANEEL = 104; // breedte van de kolom rechts
+  const kaartB = L.kader.b - PANEEL;
+  let n = 0;
+  for (const p of gegevens.punten) {
+    n += 1; voortgang(`${p.code} · ${p.naam} (${n} van ${gegevens.punten.length})`);
+    const opKaart = [p.pos, ...p.verbruikers.map((v) => v.pos)].filter(Boolean);
+    if (!opKaart.length) {
+      doc.addPage([PB, PH], 'landscape');
+      puntBlok(doc, plan, p, M, 18, PB - 2 * M);
+      voet(doc, plan); continue;
+    }
+    const eigen = new Set(p.itemIds);
+    const lijst = items.map((it) => (eigen.has(it.id) ? it : { ...it, naam: '', stijl: { ...(it.stijl || {}), dekking: 0.3, vuldekking: 0.05 } }));
+    const kader = geo.kader(opKaart.map((c) => ({ type: 'Point', coordinates: c })));
+    const schaal = Math.max(250, passendeSchaal(kaartB * 0.8, L.kader.h * 0.8, kader));
+    // Het midden schuift op, zodat alles in het stuk links van de kolom valt.
+    const lat = (kader[1] + kader[3]) / 2;
+    const centrum = [(kader[0] + kader[2]) / 2 + ((PANEEL / 2) * schaal / 1000) / (111320 * Math.cos((lat * Math.PI) / 180)), lat];
+    const r = await maakPdf({
+      plan, lagen, items: lijst, elementenMap, fase: null, voortgang: () => {}, doc,
+      inst: {
+        ...inst0, centrum, schaal,
+        erbij: ({ doc: dd, project, kader: k }) => {
+          dd.saveGraphicsState(); dd.rect(k.x, k.y, kaartB, k.h, null); dd.clip(); dd.discardPath();
+          const pl = plaatser({ x: k.x, y: k.y, b: kaartB, h: k.h });
+          const punten = p.verbruikers.filter((v) => v.pos).map((v) => ({ v, xy: project(v.pos) }));
+          const bron = p.pos ? project(p.pos) : null;
+          if (bron) pl.neem([bron[0] - 3, bron[1] - 3, bron[0] + 3, bron[1] + 3]);
+          for (const { xy: [x, yy] } of punten) pl.neem([x - 2, yy - 2, x + 2, yy + 2]);
+          if (bron) { for (const { xy: [x, yy] } of punten) { dd.setDrawColor(...NAVY); dd.setLineWidth(0.25); dd.setLineDashPattern([1.2, 1], 0); dd.line(bron[0], bron[1], x, yy); } dd.setLineDashPattern([], 0); }
+          if (bron) bolNaast(dd, pl, bron[0], bron[1], 4.6, p.code, NAVY, 10);
+          for (const { v, xy: [x, yy] } of punten) bolNaast(dd, pl, x, yy, 3, String(v.nr), BLAUW, 7);
+          dd.restoreGraphicsState();
+          // De kolom rechts, over de kaart heen.
+          dd.setFillColor(255, 255, 255); dd.rect(k.x + kaartB, k.y - 0.5, PANEEL + 0.5, k.h + 1, 'F');
+          dd.setDrawColor(...LIJN); dd.setLineWidth(0.2); dd.rect(k.x, k.y, kaartB, k.h);
+          dd.setFont('helvetica', 'normal'); dd.setFontSize(7); dd.setTextColor(...GRIJS); dd.text(`Schaal 1:${schaal}`, k.x + 2, k.y + k.h - 2); dd.setTextColor(0);
+          puntBlok(dd, plan, p, k.x + kaartB + 6, k.y + 6, PANEEL - 6);
+          voet(dd, plan);
+        },
+      },
+    });
+    meldingen.push(...(r.meldingen || []));
+  }
+  return { doc, meldingen: [...new Set(meldingen)] };
+}

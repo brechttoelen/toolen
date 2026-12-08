@@ -30,6 +30,7 @@ import * as geo from './geo';
 import { wisselVoertuig } from './voertuigWissel';
 import { stroomVan, ROLLEN, FASEN_EL, AANSLUITINGEN, KABELTYPES, kabelBestelling, kabelLengtesVan, kabelLengte, isMonoKnoop, doorlusGroepen } from './stroom';
 import { alsStroomItem, UITGANG_TYPES, isStroomVa } from './vasteAansluitingen';
+import StroompuntKeuze from './StroompuntKeuze';
 import { publiekeUrl } from './db';
 import { AttestenBewerken } from './attesten';
 import { FotoStrook } from './fotos';
@@ -1564,6 +1565,7 @@ export function StroomSectie({ item, el, items, elementenMap, ro, isLijn, onZet,
           {rollen.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
         </select>
       </label>
+      {heeftModule('fiche') && !item.vast && <StroompuntKeuze item={item} rol={st.rol} ro={ro} onZet={onZet} />}
       {st.rol === 'bron' && (
         <div className="fm-raster3">
           <Veld label="Vermogen" eenheid="kVA" soort="number" waarde={st.kva ?? ''} onBewaar={(v) => onZet({ kva: getalOf(v) })} uitgeschakeld={ro} />
