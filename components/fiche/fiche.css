@@ -1116,7 +1116,7 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-st .pf-lct.st-groep { display: block; padding: 7px 16px; background: #FAFBFC; font-size: 12px; font-weight: 700; }
 .pf-st .pf-lct.st-los { grid-template-columns: minmax(0, 1.5fr) 60px minmax(0, 1fr) 90px 280px; gap: 0 14px; }
 .pf-st .pf-lct.st-lijn { grid-template-columns: 30px 150px 74px 74px minmax(0, 1fr) 56px; }
-.pf-st .pf-lct.st-vb { grid-template-columns: minmax(0, 1fr) 200px 200px 70px 240px 90px 70px; }
+.pf-st .pf-lct.st-vb { grid-template-columns: 22px minmax(0, 1fr) 200px 200px 70px 240px 90px 70px; }
 .pf-st .pf-lct.st-bron { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 120px 280px; gap: 0 14px; }
 .pf-st .pf-lct.st-pl { grid-template-columns: minmax(0, 1fr) 132px 60px 60px 52px; }
 .pf-st .pf-lct.st-acties { display: flex; justify-content: flex-end; gap: 16px; background: #FAFBFC; }
@@ -1146,7 +1146,7 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 @media (max-width: 900px) {
   .pf-st .pf-lclijst { overflow-x: auto; }
   .pf-st .pf-lct.st-pt { min-width: 860px; }
-  .pf-st .pf-lct.st-vb { min-width: 860px; grid-template-columns: minmax(0, 1.3fr) 130px 150px 52px 190px 76px 52px; }
+  .pf-st .pf-lct.st-vb { min-width: 890px; grid-template-columns: 22px minmax(0, 1.3fr) 130px 150px 52px 190px 76px 52px; }
   .pf-st .pf-lcblok:has(.st-vb) { overflow-x: auto; }
 }
 
@@ -1177,3 +1177,6 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-st .pf-stnaam.aan { color: var(--t-blauw); font-weight: 700; }
 .pf-st .pf-lcfeiten { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 28px; }
 @media (max-width: 900px) { .pf-st .pf-lcfeiten { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pf-st .pf-lct.st-vb input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: #0B1F3F; cursor: pointer; }
+.pf-st .st-bulk { align-items: center; }
+.pf-st .st-bulk > span { font-size: 12.5px; font-weight: 600; color: var(--t-tekst-2); }

@@ -188,6 +188,7 @@ function zetStroom(f, item, patch) {
 const koppel = (f, item, puntId) => zetStroom(f, item, { stroompunt: puntId });
 // Wie staat in voor de aansluiting van een verbruiker: een leverancier, of de organisator zelf ('eigen').
 const EIGEN = 'eigen';
+const BULK_AANSLUITING = [['16|L1', '1 × 16 A mono'], ['32|L1', '1 × 32 A mono'], ['16|3F', '1 × 16 A 3F'], ['32|3F', '1 × 32 A 3F'], ['63|3F', '1 × 63 A 3F'], ['125|3F', '1 × 125 A 3F']];
 const partijNaam = (leveranciers, id) => (id === EIGEN ? 'Organisator' : (leveranciers || []).find((x) => x.id === id)?.naam || '');
 
 export default function TabStroom({ f, naar }) {
@@ -499,12 +500,30 @@ function Punt({ f, p: bron, hybriden = [], kaartV, beeld, puntVanRef, locs, plek
   const [p, zet] = useNaElkaar(bron, (patch) => f.wijzig('stroompunten', bron.id, patch));
   const lijst = (k) => (fn) => zet((x) => ({ [k]: fn(x[k] || []) }));
   const [vers, setVers] = useState(null);
+  const [keuze, setKeuze] = useState(() => new Set()); // aangevinkte verbruikers, voor een wijziging in één keer
   const [urenOpen, setUrenOpen] = useState(null); // de verbruiker waarvan de eigen uren open staan
   const { dagNr, volgende } = dagHulp(plan);
   const vanKaart = kaartV.filter((v) => v.punt === p.id);
   const vrij = kaartV.filter((v) => !v.punt);
   const eigen = p.verbruikers || [];
+  const alleIds = [...vanKaart.map((v) => v.id), ...eigen.map((v) => v.id)];
+  const nKeuze = alleIds.filter((id) => keuze.has(id)).length;
   const zetV = (id, patch) => lijst('verbruikers')((ls) => ls.map((v) => (v.id === id ? { ...v, ...patch } : v)));
+  // Meerdere verbruikers tegelijk: wie aansluit, of welke aansluiting.
+  const vink = (id) => s && <input type="checkbox" checked={keuze.has(id)} aria-label="Kiezen" onChange={() => setKeuze((k) => { const n = new Set(k); if (n.has(id)) n.delete(id); else n.add(id); return n; })} />;
+  const inBulk = async (kaartPatch, fichePatch) => {
+    for (const v of vanKaart) if (keuze.has(v.id)) await zetStroom(f, v.item, kaartPatch(v.item));
+    if (eigen.some((v) => keuze.has(v.id))) lijst('verbruikers')((ls) => ls.map((v) => (keuze.has(v.id) ? { ...v, ...fichePatch } : v)));
+  };
+  const bulkWie = (x) => inBulk(() => ({ partij: x || null }), { partij: x || null });
+  const bulkAansluiting = (k) => {
+    const [a, fase] = k.split('|'); const ampere = Number(a); const tekst = `1 × ${ampere} A ${fase === '3F' ? '3F' : 'mono'}`;
+    return inBulk((it) => {
+      const so = it.velden?.stroom || {}; const el = (f.elementen || []).find((e) => e.id === it.element_id);
+      const basis = Array.isArray(el?.eigenschappen?.aansluitingen) && el.eigenschappen.aansluitingen.length ? el.eigenschappen.aansluitingen : so.aansluitingen || [];
+      return basis.length ? { aansluitingen: basis.map((_, i) => ({ ...(so.aansluitingen?.[i] || {}), ampere, fase })) } : { ampere, fase };
+    }, { aansluiting: tekst });
+  };
   const kw = kwTotaal(vanKaart) + kwTotaal(eigen);
   const vast = p.soort === 'vast';
   const opwek = !vast || (!!p.vast_id && !!p.item_id); // onderdelen, opstelling en bijtanken tonen
@@ -590,13 +609,19 @@ function Punt({ f, p: bron, hybriden = [], kaartV, beeld, puntVanRef, locs, plek
       </div>
 
       <section className="pf-lcblok">
-        <h3>Verbruikers{s && <span className="acties">
+        <h3>Verbruikers{nKeuze > 0 && <span className="acties st-bulk">
+          <span>{nKeuze} gekozen</span>
+          <select className="pf-lckoppel" value="" aria-label="Sluit aan, voor de gekozen verbruikers" onChange={(e) => e.target.value && bulkWie(e.target.value === '~leeg' ? '' : e.target.value)}><option value="">Sluit aan</option><option value={EIGEN}>Organisator</option>{leveranciers.map((x) => <option key={x.id} value={x.id}>{x.naam}</option>)}<option value="~leeg">Niemand</option></select>
+          <select className="pf-lckoppel" value="" aria-label="Aansluiting, voor de gekozen verbruikers" onChange={(e) => e.target.value && bulkAansluiting(e.target.value)}><option value="">Aansluiting</option>{BULK_AANSLUITING.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+          <button type="button" className="pf-link" onClick={() => setKeuze(new Set())}>Keuze wissen</button>
+        </span>}{s && nKeuze === 0 && <span className="acties">
           {vrij.length > 0 && <select className="pf-lckoppel" value="" aria-label="Verbruiker van de kaart koppelen" onChange={(e) => { const v = vrij.find((x) => x.id === e.target.value); if (v) koppel(f, v.item, p.id); }}><option value="">Van de kaart koppelen</option>{vrij.map((v) => <option key={v.id} value={v.id}>{v.naam}{v.tekst ? ` · ${v.tekst}` : ''}</option>)}</select>}
           <button type="button" className="pf-link" onClick={() => { const id = nieuwId(); setVers(id); lijst('verbruikers')((ls) => [...ls, { id, naam: '', aansluiting: '', kw: null }]); }}>+ Verbruiker</button>
         </span>}</h3>
-        {(vanKaart.length > 0 || eigen.length > 0 || hybriden.length > 0) && <div className="pf-lct st-vb kop"><span>Verbruiker</span><span>Aansluiting</span><span>Sluit aan</span><span className="r">kW</span><span>Uren</span><span>Via</span><span /></div>}
+        {(vanKaart.length > 0 || eigen.length > 0 || hybriden.length > 0) && <div className="pf-lct st-vb kop"><span>{s && <input type="checkbox" aria-label="Alles kiezen" checked={alleIds.length > 0 && alleIds.every((id) => keuze.has(id))} onChange={(e) => setKeuze(new Set(e.target.checked ? alleIds : []))} />}</span><span>Verbruiker</span><span>Aansluiting</span><span>Sluit aan</span><span className="r">kW</span><span>Uren</span><span>Via</span><span /></div>}
         {vanKaart.map((v) => [
           <div key={v.id} className="pf-lct st-vb">
+            <span>{vink(v.id)}</span>
             <b>{v.naam}{v.wat && <span className="pf-stwat">{v.wat}</span>}</b><span className="u">{v.tekst || <i>–</i>}</span>{wieKeuze(v.naam, v.partij, (x) => zetStroom(f, v.item, { partij: x }))}<span className="r u">{v.kw ? getalTekst(v.kw) : <i>–</i>}</span>
             {urenKnop(v.id, v.uren)}
             <a className="lk" href={`/maps/${plan.id}?${v.binnen ? `binnen=${v.item.velden.binnen.host}` : `item=${v.id}`}`}>{v.binnen ? 'Binnenplan' : 'Kaart'}</a>
@@ -606,6 +631,7 @@ function Punt({ f, p: bron, hybriden = [], kaartV, beeld, puntVanRef, locs, plek
         ])}
         {eigen.map((v) => [
           <div key={v.id} className="pf-lct st-vb">
+            <span>{vink(v.id)}</span>
             <Bewaarveld klasse="pf-mobveld vet" waarde={v.naam || ''} uit={!s} label="Verbruiker" placeholder="bv. Finish truck" selecteer={v.id === vers} onBewaar={(x) => zetV(v.id, { naam: x.trim() })} />
             <Bewaarveld klasse="pf-mobveld" waarde={v.aansluiting || ''} uit={!s} label="Aansluiting" placeholder="bv. 1 × 63 A 3F" onBewaar={(x) => zetV(v.id, { aansluiting: maal(x) })} />
             {wieKeuze(v.naam || 'verbruiker', v.partij, (x) => zetV(v.id, { partij: x }))}
@@ -618,6 +644,7 @@ function Punt({ f, p: bron, hybriden = [], kaartV, beeld, puntVanRef, locs, plek
         ])}
         {hybriden.map(({ q, b }) => (
           <div key={q.id} className="pf-lct st-vb">
+            <span />
             <b>{b.naam}<span className="pf-stwat">{b.tekst}, hybride met {q.code ? `${q.code} · ` : ''}{q.naam}</span></b><span className="u"><i>–</i></span>
             <span className="u">{partijNaam(leveranciers, q.leverancier_id) || <i>–</i>}</span><span className="r u"><i>–</i></span><span />
             {b.item ? <a className="lk" href={`/maps/${plan.id}?item=${b.item.id}`}>Kaart</a> : <span />}<span />
