@@ -513,7 +513,8 @@ function Punt({ f, p: bron, hybriden = [], kaartV, beeld, puntVanRef, locs, plek
   const zetO = (id, patch) => lijst('samenstelling')((ls) => ls.map((o) => (o.id === id ? { ...o, ...patch } : o)));
   const leveranciers = useMemo(() => [...(f.d.leveranciers || [])].filter((x) => x.actief !== false).sort((a, b) => a.naam.localeCompare(b.naam, 'nl')), [f.d.leveranciers]);
   const ref = refVan(p);
-  const bronnen = beeld.bronnen.filter((b) => b.ref === ref || !puntVanRef.has(b.ref));
+  // Vrij als hoofdbron: ook een bron die er bij een ander stroompunt enkel bij staat (hybride).
+  const bronnen = beeld.bronnen.filter((b) => { const q = puntVanRef.get(b.ref); return b.ref === ref || !q || refVan(q) !== b.ref; });
   const generatoren = beeld.bronnen.filter((b) => b.item);
   const register = vastFeiten(beeld.bronnen.find((b) => b.ref === vaRef(p))?.va);
   // Ook een aansluiting die zelf al een stroompunt is: ze blijft dat, en springt hier bij.
