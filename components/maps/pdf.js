@@ -255,7 +255,7 @@ export async function maakPdf({ plan, lagen, items, elementenMap, fase, inst, vo
 
     // Items: dezelfde omzetting als de kaart (dubbele lijnen, pijlen, maatlijnen, iconen …).
     const tbTonen = inst.toebehoren === 'altijd' || (inst.toebehoren !== 'nooit' && schaal <= 500);
-    const { vormen: vormen0, labels: symbolen } = naarGeojson(zichtbaar, lagenMap, elementenMap, { verbergElementen: plan.instellingen?.verborgen_elementen, doek: inst.doek !== false, toebehoren: tbTonen, doeknaam: inst.doek !== false && inst.doeknaam === true, heknummers: tbTonen, focus: inst.focus || null });
+    const { vormen: vormen0, labels: symbolen } = naarGeojson(zichtbaar, lagenMap, elementenMap, { camNamen: inst.camNamen !== false, verbergElementen: plan.instellingen?.verborgen_elementen, doek: inst.doek !== false, toebehoren: tbTonen, doeknaam: inst.doek !== false && inst.doeknaam === true, heknummers: tbTonen, focus: inst.focus || null });
     // Focus: van wat gedimd is geen tekening per hek of stuk (de zichtlijn blijft). Dat is in een PDF het zwaarste deel
     // en op de achtergrond ziet niemand het.
     const vormen = inst.focus ? { ...vormen0, features: vormen0.features.filter((f) => !(f.properties?.gedimd && f.properties?.stuk)) } : vormen0;

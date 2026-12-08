@@ -72,7 +72,7 @@ function Kaart({ plan, punten, lijnen = [], sleutel, onKies = null, vol = null, 
     const { punten, lijnen, vol, vast, focus, onKies, vastGekozen } = nu.current; // altijd de laatste stand, ook als de kaart later klaar is
     x.markers.forEach((m) => m.remove()); x.markers = [];
     if (vol) {
-      const { vormen, labels } = x.stijl.naarGeojson(vol.items, vol.lagenMap, vol.elementenMap, { verbergElementen: vol.verberg, focus });
+      const { vormen, labels } = x.stijl.naarGeojson(vol.items, vol.lagenMap, vol.elementenMap, { verbergElementen: vol.verberg, focus, camNamen: false });
       x.stijl.zorgVoorPatronen(x.map, vormen.features, labels.features);
       x.map.getSource('fm-vormen')?.setData(vormen); x.map.getSource('fm-labels')?.setData(labels);
     }

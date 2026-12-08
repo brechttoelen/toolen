@@ -1427,7 +1427,7 @@ export function losseFeatures(features) {
   return uit;
 }
 
-export function naarGeojson(items, lagenMap, elementenMap, { verborgenLagen = new Set(), actieveFase = null, verbergElementen = [], doek = true, toebehoren = true, doeknaam = true, heknummers = true, verdieping = null, focus = null, hulplijnen = false } = {}) {
+export function naarGeojson(items, lagenMap, elementenMap, { verborgenLagen = new Set(), actieveFase = null, verbergElementen = [], doek = true, toebehoren = true, doeknaam = true, heknummers = true, camNamen = true, verdieping = null, focus = null, hulplijnen = false } = {}) {
   const verbergEl = new Set(verbergElementen || []);
   let vormen = [];
   let labels = [];
@@ -1438,8 +1438,8 @@ export function naarGeojson(items, lagenMap, elementenMap, { verborgenLagen = ne
   // Parkings en fietsstallingen (vlakken van Mobiliteit) liggen altijd onderaan: wagens, hekken en rijplaten erbovenop.
   const onderaan = (x) => (x.velden?.mob && x.geometrie?.type === 'Polygon' ? 0 : 1);
   const lijst = [...items].sort((a, b) => onderaan(a) - onderaan(b) || verdVan(a) - verdVan(b) || (Number(a.volgorde) || 0) - (Number(b.volgorde) || 0));
-  const cache = cacheVoor(elementenMap, [doek, toebehoren, doeknaam, heknummers, hulplijnen].join());
-  const ctx = { lagenMap, elementenMap, doek, toebehoren, doeknaam, heknummers, hulplijnen };
+  const cache = cacheVoor(elementenMap, [doek, toebehoren, doeknaam, heknummers, hulplijnen, camNamen].join());
+  const ctx = { lagenMap, elementenMap, doek, toebehoren, doeknaam, heknummers, hulplijnen, camNamen };
   const getoond = [];
   for (const it of lijst) {
     if (it.verborgen) continue;
@@ -1513,7 +1513,7 @@ export function naarGeojson(items, lagenMap, elementenMap, { verborgenLagen = ne
 }
 
 // Eén item tekenen (eerste ronde): alle vormen en labels van bovenaf.
-function tekenItem(it, { lagenMap, elementenMap, doek, toebehoren, doeknaam, heknummers, hulplijnen }, { vormen, labels, naVormen }) {
+function tekenItem(it, { lagenMap, elementenMap, doek, toebehoren, doeknaam, heknummers, hulplijnen, camNamen = true }, { vormen, labels, naVormen }) {
   {
     const laag = lagenMap.get(it.laag_id);
     const el = it.element_id ? elementenMap.get(it.element_id) : null;
@@ -1845,7 +1845,8 @@ function tekenItem(it, { lagenMap, elementenMap, doek, toebehoren, doeknaam, hek
     if (it.soort === 'element' && vorm === 'lijn' && isKabelcam(el)) { const kc = kabelcamFeatures(it, el, elementenMap, basis); vormen.push(...kc.vormen); labels.push(...kc.labels); }
     // Camerastelling (bibliotheek of gebouwd) of een losse TV-camera: uitgezoomd (tot CAMERA_ZOOM) een paars bolletje
     // met label zoals een camerapunt ("CAM4 86x op 1,5 m"); van daar af de eigen tekening. minz/maxz = zoomvenster per feature.
-    if (it.soort === 'element' && vorm !== 'punt' && (isCameraStelling(el, it) || isLosseCamera(el))) {
+    // Enkel in de werkplek TV (camNamen): elders staat de stelling er gewoon als tekening, zonder bolletje of naam.
+    if (camNamen && it.soort === 'element' && vorm !== 'punt' && (isCameraStelling(el, it) || isLosseCamera(el))) {
       for (const lijst of [vormen, labels, naVormen]) for (let k = 0; k < lijst.length; k++) lijst[k] = { ...lijst[k], properties: { ...lijst[k].properties, minz: CAMERA_ZOOM } };
       const p = it.velden?.stelling?.camera ? stellingCameraPunt(it) : middelpunt(g);
       if (p) {

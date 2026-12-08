@@ -2170,7 +2170,7 @@ export default function Editor({ planId }) {
       }
       if (!d) {
         const s = st.current;
-        const { vormen, labels } = naarGeojson(l2, lagenMap, elementenMap, { verborgenLagen, actieveFase: s.actieveFase, verbergElementen: s.plan?.instellingen?.verborgen_elementen, hulplijnen: true });
+        const { vormen, labels } = naarGeojson(l2, lagenMap, elementenMap, { verborgenLagen, actieveFase: s.actieveFase, verbergElementen: s.plan?.instellingen?.verborgen_elementen, hulplijnen: true, camNamen: s.werkruimte === 'tv' });
         zorgVoorPatronen(map, vormen.features, labels.features);
         c = map._fmSleepCache = { sleutel: sleutelL, basis: l2, vormen, labels }; d = [0, 0];
       }
@@ -2414,7 +2414,7 @@ export default function Editor({ planId }) {
     if (!focus && hkFocus) focus = new Set([...hkFocus, geselecteerd, ...extra].filter(Boolean));
     if (!focus && wrFocus && !toonAlles) focus = new Set([...wrFocus, geselecteerd, ...extra].filter(Boolean));
     if (!focus && standNr != null && levens) focus = new Set([...zichtbaar.filter((x) => levens.has(x.id)).map((x) => x.id), geselecteerd, ...extra].filter(Boolean));
-    const { vormen, labels } = naarGeojson(zichtbaar, lagenMap, elementenMap, { verborgenLagen, actieveFase, verbergElementen: plan?.instellingen?.verborgen_elementen, verdieping: verdFilter, focus, hulplijnen: true });
+    const { vormen, labels } = naarGeojson(zichtbaar, lagenMap, elementenMap, { verborgenLagen, actieveFase, verbergElementen: plan?.instellingen?.verborgen_elementen, verdieping: verdFilter, focus, hulplijnen: true, camNamen: werkruimte === 'tv' });
     // Hulplijnen: tekenen klikt eraan vast.
     if (mapRef.current) mapRef.current._fmHulplijnen = zichtbaar.flatMap((it) => (it.parameters?.hulplijnen?.length ? hulplijnenVan(it).map((h) => h.geometrie) : []));
     // Kabels in de kleur van de stekker (blauw 230 V, rood 400 V) in de werkruimte Stroom.
