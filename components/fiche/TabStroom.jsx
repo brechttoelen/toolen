@@ -501,6 +501,7 @@ function Punt({ f, p: bron, hybriden = [], kaartV, beeld, puntVanRef, locs, plek
   const lijst = (k) => (fn) => zet((x) => ({ [k]: fn(x[k] || []) }));
   const [vers, setVers] = useState(null);
   const [keuze, setKeuze] = useState(() => new Set()); // aangevinkte verbruikers, voor een wijziging in één keer
+  const [kaartOpen, setKaartOpen] = useState(null); // de verbruiker waarvan de kaart open staat
   const [urenOpen, setUrenOpen] = useState(null); // de verbruiker waarvan de eigen uren open staan
   const { dagNr, volgende } = dagHulp(plan);
   const vanKaart = kaartV.filter((v) => v.punt === p.id);
@@ -622,12 +623,13 @@ function Punt({ f, p: bron, hybriden = [], kaartV, beeld, puntVanRef, locs, plek
         {vanKaart.map((v) => [
           <div key={v.id} className="pf-lct st-vb">
             <span>{vink(v.id)}</span>
-            <b>{v.naam}{v.wat && <span className="pf-stwat">{v.wat}</span>}</b><span className="u">{v.tekst || <i>–</i>}</span>{wieKeuze(v.naam, v.partij, (x) => zetStroom(f, v.item, { partij: x }))}<span className="r u">{v.kw ? getalTekst(v.kw) : <i>–</i>}</span>
+            <b>{v.pos ? <button type="button" className="pf-stnaam" aria-expanded={kaartOpen === v.id} onClick={() => setKaartOpen(kaartOpen === v.id ? null : v.id)}>{v.naam}{v.wat && <span className="pf-stwat">{v.wat}</span>}</button> : <>{v.naam}{v.wat && <span className="pf-stwat">{v.wat}</span>}</>}</b><span className="u">{v.tekst || <i>–</i>}</span>{wieKeuze(v.naam, v.partij, (x) => zetStroom(f, v.item, { partij: x }))}<span className="r u">{v.kw ? getalTekst(v.kw) : <i>–</i>}</span>
             {urenKnop(v.id, v.uren)}
             <a className="lk" href={`/maps/${plan.id}?${v.binnen ? `binnen=${v.item.velden.binnen.host}` : `item=${v.id}`}`}>{v.binnen ? 'Binnenplan' : 'Kaart'}</a>
             <span>{s && !v.viaBron && <button type="button" className="t-knop klein stil" title="Loskoppelen van dit stroompunt" onClick={() => koppel(f, v.item, null)}>Los</button>}</span>
           </div>,
           urenOpen === v.id && <Lijnen key={`${v.id}u`} ingebed plan={plan} lijnen={v.uren || []} uit={!s} wijzig={(fn) => { const l = fn(v.uren || []); zetStroom(f, v.item, { uren: l.length ? l : null }); }} />,
+          kaartOpen === v.id && <RijKaart key={`${v.id}k`} plan={plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={v.groepIds} onSluit={() => setKaartOpen(null)} />,
         ])}
         {eigen.map((v) => [
           <div key={v.id} className="pf-lct st-vb">
