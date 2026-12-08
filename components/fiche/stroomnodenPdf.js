@@ -148,7 +148,8 @@ export async function stroomnodenPdf({ plan, lagen, items, elementenMap: element
     const r = await maakPdf({
       plan, lagen, items: lijst, elementenMap, fase: null, voortgang: () => {}, doc,
       inst: {
-        ...inst0, centrum, schaal, focus: eigen, grijs: true, dimmen: 0.35,
+        ...inst0, centrum, schaal, focus: eigen, grijs: true, dimmen: 0.35, beeldKwaliteit: 0.68, // grijze, gedimde achtergrond: lichter bewaard scheelt de helft
+       
         erbij: ({ doc: dd, project, kader: k }) => {
           dd.saveGraphicsState(); dd.rect(k.x, k.y, kaartB, k.h, null); dd.clip(); dd.discardPath();
           const pl = plaatser({ x: k.x, y: k.y, b: kaartB, h: k.h });

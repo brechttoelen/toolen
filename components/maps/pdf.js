@@ -241,7 +241,7 @@ export async function maakPdf({ plan, lagen, items, elementenMap, fase, inst, vo
         const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; const cx = cv.getContext('2d'); cx.drawImage(im, 0, 0);
         const d = cx.getImageData(0, 0, cv.width, cv.height); const q = d.data;
         for (let i = 0; i < q.length; i += 4) { const g = 0.299 * q[i] + 0.587 * q[i + 1] + 0.114 * q[i + 2]; q[i] = q[i + 1] = q[i + 2] = g; }
-        cx.putImageData(d, 0, 0); og.beeld = cv.toDataURL('image/jpeg', 0.88);
+        cx.putImageData(d, 0, 0); og.beeld = cv.toDataURL('image/jpeg', Number(inst.beeldKwaliteit) > 0 ? Number(inst.beeldKwaliteit) : 0.88);
       } catch { /* blijft in kleur */ }
     }
     if (og.beeld) doc.addImage(og.beeld, 'JPEG', kader.x, kader.y, kader.b, kader.h, undefined, 'FAST');

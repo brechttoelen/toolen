@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import './kaartwerker';
-import { mobBerekening, mobVan, teltAls, isTbc, geldtOp, zoneFocus, parkingFocus } from './mobiliteit';
+import { mobBerekening, mobVan, teltAls, isTbc, geldtOp, zoneFocus, parkingFocus, loopTekst } from './mobiliteit';
 import { kader as bbox } from './geo';
 
 const g0 = (x, d = 0) => Number(x || 0).toLocaleString('nl-BE', { maximumFractionDigits: d });
@@ -112,7 +112,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
     return null;
   }, [r, p, g]);
   const weg = useMemo(() => {
-    const set = new Set(); const lijn = ['aanrijroute', 'shuttle', 'halte']; const inLijst = new Set(groepen.map((x) => x.id));
+    const set = new Set(); const lijn = ['aanrijroute', 'shuttle', 'looproute', 'halte']; const inLijst = new Set(groepen.map((x) => x.id));
     for (const it of r.items || []) {
       const m = mobVan(it); if (!m) continue;
       if (m.soort === 'zone') set.add(it.id);
@@ -177,6 +177,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
     ['Opstappunt', p.mob.opstap],
     ['Ingang', p.ingang ? [p.ingang.naam, p.ingang.eventzone?.naam].filter(Boolean).join(' · ') : ''],
     ['Shuttle', [...new Set((p.shuttles || []).map((x) => mobVan(x.it)?.uren).filter(Boolean))].join(', ')],
+    ...(p.looproutes || []).map((x) => [x.wijze === 'fiets' ? 'Fiets' : 'Te voet', loopTekst(x).split(' · ').slice(1).join(' · ') + ((r.ingangen || []).find((q) => q.it.id === x.naar) ? ` naar ${(r.ingangen || []).find((q) => q.it.id === x.naar).naam}` : '')]),
     ['Steward', p.mob.steward],
   ].filter((f) => f[1]) : [];
 

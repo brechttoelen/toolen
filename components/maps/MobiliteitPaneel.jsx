@@ -4,7 +4,7 @@
 // plaatsen, parkings, shuttles met hun capaciteit en fietsstallingen. Verkeer en Wegwijzers hebben hun eigen paneel.
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { ModusKeuze } from './SignalisatiePaneel';
-import { mobBerekening, mobVan, groepenUitLagen, KLEUREN, M2_PER_PLAATS, MARGE_M, TELT, teltAls, mobTypes, DAG_FUNCTIE, heeftDagFunctie } from './mobiliteit';
+import { mobBerekening, mobVan, groepenUitLagen, KLEUREN, M2_PER_PLAATS, MARGE_M, TELT, teltAls, mobTypes, DAG_FUNCTIE, heeftDagFunctie, loopTekst, LOOP_NAAM } from './mobiliteit';
 import { Icoon } from './iconen';
 import { vraagTekst } from './dialoog';
 
@@ -48,6 +48,39 @@ function ZoneEnDagen({ item, r, ro, onWijzig, dagen = true }) {
           </div>
         </div>
       )}
+    </>
+  );
+}
+
+// Wandel- of fietsroute naar de site: van welke parking, naar welke ingang, te voet of met de fiets, en de tijd.
+function LoopVelden({ item, r, ro, onWijzig }) {
+  const m = mobVan(item); const x = r.looproutes.find((q) => q.it.id === item.id);
+  const zet = (patch, extra = {}) => onWijzig({ velden: { ...(item.velden || {}), mob: { ...m, ...patch } }, ...extra });
+  const wijze = m.wijze === 'fiets' ? 'fiets' : 'voet';
+  return (
+    <>
+      <div className="fm-raster2">
+        <label className="fm-veld">Van
+          <select value={m.van || ''} disabled={ro} onChange={(e) => zet({ van: e.target.value || null })}>
+            <option value="">Alle parkings van de zone</option>
+            {r.parkings.map((q) => <option key={q.it.id} value={q.it.id}>{q.naam}</option>)}
+          </select>
+        </label>
+        <label className="fm-veld">Naar
+          <select value={m.naar || ''} disabled={ro} onChange={(e) => zet({ naar: e.target.value || null })}>
+            <option value="">Geen ingang</option>
+            {(r.ingangen || []).map((q) => <option key={q.it.id} value={q.it.id}>{q.naam}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="fm-raster2">
+        <label className="fm-veld">Soort
+          <select value={wijze} disabled={ro} onChange={(e) => zet({ wijze: e.target.value }, { stijl: { ...(item.stijl || {}), kleur: e.target.value === 'fiets' ? '#7C3AED' : '#15803D', streep: e.target.value === 'fiets' ? 'streep' : 'stip' } })}>
+            <option value="voet">{LOOP_NAAM.voet}</option><option value="fiets">{LOOP_NAAM.fiets}</option>
+          </select>
+        </label>
+        <label className="fm-veld">Minuten<GetalVeld waarde={m.minuten} placeholder={x ? String(x.berekend) : ''} breed={70} uit={ro} onBewaar={(v) => zet({ minuten: v })} /></label>
+      </div>
     </>
   );
 }
@@ -123,6 +156,9 @@ function ParkingKaart({ item, r, onKiesItem, planId, perDag, v = null }) {
         {!p.shuttles.length && !p.haltes.length && !hm.opstap && <div className="leeg">Geen shuttle{dagNaam ? ` op ${dagNaam.toLowerCase()}` : ''}.</div>}
         {v?.opstap}
       </Regel>
+      {(p.looproutes || []).length > 0 && <Regel titel="Te voet of met de fiets">
+        {p.looproutes.map((x) => rij(x.it.id, x.naam, loopTekst(x), x.it.id))}
+      </Regel>}
       {v?.ingang && <Regel titel="Ingang">{p.ingang && <div className="fm-mobkaart-rij"><span>{p.ingang.eventzone?.naam || 'Ingang'}</span><b>{p.ingang.naam}</b></div>}{v.ingang}</Regel>}
       {v?.terrein && <Regel titel="Op het terrein en eigenaar" klap open={false}>{v.terrein}</Regel>}
       <Regel titel="Materiaal" tel={p.materiaal.length} klap open={p.materiaal.length <= 4}>
@@ -442,6 +478,16 @@ export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, sch
             })}
           </div>
           <div className="fm-sectie">
+            <div className="fm-kop" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>Wandel- en fietsroutes<span style={{ flex: 1 }} />{!ro && <><button type="button" className="fm-knop klein" onClick={() => onTool('looproute')}><Icoon naam="plus" maat={14} /> Te voet</button><button type="button" className="fm-knop klein" onClick={() => onTool('fietsroute')}><Icoon naam="plus" maat={14} /> Fiets</button></>}</div>
+            {r.looproutes.map((x) => (
+              <div key={x.it.id} className={`fm-mobshuttle${geselecteerd === x.it.id ? ' aan' : ''}`}>
+                <button type="button" className="kop" onClick={() => onKiesItem(x.it.id)}><b>{x.naam}</b><span className="stand">{loopTekst(x)}</span></button>
+                {geselecteerd === x.it.id && <LoopVelden item={x.it} r={r} ro={ro} onWijzig={(patch) => onWijzigItem(x.it.id, patch)} />}
+              </div>
+            ))}
+            {!r.looproutes.length && <div className="fm-sub">Nog geen wandel- of fietsroutes.</div>}
+          </div>
+          <div className="fm-sectie">
             <div className="fm-kop" style={{ display: 'flex', alignItems: 'center' }}>Haltes<span style={{ flex: 1 }} />{!ro && <button type="button" className="fm-knop klein" onClick={() => onTool('halte')}><Icoon naam="plus" maat={14} /> Halte</button>}</div>
             {r.haltes.map((h) => <button key={h.it.id} type="button" className={`fm-mobrij${geselecteerd === h.it.id ? ' aan' : ''}`} onClick={() => onKiesItem(h.it.id)}><span className="naam">{h.naam}</span></button>)}
             {!r.haltes.length && <div className="fm-sub">Nog geen haltes.</div>}
@@ -508,6 +554,17 @@ export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWij
     return (
       <div className="fm-sectie">
         <ParkingKaart item={item} r={r} onKiesItem={onKiesItem} planId={plan?.id} perDag={perDag} v={v} />
+      </div>
+    );
+  }
+  if (m.soort === 'looproute') {
+    const x = r.looproutes.find((q) => q.it.id === item.id);
+    return (
+      <div className="fm-sectie fm-mobsel">
+        <div className="fm-mobgroot"><b>{x ? `${x.minuten} min` : '–'}</b><span>{x ? `${LOOP_NAAM[x.wijze].toLowerCase()} · ${g0(x.km, 1)} km` : 'Geldt niet op de gekozen dag'}</span></div>
+        <LoopVelden item={item} r={r} ro={ro} onWijzig={onWijzig} />
+        {opDeWeg}
+        <ZoneEnDagen item={item} r={r} ro={ro} onWijzig={onWijzig} />
       </div>
     );
   }

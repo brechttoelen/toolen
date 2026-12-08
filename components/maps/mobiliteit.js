@@ -23,6 +23,8 @@
 //        | 'aanrijroute'  (lijn) groep, op: [dag-id] (leeg = elke dag)
 //        | 'halte'        (punt) naam, groep, op
 //        | 'shuttle'      (lijn) rittijd (min, enkele rit), bussen, zitplaatsen (per bus), wachttijd (min per halte)
+//        | 'looproute'    (lijn) wijze: 'voet' | 'fiets', van (id van de parking; leeg = alle parkings van de zone),
+//                                naar (id van de ingang), minuten (zelf; anders berekend uit de afstand), groep, op
 //        | 'fietsstalling' (vlak) plaatsen (zelf)
 // }
 // items.velden.mob_bij = id van de parking waar dit materiaal bij hoort | 'geen' | leeg (vanzelf, op plaats)
@@ -31,7 +33,11 @@ import { middelpunt, oppervlakte } from './geo';
 import { maten } from './stijl';
 import { isVoertuig, isParkeerlijn, lijnStukken } from './parkeren';
 
-export const MOB_MODI = [['parkeren', 'Parkeren'], ['shuttle', 'Shuttle'], ['fiets', 'Fiets'], ['verkeer', 'Verkeer'], ['wegwijzers', 'Wegwijzers']];
+// Wandel- en fietsroute van een parking naar de site: gemiddelde snelheid voor de tijd, en hoe ze heet.
+export const LOOP_KMU = { voet: 4.5, fiets: 15 };
+export const LOOP_NAAM = { voet: 'Te voet', fiets: 'Fiets' };
+export const loopTekst = (x) => `${LOOP_NAAM[x.wijze]} · ${String(Math.round(x.km * 10) / 10).replace('.', ',')} km · ${x.minuten} min`;
+export const MOB_MODI = [['parkeren', 'Parkeren'], ['shuttle', 'Naar de site'], ['fiets', 'Fiets'], ['verkeer', 'Verkeer'], ['wegwijzers', 'Wegwijzers']];
 export const M2_PER_PLAATS = 25; // parkeerplaats + aandeel rijweg (gangbare richtwaarde)
 export const ZIT_BUS = (el) => (/geleed|18 ?m/i.test(el?.naam || '') ? 120 : /bus/i.test(el?.naam || '') ? 80 : 0);
 export const KLEUREN = ['#EAB308', '#7C3AED', '#EC4899', '#2563EB', '#DC2626', '#16A34A', '#F97316', '#0EA5E9'];
@@ -286,14 +292,21 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
   // Aanrijroutes en zones: per kleurzone (doelgroep). Een parking volgt de route van haar zone, tenzij ze een eigen route heeft.
   const routes = zichtbaar.filter((i) => mobVan(i)?.soort === 'aanrijroute' && i.geometrie.type === 'LineString' && geldtOp(i, dagId)).map((it) => ({ it, naam: it.naam || 'Aanrijroute', groep: mobVan(it).groep || null, op: mobVan(it).op || [], km: turf.length(it.geometrie, { units: 'kilometers' }) }));
   const zones = zichtbaar.filter((i) => mobVan(i)?.soort === 'zone').map((it) => ({ it, naam: it.naam || 'Zone', groep: mobVan(it).groep || null }));
+  // Wandel- en fietsroutes naar de site: bij één parking (van), of bij alle parkings van de zone.
+  const looproutes = zichtbaar.filter((i) => mobVan(i)?.soort === 'looproute' && i.geometrie.type === 'LineString' && geldtOp(i, dagId)).map((it) => {
+    const m = mobVan(it); const wijze = m.wijze === 'fiets' ? 'fiets' : 'voet'; const km = turf.length(it.geometrie, { units: 'kilometers' });
+    const berekend = Math.max(1, Math.round((km / LOOP_KMU[wijze]) * 60));
+    return { it, naam: it.naam || LOOP_NAAM[wijze], wijze, groep: m.groep || null, van: m.van || null, naar: m.naar || null, km, berekend, minuten: Number(m.minuten) > 0 ? Number(m.minuten) : berekend };
+  });
   for (const p of parkings) {
     const eigen = p.mob.route ? routes.filter((x) => x.it.id === p.mob.route) : [];
     p.eigenRoute = eigen.length > 0;
     p.routes = eigen.length ? eigen : p.groep ? routes.filter((x) => x.groep === p.groep) : [];
     p.shuttles = p.groep ? shuttles.filter((x) => x.groep === p.groep) : [];
+    p.looproutes = looproutes.filter((x) => (x.van ? p.delen.some((d) => d.it.id === x.van) || p.it.id === x.van : !!p.groep && x.groep === p.groep));
     p.haltes = p.groep ? haltes.filter((x) => x.groep === p.groep) : [];
   }
-  for (const g of groepen) { g.routes = routes.filter((x) => x.groep === g.id); g.shuttles = shuttles.filter((x) => x.groep === g.id); g.haltes = haltes.filter((x) => x.groep === g.id); g.zones = zones.filter((x) => x.groep === g.id); }
+  for (const g of groepen) { g.routes = routes.filter((x) => x.groep === g.id); g.shuttles = shuttles.filter((x) => x.groep === g.id); g.looproutes = looproutes.filter((x) => x.groep === g.id || g.parkings.some((q) => q.looproutes.includes(x))); g.haltes = haltes.filter((x) => x.groep === g.id); g.zones = zones.filter((x) => x.groep === g.id); }
   const perUur = shuttles.reduce((t, s) => t + (s.perUur || 0), 0);
   // Fiets: rekken (fietsen per stuk uit de bibliotheek) en stallingen met een eigen aantal.
   const rekken = zichtbaar.map((it) => ({ it, el: elVan(it) })).filter(({ el }) => el?.eigenschappen?.fietsen_per_stuk > 0).map(({ it, el }) => ({ it, el, fietsen: maten(it, el).fietsen || Number(el.eigenschappen.fietsen_per_stuk) }));
@@ -319,7 +332,7 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
   for (const p of parkings) p.ingang = ingangVan(p.mob.ingang) || ingangVan(groepen.find((g) => g.id === p.groep)?.ingang);
   const fietsen = rekken.reduce((t, r) => t + r.fietsen, 0) + stallingen.filter((s) => s.zelf != null).reduce((t, s) => t + Math.max(0, s.zelf - s.geteld), 0);
   return {
-    inst, dag: dagId, marge, eventzones, ingangen, groepen, parkings, parkingVan, bijVan, nabijVan, items: zichtbaar, materiaalLos: lijst(los), materiaalTotaal: lijst(totaal), zonderGroep, shuttles, alleShuttles, haltes, routes, zones, rekken, stallingen, bussenGetekend: bussenGetekend.length, zitStd,
+    inst, dag: dagId, marge, eventzones, ingangen, groepen, parkings, parkingVan, bijVan, nabijVan, items: zichtbaar, materiaalLos: lijst(los), materiaalTotaal: lijst(totaal), zonderGroep, shuttles, looproutes, alleShuttles, haltes, routes, zones, rekken, stallingen, bussenGetekend: bussenGetekend.length, zitStd,
     // Het totaal telt alleen parkeerplaatsen voor wagens; fietsen, bussen en campers staan er apart naast.
     plaatsen: parkings.filter((p) => teltAls(p) === 'wagens').reduce((t, p) => t + p.plaatsen, 0),
     plaatsenTbc: parkings.filter((p) => teltAls(p) === 'wagens' && isTbc(p)).reduce((t, p) => t + p.plaatsen, 0),
@@ -356,7 +369,7 @@ export function parkingFocus(r, id) {
   const set = new Set();
   for (const d of p.delen) { set.add(d.it.id); for (const w of d.wagenIds || []) set.add(w); }
   for (const m of p.materiaal) for (const x of m.ids) set.add(x);
-  for (const x of [...p.routes, ...p.shuttles, ...p.haltes]) set.add(x.it.id);
+  for (const x of [...p.routes, ...p.shuttles, ...(p.looproutes || []), ...p.haltes]) set.add(x.it.id);
   for (const [id, q] of r.nabijVan || []) if (q === p) set.add(id);
   // Waar men naartoe gaat blijft in beeld: is er een ingang gekoppeld, dan alleen die; anders alle ingangen.
   for (const x of r.eventzones || []) set.add(x.it.id);
@@ -402,7 +415,7 @@ export function zoneFocus(r, groepId) {
   const g = r?.groepen?.find((x) => x.id === groepId); if (!g) return null;
   const set = new Set();
   for (const p of g.parkings) for (const id of parkingFocus(r, p.it.id) || []) set.add(id);
-  for (const x of [...g.zones, ...g.routes, ...g.shuttles, ...g.haltes, ...(r.eventzones || []), ...(r.ingangen || [])]) set.add(x.it.id);
+  for (const x of [...g.zones, ...g.routes, ...g.shuttles, ...(g.looproutes || []), ...g.haltes, ...(r.eventzones || []), ...(r.ingangen || [])]) set.add(x.it.id);
   // Zijn er ingangen gekoppeld (aan de zone of aan haar parkings), dan blijven alleen die in beeld.
   { const gekoppeld = new Set(g.parkings.map((p) => p.ingang?.it.id).filter(Boolean)); if (gekoppeld.size) for (const x of r.ingangen || []) if (!gekoppeld.has(x.it.id)) set.delete(x.it.id); }
   // Alles wat in de omgeving van haar parkings staat, in de lagen die aan de zone gekoppeld zijn, of binnen haar gebied.

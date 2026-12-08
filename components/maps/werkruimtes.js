@@ -73,6 +73,14 @@ export function mobLaagVoor(el) {
   const woorden = cat.split(/\s+/).map(regexVeilig).join('\\s+');
   return { sleutel: `cat:${cat.toLowerCase()}`, soort: cat, laag: new RegExp(`^mob\\s+${woorden}(\\b|$)`, 'i'), laagNaam: `MOB ${cat}`, laagKleur: '#686D76' };
 }
+// Van de parking naar de site: shuttle (haltes en lijn), te voet en met de fiets. Staat in de tekenlijst van
+// Parkeren en van Naar de site, elk met zijn eigen lijnstijl.
+const NAAR_SITE = [
+  { id: 'halte', naam: 'Halte', icoon: 'punt', kort: 'Klik waar de halte is', punt: { naam: 'Halte', stijl: { kleur: '#0EA5E9', icoon: 'bus' }, velden: { mob: { soort: 'halte' } }, ...SHUTTLE_LAAG }, uitleg: 'Klik waar de halte is' },
+  { id: 'shuttlelijn', naam: 'Shuttlelijn', icoon: 'lijn', kort: 'Klik de punten: volgt de weg', lijn: { naam: 'Shuttle', langsWeg: true, stijl: { kleur: '#0EA5E9', dikte: 4, streep: 'streep', wit_rand: true }, velden: { mob: { soort: 'shuttle' } }, ...SHUTTLE_LAAG }, uitleg: 'Klik de punten in de rijrichting: de lijn volgt meteen de weg · Enter of Klaar om te stoppen · vul daarna rittijd en bussen in' },
+  { id: 'looproute', naam: 'Te voet', icoon: 'lijn', kort: 'Wandelroute van parking naar site', lijn: { naam: 'Te voet', langsWeg: true, profiel: 'foot', stijl: { kleur: '#15803D', dikte: 4, streep: 'stip', wit_rand: true }, velden: { mob: { soort: 'looproute', wijze: 'voet' } }, ...SHUTTLE_LAAG }, uitleg: 'Klik de punten van de parking naar de ingang: de lijn volgt de wandelweg · Enter of Klaar om te stoppen' },
+  { id: 'fietsroute', naam: 'Fiets', icoon: 'lijn', kort: 'Fietsroute van parking naar site', lijn: { naam: 'Fiets', langsWeg: true, profiel: 'bike', stijl: { kleur: '#7C3AED', dikte: 4, streep: 'streep', wit_rand: true }, velden: { mob: { soort: 'looproute', wijze: 'fiets' } }, ...SHUTTLE_LAAG }, uitleg: 'Klik de punten van de parking naar de ingang: de lijn volgt de fietsweg · Enter of Klaar om te stoppen' },
+];
 export const MOB_DELEN = {
   parkeren: [
     { naam: 'Parking', tools: [
@@ -83,13 +91,11 @@ export const MOB_DELEN = {
       { id: 'ingang', naam: 'Ingang', icoon: 'punt', kort: 'Klik waar de ingang is', punt: { naam: 'Ingang', stijl: { kleur: '#022056', label: true }, velden: { mob: { soort: 'ingang' } }, laag: /^mob\s+(eventzones?|ingang)/i, laagNaam: 'MOB Eventzone', laagKleur: '#022056' }, uitleg: 'Klik waar de ingang is · ze hoort vanzelf bij de eventzone waar ze op of bij ligt' },
       { id: 'mobzone', viaZone: true, naam: 'Zone', icoon: 'vlak', kort: 'Gebied van een kleurzone', vlak: { gereedschap: 'vlak', naam: 'Zone', stijl: { kleur: '#686D76', streep: 'streep', dikte: 3, wit_rand: true, label: true }, velden: { mob: { soort: 'zone' } }, laag: /^mob\s+zones?\b/i, laagNaam: 'MOB Zones', laagKleur: '#686D76' }, uitleg: 'Teken het gebied van de zone (klik de hoeken, dubbelklik om te sluiten) · een zone telt geen plaatsen' },
     ] },
+    { naam: 'Naar de site', tools: NAAR_SITE },
     { naam: 'Elementen', tools: [MOB_EL.wagens, MOB_EL.hekken, MOB_EL.rijplaten, MOB_EL.licht, MOB_EL.bib] },
   ],
   shuttle: [
-    { naam: 'Shuttle', tools: [
-      { id: 'halte', naam: 'Halte', icoon: 'punt', kort: 'Klik waar de halte is', punt: { naam: 'Halte', stijl: { kleur: '#0EA5E9', icoon: 'bus' }, velden: { mob: { soort: 'halte' } }, ...SHUTTLE_LAAG }, uitleg: 'Klik waar de halte is' },
-      { id: 'shuttlelijn', naam: 'Shuttlelijn', icoon: 'lijn', kort: 'Klik de punten: volgt de weg', lijn: { naam: 'Shuttle', langsWeg: true, stijl: { kleur: '#0EA5E9', dikte: 4, streep: 'streep', wit_rand: true }, velden: { mob: { soort: 'shuttle' } }, ...SHUTTLE_LAAG }, uitleg: 'Klik de punten in de rijrichting: de lijn volgt meteen de weg · Enter of Klaar om te stoppen · vul daarna rittijd en bussen in' },
-    ] },
+    { naam: 'Naar de site', tools: NAAR_SITE },
     { naam: 'Elementen', tools: [MOB_EL.bussen, MOB_EL.hekken, MOB_EL.licht, MOB_EL.bib] },
   ],
   fiets: [

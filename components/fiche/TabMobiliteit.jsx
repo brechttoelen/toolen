@@ -9,7 +9,7 @@ import { useMemo, useState } from 'react';
 import { Bewaarveld, TabNotities } from './gedeeld';
 import { OudeParkinglijst } from './TabLocaties';
 import { bevestig, vraagTekst } from '../maps/dialoog';
-import { mobBerekening, mobVan, teltAls, isTbc, mobTypes, TELT, DAG_FUNCTIE, heeftDagFunctie } from '../maps/mobiliteit';
+import { mobBerekening, mobVan, teltAls, isTbc, mobTypes, TELT, DAG_FUNCTIE, heeftDagFunctie, LOOP_NAAM } from '../maps/mobiliteit';
 
 const g0 = (x) => Number(x || 0).toLocaleString('nl-BE', { maximumFractionDigits: 0 });
 const nieuwId = () => Math.random().toString(36).slice(2, 10);
@@ -65,7 +65,7 @@ export default function TabMobiliteit({ f }) {
 
   // ---- De lijst: alle parkings per zone (ook de gesloten), zones in de volgorde van het plan ----
   const groepenVan = (rr) => {
-    const uit = rr.groepen.map((g) => ({ id: g.id, naam: g.naam, kleur: g.kleur || '#686D76', afrit: g.afrit || '', ingang: g.ingang || '', shuttles: g.shuttles || [], parkings: g.parkings }));
+    const uit = rr.groepen.map((g) => ({ id: g.id, naam: g.naam, kleur: g.kleur || '#686D76', afrit: g.afrit || '', ingang: g.ingang || '', shuttles: g.shuttles || [], looproutes: g.looproutes || [], parkings: g.parkings }));
     if (rr.zonderGroep.length) uit.push({ id: '', naam: 'Zonder zone', kleur: '#98A2B3', afrit: '', ingang: '', shuttles: [], parkings: rr.zonderGroep, zonder: true });
     return uit;
   };
@@ -73,7 +73,7 @@ export default function TabMobiliteit({ f }) {
   // In Per dag: heeft de parking die dag een eigen functie, dan pas je die aan; anders haar gewone gegevens.
   const zetFunctie = (p, veld, v) => (dag && heeftDagFunctie(p.mob, dag) ? zetDagVan(p, dag, { [veld]: v }) : zetMob(p, { [veld]: v }));
   const groepen = useMemo(() => {
-    const uit = r.groepen.map((g) => ({ id: g.id, naam: g.naam, kleur: g.kleur || '#686D76', afrit: g.afrit || '', ingang: g.ingang || '', shuttles: g.shuttles || [], parkings: g.parkings }));
+    const uit = r.groepen.map((g) => ({ id: g.id, naam: g.naam, kleur: g.kleur || '#686D76', afrit: g.afrit || '', ingang: g.ingang || '', shuttles: g.shuttles || [], looproutes: g.looproutes || [], parkings: g.parkings }));
     if (r.zonderGroep.length) uit.push({ id: '', naam: 'Zonder zone', kleur: '#98A2B3', afrit: '', ingang: '', shuttles: [], parkings: r.zonderGroep, zonder: true });
     return uit;
   }, [r]);
@@ -119,6 +119,7 @@ export default function TabMobiliteit({ f }) {
       <b>{g.naam}</b>
       {!g.zonder && <><span className="l">Afrit</span><span style={{ width: 220 }}><Bewaarveld klasse="pf-mobveld" waarde={g.afrit} uit={!s} label={`Afrit van zone ${g.naam}`} placeholder="Afrit van de snelweg" onBewaar={(v) => zetGroep(g.id, { afrit: v.trim() })} /></span></>}
       {!g.zonder && g.shuttles.length > 0 && <><span className="l">Shuttle</span>{g.shuttles.length === 1 ? <span style={{ width: 130 }}><Bewaarveld klasse="pf-mobveld" waarde={shuttleUren(g)} uit={!s} label={`Shuttle-uren van zone ${g.naam}`} placeholder="Uren" onBewaar={(v) => zetShuttle(g, v)} /></span> : <span className="l">{shuttleUren(g)}</span>}</>}
+      {(g.looproutes || []).map((x) => <span key={x.it.id} className="l">{LOOP_NAAM[x.wijze]} {String(Math.round(x.km * 10) / 10).replace('.', ',')} km · {x.minuten} min</span>)}
       <span style={{ flex: 1 }} />
       {s && <button type="button" className="pf-link" onClick={() => voegToe(g.id || null)}>+ Parking</button>}
       {rechts}

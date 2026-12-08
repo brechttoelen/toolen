@@ -50,6 +50,10 @@ async function kaartMaker(ondergrond, centrum) {
   map.addLayer({ id: 'mob-lijn-rand', type: 'line', source: 'mob', filter: ['in', ['get', 'soort'], ['literal', ['route', 'shuttle']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 7 } });
   map.addLayer({ id: 'mob-route', type: 'line', source: 'mob', filter: is('route'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'kleur'], 'line-width': 4 } });
   map.addLayer({ id: 'mob-shuttle', type: 'line', source: 'mob', filter: is('shuttle'), paint: { 'line-color': ['get', 'kleur'], 'line-width': 4, 'line-dasharray': [2, 1.5] } });
+  // Wandel- en fietsroutes naar de site: groen gestippeld (te voet) en paars gestreept (fiets).
+  map.addLayer({ id: 'mob-loop-rand', type: 'line', source: 'mob', filter: ['in', ['get', 'soort'], ['literal', ['voet', 'fiets']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 6 } });
+  map.addLayer({ id: 'mob-voet', type: 'line', source: 'mob', filter: is('voet'), layout: { 'line-cap': 'round' }, paint: { 'line-color': '#15803D', 'line-width': 3.5, 'line-dasharray': [0.2, 2] } });
+  map.addLayer({ id: 'mob-fiets', type: 'line', source: 'mob', filter: is('fiets'), paint: { 'line-color': '#7C3AED', 'line-width': 3.5, 'line-dasharray': [3, 2] } });
   map.addLayer({ id: 'mob-vlak', type: 'fill', source: 'mob', filter: ['in', ['get', 'soort'], ['literal', ['vlak', 'tbc', 'licht']]], paint: { 'fill-color': ['get', 'kleur'], 'fill-opacity': ['match', ['get', 'soort'], 'vlak', 0.5, 'tbc', 0.25, 0.2] } });
   map.addLayer({ id: 'mob-vlak-l', type: 'line', source: 'mob', filter: ['in', ['get', 'soort'], ['literal', ['vlak', 'tbc']]], paint: { 'line-color': '#ffffff', 'line-width': 2 } });
   return {
@@ -144,11 +148,12 @@ export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, conta
     return y + Math.ceil(lijst.length / kolommen) * 5.4;
   };
   // De vormen voor een kaart: parkings (eigen kleur, TBC lichter), routes, shuttles en eventzones.
-  const vormen = (parkings, { routes = r.routes, shuttles = [], licht = [] } = {}) => {
+  const vormen = (parkings, { routes = r.routes, shuttles = [], loop = [], licht = [] } = {}) => {
     const f = [];
     for (const e of r.eventzones || []) f.push({ type: 'Feature', geometry: e.it.geometrie, properties: { soort: 'event' } });
     for (const x of routes) f.push({ type: 'Feature', geometry: x.it.geometrie, properties: { soort: 'route', kleur: kleurVan(x.groep) } });
     for (const x of shuttles) f.push({ type: 'Feature', geometry: x.it.geometrie, properties: { soort: 'shuttle', kleur: kleurVan(x.groep) } });
+    for (const x of loop) f.push({ type: 'Feature', geometry: x.it.geometrie, properties: { soort: x.wijze === 'fiets' ? 'fiets' : 'voet' } });
     for (const p of licht) for (const d of p.delen) if (d.it.geometrie) f.push({ type: 'Feature', geometry: d.it.geometrie, properties: { soort: 'licht', kleur: kleurVan(p.groep) } });
     for (const p of parkings) for (const d of p.delen) if (d.it.geometrie) f.push({ type: 'Feature', geometry: d.it.geometrie, properties: { soort: isTbc(p) ? 'tbc' : 'vlak', kleur: kleurVan(p.groep) } });
     return f;
@@ -202,6 +207,7 @@ export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, conta
         ['Afrit snelweg', hoofdletter(g.afrit)],
         ['Aanrijroute', (g.routes || []).map((x) => `${x.naam} · ${km1(x.km)} km`).join(', ')],
         ['Shuttle', (g.shuttles || []).map((x) => [x.naam, mobVan(x.it)?.uren, x.perUur ? `${g0(x.perUur)} p/u` : null].filter(Boolean).join(' · ')).join(', ')],
+        ['Te voet of fiets', (g.looproutes || []).map((x) => `${x.naam} · ${x.wijze === 'fiets' ? 'fiets' : 'te voet'} ${km1(x.km)} km, ${x.minuten} min`).join('\n')],
         ['Opstappunten', [...new Set(g.parkings.map((p) => p.mob.opstap).filter(Boolean))].join(', ')],
         ['Ingang', ingangen.join(', ')],
       ]) + 3;
@@ -210,10 +216,10 @@ export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, conta
         const kh = 88; const fo = echte ? zoneFocus(r, echte.id) : null;
         // Het kader volgt de parkings en haltes van de zone (met ruime rand); de hele aanrijroute staat op het overzicht.
         const geo = [...getekend.flatMap((p) => p.delen.map((d) => d.it.geometrie)), ...(g.haltes || []).map((x) => x.it.geometrie)].filter(Boolean);
-        kaartVak(y, kh, await km.beeld(vormen(getekend, { routes: g.routes || [], shuttles: g.shuttles || [], licht: r.parkings.filter((p) => !g.parkings.includes(p)) }), bbox(geo), kh, { maxZoom: 17, rand: 110 }));
+        kaartVak(y, kh, await km.beeld(vormen(getekend, { routes: g.routes || [], shuttles: g.shuttles || [], loop: g.looproutes || [], licht: r.parkings.filter((p) => !g.parkings.includes(p)) }), bbox(geo), kh, { maxZoom: 17, rand: 110 }));
         g.parkings.forEach((p, i) => { if (!p.pos) return; const [x, yy] = km.punt(p.pos, M, y); if (x > M + 3 && x < M + B - 3 && yy > y + 3 && yy < y + kh - 3) etiket(x, yy, String(i + 1), g.kleur); });
         for (const x of (r.ingangen || []).filter((q) => !fo || fo.has(q.it.id))) { const [px, py] = km.punt(x.pos, M, y); if (px > M + 8 && px < M + B - 8 && py > y + 4 && py < y + kh - 4) etiket(px, py, x.naam, null, { vet: false }); }
-        tekst('Volle lijn: aanrijroute (volledig op het overzicht) · Streeplijn: shuttle · Lichter vlak: TBC of andere zone', M, y + kh + 3.2, { maat: 7, kleur: GRIJS });
+        tekst(`Volle lijn: aanrijroute (volledig op het overzicht) · Streeplijn: shuttle${(g.looproutes || []).length ? ' · Groen gestippeld: te voet · Paars gestreept: fiets' : ''} · Lichter vlak: TBC of andere zone`, M, y + kh + 3.2, { maat: 7, kleur: GRIJS });
         y += kh + 6;
       }
       const dk2 = dagen.length ? dagen.map((d) => ({ t: d.naam, w: 26, r: true })) : [{ t: 'Capaciteit', w: 26, r: true }];
