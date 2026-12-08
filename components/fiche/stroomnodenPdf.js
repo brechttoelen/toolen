@@ -124,12 +124,17 @@ export async function stroomnodenPdf({ plan, lagen, items, elementenMap, gegeven
       voet(doc, plan); continue;
     }
     const eigen = new Set(p.itemIds);
-    const lijst = items.map((it) => (eigen.has(it.id) ? it : { ...it, naam: '', stijl: { ...(it.stijl || {}), dekking: 0.3, vuldekking: 0.05 } }));
     const kader = geo.kader(opKaart.map((c) => ({ type: 'Point', coordinates: c })));
     const schaal = Math.max(250, passendeSchaal(kaartB * 0.8, L.kader.h * 0.8, kader));
     // Het midden schuift op, zodat alles in het stuk links van de kolom valt.
     const lat = (kader[1] + kader[3]) / 2;
-    const centrum = [(kader[0] + kader[2]) / 2 + ((PANEEL / 2) * schaal / 1000) / (111320 * Math.cos((lat * Math.PI) / 180)), lat];
+    const mPerLng = 111320 * Math.cos((lat * Math.PI) / 180);
+    const centrum = [(kader[0] + kader[2]) / 2 + ((PANEEL / 2) * schaal / 1000) / mPerLng, lat];
+    // Enkel wat in beeld ligt meetekenen: het hele plan op elk blad maakt de PDF tientallen MB groot.
+    const dLng = ((L.kader.b / 2) * schaal / 1000) / mPerLng; const dLat = ((L.kader.h / 2) * schaal / 1000) / 111320;
+    const beeld = [centrum[0] - dLng, centrum[1] - dLat, centrum[0] + dLng, centrum[1] + dLat];
+    const inBeeld = (it) => { if (!it.geometrie) return false; const k = geo.kader([it.geometrie]); return !!k && k[0] <= beeld[2] && k[2] >= beeld[0] && k[1] <= beeld[3] && k[3] >= beeld[1]; };
+    const lijst = items.filter(inBeeld).map((it) => (eigen.has(it.id) ? it : { ...it, naam: '', stijl: { ...(it.stijl || {}), dekking: 0.3, vuldekking: 0.05 } }));
     const r = await maakPdf({
       plan, lagen, items: lijst, elementenMap, fase: null, voortgang: () => {}, doc,
       inst: {

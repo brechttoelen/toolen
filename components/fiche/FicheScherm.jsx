@@ -25,6 +25,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Delen from '../maps/Delen';
 
 const TAB_GELDIG = (t) => ALLE_TABS.some(([k]) => k === t);
+// Tabs die samen onder één hoofdtab staan, met een tweede rij eronder. Met maar één lid blijft het een gewone tab.
+const GROEPEN = [{ k: 'materialen', n: 'Materialen', leden: ['machines', 'stroom'] }];
 
 export default function FicheScherm({ planId }) {
   const f = useFiche(planId);
@@ -47,6 +49,15 @@ export default function FicheScherm({ planId }) {
   const team = (f.d.site_rollen || []).filter((r) => r.rol).slice(0, 3).map((r) => `${r.rol.toLowerCase()} ${pers.get(r.persoon_id)?.naam || ''}`.trim());
   const meta = [w ? (w.lengte > 1 ? `${datumTekst(w.van)} tot ${datumTekst(w.tot, true)}` : datumTekst(w.van, true)) : 'Wedstrijddag nog niet ingesteld', plan.locatie, ...team].filter(Boolean).join(' · ');
   const actief = tabs.some(([k]) => k === tab) ? tab : 'overzicht';
+  // Hoofdmenu: een groep neemt de plaats van haar eerste tab in.
+  const menu = [];
+  for (const [k, n] of tabs) {
+    const g = GROEPEN.find((x) => x.leden.includes(k));
+    const leden = g ? tabs.filter(([x]) => g.leden.includes(x)) : [];
+    if (leden.length < 2) menu.push({ k, n, naar: k, aan: actief === k });
+    else if (leden[0][0] === k) menu.push({ k: g.k, n: g.n, naar: leden[0][0], aan: leden.some(([x]) => x === actief), leden });
+  }
+  const sub = menu.find((m) => m.aan && m.leden)?.leden || null;
 
   return (
     <div className="pf">
@@ -62,9 +73,10 @@ export default function FicheScherm({ planId }) {
         </div>
         <div className="pf-meta">{meta}</div>
         <nav className="t-tabs" role="tablist" aria-label="Onderdelen van de fiche">
-          {tabs.map(([k, n]) => <button key={k} role="tab" aria-selected={actief === k} className={actief === k ? 'aan' : ''} onClick={() => naar(k)}>{k === 'notities' && notOpen ? `${n} · ${notOpen}` : n}</button>)}
+          {menu.map((m) => <button key={m.k} role="tab" aria-selected={m.aan} className={m.aan ? 'aan' : ''} onClick={() => { if (!m.aan || !m.leden) naar(m.naar); }}>{m.k === 'notities' && notOpen ? `${m.n} · ${notOpen}` : m.n}</button>)}
         </nav>
       </div>
+      {sub && <nav className="pf-subkop" aria-label="Onderdelen van Materialen">{sub.map(([k, n]) => <button key={k} aria-current={actief === k ? 'page' : undefined} className={actief === k ? 'aan' : ''} onClick={() => naar(k)}>{n}</button>)}</nav>}
       {f.fout && <div className="pf-romp" style={{ paddingBottom: 0 }}><div className="t-melding fout">{f.fout}</div></div>}
       {actief === 'overzicht' && <TabOverzicht f={f} naar={naar} />}
       {actief === 'planning' && <TabPlanning f={f} planId={planId} naar={naar} />}

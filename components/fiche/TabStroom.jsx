@@ -13,7 +13,7 @@ import { bevestig } from '../maps/dialoog';
 import { dagNaam, datumVan, vanDatum, leesUur, uurKort, wedstrijd, datumTekst, label as dagLabel } from './dagen';
 import { locaties } from './locaties';
 import { stroomVan } from '../maps/stroom';
-import { laadVasteAansluitingen, vastVoorPlan, isStroomVa, alsStroomItem, isVaId, vaUuid } from '../maps/vasteAansluitingen';
+import { laadVasteAansluitingen, vastVoorPlan, isStroomVa, alsStroomItem, isVaId, vaUuid, uitgangenTekst, BEHEERDERS } from '../maps/vasteAansluitingen';
 import * as geo from '../maps/geo';
 import { SOORTEN, STATUS, ONDERDELEN, naamVan, nieuwId, vrijeCode, lijnMinuten, totaalUren, urenTekst, periodes, kopieVolgendeDag, samenstellingTekst, kwTotaal, kvaNodig, materiaalVoorstel } from './stroomnoden';
 
@@ -21,6 +21,13 @@ const getalTekst = (n) => (n == null || n === '' ? '' : Number(n).toLocaleString
 const leesGetal = (v) => { const t = String(v ?? '').trim().replace(',', '.'); if (t === '') return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? n : undefined; };
 const maal = (t) => String(t || '').trim().replace(/(\d)\s*[xX*]\s*(?=\d)/g, '$1 × ');
 const refVan = (p) => p.item_id || (p.vast_id ? `va:${p.vast_id}` : null);
+// Wat het register over een vaste aansluiting weet: welke stopcontacten er zijn, hoeveel ze aankan, wie ze beheert.
+const vastFeiten = (va) => (!va ? [] : [
+  ['Beschikbaar', [uitgangenTekst(va), va.max_ampere ? `maximaal ${getalTekst(va.max_ampere)} A` : '', va.kva ? `${getalTekst(va.kva)} kVA` : ''].filter(Boolean).join(' · ')],
+  ['Adres', [va.adres, va.gemeente].filter(Boolean).join(', ')],
+  ['Beheerder', naamVan(BEHEERDERS, va.beheerder)],
+  ['Sleutel', va.sleutel || ''], ['Contact', va.contact || ''], ['Opmerking uit het register', va.opmerking || ''],
+].filter(([, v]) => v));
 
 // Dagen van een plan: het dagnummer van een lijn, de dag erna, en terug van een dagnummer naar een dag.
 function dagHulp(plan) {
@@ -229,6 +236,7 @@ export default function TabStroom({ f, naar }) {
           const rijen = [
             ['Oplossing', onderdelen.length ? onderdelen.join(', ') : samenstellingTekst(p)],
             vast0 ? ['Aansluiting', [p.aansluiting, p.waar].filter(Boolean).join(' · ')] : ['Inschatting', p.kva ? `${getalTekst(p.kva)} kVA` : ''],
+            ...vastFeiten(b?.va).filter(([l]) => l !== 'Opmerking uit het register'),
             ['Gevraagd', kw > 0 ? (vast0 ? `${getalTekst(kw)} kW` : `${getalTekst(kw)} kW, ${kvaNodig(kw)} kVA`) : ''],
             [vast0 ? 'Uren' : 'Draaitijd', ps.length ? `${ps.join('\n')}${u ? `\nSamen ${urenTekst(u)}` : ''}` : ''],
             ['Planning', planning.join('\n')],
@@ -393,6 +401,7 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
   const leveranciers = useMemo(() => [...(f.d.leveranciers || [])].filter((x) => x.actief !== false).sort((a, b) => a.naam.localeCompare(b.naam, 'nl')), [f.d.leveranciers]);
   const ref = refVan(p);
   const bronnen = beeld.bronnen.filter((b) => b.ref === ref || !puntVanRef.has(b.ref));
+  const register = vastFeiten(beeld.bronnen.find((b) => b.ref === ref)?.va);
   const verwijder = async () => {
     if (!(await bevestig(`Stroompunt "${p.naam}" verwijderen? Wat op de kaart staat, blijft staan. De planningslijnen blijven in de planning.`, { ok: 'Verwijderen', gevaar: true }))) return;
     for (const v of vanKaart) if (v.expliciet === p.id) await koppel(f, v.item, null);
@@ -495,6 +504,7 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
               </div>
             ))}
             {!vast && !onderdelen.length && <div className="pf-lct leeg">Nog te bepalen</div>}
+            {register.map(([l, v]) => <div key={l} className="pf-lct st-kies"><span>{l}</span><b className="st-waarde">{v}</b></div>)}
             <div className="pf-lct st-kies">
               <span>{vast ? 'Waar in het gebouw' : 'Opstelling'}</span>
               <Bewaarveld klasse="pf-mobveld" waarde={p.waar || ''} uit={!s} label={vast ? 'Waar in het gebouw' : 'Opstelling'} placeholder="–" onBewaar={(v) => zet({ waar: v.trim() || null })} />
