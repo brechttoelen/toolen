@@ -75,7 +75,8 @@ function kaartBeeld(items, elementenMap, vast) {
       const va = it.vast && isVaId(it.id) ? it.vast : null;
       bronnen.push({ ref: it.id, item: va ? null : it, va, naam: it.naam || el?.naam || 'Bron', pos, kva: s.kva, plek: s.plek,
         tekst: va ? `Vaste aansluiting${va.max_ampere ? `, ${va.max_ampere} A` : ''}` : s.plek ? 'Generatorplek' : `Generator${s.kva ? `, ${getalTekst(s.kva)} kVA` : ''}` });
-    } else if (s.rol === 'verbruiker' && !s.autonoom) {
+    // Met eigen generator (lichtmast): hoeft geen stroom, maar staat wel in de lijst zodra hij aan een stroompunt hangt.
+    } else if (s.rol === 'verbruiker' && (!s.autonoom || it.velden?.stroom?.stroompunt)) {
       const aans = s.aansluitingen;
       const kw = aans ? aans.reduce((t, a) => t + (Number(a.kw) || 0), 0) : Number(s.kw) || 0;
       const tel = new Map();
