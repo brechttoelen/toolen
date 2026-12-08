@@ -12,6 +12,7 @@ import { useExportVraag } from './exportVraag';
 import { bevestig } from '../maps/dialoog';
 import { dagNaam, datumVan, vanDatum, leesUur, uurKort, wedstrijd, datumTekst, label as dagLabel } from './dagen';
 import { locaties } from './locaties';
+import RijKaart from './RijKaart';
 import { stroomVan } from '../maps/stroom';
 import { laadVasteAansluitingen, vastVoorPlan, isStroomVa, alsStroomItem, isVaId, vaUuid, uitgangenTekst, BEHEERDERS } from '../maps/vasteAansluitingen';
 import * as geo from '../maps/geo';
@@ -180,6 +181,7 @@ export default function TabStroom({ f, naar }) {
   const elementenMap = useMemo(() => new Map((f.elementen || []).map((e) => [e.id, e])), [f.elementen]);
   const [vastAlle, setVastAlle] = useState([]);
   const [exportOpen, setExportOpen] = useState(false);
+  const [kaartLos, setKaartLos] = useState(null); // de groep in Niet gekoppeld waarvan de kaart open staat
   useEffect(() => { let weg = false; laadVasteAansluitingen().then((l) => { if (!weg) setVastAlle(l); }).catch(() => {}); return () => { weg = true; }; }, []);
   const vast = useMemo(() => vastVoorPlan(vastAlle, plan, f.items).filter(isStroomVa), [vastAlle, plan, f.items]);
   const punten = useMemo(() => [...(f.d.stroompunten || [])].sort((a, b) => (a.volgorde - b.volgorde) || String(a.created_at).localeCompare(String(b.created_at))), [f.d.stroompunten]);
@@ -341,14 +343,15 @@ export default function TabStroom({ f, naar }) {
           <section className="pf-lcblok">
             <h3>Verbruikers op de kaart<small>Zonder stroompunt en zonder bron die bij een stroompunt hoort</small></h3>
             <div className="pf-lct st-los kop"><span>Verbruiker</span><span className="r">Aantal</span><span>Aansluiting</span><span className="r">Vermogen</span><span>Stroompunt</span></div>
-            {losGroepen.map((g) => (
+            {losGroepen.map((g) => [
               <div key={g.k} className="pf-lct st-los">
-                <b>{g.naam}{g.wat && <span className="pf-stwat">{g.wat}</span>}</b><span className="r u">{g.lijst.length}</span><span className="u">{g.tekst || <i>–</i>}</span><span className="r u">{g.kw ? `${getalTekst(Number(g.kw.toFixed(1)))} kW` : <i>–</i>}</span>
+                <b><button type="button" className="pf-stnaam" aria-expanded={kaartLos === g.k} onClick={() => setKaartLos(kaartLos === g.k ? null : g.k)}>{g.naam}{g.wat && <span className="pf-stwat">{g.wat}</span>}</button></b><span className="r u">{g.lijst.length}</span><span className="u">{g.tekst || <i>–</i>}</span><span className="r u">{g.kw ? `${getalTekst(Number(g.kw.toFixed(1)))} kW` : <i>–</i>}</span>
                 <select className="pf-mobveld" value="" disabled={!s || !punten.length} aria-label={`Stroompunt voor ${g.naam}`} onChange={(e) => e.target.value && koppelGroep(g, e.target.value)}>
                   <option value="">{punten.length ? 'Kies een stroompunt' : 'Nog geen stroompunten'}</option>{punten.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.naam}</option>)}
                 </select>
-              </div>
-            ))}
+              </div>,
+              kaartLos === g.k && <RijKaart key={`${g.k}kaart`} plan={plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={g.lijst.map((v) => v.id)} onSluit={() => setKaartLos(null)} />,
+            ])}
           </section>
         )}
       </>}
