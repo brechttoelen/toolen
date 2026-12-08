@@ -9,11 +9,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './fiche.css';
 import { sb, maps, BUCKET, publiekeUrl } from '../maps/db';
-import { isStroomVa, naarGeojsonVa, zorgVoorVaIconen, vaKaartLagen } from '../maps/vasteAansluitingen';
+import { isStroomVa, naarGeojsonVa, zorgVoorVaIconen, vaKaartLagen, SOORT_NAAM } from '../maps/vasteAansluitingen';
 import { metTekeningen } from '../maps/tekeningen';
 import { DeelBinnen } from '../maps/DeelWeergave';
 import { SkeletRijen } from '../Skelet';
-import { stroomOverzicht, voorPartij, partijNaam } from './stroomOverzicht';
+import { stroomOverzicht, voorPartij, partijNaam, vastFeiten } from './stroomOverzicht';
 import { wedstrijd, datumTekst } from './dagen';
 
 const NAVY = '#022056';
@@ -31,10 +31,10 @@ const getalTekst = (n) => (n == null || n === '' ? '' : Number(n).toLocaleString
 // De kaart: luchtfoto in grijs, bolletjes erop. punten = [{ c: [lng, lat], t: 'A' of '3', groot }], lijnen = [[van, naar]].
 // Deelt de link ook het plan (vol), dan staat het plan erop zoals in de focusmodus: wat bij focus hoort scherp, de
 // rest gedimd. De vaste aansluitingen (vast) staan er altijd allemaal op.
-function Kaart({ plan, punten, lijnen = [], sleutel, onKies = null, vol = null, vast = [], focus = null }) {
+function Kaart({ plan, punten, lijnen = [], sleutel, onKies = null, vol = null, vast = [], focus = null, onVast = null, vastGekozen = null }) {
   const gast = useRef(null); const k = useRef(null); const [fout, setFout] = useState(false);
   const beeld = useRef(null);
-  const nu = useRef(null); nu.current = { punten, lijnen, vol, vast, focus, onKies };
+  const nu = useRef(null); nu.current = { punten, lijnen, vol, vast, focus, onKies, onVast, vastGekozen };
   useEffect(() => {
     let weg = false;
     (async () => {
@@ -56,6 +56,9 @@ function Kaart({ plan, punten, lijnen = [], sleutel, onKies = null, vol = null, 
           zorgVoorVaIconen(map); map.addSource('fm-va', { type: 'geojson', data: leeg }); for (const l of vaKaartLagen()) map.addLayer(l);
           map.addSource('ds-lijn', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
           map.addLayer({ id: 'ds-lijn', type: 'line', source: 'ds-lijn', paint: { 'line-color': NAVY, 'line-width': 1.4, 'line-dasharray': [2, 2] } });
+          // Een vaste aansluiting aanklikken toont wat er beschikbaar is.
+          map.on('click', (e) => { const h = map.getLayer('fm-va') ? map.queryRenderedFeatures(e.point, { layers: ['fm-va'] })[0]?.properties : null; const v = h?.id ? nu.current.vast.find((x) => x.id === h.id) : null; nu.current.onVast?.(v || null); });
+          map.on('mousemove', (e) => { const h = map.getLayer('fm-va') && map.queryRenderedFeatures(e.point, { layers: ['fm-va'] }).length; map.getCanvas().style.cursor = h ? 'pointer' : ''; });
           try { og.klapBronvermeldingIn(map); } catch { /* blijft open */ }
           ok();
         })) };
@@ -66,14 +69,14 @@ function Kaart({ plan, punten, lijnen = [], sleutel, onKies = null, vol = null, 
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const teken = async () => {
     const x = k.current; if (!x) return; await x.klaar; if (k.current !== x) return;
-    const { punten, lijnen, vol, vast, focus, onKies } = nu.current; // altijd de laatste stand, ook als de kaart later klaar is
+    const { punten, lijnen, vol, vast, focus, onKies, vastGekozen } = nu.current; // altijd de laatste stand, ook als de kaart later klaar is
     x.markers.forEach((m) => m.remove()); x.markers = [];
     if (vol) {
       const { vormen, labels } = x.stijl.naarGeojson(vol.items, vol.lagenMap, vol.elementenMap, { verbergElementen: vol.verberg, focus });
       x.stijl.zorgVoorPatronen(x.map, vormen.features, labels.features);
       x.map.getSource('fm-vormen')?.setData(vormen); x.map.getSource('fm-labels')?.setData(labels);
     }
-    x.map.getSource('fm-va')?.setData(naarGeojsonVa(vast));
+    x.map.getSource('fm-va')?.setData(naarGeojsonVa(vast, { gekozen: vastGekozen }));
     for (const p of punten) {
       const el = document.createElement(onKies && p.id ? 'button' : 'div'); el.className = `dl-stbol${p.groot ? ' groot' : ''}`; el.textContent = p.t;
       if (p.titel) el.title = p.titel;
@@ -86,7 +89,7 @@ function Kaart({ plan, punten, lijnen = [], sleutel, onKies = null, vol = null, 
     if (cs.length === 1) x.map.jumpTo({ center: cs[0], zoom: 18 });
     else if (cs.length) { const b = cs.reduce((a, c) => [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[2], c[0]), Math.max(a[3], c[1])], [Infinity, Infinity, -Infinity, -Infinity]); x.map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 60, maxZoom: 19, duration: 0 }); }
   };
-  useEffect(() => { teken(); }, [sleutel, vol, focus]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { teken(); }, [sleutel, vol, focus, vastGekozen, vast]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div className="dl-stkaart" ref={gast}>{fout && <span className="stand">De kaart kon niet laden.</span>}{!fout && !punten.length && <span className="stand">Niets van dit stroompunt staat op de kaart.</span>}</div>;
 }
 
@@ -98,6 +101,7 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
   const [bewaard, setBewaard] = useState(''); // bewaren bij de link loopt los van de download: '' | bezig | klaar | mislukt
   const stand0 = useRef(null); // de stand van de gegevens toen dit blad geladen werd
   const [vd, setVd] = useState(null); // het hele plan, als de link dat ook deelt
+  const [vaOpen, setVaOpen] = useState(null); // de vaste aansluiting die op de kaart aangeklikt is
   useEffect(() => { let weg = false; if (laadPlan) laadPlan().then((x) => { if (!weg) setVd(x || null); }, () => {}); return () => { weg = true; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const samen = useMemo(() => (d ? voegSamen(d, vd) : null), [d, vd]);
   const vol = useMemo(() => (samen ? { items: samen.items.filter((i) => !i.velden?.binnen && !i.vast && i.geometrie), lagenMap: new Map(samen.lagen.map((l) => [l.id, l])), elementenMap: new Map(metTekeningen(samen.elementen).map((e) => [e.id, e])), verberg: samen.plan.instellingen?.verborgen_elementen } : null), [samen]);
@@ -282,7 +286,21 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
       </div>
       <div className="dl-strechts">
         {binnenplan && (ingebed || binnenVol) ? <DeelBinnen key={binnenplan} data={vd} elementenMap={vol.elementenMap} taal="nl" hostId={binnenplan} onSluit={ingebed ? null : () => setBinnenVol(false)} />
-          : (!p || !p.binnen || kaartPunten.length > 0) && <Kaart plan={plan} punten={kaartPunten} lijnen={kaartLijnen} vol={vol} vast={vast} focus={focus} sleutel={`${open || ''}|${punten.length}|${zicht}`} onKies={p ? null : (id) => setOpen(id)} />}
+          : (!p || !p.binnen || kaartPunten.length > 0) && <Kaart plan={plan} punten={kaartPunten} lijnen={kaartLijnen} vol={vol} vast={vast} focus={focus} onVast={setVaOpen} vastGekozen={vaOpen?.id || null} sleutel={`${open || ''}|${punten.length}|${zicht}`} onKies={p ? null : (id) => setOpen(id)} />}
+        {vaOpen && !(binnenplan && (ingebed || binnenVol)) && (() => {
+          // Wat er aan deze vaste aansluiting beschikbaar is, en het stroompunt van deze link dat ze gebruikt.
+          const feiten = vastFeiten(vaOpen).filter(([l]) => l !== 'Opmerking uit het register');
+          const ruw = ov.punten.find((x) => x.soort === 'vast' && x.vast_id === vaOpen.id); const punt = ruw ? punten.find((x) => x.id === ruw.id) : null;
+          return (
+            <aside className="dl-stva" aria-label={vaOpen.naam}>
+              <div className="kop"><b>{vaOpen.naam}</b><button type="button" aria-label="Sluiten" onClick={() => setVaOpen(null)}>×</button></div>
+              <div className="feit"><span>Soort</span><span>{SOORT_NAAM[vaOpen.soort] || 'Vaste aansluiting'}</span></div>
+              {feiten.map(([l, v]) => <div key={l} className="feit"><span>{l}</span><span>{v}</span></div>)}
+              {!feiten.some(([l]) => l === 'Beschikbaar') && <div className="feit"><span>Beschikbaar</span><span>Nog niet ingevuld</span></div>}
+              {punt && punt.id !== open && <button type="button" className="dl-stknop" onClick={() => { setOpen(punt.id); setVaOpen(null); }}>Stroompunt {punt.code} · {punt.naam}</button>}
+            </aside>
+          );
+        })()}
       </div>
     </div>
   );

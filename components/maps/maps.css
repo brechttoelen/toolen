@@ -3837,6 +3837,15 @@ button.dl-stbol:focus-visible { outline: 3px solid #9CCBF5; }
 .dl-stlaad .regel { display: flex; gap: 10px; align-items: baseline; font-size: 13px; }
 .dl-stlaad .regel .wat { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #101828; }
 .dl-stlaad .regel .u { color: #5B6472; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Kaartje van een aangeklikte vaste aansluiting, boven de kaart van het Stroom-tabblad. */
+.dl-stva { position: absolute; left: 14px; top: 14px; z-index: 6; width: min(360px, calc(100% - 28px)); background: #fff; border: 1px solid #C4CAD4; box-shadow: 0 6px 20px rgba(16, 24, 40, 0.18); display: flex; flex-direction: column; font-size: 13px; }
+.dl-stva .kop { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #E4E7EC; }
+.dl-stva .kop b { flex: 1; font-size: 14px; }
+.dl-stva .kop button { border: 0; background: none; font-size: 20px; line-height: 1; cursor: pointer; padding: 2px 6px; color: #5B6472; }
+.dl-stva .feit { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; padding: 7px 12px; border-top: 1px solid #EEF0F3; }
+.dl-stva .feit:first-of-type { border-top: 0; }
+.dl-stva .feit span:first-child { color: #5B6472; }
+.dl-stva .dl-stknop { margin: 10px 12px 12px; align-self: flex-start; }
 .dl-stbewaar { font-size: 12.5px; color: #5B6472; text-align: right; }
 .dl-stlaad .balk { height: 6px; background: #D5D9E0; }
 .dl-stlaad .balk i { display: block; height: 100%; background: #022056; transition: width 0.25s ease; }
