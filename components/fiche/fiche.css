@@ -229,6 +229,7 @@
 .pf-kop.compact .t-titel { order: 0; flex: none; max-width: 32%; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pf-kop.compact .t-tabs { order: 1; flex: 1; min-width: 0; margin: 0; align-self: stretch; }
 .pf-kop.compact .t-knop.hoofd { order: 2; flex: none; }
+.pf-kop.compact .pf-kopknoppen { order: 2; flex: none; flex-wrap: nowrap; }
 .pf-plan { padding: 12px 28px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; width: 100%; min-height: 0; }
 .pf-plan .pf-planvak { flex: 1; max-height: none; min-height: 200px; }
 .pf-planbalk { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #fff; border: 1px solid var(--t-rand); border-radius: 12px; padding: 7px 10px; min-height: 48px; box-sizing: border-box; }
