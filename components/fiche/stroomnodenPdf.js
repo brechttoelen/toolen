@@ -77,8 +77,8 @@ function puntBlok(doc, plan, p, x, y, b) {
     y = tussenkop(doc, bx, y, 'Verbruikers');
     const uren = p.verbruikers.some((v) => v.uren);
     const kol = uren
-      ? [{ t: 'Nr', b: 8, vet: true }, { t: 'Verbruiker', b: bb * 0.32, vet: true }, { t: 'Aansluiting', b: bb * 0.26 }, { t: 'kW', b: 11, r: true }, { t: 'Uren', b: bb - 19 - bb * 0.58 }]
-      : [{ t: 'Nr', b: 8, vet: true }, { t: 'Verbruiker', b: bb * 0.46, vet: true }, { t: 'Aansluiting', b: bb - 19 - bb * 0.46 }, { t: 'kW', b: 11, r: true }];
+      ? [{ t: 'Nr', b: 8, vet: true }, { t: 'Verbruiker', b: bb * 0.4, vet: true }, { t: 'Aansluiting', b: bb * 0.18 }, { t: 'kW', b: 11, r: true }, { t: 'Uren', b: bb - 19 - bb * 0.58 }]
+      : [{ t: 'Nr', b: 8, vet: true }, { t: 'Verbruiker', b: bb * 0.6, vet: true }, { t: 'Aansluiting', b: bb - 19 - bb * 0.6 }, { t: 'kW', b: 11, r: true }];
     y = tabel(doc, bx, y, kol, p.verbruikers.map((v) => (uren ? [v.nr, v.naam, v.aansluiting, v.kw, v.uren || ''] : [v.nr, v.naam, v.aansluiting, v.kw])), { nieuweBlz: nieuw, pt: 8 });
   }
   if (p.materiaal.length) {
@@ -117,7 +117,7 @@ export async function stroomnodenPdf({ plan, lagen, items, elementenMap, gegeven
   const ondergrond = plan.basiskaart === 'stratenkaart' ? 'lijntekening' : plan.basiskaart || 'luchtfoto';
   const inst0 = { papier: 'A4', orientatie: 'liggend', ondergrond, legende: false, stuklijst: false, maten: false, dpi: 130, raster: { aan: false }, lagen: lagen.filter((l) => l.printbaar !== false).map((l) => l.id), doek: false, toebehoren: 'nooit', onderleggers: true, titelblok: false };
   const L = indeling(inst0);
-  const PANEEL = 104; // breedte van de kolom rechts
+  const PANEEL = 130; // breedte van de kolom rechts
   const kaartB = L.kader.b - PANEEL;
   let n = 0;
   for (const p of gegevens.punten) {
@@ -139,11 +139,11 @@ export async function stroomnodenPdf({ plan, lagen, items, elementenMap, gegeven
     const dLng = ((L.kader.b / 2) * schaal / 1000) / mPerLng; const dLat = ((L.kader.h / 2) * schaal / 1000) / 111320;
     const beeld = [centrum[0] - dLng, centrum[1] - dLat, centrum[0] + dLng, centrum[1] + dLat];
     const inBeeld = (it) => { if (!it.geometrie) return false; const k = geo.kader([it.geometrie]); return !!k && k[0] <= beeld[2] && k[2] >= beeld[0] && k[1] <= beeld[3] && k[3] >= beeld[1]; };
-    const lijst = items.filter(inBeeld).map((it) => (eigen.has(it.id) ? it : { ...it, naam: '', stijl: { ...(it.stijl || {}), dekking: 0.3, vuldekking: 0.05 } }));
+    const lijst = items.filter(inBeeld);
     const r = await maakPdf({
       plan, lagen, items: lijst, elementenMap, fase: null, voortgang: () => {}, doc,
       inst: {
-        ...inst0, centrum, schaal,
+        ...inst0, centrum, schaal, focus: eigen, grijs: true, dimmen: 0.35,
         erbij: ({ doc: dd, project, kader: k }) => {
           dd.saveGraphicsState(); dd.rect(k.x, k.y, kaartB, k.h, null); dd.clip(); dd.discardPath();
           const pl = plaatser({ x: k.x, y: k.y, b: kaartB, h: k.h });

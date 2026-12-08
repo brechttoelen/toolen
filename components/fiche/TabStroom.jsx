@@ -240,7 +240,6 @@ export default function TabStroom({ f, naar }) {
           ['Oplossing', onderdelen.length ? onderdelen.join(', ') : samenstellingTekst(p)],
           vast0 ? ['Aansluiting', [p.aansluiting, p.waar].filter(Boolean).join(' · ')] : ['Inschatting', p.kva ? `${getalTekst(p.kva)} kVA` : ''],
           ...vastFeiten(b?.va).filter(([l]) => l !== 'Opmerking uit het register'),
-          ['Gevraagd', kw > 0 ? (vast0 ? `${getalTekst(kw)} kW` : `${getalTekst(kw)} kW, ${kvaNodig(kw)} kVA`) : ''],
           [vast0 ? 'Uren' : 'Draaitijd', ps.length ? `${ps.join('\n')}${u ? `\nSamen ${urenTekst(u)}` : ''}` : ''],
           ['Planning', planning.join('\n')],
           !vast0 && ['Opstelling', p.waar || ''],
@@ -248,7 +247,7 @@ export default function TabStroom({ f, naar }) {
           ['Leverancier', lev?.naam || ''],
           ['Opmerking', p.opmerking || ''],
         ].filter((x) => x && x[1]);
-        const verbruikers = [...vk, ...eigen].map((v, i) => ({ nr: i + 1, naam: v.wat ? `${v.naam} (${v.wat})` : v.naam, aansluiting: v.tekst ?? v.aansluiting ?? '', kw: v.kw ? getalTekst(v.kw) : '', uren: periodesVan(v.uren).join('\n'), pos: v.pos || null, id: v.item?.id || null }));
+        const verbruikers = [...vk, ...eigen].map((v, i) => ({ nr: i + 1, naam: v.wat ? `${v.naam}\n${v.wat}` : v.naam, aansluiting: v.tekst ?? v.aansluiting ?? '', kw: v.kw ? getalTekst(v.kw) : '', uren: periodesVan(v.uren).join('\n'), pos: v.pos || null, id: v.item?.id || null }));
         const materiaal = (p.materiaal || []).filter((m) => m.naam).map((m) => ({ naam: m.naam, aantal: getalTekst(m.aantal) }));
         return {
           id: p.id, binnen: !!p.locatie, leverancier_id: p.leverancier_id || null,

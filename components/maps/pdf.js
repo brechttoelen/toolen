@@ -234,6 +234,16 @@ export async function maakPdf({ plan, lagen, items, elementenMap, fase, inst, vo
     const kaartBlz = doc.getNumberOfPages();
     const GS = (o) => new doc.GState({ opacity: o, 'stroke-opacity': o });
 
+    // inst.grijs: de ondergrond in grijstinten, zodat wat op het plan in kleur staat eruit springt.
+    if (og.beeld && inst.grijs) {
+      try {
+        const im = await new Promise((ok, fout) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fout; i.src = og.beeld; });
+        const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; const cx = cv.getContext('2d'); cx.drawImage(im, 0, 0);
+        const d = cx.getImageData(0, 0, cv.width, cv.height); const q = d.data;
+        for (let i = 0; i < q.length; i += 4) { const g = 0.299 * q[i] + 0.587 * q[i + 1] + 0.114 * q[i + 2]; q[i] = q[i + 1] = q[i + 2] = g; }
+        cx.putImageData(d, 0, 0); og.beeld = cv.toDataURL('image/jpeg', 0.88);
+      } catch { /* blijft in kleur */ }
+    }
     if (og.beeld) doc.addImage(og.beeld, 'JPEG', kader.x, kader.y, kader.b, kader.h, undefined, 'FAST');
     if (og.beeld && inst.dimmen) { doc.setGState(GS(inst.dimmen)); doc.setFillColor(255, 255, 255); doc.rect(kader.x, kader.y, kader.b, kader.h, 'F'); doc.setGState(GS(1)); }
 
@@ -245,7 +255,7 @@ export async function maakPdf({ plan, lagen, items, elementenMap, fase, inst, vo
 
     // Items: dezelfde omzetting als de kaart (dubbele lijnen, pijlen, maatlijnen, iconen …).
     const tbTonen = inst.toebehoren === 'altijd' || (inst.toebehoren !== 'nooit' && schaal <= 500);
-    const { vormen, labels: symbolen } = naarGeojson(zichtbaar, lagenMap, elementenMap, { verbergElementen: plan.instellingen?.verborgen_elementen, doek: inst.doek !== false, toebehoren: tbTonen, doeknaam: inst.doek !== false && inst.doeknaam === true, heknummers: tbTonen });
+    const { vormen, labels: symbolen } = naarGeojson(zichtbaar, lagenMap, elementenMap, { verbergElementen: plan.instellingen?.verborgen_elementen, doek: inst.doek !== false, toebehoren: tbTonen, doeknaam: inst.doek !== false && inst.doeknaam === true, heknummers: tbTonen, focus: inst.focus || null });
     const lijnMm = (p) => (p.dikte_m > 0 ? (p.dikte_m / schaal) * 1000 : Math.max(0.12, (Number(p.dikte) || 1) * PX_MM));
     const zetLijnP = (p) => zetLijn(doc, { kleur: p.kleur, dikte: p.dikte_m > 0 ? p.dikte_m : p.dikte, dikte_eenheid: p.dikte_m > 0 ? 'm' : 'px', streep: p.streep }, schaal);
     const labels = [];
@@ -351,6 +361,7 @@ export async function maakPdf({ plan, lagen, items, elementenMap, fase, inst, vo
       }
     }
     for (const f of symbolen.features) {
+      if (inst.focus && f.properties?.gedimd) continue; // focus: geen namen bij wat er niet bij hoort
       const p = f.properties;
       if (!inVenster(p)) continue;
       if (p.soort === 'pijl') {
