@@ -17,6 +17,15 @@ import { stroomOverzicht, voorPartij, partijNaam } from './stroomOverzicht';
 import { wedstrijd, datumTekst } from './dagen';
 
 const NAVY = '#022056';
+// Het plan voor de kaart en de PDF: wat de link van het plan deelt (vd), aangevuld met alles van stroom (d). Zo staat
+// een verbruiker er ook op als zijn laag niet in het gedeelde plan zit; zo'n laag telt dan als zichtbaar.
+function voegSamen(d, vd) {
+  const ids = new Set((vd?.items || []).map((i) => i.id)); const els = new Set((vd?.elementen || []).map((e) => e.id));
+  const items = [...(vd?.items || []), ...(d.items || []).filter((i) => !ids.has(i.id))];
+  const lagen = [...(vd?.lagen || [])]; const lid = new Set(lagen.map((l) => l.id));
+  for (const i of items) if (i.laag_id && !lid.has(i.laag_id)) { lid.add(i.laag_id); lagen.push({ id: i.laag_id, naam: '', zichtbaar: true, printbaar: true, volgorde: 9999 }); }
+  return { plan: { ...d.plan, ...(vd?.plan || {}) }, lagen, items, elementen: [...(vd?.elementen || []), ...(d.elementen || []).filter((e) => !els.has(e.id))] };
+}
 const getalTekst = (n) => (n == null || n === '' ? '' : Number(n).toLocaleString('nl-BE'));
 
 // De kaart: luchtfoto in grijs, bolletjes erop. punten = [{ c: [lng, lat], t: 'A' of '3', groot }], lijnen = [[van, naar]].
@@ -88,7 +97,8 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
   const [bezig, setBezig] = useState('');
   const [vd, setVd] = useState(null); // het hele plan, als de link dat ook deelt
   useEffect(() => { let weg = false; if (laadPlan) laadPlan().then((x) => { if (!weg) setVd(x || null); }, () => {}); return () => { weg = true; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const vol = useMemo(() => (vd?.items ? { items: vd.items.filter((i) => !i.velden?.binnen && !i.vast), lagenMap: new Map((vd.lagen || []).map((l) => [l.id, l])), elementenMap: new Map(metTekeningen(vd.elementen || []).map((e) => [e.id, e])), verberg: vd.plan?.instellingen?.verborgen_elementen } : null), [vd]);
+  const samen = useMemo(() => (d ? voegSamen(d, vd) : null), [d, vd]);
+  const vol = useMemo(() => (samen ? { items: samen.items.filter((i) => !i.velden?.binnen && !i.vast && i.geometrie), lagenMap: new Map(samen.lagen.map((l) => [l.id, l])), elementenMap: new Map(metTekeningen(samen.elementen).map((e) => [e.id, e])), verberg: samen.plan.instellingen?.verborgen_elementen } : null), [samen]);
   const vast = useMemo(() => (d?.vast || []).filter(isStroomVa), [d]);
   useEffect(() => { sb().schema('maps').rpc('deel_link_stroom', { p_token: token, p_deel: deel }).then(({ data }) => setD(data || null), () => setD(null)); }, [token, deel]);
   const ov = useMemo(() => (d ? stroomOverzicht({ plan: d.plan, items: d.items || [], elementenMap: new Map((d.elementen || []).map((e) => [e.id, e])), vast: (d.vast || []).filter(isStroomVa), stroompunten: d.stroompunten || [], leveranciers: d.leveranciers || [], taken: d.taken || [], taakDagen: d.taak_dagen || [] }) : null), [d]);
@@ -125,11 +135,11 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
       ].filter(([, v]) => v);
       const gegevens = {
         sub: [`${punten.length} ${punten.length === 1 ? 'stroompunt' : 'stroompunten'}`, versie ? `versie ${versie.nr}` : ''].filter(Boolean).join(' · '),
-        kop, kaart: !!volPlan, geschrapt: [], punten: punten.map((x) => ({ ...x, tag: '' })),
+        kop, kaart: true, geschrapt: [], punten: punten.map((x) => ({ ...x, tag: '' })),
         materiaal: algemeen.map((m) => ({ ...m, aantal: getalTekst(m.aantal) })),
       };
-      const bron = volPlan || { plan, lagen: [], items: d.items || [], elementen: d.elementen || [] };
-      const { doc } = await stroomnodenPdf({ plan: { ...plan, ...(bron.plan || {}) }, lagen: bron.lagen || [], items: (bron.items || []).filter((i) => !i.vast), elementenMap: new Map((bron.elementen || []).map((e) => [e.id, e])), gegevens, voortgang: (t) => setBezig(`PDF maken: ${t}`) });
+      const bron = voegSamen(d, volPlan);
+      const { doc } = await stroomnodenPdf({ plan: bron.plan, lagen: bron.lagen, items: bron.items.filter((i) => !i.vast), elementenMap: new Map(bron.elementen.map((e) => [e.id, e])), gegevens, voortgang: (t) => setBezig(`PDF maken: ${t}`) });
       doc.save(`stroomnoden ${plan.naam}${versie ? ` v${versie.nr}` : ''}.pdf`.replace(/[\\/:*?"<>|]/g, ''));
     } catch (e) { console.error('pdf stroom', e); }
     setBezig('');
