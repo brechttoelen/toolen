@@ -10,6 +10,8 @@ import { datumTekst, wedstrijd } from './dagen';
 import TabPlanning from './TabPlanning';
 import TabLeveranciers from './TabLeveranciers';
 import TabMachines from './TabMachines';
+import TabStroom from './TabStroom';
+import { heeftModule } from '../maps/merk';
 import TabLaadlijst from './TabLaadlijst';
 import TabCatering from './TabCatering';
 import TabBudget from './TabBudget';
@@ -31,7 +33,7 @@ export default function FicheScherm({ planId }) {
   const elementenMap = useMemo(() => new Map((f.elementen || []).map((e) => [e.id, e])), [f.elementen]);
   // De tab en wat erin open staat, staan in de adresbalk: vorige, volgende en vernieuwen werken.
   const [tab] = useUrlStaat('tab', 'overzicht', { geldig: TAB_GELDIG });
-  const naar = (t, extra = {}) => { zetUrl({ tab: t === 'overzicht' ? null : t, lev: null, weergave: null, zonder: null, onderdeel: null, taak: null, export: null, ...extra }); window.scrollTo(0, 0); };
+  const naar = (t, extra = {}) => { zetUrl({ tab: t === 'overzicht' ? null : t, lev: null, weergave: null, zonder: null, punt: null, onderdeel: null, taak: null, export: null, ...extra }); window.scrollTo(0, 0); };
 
   if (f.laden) return <SkeletFiche />;
   if (!f.plan) return <div className="pf"><div className="pf-romp"><div className="t-melding fout">{f.fout || 'Dit plan bestaat niet.'}</div></div></div>;
@@ -39,7 +41,7 @@ export default function FicheScherm({ planId }) {
   const { plan, event } = f;
   const verborgen = new Set(plan.instellingen?.fiche?.verborgen_tabs || []);
   const notOpen = (f.d.notities || []).filter((n) => !n.klaar).length;
-  const tabs = ALLE_TABS.filter(([k]) => !verborgen.has(k) && !(f.tabsUit || []).includes(k) && (k !== 'budget' || f.financieel));
+  const tabs = ALLE_TABS.filter(([k]) => !verborgen.has(k) && !(f.tabsUit || []).includes(k) && (k !== 'budget' || f.financieel) && (k !== 'stroom' || heeftModule('stroom')));
   const w = wedstrijd(plan);
   const pers = opId(f.d.personen);
   const team = (f.d.site_rollen || []).filter((r) => r.rol).slice(0, 3).map((r) => `${r.rol.toLowerCase()} ${pers.get(r.persoon_id)?.naam || ''}`.trim());
@@ -68,6 +70,7 @@ export default function FicheScherm({ planId }) {
       {actief === 'planning' && <TabPlanning f={f} planId={planId} naar={naar} />}
       {actief === 'leveranciers' && <TabLeveranciers f={f} />}
       {actief === 'machines' && <TabMachines f={f} naar={naar} />}
+      {actief === 'stroom' && <TabStroom f={f} />}
       {actief === 'laadlijst' && <TabLaadlijst f={f} />}
       {actief === 'catering' && <TabCatering f={f} />}
       {actief === 'budget' && <TabBudget f={f} />}

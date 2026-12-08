@@ -94,4 +94,5 @@ export const MIGRATIES: { naam: string; handmatig?: boolean; vervangen?: boolean
   { naam: "0091_deellink_mob_contact" },
   { naam: "0092_taken_locatie" },
   { naam: "0093_deel_bundel" },
+  { naam: "0094_stroompunten" },
 ];

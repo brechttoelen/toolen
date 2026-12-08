@@ -7,9 +7,9 @@ import { maps, foutTekst, wieBenIk, magSchrijven } from '../maps/db';
 import { herkomstVan } from '../maps/stijl';
 
 export const PLAN_TABELLEN = ['site_leveranciers', 'leveringen', 'bestelregels', 'offertes', 'facturen', 'budgetposten', 'taken', 'taak_dagen', 'taak_koppelingen', 'taak_machines',
-  'programma', 'laadregels', 'cateringregels', 'catering_prijzen', 'notities', 'site_rollen', 'plan_vennootschappen', 'fasen'];
+  'programma', 'laadregels', 'cateringregels', 'catering_prijzen', 'notities', 'site_rollen', 'plan_vennootschappen', 'fasen', 'stroompunten'];
 export const ORG_TABELLEN = ['leveranciers', 'personen', 'vennootschappen', 'laad_bronnen', 'laadpakketten'];
-const VOLGORDE = { programma: 'uur_van', fasen: 'volgorde', leveranciers: 'naam', personen: 'naam', vennootschappen: 'naam', laad_bronnen: 'volgorde', laadpakketten: 'naam', notities: 'created_at' };
+const VOLGORDE = { programma: 'uur_van', fasen: 'volgorde', stroompunten: 'volgorde', leveranciers: 'naam', personen: 'naam', vennootschappen: 'naam', laad_bronnen: 'volgorde', laadpakketten: 'naam', notities: 'created_at' };
 
 // Alles in stukken van 1000 ophalen.
 async function alles(maak) {
