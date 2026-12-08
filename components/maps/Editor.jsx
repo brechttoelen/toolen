@@ -5612,20 +5612,23 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             <div className="fm-paneel-inhoud">
               {tab === 'mobtekenen' && mobDelen && (
                 <div className="fm-teken">
-                  <section>
-                    <h3>{mobDelen[0].naam}</h3>
-                    {mobDelen[0].tools.filter((t) => !t.viaZone).map((t) => (
-                      <button key={t.id} type="button" disabled={!schrijven} className={`fm-tekenrij${wrToolActief(t) ? ' aan' : ''}`} onClick={() => kiesWrTool(t, 200)}>
-                        <span className="ic"><Icoon naam={t.icoon} maat={20} /></span>
-                        <span className="tekst"><b>{t.naam}</b>{t.kort && <small>{t.kort}</small>}</span>
-                      </button>
-                    ))}
-                  </section>
+                  {/* Alles wat je tekent (ook de routes naar de site); de groep Elementen staat onder de knop Elementen. */}
+                  {mobDelen.filter((d) => d.naam !== 'Elementen').map((d) => (
+                    <section key={d.naam}>
+                      <h3>{d.naam}</h3>
+                      {d.tools.filter((t) => !t.viaZone).map((t) => (
+                        <button key={t.id} type="button" disabled={!schrijven} className={`fm-tekenrij${wrToolActief(t) ? ' aan' : ''}`} onClick={() => kiesWrTool(t, 200)}>
+                          <span className="ic"><Icoon naam={t.icoon} maat={20} /></span>
+                          <span className="tekst"><b>{t.naam}</b>{t.kort && <small>{t.kort}</small>}</span>
+                        </button>
+                      ))}
+                    </section>
+                  ))}
                 </div>
               )}
               {tab === 'mobteken' && mobDelen && (
                 <div className="fm-teken">
-                  {mobDelen.slice(1).map((d) => (
+                  {mobDelen.filter((d) => d.naam === 'Elementen').map((d) => (
                     <section key={d.naam}>
                       <h3>{d.naam}</h3>
                       {d.tools.map((t) => (

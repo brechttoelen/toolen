@@ -102,6 +102,7 @@ export const MOB_DELEN = {
     { naam: 'Fiets', tools: [
       { id: 'stalling', naam: 'Fietsstalling', icoon: 'rechthoek', kort: 'Rechthoek: de rekken erin worden geteld', vlak: { gereedschap: 'rechthoek', naam: 'Fietsstalling', stijl: { kleur: '#16A34A', streep: 'streep', dikte: 3, vuldekking: 0.12, label: true }, velden: { mob: { soort: 'fietsstalling' } }, laag: /^mob\s+fiets/i, laagNaam: 'MOB Fietsenrekken', laagKleur: '#16A34A' }, uitleg: 'Teken de stalling · de rekken erin worden geteld' },
     ] },
+    { naam: 'Naar de site', tools: NAAR_SITE },
     { naam: 'Elementen', tools: [MOB_EL.rekken, MOB_EL.hekken, MOB_EL.bib] },
   ],
 };
