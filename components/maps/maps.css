@@ -1254,7 +1254,7 @@ button.fm-lijstkop.fm-subgroep:hover { color: var(--fm-zwart); }
 .fm-bs-stroommenu { left: 290px; min-width: 260px; }
 .fm-bs-stroommenu button small { color: #6B7280; margin-left: 6px; font-size: 11px; }
 /* Stroomdetail (zelfde paneel als in de werkruimte Stroom) in de rechterkolom van het binnenplan */
-.fm-bs-stroom { margin: 0 -12px -10px; border-top: 1px solid #E5E7EB; background: #fff; }
+.fm-bs-stroom { border-top: 1px solid #E5E7EB; background: #fff; }
 .fm-bs-stroom .fm-paneel-inhoud { overflow: visible; }
 .fm-bs-opmaak { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-top: 1px solid #F1F2F4; }
 .fm-bs-opmaak .fm-veld > span { font-size: 11px; color: #686D76; }
