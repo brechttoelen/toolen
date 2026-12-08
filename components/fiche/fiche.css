@@ -1113,7 +1113,7 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-st .pf-lct.rij .rn b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .pf-st .pf-lct.rij .rn small { padding-left: 0; overflow: hidden; text-overflow: ellipsis; }
 .pf-st .pf-lct.st-groep { display: block; padding: 7px 16px; background: #FAFBFC; font-size: 12px; font-weight: 700; }
-.pf-st .pf-lct.st-los { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 90px 260px; gap: 0 14px; }
+.pf-st .pf-lct.st-los { grid-template-columns: minmax(0, 1.5fr) 60px minmax(0, 1fr) 90px 280px; gap: 0 14px; }
 .pf-st .pf-lct.st-lijn { grid-template-columns: 150px 74px 74px minmax(0, 1fr) 56px; }
 .pf-st .pf-lct.st-vb { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) 70px 84px 56px; }
 .pf-st .pf-lct.st-mat { grid-template-columns: minmax(0, 1fr) 80px 56px; }

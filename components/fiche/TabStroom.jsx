@@ -146,19 +146,37 @@ export default function TabStroom({ f }) {
     );
   };
   const alg = scherm === 'algemeen';
+  const toonLos = scherm === 'los' && los.length > 0;
+  const actief = alg ? 'algemeen' : toonLos ? 'los' : 'lijst';
+  // Zelfde naam en aansluiting samen op één lijn: één keuze koppelt ze allemaal.
+  const losGroepen = [...los.reduce((m, v) => { const k = `${v.naam}|${v.tekst}`; const g = m.get(k) || { k, naam: v.naam, tekst: v.tekst, kw: 0, lijst: [] }; g.kw += v.kw; g.lijst.push(v); return m.set(k, g); }, new Map()).values()];
+  const koppelGroep = async (g, puntId) => { for (const v of g.lijst) await koppel(f, v.item, puntId); };
 
   return (
     <div className="pf-romp pf-lc pf-st">
       <div className="pf-rij pf-lckop">
-        <span className="pf-stil">{punten.length} {punten.length === 1 ? 'stroompunt' : 'stroompunten'}{kva > 0 ? ` · ${getalTekst(kva)} kVA aan eigen opwekking` : ''}{los.length ? ` · ${los.length} ${los.length === 1 ? 'verbruiker' : 'verbruikers'} nog niet gekoppeld` : ''}</span>
+        <span className="pf-stil">{punten.length} {punten.length === 1 ? 'stroompunt' : 'stroompunten'}{kva > 0 ? ` · ${getalTekst(kva)} kVA aan eigen opwekking` : ''}</span>
         <div className="pf-vul" />
-        {s && !alg && <button className="t-knop hoofd" onClick={nieuw}>Stroompunt toevoegen</button>}
+        {s && actief === 'lijst' && <button className="t-knop hoofd" onClick={nieuw}>Stroompunt toevoegen</button>}
         <div className="pf-mobwissel">
-          {[['lijst', 'Stroompunten'], ['algemeen', 'Algemeen']].map(([k, n]) => <button key={k} className={(alg ? 'algemeen' : 'lijst') === k ? 'aan' : ''} aria-pressed={(alg ? 'algemeen' : 'lijst') === k} onClick={() => setScherm(k)}>{n}</button>)}
+          {[['lijst', 'Stroompunten'], los.length > 0 && ['los', `Niet gekoppeld · ${los.length}`], ['algemeen', 'Algemeen']].filter(Boolean).map(([k, n]) => <button key={k} className={actief === k ? 'aan' : ''} aria-pressed={actief === k} onClick={() => setScherm(k)}>{n}</button>)}
         </div>
       </div>
 
-      {alg ? <Algemeen f={f} /> : <>
+      {alg ? <Algemeen f={f} /> : toonLos ? (
+        <section className="pf-lcblok">
+          <h3>Niet gekoppeld<small>Verbruikers op de kaart zonder stroompunt</small></h3>
+          <div className="pf-lct st-los kop"><span>Verbruiker</span><span className="r">Aantal</span><span>Aansluiting</span><span className="r">Vermogen</span><span>Stroompunt</span></div>
+          {losGroepen.map((g) => (
+            <div key={g.k} className="pf-lct st-los">
+              <b>{g.naam}</b><span className="r u">{g.lijst.length}</span><span className="u">{g.tekst || <i>–</i>}</span><span className="r u">{g.kw ? `${getalTekst(Number(g.kw.toFixed(1)))} kW` : <i>–</i>}</span>
+              <select className="pf-mobveld" value="" disabled={!s || !punten.length} aria-label={`Stroompunt voor ${g.naam}`} onChange={(e) => e.target.value && koppelGroep(g, e.target.value)}>
+                <option value="">{punten.length ? 'Kies een stroompunt' : 'Nog geen stroompunten'}</option>{punten.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.naam}</option>)}
+              </select>
+            </div>
+          ))}
+        </section>
+      ) : <>
         {!punten.length && <div className="pf-leeg" style={{ padding: 24 }}>Nog geen stroompunten.</div>}
         {punten.length > 0 && (
           <div className="pf-lclijst">
@@ -168,20 +186,6 @@ export default function TabStroom({ f }) {
             {binnen.length > 0 && <div className="pf-lct st-groep">Binnenlocaties</div>}
             {binnen.map(rij)}
           </div>
-        )}
-        {los.length > 0 && (
-          <section className="pf-lcblok">
-            <h3>Nog niet gekoppeld<small>Verbruikers op de kaart zonder stroompunt</small></h3>
-            <div className="pf-lct st-los kop"><span>Verbruiker</span><span>Aansluiting</span><span className="r">Vermogen</span><span>Stroompunt</span></div>
-            {los.map((v) => (
-              <div key={v.id} className="pf-lct st-los">
-                <b>{v.naam}</b><span className="u">{v.tekst || <i>–</i>}</span><span className="r u">{v.kw ? `${getalTekst(v.kw)} kW` : <i>–</i>}</span>
-                <select className="pf-mobveld" value="" disabled={!s || !punten.length} aria-label={`Stroompunt voor ${v.naam}`} onChange={(e) => e.target.value && koppel(f, v.item, e.target.value)}>
-                  <option value="">Kies een stroompunt</option>{punten.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.naam}</option>)}
-                </select>
-              </div>
-            ))}
-          </section>
         )}
       </>}
     </div>
