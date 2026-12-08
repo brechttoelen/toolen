@@ -277,7 +277,7 @@ export default function TabStroom({ f, naar }) {
         return {
           id: p.id, binnen: !!p.locatie, leverancier_id: p.leverancier_id || null,
           code: p.code || '', naam: p.naam, sub: p.locatie ? plekken.get(p.locatie) || '' : '', rijen, verbruikers, materiaal,
-          oplossing: samenstellingTekst(p), inschatting: vast0 ? '' : p.kva ? `${getalTekst(p.kva)} kVA` : '', draaitijd: ps.join('\n'), uren: urenTekst(u),
+          oplossing: rijen.find(([l]) => l === 'Oplossing')?.[1] || samenstellingTekst(p), netPos: !vast0 && hyb ? beeld.bronnen.find((x) => x.ref === vaRef(p))?.pos || null : null, inschatting: vast0 ? '' : p.kva ? `${getalTekst(p.kva)} kVA` : '', draaitijd: ps.join('\n'), uren: urenTekst(u),
           pos: b?.pos || null, itemIds: [b?.item?.id, p.item_id, ...verbruikers.map((v) => v.id)].filter(Boolean),
         };
       });
