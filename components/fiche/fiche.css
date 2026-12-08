@@ -1128,7 +1128,7 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-st .pf-lctl.rij.sub .spoor.st { height: 30px; }
 .pf-st .pf-lctl.rij.sub .band { top: 7px; height: 16px; background: #9DB2D6; }
 .pf-st .pf-lct.st-mat { grid-template-columns: minmax(0, 1fr) 80px 56px; }
-.pf-st .pf-lct.st-matw { grid-template-columns: minmax(0, 1fr) 80px minmax(0, 1fr) 56px; }
+.pf-st .pf-lct.st-matw { grid-template-columns: minmax(0, 1fr) 80px minmax(0, 1fr) 110px; }
 .pf-st .pf-lct.st-ond { grid-template-columns: 150px minmax(0, 1fr) 56px; }
 .pf-st .pf-lct.st-kies { grid-template-columns: 150px minmax(0, 1fr); color: var(--t-tekst-2); }
 .pf-st .pf-lct.st-kies .pf-mobveld { color: #101828; }
