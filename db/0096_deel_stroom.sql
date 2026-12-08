@@ -29,7 +29,7 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object(
            'id', i.id, 'naam', i.naam, 'soort', i.soort, 'element_id', i.element_id, 'laag_id', i.laag_id, 'geometrie', i.geometrie,
            'velden', jsonb_strip_nulls(jsonb_build_object(
-             'stroom', i.velden->'stroom', 'binnen', i.velden->'binnen', 'ruimte', i.velden->'ruimte',
+             'stroom', i.velden->'stroom', 'binnen', i.velden->'binnen', 'ruimte', i.velden->'ruimte', 'functies', i.velden->'functies',
              'binnenplan', case when i.velden ? 'binnenplan' then true end)))), '[]'::jsonb),
          array_agg(distinct i.element_id) filter (where i.element_id is not null)
     into v_items, v_el

@@ -77,7 +77,7 @@ function Lijnen({ plan, lijnen, wijzig, uit, titel, leeg = '–', ingebed = fals
 }
 
 // Lijst met naam en aantal (materiaal), optioneel met "waarvoor".
-function Materiaal({ titel, lijst, wijzig, uit, waarvoor = false, waarLabel = 'Waarvoor', acties = null, suggesties = [], suggestieKop = null }) {
+function Materiaal({ titel, lijst, wijzig, uit, waarvoor = false, waarLabel = 'Waarvoor', waarInfo = null, acties = null, suggesties = [], suggestieKop = null }) {
   const [vers, setVers] = useState(null); // de lijn die net toegevoegd werd: daar staat de cursor
   const zet = (id, patch) => wijzig((ls) => ls.map((m) => (m.id === id ? { ...m, ...patch } : m)));
   const klas = waarvoor ? 'st-matw' : 'st-mat';
@@ -91,7 +91,7 @@ function Materiaal({ titel, lijst, wijzig, uit, waarvoor = false, waarLabel = 'W
         <div key={m.id} className={`pf-lct ${klas}`}>
           <Bewaarveld klasse="pf-mobveld" waarde={m.naam || ''} uit={uit} label="Materiaal" placeholder="bv. Kabel 16 A, 25 m" selecteer={m.id === vers} onBewaar={(v) => zet(m.id, { naam: v.trim() })} />
           <Bewaarveld klasse="pf-mobveld r" waarde={getalTekst(m.aantal)} uit={uit} label="Aantal" onBewaar={(v) => { const n = leesGetal(v); if (n !== undefined) zet(m.id, { aantal: n }); }} />
-          {waarvoor && <Bewaarveld klasse="pf-mobveld" waarde={m.waarvoor || ''} uit={uit} label={waarLabel} placeholder="–" onBewaar={(v) => zet(m.id, { waarvoor: v.trim() })} />}
+          {waarvoor && <span className="st-waar"><Bewaarveld klasse="pf-mobveld" waarde={m.waarvoor || ''} uit={uit} label={waarLabel} placeholder="–" onBewaar={(v) => zet(m.id, { waarvoor: v.trim() })} />{waarInfo?.get(m.waarvoor) && <i>{waarInfo.get(m.waarvoor)}</i>}</span>}
           <span>{!uit && <button type="button" className="t-knop klein stil" onClick={() => wijzig((ls) => ls.filter((x) => x.id !== m.id))}>Weg</button>}</span>
         </div>
       ))}
@@ -100,7 +100,7 @@ function Materiaal({ titel, lijst, wijzig, uit, waarvoor = false, waarLabel = 'W
         <div className={`pf-lct ${klas} kop`}><span>{suggestieKop}</span><span /><span />{!uit ? <button type="button" className="pf-link" onClick={() => wijzig((ls) => [...ls, ...open.map((x) => ({ id: nieuwId(), naam: x.naam, aantal: x.aantal, waarvoor: x.waarvoor || '' }))])}>Alles erbij</button> : <span />}</div>
         {open.map((x) => (
           <div key={`${x.waarvoor}|${x.naam}`} className={`pf-lct ${klas}`}>
-            <span>{x.naam}</span><span className="r u">{getalTekst(x.aantal)}</span><span className="u">{x.waarvoor || <i>–</i>}</span>
+            <span>{x.naam}</span><span className="r u">{getalTekst(x.aantal)}</span><span className="u">{x.waarvoor ? `${x.waarvoor}${waarInfo?.get(x.waarvoor) ? ` · ${waarInfo.get(x.waarvoor)}` : ''}` : <i>–</i>}</span>
             <span>{!uit && <button type="button" className="t-knop klein stil" onClick={() => wijzig((ls) => [...ls, { id: nieuwId(), naam: x.naam, aantal: x.aantal, waarvoor: x.waarvoor || '' }])}>Erbij</button>}</span>
           </div>
         ))}
@@ -131,7 +131,7 @@ export default function TabStroom({ f, naar }) {
   const vast = useMemo(() => vastVoorPlan(vastAlle, plan, f.items).filter(isStroomVa), [vastAlle, plan, f.items]);
   // Alles wat uit het plan volgt (stroompunten, wat de kaart eraan hangt, binnenlocaties): gedeeld met de PDF en de link.
   const ov = useMemo(() => stroomOverzicht({ plan, items: f.items, elementenMap, vast, stroompunten: f.d.stroompunten, leveranciers: f.d.leveranciers, taken: f.d.taken, taakDagen: f.d.taak_dagen }), [plan, f.items, elementenMap, vast, f.d.stroompunten, f.d.leveranciers, f.d.taken, f.d.taak_dagen]);
-  const { punten, beeld, locs, plekken, puntVanRef, kaartV, hybridenVan, ingetekend, periodesVan, takenVan, dagNr, volgende, naamVanNr, dagVanNr } = ov;
+  const { punten, beeld, locs, plekken, puntVanRef, kaartV, hybridenVan, functiesVan, ingetekend, periodesVan, takenVan, dagNr, volgende, naamVanNr, dagVanNr } = ov;
   const vanPunt = (p) => [...kaartV.filter((v) => v.punt === p.id), ...(p.verbruikers || [])];
   // In het overzicht: van de eerste dag tot de laatste, ook als er dagen of uren tussen stilstaat.
   const draaitijd = (p) => { const ps = periodes(p.draaitijd || [], dagNr); if (!ps.length) return ''; return ps.length === 1 ? periodeTekst(plan, ps[0], volgende) : `${periodeTekst(plan, { van: ps[0].van, tot: ps[ps.length - 1].tot }, volgende)} · ${ps.length} periodes`; };
@@ -190,7 +190,7 @@ export default function TabStroom({ f, naar }) {
   const exportPaneel = exportOpen && <ExportPaneel f={f} punten={punten} partijen={[...kaartV.map((v) => v.partij), ...punten.flatMap((p) => (p.verbruikers || []).map((v) => v.partij))]} versie={versie} onMaak={maakPdfNu} onSluit={() => setExportOpen(false)} />;
 
   const gekozen = punten.find((p) => p.id === scherm);
-  if (gekozen) return <><Punt f={f} p={gekozen} ingetekend={ingetekend(gekozen)} hybriden={hybridenVan(gekozen)} kaartV={kaartV} beeld={beeld} puntVanRef={puntVanRef} locs={locs} plekken={plekken} taken={takenVan(gekozen)} naar={naar} terug={() => setScherm('lijst')} />{exportPaneel}</>;
+  if (gekozen) return <><Punt f={f} p={gekozen} functies={functiesVan(gekozen)} ingetekend={ingetekend(gekozen)} hybriden={hybridenVan(gekozen)} kaartV={kaartV} beeld={beeld} puntVanRef={puntVanRef} locs={locs} plekken={plekken} taken={takenVan(gekozen)} naar={naar} terug={() => setScherm('lijst')} />{exportPaneel}</>;
 
   const buiten = punten.filter((p) => !p.locatie);
   const binnen = punten.filter((p) => p.locatie);
@@ -378,7 +378,7 @@ function Tijdlijn({ f, punten, kaartV, dagNr, dagVanNr, naamVanNr, onOpen }) {
   );
 }
 
-function Punt({ f, p: bron, ingetekend = [], hybriden = [], kaartV, beeld, puntVanRef, locs, plekken, taken, naar, terug }) {
+function Punt({ f, p: bron, functies = new Map(), ingetekend = [], hybriden = [], kaartV, beeld, puntVanRef, locs, plekken, taken, naar, terug }) {
   const s = f.schrijven; const plan = f.plan;
   const [p, zet] = useNaElkaar(bron, (patch) => f.wijzig('stroompunten', bron.id, patch));
   const lijst = (k) => (fn) => zet((x) => ({ [k]: fn(x[k] || []) }));
@@ -541,7 +541,7 @@ function Punt({ f, p: bron, ingetekend = [], hybriden = [], kaartV, beeld, puntV
         {!vanKaart.length && !eigen.length && !hybriden.length && <div className="pf-lct leeg">–</div>}
       </section>
 
-      <Materiaal titel="Materiaal" waarvoor waarLabel="Waar" lijst={p.materiaal || []} uit={!s} wijzig={lijst('materiaal')}
+      <Materiaal titel="Materiaal" waarvoor waarLabel="Waar" waarInfo={functies} lijst={p.materiaal || []} uit={!s} wijzig={lijst('materiaal')}
         acties={voorstel.length > 0 && <button type="button" className="pf-link" onClick={() => lijst('materiaal')((ls) => [...ls, ...voorstel])}>Voorstel toevoegen</button>}
         suggesties={ingetekend.map((m) => ({ naam: m.naam, aantal: m.aantal, waarvoor: m.ruimte || '' }))}
         suggestieKop={ingetekend.length > 0 && <>Getekend op het binnenplan, nog niet in de lijst · <a href={`/maps/${plan.id}?binnen=${ingetekend[0].host}`}>Binnenplan</a></>} />

@@ -1,7 +1,7 @@
 // Stroomnoden: alles wat uit het plan volgt, zonder scherm. De fiche (tab Stroom), de PDF voor de leverancier en de
 // gedeelde link rekenen hiermee, zodat ze altijd hetzelfde tonen.
 import { dagNaam, datumVan, vanDatum, uurKort, wedstrijd, datumTekst, label as dagLabel } from './dagen';
-import { locaties } from './locaties';
+import { locaties, functieVan } from './locaties';
 import { stroomVan, doorlusGroepen } from '../maps/stroom';
 import { alsStroomItem, isVaId, uitgangenTekst, BEHEERDERS } from '../maps/vasteAansluitingen';
 import * as geo from '../maps/geo';
@@ -119,6 +119,8 @@ export function stroomOverzicht({ plan, items, elementenMap, vast = [], stroompu
   const beeld = kaartBeeld(f.items, elementenMap, vast);
   // Het gebouw (item met binnenplan) van een stroompunt, en wat daar aan stekkerdozen en kasten getekend staat.
   const gebouwVan = (p) => { const l = p.locatie ? locs.find((x) => x.key === p.locatie || x.ruimtes.some((r) => r.key === p.locatie)) : null; return l?.item?.id || null; };
+  // De functie van elke ruimte in het gebouw van een stroompunt (bv. Elisabeth: perszaal), op naam van de ruimte.
+  const functiesVan = (p) => { const h = gebouwVan(p); const l = h ? locs.find((x) => x.item?.id === h) : null; return new Map((l?.ruimtes || []).map((r) => [r.naam, functieVan(r)]).filter(([, v]) => v)); };
   const ingetekend = (p) => { const h = gebouwVan(p); const m = h ? beeld.binnen.get(h) : null; return m ? [...m.values()].map((x) => ({ ...x, host: h })).sort((a, b) => (a.ruimte || '~').localeCompare(b.ruimte || '~', 'nl', { numeric: true }) || a.naam.localeCompare(b.naam, 'nl')) : []; };
   const plekken = (() => { const m = new Map(); for (const l of locs) { m.set(l.key, l.naam); for (const r of l.ruimtes) m.set(r.key, `${l.naam} · ${r.naam}`); } return m; })();
   const { dagNr, volgende, naamVanNr, dagVanNr } = dagHulp(plan);
@@ -165,7 +167,7 @@ export function stroomOverzicht({ plan, items, elementenMap, vast = [], stroompu
     ].filter((x) => x && x[1]);
     const verbruikers = [...vk, ...eigen].map((v, i) => ({ nr: i + 1, naam: v.wat ? `${v.naam}\n${v.wat}` : v.naam, aansluiting: v.tekst ?? v.aansluiting ?? '', kw: v.kw ? getalTekst(v.kw) : '', uren: periodesVan(v.uren).join('\n'), pos: v.pos || null, id: v.item?.id || null, partij: v.partij || null, wie: partijNaam(f.d.leveranciers, v.partij) }));
     for (const { q, b: g } of hybridenVan(p)) verbruikers.push({ nr: verbruikers.length + 1, naam: `${g.naam}\n${g.tekst}, hybride`, aansluiting: '', kw: '', uren: '', pos: g.pos || null, id: g.item?.id || null, partij: q.leverancier_id || null, wie: partijNaam(f.d.leveranciers, q.leverancier_id) });
-    const materiaal = (p.materiaal || []).filter((m) => m.naam).map((m) => ({ naam: m.waarvoor ? `${m.naam} (${m.waarvoor})` : m.naam, aantal: getalTekst(m.aantal) }));
+    const fn = functiesVan(p); const materiaal = (p.materiaal || []).filter((m) => m.naam).map((m) => ({ naam: m.waarvoor ? `${m.naam} (${m.waarvoor}${fn.get(m.waarvoor) ? ` · ${fn.get(m.waarvoor)}` : ''})` : m.naam, aantal: getalTekst(m.aantal) }));
     return {
       id: p.id, binnen: !!p.locatie, leverancier_id: p.leverancier_id || null,
       code: p.code || '', naam: p.naam, sub: p.locatie ? plekken.get(p.locatie) || '' : '', rijen, verbruikers, materiaal,
@@ -173,7 +175,7 @@ export function stroomOverzicht({ plan, items, elementenMap, vast = [], stroompu
       pos: b?.pos || null, itemIds: [b?.item?.id, p.item_id, ...verbruikers.map((v) => v.id)].filter(Boolean),
     };
   });
-  return { punten, beeld, locs, plekken, puntVanRef, hostPunt, kaartV, hybridenVan, bronVan, gebouwVan, ingetekend, periodesVan, takenVan, dagNr, volgende, naamVanNr, dagVanNr, volledig };
+  return { punten, beeld, locs, plekken, puntVanRef, hostPunt, kaartV, hybridenVan, bronVan, gebouwVan, functiesVan, ingetekend, periodesVan, takenVan, dagNr, volgende, naamVanNr, dagVanNr, volledig };
 }
 // Voor één partij: haar eigen stroompunten volledig, en van de andere enkel de verbruikers die zij aansluit.
 export function voorPartij(p, partij) {

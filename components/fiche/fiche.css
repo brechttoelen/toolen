@@ -1182,3 +1182,6 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-st .st-bulk > span { font-size: 12.5px; font-weight: 600; color: var(--t-tekst-2); }
 .pf-st .st-nm { min-width: 0; }
 .pf-st .st-nm .pf-stwat { padding-left: 6px; }
+.pf-st .st-waar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pf-st .st-waar .pf-mobveld { width: auto; flex: 0 1 220px; min-width: 80px; }
+.pf-st .st-waar i { font-style: normal; color: #5B6676; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
