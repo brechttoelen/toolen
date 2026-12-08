@@ -13,7 +13,7 @@ import { bevestig } from '../maps/dialoog';
 import { dagNaam, datumVan, vanDatum, leesUur, uurKort, wedstrijd, datumTekst, label as dagLabel } from './dagen';
 import { locaties } from './locaties';
 import RijKaart from './RijKaart';
-import { stroomVan } from '../maps/stroom';
+import { stroomVan, doorlusGroepen } from '../maps/stroom';
 import { laadVasteAansluitingen, vastVoorPlan, isStroomVa, alsStroomItem, isVaId, vaUuid, uitgangenTekst, BEHEERDERS } from '../maps/vasteAansluitingen';
 import * as geo from '../maps/geo';
 import { SOORTEN, STATUS, ONDERDELEN, naamVan, nieuwId, vrijeCode, lijnMinuten, totaalUren, urenTekst, periodes, kopieVolgendeDag, samenstellingTekst, kwTotaal, kvaNodig, materiaalVoorstel, vervangPeriode, versieVerschil, uurVan } from './stroomnoden';
@@ -68,6 +68,8 @@ function kaartBeeld(items, elementenMap, vast) {
     }
     return null;
   };
+  // Doorgeluste units (bv. composttoiletten): enkel de kop van elke groep is een verbruiker, voor de hele groep.
+  const lussen = doorlusGroepen((items || []).filter((it) => !it.vast), elementenMap);
   const bronnen = []; const verbruikers = [];
   for (const it of alle) {
     const s = sm.get(it.id); const el = elementenMap.get(it.element_id);
@@ -78,12 +80,14 @@ function kaartBeeld(items, elementenMap, vast) {
         tekst: va ? `Vaste aansluiting${va.max_ampere ? `, ${va.max_ampere} A` : ''}` : s.plek ? 'Generatorplek' : `Generator${s.kva ? `, ${getalTekst(s.kva)} kVA` : ''}` });
     // Met eigen generator (lichtmast): hoeft geen stroom, maar staat wel in de lijst zodra hij aan een stroompunt hangt.
     } else if (s.rol === 'verbruiker' && (!s.autonoom || it.velden?.stroom?.stroompunt)) {
+      const lus = lussen.get(it.id); if (lus && lus.kop !== it.id) continue;
+      const nLus = lus ? lus.groep.length : 1;
       const aans = s.aansluitingen;
-      const kw = aans ? aans.reduce((t, a) => t + (Number(a.kw) || 0), 0) : Number(s.kw) || 0;
+      const kw = (aans ? aans.reduce((t, a) => t + (Number(a.kw) || 0), 0) : Number(s.kw) || 0) * nLus;
       const tel = new Map();
       for (const a of aans || []) { const k = `${a.ampere || '?'} A ${a.fase === '3F' ? '3F' : 'mono'}`; tel.set(k, (tel.get(k) || 0) + 1); }
       const tekst = aans ? [...tel].map(([k, n]) => `${n} × ${k}`).join(', ') : s.ampere ? `1 × ${s.ampere} A ${s.fase === '3F' ? '3F' : 'mono'}` : '';
-      verbruikers.push({ id: it.id, item: it, naam: it.naam || el?.naam || 'Verbruiker', wat: it.naam && el?.naam && el.naam !== it.naam ? el.naam : '', tekst, kw, expliciet: it.velden?.stroom?.stroompunt || null, wortel: wortel(it.id), binnen: !!it.velden?.binnen, pos, uren: Array.isArray(it.velden?.stroom?.uren) ? it.velden.stroom.uren : null });
+      verbruikers.push({ id: it.id, item: it, groepIds: lus ? lus.groep : [it.id], naam: `${it.naam || el?.naam || 'Verbruiker'}${nLus > 1 ? ` · ${nLus} units doorgelust` : ''}`, wat: it.naam && el?.naam && el.naam !== it.naam ? el.naam : '', tekst, kw, expliciet: it.velden?.stroom?.stroompunt || null, wortel: wortel(it.id), binnen: !!it.velden?.binnen, pos, uren: Array.isArray(it.velden?.stroom?.uren) ? it.velden.stroom.uren : null });
     }
   }
   const opNaam = (a, b) => a.naam.localeCompare(b.naam, 'nl', { numeric: true });
@@ -355,7 +359,7 @@ export default function TabStroom({ f, naar }) {
                 <b><button type="button" className="pf-stnaam" aria-expanded={kaartLos === g.k} onClick={() => setKaartLos(kaartLos === g.k ? null : g.k)}>{g.naam}{g.wat && <span className="pf-stwat">{g.wat}</span>}</button></b><span className="r u">{g.lijst.length}</span><span className="u">{g.tekst || <i>–</i>}</span><span className="r u">{g.kw ? `${getalTekst(Number(g.kw.toFixed(1)))} kW` : <i>–</i>}</span>
                 {puntKeuze(`Stroompunt voor ${g.naam}`, (k) => koppelGroep(g, k))}
               </div>,
-              kaartLos === g.k && <RijKaart key={`${g.k}kaart`} plan={plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={g.lijst.map((v) => v.id)} focus={kaartFocus && g.lijst.some((v) => v.id === kaartFocus) ? [kaartFocus] : null} onSluit={() => setKaartLos(null)} />,
+              kaartLos === g.k && <RijKaart key={`${g.k}kaart`} plan={plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={g.lijst.flatMap((v) => v.groepIds)} focus={g.lijst.find((v) => v.id === kaartFocus)?.groepIds || null} onSluit={() => setKaartLos(null)} />,
               kaartLos === g.k && g.lijst.length > 1 && (
                 <div key={`${g.k}stuk`} className="pf-stsub">
                   {g.lijst.map((v, q) => (
