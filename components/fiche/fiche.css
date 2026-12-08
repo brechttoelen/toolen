@@ -1105,8 +1105,16 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-lcblok .rg small { font-size: 11.5px; color: var(--t-tekst-2); }
 
 /* Stroom: zelfde bouwstenen als Locaties (pf-lc…), met eigen kolommen. */
-.pf-st .pf-lct.st-pt { grid-template-columns: 30px minmax(0, 1.5fr) minmax(0, 1.2fr) 92px minmax(0, 1.8fr) 64px 110px 96px 88px; gap: 0 14px; padding: 9px 16px; }
+.pf-st .pf-lct.st-pt { grid-template-columns: 20px 30px minmax(0, 1.5fr) minmax(0, 1.2fr) 92px minmax(0, 1.8fr) 64px 110px 96px 88px; gap: 0 14px; padding: 9px 16px; }
 .pf-st .pf-lct.st-pt.kop { padding: 9px 16px; }
+.pf-st .pf-lct.st-pt.rij { cursor: pointer; }
+.pf-st .pf-lct.st-pt.rij.gekozen { background: #EEF2F9; }
+.pf-st .pf-lct.st-pt input[type=checkbox] { width: 15px; height: 15px; margin: 0; cursor: pointer; }
+.pf-st .st-ptnaam { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: inherit; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.pf-stfilter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.pf-stfilter .t-veld { height: 34px; width: auto; max-width: 220px; }
+.pf-stfilter .pf-zoek { flex: 0 1 220px; }
+.pf-stfilter .st-bulk { display: flex; align-items: center; gap: 8px; }
 .pf-st .pf-lct.rij { width: 100%; box-sizing: border-box; border: 0; border-top: 1px solid #EEF1F5; background: #fff; font: inherit; font-size: 13px; color: inherit; text-align: left; cursor: pointer; min-height: 44px; }
 .pf-st .pf-lct.rij:hover { background: #FAFBFD; }
 .pf-st .pf-lct.rij:focus-visible { outline: 2px solid #0B5FD0; outline-offset: -2px; }

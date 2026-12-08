@@ -7,7 +7,7 @@
 // Zelfde opbouw en stijl als Locaties: een lijst, en per stroompunt een eigen blad.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUrlStaat } from '../urlStaat';
-import { Bewaarveld, Bewaartekst, DagKiezer, Paneel } from './gedeeld';
+import { Bewaarveld, Bewaartekst, DagKiezer, Paneel, Zoek } from './gedeeld';
 import { useExportVraag } from './exportVraag';
 import { bevestig } from '../maps/dialoog';
 import { datumVan, leesUur, uurKort, wedstrijd, datumTekst } from './dagen';
@@ -125,6 +125,8 @@ export default function TabStroom({ f, naar }) {
   const elementenMap = useMemo(() => new Map((f.elementen || []).map((e) => [e.id, e])), [f.elementen]);
   const [vastAlle, setVastAlle] = useState([]);
   const [exportOpen, setExportOpen] = useState(false);
+  const [filt, setFilt] = useState({ lev: '', opl: '', status: '', zoek: '' }); // filter op de lijst van stroompunten
+  const [aangevinkt, setAangevinkt] = useState(() => new Set()); // aangevinkte stroompunten, voor de bulkacties
   const [kaartFocus, setKaartFocus] = useState(null); // het ene stuk van die groep dat op de kaart uitgelicht is
   const [kaartLos, setKaartLos] = useState(null); // de groep in Niet gekoppeld waarvan de kaart open staat
   useEffect(() => { let weg = false; laadVasteAansluitingen().then((l) => { if (!weg) setVastAlle(l); }).catch(() => {}); return () => { weg = true; }; }, []);
@@ -198,12 +200,26 @@ export default function TabStroom({ f, naar }) {
   const bronnenLos = beeld.bronnen.filter((b) => !puntVanRef.has(b.ref) && (b.item || beeld.verbruikers.some((v) => v.wortel === b.ref)));
   const nLos = los.length + bronnenLos.length;
   const kva = punten.filter((p) => p.soort !== 'vast').reduce((t, p) => t + (Number(p.kva) || 0), 0);
+  // Filter en bulk op de lijst: op leverancier, oplossing, status of een zoekwoord; de aangevinkte stroompunten
+  // krijgen samen een status of een leverancier.
+  const levNaam = (id) => (f.d.leveranciers || []).find((x) => x.id === id)?.naam || '';
+  const filtLevs = [...new Set(punten.map((p) => p.leverancier_id).filter(Boolean))].map((id) => ({ id, naam: levNaam(id) })).filter((x) => x.naam).sort((x, y) => x.naam.localeCompare(y.naam, 'nl'));
+  const filtOpl = [...new Set(punten.map((p) => samenstellingTekst(p)).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'nl'));
+  const filterAan = !!(filt.lev || filt.opl || filt.status || filt.zoek.trim());
+  const past = (p) => (!filt.lev || (filt.lev === '~geen' ? !p.leverancier_id : p.leverancier_id === filt.lev)) && (!filt.opl || samenstellingTekst(p) === filt.opl) && (!filt.status || p.status === filt.status)
+    && (!filt.zoek.trim() || `${p.code || ''} ${p.naam || ''} ${levNaam(p.leverancier_id)} ${p.locatie ? plekken.get(p.locatie) || '' : ''}`.toLowerCase().includes(filt.zoek.trim().toLowerCase()));
+  const getoond = punten.filter(past);
+  const nGekozen = getoond.filter((p) => aangevinkt.has(p.id)).length;
+  const kiesEen = (id) => setAangevinkt((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const kiesAlle = () => setAangevinkt(nGekozen === getoond.length ? new Set() : new Set(getoond.map((p) => p.id)));
+  const bulkPunten = async (patch) => { for (const p of getoond.filter((x) => aangevinkt.has(x.id))) await f.wijzig('stroompunten', p.id, patch); };
   const rij = (p) => {
     const vb = vanPunt(p); const u = totaalUren(p.draaitijd);
     return (
-      <button key={p.id} type="button" className="pf-lct st-pt rij" onClick={() => setScherm(p.id)}>
+      <div key={p.id} className={`pf-lct st-pt rij${aangevinkt.has(p.id) ? ' gekozen' : ''}`} onClick={() => setScherm(p.id)}>
+        <span onClick={(e) => e.stopPropagation()}>{s && <input type="checkbox" checked={aangevinkt.has(p.id)} aria-label={`Kies ${p.code || ''} ${p.naam || ''}`} onChange={() => kiesEen(p.id)} />}</span>
         <b>{p.code}</b>
-        <span className="rn"><b>{p.naam || 'Zonder naam'}</b>{p.locatie && <small>{plekken.get(p.locatie) || 'Locatie niet gevonden'}</small>}</span>
+        <span className="rn"><button type="button" className="st-ptnaam" onClick={(e) => { e.stopPropagation(); setScherm(p.id); }}>{p.naam || 'Zonder naam'}</button>{(p.locatie || p.leverancier_id) && <small>{[p.locatie ? plekken.get(p.locatie) || 'Locatie niet gevonden' : '', levNaam(p.leverancier_id)].filter(Boolean).join(' · ')}</small>}</span>
         <span>{samenstellingTekst(p)}</span>
         <span className="u">{p.soort === 'vast' ? '' : p.kva ? `${getalTekst(p.kva)} kVA` : <i>–</i>}</span>
         <span className="u">{draaitijd(p) || <i>–</i>}</span>
@@ -211,7 +227,7 @@ export default function TabStroom({ f, naar }) {
         <span className="u">{vb.length ? `${vb.length} ${vb.length === 1 ? 'verbruiker' : 'verbruikers'}` : <i>–</i>}</span>
         <span className={refVan(p) ? '' : 'gr'}>{refVan(p) ? 'Geplaatst' : 'Nog niet'}</span>
         <span className={p.status === 'concept' ? 'gr' : ''}>{naamVan(STATUS, p.status)}</span>
-      </button>
+      </div>
     );
   };
   const actief = scherm === 'algemeen' ? 'algemeen' : scherm === 'tijdlijn' && punten.length ? 'tijdlijn' : scherm === 'los' && nLos > 0 ? 'los' : 'lijst';
@@ -282,12 +298,29 @@ export default function TabStroom({ f, naar }) {
       {actief === 'lijst' && <>
         {!punten.length && <div className="pf-leeg" style={{ padding: 24 }}>Nog geen stroompunten.</div>}
         {punten.length > 0 && (
+          <div className="pf-stfilter">
+            <Zoek waarde={filt.zoek} onChange={(v) => setFilt({ ...filt, zoek: v })} placeholder="Zoeken" />
+            <select className="t-veld" value={filt.lev} aria-label="Filter op leverancier" onChange={(e) => setFilt({ ...filt, lev: e.target.value })}><option value="">Alle leveranciers</option>{filtLevs.map((x) => <option key={x.id} value={x.id}>{x.naam}</option>)}<option value="~geen">Zonder leverancier</option></select>
+            <select className="t-veld" value={filt.opl} aria-label="Filter op oplossing" onChange={(e) => setFilt({ ...filt, opl: e.target.value })}><option value="">Alle oplossingen</option>{filtOpl.map((x) => <option key={x} value={x}>{x}</option>)}</select>
+            <select className="t-veld" value={filt.status} aria-label="Filter op status" onChange={(e) => setFilt({ ...filt, status: e.target.value })}><option value="">Elke status</option>{STATUS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+            {filterAan && <><span className="pf-stil">{getoond.length} van {punten.length}</span><button type="button" className="pf-link" onClick={() => setFilt({ lev: '', opl: '', status: '', zoek: '' })}>Filter wissen</button></>}
+            <span className="pf-vul" />
+            {s && nGekozen > 0 && <span className="st-bulk">
+              <span>{nGekozen} gekozen</span>
+              <select className="t-veld" value="" aria-label="Status voor de gekozen stroompunten" onChange={(e) => e.target.value && bulkPunten({ status: e.target.value })}><option value="">Status</option>{STATUS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+              <select className="t-veld" value="" aria-label="Leverancier voor de gekozen stroompunten" onChange={(e) => e.target.value && bulkPunten({ leverancier_id: e.target.value === '~leeg' ? null : e.target.value })}><option value="">Leverancier</option>{[...(f.d.leveranciers || [])].filter((x) => x.actief !== false).sort((x, y) => x.naam.localeCompare(y.naam, 'nl')).map((x) => <option key={x.id} value={x.id}>{x.naam}</option>)}<option value="~leeg">Geen leverancier</option></select>
+              <button type="button" className="pf-link" onClick={() => setAangevinkt(new Set())}>Keuze wissen</button>
+            </span>}
+          </div>
+        )}
+        {punten.length > 0 && (
           <div className="pf-lclijst">
-            <div className="pf-lct st-pt kop"><span /><span>Stroompunt</span><span>Oplossing</span><span>Inschatting</span><span>Draaitijd</span><span>Uren</span><span>Verbruikers</span><span>Op de kaart</span><span>Status</span></div>
-            {binnen.length > 0 && buiten.length > 0 && <div className="pf-lct st-groep">Buiten</div>}
-            {buiten.map(rij)}
-            {binnen.length > 0 && <div className="pf-lct st-groep">Binnenlocaties</div>}
-            {binnen.map(rij)}
+            <div className="pf-lct st-pt kop"><span>{s && <input type="checkbox" checked={getoond.length > 0 && nGekozen === getoond.length} aria-label="Kies alle getoonde stroompunten" onChange={kiesAlle} />}</span><span /><span>Stroompunt</span><span>Oplossing</span><span>Inschatting</span><span>Draaitijd</span><span>Uren</span><span>Verbruikers</span><span>Op de kaart</span><span>Status</span></div>
+            {!getoond.length && <div className="pf-leeg" style={{ padding: 20 }}>Geen stroompunten met dit filter.</div>}
+            {getoond.some((p) => p.locatie) && getoond.some((p) => !p.locatie) && <div className="pf-lct st-groep">Buiten</div>}
+            {buiten.filter(past).map(rij)}
+            {getoond.some((p) => p.locatie) && <div className="pf-lct st-groep">Binnenlocaties</div>}
+            {binnen.filter(past).map(rij)}
           </div>
         )}
       </>}
