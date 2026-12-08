@@ -94,7 +94,7 @@ function kaartBeeld(items, elementenMap, vast) {
       const tel = new Map();
       for (const a of aans || []) { const k = `${a.ampere || '?'} A ${a.fase === '3F' ? '3F' : 'mono'}`; tel.set(k, (tel.get(k) || 0) + 1); }
       const tekst = aans ? [...tel].map(([k, n]) => `${n} × ${k}`).join(', ') : s.ampere ? `1 × ${s.ampere} A ${s.fase === '3F' ? '3F' : 'mono'}` : '';
-      verbruikers.push({ id: it.id, item: it, groepIds: lus ? lus.groep : [it.id], naamItem: naamIt, elNaam: el?.naam || 'Verbruiker', lusTekst: nLus > 1 ? `${nLus} units doorgelust` : '', partij: it.velden?.stroom?.partij || null, naam: `${naamIt.naam || el?.naam || 'Verbruiker'}${nLus > 1 ? ` · ${nLus} units doorgelust` : ''}`, wat: naamIt.naam && el?.naam && el.naam !== naamIt.naam ? el.naam : '', tekst, kw, expliciet: it.velden?.stroom?.stroompunt || null, wortel: wortel(it.id), binnen: !!it.velden?.binnen, pos, uren: Array.isArray(it.velden?.stroom?.uren) ? it.velden.stroom.uren : null });
+      verbruikers.push({ id: it.id, item: it, groepIds: lus ? lus.groep : [it.id], naamItem: naamIt, elNaam: el?.naam || 'Verbruiker', lusTekst: nLus > 1 ? `${nLus} units doorgelust` : '', partij: it.velden?.stroom?.partij || null, naam: `${naamIt.naam || el?.naam || 'Verbruiker'}${nLus > 1 ? ` · ${nLus} units doorgelust` : ''}`, wat: naamIt.naam && el?.naam && el.naam !== naamIt.naam ? el.naam : '', tekst, kw, expliciet: it.velden?.stroom?.stroompunt || null, wortel: wortel(it.id), binnen: !!it.velden?.binnen, host: it.velden?.binnen?.host || null, pos, uren: Array.isArray(it.velden?.stroom?.uren) ? it.velden.stroom.uren : null });
     }
   }
   const opNaam = (a, b) => a.naam.localeCompare(b.naam, 'nl', { numeric: true });
@@ -213,7 +213,15 @@ export default function TabStroom({ f, naar }) {
   // dat pas als niemand ze als hoofdbron heeft. Zo kan één vaste aansluiting een eigen stroompunt zijn en tegelijk
   // een generator van een ander stroompunt bijspringen.
   const puntVanRef = useMemo(() => { const m = new Map(); for (const p of punten) { const r = refVan(p); if (r) m.set(r, p); } for (const p of punten) for (const r of refsVan(p)) if (!m.has(r)) m.set(r, p); return m; }, [punten]);
-  const kaartV = useMemo(() => { const ids = new Set(punten.map((p) => p.id)); return beeld.verbruikers.map((v) => { const eigen = v.expliciet && ids.has(v.expliciet) ? v.expliciet : null; return { ...v, punt: eigen || puntVanRef.get(v.wortel)?.id || null, viaBron: !eigen && !!puntVanRef.get(v.wortel) }; }); }, [beeld, punten, puntVanRef]);
+  // Wat op een binnenplan getekend staat, hoort vanzelf bij het stroompunt van die binnenlocatie: het punt van het
+  // gebouw zelf, anders het enige punt in een ruimte van dat gebouw.
+  const hostPunt = useMemo(() => {
+    const m = new Map(); const perRuimte = new Map();
+    for (const l of locs) { const h = l.item?.id; if (!h) continue; const p = punten.find((x) => x.locatie === l.key); if (p) m.set(h, p); const rp = punten.filter((x) => l.ruimtes.some((r) => r.key === x.locatie)); if (rp.length === 1) perRuimte.set(h, rp[0]); }
+    for (const [h, p] of perRuimte) if (!m.has(h)) m.set(h, p);
+    return m;
+  }, [locs, punten]);
+  const kaartV = useMemo(() => { const ids = new Set(punten.map((p) => p.id)); return beeld.verbruikers.map((v) => { const eigen = v.expliciet && ids.has(v.expliciet) ? v.expliciet : null; const af = puntVanRef.get(v.wortel) || (v.host ? hostPunt.get(v.host) : null) || null; return { ...v, punt: eigen || af?.id || null, viaBron: !eigen && !!af }; }); }, [beeld, punten, puntVanRef, hostPunt]);
   // Hybride: de generatoren van andere stroompunten die deze vaste aansluiting erbij hebben. Voor dit stroompunt
   // zijn dat verbruikers van de aansluiting.
   const hybridenVan = (p) => (refVan(p) && refVan(p) === vaRef(p) ? punten.filter((q) => q.id !== p.id && q.item_id && q.vast_id === p.vast_id).map((q) => ({ q, b: beeld.bronnen.find((x) => x.ref === q.item_id) })).filter((x) => x.b) : []);
