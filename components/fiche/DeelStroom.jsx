@@ -99,7 +99,7 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
   useEffect(() => { let weg = false; if (laadPlan) laadPlan().then((x) => { if (!weg) setVd(x || null); }, () => {}); return () => { weg = true; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const samen = useMemo(() => (d ? voegSamen(d, vd) : null), [d, vd]);
   const vol = useMemo(() => (samen ? { items: samen.items.filter((i) => !i.velden?.binnen && !i.vast && i.geometrie), lagenMap: new Map(samen.lagen.map((l) => [l.id, l])), elementenMap: new Map(metTekeningen(samen.elementen).map((e) => [e.id, e])), verberg: samen.plan.instellingen?.verborgen_elementen } : null), [samen]);
-  const vast = useMemo(() => (d?.vast || []).filter(isStroomVa), [d]);
+  const vast = useMemo(() => (d?.vast_kaart || d?.vast || []).filter(isStroomVa), [d]); // op de kaart: alle vaste aansluitingen in de buurt
   useEffect(() => { sb().schema('maps').rpc('deel_link_stroom', { p_token: token, p_deel: deel }).then(({ data }) => setD(data || null), () => setD(null)); }, [token, deel]);
   const ov = useMemo(() => (d ? stroomOverzicht({ plan: d.plan, items: d.items || [], elementenMap: new Map((d.elementen || []).map((e) => [e.id, e])), vast: (d.vast || []).filter(isStroomVa), stroompunten: d.stroompunten || [], leveranciers: d.leveranciers || [], taken: d.taken || [], taakDagen: d.taak_dagen || [] }) : null), [d]);
   const punten = useMemo(() => (ov ? ov.volledig().map((p) => voorPartij(p, d.partij || null)).filter(Boolean) : []), [ov, d]);
