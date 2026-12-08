@@ -3820,6 +3820,7 @@ button.dl-stbol:focus-visible { outline: 3px solid #9CCBF5; }
 .dl-stlaad .regel { display: flex; gap: 10px; align-items: baseline; font-size: 13px; }
 .dl-stlaad .regel .wat { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #101828; }
 .dl-stlaad .regel .u { color: #5B6472; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dl-stbewaar { font-size: 12.5px; color: #5B6472; text-align: right; }
 .dl-stlaad .balk { height: 6px; background: #D5D9E0; }
 .dl-stlaad .balk i { display: block; height: 100%; background: #022056; transition: width 0.25s ease; }
 .dl-stgroep { padding: 8px 18px; background: #0B1F3F; color: #fff; font-size: 12.5px; font-weight: 700; }

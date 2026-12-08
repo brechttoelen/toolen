@@ -95,6 +95,7 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
   const [open, setOpen] = useState(null);
   const [zicht, setZicht] = useState('punten'); // punten | algemeen
   const [bezig, setBezig] = useState(null); // de export: { tekst, tel, deel (0 tot 1) }
+  const [bewaard, setBewaard] = useState(''); // bewaren bij de link loopt los van de download: '' | bezig | klaar | mislukt
   const stand0 = useRef(null); // de stand van de gegevens toen dit blad geladen werd
   const [vd, setVd] = useState(null); // het hele plan, als de link dat ook deelt
   useEffect(() => { let weg = false; if (laadPlan) laadPlan().then((x) => { if (!weg) setVd(x || null); }, () => {}); return () => { weg = true; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -167,22 +168,28 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
       const bron = voegSamen(d, volPlan);
       const { doc } = await stroomnodenPdf({ plan: bron.plan, lagen: bron.lagen, items: bron.items.filter((i) => !i.vast), elementenMap: new Map(bron.elementen.map((e) => [e.id, e])), gegevens,
         voortgang: (t, n, totaal, wat) => setBezig({ tekst: wat || t, tel: totaal ? `${n} van ${totaal}` : '', deel: totaal ? 0.08 + 0.86 * ((n - 1) / totaal) : 0.5 }) });
-      setBezig({ tekst: 'Downloaden', tel: '', deel: 0.96 });
+      setBezig({ tekst: 'Downloaden', tel: '', deel: 0.97 });
       doc.save(naam);
       // Bewaren bij de link: enkel voor wie ingelogd is en de link mag beheren, en enkel als de gegevens op dit blad
-      // nog de laatste zijn. Lukt het niet, dan heeft de kijker gewoon zijn download.
-      try {
-        const sessie = (await sb().auth.getSession()).data?.session;
-        if (sessie && stand0.current && nu?.stand === stand0.current) {
+      // nog de laatste zijn. Dat loopt op de achtergrond: de download is er al, het doorsturen kan even duren.
+      const stand = nu?.stand;
+      (async () => {
+        try {
+          const sessie = (await sb().auth.getSession()).data?.session;
+          if (!sessie || !stand0.current || stand !== stand0.current) return;
           const { data: link } = await maps().from('deel_links').select('id, organisatie_id, opties').eq('token', token).maybeSingle();
-          if (link?.id && Array.isArray(link.opties?.onderdelen)) {
-            setBezig({ tekst: 'Bewaren bij de link', tel: '', deel: 0.98 });
-            const pad = `${link.organisatie_id}/ontvangers/${link.id}/stroom-${deel}-${Date.now()}.pdf`;
-            const up = await sb().storage.from(BUCKET).upload(pad, doc.output('blob'), { contentType: 'application/pdf', cacheControl: '31536000' });
-            if (!up.error) await maps().from('deel_links').update({ opties: { ...link.opties, onderdelen: link.opties.onderdelen.map((o) => (o.id === deel ? { ...o, pdf: { pad, stand: nu.stand, op: new Date().toISOString() } } : o)) } }).eq('id', link.id);
-          }
-        }
-      } catch (e) { console.error('pdf stroom bewaren', e); }
+          if (!link?.id || !Array.isArray(link.opties?.onderdelen)) return;
+          setBewaard('bezig');
+          const pad = `${link.organisatie_id}/ontvangers/${link.id}/stroom-${deel}-${Date.now()}.pdf`;
+          const up = await sb().storage.from(BUCKET).upload(pad, doc.output('blob'), { contentType: 'application/pdf', cacheControl: '31536000' });
+          if (up.error) { setBewaard('mislukt'); return; }
+          // De link opnieuw lezen: het doorsturen kan lang duren en intussen kan hij gewijzigd zijn.
+          const { data: vers } = await maps().from('deel_links').select('opties').eq('id', link.id).maybeSingle();
+          const opties = vers?.opties || link.opties;
+          const upd = await maps().from('deel_links').update({ opties: { ...opties, onderdelen: (opties.onderdelen || []).map((o) => (o.id === deel ? { ...o, pdf: { pad, stand, op: new Date().toISOString() } } : o)) } }).eq('id', link.id);
+          setBewaard(upd.error ? 'mislukt' : 'klaar');
+        } catch (e) { console.error('pdf stroom bewaren', e); setBewaard('mislukt'); }
+      })();
     } catch (e) { console.error('pdf stroom', e); }
     setBezig(null);
   };
@@ -215,6 +222,7 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
               <span style={{ flex: 1 }} />
               <button type="button" className="dl-stknop" disabled={!!bezig || !punten.length} onClick={pdf}>PDF</button>
             </div>
+            {!bezig && bewaard && <div className="dl-stbewaar" role="status" aria-live="polite">{bewaard === 'bezig' ? 'PDF wordt bij de link bewaard' : bewaard === 'klaar' ? 'PDF bewaard bij de link' : 'PDF niet bij de link bewaard'}</div>}
             {bezig && <div className="dl-stlaad" role="status" aria-live="polite">
               <div className="regel"><b>PDF maken</b><span className="wat">{bezig.tekst}</span><span className="u">{bezig.tel}</span></div>
               <div className="balk"><i style={{ width: `${Math.round(Math.max(0.02, Math.min(1, bezig.deel)) * 100)}%` }} /></div>
