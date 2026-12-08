@@ -3,7 +3,7 @@
 // Tab Stroom: de stroomnoden voor de leverancier. Een lijst van stroompunten (buiten en binnenlocaties), elk met
 // zijn oplossing, draaitijd, verbruikers en materiaal; en algemene gegevens (permanentie, los materiaal).
 // Zelfde opbouw en stijl als Locaties: een lijst, en per stroompunt een eigen blad.
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUrlStaat } from '../urlStaat';
 import { Bewaarveld, Bewaartekst, DagKiezer } from './gedeeld';
 import { bevestig } from '../maps/dialoog';
@@ -51,24 +51,41 @@ function kaartVerbruikers(items, elementenMap) {
   }).filter(Boolean).sort((a, b) => a.naam.localeCompare(b.naam, 'nl', { numeric: true }));
 }
 
-// Lijnen met datum, start en einde (draaitijd, permanentie): zelf toe te voegen, één per dag of per blok.
-function Lijnen({ plan, lijnen, onZet, uit, titel, leeg = '–' }) {
-  const { volgende } = dagHulp(plan);
-  const zet = (id, patch) => onZet(lijnen.map((l) => (l.id === id ? { ...l, ...patch } : l)));
-  const erbij = () => {
-    const laatste = lijnen[lijnen.length - 1];
-    const d = laatste ? volgende(laatste) : { anker: 'start', dag: 0 };
-    onZet([...lijnen, { id: nieuwId(), anker: d.anker, dag: d.dag, van: '', tot: '' }]);
+// Wijzigingen aan één rij na elkaar bewaren. Elke wijziging vertrekt van de laatste stand, ook als de vorige nog
+// onderweg is: twee velden snel na elkaar invullen mag elkaar niet overschrijven. zet(patch) of zet((nu) => patch).
+function useNaElkaar(bron, bewaar) {
+  const bronRef = useRef(bron); const bewaarRef = useRef(bewaar);
+  useEffect(() => { bronRef.current = bron; bewaarRef.current = bewaar; });
+  const nu = useRef(null); const open = useRef(0); const rij = useRef(Promise.resolve());
+  const [lokaal, setLokaal] = useState(null);
+  const zet = (patch) => {
+    const basis = open.current ? nu.current : bronRef.current;
+    const pt = typeof patch === 'function' ? patch(basis) : patch;
+    nu.current = { ...basis, ...pt }; open.current += 1; setLokaal(nu.current);
+    const stand = nu.current;
+    rij.current = rij.current.then(() => bewaarRef.current(pt, stand)).catch(() => {}).finally(() => { open.current -= 1; if (!open.current) setLokaal(null); });
   };
+  return [lokaal ?? bron, zet];
+}
+
+// Lijnen met datum, start en einde (draaitijd, permanentie): zelf toe te voegen, één per dag of per blok.
+function Lijnen({ plan, lijnen, wijzig, uit, titel, leeg = '–' }) {
+  const { volgende } = dagHulp(plan);
+  const zet = (id, patch) => wijzig((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  const erbij = () => wijzig((ls) => {
+    const laatste = ls[ls.length - 1];
+    const d = laatste ? volgende(laatste) : { anker: 'start', dag: 0 };
+    return [...ls, { id: nieuwId(), anker: d.anker, dag: d.dag, van: '', tot: '' }];
+  });
   const uur = (l, k, label) => (
     <Bewaarveld klasse={`pf-lccel${l[k] ? ' aan' : ''}`} waarde={l[k] || ''} uit={uit} label={label} placeholder="–"
-      onBewaar={(v) => { const u = v.trim() === '' ? '' : leesUur(v); if (u != null) zet(l.id, { [k]: u }); else zet(l.id, { [k]: l[k] || '' }); }} />
+      onBewaar={(v) => { const u = v.trim() === '' ? '' : leesUur(v); zet(l.id, { [k]: u != null ? u : l[k] || '' }); }} />
   );
   const totaal = totaalUren(lijnen);
   return (
     <section className="pf-lcblok">
       <h3>{titel}{totaal > 0 && <small>{urenTekst(totaal)}</small>}
-        {!uit && <span className="acties">{lijnen.length > 0 && <button type="button" className="pf-link" onClick={() => { const k = kopieVolgendeDag(lijnen, volgende); if (k) onZet([...lijnen, k]); }}>Kopieer naar de volgende dag</button>}<button type="button" className="pf-link" onClick={erbij}>+ Lijn</button></span>}
+        {!uit && <span className="acties">{lijnen.length > 0 && <button type="button" className="pf-link" onClick={() => wijzig((ls) => { const k = kopieVolgendeDag(ls, volgende); return k ? [...ls, k] : ls; })}>Kopieer naar de volgende dag</button>}<button type="button" className="pf-link" onClick={erbij}>+ Lijn</button></span>}
       </h3>
       {lijnen.length > 0 && <div className="pf-lct st-lijn kop"><span>Datum</span><span className="c">Start</span><span className="c">Einde</span><span>Duur</span><span /></div>}
       {lijnen.map((l) => (
@@ -76,7 +93,7 @@ function Lijnen({ plan, lijnen, onZet, uit, titel, leeg = '–' }) {
           <DagKiezer plan={plan} anker={l.anker} dag={l.dag} uit={uit} metLabel={!wedstrijd(plan)} label="Datum" onChange={(v) => v && zet(l.id, { anker: v.anker, dag: v.dag })} />
           {uur(l, 'van', 'Start')}{uur(l, 'tot', 'Einde')}
           <span className="gr u">{urenTekst(lijnMinuten(l) / 60)}</span>
-          <span>{!uit && <button type="button" className="t-knop klein stil" onClick={() => onZet(lijnen.filter((x) => x.id !== l.id))}>Weg</button>}</span>
+          <span>{!uit && <button type="button" className="t-knop klein stil" onClick={() => wijzig((ls) => ls.filter((x) => x.id !== l.id))}>Weg</button>}</span>
         </div>
       ))}
       {!lijnen.length && <div className="pf-lct leeg">{leeg}</div>}
@@ -85,19 +102,19 @@ function Lijnen({ plan, lijnen, onZet, uit, titel, leeg = '–' }) {
 }
 
 // Lijst met naam en aantal (materiaal), optioneel met "waarvoor".
-function Materiaal({ titel, lijst, onZet, uit, waarvoor = false, acties = null }) {
-  const zet = (id, patch) => onZet(lijst.map((m) => (m.id === id ? { ...m, ...patch } : m)));
+function Materiaal({ titel, lijst, wijzig, uit, waarvoor = false, acties = null }) {
+  const zet = (id, patch) => wijzig((ls) => ls.map((m) => (m.id === id ? { ...m, ...patch } : m)));
   const klas = waarvoor ? 'st-matw' : 'st-mat';
   return (
     <section className="pf-lcblok">
-      <h3>{titel}{!uit && <span className="acties">{acties}<button type="button" className="pf-link" onClick={() => onZet([...lijst, { id: nieuwId(), naam: '', aantal: 1 }])}>+ Lijn</button></span>}</h3>
+      <h3>{titel}{!uit && <span className="acties">{acties}<button type="button" className="pf-link" onClick={() => wijzig((ls) => [...ls, { id: nieuwId(), naam: '', aantal: 1 }])}>+ Lijn</button></span>}</h3>
       {lijst.length > 0 && <div className={`pf-lct ${klas} kop`}><span>Materiaal</span><span className="r">Aantal</span>{waarvoor && <span>Waarvoor</span>}<span /></div>}
       {lijst.map((m) => (
         <div key={m.id} className={`pf-lct ${klas}`}>
           <Bewaarveld klasse="pf-mobveld" waarde={m.naam || ''} uit={uit} label="Materiaal" placeholder="bv. Kabel 16 A, 25 m" selecteer={!m.naam} onBewaar={(v) => zet(m.id, { naam: v.trim() })} />
           <Bewaarveld klasse="pf-mobveld r" waarde={getalTekst(m.aantal)} uit={uit} label="Aantal" onBewaar={(v) => { const n = leesGetal(v); if (n !== undefined) zet(m.id, { aantal: n }); }} />
           {waarvoor && <Bewaarveld klasse="pf-mobveld" waarde={m.waarvoor || ''} uit={uit} label="Waarvoor" placeholder="–" onBewaar={(v) => zet(m.id, { waarvoor: v.trim() })} />}
-          <span>{!uit && <button type="button" className="t-knop klein stil" onClick={() => onZet(lijst.filter((x) => x.id !== m.id))}>Weg</button>}</span>
+          <span>{!uit && <button type="button" className="t-knop klein stil" onClick={() => wijzig((ls) => ls.filter((x) => x.id !== m.id))}>Weg</button>}</span>
         </div>
       ))}
       {!lijst.length && <div className="pf-lct leeg">–</div>}
@@ -199,17 +216,18 @@ function koppel(f, item, puntId) {
   return f.itemWijzig(item.id, { velden: { ...(item.velden || {}), stroom } });
 }
 
-function Punt({ f, p, kaartV, locs, plekken, terug }) {
+function Punt({ f, p: bron, kaartV, locs, plekken, terug }) {
   const s = f.schrijven; const plan = f.plan;
-  const zet = (patch) => f.wijzig('stroompunten', p.id, patch);
+  const [p, zet] = useNaElkaar(bron, (patch) => f.wijzig('stroompunten', bron.id, patch));
+  const lijst = (k) => (fn) => zet((x) => ({ [k]: fn(x[k] || []) }));
   const vanKaart = kaartV.filter((v) => v.punt === p.id);
   const vrij = kaartV.filter((v) => !v.punt && !v.gevoed);
   const eigen = p.verbruikers || [];
-  const zetV = (id, patch) => zet({ verbruikers: eigen.map((v) => (v.id === id ? { ...v, ...patch } : v)) });
+  const zetV = (id, patch) => lijst('verbruikers')((ls) => ls.map((v) => (v.id === id ? { ...v, ...patch } : v)));
   const kw = kwTotaal(vanKaart) + kwTotaal(eigen);
   const vast = p.soort === 'vast';
   const onderdelen = p.samenstelling || [];
-  const zetO = (id, patch) => zet({ samenstelling: onderdelen.map((o) => (o.id === id ? { ...o, ...patch } : o)) });
+  const zetO = (id, patch) => lijst('samenstelling')((ls) => ls.map((o) => (o.id === id ? { ...o, ...patch } : o)));
   const leveranciers = useMemo(() => [...(f.d.leveranciers || [])].filter((x) => x.actief !== false).sort((a, b) => a.naam.localeCompare(b.naam, 'nl')), [f.d.leveranciers]);
   const verwijder = async () => {
     if (!(await bevestig(`Stroompunt "${p.naam}" verwijderen? De verbruikers van de kaart blijven staan, zonder stroompunt.`, { ok: 'Verwijderen', gevaar: true }))) return;
@@ -248,12 +266,12 @@ function Punt({ f, p, kaartV, locs, plekken, terug }) {
 
       <div className="pf-lcgbromp">
         <div className="links">
-          <Lijnen plan={plan} titel={vast ? 'Uren' : 'Draaitijd'} lijnen={p.draaitijd || []} uit={!s} onZet={(l) => zet({ draaitijd: l })} />
+          <Lijnen plan={plan} titel={vast ? 'Uren' : 'Draaitijd'} lijnen={p.draaitijd || []} uit={!s} wijzig={lijst('draaitijd')} />
 
           <section className="pf-lcblok">
             <h3>Verbruikers{s && <span className="acties">
               {vrij.length > 0 && <select className="pf-lckoppel" value="" aria-label="Verbruiker van de kaart koppelen" onChange={(e) => { const v = vrij.find((x) => x.id === e.target.value); if (v) koppel(f, v.item, p.id); }}><option value="">Van de kaart koppelen</option>{vrij.map((v) => <option key={v.id} value={v.id}>{v.naam}{v.tekst ? ` · ${v.tekst}` : ''}</option>)}</select>}
-              <button type="button" className="pf-link" onClick={() => zet({ verbruikers: [...eigen, { id: nieuwId(), naam: '', aansluiting: '', kw: null }] })}>+ Verbruiker</button>
+              <button type="button" className="pf-link" onClick={() => lijst('verbruikers')((ls) => [...ls, { id: nieuwId(), naam: '', aansluiting: '', kw: null }])}>+ Verbruiker</button>
             </span>}</h3>
             {(vanKaart.length > 0 || eigen.length > 0) && <div className="pf-lct st-vb kop"><span>Verbruiker</span><span>Aansluiting</span><span className="r">kW</span><span>Via</span><span /></div>}
             {vanKaart.map((v) => (
@@ -269,26 +287,26 @@ function Punt({ f, p, kaartV, locs, plekken, terug }) {
                 <Bewaarveld klasse="pf-mobveld" waarde={v.aansluiting || ''} uit={!s} label="Aansluiting" placeholder="bv. 1 × 63 A 3F" onBewaar={(x) => zetV(v.id, { aansluiting: x.trim() })} />
                 <Bewaarveld klasse="pf-mobveld r" waarde={getalTekst(v.kw)} uit={!s} label="Vermogen in kW" placeholder="–" onBewaar={(x) => { const n = leesGetal(x); if (n !== undefined) zetV(v.id, { kw: n }); }} />
                 <span className="gr">Fiche</span>
-                <span>{s && <button type="button" className="t-knop klein stil" onClick={() => zet({ verbruikers: eigen.filter((x) => x.id !== v.id) })}>Weg</button>}</span>
+                <span>{s && <button type="button" className="t-knop klein stil" onClick={() => lijst('verbruikers')((ls) => ls.filter((x) => x.id !== v.id))}>Weg</button>}</span>
               </div>
             ))}
             {!vanKaart.length && !eigen.length && <div className="pf-lct leeg">–</div>}
           </section>
 
-          <Materiaal titel="Materiaal" lijst={p.materiaal || []} uit={!s} onZet={(l) => zet({ materiaal: l })}
-            acties={voorstel.length > 0 && <button type="button" className="pf-link" onClick={() => zet({ materiaal: [...(p.materiaal || []), ...voorstel] })}>Voorstel toevoegen</button>} />
+          <Materiaal titel="Materiaal" lijst={p.materiaal || []} uit={!s} wijzig={lijst('materiaal')}
+            acties={voorstel.length > 0 && <button type="button" className="pf-link" onClick={() => lijst('materiaal')((ls) => [...ls, ...voorstel])}>Voorstel toevoegen</button>} />
         </div>
 
         <div className="links">
           {!vast && (
             <section className="pf-lcblok">
-              <h3>Samenstelling{s && <span className="acties"><button type="button" className="pf-link" onClick={() => zet({ samenstelling: [...onderdelen, { id: nieuwId(), soort: 'generator', waarde: '' }] })}>+ Onderdeel</button></span>}</h3>
+              <h3>Samenstelling{s && <span className="acties"><button type="button" className="pf-link" onClick={() => lijst('samenstelling')((ls) => [...ls, { id: nieuwId(), soort: 'generator', waarde: '' }])}>+ Onderdeel</button></span>}</h3>
               {onderdelen.length > 0 && <div className="pf-lct st-ond kop"><span>Onderdeel</span><span>Grootte</span><span /></div>}
               {onderdelen.map((o) => (
                 <div key={o.id} className="pf-lct st-ond">
                   <select className="pf-mobveld vet" value={o.soort} disabled={!s} aria-label="Onderdeel" onChange={(e) => zetO(o.id, { soort: e.target.value })}>{ONDERDELEN.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
                   <Bewaarveld klasse="pf-mobveld" waarde={o.waarde || ''} uit={!s} label="Grootte" placeholder={o.soort === 'generator' ? 'bv. 60 kVA' : o.soort === 'batterij' ? 'bv. 100 kWh' : 'bv. 1.000 l'} onBewaar={(v) => zetO(o.id, { waarde: v.trim() })} />
-                  <span>{s && <button type="button" className="t-knop klein stil" onClick={() => zet({ samenstelling: onderdelen.filter((x) => x.id !== o.id) })}>Weg</button>}</span>
+                  <span>{s && <button type="button" className="t-knop klein stil" onClick={() => lijst('samenstelling')((ls) => ls.filter((x) => x.id !== o.id))}>Weg</button>}</span>
                 </div>
               ))}
               {!onderdelen.length && <div className="pf-lct leeg">Nog te bepalen</div>}
@@ -313,16 +331,16 @@ function Punt({ f, p, kaartV, locs, plekken, terug }) {
 // Algemeen: wat voor alle stroompunten samen geldt. Bewaard in de instellingen van het plan (stroomnoden).
 function Algemeen({ f }) {
   const s = f.schrijven; const plan = f.plan;
-  const sn = plan.instellingen?.stroomnoden || {};
-  const zet = (patch) => f.planWijzig({ instellingen: { ...(plan.instellingen || {}), stroomnoden: { ...sn, ...patch } } });
+  const [sn, zet] = useNaElkaar(plan.instellingen?.stroomnoden || {}, (patch, stand) => f.planWijzig({ instellingen: { ...(plan.instellingen || {}), stroomnoden: stand } }));
+  const lijst = (k) => (fn) => zet((x) => ({ [k]: fn(x[k] || []) }));
   const team = useMemo(() => { const pm = new Map((f.d.personen || []).map((x) => [x.id, x])); return [...new Set((f.d.site_rollen || []).map((r) => r.persoon_id))].map((id) => pm.get(id)).filter(Boolean).sort((a, b) => a.naam.localeCompare(b.naam, 'nl')); }, [f.d.personen, f.d.site_rollen]);
   return (
     <div className="pf-lcgbromp">
       <div className="links">
-        <Materiaal titel="Algemeen materiaal" lijst={sn.materiaal || []} uit={!s} waarvoor onZet={(l) => zet({ materiaal: l })} />
+        <Materiaal titel="Algemeen materiaal" lijst={sn.materiaal || []} uit={!s} waarvoor wijzig={lijst('materiaal')} />
       </div>
       <div className="links">
-        <Lijnen plan={plan} titel="Permanentie" lijnen={sn.permanentie || []} uit={!s} onZet={(l) => zet({ permanentie: l })} />
+        <Lijnen plan={plan} titel="Permanentie" lijnen={sn.permanentie || []} uit={!s} wijzig={lijst('permanentie')} />
         <section className="pf-lcblok">
           <h3>Contact event</h3>
           <div className="pf-lct st-kies">
