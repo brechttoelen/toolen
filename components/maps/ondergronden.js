@@ -66,7 +66,7 @@ export const REGIO_MINZOOM = 11;
 
 export const BRONNEN = {
   'vl-ortho': {
-    type: 'raster', tiles: [KVP('OMWRGBMRVL', 'omwrgbmrvl')], tileSize: 256, minzoom: REGIO_MINZOOM, maxzoom: 19,
+    type: 'raster', tiles: [KVP('OMWRGBMRVL', 'omwrgbmrvl')], tileSize: 256, minzoom: REGIO_MINZOOM, maxzoom: 20,
     bounds: GEBIED.vl, attribution: '© Digitaal Vlaanderen – Luchtopnamen Vlaanderen',
   },
   'vl-grb': {
@@ -135,12 +135,14 @@ export const BRONNEN = {
 // de zomervlucht is een jaar ouder maar met korte schaduwen. Keuze per plan (instellingen.fotoVl).
 // De server (GeoWebCache) heeft de oudere jaren enkel tot zoom 19 klaarstaan; dieper wordt elke tegel
 // op aanvraag gerenderd (± 1,5 s per tegel). Ook zit er geen extra detail meer in (25 cm). Daarom
-// stopt de bron op zoom 19 en vergroot MapLibre zelf. Ook voor de meest recente opname: op zoom 20 geeft de dienst
-// (december 2026) tegels van een andere vlucht terug, wat bij inzoomen een lappendeken met verschoven beelden gaf.
+// stopt de bron op zoom 19 en vergroot MapLibre zelf. De meest recente opname staat tot zoom 20 klaar en is daar
+// zichtbaar scherper. Begin december 2026 gaf de dienst op zoom 20 even tegels van een andere vlucht (een lappendeken
+// met verschoven beelden) en stond dit op 19; op 8 december nagemeten op 100 tegels in Oostende, Zolder, Brugge en
+// Leuven: zoom 20 is overal dezelfde vlucht als zoom 19. Komt de lappendeken terug, zet max dan weer op 19.
 const OMW = (j) => ({ naam: `Winter ${j}`, groep: 'Winter', max: 19, tegel: KVP('OMW', `omwrgb${String(j).slice(2)}vl`) });
 const OMZ = (j) => ({ naam: `Zomer ${j}`, groep: 'Zomer', max: 19, tegel: KVP('OMZ', `omzrgb${String(j).slice(2)}vl`) });
 export const FOTO_VL = {
-  winter: { naam: 'Winter · meest recent', groep: 'Winter', max: 19, tegel: KVP('OMWRGBMRVL', 'omwrgbmrvl') },
+  winter: { naam: 'Winter · meest recent', groep: 'Winter', max: 20, tegel: KVP('OMWRGBMRVL', 'omwrgbmrvl') },
   ...Object.fromEntries([2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018].map((j) => [`w${j}`, OMW(j)])),
   zomer: OMZ(2024),
   ...Object.fromEntries([2021, 2018, 2015].map((j) => [`z${j}`, OMZ(j)])),
