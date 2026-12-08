@@ -170,6 +170,7 @@ export function stroomOverzicht({ plan, items, elementenMap, vast = [], stroompu
     const fn = functiesVan(p); const materiaal = (p.materiaal || []).filter((m) => m.naam).map((m) => ({ naam: m.waarvoor ? `${m.naam} (${m.waarvoor}${fn.get(m.waarvoor) ? ` · ${fn.get(m.waarvoor)}` : ''})` : m.naam, kaal: m.naam, waar: m.waarvoor || '', functie: (m.waarvoor && fn.get(m.waarvoor)) || '', aantal: getalTekst(m.aantal) }));
     return {
       id: p.id, binnen: !!p.locatie, leverancier_id: p.leverancier_id || null,
+      vast: vast0, adres: vast0 ? [b?.va?.adres, b?.va?.gemeente].filter(Boolean).join(', ') : '', gevraagd: vast0 ? [p.aansluiting, p.waar].filter(Boolean).join(' · ') || (b?.va?.max_ampere ? `${getalTekst(b.va.max_ampere)} A` : '') : '',
       code: p.code || '', naam: p.naam, sub: p.locatie ? plekken.get(p.locatie) || '' : '', rijen, verbruikers, materiaal,
       oplossing: rijen.find(([l]) => l === 'Oplossing')?.[1] || samenstellingTekst(p), netPos: !vast0 && hyb ? beeld.bronnen.find((x) => x.ref === vaRef(p))?.pos || null : null, inschatting: vast0 ? '' : p.kva ? `${getalTekst(p.kva)} kVA` : '', draaitijd: ps.join('\n'), uren: urenTekst(u),
       pos: b?.pos || null, itemIds: [b?.item?.id, p.item_id, ...verbruikers.map((v) => v.id)].filter(Boolean),

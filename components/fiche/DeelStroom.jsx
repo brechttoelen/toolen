@@ -199,6 +199,17 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
     : punten.filter((x) => x.pos).map((x) => ({ c: x.pos, t: x.code || '•', groot: true, id: x.id, titel: x.naam }));
   const kaartLijnen = p && p.pos ? [...p.verbruikers.filter((v) => v.pos).map((v) => [p.pos, v.pos]), ...(p.netPos ? [[p.pos, p.netPos]] : [])] : [];
 
+  // Een partij die enkel vaste aansluitingen moet voorzien (bv. de stad) krijgt ze als tabel: welke kast, waar,
+  // wat er gevraagd wordt, wanneer en waarvoor.
+  const kasten = !!d.partij && punten.length > 0 && punten.every((x) => x.vast);
+  const KAST_KOL = '34px minmax(0, 1.3fr) minmax(0, 1fr) 76px minmax(0, 1.25fr) minmax(0, 1.2fr)';
+  const kastRij = (x) => (
+    <button key={x.id} type="button" className="vb kast" style={{ gridTemplateColumns: KAST_KOL }} onClick={() => setOpen(x.id)}>
+      <b className="nr">{x.code}</b><b className="mat">{x.naam}</b><span>{x.adres || '–'}</span><span className="u">{x.gevraagd || '–'}</span>
+      <span className="u">{x.draaitijd ? (x.draaitijd.split('\n').length > 1 ? `${x.draaitijd.split('\n')[0]} · ${x.draaitijd.split('\n').length} periodes` : x.draaitijd) : '–'}</span>
+      <span>{x.verbruikers.map((v) => v.naam.split('\n')[0]).join(', ') || '–'}</span>
+    </button>
+  );
   const rij = (x) => (
     <button key={x.id} type="button" className="dl-strij" onClick={() => setOpen(x.id)}>
       <b className="code">{x.code}</b>
@@ -212,11 +223,11 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
   const kol = `26px minmax(0, 1fr) 104px${metWie ? ' 120px' : ''} 40px${metUren ? ' 170px' : ''}`;
 
   return (
-    <div className={`dl-st${p ? ' open' : ''}`}>
+    <div className={`dl-st${p ? ' open' : ''}${kasten && !p ? ' kasten' : ''}`}>
       <div className="dl-stlinks">
         {!p && <>
           <div className="dl-stkop">
-            <div className="titel"><h1>Stroom</h1><span>{punten.length} {punten.length === 1 ? 'stroompunt' : 'stroompunten'}{versie ? ` · versie ${versie.nr} van ${new Date(versie.op).toLocaleDateString('nl-BE', { day: 'numeric', month: 'short' })}` : ''}</span></div>
+            <div className="titel"><h1>{kasten ? 'Vaste aansluitingen' : 'Stroom'}</h1><span>{kasten ? `${punten.length} ${punten.length === 1 ? 'kast' : 'kasten'} te voorzien` : `${punten.length} ${punten.length === 1 ? 'stroompunt' : 'stroompunten'}`}{versie ? ` · versie ${versie.nr} van ${new Date(versie.op).toLocaleDateString('nl-BE', { day: 'numeric', month: 'short' })}` : ''}</span></div>
             <div className="knoppen">
               <div className="dl-stseg">{[['punten', 'Stroompunten'], (algemeen.length > 0 || permanentie.length > 0) && ['algemeen', 'Algemeen']].filter(Boolean).map(([k, n]) => <button key={k} type="button" className={zicht === k ? 'aan' : ''} aria-pressed={zicht === k} onClick={() => setZicht(k)}>{n}</button>)}</div>
               <span style={{ flex: 1 }} />
@@ -230,10 +241,12 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
           </div>
           {zicht === 'punten' && <>
             {!punten.length && <p className="dl-stleeg">Er zijn nog geen stroompunten.</p>}
-            {buiten.length > 0 && <div className="dl-stgroep">Buiten</div>}
-            {buiten.map(rij)}
-            {binnen.length > 0 && <div className="dl-stgroep">Binnenlocaties</div>}
-            {binnen.map(rij)}
+            {kasten ? <div className="dl-stblok kasten"><div className="tabel"><div className="vb kop" style={{ gridTemplateColumns: KAST_KOL }}><span>Nr</span><span>Kast</span><span>Adres</span><span>Gevraagd</span><span>Wanneer</span><span>Voor</span></div>{punten.map(kastRij)}</div></div> : <>
+              {buiten.length > 0 && <div className="dl-stgroep">Buiten</div>}
+              {buiten.map(rij)}
+              {binnen.length > 0 && <div className="dl-stgroep">Binnenlocaties</div>}
+              {binnen.map(rij)}
+            </>}
           </>}
           {zicht === 'algemeen' && <div className="dl-stblad">
             {permanentie.length > 0 && <section className="dl-stblok"><h3>Permanentie</h3>{permanentie.map((t) => <div key={t} className="feit"><span className="u" style={{ gridColumn: '1 / -1' }}>{t}</span></div>)}</section>}

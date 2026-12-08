@@ -58,12 +58,14 @@ export function alsStroomItem(va) {
 export const uitgangTekst = (u) => `${u.naam ? `${u.naam}: ` : ''}${u.aantal || 1} × ${u.type}${netVan(u) === '3x230' ? ' (3 × 230 V, zonder N)' : ''}`;
 export const uitgangenTekst = (va) => (va.uitgangen || []).filter((u) => u.type).map(uitgangTekst).join(', ');
 
+// gekozen: het id van de gekozen aansluiting, of een Set van ids als er meerdere gekozen zijn.
 export function naarGeojsonVa(lijst, { gekozen = null } = {}) {
+  const is = gekozen instanceof Set ? (id) => gekozen.has(id) : (id) => id === gekozen;
   return {
     type: 'FeatureCollection',
     features: lijst.filter((v) => v.actief !== false && v.geometrie?.type === 'Point').map((v) => ({
       type: 'Feature', geometry: v.geometrie,
-      properties: { id: v.id, soort: v.soort, icoon: `fm-va-${v.soort}${v.water && !WATER_SOORTEN.has(v.soort) ? '-w' : ''}`, naam: v.soort === 'hydrant' ? '' : v.naam, label: v.soort === 'hydrant' ? '' : `${v.naam}${v.max_ampere ? ` · ${v.max_ampere} A` : ''}`, gekozen: v.id === gekozen, water: WATER_SOORTEN.has(v.soort) },
+      properties: { id: v.id, soort: v.soort, icoon: `fm-va-${v.soort}${v.water && !WATER_SOORTEN.has(v.soort) ? '-w' : ''}`, naam: v.soort === 'hydrant' ? '' : v.naam, label: v.soort === 'hydrant' ? '' : `${v.naam}${v.max_ampere ? ` · ${v.max_ampere} A` : ''}`, gekozen: is(v.id), water: WATER_SOORTEN.has(v.soort) },
     })),
   };
 }

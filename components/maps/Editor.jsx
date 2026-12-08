@@ -78,6 +78,7 @@ import ControlePaneel, { DefinitiefDialoog } from './ControlePaneel';
 import { isSign, instSign, volgendNr, richtingUitRoutes, signGeojson, zorgVoorKijkIcoon } from './signalisatie';
 import { laadVasteAansluitingen, vastVoorPlan, uitPlekItem, naarGeojsonVa, zorgVoorVaIconen, vaKaartLagen, zetVaDekking, vaId, isVaId, vaUuid, alsStroomItem, isStroomVa, vaGroep, VA_GROEPEN } from './vasteAansluitingen';
 import VasteAansluitingPaneel from './VasteAansluitingPaneel';
+import VastAanvragen from './VastAanvragen';
 import { WR_MODULE, WERKRUIMTES, werkruimteOp, onthoudWerkruimte, laatsteWerkruimte, relevanteItems, kerncijfers, tvTelling } from './werkruimtes';
 import WerkruimteBalk from './WerkruimteBalk';
 import SignPuntDetail, { signPunten } from './SignPuntDetail';
@@ -362,6 +363,7 @@ export default function Editor({ planId }) {
   // Vaste aansluitingen (register over alle evenementen) en de gekozen: een rij uit de tabel, of { geometrie } voor een nieuwe.
   const [vast, setVast] = useState([]);
   const [vastSel, setVastSel] = useState(null);
+  const [vastMeer, setVastMeer] = useState([]); // meerdere vaste aansluitingen gekozen (Shift + klik) om ze samen aan te vragen
   const [vastInBeeld, setVastInBeeld] = useState(new Set());
   // Werkruimte: Plan (alles) of een lens op dezelfde data (Signalisatie, Stroom, Veiligheid).
   const [werkruimte, setWerkruimte] = useState('plan');
@@ -389,7 +391,7 @@ export default function Editor({ planId }) {
 
   // Altijd verse waarden in kaart- en Terra Draw-handlers.
   const st = useRef({});
-  st.current = { mijnWp, binnen, doekPenseel, brandPenseel, vasthouden, items, lagen, elementen, gereedschap, gekozenElement, elementRot, elementAantal, lijnStuks, plaatLeg, voertuigLeg, plaatsFractie, actieveLaag, actieveFase, geselecteerd, schrijven, plan, fasen, snap, kalibratie, signZet, extra, plekItems, iso, vast, vastSel, werkruimte };
+  st.current = { mijnWp, binnen, doekPenseel, brandPenseel, vasthouden, items, lagen, elementen, gereedschap, gekozenElement, elementRot, elementAantal, lijnStuks, plaatLeg, voertuigLeg, plaatsFractie, actieveLaag, actieveFase, geselecteerd, schrijven, plan, fasen, snap, kalibratie, signZet, extra, plekItems, iso, vast, vastSel, vastMeer, werkruimte };
 
   const lagenMap = useMemo(() => new Map(lagen.map((l) => [l.id, l])), [lagen]);
   const [doeken, setDoeken] = useState([]);
@@ -3868,7 +3870,7 @@ export default function Editor({ planId }) {
     const map = mapRef.current;
     if (!map || !kaartKlaar) return undefined;
     zorgVoorVaIconen(map);
-    const data = naarGeojsonVa([...vast.filter((v) => werkruimte === 'stroom' || !vastUit.has(vaGroep(v))), ...(vastSel && !vastSel.id ? [{ ...vastSel, id: 'nieuw', naam: vastSel.naam || 'Nieuw', soort: vastSel.soort || 'straatkast' }] : [])], { gekozen: vastSel?.id || (vastSel ? 'nieuw' : null) });
+    const data = naarGeojsonVa([...vast.filter((v) => werkruimte === 'stroom' || !vastUit.has(vaGroep(v))), ...(vastSel && !vastSel.id ? [{ ...vastSel, id: 'nieuw', naam: vastSel.naam || 'Nieuw', soort: vastSel.soort || 'straatkast' }] : [])], { gekozen: vastMeer.length ? new Set(vastMeer) : vastSel?.id || (vastSel ? 'nieuw' : null) });
     if (map.getSource('fm-va')) map.getSource('fm-va').setData(data);
     else {
       map.addSource('fm-va', { type: 'geojson', data });
@@ -3878,7 +3880,7 @@ export default function Editor({ planId }) {
     tel();
     map.on('moveend', tel);
     return () => map.off('moveend', tel);
-  }, [vast, vastSel, kaartKlaar, werkruimte, vastUit]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [vast, vastSel, vastMeer, kaartKlaar, werkruimte, vastUit]); // eslint-disable-line react-hooks/exhaustive-deps
   // Klik op een vaste aansluiting, of met het gereedschap "Vaste aansluiting" een nieuwe zetten.
   useEffect(() => {
     const map = mapRef.current;
@@ -3892,13 +3894,26 @@ export default function Editor({ planId }) {
       }
       if (!['selecteer', 'hand'].includes(s0.gereedschap) || !map.getLayer('fm-va')) return;
       const hit = map.queryRenderedFeatures(e.point, { layers: ['fm-va'] })[0]?.properties;
-      if (hit?.id && hit.id !== 'nieuw') { const v = s0.vast.find((x) => x.id === hit.id); if (v) { e.preventDefault?.(); kiesVa(v); } }
+      if (hit?.id && hit.id !== 'nieuw') {
+        const v = s0.vast.find((x) => x.id === hit.id); if (!v) return;
+        e.preventDefault?.();
+        // Shift + klik: de kast komt bij de keuze (of gaat eruit), om meerdere kasten samen aan te vragen.
+        if (e.originalEvent?.shiftKey && s0.werkruimte === 'stroom') {
+          const start = s0.vastMeer.length ? s0.vastMeer : s0.vastSel?.id ? [s0.vastSel.id] : [];
+          const n = start.includes(v.id) ? start.filter((x) => x !== v.id) : [...start, v.id];
+          if (s0.geselecteerd) { try { tdRef.current?.deselectFeature(s0.geselecteerd); } catch {} setGeselecteerd(null); setExtra([]); }
+          setVastSel(null); setVastMeer(n);
+          return;
+        }
+        setVastMeer([]); kiesVa(v);
+      }
+      else if (s0.vastMeer.length && !e.originalEvent?.shiftKey) setVastMeer([]);
     };
     const zweef = (e) => { if (st.current.gereedschap === 'vast') return; const hit = map.getLayer('fm-va') && map.queryRenderedFeatures(e.point, { layers: ['fm-va'] }).length; zetCursor(map, 'va', hit ? 'pointer' : ''); };
     map.on('click', klik); map.on('mousemove', zweef);
     return () => { map.off('click', klik); map.off('mousemove', zweef); };
   }, [kaartKlaar, kiesVa]);
-  useEffect(() => { if (geselecteerd && vastSel) setVastSel(null); }, [geselecteerd]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (geselecteerd && vastSel) setVastSel(null); if (geselecteerd && vastMeer.length) setVastMeer([]); }, [geselecteerd]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const map = mapRef.current; if (map && kaartKlaar) zetCursor(map, 'vast', gereedschap === 'vast' ? 'crosshair' : ''); }, [gereedschap, kaartKlaar]);
 
   // ---------- Kabel-gereedschap: klik de bron of kast, dan de verbruiker ----------
@@ -6264,6 +6279,12 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             onZone={kiesMobZone} onExport={async (id) => { const m = await exporteer(id); if (typeof m === 'string' && m) setMelding(m); }}
             onTool={(id, extra) => { const t = wrTool(id); if (t) kiesWrTool(extra && t.vlak ? { ...t, vlak: { ...t.vlak, ...extra } } : t, 200); }}
             onInstel={setMobInstel} onSluit={() => { setMobRechts(false); setMobInstel(null); }} />
+        )}
+        {!volScherm && !item && !vastSel && vastMeer.length > 0 && plan && (
+          <aside className="fm-eigenschappen">
+            <div className="fm-paneelkop"><span className="fm-paneelnaam">{vastMeer.length} vaste {vastMeer.length === 1 ? 'aansluiting' : 'aansluitingen'}</span><button className="fm-sluit" aria-label="Sluiten" onClick={() => setVastMeer([])}>×</button></div>
+            <VastAanvragen plan={plan} kasten={vastMeer.map((id) => vast.find((v) => v.id === id)).filter(Boolean)} schrijven={schrijven} onWeg={(id) => setVastMeer((l) => l.filter((x) => x !== id))} onKlaar={() => setVastMeer([])} onMeld={setMelding} />
+          </aside>
         )}
         {!volScherm && vastSel && !item && (
           <aside className="fm-eigenschappen">

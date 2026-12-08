@@ -137,10 +137,13 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
   const zichtbaar = items.filter((i) => !i.verborgen && i.geometrie && !i.velden?.binnen);
   // Elke wagen apart, op zijn eigen plek: een parkeerrij langs een lijn telt per wagen (de lijn zelf kan langs of net
   // buiten de parking lopen), een rij "naast elkaar" telt met haar aantal op haar midden.
-  const wagens = zichtbaar.map((it) => ({ it, el: elVan(it) })).filter(({ el }) => el && isVoertuig(el) && !isBus(el)).map(({ it, el }) => {
-    if (isParkeerlijn(it)) { let st = stukkenCache.get(it); if (!st) { st = lijnStukken(it, el); stukkenCache.set(it, st); } return { it, n: st.length, plekken: st.map((x) => ({ m: x.midden, n: 1 })) }; }
-    const n = aantalWagens(it, el); return { it, n, plekken: [{ m: middelpunt(it.geometrie), n }] };
+  // Bussen tellen enkel in een parking die bussen telt; in een gewone parking tellen ze niet als wagen.
+  const voertuigen = zichtbaar.map((it) => ({ it, el: elVan(it) })).filter(({ el }) => el && isVoertuig(el)).map(({ it, el }) => {
+    const bus = isBus(el);
+    if (isParkeerlijn(it)) { let st = stukkenCache.get(it); if (!st) { st = lijnStukken(it, el); stukkenCache.set(it, st); } return { it, bus, n: st.length, plekken: st.map((x) => ({ m: x.midden, n: 1 })) }; }
+    const n = aantalWagens(it, el); return { it, bus, n, plekken: [{ m: middelpunt(it.geometrie), n }] };
   });
+  const wagens = voertuigen.filter((w) => !w.bus);
   const binnenGeteld = new Map(); // item-id → aantal wagens dat al in een parking geteld is
   const dagId = dag && (inst.dagen || []).some((d) => d.id === dag) ? dag : null;
   // Elk getekend vlak apart; daarna worden de delen van één parking samengeteld.
@@ -149,7 +152,10 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
     try {
       poly = turf.polygon(it.geometrie.coordinates); rand = turf.lineString(it.geometrie.coordinates[0]); bbox = turf.bbox(poly);
       const [x0, y0, x1, y1] = bbox;
-      for (const w of wagens) for (const pl of w.plekken) {
+      const hoofd = mob.deel_van ? zichtbaar.find((i) => i.id === mob.deel_van) : null; // een deel telt wat zijn parking telt
+      const metBus = (mob.telt || (hoofd ? mobOpDag(mobVan(hoofd), dagId)?.telt : null)) === 'bussen';
+      for (const w of voertuigen) for (const pl of w.plekken) {
+        if (w.bus !== metBus) continue;
         if (pl.geteld || !pl.m || pl.m[0] < x0 || pl.m[0] > x1 || pl.m[1] < y0 || pl.m[1] > y1) continue;
         if (turf.booleanPointInPolygon(pl.m, poly)) { pl.geteld = true; n += pl.n; wagenIds.add(w.it.id); binnenGeteld.set(w.it.id, (binnenGeteld.get(w.it.id) || 0) + pl.n); }
       }
