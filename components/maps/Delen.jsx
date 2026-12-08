@@ -445,7 +445,7 @@ export default function Delen({
                 {schrijven && (
                   <div className="fm-dl-erbij">
                     <button onClick={() => voegToe({ id: nieuwId(), soort: 'plan', naam: plan.naam })}>+ Plan</button>
-                    {heeftModule('signalisatie') && !heeft('werkplek', 'mobiliteit') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'werkplek', werkplek: 'mobiliteit', naam: 'Mobiliteit' })}>+ Werkplek</button>}
+                    {heeftModule('signalisatie') && !heeft('werkplek', 'mobiliteit') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'werkplek', werkplek: 'mobiliteit', naam: 'Mobiliteit' })}>+ Mobiliteit</button>}
                     {heeftModule('fiche') && !heeft('planning') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'planning', naam: 'Planning' })}>+ Planning</button>}
                     {heeftModule('fiche') && !heeft('locaties') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'locaties', naam: 'Locaties' })}>+ Locaties</button>}
                     {heeftModule('fiche') && !heeft('contacten') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'contacten', naam: 'Contacten', contacten: {} })}>+ Contacten</button>}
