@@ -3850,8 +3850,8 @@ button.dl-stbol:focus-visible { outline: 3px solid #9CCBF5; }
 .dl-stblok .vb .nm span { color: #5B6472; font-size: 12px; }
 .dl-stblok .vb .r { text-align: right; }
 .dl-stblok .vb .mat { font-weight: 600; }
-.dl-stbinnen { position: absolute; inset: 0; transform: translateZ(0); overflow: hidden; }
-.dl-stbinnen .fm-binnenscherm { animation: none; z-index: 1; }
+/* Binnenplan naast het blad van een stroompunt: het binnenscherm ligt over de pagina, hier schuift het naar het rechterdeel. */
+body[data-stbinnen] .fm-binnenscherm { inset: 52px 0 0 min(760px, 56vw); z-index: 5; animation: none; border-left: 1px solid #E4E7EC; }
 .dl-stblok .vb .klein { color: #5B6472; font-size: 12px; white-space: pre-line; }
 @media (max-width: 760px) {
   .dl-st { flex-direction: column-reverse; height: auto; min-height: calc(100vh - 52px); padding-bottom: 70px; }

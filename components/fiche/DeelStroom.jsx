@@ -111,6 +111,19 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
     for (const x of open ? punten.filter((y) => y.id === open) : punten) for (const id of x.itemIds) { s.add(id); for (const g of groep.get(id) || []) s.add(g); }
     return s;
   }, [ov, punten, open]);
+  // Binnenlocatie: het binnenplan van het gebouw, als de link het plan deelt. Op een breed scherm staat het rechts
+  // naast het blad (het binnenscherm legt zichzelf over de pagina, de opmaak schuift het naar rechts); op een gsm
+  // open je het met een knop.
+  const binnenplan = useMemo(() => {
+    const po = open ? punten.find((x) => x.id === open) : null; if (!po?.binnen || !ov) return null;
+    const host = ov.gebouwVan(ov.punten.find((x) => x.id === po.id) || {});
+    return host && vd?.items?.some((i) => i.id === host) && vd.items.some((i) => i.velden?.binnen?.host === host) ? host : null;
+  }, [open, punten, ov, vd]);
+  const [smal, setSmal] = useState(false); const [binnenVol, setBinnenVol] = useState(false);
+  useEffect(() => { const m = window.matchMedia('(max-width: 760px)'); const f = () => setSmal(m.matches); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
+  useEffect(() => { setBinnenVol(false); }, [open]);
+  const ingebed = !!binnenplan && !smal;
+  useEffect(() => { if (!ingebed) return undefined; document.body.dataset.stbinnen = '1'; return () => { delete document.body.dataset.stbinnen; }; }, [ingebed]);
   if (d === undefined) return <div className="dl-st"><div className="dl-stlinks"><SkeletRijen rijen={6} kolommen={[34, "1fr", 110]} /></div></div>;
   if (!d) return <div className="dl-st"><div className="dl-stlinks"><p className="dl-stleeg">Dit onderdeel is niet beschikbaar.</p></div></div>;
 
@@ -157,9 +170,6 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
       <span className="aantal u">{x.verbruikers.length} {x.verbruikers.length === 1 ? 'verbruiker' : 'verbruikers'}</span>
     </button>
   );
-  // Binnenlocatie: het binnenplan van het gebouw, als de link het plan deelt.
-  const host = p && p.binnen ? ov.gebouwVan(ov.punten.find((x) => x.id === p.id) || {}) : null;
-  const binnenplan = host && vd?.items?.some((i) => i.id === host) && vd.items.some((i) => i.velden?.binnen?.host === host) ? host : null;
   const matWaar = p ? p.materiaal.some((m) => m.waar) : false; const matFn = p ? p.materiaal.some((m) => m.functie) : false;
   const matKol = `60px minmax(0, 1.4fr)${matWaar ? ' minmax(0, 1fr)' : ''}${matFn ? ' minmax(0, 1fr)' : ''}`;
   const metWie = p ? p.verbruikers.some((v) => v.wie) : false; const metUren = p ? p.verbruikers.some((v) => v.uren) : false;
@@ -190,7 +200,7 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
           </div>}
         </>}
         {p && <div className="dl-stblad">
-          <div className="dl-stterug"><button type="button" onClick={() => setOpen(null)}>‹ Alle stroompunten</button>{onKaart && p.itemIds.length > 0 && <button type="button" onClick={() => onKaart(p.itemIds)}>Toon op het plan</button>}</div>
+          <div className="dl-stterug"><button type="button" onClick={() => setOpen(null)}>‹ Alle stroompunten</button>{binnenplan && smal ? <button type="button" onClick={() => setBinnenVol(true)}>Binnenplan</button> : onKaart && p.itemIds.length > 0 && <button type="button" onClick={() => onKaart(p.itemIds)}>Toon op het plan</button>}</div>
           <div className="dl-stnaam"><b>{p.code}</b><h1>{p.naam}</h1>{p.sub && <span>{p.sub}</span>}</div>
           <section className="dl-stblok">
             <h3>Wat er moet staan</h3>
@@ -215,7 +225,7 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
         </div>}
       </div>
       <div className="dl-strechts">
-        {binnenplan ? <div className="dl-stbinnen" key={binnenplan}><DeelBinnen data={vd} elementenMap={vol.elementenMap} taal="nl" hostId={binnenplan} /></div>
+        {binnenplan && (ingebed || binnenVol) ? <DeelBinnen key={binnenplan} data={vd} elementenMap={vol.elementenMap} taal="nl" hostId={binnenplan} onSluit={ingebed ? null : () => setBinnenVol(false)} />
           : (!p || !p.binnen || kaartPunten.length > 0) && <Kaart plan={plan} punten={kaartPunten} lijnen={kaartLijnen} vol={vol} vast={vast} focus={focus} sleutel={`${open || ''}|${punten.length}|${zicht}`} onKies={p ? null : (id) => setOpen(id)} />}
       </div>
     </div>
