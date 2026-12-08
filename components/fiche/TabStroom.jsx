@@ -170,7 +170,8 @@ export default function TabStroom({ f, naar }) {
   const [scherm, setScherm] = useUrlStaat('punt', 'lijst');
   const elementenMap = useMemo(() => new Map((f.elementen || []).map((e) => [e.id, e])), [f.elementen]);
   const [vastAlle, setVastAlle] = useState([]);
-  useEffect(() => { let weg = false; laadVasteAansluitingen().then((l) => { if (!weg) setVastAlle(l); }).catch(() => {}); return () => { weg = true; }; }, []);
+  const vastKlaar = useRef(false);
+  useEffect(() => { let weg = false; laadVasteAansluitingen().then((l) => { if (!weg) setVastAlle(l); }).catch(() => {}).finally(() => { vastKlaar.current = true; }); return () => { weg = true; }; }, []);
   const vast = useMemo(() => vastVoorPlan(vastAlle, plan, f.items).filter(isStroomVa), [vastAlle, plan, f.items]);
   const punten = useMemo(() => [...(f.d.stroompunten || [])].sort((a, b) => (a.volgorde - b.volgorde) || String(a.created_at).localeCompare(String(b.created_at))), [f.d.stroompunten]);
   const beeld = useMemo(() => kaartBeeld(f.items, elementenMap, vast), [f.items, elementenMap, vast]);
@@ -200,7 +201,7 @@ export default function TabStroom({ f, naar }) {
   });
 
   // De PDF voor de leverancier (Delen en exporteren › Stroomnoden).
-  const pdf = async () => {
+  const maakPdfNu = async () => {
     if (!punten.length) { f.meld('Nog geen stroompunten om te exporteren.'); return; }
     f.meld('PDF maken…');
     try {
@@ -250,6 +251,10 @@ export default function TabStroom({ f, naar }) {
       f.meld(meldingen[0] || 'De PDF is gedownload.');
     } catch (e) { f.meld(`De PDF is niet gelukt: ${e?.message || e}`); }
   };
+  // De export kan starten voor de vaste aansluitingen binnen zijn: daarop wachten, en dan met de laatste stand werken.
+  const pdfRef = useRef(maakPdfNu);
+  useEffect(() => { pdfRef.current = maakPdfNu; });
+  const pdf = async () => { for (let i = 0; i < 80 && !vastKlaar.current; i++) await new Promise((k) => setTimeout(k, 100)); await new Promise((k) => setTimeout(k, 80)); return pdfRef.current(); };
   useExportVraag({ pdf });
 
   const gekozen = punten.find((p) => p.id === scherm);
