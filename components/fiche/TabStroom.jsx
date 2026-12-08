@@ -94,7 +94,7 @@ function kaartBeeld(items, elementenMap, vast) {
       const tel = new Map();
       for (const a of aans || []) { const k = `${a.ampere || '?'} A ${a.fase === '3F' ? '3F' : 'mono'}`; tel.set(k, (tel.get(k) || 0) + 1); }
       const tekst = aans ? [...tel].map(([k, n]) => `${n} × ${k}`).join(', ') : s.ampere ? `1 × ${s.ampere} A ${s.fase === '3F' ? '3F' : 'mono'}` : '';
-      verbruikers.push({ id: it.id, item: it, groepIds: lus ? lus.groep : [it.id], partij: it.velden?.stroom?.partij || null, naam: `${naamIt.naam || el?.naam || 'Verbruiker'}${nLus > 1 ? ` · ${nLus} units doorgelust` : ''}`, wat: naamIt.naam && el?.naam && el.naam !== naamIt.naam ? el.naam : '', tekst, kw, expliciet: it.velden?.stroom?.stroompunt || null, wortel: wortel(it.id), binnen: !!it.velden?.binnen, pos, uren: Array.isArray(it.velden?.stroom?.uren) ? it.velden.stroom.uren : null });
+      verbruikers.push({ id: it.id, item: it, groepIds: lus ? lus.groep : [it.id], naamItem: naamIt, elNaam: el?.naam || 'Verbruiker', lusTekst: nLus > 1 ? `${nLus} units doorgelust` : '', partij: it.velden?.stroom?.partij || null, naam: `${naamIt.naam || el?.naam || 'Verbruiker'}${nLus > 1 ? ` · ${nLus} units doorgelust` : ''}`, wat: naamIt.naam && el?.naam && el.naam !== naamIt.naam ? el.naam : '', tekst, kw, expliciet: it.velden?.stroom?.stroompunt || null, wortel: wortel(it.id), binnen: !!it.velden?.binnen, pos, uren: Array.isArray(it.velden?.stroom?.uren) ? it.velden.stroom.uren : null });
     }
   }
   const opNaam = (a, b) => a.naam.localeCompare(b.naam, 'nl', { numeric: true });
@@ -623,9 +623,12 @@ function Punt({ f, p: bron, hybriden = [], kaartV, beeld, puntVanRef, locs, plek
         {vanKaart.map((v) => [
           <div key={v.id} className="pf-lct st-vb">
             <span>{vink(v.id)}</span>
-            <b>{v.pos ? <button type="button" className="pf-stnaam" aria-expanded={kaartOpen === v.id} onClick={() => setKaartOpen(kaartOpen === v.id ? null : v.id)}>{v.naam}{v.wat && <span className="pf-stwat">{v.wat}</span>}</button> : <>{v.naam}{v.wat && <span className="pf-stwat">{v.wat}</span>}</>}</b><span className="u">{v.tekst || <i>–</i>}</span>{wieKeuze(v.naam, v.partij, (x) => zetStroom(f, v.item, { partij: x }))}<span className="r u">{v.kw ? getalTekst(v.kw) : <i>–</i>}</span>
+<div className="st-nm">
+              <Bewaarveld klasse="pf-mobveld vet" waarde={v.naamItem.naam || v.elNaam} uit={!s} label="Naam" onBewaar={(x) => { const n = x.trim(); f.itemWijzig(v.naamItem.id, { naam: n && n !== v.elNaam ? n : null }); }} />
+              {(v.wat || v.lusTekst) && <span className="pf-stwat">{[v.wat, v.lusTekst].filter(Boolean).join(' · ')}</span>}
+            </div><span className="u">{v.tekst || <i>–</i>}</span>{wieKeuze(v.naam, v.partij, (x) => zetStroom(f, v.item, { partij: x }))}<span className="r u">{v.kw ? getalTekst(v.kw) : <i>–</i>}</span>
             {urenKnop(v.id, v.uren)}
-            <a className="lk" href={`/maps/${plan.id}?${v.binnen ? `binnen=${v.item.velden.binnen.host}` : `item=${v.id}`}`}>{v.binnen ? 'Binnenplan' : 'Kaart'}</a>
+            {v.binnen || !v.pos ? <a className="lk" href={`/maps/${plan.id}?${v.binnen ? `binnen=${v.item.velden.binnen.host}` : `item=${v.id}`}`}>{v.binnen ? 'Binnenplan' : 'Kaart'}</a> : <button type="button" className="lk" aria-expanded={kaartOpen === v.id} onClick={() => setKaartOpen(kaartOpen === v.id ? null : v.id)}>Kaart</button>}
             <span>{s && !v.viaBron && <button type="button" className="t-knop klein stil" title="Loskoppelen van dit stroompunt" onClick={() => koppel(f, v.item, null)}>Los</button>}</span>
           </div>,
           urenOpen === v.id && <Lijnen key={`${v.id}u`} ingebed plan={plan} lijnen={v.uren || []} uit={!s} wijzig={(fn) => { const l = fn(v.uren || []); zetStroom(f, v.item, { uren: l.length ? l : null }); }} />,

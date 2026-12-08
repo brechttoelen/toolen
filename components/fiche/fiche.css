@@ -1180,3 +1180,5 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-st .pf-lct.st-vb input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: #0B1F3F; cursor: pointer; }
 .pf-st .st-bulk { align-items: center; }
 .pf-st .st-bulk > span { font-size: 12.5px; font-weight: 600; color: var(--t-tekst-2); }
+.pf-st .st-nm { min-width: 0; }
+.pf-st .st-nm .pf-stwat { padding-left: 6px; }
