@@ -150,7 +150,8 @@ export function stroomVan(item, element) {
     kva: eigen.kva ?? eig.kva ?? null,
     plek: !!eig.generatorplek,
     // Verbruiker met een eigen generator (lichtmast): hoeft niet aangesloten te worden en voedt niets anders.
-    autonoom: !!eig.eigen_generator && (eigen.rol == null || eigen.rol === 'verbruiker'),
+    // velden.stroom.autonoom = false: toch aan een stroompunt hangen (de mast komt zonder generator of op het net).
+    autonoom: !!eig.eigen_generator && eigen.autonoom !== false && (eigen.rol == null || eigen.rol === 'verbruiker'),
     cosphi: eigen.cosphi ?? 0.8,
     liter_per_uur: eigen.liter_per_uur ?? eig.liter_per_uur ?? null,
     // Kast zonder opgave: de stroomsterkte van zijn stekker.

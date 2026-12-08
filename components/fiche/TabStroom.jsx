@@ -81,7 +81,7 @@ function kaartBeeld(items, elementenMap, vast) {
       const tel = new Map();
       for (const a of aans || []) { const k = `${a.ampere || '?'} A ${a.fase === '3F' ? '3F' : 'mono'}`; tel.set(k, (tel.get(k) || 0) + 1); }
       const tekst = aans ? [...tel].map(([k, n]) => `${n} × ${k}`).join(', ') : s.ampere ? `1 × ${s.ampere} A ${s.fase === '3F' ? '3F' : 'mono'}` : '';
-      verbruikers.push({ id: it.id, item: it, naam: it.naam || el?.naam || 'Verbruiker', tekst, kw, expliciet: it.velden?.stroom?.stroompunt || null, wortel: wortel(it.id), binnen: !!it.velden?.binnen, pos, uren: Array.isArray(it.velden?.stroom?.uren) ? it.velden.stroom.uren : null });
+      verbruikers.push({ id: it.id, item: it, naam: it.naam || el?.naam || 'Verbruiker', wat: it.naam && el?.naam && el.naam !== it.naam ? el.naam : '', tekst, kw, expliciet: it.velden?.stroom?.stroompunt || null, wortel: wortel(it.id), binnen: !!it.velden?.binnen, pos, uren: Array.isArray(it.velden?.stroom?.uren) ? it.velden.stroom.uren : null });
     }
   }
   const opNaam = (a, b) => a.naam.localeCompare(b.naam, 'nl', { numeric: true });
@@ -245,7 +245,7 @@ export default function TabStroom({ f, naar }) {
           ['Leverancier', lev?.naam || ''],
           ['Opmerking', p.opmerking || ''],
         ].filter((x) => x && x[1]);
-        const verbruikers = [...vk, ...eigen].map((v, i) => ({ nr: i + 1, naam: v.naam, aansluiting: v.tekst ?? v.aansluiting ?? '', kw: v.kw ? getalTekst(v.kw) : '', uren: periodesVan(v.uren).join('\n'), pos: v.pos || null, id: v.item?.id || null }));
+        const verbruikers = [...vk, ...eigen].map((v, i) => ({ nr: i + 1, naam: v.wat ? `${v.naam} (${v.wat})` : v.naam, aansluiting: v.tekst ?? v.aansluiting ?? '', kw: v.kw ? getalTekst(v.kw) : '', uren: periodesVan(v.uren).join('\n'), pos: v.pos || null, id: v.item?.id || null }));
         const materiaal = (p.materiaal || []).filter((m) => m.naam).map((m) => ({ naam: m.naam, aantal: getalTekst(m.aantal) }));
         return {
           id: p.id, binnen: !!p.locatie, leverancier_id: p.leverancier_id || null,
@@ -304,7 +304,7 @@ export default function TabStroom({ f, naar }) {
   };
   const actief = scherm === 'algemeen' ? 'algemeen' : scherm === 'tijdlijn' && punten.length ? 'tijdlijn' : scherm === 'los' && nLos > 0 ? 'los' : 'lijst';
   // Zelfde naam en aansluiting samen op één lijn: één keuze koppelt ze allemaal.
-  const losGroepen = [...los.reduce((m, v) => { const k = `${v.naam}|${v.tekst}`; const g = m.get(k) || { k, naam: v.naam, tekst: v.tekst, kw: 0, lijst: [] }; g.kw += v.kw; g.lijst.push(v); return m.set(k, g); }, new Map()).values()];
+  const losGroepen = [...los.reduce((m, v) => { const k = `${v.naam}|${v.wat}|${v.tekst}`; const g = m.get(k) || { k, naam: v.naam, wat: v.wat, tekst: v.tekst, kw: 0, lijst: [] }; g.kw += v.kw; g.lijst.push(v); return m.set(k, g); }, new Map()).values()];
   const koppelGroep = async (g, puntId) => { for (const v of g.lijst) await koppel(f, v.item, puntId); };
   const zonderKaart = punten.filter((p) => !refVan(p));
 
@@ -342,7 +342,7 @@ export default function TabStroom({ f, naar }) {
             <div className="pf-lct st-los kop"><span>Verbruiker</span><span className="r">Aantal</span><span>Aansluiting</span><span className="r">Vermogen</span><span>Stroompunt</span></div>
             {losGroepen.map((g) => (
               <div key={g.k} className="pf-lct st-los">
-                <b>{g.naam}</b><span className="r u">{g.lijst.length}</span><span className="u">{g.tekst || <i>–</i>}</span><span className="r u">{g.kw ? `${getalTekst(Number(g.kw.toFixed(1)))} kW` : <i>–</i>}</span>
+                <b>{g.naam}{g.wat && <span className="pf-stwat">{g.wat}</span>}</b><span className="r u">{g.lijst.length}</span><span className="u">{g.tekst || <i>–</i>}</span><span className="r u">{g.kw ? `${getalTekst(Number(g.kw.toFixed(1)))} kW` : <i>–</i>}</span>
                 <select className="pf-mobveld" value="" disabled={!s || !punten.length} aria-label={`Stroompunt voor ${g.naam}`} onChange={(e) => e.target.value && koppelGroep(g, e.target.value)}>
                   <option value="">{punten.length ? 'Kies een stroompunt' : 'Nog geen stroompunten'}</option>{punten.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.naam}</option>)}
                 </select>
@@ -441,7 +441,7 @@ function Tijdlijn({ f, punten, kaartV, dagNr, dagVanNr, naamVanNr, onOpen }) {
         </div>,
         ...subs.map(({ v, ps: vp }) => (
           <div key={`${p.id}${v.id}`} className="pf-lctl rij sub">
-            <div className="nm"><span>{v.naam}</span></div>
+            <div className="nm"><span title={v.wat || undefined}>{v.naam}</span></div>
             <div className="spoor st" style={{ backgroundSize: `${100 / n}% 100%` }}>{vp.map((x, i) => <div key={i} className="band" style={stijl(x.start, x.eind)} title={uurTekst(x.start, x.eind)} />)}</div>
           </div>
         )),
@@ -534,7 +534,7 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
             {(vanKaart.length > 0 || eigen.length > 0) && <div className="pf-lct st-vb kop"><span>Verbruiker</span><span>Aansluiting</span><span className="r">kW</span><span>Uren</span><span>Via</span><span /></div>}
             {vanKaart.map((v) => [
               <div key={v.id} className="pf-lct st-vb">
-                <b>{v.naam}</b><span className="u">{v.tekst || <i>–</i>}</span><span className="r u">{v.kw ? getalTekst(v.kw) : <i>–</i>}</span>
+                <b>{v.naam}{v.wat && <span className="pf-stwat">{v.wat}</span>}</b><span className="u">{v.tekst || <i>–</i>}</span><span className="r u">{v.kw ? getalTekst(v.kw) : <i>–</i>}</span>
                 {urenKnop(v.id, v.uren)}
                 <a className="lk" href={`/maps/${plan.id}?${v.binnen ? `binnen=${v.item.velden.binnen.host}` : `item=${v.id}`}`}>{v.binnen ? 'Binnenplan' : 'Kaart'}</a>
                 <span>{s && !v.viaBron && <button type="button" className="t-knop klein stil" title="Loskoppelen van dit stroompunt" onClick={() => koppel(f, v.item, null)}>Los</button>}</span>
