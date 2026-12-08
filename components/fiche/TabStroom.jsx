@@ -181,6 +181,7 @@ export default function TabStroom({ f, naar }) {
   const elementenMap = useMemo(() => new Map((f.elementen || []).map((e) => [e.id, e])), [f.elementen]);
   const [vastAlle, setVastAlle] = useState([]);
   const [exportOpen, setExportOpen] = useState(false);
+  const [kaartFocus, setKaartFocus] = useState(null); // het ene stuk van die groep dat op de kaart uitgelicht is
   const [kaartLos, setKaartLos] = useState(null); // de groep in Niet gekoppeld waarvan de kaart open staat
   useEffect(() => { let weg = false; laadVasteAansluitingen().then((l) => { if (!weg) setVastAlle(l); }).catch(() => {}); return () => { weg = true; }; }, []);
   const vast = useMemo(() => vastVoorPlan(vastAlle, plan, f.items).filter(isStroomVa), [vastAlle, plan, f.items]);
@@ -307,7 +308,14 @@ export default function TabStroom({ f, naar }) {
   const actief = scherm === 'algemeen' ? 'algemeen' : scherm === 'tijdlijn' && punten.length ? 'tijdlijn' : scherm === 'los' && nLos > 0 ? 'los' : 'lijst';
   // Zelfde naam en aansluiting samen op één lijn: één keuze koppelt ze allemaal.
   const losGroepen = [...los.reduce((m, v) => { const k = `${v.naam}|${v.wat}|${v.tekst}`; const g = m.get(k) || { k, naam: v.naam, wat: v.wat, tekst: v.tekst, kw: 0, lijst: [] }; g.kw += v.kw; g.lijst.push(v); return m.set(k, g); }, new Map()).values()];
-  const koppelGroep = async (g, puntId) => { for (const v of g.lijst) await koppel(f, v.item, puntId); };
+  // '~geen': dit heeft geen stroom nodig; op de kaart is het dan geen verbruiker meer.
+  const koppelEen = (v, keuze) => (keuze === '~geen' ? zetStroom(f, v.item, { rol: '', stroompunt: null }) : koppel(f, v.item, keuze));
+  const koppelGroep = async (g, keuze) => { for (const v of g.lijst) await koppelEen(v, keuze); };
+  const puntKeuze = (label, kies) => (
+    <select className="pf-mobveld" value="" disabled={!s} aria-label={label} onChange={(e) => e.target.value && kies(e.target.value)}>
+      <option value="">Kies een stroompunt</option>{punten.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.naam}</option>)}<option value="~geen">Geen stroom nodig</option>
+    </select>
+  );
   const zonderKaart = punten.filter((p) => !refVan(p));
 
   return (
@@ -345,11 +353,19 @@ export default function TabStroom({ f, naar }) {
             {losGroepen.map((g) => [
               <div key={g.k} className="pf-lct st-los">
                 <b><button type="button" className="pf-stnaam" aria-expanded={kaartLos === g.k} onClick={() => setKaartLos(kaartLos === g.k ? null : g.k)}>{g.naam}{g.wat && <span className="pf-stwat">{g.wat}</span>}</button></b><span className="r u">{g.lijst.length}</span><span className="u">{g.tekst || <i>–</i>}</span><span className="r u">{g.kw ? `${getalTekst(Number(g.kw.toFixed(1)))} kW` : <i>–</i>}</span>
-                <select className="pf-mobveld" value="" disabled={!s || !punten.length} aria-label={`Stroompunt voor ${g.naam}`} onChange={(e) => e.target.value && koppelGroep(g, e.target.value)}>
-                  <option value="">{punten.length ? 'Kies een stroompunt' : 'Nog geen stroompunten'}</option>{punten.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.naam}</option>)}
-                </select>
+                {puntKeuze(`Stroompunt voor ${g.naam}`, (k) => koppelGroep(g, k))}
               </div>,
-              kaartLos === g.k && <RijKaart key={`${g.k}kaart`} plan={plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={g.lijst.map((v) => v.id)} onSluit={() => setKaartLos(null)} />,
+              kaartLos === g.k && <RijKaart key={`${g.k}kaart`} plan={plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={g.lijst.map((v) => v.id)} focus={kaartFocus && g.lijst.some((v) => v.id === kaartFocus) ? [kaartFocus] : null} onSluit={() => setKaartLos(null)} />,
+              kaartLos === g.k && g.lijst.length > 1 && (
+                <div key={`${g.k}stuk`} className="pf-stsub">
+                  {g.lijst.map((v, q) => (
+                    <div key={v.id} className="pf-lct st-stuk">
+                      <button type="button" className={`pf-stnaam ${kaartFocus === v.id ? 'aan' : ''}`} onClick={() => setKaartFocus(kaartFocus === v.id ? null : v.id)}>Nr {q + 1}</button>
+                      {puntKeuze(`Stroompunt voor ${g.naam} nr ${q + 1}`, (k) => koppelEen(v, k))}
+                    </div>
+                  ))}
+                </div>
+              ),
             ])}
           </section>
         )}

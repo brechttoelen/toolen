@@ -1172,3 +1172,5 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-st .pf-stnaam { border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
 .pf-st .pf-stnaam:hover { color: var(--t-blauw); }
 .pf-st .pf-stnaam:focus-visible { outline: 2px solid var(--t-blauw); outline-offset: 2px; }
+.pf-st .pf-lct.st-stuk { grid-template-columns: minmax(0, 1fr) 280px; gap: 0 14px; }
+.pf-st .pf-stnaam.aan { color: var(--t-blauw); font-weight: 700; }
