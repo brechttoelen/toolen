@@ -554,8 +554,16 @@ export default function Editor({ planId }) {
     const w = urlGaNaar.current; urlGaNaar.current = false;
     const m = mapRef.current;
     if (w.c) { const [lng, lat] = w.c.split(',').map(Number); if (Number.isFinite(lng) && Number.isFinite(lat)) m?.jumpTo({ center: [lng, lat], ...(w.z ? { zoom: w.z } : {}) }); }
+    if (w.item && naarBinnen(st.current.items.find((x) => x.id === w.item))) return;
     if (w.item && st.current.items.some((x) => x.id === w.item)) { setGeselecteerd(w.item); setExtra([]); setTimeout(() => { try { tdRef.current?.selectFeature(w.item); } catch {} }, 60); }
   }, [laden, kaartKlaar]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Een item dat op een binnenplan staat, toon je binnen: het binnenplan van zijn gebouw gaat open op zijn verdieping.
+  const naarBinnen = (it) => {
+    const h = it?.velden?.binnen?.host; if (!h || !heeftModule('binnen')) return false;
+    const host = st.current.items.find((x) => x.id === h); if (!host) return false;
+    const vs = verdiepingenVan(host); if (!vs.length) return false;
+    const verd = it.velden.binnen.verd; setBinnenScherm({ host: host.id, verd: vs.some((v) => v.id === verd) ? verd : vs[0].id }); return true;
+  };
   // Waar je was na vernieuwen: het open binnenplan (en de verdieping) staat in de adresbalk.
   const urlBinnen = useRef(null);
   if (urlBinnen.current === null && typeof window !== 'undefined') { const q = new URLSearchParams(window.location.search); urlBinnen.current = q.get('binnen') ? { host: q.get('binnen'), verd: q.get('verd') || null } : false; }
@@ -5208,7 +5216,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
     try { tdRef.current?.selectFeature(ids[0]); } catch {}
     zoomNaar(items.find((x) => x.id === ids[0]));
   };
-  const kiesItemOpKaart = (id) => { setGeselecteerd(id); try { tdRef.current?.selectFeature(id); } catch {} zoomNaar(items.find((x) => x.id === id)); };
+  const kiesItemOpKaart = (id) => { if (naarBinnen(items.find((x) => x.id === id))) return; setGeselecteerd(id); try { tdRef.current?.selectFeature(id); } catch {} zoomNaar(items.find((x) => x.id === id)); };
   // Detail rechts per discipline (enkel als het item erbij hoort; anders de gewone eigenschappen).
   const wrDetail = (() => {
     if (!item || werkruimte === 'plan') return null;

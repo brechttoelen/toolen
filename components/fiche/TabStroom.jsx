@@ -98,12 +98,20 @@ function kaartBeeld(items, elementenMap, vast) {
     }
   }
   const opNaam = (a, b) => a.naam.localeCompare(b.naam, 'nl', { numeric: true });
-  // Wat op een binnenplan getekend staat en stroom verdeelt (stekkerdozen, kasten): per gebouw, per naam geteld.
+  // Wat op een binnenplan getekend staat en stroom verdeelt (stekkerdozen, kasten): per gebouw, per ruimte en per
+  // naam geteld. De ruimte is het kleinste ruimtevlak van dezelfde verdieping waar het midden van het item in ligt.
+  const middenVan = (l) => { if (Array.isArray(l?.midden)) return l.midden; const uit = []; const loop = (c) => { if (typeof c?.[0] === 'number') uit.push(c); else for (const x of c || []) loop(x); }; loop(l?.geometrie?.coordinates); return uit.length ? [uit.reduce((t, c) => t + c[0], 0) / uit.length, uit.reduce((t, c) => t + c[1], 0) / uit.length] : null; };
+  const inRing = (p, r) => { let binnen2 = false; for (let a = 0, b = r.length - 1; a < r.length; b = a++) { const [xa, ya] = r[a]; const [xb, yb] = r[b]; if ((ya > p[1]) !== (yb > p[1]) && p[0] < ((xb - xa) * (p[1] - ya)) / (yb - ya) + xa) binnen2 = !binnen2; } return binnen2; };
+  const oppRing = (r) => Math.abs(r.reduce((t, c, q) => { const d = r[(q + 1) % r.length]; return t + c[0] * d[1] - d[0] * c[1]; }, 0)) / 2;
+  const ruimtes = alle.filter((it) => it.velden?.ruimte && it.velden?.binnen?.host && it.velden.binnen.lokaal?.geometrie?.type === 'Polygon' && it.naam)
+    .map((it) => ({ host: it.velden.binnen.host, verd: it.velden.binnen.verd || 'g', naam: it.naam, ring: it.velden.binnen.lokaal.geometrie.coordinates[0] })).map((r) => ({ ...r, opp: oppRing(r.ring) })).sort((a, b) => a.opp - b.opp);
   const binnen = new Map();
   for (const it of alle) {
     const h = it.velden?.binnen?.host; if (!h || sm.get(it.id)?.rol !== 'kast') continue;
     const naam = it.naam || elementenMap.get(it.element_id)?.naam || 'Kast'; const m = binnen.get(h) || new Map();
-    m.set(naam, (m.get(naam) || 0) + 1); binnen.set(h, m);
+    const mp = middenVan(it.velden.binnen.lokaal); const verd = it.velden.binnen.verd || 'g';
+    const ruimte = (mp && ruimtes.find((r) => r.host === h && r.verd === verd && inRing(mp, r.ring))?.naam) || '';
+    const k = `${ruimte}|${naam}`; const rij = m.get(k) || { ruimte, naam, aantal: 0 }; rij.aantal += 1; m.set(k, rij); binnen.set(h, m);
   }
   return { bronnen: bronnen.sort(opNaam), verbruikers: verbruikers.sort(opNaam), binnen };
 }
@@ -219,7 +227,7 @@ export default function TabStroom({ f, naar }) {
   const beeld = useMemo(() => kaartBeeld(f.items, elementenMap, vast), [f.items, elementenMap, vast]);
   // Het gebouw (item met binnenplan) van een stroompunt, en wat daar aan stekkerdozen en kasten getekend staat.
   const gebouwVan = (p) => { const l = p.locatie ? locs.find((x) => x.key === p.locatie || x.ruimtes.some((r) => r.key === p.locatie)) : null; return l?.item?.id || null; };
-  const ingetekend = (p) => { const h = gebouwVan(p); const m = h ? beeld.binnen.get(h) : null; return m ? [...m].map(([naam, aantal]) => ({ naam, aantal, host: h })).sort((a, b) => a.naam.localeCompare(b.naam, 'nl')) : []; };
+  const ingetekend = (p) => { const h = gebouwVan(p); const m = h ? beeld.binnen.get(h) : null; return m ? [...m.values()].map((x) => ({ ...x, host: h })).sort((a, b) => (a.ruimte || '~').localeCompare(b.ruimte || '~', 'nl', { numeric: true }) || a.naam.localeCompare(b.naam, 'nl')) : []; };
   const plekken = useMemo(() => { const m = new Map(); for (const l of locs) { m.set(l.key, l.naam); for (const r of l.ruimtes) m.set(r.key, `${l.naam} · ${r.naam}`); } return m; }, [locs]);
   const { dagNr, volgende, naamVanNr, dagVanNr } = dagHulp(plan);
 
@@ -296,7 +304,7 @@ export default function TabStroom({ f, naar }) {
         ].filter((x) => x && x[1]);
         const verbruikers = [...vk, ...eigen].map((v, i) => ({ nr: i + 1, naam: v.wat ? `${v.naam}\n${v.wat}` : v.naam, aansluiting: v.tekst ?? v.aansluiting ?? '', kw: v.kw ? getalTekst(v.kw) : '', uren: periodesVan(v.uren).join('\n'), pos: v.pos || null, id: v.item?.id || null, partij: v.partij || null, wie: partijNaam(f.d.leveranciers, v.partij) }));
         for (const { q, b: g } of hybridenVan(p)) verbruikers.push({ nr: verbruikers.length + 1, naam: `${g.naam}\n${g.tekst}, hybride`, aansluiting: '', kw: '', uren: '', pos: g.pos || null, id: g.item?.id || null, partij: q.leverancier_id || null, wie: partijNaam(f.d.leveranciers, q.leverancier_id) });
-        const materiaal = [...(p.materiaal || []).filter((m) => m.naam).map((m) => ({ naam: m.naam, aantal: getalTekst(m.aantal) })), ...ingetekend(p).map((m) => ({ naam: `${m.naam} (op het binnenplan)`, aantal: getalTekst(m.aantal) }))];
+        const materiaal = [...(p.materiaal || []).filter((m) => m.naam).map((m) => ({ naam: m.naam, aantal: getalTekst(m.aantal) })), ...ingetekend(p).map((m) => ({ naam: `${m.naam} (binnenplan${m.ruimte ? `, ${m.ruimte}` : ''})`, aantal: getalTekst(m.aantal) }))];
         return {
           id: p.id, binnen: !!p.locatie, leverancier_id: p.leverancier_id || null,
           code: p.code || '', naam: p.naam, sub: p.locatie ? plekken.get(p.locatie) || '' : '', rijen, verbruikers, materiaal,
@@ -690,8 +698,8 @@ function Punt({ f, p: bron, ingetekend = [], hybriden = [], kaartV, beeld, puntV
           {ingetekend.length > 0 && (
             <section className="pf-lcblok">
               <h3>Op het binnenplan<span className="acties"><a className="pf-link" href={`/maps/${plan.id}?binnen=${ingetekend[0].host}`}>Binnenplan</a></span></h3>
-              <div className="pf-lct st-mat kop"><span>Getekend</span><span className="r">Aantal</span><span /></div>
-              {ingetekend.map((m) => <div key={m.naam} className="pf-lct st-mat"><b>{m.naam}</b><span className="r u">{m.aantal}</span><span /></div>)}
+              <div className="pf-lct st-matw kop"><span>Getekend</span><span className="r">Aantal</span><span>Ruimte</span><span /></div>
+              {ingetekend.map((m) => <div key={`${m.ruimte}|${m.naam}`} className="pf-lct st-matw"><b>{m.naam}</b><span className="r u">{m.aantal}</span><span className="u">{m.ruimte || <i>–</i>}</span><span /></div>)}
             </section>
           )}
         </div>
