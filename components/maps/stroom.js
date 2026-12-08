@@ -302,8 +302,10 @@ export function doorlusGroepen(items, elementenMap) {
     const el = it.element_id ? elementenMap.get(it.element_id) : null; const d = el?.eigenschappen?.doorlus;
     if (!d || !it.geometrie || it.verborgen || it.velden?.stroom?.losAansluiten) continue;
     const m = middelpunt(it.geometrie); if (!m) continue;
-    if (!per.has(el.id)) per.set(el.id, { d, lijst: [] });
-    per.get(el.id).lijst.push({ it, m });
+    // doorlus.groep: verschillende elementen die aan elkaar gekoppeld worden (bv. schakelunits CD, CE en CF) vormen samen één rij.
+    const sl = d.groep ? `g:${d.groep}` : el.id;
+    if (!per.has(sl)) per.set(sl, { d, lijst: [] });
+    per.get(sl).lijst.push({ it, m });
   }
   for (const { d, lijst } of per.values()) {
     const max = Math.max(1, Number(d.max) || 10); const afst = Number(d.afstand) || 4;

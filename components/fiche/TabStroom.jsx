@@ -73,6 +73,7 @@ function kaartBeeld(items, elementenMap, vast) {
   };
   // Doorgeluste units (bv. composttoiletten): enkel de kop van elke groep is een verbruiker, voor de hele groep.
   const lussen = doorlusGroepen((items || []).filter((it) => !it.vast), elementenMap);
+  const itemVan = new Map(alle.map((it) => [it.id, it]));
   const bronnen = []; const verbruikers = [];
   for (const it of alle) {
     const s = sm.get(it.id); const el = elementenMap.get(it.element_id);
@@ -86,11 +87,14 @@ function kaartBeeld(items, elementenMap, vast) {
       const lus = lussen.get(it.id); if (lus && lus.kop !== it.id) continue;
       const nLus = lus ? lus.groep.length : 1;
       const aans = s.aansluitingen;
-      const kw = (aans ? aans.reduce((t, a) => t + (Number(a.kw) || 0), 0) : Number(s.kw) || 0) * nLus;
+      const kwVan = (x) => (x?.aansluitingen ? x.aansluitingen.reduce((t, a) => t + (Number(a.kw) || 0), 0) : Number(x?.kw) || 0);
+      const kw = lus ? lus.groep.reduce((t, id) => t + kwVan(sm.get(id)), 0) : kwVan(s);
+      // Een groep draagt de naam die je een van de units gaf (bv. Productiecontainers).
+      const naamIt = it.naam ? it : (lus ? lus.groep.map((id) => itemVan.get(id)).find((x) => x?.naam) : null) || it;
       const tel = new Map();
       for (const a of aans || []) { const k = `${a.ampere || '?'} A ${a.fase === '3F' ? '3F' : 'mono'}`; tel.set(k, (tel.get(k) || 0) + 1); }
       const tekst = aans ? [...tel].map(([k, n]) => `${n} × ${k}`).join(', ') : s.ampere ? `1 × ${s.ampere} A ${s.fase === '3F' ? '3F' : 'mono'}` : '';
-      verbruikers.push({ id: it.id, item: it, groepIds: lus ? lus.groep : [it.id], partij: it.velden?.stroom?.partij || null, naam: `${it.naam || el?.naam || 'Verbruiker'}${nLus > 1 ? ` · ${nLus} units doorgelust` : ''}`, wat: it.naam && el?.naam && el.naam !== it.naam ? el.naam : '', tekst, kw, expliciet: it.velden?.stroom?.stroompunt || null, wortel: wortel(it.id), binnen: !!it.velden?.binnen, pos, uren: Array.isArray(it.velden?.stroom?.uren) ? it.velden.stroom.uren : null });
+      verbruikers.push({ id: it.id, item: it, groepIds: lus ? lus.groep : [it.id], partij: it.velden?.stroom?.partij || null, naam: `${naamIt.naam || el?.naam || 'Verbruiker'}${nLus > 1 ? ` · ${nLus} units doorgelust` : ''}`, wat: naamIt.naam && el?.naam && el.naam !== naamIt.naam ? el.naam : '', tekst, kw, expliciet: it.velden?.stroom?.stroompunt || null, wortel: wortel(it.id), binnen: !!it.velden?.binnen, pos, uren: Array.isArray(it.velden?.stroom?.uren) ? it.velden.stroom.uren : null });
     }
   }
   const opNaam = (a, b) => a.naam.localeCompare(b.naam, 'nl', { numeric: true });
