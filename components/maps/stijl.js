@@ -1506,6 +1506,8 @@ export function naarGeojson(items, lagenMap, elementenMap, { verborgenLagen = ne
       return g;
     };
     vormen = vormen.map(dim); labels = labels.map(dim);
+    // Focus: wat erbij hoort ligt bovenop, zodat een tent of vloer die gedimd is het niet afdekt.
+    if (focus) vormen = [...vormen.filter((f) => f.properties?.gedimd), ...vormen.filter((f) => !f.properties?.gedimd)];
   }
   return { vormen: { type: 'FeatureCollection', features: vormen }, labels: { type: 'FeatureCollection', features: labels } };
 }
