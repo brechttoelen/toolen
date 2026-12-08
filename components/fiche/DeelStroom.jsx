@@ -108,7 +108,9 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
     sb().schema('maps').rpc('deel_link_stroom', { p_token: token, p_deel: deel }).then(({ data }) => setD(data || null), () => setD(null));
   }, [token, deel]);
   const ov = useMemo(() => (d ? stroomOverzicht({ plan: d.plan, items: d.items || [], elementenMap: new Map((d.elementen || []).map((e) => [e.id, e])), vast: (d.vast || []).filter(isStroomVa), stroompunten: d.stroompunten || [], leveranciers: d.leveranciers || [], taken: d.taken || [], taakDagen: d.taak_dagen || [] }) : null), [d]);
-  const punten = useMemo(() => (ov ? ov.volledig().map((p) => voorPartij(p, d.partij || null)).filter(Boolean) : []), [ov, d]);
+  // Voor wie de link is: een lijst van partijen; leeg = iedereen.
+  const partijen = useMemo(() => (Array.isArray(d?.partijen) && d.partijen.length ? d.partijen : d?.partij ? [d.partij] : []), [d]);
+  const punten = useMemo(() => (ov ? ov.volledig().map((p) => voorPartij(p, partijen)).filter(Boolean) : []), [ov, partijen]);
   // Focus: alles van het open stroompunt (met de doorgeluste units), of van alle stroompunten samen.
   const focus = useMemo(() => {
     if (!ov) return null;
@@ -136,8 +138,8 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
   const plan = d.plan; const sn = plan.instellingen?.stroomnoden || {}; const versie = sn.versie?.nr ? sn.versie : null;
   const p = open ? punten.find((x) => x.id === open) || null : null;
   const buiten = punten.filter((x) => !x.binnen); const binnen = punten.filter((x) => x.binnen);
-  const algemeen = d.partij ? [] : (sn.materiaal || []).filter((m) => m.naam);
-  const permanentie = d.partij ? [] : ov.periodesVan(sn.permanentie);
+  const algemeen = partijen.length ? [] : (sn.materiaal || []).filter((m) => m.naam);
+  const permanentie = partijen.length ? [] : ov.periodesVan(sn.permanentie);
 
   // De PDF: dezelfde als "Stroomnoden voor de leverancier" in de fiche. Maakt de eigenaar van de link ze hier (ingelogd),
   // dan blijft ze bij de link bewaard: wie de link daarna opent, downloadt ze meteen, zolang er niets gewijzigd is.
@@ -157,7 +159,7 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
       const kop = [
         ['Event', [d.event, plan.naam].filter(Boolean).join(' · ')], ['Locatie', plan.locatie || ''],
         ['Wedstrijd', w ? (w.lengte > 1 ? `${datumTekst(w.van)} tot ${datumTekst(w.tot, true)}` : datumTekst(w.van, true)) : ''],
-        ['Voor', d.partij ? partijNaam(d.leveranciers, d.partij) : wie],
+        ['Voor', partijen.length ? partijen.map((x) => partijNaam(d.leveranciers, x)).join(', ') : wie],
         ['Permanentie', permanentie.join('\n')],
       ].filter(([, v]) => v);
       const gegevens = {
@@ -201,7 +203,7 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
 
   // Een partij die enkel vaste aansluitingen moet voorzien (bv. de stad) krijgt ze als tabel: welke kast, waar,
   // wat er gevraagd wordt, wanneer en waarvoor.
-  const kasten = !!d.partij && punten.length > 0 && punten.every((x) => x.vast);
+  const kasten = partijen.length > 0 && punten.length > 0 && punten.every((x) => x.vast);
   const KAST_KOL = '34px minmax(0, 1.3fr) minmax(0, 1fr) 76px minmax(0, 1.25fr) minmax(0, 1.2fr)';
   const kastRij = (x) => (
     <button key={x.id} type="button" className="vb kast" style={{ gridTemplateColumns: KAST_KOL }} onClick={() => setOpen(x.id)}>

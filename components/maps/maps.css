@@ -3561,6 +3561,13 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
 .fm-dl-heelrij .k { width: 130px; color: #5B6472; }
 .fm-dl-heelrij .u { font-size: 12.5px; color: #5B6472; }
 .fm-dl-seg { display: flex; }
+/* Delen, onderdeel Stroom: welke stroompunten de link toont. */
+.fm-dl-punten { display: flex; flex-direction: column; border: 1px solid var(--fm-rand); max-height: 300px; overflow-y: auto; }
+.fm-dl-punten label { display: grid; grid-template-columns: 18px 30px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 10px; border-top: 1px solid var(--fm-rand); font-size: 13px; cursor: pointer; }
+.fm-dl-punten label:first-child { border-top: 0; }
+.fm-dl-punten label.uit { color: var(--fm-grijs, #5B6472); cursor: default; }
+.fm-dl-punten .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-dl-punten .lev { color: var(--fm-grijs, #5B6472); font-size: 12px; white-space: nowrap; }
 .fm-dl-seg button, .fm-dl-toggles button { height: 28px; padding: 0 12px; border: 1px solid #022056; background: #fff; color: #022056; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .fm-dl-seg button + button { margin-left: -1px; }
 .fm-dl-seg button.aan, .fm-dl-toggles button.aan { background: #022056; color: #fff; }

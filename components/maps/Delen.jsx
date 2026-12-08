@@ -138,9 +138,10 @@ export default function Delen({
   const [fiches, setFiches] = useState([]);
   // Onderdeel Stroom: de partijen die een stroompunt leveren of een verbruiker aansluiten.
   const [stroomLev, setStroomLev] = useState([]);
+  const [stroomPunten, setStroomPunten] = useState([]); // voor de keuze welke stroompunten een link toont
   useEffect(() => {
     if (!heeftModule('fiche')) return;
-    maps().from('stroompunten').select('leverancier_id, verbruikers').eq('plan_id', plan.id).then(({ data }) => setStroomLev((data || []).flatMap((x) => [x.leverancier_id, ...(Array.isArray(x.verbruikers) ? x.verbruikers.map((v) => v?.partij) : [])]).filter(Boolean)), () => {});
+    maps().from('stroompunten').select('id, code, naam, status, leverancier_id, verbruikers, volgorde').eq('plan_id', plan.id).order('volgorde').then(({ data }) => { setStroomPunten(data || []); setStroomLev((data || []).flatMap((x) => [x.leverancier_id, ...(Array.isArray(x.verbruikers) ? x.verbruikers.map((v) => v?.partij) : [])]).filter(Boolean)); }, () => {});
   }, [plan.id]);
   const stroomPartijen = useMemo(() => {
     const ids = new Set([...stroomLev, ...items.map((x) => x.velden?.stroom?.partij).filter(Boolean)]);
@@ -590,8 +591,34 @@ export default function Delen({
                   <>
                     <b className="fm-dl-h">Stroom instellen</b>
                     <span className="fm-dl-k">Voor wie</span>
-                    {toggles([[!d.partij, 'Iedereen samen', () => zetDeel({ partij: undefined })], ...stroomPartijen.map((x) => [d.partij === x.id, x.naam, () => zetDeel({ partij: d.partij === x.id ? undefined : x.id })])])}
-                    <p className="fm-sub">Eén partij ziet haar eigen stroompunten volledig, en van de andere enkel wat zij aansluit.</p>
+                    {(() => {
+                      // Voor wie: meerdere partijen mogelijk (vroeger één, in d.partij). Leeg = iedereen.
+                      const wie = Array.isArray(d.partijen) && d.partijen.length ? d.partijen : d.partij ? [d.partij] : [];
+                      const zetWie = (l) => zetDeel({ partijen: l.length ? l : undefined, partij: undefined });
+                      const zonder = Array.isArray(d.zonder) ? d.zonder : [];
+                      const levNaam = (id) => leveranciers.find((l) => l.id === id)?.naam || '';
+                      const kan = stroomPunten.filter((p) => p.status !== 'concept');
+                      return (
+                        <>
+                          {toggles([[!wie.length, 'Iedereen samen', () => zetWie([])], ...stroomPartijen.map((x) => [wie.includes(x.id), x.naam, () => zetWie(wie.includes(x.id) ? wie.filter((y) => y !== x.id) : [...wie, x.id])])])}
+                          <p className="fm-sub">Een gekozen partij ziet haar eigen stroompunten volledig, en van de andere enkel wat zij aansluit.</p>
+                          <span className="fm-dl-k">Stroompunten</span>
+                          <div className="fm-dl-punten">
+                            {stroomPunten.map((p) => {
+                              const concept = p.status === 'concept'; const aan = !concept && !zonder.includes(p.id);
+                              return (
+                                <label key={p.id} className={concept ? 'uit' : ''}>
+                                  <input type="checkbox" checked={aan} disabled={concept || !schrijven} onChange={() => zetDeel({ zonder: (() => { const n = aan ? [...zonder, p.id] : zonder.filter((x) => x !== p.id); return n.length ? n : undefined; })() })} />
+                                  <b>{p.code || ''}</b><span className="nm">{p.naam}</span><span className="lev">{concept ? 'Concept' : levNaam(p.leverancier_id)}</span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                          {kan.length > 0 && <div className="fm-dl-toggles">{knop(false, 'Alles aan', () => zetDeel({ zonder: undefined }))}{knop(false, 'Alles uit', () => zetDeel({ zonder: kan.map((p) => p.id) }))}</div>}
+                          <p className="fm-sub">Een uitgevinkt stroompunt en een stroompunt met status Concept komen niet in de link.</p>
+                        </>
+                      );
+                    })()}
                   </>
                 )}
                 {d?.soort === 'contacten' && (

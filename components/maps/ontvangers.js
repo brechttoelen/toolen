@@ -79,7 +79,7 @@ export function onderdeelMeta(d, { lagen, locaties = [] }) {
     return g ? (g.length ? g.join(', ') : 'Nog geen gebouw gekozen') : 'Alle gebouwen';
   }
   if (d.soort === 'contacten') { const c = d.contacten || {}; return c.enkel_sleutel ? 'Enkel hoofdcontacten' : c.categorieen?.length ? c.categorieen.join(', ') : 'Alle contacten'; }
-  if (d.soort === 'stroom') return d.partij ? 'Stroompunten en verbruikers van één partij' : 'Alle stroompunten, verbruikers, uren en materiaal';
+  if (d.soort === 'stroom') return d.partij || (Array.isArray(d.partijen) && d.partijen.length) ? 'Stroompunten en verbruikers van de gekozen partijen' : Array.isArray(d.zonder) && d.zonder.length ? 'Een keuze van stroompunten, met hun verbruikers en materiaal' : 'Alle stroompunten, verbruikers, uren en materiaal';
   if (d.soort === 'drie') return 'In de link: draaien en zoomen. Niet in de PDF.';
   if (d.soort === 'binnen') return 'In de link: alle verdiepingen en inrichting. Niet in de PDF.';
   return '';

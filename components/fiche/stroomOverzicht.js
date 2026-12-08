@@ -179,8 +179,10 @@ export function stroomOverzicht({ plan, items, elementenMap, vast = [], stroompu
   return { punten, beeld, locs, plekken, puntVanRef, hostPunt, kaartV, hybridenVan, bronVan, gebouwVan, functiesVan, ingetekend, periodesVan, takenVan, dagNr, volgende, naamVanNr, dagVanNr, volledig };
 }
 // Voor één partij: haar eigen stroompunten volledig, en van de andere enkel de verbruikers die zij aansluit.
+// partij: één partij, een lijst van partijen, of niets (iedereen).
 export function voorPartij(p, partij) {
-  if (!partij || p.leverancier_id === partij) return p;
-  const vb = p.verbruikers.filter((v) => v.partij === partij).map((v, i) => ({ ...v, nr: i + 1 }));
+  const wie = new Set((Array.isArray(partij) ? partij : [partij]).filter(Boolean));
+  if (!wie.size || wie.has(p.leverancier_id)) return p;
+  const vb = p.verbruikers.filter((v) => wie.has(v.partij)).map((v, i) => ({ ...v, nr: i + 1 }));
   return vb.length ? { ...p, verbruikers: vb, materiaal: [], itemIds: [p.itemIds.find((id) => !p.verbruikers.some((v) => v.id === id)), ...vb.map((v) => v.id)].filter(Boolean) } : null;
 }
