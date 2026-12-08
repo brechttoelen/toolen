@@ -115,6 +115,7 @@ function useNaElkaar(bron, bewaar) {
 }
 
 // Lijnen met datum, start en einde (draaitijd, permanentie, uren van een verbruiker): zelf toe te voegen.
+const weekdag = (plan, l) => { const d = datumVan(plan, l.anker, l.dag); if (!d) return ''; const t = d.toLocaleDateString('nl-BE', { weekday: 'short' }).replace('.', ''); return t.charAt(0).toUpperCase() + t.slice(1); };
 // ingebed: zonder eigen blok en titel, onder een rij.
 function Lijnen({ plan, lijnen, wijzig, uit, titel, leeg = '–', ingebed = false }) {
   const { volgende } = dagHulp(plan);
@@ -131,9 +132,10 @@ function Lijnen({ plan, lijnen, wijzig, uit, titel, leeg = '–', ingebed = fals
   const totaal = totaalUren(lijnen);
   const acties = !uit && <>{lijnen.length > 0 && <button type="button" className="pf-link" onClick={() => wijzig((ls) => { const k = kopieVolgendeDag(ls, volgende); return k ? [...ls, k] : ls; })}>Kopieer naar de volgende dag</button>}<button type="button" className="pf-link" onClick={erbij}>+ Lijn</button></>;
   const rijen = <>
-    {lijnen.length > 0 && <div className="pf-lct st-lijn kop"><span>Datum</span><span className="c">Start</span><span className="c">Einde</span><span>Duur</span><span /></div>}
+    {lijnen.length > 0 && <div className="pf-lct st-lijn kop"><span>Dag</span><span>Datum</span><span className="c">Start</span><span className="c">Einde</span><span>Duur</span><span /></div>}
     {lijnen.map((l) => (
       <div key={l.id} className="pf-lct st-lijn">
+        <span className="u">{weekdag(plan, l)}</span>
         <DagKiezer plan={plan} anker={l.anker} dag={l.dag} uit={uit} metLabel={!wedstrijd(plan)} label="Datum" onChange={(v) => v && zet(l.id, { anker: v.anker, dag: v.dag })} />
         {uur(l, 'van', 'Start')}{uur(l, 'tot', 'Einde')}
         <span className="gr u">{urenTekst(lijnMinuten(l) / 60)}</span>
