@@ -709,10 +709,13 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
       // Portaal: liggers in de rozetten (bovenaan en halverwege) en één schoor per zijde, om en om (zoals Gigant),
       // van de rozet boven de leuning (± 1,5 m boven het dek) naar de bovenste rozet. Waar het dek verder loopt
       // (bv. de trap op): enkel de bovenste ligger, anders lopen mensen met hun hoofd tegen de schoor.
-      { const L = m2(randL(r)); stuk(`Ligger ${L} m (portaal)`, r.door ? 1 : 2); if (!r.door) stuk(`Schoor ${L} × 2,00 m (portaal)`); }
-      const Tz = rozOnder(r.h - DEK_ROZET, r.T); const zm = rozOp(r.h - DEK_ROZET, r.h + (Tz - r.h) / 2); const z0 = r.h + 1.3;
+      // Per rand in te stellen (st.portaalRand['i,j,k'] = { schoor: false, ligger: hoogte boven het dek }): een open
+      // voorkant zonder schoor, met de tussenligger hoger zodat het publiek eronderdoor kijkt.
+      const eigen = st.portaalRand?.[`${r.i},${r.j},${r.k}`]; const metSchoor = !r.door && eigen?.schoor !== false;
+      { const L = m2(randL(r)); stuk(`Ligger ${L} m (portaal)`, r.door ? 1 : 2); if (metSchoor) stuk(`Schoor ${L} × 2,00 m (portaal)`); }
+      const Tz = rozOnder(r.h - DEK_ROZET, r.T); const zm = rozOp(r.h - DEK_ROZET, r.h + (Number(eigen?.ligger) > 0 ? Number(eigen.ligger) : (Tz - r.h) / 2)); const z0 = r.h + 1.3;
       lijn([A[0], A[1], Tz], [B[0], B[1], Tz], '#7B8591', mini ? 1 : 1.6); if (!r.door && zm < Tz - 0.4 && zm > r.h + 0.4) lijn([A[0], A[1], zm], [B[0], B[1], zm], '#9AA3AD', mini ? 0.7 : 1.1);
-      if (!r.door && Tz - z0 > 0.4) { const [P0, Q0] = (r.i + r.j) % 2 ? [A, B] : [B, A]; lijn([P0[0], P0[1], z0], [Q0[0], Q0[1], Tz], '#9AA3AD', mini ? 0.6 : 1); }
+      if (metSchoor && Tz - z0 > 0.4) { const [P0, Q0] = (r.i + r.j) % 2 ? [A, B] : [B, A]; lijn([P0[0], P0[1], z0], [Q0[0], Q0[1], Tz], '#9AA3AD', mini ? 0.6 : 1); }
     }
     // Gebogen dak: een boog op elke staanderlijn over de overspanning, gordingen ertussen op elke vaklijn.
     const Bg = P.boog;
