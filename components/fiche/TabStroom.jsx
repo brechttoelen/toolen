@@ -202,7 +202,10 @@ export default function TabStroom({ f, naar }) {
   const { dagNr, volgende, naamVanNr, dagVanNr } = dagHulp(plan);
 
   // Bij welk stroompunt een verbruiker hoort: zelf gekozen, anders dat van de bron die hem op de kaart voedt.
-  const puntVanRef = useMemo(() => new Map(punten.flatMap((p) => refsVan(p).map((r) => [r, p]))), [punten]);
+  // Een bron hoort bij het stroompunt waarvan ze de hoofdbron is; staat ze er elders enkel bij (hybride), dan telt
+  // dat pas als niemand ze als hoofdbron heeft. Zo kan één vaste aansluiting een eigen stroompunt zijn en tegelijk
+  // een generator van een ander stroompunt bijspringen.
+  const puntVanRef = useMemo(() => { const m = new Map(); for (const p of punten) { const r = refVan(p); if (r) m.set(r, p); } for (const p of punten) for (const r of refsVan(p)) if (!m.has(r)) m.set(r, p); return m; }, [punten]);
   const kaartV = useMemo(() => { const ids = new Set(punten.map((p) => p.id)); return beeld.verbruikers.map((v) => { const eigen = v.expliciet && ids.has(v.expliciet) ? v.expliciet : null; return { ...v, punt: eigen || puntVanRef.get(v.wortel)?.id || null, viaBron: !eigen && !!puntVanRef.get(v.wortel) }; }); }, [beeld, punten, puntVanRef]);
   const bronVan = (p) => beeld.bronnen.find((b) => b.ref === refVan(p)) || null;
   const vanPunt = (p) => [...kaartV.filter((v) => v.punt === p.id), ...(p.verbruikers || [])];
@@ -503,10 +506,10 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
   const bronnen = beeld.bronnen.filter((b) => b.ref === ref || !puntVanRef.has(b.ref));
   const generatoren = beeld.bronnen.filter((b) => b.item);
   const register = vastFeiten(beeld.bronnen.find((b) => b.ref === vaRef(p))?.va);
-  // Ook wat al bij een ander stroompunt hoort: kiezen verhuist het naar dit punt (het andere blijft bestaan, zonder die bron).
+  // Ook een aansluiting die zelf al een stroompunt is: ze blijft dat, en springt hier bij.
   const vasten = beeld.bronnen.filter((b) => b.va);
-  const nuBij = (b) => { const q = puntVanRef.get(b.ref); return q && q.id !== p.id ? ` · nu bij ${q.code || q.naam}` : ''; };
-  const verhuis = async (ref, veld) => { const q = ref ? puntVanRef.get(ref) : null; if (q && q.id !== p.id) await f.wijzig('stroompunten', q.id, { [veld]: null }); };
+  const nuBij = (b) => { const q = puntVanRef.get(b.ref); return q && q.id !== p.id ? ` · ook ${q.code || q.naam}` : ''; };
+  const kaartItem = (id) => (f.items || []).find((x) => x.id === id) || null;
   const verwijder = async () => {
     if (!(await bevestig(`Stroompunt "${p.naam}" verwijderen? Wat op de kaart staat, blijft staan. De planningslijnen blijven in de planning.`, { ok: 'Verwijderen', gevaar: true }))) return;
     for (const v of vanKaart) if (v.expliciet === p.id) await koppel(f, v.item, null);
@@ -557,12 +560,12 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
             {ref && !bronnen.some((b) => b.ref === ref) && <option value={ref}>Niet meer op de kaart</option>}
             {bronnen.map((b) => <option key={b.ref} value={b.ref}>{b.naam} · {b.tekst}</option>)}
           </select></label>
-          {!vast && p.item_id && <label><span>Vaste aansluiting erbij</span><select className="pf-mobveld" value={vaRef(p) || ''} disabled={!s} aria-label="Vaste aansluiting erbij" onChange={async (e) => { const v = e.target.value; await verhuis(v, 'vast_id'); zet({ vast_id: v ? vaUuid(v) : null }); }}>
+          {!vast && p.item_id && <label><span>Vaste aansluiting erbij</span><select className="pf-mobveld" value={vaRef(p) || ''} disabled={!s} aria-label="Vaste aansluiting erbij" onChange={(e) => { const v = e.target.value; zet({ vast_id: v ? vaUuid(v) : null }); const it = kaartItem(p.item_id); if (it) zetStroom(f, it, { net: v || null }); }}>
             <option value="">Geen</option>
             {p.vast_id && !vasten.some((b) => b.ref === vaRef(p)) && <option value={vaRef(p)}>Niet meer in het register</option>}
             {vasten.map((b) => <option key={b.ref} value={b.ref}>{b.naam} · {b.tekst}{nuBij(b)}</option>)}
           </select></label>}
-          {vast && p.vast_id && <label><span>Generator erbij</span><select className="pf-mobveld" value={p.item_id || ''} disabled={!s} aria-label="Generator erbij" onChange={async (e) => { const b = generatoren.find((x) => x.ref === e.target.value); await verhuis(b?.ref, 'item_id'); zet({ item_id: b ? b.ref : null, ...(b && !(p.samenstelling || []).length && b.kva ? { samenstelling: [{ id: nieuwId(), soort: 'generator', waarde: `${getalTekst(b.kva)} kVA` }] } : {}) }); }}>
+          {vast && p.vast_id && <label><span>Generator erbij</span><select className="pf-mobveld" value={p.item_id || ''} disabled={!s} aria-label="Generator erbij" onChange={(e) => { const b = generatoren.find((x) => x.ref === e.target.value); const oud = kaartItem(p.item_id); if (oud && oud.id !== b?.ref) zetStroom(f, oud, { net: null }); if (b?.item) zetStroom(f, b.item, { net: vaRef(p) }); zet({ item_id: b ? b.ref : null, ...(b && !(p.samenstelling || []).length && b.kva ? { samenstelling: [{ id: nieuwId(), soort: 'generator', waarde: `${getalTekst(b.kva)} kVA` }] } : {}) }); }}>
             <option value="">Geen</option>
             {p.item_id && !generatoren.some((b) => b.ref === p.item_id) && <option value={p.item_id}>Niet meer op de kaart</option>}
             {generatoren.map((b) => <option key={b.ref} value={b.ref}>{b.naam} · {b.tekst}{nuBij(b)}</option>)}

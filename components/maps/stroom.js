@@ -271,7 +271,10 @@ export function voedingLijnen(items, elementenMap, vast = []) {
   const getekend = new Set(items.filter((i) => i.velden?.stroom?.rol === 'kabel' && i.velden.stroom.van && i.velden.stroom.naar).map((i) => `${i.velden.stroom.van}>${i.velden.stroom.naar}`));
   for (const it of items) {
     const s2 = stroomVan(it, elementenMap.get(it.element_id));
-    if (!['kast', 'verbruiker'].includes(s2.rol) || !it.geometrie) continue;
+    if (!it.geometrie) continue;
+    // Hybride: een vaste aansluiting die een bron bijspringt (velden.stroom.net).
+    if (s2.rol === 'bron') { const v = it.velden?.stroom?.net ? byId.get(it.velden.stroom.net) : null; if (v?.geometrie) f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: [middelpunt(v.geometrie), middelpunt(it.geometrie)] }, properties: {} }); continue; }
+    if (!['kast', 'verbruiker'].includes(s2.rol)) continue;
     // Eén stippellijn per voeding: een item met twee aansluitingen (podium 32 A + 63 A) krijgt er twee.
     const voedingen = s2.aansluitingen?.length ? s2.aansluitingen.map((a) => a.voeding).filter(Boolean) : s2.voeding ? [s2.voeding] : [];
     voedingen.forEach((vid, i) => {

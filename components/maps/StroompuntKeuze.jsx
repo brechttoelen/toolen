@@ -37,14 +37,11 @@ export default function StroompuntKeuze({ item, rol, ro, onZet, vast = [] }) {
       laad();
     };
     // Hybride: een vaste aansluiting naast deze bron in hetzelfde stroompunt.
-    // Hoort ze al bij een ander stroompunt, dan verhuist ze naar dit (dat andere punt blijft bestaan, zonder bron).
+    // De aansluiting mag zelf ook een stroompunt zijn: ze blijft dat, en springt deze bron bij. Op de kaart staat
+    // de lijn van de aansluiting naar deze bron (velden.stroom.net).
     const bijPunt = (v) => punten.find((p) => p.id !== eigen?.id && p.vast_id === vaUuid(v.id)) || null;
     const vasten = vast.filter(isStroomVa).map(alsStroomItem);
-    const zetVast = async (v) => {
-      const ander = v ? punten.find((p) => p.id !== eigen.id && p.vast_id === vaUuid(v)) : null;
-      if (ander) await maps().from('stroompunten').update({ vast_id: null }).eq('id', ander.id);
-      await maps().from('stroompunten').update({ vast_id: v ? vaUuid(v) : null }).eq('id', eigen.id); laad();
-    };
+    const zetVast = async (v) => { await maps().from('stroompunten').update({ vast_id: v ? vaUuid(v) : null }).eq('id', eigen.id); onZet({ net: v || null }); laad(); };
     return (<>
       <label className="fm-veld">Stroompunt in de fiche
         <select value={eigen?.id || ''} disabled={ro} onChange={(e) => kies(e.target.value)}>
@@ -58,7 +55,7 @@ export default function StroompuntKeuze({ item, rol, ro, onZet, vast = [] }) {
           <select value={eigen.vast_id ? `va:${eigen.vast_id}` : ''} disabled={ro} onChange={(e) => zetVast(e.target.value)}>
             <option value="">Geen</option>
             {eigen.vast_id && !vasten.some((v) => vaUuid(v.id) === eigen.vast_id) && <option value={`va:${eigen.vast_id}`}>Niet meer in het register</option>}
-            {vasten.map((v) => <option key={v.id} value={v.id}>{v.naam}{v.vast?.max_ampere ? ` · ${v.vast.max_ampere} A` : ''}{bijPunt(v) ? ` · nu bij ${bijPunt(v).code || bijPunt(v).naam}` : ''}</option>)}
+            {vasten.map((v) => <option key={v.id} value={v.id}>{v.naam}{v.vast?.max_ampere ? ` · ${v.vast.max_ampere} A` : ''}{bijPunt(v) ? ` · ook ${bijPunt(v).code || bijPunt(v).naam}` : ''}</option>)}
           </select>
         </label>
       )}
