@@ -207,6 +207,9 @@ export default function TabStroom({ f, naar }) {
   // een generator van een ander stroompunt bijspringen.
   const puntVanRef = useMemo(() => { const m = new Map(); for (const p of punten) { const r = refVan(p); if (r) m.set(r, p); } for (const p of punten) for (const r of refsVan(p)) if (!m.has(r)) m.set(r, p); return m; }, [punten]);
   const kaartV = useMemo(() => { const ids = new Set(punten.map((p) => p.id)); return beeld.verbruikers.map((v) => { const eigen = v.expliciet && ids.has(v.expliciet) ? v.expliciet : null; return { ...v, punt: eigen || puntVanRef.get(v.wortel)?.id || null, viaBron: !eigen && !!puntVanRef.get(v.wortel) }; }); }, [beeld, punten, puntVanRef]);
+  // Hybride: de generatoren van andere stroompunten die deze vaste aansluiting erbij hebben. Voor dit stroompunt
+  // zijn dat verbruikers van de aansluiting.
+  const hybridenVan = (p) => (refVan(p) && refVan(p) === vaRef(p) ? punten.filter((q) => q.id !== p.id && q.item_id && q.vast_id === p.vast_id).map((q) => ({ q, b: beeld.bronnen.find((x) => x.ref === q.item_id) })).filter((x) => x.b) : []);
   const bronVan = (p) => beeld.bronnen.find((b) => b.ref === refVan(p)) || null;
   const vanPunt = (p) => [...kaartV.filter((v) => v.punt === p.id), ...(p.verbruikers || [])];
   const periodesVan = (lijnen) => periodes(lijnen || [], dagNr).map((x) => periodeTekst(plan, x, volgende));
@@ -262,6 +265,7 @@ export default function TabStroom({ f, naar }) {
           ['Opmerking', p.opmerking || ''],
         ].filter((x) => x && x[1]);
         const verbruikers = [...vk, ...eigen].map((v, i) => ({ nr: i + 1, naam: v.wat ? `${v.naam}\n${v.wat}` : v.naam, aansluiting: v.tekst ?? v.aansluiting ?? '', kw: v.kw ? getalTekst(v.kw) : '', uren: periodesVan(v.uren).join('\n'), pos: v.pos || null, id: v.item?.id || null, partij: v.partij || null, wie: partijNaam(f.d.leveranciers, v.partij) }));
+        for (const { q, b: g } of hybridenVan(p)) verbruikers.push({ nr: verbruikers.length + 1, naam: `${g.naam}\n${g.tekst}, hybride`, aansluiting: '', kw: '', uren: '', pos: g.pos || null, id: g.item?.id || null, partij: q.leverancier_id || null, wie: partijNaam(f.d.leveranciers, q.leverancier_id) });
         const materiaal = (p.materiaal || []).filter((m) => m.naam).map((m) => ({ naam: m.naam, aantal: getalTekst(m.aantal) }));
         return {
           id: p.id, binnen: !!p.locatie, leverancier_id: p.leverancier_id || null,
@@ -296,7 +300,7 @@ export default function TabStroom({ f, naar }) {
   const exportPaneel = exportOpen && <ExportPaneel f={f} punten={punten} partijen={[...kaartV.map((v) => v.partij), ...punten.flatMap((p) => (p.verbruikers || []).map((v) => v.partij))]} versie={versie} onMaak={maakPdfNu} onSluit={() => setExportOpen(false)} />;
 
   const gekozen = punten.find((p) => p.id === scherm);
-  if (gekozen) return <><Punt f={f} p={gekozen} kaartV={kaartV} beeld={beeld} puntVanRef={puntVanRef} locs={locs} plekken={plekken} taken={takenVan(gekozen)} naar={naar} terug={() => setScherm('lijst')} />{exportPaneel}</>;
+  if (gekozen) return <><Punt f={f} p={gekozen} hybriden={hybridenVan(gekozen)} kaartV={kaartV} beeld={beeld} puntVanRef={puntVanRef} locs={locs} plekken={plekken} taken={takenVan(gekozen)} naar={naar} terug={() => setScherm('lijst')} />{exportPaneel}</>;
 
   const buiten = punten.filter((p) => !p.locatie);
   const binnen = punten.filter((p) => p.locatie);
@@ -484,7 +488,7 @@ function Tijdlijn({ f, punten, kaartV, dagNr, dagVanNr, naamVanNr, onOpen }) {
   );
 }
 
-function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naar, terug }) {
+function Punt({ f, p: bron, hybriden = [], kaartV, beeld, puntVanRef, locs, plekken, taken, naar, terug }) {
   const s = f.schrijven; const plan = f.plan;
   const [p, zet] = useNaElkaar(bron, (patch) => f.wijzig('stroompunten', bron.id, patch));
   const lijst = (k) => (fn) => zet((x) => ({ [k]: fn(x[k] || []) }));
@@ -583,7 +587,7 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
           {vrij.length > 0 && <select className="pf-lckoppel" value="" aria-label="Verbruiker van de kaart koppelen" onChange={(e) => { const v = vrij.find((x) => x.id === e.target.value); if (v) koppel(f, v.item, p.id); }}><option value="">Van de kaart koppelen</option>{vrij.map((v) => <option key={v.id} value={v.id}>{v.naam}{v.tekst ? ` · ${v.tekst}` : ''}</option>)}</select>}
           <button type="button" className="pf-link" onClick={() => { const id = nieuwId(); setVers(id); lijst('verbruikers')((ls) => [...ls, { id, naam: '', aansluiting: '', kw: null }]); }}>+ Verbruiker</button>
         </span>}</h3>
-        {(vanKaart.length > 0 || eigen.length > 0) && <div className="pf-lct st-vb kop"><span>Verbruiker</span><span>Aansluiting</span><span>Sluit aan</span><span className="r">kW</span><span>Uren</span><span>Via</span><span /></div>}
+        {(vanKaart.length > 0 || eigen.length > 0 || hybriden.length > 0) && <div className="pf-lct st-vb kop"><span>Verbruiker</span><span>Aansluiting</span><span>Sluit aan</span><span className="r">kW</span><span>Uren</span><span>Via</span><span /></div>}
         {vanKaart.map((v) => [
           <div key={v.id} className="pf-lct st-vb">
             <b>{v.naam}{v.wat && <span className="pf-stwat">{v.wat}</span>}</b><span className="u">{v.tekst || <i>–</i>}</span>{wieKeuze(v.naam, v.partij, (x) => zetStroom(f, v.item, { partij: x }))}<span className="r u">{v.kw ? getalTekst(v.kw) : <i>–</i>}</span>
@@ -605,7 +609,14 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
           </div>,
           urenOpen === v.id && <Lijnen key={`${v.id}u`} ingebed plan={plan} lijnen={v.uren || []} uit={!s} wijzig={(fn) => lijst('verbruikers')((ls) => ls.map((x) => (x.id === v.id ? { ...x, uren: fn(x.uren || []) } : x)))} />,
         ])}
-        {!vanKaart.length && !eigen.length && <div className="pf-lct leeg">–</div>}
+        {hybriden.map(({ q, b }) => (
+          <div key={q.id} className="pf-lct st-vb">
+            <b>{b.naam}<span className="pf-stwat">{b.tekst}, hybride met {q.code ? `${q.code} · ` : ''}{q.naam}</span></b><span className="u"><i>–</i></span>
+            <span className="u">{partijNaam(leveranciers, q.leverancier_id) || <i>–</i>}</span><span className="r u"><i>–</i></span><span />
+            {b.item ? <a className="lk" href={`/maps/${plan.id}?item=${b.item.id}`}>Kaart</a> : <span />}<span />
+          </div>
+        ))}
+        {!vanKaart.length && !eigen.length && !hybriden.length && <div className="pf-lct leeg">–</div>}
       </section>
 
       <div className="pf-lcgbromp">
