@@ -143,10 +143,19 @@ export default function Delen({
     if (!heeftModule('fiche')) return;
     maps().from('stroompunten').select('id, code, naam, status, leverancier_id, verbruikers, volgorde').eq('plan_id', plan.id).order('volgorde').then(({ data }) => { setStroomPunten(data || []); setStroomLev((data || []).flatMap((x) => [x.leverancier_id, ...(Array.isArray(x.verbruikers) ? x.verbruikers.map((v) => v?.partij) : [])]).filter(Boolean)); }, () => {});
   }, [plan.id]);
+  // De namen van die partijen: uit de lijst die de fiche meegeeft, anders zelf opgehaald (de editor geeft er geen mee).
+  const stroomIds = useMemo(() => [...new Set([...stroomLev, ...items.map((x) => x.velden?.stroom?.partij).filter(Boolean)])].sort(), [stroomLev, items]);
+  const [levZelf, setLevZelf] = useState([]);
+  useEffect(() => {
+    const zoek = stroomIds.filter((id) => /^[0-9a-f-]{36}$/.test(id) && !leveranciers.some((l) => l.id === id));
+    if (!zoek.length) return;
+    maps().from('leveranciers').select('id, naam').in('id', zoek).then(({ data }) => setLevZelf(data || []), () => {});
+  }, [stroomIds.join(','), leveranciers.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const stroomLevs = useMemo(() => [...leveranciers, ...levZelf.filter((l) => !leveranciers.some((x) => x.id === l.id))], [leveranciers, levZelf]);
   const stroomPartijen = useMemo(() => {
-    const ids = new Set([...stroomLev, ...items.map((x) => x.velden?.stroom?.partij).filter(Boolean)]);
-    return [...leveranciers.filter((l) => ids.has(l.id)).map((l) => ({ id: l.id, naam: l.naam })).sort((a, b) => a.naam.localeCompare(b.naam, 'nl')), ...(ids.has('eigen') ? [{ id: 'eigen', naam: 'Organisator' }] : [])];
-  }, [stroomLev, items, leveranciers]);
+    const ids = new Set(stroomIds);
+    return [...stroomLevs.filter((l) => ids.has(l.id)).map((l) => ({ id: l.id, naam: l.naam })).sort((a, b) => a.naam.localeCompare(b.naam, 'nl')), ...(ids.has('eigen') ? [{ id: 'eigen', naam: 'Organisator' }] : [])];
+  }, [stroomIds, stroomLevs]);
   const [bulkDatum, setBulkDatum] = useState('');
   useEffect(() => {
     maps().from('site_leveranciers').select('id, deel_token, leverancier_id, leveranciers(naam)').eq('plan_id', plan.id).not('deel_token', 'is', null)
@@ -596,7 +605,7 @@ export default function Delen({
                       const wie = Array.isArray(d.partijen) && d.partijen.length ? d.partijen : d.partij ? [d.partij] : [];
                       const zetWie = (l) => zetDeel({ partijen: l.length ? l : undefined, partij: undefined });
                       const zonder = Array.isArray(d.zonder) ? d.zonder : [];
-                      const levNaam = (id) => leveranciers.find((l) => l.id === id)?.naam || '';
+                      const levNaam = (id) => stroomLevs.find((l) => l.id === id)?.naam || '';
                       const kan = stroomPunten.filter((p) => p.status !== 'concept');
                       return (
                         <>
