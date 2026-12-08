@@ -551,6 +551,7 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
             ? <label><span>Aansluiting</span><Bewaarveld klasse="pf-mobveld" waarde={p.aansluiting || ''} uit={!s} label="Aansluiting" placeholder="bv. CEE 63 A 3F" onBewaar={(v) => zet({ aansluiting: v.trim() || null })} /></label>
             : <label><span>Inschatting in kVA</span><Bewaarveld klasse="pf-mobveld" waarde={getalTekst(p.kva)} uit={!s} label="Inschatting in kVA" placeholder="–" onBewaar={(v) => { const n = leesGetal(v); if (n !== undefined) zet({ kva: n }); }} /></label>}
           <label><span>Gevraagd door de verbruikers</span><b className="u">{kw > 0 ? (vast ? `${getalTekst(kw)} kW` : `${getalTekst(kw)} kW · ${kvaNodig(kw)} kVA`) : <i>–</i>}</b></label>
+          <label><span>Leverancier</span><select className="pf-mobveld" value={p.leverancier_id || ''} disabled={!s} aria-label="Leverancier" onChange={(e) => zet({ leverancier_id: e.target.value || null })}><option value="">–</option>{leveranciers.map((x) => <option key={x.id} value={x.id}>{x.naam}</option>)}</select></label>
           <label><span>Bron op de kaart</span><select className="pf-mobveld" value={ref || ''} disabled={!s} aria-label="Bron op de kaart" onChange={(e) => { const v = e.target.value; zet(!v ? { item_id: null, vast_id: null } : isVaId(v) ? { vast_id: vaUuid(v), item_id: vast ? p.item_id || null : null } : { item_id: v, vast_id: vast ? null : p.vast_id || null }); }}>
             <option value="">Nog niet geplaatst</option>
             {ref && !bronnen.some((b) => b.ref === ref) && <option value={ref}>Niet meer op de kaart</option>}
@@ -571,7 +572,6 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
             {p.locatie && !plekken.has(p.locatie) && <option value={p.locatie}>Locatie niet gevonden</option>}
             {locs.map((l) => [<option key={l.key} value={l.key}>{l.naam}</option>, ...l.ruimtes.map((r) => <option key={r.key} value={r.key}>{l.naam} · {r.naam}</option>)])}
           </select></label>
-          <label><span>Leverancier</span><select className="pf-mobveld" value={p.leverancier_id || ''} disabled={!s} aria-label="Leverancier" onChange={(e) => zet({ leverancier_id: e.target.value || null })}><option value="">–</option>{leveranciers.map((x) => <option key={x.id} value={x.id}>{x.naam}</option>)}</select></label>
         </div>
       </div>
 
