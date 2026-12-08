@@ -103,15 +103,16 @@ function Lijnen({ plan, lijnen, wijzig, uit, titel, leeg = '–' }) {
 
 // Lijst met naam en aantal (materiaal), optioneel met "waarvoor".
 function Materiaal({ titel, lijst, wijzig, uit, waarvoor = false, acties = null }) {
+  const [vers, setVers] = useState(null); // de lijn die net toegevoegd werd: daar staat de cursor
   const zet = (id, patch) => wijzig((ls) => ls.map((m) => (m.id === id ? { ...m, ...patch } : m)));
   const klas = waarvoor ? 'st-matw' : 'st-mat';
   return (
     <section className="pf-lcblok">
-      <h3>{titel}{!uit && <span className="acties">{acties}<button type="button" className="pf-link" onClick={() => wijzig((ls) => [...ls, { id: nieuwId(), naam: '', aantal: 1 }])}>+ Lijn</button></span>}</h3>
+      <h3>{titel}{!uit && <span className="acties">{acties}<button type="button" className="pf-link" onClick={() => { const id = nieuwId(); setVers(id); wijzig((ls) => [...ls, { id, naam: '', aantal: 1 }]); }}>+ Lijn</button></span>}</h3>
       {lijst.length > 0 && <div className={`pf-lct ${klas} kop`}><span>Materiaal</span><span className="r">Aantal</span>{waarvoor && <span>Waarvoor</span>}<span /></div>}
       {lijst.map((m) => (
         <div key={m.id} className={`pf-lct ${klas}`}>
-          <Bewaarveld klasse="pf-mobveld" waarde={m.naam || ''} uit={uit} label="Materiaal" placeholder="bv. Kabel 16 A, 25 m" selecteer={!m.naam} onBewaar={(v) => zet(m.id, { naam: v.trim() })} />
+          <Bewaarveld klasse="pf-mobveld" waarde={m.naam || ''} uit={uit} label="Materiaal" placeholder="bv. Kabel 16 A, 25 m" selecteer={m.id === vers} onBewaar={(v) => zet(m.id, { naam: v.trim() })} />
           <Bewaarveld klasse="pf-mobveld r" waarde={getalTekst(m.aantal)} uit={uit} label="Aantal" onBewaar={(v) => { const n = leesGetal(v); if (n !== undefined) zet(m.id, { aantal: n }); }} />
           {waarvoor && <Bewaarveld klasse="pf-mobveld" waarde={m.waarvoor || ''} uit={uit} label="Waarvoor" placeholder="–" onBewaar={(v) => zet(m.id, { waarvoor: v.trim() })} />}
           <span>{!uit && <button type="button" className="t-knop klein stil" onClick={() => wijzig((ls) => ls.filter((x) => x.id !== m.id))}>Weg</button>}</span>
@@ -220,6 +221,7 @@ function Punt({ f, p: bron, kaartV, locs, plekken, terug }) {
   const s = f.schrijven; const plan = f.plan;
   const [p, zet] = useNaElkaar(bron, (patch) => f.wijzig('stroompunten', bron.id, patch));
   const lijst = (k) => (fn) => zet((x) => ({ [k]: fn(x[k] || []) }));
+  const [vers, setVers] = useState(null);
   const vanKaart = kaartV.filter((v) => v.punt === p.id);
   const vrij = kaartV.filter((v) => !v.punt && !v.gevoed);
   const eigen = p.verbruikers || [];
@@ -271,7 +273,7 @@ function Punt({ f, p: bron, kaartV, locs, plekken, terug }) {
           <section className="pf-lcblok">
             <h3>Verbruikers{s && <span className="acties">
               {vrij.length > 0 && <select className="pf-lckoppel" value="" aria-label="Verbruiker van de kaart koppelen" onChange={(e) => { const v = vrij.find((x) => x.id === e.target.value); if (v) koppel(f, v.item, p.id); }}><option value="">Van de kaart koppelen</option>{vrij.map((v) => <option key={v.id} value={v.id}>{v.naam}{v.tekst ? ` · ${v.tekst}` : ''}</option>)}</select>}
-              <button type="button" className="pf-link" onClick={() => lijst('verbruikers')((ls) => [...ls, { id: nieuwId(), naam: '', aansluiting: '', kw: null }])}>+ Verbruiker</button>
+              <button type="button" className="pf-link" onClick={() => { const id = nieuwId(); setVers(id); lijst('verbruikers')((ls) => [...ls, { id, naam: '', aansluiting: '', kw: null }]); }}>+ Verbruiker</button>
             </span>}</h3>
             {(vanKaart.length > 0 || eigen.length > 0) && <div className="pf-lct st-vb kop"><span>Verbruiker</span><span>Aansluiting</span><span className="r">kW</span><span>Via</span><span /></div>}
             {vanKaart.map((v) => (
@@ -283,8 +285,8 @@ function Punt({ f, p: bron, kaartV, locs, plekken, terug }) {
             ))}
             {eigen.map((v) => (
               <div key={v.id} className="pf-lct st-vb">
-                <Bewaarveld klasse="pf-mobveld vet" waarde={v.naam || ''} uit={!s} label="Verbruiker" placeholder="bv. Finish truck" selecteer={!v.naam} onBewaar={(x) => zetV(v.id, { naam: x.trim() })} />
-                <Bewaarveld klasse="pf-mobveld" waarde={v.aansluiting || ''} uit={!s} label="Aansluiting" placeholder="bv. 1 × 63 A 3F" onBewaar={(x) => zetV(v.id, { aansluiting: x.trim() })} />
+                <Bewaarveld klasse="pf-mobveld vet" waarde={v.naam || ''} uit={!s} label="Verbruiker" placeholder="bv. Finish truck" selecteer={v.id === vers} onBewaar={(x) => zetV(v.id, { naam: x.trim() })} />
+                <Bewaarveld klasse="pf-mobveld" waarde={v.aansluiting || ''} uit={!s} label="Aansluiting" placeholder="bv. 1 × 63 A 3F" onBewaar={(x) => zetV(v.id, { aansluiting: x.trim().replace(/(\d)\s*[xX*]\s*(?=\d)/g, '$1 × ') })} />
                 <Bewaarveld klasse="pf-mobveld r" waarde={getalTekst(v.kw)} uit={!s} label="Vermogen in kW" placeholder="–" onBewaar={(x) => { const n = leesGetal(x); if (n !== undefined) zetV(v.id, { kw: n }); }} />
                 <span className="gr">Fiche</span>
                 <span>{s && <button type="button" className="t-knop klein stil" onClick={() => lijst('verbruikers')((ls) => ls.filter((x) => x.id !== v.id))}>Weg</button>}</span>
