@@ -167,9 +167,13 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
     ...groepen.map((g) => { const n = f.items.filter((i) => i.groep_id === g); return { id: `groep:${g}`, naam: `${n[0]?.naam || 'Groep'} (${n.length} items)`, groep: 'Groep op de kaart' }; }),
     ...f.items.filter((i) => i.naam && !kop.some((x) => x.item_id === i.id)).map((i) => ({ id: `item:${i.id}`, naam: i.naam, sub: laagMap.get(i.laag_id)?.naam || (i.vast ? 'Vast item van de locatie' : ''), groep: 'Item op de kaart' })),
   ];
+  // Extra locaties naast de eerste (taken.locaties): de taak staat dan bij elk van die locaties.
+  const extraLocs = (Array.isArray(t.locaties) ? t.locaties : []).filter((k) => k !== t.locatie && plekIdx.opKey.has(k));
+  const locTekst = (eerste, meer) => [eerste, ...meer].map((k) => plekNaam(plekIdx.opKey.get(k))).filter(Boolean).join(', ');
+  const zetExtra = (meer) => w({ locaties: meer, waar_tekst: locTekst(t.locatie, meer) || null });
   const kiesWaar = (id) => {
-    if (id && String(id).startsWith('plek:')) { const k = String(id).slice(5); const p = plekIdx.opKey.get(k); w({ locatie: k, waar_tekst: plekNaam(p) || null }); return; }
-    if (id && String(id).startsWith('plaats:')) { w({ waar_tekst: String(id).slice(7), locatie: null }); return; }
+    if (id && String(id).startsWith('plek:')) { const k = String(id).slice(5); const meer = extraLocs.filter((x) => x !== k); w({ locatie: k, locaties: meer, waar_tekst: locTekst(k, meer) || null }); return; }
+    if (id && String(id).startsWith('plaats:')) { w({ waar_tekst: String(id).slice(7), locatie: null, locaties: [] }); return; }
     if (!id) return;
     const [soort, ...rest] = id.split(':'); const v = rest.join(':');
     if (soort === 'laag') koppel({ soort: 'laag', laag_id: v, label: laagMap.get(v)?.naam });
@@ -388,7 +392,16 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
       <div className="pf-blok"><b>Waar</b>
       {s ? <label className="pf-veld"><span className="t-label">Plaats · kies of typ een nieuwe (Tab of Enter)</span>
           <Keuze waarde={t.locatie && plekIdx.opKey.has(t.locatie) ? `plek:${t.locatie}` : null} opties={waarOpties} vrij tekst={t.waar_tekst || ''} label="Waar" leeg="Plaats wissen" placeholder="Locatie, plaats, of een item, laag of groep op de kaart"
-            onChange={(id) => { if (!id) { w({ locatie: null, waar_tekst: null }); return; } kiesWaar(id); }} onVrij={(v) => w({ waar_tekst: v || null, locatie: null })} style={{ width: '100%' }} /></label> : <span>{t.waar_tekst || 'Geen plaats'}</span>}
+            onChange={(id) => { if (!id) { w({ locatie: null, locaties: [], waar_tekst: null }); return; } kiesWaar(id); }} onVrij={(v) => w({ waar_tekst: v || null, locatie: null, locaties: [] })} style={{ width: '100%' }} /></label> : <span>{t.waar_tekst || 'Geen plaats'}</span>}
+      {s && t.locatie && plekIdx.opKey.has(t.locatie) && (
+        <div className="pf-meerloc">
+          {extraLocs.map((k) => <span key={k} className="lab">{plekNaam(plekIdx.opKey.get(k))}<button type="button" aria-label={`${plekNaam(plekIdx.opKey.get(k))} weghalen`} onClick={() => zetExtra(extraLocs.filter((x) => x !== k))}>×</button></span>)}
+          <select className="t-veld" value="" aria-label="Nog een locatie" onChange={(e) => e.target.value && zetExtra([...extraLocs, e.target.value])}>
+            <option value="">Nog een locatie</option>
+            {plekOpties.filter((o) => o.id.slice(5) !== t.locatie && !extraLocs.includes(o.id.slice(5))).map((o) => <option key={o.id} value={o.id.slice(5)}>{o.naam}</option>)}
+          </select>
+        </div>
+      )}
       </div>
 
       <MachineBlok f={f} t={t} s={s} />

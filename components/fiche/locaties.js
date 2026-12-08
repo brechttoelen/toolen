@@ -67,6 +67,14 @@ export function plekVanTaak(t, idx, koppelingen = []) {
   for (const k of koppelingen) if (k.taak_id === t.id && k.item_id && idx.opItem.has(k.item_id)) return idx.opItem.get(k.item_id);
   return t.waar_tekst ? idx.opNaam.get(norm(t.waar_tekst)) || null : null;
 }
+// Alle plekken van een taak: haar locatie en de extra locaties (taken.locaties). Zonder gekozen locatie: wat
+// plekVanTaak afleidt uit een gekoppeld item of uit de tekst.
+export function plekkenVanTaak(t, idx, koppelingen = []) {
+  const keys = [...new Set([t.locatie, ...(Array.isArray(t.locaties) ? t.locaties : [])].filter(Boolean))];
+  const uit = keys.map((k) => idx.opKey.get(k)).filter(Boolean);
+  if (uit.length) return uit;
+  const p = plekVanTaak(t, idx, koppelingen); return p ? [p] : [];
+}
 export const plekNaam = (p) => (p ? (p.ruimte ? `${p.loc.naam} – ${p.ruimte.naam}` : p.loc.naam) : '');
 
 // Het programmapunt met de openingsuren van een plek.

@@ -11,7 +11,7 @@ import { useGsm } from './gsm';
 import { Icoon } from './iconen';
 import { SkeletRijen } from '../Skelet';
 import { dagNaam, canoniek, sleutel, volgorde, label, uurKort, datumVan, dagLijst, fase, FASE_NAAM } from '../fiche/dagen';
-import { locaties, functieVan, plekIndex, plekVanTaak, urenTaak, urenOp, beschikbaarheidVan, samenOpen, groepeerUren, spanTekst } from '../fiche/locaties';
+import { locaties, functieVan, plekIndex, plekVanTaak, plekkenVanTaak, urenTaak, urenOp, beschikbaarheidVan, samenOpen, groepeerUren, spanTekst } from '../fiche/locaties';
 
 const T = {
   nl: { openPlan: 'Open op het plan', toonKaart: 'Op de kaart tonen', route: 'Route', alleRuimtes: 'Alle ruimtes', ruimteZonder1: 'ruimte zonder functie', ruimteZonder: 'ruimtes zonder functie', ruimte1: 'ruimte', ruimteN: 'ruimtes', uur: 'Uur', wat: 'Wat', waar: 'Waar', wie: 'Wie', alles: 'Alles', soort: 'Soort', alleSoorten: 'Alle soorten', kaart: 'Op de kaart', locatie: 'Locatie', weg: 'Deze link bestaat niet of is ingetrokken.', leeg: 'Niets gepland.', gebouw: 'Gebouw', besch: 'Beschikbaar', open: 'Open', ruimtes: 'Ruimtes', geenUren: 'Geen openingsuren', binnen: 'Binnenplan', contact: 'Contactpersonen', planning: 'Planning', vanaf: 'Vanaf', tot: 'tot', bellen: 'Bellen', mailen: 'Mailen', uitbater: 'Uitbater' },
@@ -247,9 +247,8 @@ export function DeelLocaties({ token, deel, taal = 'nl', open: startOpen = null,
     const m = new Map(locs.map((l) => [l.id, []])); const tm = new Map(taken.map((x) => [x.id, x]));
     for (const x of tdagen) {
       const tk = tm.get(x.taak_id); if (!tk || tk.openingsuren) continue;
-      const p = plekVanTaak(tk, idx, kop); if (!p) continue;
       const c = canoniek(plan, x.anker, x.dag);
-      m.get(p.loc.id)?.push({ t: tk, c, van: uurKort(x.uur_van), tot: uurKort(x.uur_tot), plek: p, ms: tijd(plan, c) });
+      for (const p of plekkenVanTaak(tk, idx, kop)) m.get(p.loc.id)?.push({ t: tk, c, van: uurKort(x.uur_van), tot: uurKort(x.uur_tot), plek: p, ms: tijd(plan, c) });
     }
     for (const l of m.values()) l.sort((a, b) => a.ms - b.ms || (a.van || '99').localeCompare(b.van || '99'));
     return m;

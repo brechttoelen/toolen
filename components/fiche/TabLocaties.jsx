@@ -14,7 +14,7 @@ import { maakXlsx, bewaarBestand } from '../maps/tabelExport';
 import { maps } from '../maps/db';
 import { zitMeubel } from '../maps/meubel';
 import { dagLijst, dagNaam, canoniek, sleutel, leesUur, uurKort, datumVan, wedstrijd } from './dagen';
-import { lijstVan, locaties, functieVan, plekIndex, plekVanTaak, urenTaak, urenOp, beschikbaarheidVan, isBeschikbaarheid, samenOpen, groepeerUren, spanTekst, leesSpan, voorstellen } from './locaties';
+import { lijstVan, locaties, functieVan, plekIndex, plekVanTaak, plekkenVanTaak, urenTaak, urenOp, beschikbaarheidVan, isBeschikbaarheid, samenOpen, groepeerUren, spanTekst, leesSpan, voorstellen } from './locaties';
 
 const nieuwId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -42,9 +42,9 @@ export function TabLocaties({ f, start = 'lijst' }) {
     const m = new Map(locs.map((l) => [l.id, []])); const tm = opId(taken);
     for (const d of tdagen) {
       const t = tm.get(d.taak_id); if (!t || t.voorbereiding || t.openingsuren) continue;
-      const p = plekVanTaak(t, idx, kop); if (!p) continue;
       const c = canoniek(f.plan, d.anker, d.dag);
-      m.get(p.loc.id)?.push({ t, c, van: uurKort(d.uur_van), tot: uurKort(d.uur_tot || t.periode?.tot_uur), plek: p, ms: tijd(f.plan, c) });
+      // Een taak met meerdere locaties staat bij elk van die locaties.
+      for (const p of plekkenVanTaak(t, idx, kop)) m.get(p.loc.id)?.push({ t, c, van: uurKort(d.uur_van), tot: uurKort(d.uur_tot || t.periode?.tot_uur), plek: p, ms: tijd(f.plan, c) });
     }
     for (const l of m.values()) l.sort((a, b) => a.ms - b.ms || (a.van || '99').localeCompare(b.van || '99'));
     return m;
