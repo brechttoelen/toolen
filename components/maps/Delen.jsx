@@ -546,7 +546,6 @@ export default function Delen({
                     <span className="fm-dl-k">Wat ze mogen</span>
                     {toggles([
                       ...RECHTEN.filter(([k]) => k !== 'pdf').map(([k, t]) => [!!link.opties?.[k], t, () => zetOptie(k, !link.opties?.[k])]),
-                      heeftModule('stroom') && [!!link.opties?.stroom, 'Stroompunten en aansluitschema', () => zetOptie('stroom', !link.opties?.stroom)],
                     ])}
                     {heeftModule('leveranciers') && leveranciers.length > 0 && (
                       <label className="fm-dl-inl">Enkel het materiaal van

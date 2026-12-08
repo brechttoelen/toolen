@@ -23,7 +23,7 @@ describe('stroomOverzicht', () => {
     const [p] = ov.volledig();
     expect(p.code).toBe('A');
     expect(p.verbruikers.map((v: any) => [v.nr, v.naam, v.wie])).toEqual([[1, 'Kraam', 'Organisator'], [2, 'Scherm', 'Schermen']]);
-    expect(p.materiaal).toEqual([{ naam: 'Kabel (reserve)', aantal: '2' }]);
+    expect(p.materiaal).toEqual([{ naam: 'Kabel (reserve)', kaal: 'Kabel', waar: 'reserve', functie: '', aantal: '2' }]);
     expect(p.rijen.find(([l]: any) => l === 'Leverancier')[1]).toBe('Motor');
     expect(p.itemIds).toContain('gen');
   });

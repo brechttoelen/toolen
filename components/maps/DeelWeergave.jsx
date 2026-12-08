@@ -26,7 +26,6 @@ import { PopupKop, PopupInfo, NavKnoppen } from './PopupInhoud';
 import { isSign } from './signalisatie';
 import { maten, matenTekst } from './stijl';
 import BinnenScherm from './BinnenScherm';
-import StroomDeel, { useStroomDossier } from './StroomDeel';
 import MobiliteitDeel, { useMobiliteit, mobKort } from './MobiliteitDeel';
 import { relevanteItems } from './werkruimtes';
 import { Icoon } from './iconen';
@@ -218,7 +217,7 @@ export default function DeelWeergave({ token, deel = null, onData = null, boven 
   const itemsRef = useRef(items); itemsRef.current = items;
   const mobAanRef = useRef(false);
   // Deellink "Stroom": stroompunten met per punt het dossier.
-  const sd = useStroomDossier(data, items, elementenMap);
+  const sd = null; // de oude stroomweergave in het plan is weg: stroom deel je met het onderdeel Stroom
   const [toonStroom, setToonStroom] = useState(true);
   // Deellink mobiliteit: parkings, shuttles en fiets (naast of in plaats van stroom).
   const mob = useMobiliteit(data, items, elementenMap, lagenMap);
@@ -575,7 +574,6 @@ export default function DeelWeergave({ token, deel = null, onData = null, boven 
           </div>
         )}
         {mob && toonMob && !(sd && toonStroom) && !toonLagen && <MobiliteitDeel r={mob} map={mapRef.current} gsm={gsm} onSluit={mobLink ? null : () => setToonMob(false)} onFocus={(focus, weg) => setMobKijk({ focus, weg })} klik={mobKlik} />}
-        {sd && toonStroom && !toonLagen && <StroomDeel sd={sd} map={mapRef.current} items={items} lagen={data?.lagen || []} gsm={gsm} onSluit={() => setToonStroom(false)} onBinnen={(id) => setBinnenOpen(id)} />}
         {momenten.length > 0 && toonMomenten && (
           <div className="fm-zwevend fm-deel-lagenpaneel fm-deel-momenten">
             <div className="fm-deel-lagenkop"><strong>{planning?.volledig ? 'Productieplanning' : 'Leveringen en ophalingen'}</strong><button className="fm-x" aria-label="Dichtklappen" onClick={() => setToonMomenten(false)}>×</button></div>
@@ -783,7 +781,7 @@ function DeelPopup({ item, laag, element, elementenMap, stroom = null, items = n
   );
 }
 
-function DeelBinnen({ data, elementenMap, taal, token = null, hostId = null, onSluit = null, on3d = null }) {
+export function DeelBinnen({ data, elementenMap, taal, token = null, hostId = null, onSluit = null, on3d = null }) {
   const items = data.items || [];
   const host = items.find((i) => i.id === (hostId || data.link.opties.binnen));
   const vs = (Array.isArray(host?.velden?.binnenplan?.verdiepingen) && host.velden.binnenplan.verdiepingen.length) ? host.velden.binnenplan.verdiepingen : [{ id: 'g', naam: 'Gelijkvloers' }];

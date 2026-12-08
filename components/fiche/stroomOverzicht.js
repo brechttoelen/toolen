@@ -167,7 +167,7 @@ export function stroomOverzicht({ plan, items, elementenMap, vast = [], stroompu
     ].filter((x) => x && x[1]);
     const verbruikers = [...vk, ...eigen].map((v, i) => ({ nr: i + 1, naam: v.wat ? `${v.naam}\n${v.wat}` : v.naam, aansluiting: v.tekst ?? v.aansluiting ?? '', kw: v.kw ? getalTekst(v.kw) : '', uren: periodesVan(v.uren).join('\n'), pos: v.pos || null, id: v.item?.id || null, partij: v.partij || null, wie: partijNaam(f.d.leveranciers, v.partij) }));
     for (const { q, b: g } of hybridenVan(p)) verbruikers.push({ nr: verbruikers.length + 1, naam: `${g.naam}\n${g.tekst}, hybride`, aansluiting: '', kw: '', uren: '', pos: g.pos || null, id: g.item?.id || null, partij: q.leverancier_id || null, wie: partijNaam(f.d.leveranciers, q.leverancier_id) });
-    const fn = functiesVan(p); const materiaal = (p.materiaal || []).filter((m) => m.naam).map((m) => ({ naam: m.waarvoor ? `${m.naam} (${m.waarvoor}${fn.get(m.waarvoor) ? ` · ${fn.get(m.waarvoor)}` : ''})` : m.naam, aantal: getalTekst(m.aantal) }));
+    const fn = functiesVan(p); const materiaal = (p.materiaal || []).filter((m) => m.naam).map((m) => ({ naam: m.waarvoor ? `${m.naam} (${m.waarvoor}${fn.get(m.waarvoor) ? ` · ${fn.get(m.waarvoor)}` : ''})` : m.naam, kaal: m.naam, waar: m.waarvoor || '', functie: (m.waarvoor && fn.get(m.waarvoor)) || '', aantal: getalTekst(m.aantal) }));
     return {
       id: p.id, binnen: !!p.locatie, leverancier_id: p.leverancier_id || null,
       code: p.code || '', naam: p.naam, sub: p.locatie ? plekken.get(p.locatie) || '' : '', rijen, verbruikers, materiaal,

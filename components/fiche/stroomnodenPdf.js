@@ -7,6 +7,7 @@ import { jsPDF } from 'jspdf';
 import { maakPdf, indeling, passendeSchaal } from '../maps/pdf';
 import { plaatser, bolNaast } from '../maps/stroomDossier';
 import * as geo from '../maps/geo';
+import { metTekeningen } from '../maps/tekeningen';
 
 const WIJZIG = [138, 59, 0]; const NAVY = [2, 32, 86]; const BLAUW = [3, 105, 161]; const GRIJS = [91, 100, 114]; const LIJN = [201, 206, 214]; const VLAK = [241, 243, 246];
 const PB = 297; const PH = 210; const M = 12;
@@ -84,12 +85,16 @@ function puntBlok(doc, plan, p, x, y, b) {
   if (p.materiaal.length) {
     y += 7; if (y > PH - 30) y = nieuw();
     y = tussenkop(doc, bx, y, 'Materiaal');
-    y = tabel(doc, bx, y, [{ t: 'Aantal', b: 16, r: true }, { t: 'Materiaal', b: bb - 16, vet: true }], p.materiaal.map((m) => [m.aantal, m.naam]), { nieuweBlz: nieuw, pt: 8 });
+    // Locatie en functie in eigen kolommen, als er materiaal per ruimte is.
+    const mw = p.materiaal.some((m) => m.waar); const mf = p.materiaal.some((m) => m.functie); const rest = bb - 16; const bm = mw && mf ? rest * 0.44 : mw ? rest * 0.6 : rest; const bw = mw ? (mf ? rest * 0.26 : rest - bm) : 0;
+    y = tabel(doc, bx, y, [{ t: 'Aantal', b: 16, r: true }, { t: 'Materiaal', b: bm, vet: true }, ...(mw ? [{ t: 'Locatie', b: bw }] : []), ...(mf ? [{ t: 'Functie', b: rest - bm - bw }] : [])], p.materiaal.map((m) => [m.aantal, mw ? m.kaal || m.naam : m.naam, ...(mw ? [m.waar || ''] : []), ...(mf ? [m.functie || ''] : [])]), { nieuweBlz: nieuw, pt: 8 });
   }
   return y;
 }
 
-export async function stroomnodenPdf({ plan, lagen, items, elementenMap, gegevens, voortgang = () => {} }) {
+export async function stroomnodenPdf({ plan, lagen, items, elementenMap: elementen0, gegevens, voortgang = () => {} }) {
+  // Met de meegeleverde tekeningen: een container of kraam staat er als element, niet als leeg vak.
+  const elementenMap = new Map(metTekeningen([...elementen0.values()]).map((e) => [e.id, e]));
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [PB, PH], compress: true });
   const meldingen = [];
 

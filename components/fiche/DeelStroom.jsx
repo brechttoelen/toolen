@@ -2,13 +2,16 @@
 
 // Tab "Stroom" van een gedeelde link: het overzicht uit de fiche, alleen lezen en altijd de laatste stand.
 // Links de stroompunten (buiten en binnen) of één stroompunt met zijn gegevens, verbruikers en materiaal; rechts de
-// kaart in grijs met de letters van de stroompunten, of de nummers van de verbruikers van het open stroompunt.
+// kaart met het plan in focus (de ondergrond grijs, het stroompunt scherp, de rest gedimd) en alle vaste aansluitingen,
+// met de letters van de stroompunten of de nummers van de verbruikers. Bij een binnenlocatie: het binnenplan.
 // Rekent met dezelfde code als de fiche en de PDF (stroomOverzicht), dus de drie tonen altijd hetzelfde.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './fiche.css';
 import { sb } from '../maps/db';
-import { isStroomVa } from '../maps/vasteAansluitingen';
+import { isStroomVa, naarGeojsonVa, zorgVoorVaIconen, vaKaartLagen } from '../maps/vasteAansluitingen';
+import { metTekeningen } from '../maps/tekeningen';
+import { DeelBinnen } from '../maps/DeelWeergave';
 import { SkeletRijen } from '../Skelet';
 import { stroomOverzicht, voorPartij, partijNaam } from './stroomOverzicht';
 import { wedstrijd, datumTekst } from './dagen';
@@ -17,13 +20,17 @@ const NAVY = '#022056';
 const getalTekst = (n) => (n == null || n === '' ? '' : Number(n).toLocaleString('nl-BE'));
 
 // De kaart: luchtfoto in grijs, bolletjes erop. punten = [{ c: [lng, lat], t: 'A' of '3', groot }], lijnen = [[van, naar]].
-function Kaart({ plan, punten, lijnen = [], sleutel, onKies = null }) {
+// Deelt de link ook het plan (vol), dan staat het plan erop zoals in de focusmodus: wat bij focus hoort scherp, de
+// rest gedimd. De vaste aansluitingen (vast) staan er altijd allemaal op.
+function Kaart({ plan, punten, lijnen = [], sleutel, onKies = null, vol = null, vast = [], focus = null }) {
   const gast = useRef(null); const k = useRef(null); const [fout, setFout] = useState(false);
+  const beeld = useRef(null);
+  const nu = useRef(null); nu.current = { punten, lijnen, vol, vast, focus, onKies };
   useEffect(() => {
     let weg = false;
     (async () => {
       try {
-        const [mod, og] = await Promise.all([import('maplibre-gl'), import('../maps/ondergronden')]);
+        const [mod, og, stijl] = await Promise.all([import('maplibre-gl'), import('../maps/ondergronden'), import('../maps/stijl')]);
         if (weg || !gast.current) return;
         const maplibregl = mod.default?.Map ? mod.default : mod;
         og.registreerProtocollen();
@@ -31,7 +38,13 @@ function Kaart({ plan, punten, lijnen = [], sleutel, onKies = null }) {
         const start = Array.isArray(plan.centrum) ? plan.centrum : [4.4, 50.9];
         const map = new maplibregl.Map({ container: gast.current, style: og.basisStijl('luchtfoto', start), center: start, zoom: 15, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
         map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-        k.current = { map, maplibregl, markers: [], klaar: new Promise((ok) => map.once('load', () => {
+        k.current = { map, maplibregl, stijl, markers: [], klaar: new Promise((ok) => map.once('load', () => {
+          // Enkel de ondergrond in grijs, zodat het plan zijn kleuren houdt.
+          for (const l of map.getStyle().layers || []) if (l.type === 'raster') { try { map.setPaintProperty(l.id, 'raster-saturation', -1); map.setPaintProperty(l.id, 'raster-contrast', -0.15); map.setPaintProperty(l.id, 'raster-brightness-min', 0.14); } catch { /* laag zonder die eigenschap */ } }
+          const leeg = { type: 'FeatureCollection', features: [] };
+          map.addSource('fm-vormen', { type: 'geojson', data: leeg }); map.addSource('fm-labels', { type: 'geojson', data: leeg });
+          for (const l of stijl.kaartLagen(start[1])) map.addLayer(l);
+          zorgVoorVaIconen(map); map.addSource('fm-va', { type: 'geojson', data: leeg }); for (const l of vaKaartLagen()) map.addLayer(l);
           map.addSource('ds-lijn', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
           map.addLayer({ id: 'ds-lijn', type: 'line', source: 'ds-lijn', paint: { 'line-color': NAVY, 'line-width': 1.4, 'line-dasharray': [2, 2] } });
           try { og.klapBronvermeldingIn(map); } catch { /* blijft open */ }
@@ -44,7 +57,14 @@ function Kaart({ plan, punten, lijnen = [], sleutel, onKies = null }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const teken = async () => {
     const x = k.current; if (!x) return; await x.klaar; if (k.current !== x) return;
+    const { punten, lijnen, vol, vast, focus, onKies } = nu.current; // altijd de laatste stand, ook als de kaart later klaar is
     x.markers.forEach((m) => m.remove()); x.markers = [];
+    if (vol) {
+      const { vormen, labels } = x.stijl.naarGeojson(vol.items, vol.lagenMap, vol.elementenMap, { verbergElementen: vol.verberg, focus });
+      x.stijl.zorgVoorPatronen(x.map, vormen.features, labels.features);
+      x.map.getSource('fm-vormen')?.setData(vormen); x.map.getSource('fm-labels')?.setData(labels);
+    }
+    x.map.getSource('fm-va')?.setData(naarGeojsonVa(vast));
     for (const p of punten) {
       const el = document.createElement(onKies && p.id ? 'button' : 'div'); el.className = `dl-stbol${p.groot ? ' groot' : ''}`; el.textContent = p.t;
       if (p.titel) el.title = p.titel;
@@ -52,11 +72,12 @@ function Kaart({ plan, punten, lijnen = [], sleutel, onKies = null }) {
       x.markers.push(new x.maplibregl.Marker({ element: el }).setLngLat(p.c).addTo(x.map));
     }
     x.map.getSource('ds-lijn')?.setData({ type: 'FeatureCollection', features: lijnen.map(([a, b]) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [a, b] } })) });
+    if (beeld.current === sleutel) return; beeld.current = sleutel;
     const cs = punten.map((p) => p.c);
     if (cs.length === 1) x.map.jumpTo({ center: cs[0], zoom: 18 });
     else if (cs.length) { const b = cs.reduce((a, c) => [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[2], c[0]), Math.max(a[3], c[1])], [Infinity, Infinity, -Infinity, -Infinity]); x.map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 60, maxZoom: 19, duration: 0 }); }
   };
-  useEffect(() => { teken(); }, [sleutel]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { teken(); }, [sleutel, vol, focus]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div className="dl-stkaart" ref={gast}>{fout && <span className="stand">De kaart kon niet laden.</span>}{!fout && !punten.length && <span className="stand">Niets van dit stroompunt staat op de kaart.</span>}</div>;
 }
 
@@ -65,9 +86,21 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
   const [open, setOpen] = useState(null);
   const [zicht, setZicht] = useState('punten'); // punten | algemeen
   const [bezig, setBezig] = useState('');
+  const [vd, setVd] = useState(null); // het hele plan, als de link dat ook deelt
+  useEffect(() => { let weg = false; if (laadPlan) laadPlan().then((x) => { if (!weg) setVd(x || null); }, () => {}); return () => { weg = true; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const vol = useMemo(() => (vd?.items ? { items: vd.items.filter((i) => !i.velden?.binnen && !i.vast), lagenMap: new Map((vd.lagen || []).map((l) => [l.id, l])), elementenMap: new Map(metTekeningen(vd.elementen || []).map((e) => [e.id, e])), verberg: vd.plan?.instellingen?.verborgen_elementen } : null), [vd]);
+  const vast = useMemo(() => (d?.vast || []).filter(isStroomVa), [d]);
   useEffect(() => { sb().schema('maps').rpc('deel_link_stroom', { p_token: token, p_deel: deel }).then(({ data }) => setD(data || null), () => setD(null)); }, [token, deel]);
   const ov = useMemo(() => (d ? stroomOverzicht({ plan: d.plan, items: d.items || [], elementenMap: new Map((d.elementen || []).map((e) => [e.id, e])), vast: (d.vast || []).filter(isStroomVa), stroompunten: d.stroompunten || [], leveranciers: d.leveranciers || [], taken: d.taken || [], taakDagen: d.taak_dagen || [] }) : null), [d]);
   const punten = useMemo(() => (ov ? ov.volledig().map((p) => voorPartij(p, d.partij || null)).filter(Boolean) : []), [ov, d]);
+  // Focus: alles van het open stroompunt (met de doorgeluste units), of van alle stroompunten samen.
+  const focus = useMemo(() => {
+    if (!ov) return null;
+    const groep = new Map(ov.kaartV.map((v) => [v.id, v.groepIds || [v.id]]));
+    const s = new Set();
+    for (const x of open ? punten.filter((y) => y.id === open) : punten) for (const id of x.itemIds) { s.add(id); for (const g of groep.get(id) || []) s.add(g); }
+    return s;
+  }, [ov, punten, open]);
   if (d === undefined) return <div className="dl-st"><div className="dl-stlinks"><SkeletRijen rijen={6} kolommen={[34, "1fr", 110]} /></div></div>;
   if (!d) return <div className="dl-st"><div className="dl-stlinks"><p className="dl-stleeg">Dit onderdeel is niet beschikbaar.</p></div></div>;
 
@@ -114,6 +147,11 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
       <span className="aantal u">{x.verbruikers.length} {x.verbruikers.length === 1 ? 'verbruiker' : 'verbruikers'}</span>
     </button>
   );
+  // Binnenlocatie: het binnenplan van het gebouw, als de link het plan deelt.
+  const host = p && p.binnen ? ov.gebouwVan(ov.punten.find((x) => x.id === p.id) || {}) : null;
+  const binnenplan = host && vd?.items?.some((i) => i.id === host) && vd.items.some((i) => i.velden?.binnen?.host === host) ? host : null;
+  const matWaar = p ? p.materiaal.some((m) => m.waar) : false; const matFn = p ? p.materiaal.some((m) => m.functie) : false;
+  const matKol = `60px minmax(0, 1.4fr)${matWaar ? ' minmax(0, 1fr)' : ''}${matFn ? ' minmax(0, 1fr)' : ''}`;
   const metWie = p ? p.verbruikers.some((v) => v.wie) : false; const metUren = p ? p.verbruikers.some((v) => v.uren) : false;
   const kol = `26px minmax(0, 1fr) 104px${metWie ? ' 120px' : ''} 40px${metUren ? ' 170px' : ''}`;
 
@@ -159,11 +197,16 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
               ); })}
             </div>
           </section>}
-          {p.materiaal.length > 0 && <section className="dl-stblok"><h3>Materiaal</h3>{p.materiaal.map((m) => <div key={m.naam} className="feit"><span className="u">{m.aantal}</span><span>{m.naam}</span></div>)}</section>}
+          {p.materiaal.length > 0 && <section className="dl-stblok"><h3>Materiaal</h3>
+            <div className="tabel"><div className="vb kop" style={{ gridTemplateColumns: matKol }}><span className="r">Aantal</span><span>Materiaal</span>{matWaar && <span>Locatie</span>}{matFn && <span>Functie</span>}</div>
+              {p.materiaal.map((m) => <div key={m.naam} className="vb" style={{ gridTemplateColumns: matKol }}><span className="r u">{m.aantal}</span><b className="mat">{m.kaal || m.naam}</b>{matWaar && <span>{m.waar || '–'}</span>}{matFn && <span>{m.functie || '–'}</span>}</div>)}
+            </div>
+          </section>}
         </div>}
       </div>
       <div className="dl-strechts">
-        {(!p || !p.binnen || kaartPunten.length > 0) && <Kaart plan={plan} punten={kaartPunten} lijnen={kaartLijnen} sleutel={`${open || ''}|${punten.length}|${zicht}`} onKies={p ? null : (id) => setOpen(id)} />}
+        {binnenplan ? <div className="dl-stbinnen" key={binnenplan}><DeelBinnen data={vd} elementenMap={vol.elementenMap} taal="nl" hostId={binnenplan} /></div>
+          : (!p || !p.binnen || kaartPunten.length > 0) && <Kaart plan={plan} punten={kaartPunten} lijnen={kaartLijnen} vol={vol} vast={vast} focus={focus} sleutel={`${open || ''}|${punten.length}|${zicht}`} onKies={p ? null : (id) => setOpen(id)} />}
       </div>
     </div>
   );
