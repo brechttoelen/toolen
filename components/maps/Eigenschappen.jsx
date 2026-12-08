@@ -1565,7 +1565,7 @@ export function StroomSectie({ item, el, items, elementenMap, ro, isLijn, onZet,
           {rollen.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
         </select>
       </label>
-      {heeftModule('fiche') && !item.vast && <StroompuntKeuze item={item} rol={st.rol} ro={ro} onZet={onZet} />}
+      {heeftModule('fiche') && !item.vast && <StroompuntKeuze item={item} rol={st.rol} ro={ro} onZet={onZet} vast={vast} />}
       {st.rol === 'bron' && (
         <div className="fm-raster3">
           <Veld label="Vermogen" eenheid="kVA" soort="number" waarde={st.kva ?? ''} onBewaar={(v) => onZet({ kva: getalOf(v) })} uitgeschakeld={ro} />
