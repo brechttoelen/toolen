@@ -87,7 +87,7 @@ function kaartBeeld(items, elementenMap, vast) {
       const tel = new Map();
       for (const a of aans || []) { const k = `${a.ampere || '?'} A ${a.fase === '3F' ? '3F' : 'mono'}`; tel.set(k, (tel.get(k) || 0) + 1); }
       const tekst = aans ? [...tel].map(([k, n]) => `${n} × ${k}`).join(', ') : s.ampere ? `1 × ${s.ampere} A ${s.fase === '3F' ? '3F' : 'mono'}` : '';
-      verbruikers.push({ id: it.id, item: it, groepIds: lus ? lus.groep : [it.id], naam: `${it.naam || el?.naam || 'Verbruiker'}${nLus > 1 ? ` · ${nLus} units doorgelust` : ''}`, wat: it.naam && el?.naam && el.naam !== it.naam ? el.naam : '', tekst, kw, expliciet: it.velden?.stroom?.stroompunt || null, wortel: wortel(it.id), binnen: !!it.velden?.binnen, pos, uren: Array.isArray(it.velden?.stroom?.uren) ? it.velden.stroom.uren : null });
+      verbruikers.push({ id: it.id, item: it, groepIds: lus ? lus.groep : [it.id], partij: it.velden?.stroom?.partij || null, naam: `${it.naam || el?.naam || 'Verbruiker'}${nLus > 1 ? ` · ${nLus} units doorgelust` : ''}`, wat: it.naam && el?.naam && el.naam !== it.naam ? el.naam : '', tekst, kw, expliciet: it.velden?.stroom?.stroompunt || null, wortel: wortel(it.id), binnen: !!it.velden?.binnen, pos, uren: Array.isArray(it.velden?.stroom?.uren) ? it.velden.stroom.uren : null });
     }
   }
   const opNaam = (a, b) => a.naam.localeCompare(b.naam, 'nl', { numeric: true });
@@ -177,6 +177,9 @@ function zetStroom(f, item, patch) {
   return f.itemWijzig(item.id, { velden: { ...(item.velden || {}), stroom } });
 }
 const koppel = (f, item, puntId) => zetStroom(f, item, { stroompunt: puntId });
+// Wie staat in voor de aansluiting van een verbruiker: een leverancier, of de organisator zelf ('eigen').
+const EIGEN = 'eigen';
+const partijNaam = (leveranciers, id) => (id === EIGEN ? 'Organisator' : (leveranciers || []).find((x) => x.id === id)?.naam || '');
 
 export default function TabStroom({ f, naar }) {
   const s = f.schrijven;
@@ -252,7 +255,7 @@ export default function TabStroom({ f, naar }) {
           ['Leverancier', lev?.naam || ''],
           ['Opmerking', p.opmerking || ''],
         ].filter((x) => x && x[1]);
-        const verbruikers = [...vk, ...eigen].map((v, i) => ({ nr: i + 1, naam: v.wat ? `${v.naam}\n${v.wat}` : v.naam, aansluiting: v.tekst ?? v.aansluiting ?? '', kw: v.kw ? getalTekst(v.kw) : '', uren: periodesVan(v.uren).join('\n'), pos: v.pos || null, id: v.item?.id || null }));
+        const verbruikers = [...vk, ...eigen].map((v, i) => ({ nr: i + 1, naam: v.wat ? `${v.naam}\n${v.wat}` : v.naam, aansluiting: v.tekst ?? v.aansluiting ?? '', kw: v.kw ? getalTekst(v.kw) : '', uren: periodesVan(v.uren).join('\n'), pos: v.pos || null, id: v.item?.id || null, partij: v.partij || null, wie: partijNaam(f.d.leveranciers, v.partij) }));
         const materiaal = (p.materiaal || []).filter((m) => m.naam).map((m) => ({ naam: m.naam, aantal: getalTekst(m.aantal) }));
         return {
           id: p.id, binnen: !!p.locatie, leverancier_id: p.leverancier_id || null,
@@ -264,7 +267,9 @@ export default function TabStroom({ f, naar }) {
       // De stand van nu, om de volgende keer te tonen wat veranderde.
       const stand = Object.fromEntries(volledig.map((p) => [p.id, { naam: `${p.code} · ${p.naam}`, velden: { ...Object.fromEntries(p.rijen), Verbruikers: p.verbruikers.map((v) => [v.naam, v.aansluiting, v.kw, v.uren].join(' ')).join('\n'), Materiaal: p.materiaal.map((m) => `${m.aantal} ${m.naam}`).join('\n') } }]));
       const verschil = o.markeer && versie ? versieVerschil(versie.punten, stand) : { tags: {}, geschrapt: [] };
-      const gekozenPunten = volledig.filter((p) => (p.binnen ? o.binnen : o.buiten) && (!o.leverancier || p.leverancier_id === o.leverancier))
+      // Voor één partij: haar eigen stroompunten volledig, en van de andere enkel de verbruikers die zij aansluit.
+      const voorPartij = (p) => { if (!o.leverancier || p.leverancier_id === o.leverancier) return p; const vb = p.verbruikers.filter((v) => v.partij === o.leverancier).map((v, i) => ({ ...v, nr: i + 1 })); return vb.length ? { ...p, verbruikers: vb, materiaal: [], itemIds: [p.itemIds.find((id) => !p.verbruikers.some((v) => v.id === id)), ...vb.map((v) => v.id)].filter(Boolean) } : null; };
+      const gekozenPunten = volledig.filter((p) => (p.binnen ? o.binnen : o.buiten)).map(voorPartij).filter(Boolean)
         .map((p) => ({ ...p, tag: verschil.tags[p.id] || '', rijen: o.planning ? p.rijen : p.rijen.filter(([l]) => l !== 'Planning'), verbruikers: o.verbruikers ? p.verbruikers : [], materiaal: o.materiaal ? p.materiaal : [] }));
       if (!gekozenPunten.length && !o.algemeen) { f.meld('Niets om te exporteren met deze keuze.'); return false; }
       const nr = (versie?.nr || 0) + (o.bewaar ? 1 : 0);
@@ -282,7 +287,7 @@ export default function TabStroom({ f, naar }) {
     } catch (e) { f.meld(`De PDF is niet gelukt: ${e?.message || e}`); return false; }
   };
   useExportVraag({ pdf: () => setExportOpen(true) });
-  const exportPaneel = exportOpen && <ExportPaneel f={f} punten={punten} versie={versie} onMaak={maakPdfNu} onSluit={() => setExportOpen(false)} />;
+  const exportPaneel = exportOpen && <ExportPaneel f={f} punten={punten} partijen={[...kaartV.map((v) => v.partij), ...punten.flatMap((p) => (p.verbruikers || []).map((v) => v.partij))]} versie={versie} onMaak={maakPdfNu} onSluit={() => setExportOpen(false)} />;
 
   const gekozen = punten.find((p) => p.id === scherm);
   if (gekozen) return <><Punt f={f} p={gekozen} kaartV={kaartV} beeld={beeld} puntVanRef={puntVanRef} locs={locs} plekken={plekken} taken={takenVan(gekozen)} naar={naar} terug={() => setScherm('lijst')} />{exportPaneel}</>;
@@ -392,17 +397,17 @@ export default function TabStroom({ f, naar }) {
 }
 
 // De keuzes bij de PDF voor de leverancier.
-function ExportPaneel({ f, punten, versie, onMaak, onSluit }) {
+function ExportPaneel({ f, punten, partijen = [], versie, onMaak, onSluit }) {
   const [o, setO] = useState({ buiten: true, binnen: true, algemeen: true, kaart: true, verbruikers: true, materiaal: true, planning: true, leverancier: '', markeer: !!versie, bewaar: true });
   const [bezig, setBezig] = useState(false);
-  const levs = useMemo(() => { const ids = new Set(punten.map((p) => p.leverancier_id).filter(Boolean)); return (f.d.leveranciers || []).filter((x) => ids.has(x.id)).sort((a, b) => a.naam.localeCompare(b.naam, 'nl')); }, [punten, f.d.leveranciers]);
+  const levs = useMemo(() => { const ids = new Set([...punten.map((p) => p.leverancier_id), ...partijen].filter(Boolean)); return [...(f.d.leveranciers || []).filter((x) => ids.has(x.id)).sort((a, b) => a.naam.localeCompare(b.naam, 'nl')), ...(ids.has(EIGEN) ? [{ id: EIGEN, naam: 'Organisator' }] : [])]; }, [punten, partijen, f.d.leveranciers]);
   const vink = (k, tekst, uit = false) => <label className="pf-rij" style={{ gap: 8 }}><input type="checkbox" checked={!!o[k] && !uit} disabled={uit} onChange={(e) => setO({ ...o, [k]: e.target.checked })} /> {tekst}</label>;
   const groep = (titel, inhoud) => <div className="pf-stkeuze"><b>{titel}</b>{inhoud}</div>;
   return (
     <Paneel titel="Stroomnoden voor de leverancier" sub="PDF" onSluit={onSluit}
       voet={<><button className="t-knop hoofd" disabled={bezig || !punten.length} onClick={async () => { setBezig(true); const ok = await onMaak(o); setBezig(false); if (ok) onSluit(); }}>{bezig ? 'Bezig…' : 'PDF maken'}</button><button className="t-knop" onClick={onSluit}>Annuleren</button></>}>
       {!punten.length && <div className="pf-stil">Nog geen stroompunten om te exporteren.</div>}
-      {groep('Voor wie', <select className="t-veld" value={o.leverancier} aria-label="Voor wie" onChange={(e) => setO({ ...o, leverancier: e.target.value })}><option value="">Alle stroompunten</option>{levs.map((x) => <option key={x.id} value={x.id}>{x.naam}</option>)}</select>)}
+      {groep('Voor wie', <select className="t-veld" value={o.leverancier} aria-label="Voor wie" onChange={(e) => setO({ ...o, leverancier: e.target.value })}><option value="">Iedereen samen</option>{levs.map((x) => <option key={x.id} value={x.id}>{x.naam}</option>)}</select>)}
       {groep('Onderdelen', <>{vink('buiten', 'Stroompunten buiten')}{vink('binnen', 'Binnenlocaties')}{vink('algemeen', 'Algemeen materiaal')}</>)}
       {groep('Per stroompunt', <>{vink('kaart', 'Kaart met de verbruikers genummerd')}{vink('verbruikers', 'Verbruikers')}{vink('materiaal', 'Materiaal')}{vink('planning', 'Levering en ophalen')}</>)}
       {groep('Versie', <>
@@ -499,6 +504,11 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
   };
   const voorstel = materiaalVoorstel(p, Number(p.kva) || kvaNodig(kw));
   const urenTxt = (uren) => { const ps = periodes(uren || [], dagNr); return ps.length ? `${periodeTekst(plan, ps[0], volgende)}${ps.length > 1 ? ` · +${ps.length - 1}` : ''}` : (uren?.length ? 'Eigen uren' : 'Volgt het stroompunt'); };
+  const wieKeuze = (naam, partij, kies) => (
+    <select className="pf-mobveld" value={partij || ''} disabled={!s} aria-label={`Wie sluit ${naam} aan`} onChange={(e) => kies(e.target.value || null)}>
+      <option value="">–</option><option value={EIGEN}>Organisator</option>{leveranciers.map((x) => <option key={x.id} value={x.id}>{x.naam}</option>)}
+    </select>
+  );
   const urenKnop = (id, uren) => <button type="button" className="lk" aria-expanded={urenOpen === id} onClick={() => setUrenOpen(urenOpen === id ? null : id)}>{urenTxt(uren)}</button>;
 
   // Levering, installatie en ophalen: gewone taken in de planning, gekoppeld aan dit stroompunt.
@@ -550,10 +560,10 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
           {vrij.length > 0 && <select className="pf-lckoppel" value="" aria-label="Verbruiker van de kaart koppelen" onChange={(e) => { const v = vrij.find((x) => x.id === e.target.value); if (v) koppel(f, v.item, p.id); }}><option value="">Van de kaart koppelen</option>{vrij.map((v) => <option key={v.id} value={v.id}>{v.naam}{v.tekst ? ` · ${v.tekst}` : ''}</option>)}</select>}
           <button type="button" className="pf-link" onClick={() => { const id = nieuwId(); setVers(id); lijst('verbruikers')((ls) => [...ls, { id, naam: '', aansluiting: '', kw: null }]); }}>+ Verbruiker</button>
         </span>}</h3>
-        {(vanKaart.length > 0 || eigen.length > 0) && <div className="pf-lct st-vb kop"><span>Verbruiker</span><span>Aansluiting</span><span className="r">kW</span><span>Uren</span><span>Via</span><span /></div>}
+        {(vanKaart.length > 0 || eigen.length > 0) && <div className="pf-lct st-vb kop"><span>Verbruiker</span><span>Aansluiting</span><span>Sluit aan</span><span className="r">kW</span><span>Uren</span><span>Via</span><span /></div>}
         {vanKaart.map((v) => [
           <div key={v.id} className="pf-lct st-vb">
-            <b>{v.naam}{v.wat && <span className="pf-stwat">{v.wat}</span>}</b><span className="u">{v.tekst || <i>–</i>}</span><span className="r u">{v.kw ? getalTekst(v.kw) : <i>–</i>}</span>
+            <b>{v.naam}{v.wat && <span className="pf-stwat">{v.wat}</span>}</b><span className="u">{v.tekst || <i>–</i>}</span>{wieKeuze(v.naam, v.partij, (x) => zetStroom(f, v.item, { partij: x }))}<span className="r u">{v.kw ? getalTekst(v.kw) : <i>–</i>}</span>
             {urenKnop(v.id, v.uren)}
             <a className="lk" href={`/maps/${plan.id}?${v.binnen ? `binnen=${v.item.velden.binnen.host}` : `item=${v.id}`}`}>{v.binnen ? 'Binnenplan' : 'Kaart'}</a>
             <span>{s && !v.viaBron && <button type="button" className="t-knop klein stil" title="Loskoppelen van dit stroompunt" onClick={() => koppel(f, v.item, null)}>Los</button>}</span>
@@ -564,6 +574,7 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
           <div key={v.id} className="pf-lct st-vb">
             <Bewaarveld klasse="pf-mobveld vet" waarde={v.naam || ''} uit={!s} label="Verbruiker" placeholder="bv. Finish truck" selecteer={v.id === vers} onBewaar={(x) => zetV(v.id, { naam: x.trim() })} />
             <Bewaarveld klasse="pf-mobveld" waarde={v.aansluiting || ''} uit={!s} label="Aansluiting" placeholder="bv. 1 × 63 A 3F" onBewaar={(x) => zetV(v.id, { aansluiting: maal(x) })} />
+            {wieKeuze(v.naam || 'verbruiker', v.partij, (x) => zetV(v.id, { partij: x }))}
             <Bewaarveld klasse="pf-mobveld r" waarde={getalTekst(v.kw)} uit={!s} label="Vermogen in kW" placeholder="–" onBewaar={(x) => { const n = leesGetal(x); if (n !== undefined) zetV(v.id, { kw: n }); }} />
             {urenKnop(v.id, v.uren)}
             <span className="gr">Fiche</span>

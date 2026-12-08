@@ -75,11 +75,11 @@ function puntBlok(doc, plan, p, x, y, b) {
   if (p.verbruikers.length) {
     y += 7; if (y > PH - 40) y = nieuw();
     y = tussenkop(doc, bx, y, 'Verbruikers');
-    const uren = p.verbruikers.some((v) => v.uren);
-    const kol = uren
-      ? [{ t: 'Nr', b: 8, vet: true }, { t: 'Verbruiker', b: bb * 0.4, vet: true }, { t: 'Aansluiting', b: bb * 0.18 }, { t: 'kW', b: 11, r: true }, { t: 'Uren', b: bb - 19 - bb * 0.58 }]
-      : [{ t: 'Nr', b: 8, vet: true }, { t: 'Verbruiker', b: bb * 0.6, vet: true }, { t: 'Aansluiting', b: bb - 19 - bb * 0.6 }, { t: 'kW', b: 11, r: true }];
-    y = tabel(doc, bx, y, kol, p.verbruikers.map((v) => (uren ? [v.nr, v.naam, v.aansluiting, v.kw, v.uren || ''] : [v.nr, v.naam, v.aansluiting, v.kw])), { nieuweBlz: nieuw, pt: 8 });
+    const uren = p.verbruikers.some((v) => v.uren); const wie = p.verbruikers.some((v) => v.wie);
+    // Naam krijgt wat overblijft; "Sluit aan" (wie instaat voor de aansluiting) en "Uren" enkel als ze ingevuld zijn.
+    const bW = wie ? bb * 0.19 : 0; const bU = uren ? bb * 0.24 : 0; const bA = bb * (wie || uren ? 0.17 : 0.25);
+    const kol = [{ t: 'Nr', b: 8, vet: true }, { t: 'Verbruiker', b: bb - 19 - bA - bW - bU, vet: true }, { t: 'Aansluiting', b: bA }, ...(wie ? [{ t: 'Sluit aan', b: bW }] : []), { t: 'kW', b: 11, r: true }, ...(uren ? [{ t: 'Uren', b: bU }] : [])];
+    y = tabel(doc, bx, y, kol, p.verbruikers.map((v) => [v.nr, v.naam, v.aansluiting, ...(wie ? [v.wie || ''] : []), v.kw, ...(uren ? [v.uren || ''] : [])]), { nieuweBlz: nieuw, pt: 8 });
   }
   if (p.materiaal.length) {
     y += 7; if (y > PH - 30) y = nieuw();
