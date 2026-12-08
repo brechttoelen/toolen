@@ -98,7 +98,14 @@ function kaartBeeld(items, elementenMap, vast) {
     }
   }
   const opNaam = (a, b) => a.naam.localeCompare(b.naam, 'nl', { numeric: true });
-  return { bronnen: bronnen.sort(opNaam), verbruikers: verbruikers.sort(opNaam) };
+  // Wat op een binnenplan getekend staat en stroom verdeelt (stekkerdozen, kasten): per gebouw, per naam geteld.
+  const binnen = new Map();
+  for (const it of alle) {
+    const h = it.velden?.binnen?.host; if (!h || sm.get(it.id)?.rol !== 'kast') continue;
+    const naam = it.naam || elementenMap.get(it.element_id)?.naam || 'Kast'; const m = binnen.get(h) || new Map();
+    m.set(naam, (m.get(naam) || 0) + 1); binnen.set(h, m);
+  }
+  return { bronnen: bronnen.sort(opNaam), verbruikers: verbruikers.sort(opNaam), binnen };
 }
 
 // Wijzigingen aan één rij na elkaar bewaren. Elke wijziging vertrekt van de laatste stand, ook als de vorige nog
@@ -202,9 +209,17 @@ export default function TabStroom({ f, naar }) {
   const [kaartLos, setKaartLos] = useState(null); // de groep in Niet gekoppeld waarvan de kaart open staat
   useEffect(() => { let weg = false; laadVasteAansluitingen().then((l) => { if (!weg) setVastAlle(l); }).catch(() => {}); return () => { weg = true; }; }, []);
   const vast = useMemo(() => vastVoorPlan(vastAlle, plan, f.items).filter(isStroomVa), [vastAlle, plan, f.items]);
-  const punten = useMemo(() => [...(f.d.stroompunten || [])].sort((a, b) => (a.volgorde - b.volgorde) || String(a.created_at).localeCompare(String(b.created_at))), [f.d.stroompunten]);
-  const beeld = useMemo(() => kaartBeeld(f.items, elementenMap, vast), [f.items, elementenMap, vast]);
   const locs = useMemo(() => locaties(plan, f.items), [plan, f.items]);
+  // Staat de bron van een stroompunt op een binnenplan, dan hoort het punt bij dat gebouw, ook zonder dat je het kiest.
+  const punten = useMemo(() => {
+    const gebouw = new Map(locs.filter((l) => l.item?.id).map((l) => [l.item.id, l.key])); const itemVan = new Map((f.items || []).map((x) => [x.id, x]));
+    return [...(f.d.stroompunten || [])].sort((a, b) => (a.volgorde - b.volgorde) || String(a.created_at).localeCompare(String(b.created_at)))
+      .map((p) => { const k = !p.locatie && p.item_id ? gebouw.get(itemVan.get(p.item_id)?.velden?.binnen?.host) : null; return k ? { ...p, locatie: k } : p; });
+  }, [f.d.stroompunten, f.items, locs]);
+  const beeld = useMemo(() => kaartBeeld(f.items, elementenMap, vast), [f.items, elementenMap, vast]);
+  // Het gebouw (item met binnenplan) van een stroompunt, en wat daar aan stekkerdozen en kasten getekend staat.
+  const gebouwVan = (p) => { const l = p.locatie ? locs.find((x) => x.key === p.locatie || x.ruimtes.some((r) => r.key === p.locatie)) : null; return l?.item?.id || null; };
+  const ingetekend = (p) => { const h = gebouwVan(p); const m = h ? beeld.binnen.get(h) : null; return m ? [...m].map(([naam, aantal]) => ({ naam, aantal, host: h })).sort((a, b) => a.naam.localeCompare(b.naam, 'nl')) : []; };
   const plekken = useMemo(() => { const m = new Map(); for (const l of locs) { m.set(l.key, l.naam); for (const r of l.ruimtes) m.set(r.key, `${l.naam} · ${r.naam}`); } return m; }, [locs]);
   const { dagNr, volgende, naamVanNr, dagVanNr } = dagHulp(plan);
 
@@ -281,7 +296,7 @@ export default function TabStroom({ f, naar }) {
         ].filter((x) => x && x[1]);
         const verbruikers = [...vk, ...eigen].map((v, i) => ({ nr: i + 1, naam: v.wat ? `${v.naam}\n${v.wat}` : v.naam, aansluiting: v.tekst ?? v.aansluiting ?? '', kw: v.kw ? getalTekst(v.kw) : '', uren: periodesVan(v.uren).join('\n'), pos: v.pos || null, id: v.item?.id || null, partij: v.partij || null, wie: partijNaam(f.d.leveranciers, v.partij) }));
         for (const { q, b: g } of hybridenVan(p)) verbruikers.push({ nr: verbruikers.length + 1, naam: `${g.naam}\n${g.tekst}, hybride`, aansluiting: '', kw: '', uren: '', pos: g.pos || null, id: g.item?.id || null, partij: q.leverancier_id || null, wie: partijNaam(f.d.leveranciers, q.leverancier_id) });
-        const materiaal = (p.materiaal || []).filter((m) => m.naam).map((m) => ({ naam: m.naam, aantal: getalTekst(m.aantal) }));
+        const materiaal = [...(p.materiaal || []).filter((m) => m.naam).map((m) => ({ naam: m.naam, aantal: getalTekst(m.aantal) })), ...ingetekend(p).map((m) => ({ naam: `${m.naam} (op het binnenplan)`, aantal: getalTekst(m.aantal) }))];
         return {
           id: p.id, binnen: !!p.locatie, leverancier_id: p.leverancier_id || null,
           code: p.code || '', naam: p.naam, sub: p.locatie ? plekken.get(p.locatie) || '' : '', rijen, verbruikers, materiaal,
@@ -315,7 +330,7 @@ export default function TabStroom({ f, naar }) {
   const exportPaneel = exportOpen && <ExportPaneel f={f} punten={punten} partijen={[...kaartV.map((v) => v.partij), ...punten.flatMap((p) => (p.verbruikers || []).map((v) => v.partij))]} versie={versie} onMaak={maakPdfNu} onSluit={() => setExportOpen(false)} />;
 
   const gekozen = punten.find((p) => p.id === scherm);
-  if (gekozen) return <><Punt f={f} p={gekozen} hybriden={hybridenVan(gekozen)} kaartV={kaartV} beeld={beeld} puntVanRef={puntVanRef} locs={locs} plekken={plekken} taken={takenVan(gekozen)} naar={naar} terug={() => setScherm('lijst')} />{exportPaneel}</>;
+  if (gekozen) return <><Punt f={f} p={gekozen} ingetekend={ingetekend(gekozen)} hybriden={hybridenVan(gekozen)} kaartV={kaartV} beeld={beeld} puntVanRef={puntVanRef} locs={locs} plekken={plekken} taken={takenVan(gekozen)} naar={naar} terug={() => setScherm('lijst')} />{exportPaneel}</>;
 
   const buiten = punten.filter((p) => !p.locatie);
   const binnen = punten.filter((p) => p.locatie);
@@ -503,7 +518,7 @@ function Tijdlijn({ f, punten, kaartV, dagNr, dagVanNr, naamVanNr, onOpen }) {
   );
 }
 
-function Punt({ f, p: bron, hybriden = [], kaartV, beeld, puntVanRef, locs, plekken, taken, naar, terug }) {
+function Punt({ f, p: bron, ingetekend = [], hybriden = [], kaartV, beeld, puntVanRef, locs, plekken, taken, naar, terug }) {
   const s = f.schrijven; const plan = f.plan;
   const [p, zet] = useNaElkaar(bron, (patch) => f.wijzig('stroompunten', bron.id, patch));
   const lijst = (k) => (fn) => zet((x) => ({ [k]: fn(x[k] || []) }));
@@ -672,6 +687,13 @@ function Punt({ f, p: bron, hybriden = [], kaartV, beeld, puntVanRef, locs, plek
 
           <Materiaal titel="Materiaal" lijst={p.materiaal || []} uit={!s} wijzig={lijst('materiaal')}
             acties={voorstel.length > 0 && <button type="button" className="pf-link" onClick={() => lijst('materiaal')((ls) => [...ls, ...voorstel])}>Voorstel toevoegen</button>} />
+          {ingetekend.length > 0 && (
+            <section className="pf-lcblok">
+              <h3>Op het binnenplan<span className="acties"><a className="pf-link" href={`/maps/${plan.id}?binnen=${ingetekend[0].host}`}>Binnenplan</a></span></h3>
+              <div className="pf-lct st-mat kop"><span>Getekend</span><span className="r">Aantal</span><span /></div>
+              {ingetekend.map((m) => <div key={m.naam} className="pf-lct st-mat"><b>{m.naam}</b><span className="r u">{m.aantal}</span><span /></div>)}
+            </section>
+          )}
         </div>
 
         <div className="links">
