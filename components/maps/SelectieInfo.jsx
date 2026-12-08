@@ -8,6 +8,7 @@ import { maten, isHekElement } from './stijl';
 import { schoorTussen } from './verstevig';
 import { LaagOpties } from './laagOpties';
 import { stroomVan } from './stroom';
+import { alsStroomItem, isStroomVa } from './vasteAansluitingen';
 import PlanningBlok from '../fiche/PlanningBlok';
 import { BestelBlok } from '../fiche/KaartBestellingen';
 import { heeftModule } from './merk';
@@ -15,7 +16,7 @@ import { heeftModule } from './merk';
 const SOORT = { punt: 'Punt', lijn: 'Lijn', vlak: 'Vlak', rechthoek: 'Rechthoek', cirkel: 'Cirkel', tekst: 'Tekst', notitie: 'Notitie', veelhoek: 'Veelhoek', ellips: 'Ellips', sector: 'Kijkhoek', afstand: 'Maatlijn' };
 const g1 = (v) => (Math.round(v * 10) / 10).toLocaleString('nl-BE');
 
-export default function SelectieInfo({ sel, lagen, lagenMap, fasen, elementenMap, schrijven, onWijzig, onVerwijder, onSluit, onKies, onMaak, plan = null, acties = null }) {
+export default function SelectieInfo({ sel, lagen, lagenMap, fasen, elementenMap, schrijven, onWijzig, onVerwijder, onSluit, onKies, onMaak, plan = null, acties = null, stroom = null }) {
   const [herkomst, setHerkomst] = useState('');
   const [schoor, setSchoor] = useState({ om: 5, patroon: 'zigzag' });
   // Twee nadarlijnen geselecteerd: schuine dranghekken ertussen om ze te verstevigen.
@@ -31,6 +32,13 @@ export default function SelectieInfo({ sel, lagen, lagenMap, fasen, elementenMap
   const twinVan = gens.length === 2 ? gens.find((x) => x.s.twin === gens.find((y) => y !== x).it.id) : null;
   const zetStroom = (x, patch) => onWijzig(x.it.id, { velden: { ...(x.it.velden || {}), stroom: { ...(x.it.velden?.stroom || {}), ...patch } } });
   const koppelTwin = (wijze) => { zetStroom(gens[0], { twin: gens[1].it.id, twinWijze: wijze }); if (gens[1].s.twin) zetStroom(gens[1], { twin: null }); };
+  // Werkplek Stroom: alle verbruikers en kasten in de selectie in één keer aan een bron of kast hangen.
+  const teVoeden = stroom ? sel.filter((x) => !x.vergrendeld && ['verbruiker', 'kast'].includes(stroomVan(x, elementenMap.get(x.element_id)).rol)) : [];
+  const selIds = new Set(sel.map((x) => x.id));
+  const voedingen = teVoeden.length ? [...(stroom.vast || []).filter(isStroomVa).map(alsStroomItem), ...stroom.items.filter((i) => !selIds.has(i.id) && ['bron', 'kast'].includes(stroomVan(i, elementenMap.get(i.element_id)).rol))] : [];
+  const voedingNaam = (i) => (i.vast ? `${i.naam} (vast${i.vast.max_ampere ? `, ${i.vast.max_ampere} A` : ''})` : i.naam || elementenMap.get(i.element_id)?.naam || 'Zonder naam');
+  const voedingNu = [...new Set(teVoeden.map((x) => x.velden?.stroom?.aansluitingen?.[0]?.voeding ?? x.velden?.stroom?.voeding ?? ''))];
+  const zetVoeding = (v) => { for (const x of teVoeden) { const so = x.velden?.stroom || {}; onWijzig(x.id, { velden: { ...(x.velden || {}), stroom: so.aansluitingen?.length ? { ...so, aansluitingen: so.aansluitingen.map((q) => ({ ...q, voeding: v })) } : { ...so, voeding: v } } }); } };
   // Per soort element: aantal, stuks, meter, m².
   const per = new Map();
   for (const it of sel) {
@@ -129,6 +137,15 @@ export default function SelectieInfo({ sel, lagen, lagenMap, fasen, elementenMap
                       onChange={() => zet((x) => { if (x.vergrendeld) return null; const l = x.fase_ids || []; const nl = s === 'alle' ? l.filter((y) => y !== f.id) : [...new Set([...l, f.id])]; return { fase_ids: nl.length ? nl : null }; })} />{f.naam}</label>
                   ); })}
                 </div>
+              </div>
+            )}
+            {teVoeden.length > 0 && (
+              <div className="fm-veld">Voeding
+                <select value={voedingNu.length === 1 ? voedingNu[0] : '~'} onChange={(e) => zetVoeding(e.target.value || null)}>
+                  {voedingNu.length > 1 && <option value="~" disabled>{voedingNu.length} verschillende</option>}
+                  <option value="">Niet aangesloten</option>
+                  {voedingen.map((v) => <option key={v.id} value={v.id}>{voedingNaam(v)}</option>)}
+                </select>
               </div>
             )}
             {sel.some((x) => x.element_id) && (
