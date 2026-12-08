@@ -576,7 +576,7 @@ export function bouwScene({ st: stAlles, delen, afs, mini = false, doekMap = new
     // Eén ontwerp over alle aansluitende vakken van het doek.
     for (const stuk of doekStukken(d, af)) {
       // Tussen liggers: begrensd tot wat er op die wand kan (van de grond tot de bovenkant van de staanders).
-      const zz = (r, hh) => { if (d.soort === 'vlak') { const wm = wandMaten(r, af.grondOp); const kn = [RAND[r.k][0], RAND[r.k][1]].map((c) => af.knopen.find((n) => n.i === r.i + HOEKEN[c][0] && n.j === r.j + HOEKEN[c][1])).filter(Boolean); const vt = vrijeTop(af, r); const tp = Math.max(kn.length ? Math.max(...kn.map((n) => n.top)) : vt ? 0 : hh, vt); return [Math.max(wm.g0 + ROZET, Number(d.van ?? wm.g0 + ROZET)), Math.min(tp, Number(d.tot ?? hh - DEK_ROZET))]; } const gz = grondVan(st.vakken?.[sleutel(r.i, r.j)]); const dg = af.dgVan(r.i, r.j);
+      const zz = (r, hh) => { if (d.soort === 'vlak') { const wm = wandMaten(r, af.grondOp); const kn = [RAND[r.k][0], RAND[r.k][1]].map((c) => af.knopen.find((n) => n.i === r.i + HOEKEN[c][0] && n.j === r.j + HOEKEN[c][1])).filter(Boolean); const vt = vrijeTop(af, r); const Pr = (af.portaal?.randen || []).find((p) => p.i === r.i && p.j === r.j && p.k === r.k); const tp = Math.max(kn.length ? Math.max(...kn.map((n) => n.top)) : vt ? 0 : hh, vt, Pr ? Pr.T : 0); return [Math.max(wm.g0 + ROZET, Number(d.van ?? wm.g0 + ROZET)), Math.min(tp, Number(d.tot ?? hh - DEK_ROZET))]; } const gz = grondVan(st.vakken?.[sleutel(r.i, r.j)]); const dg = af.dgVan(r.i, r.j);
         // Een zijkant of onderste doek laat de opening van een doorgang vrij.
         // Nooit over de voetspindels: een doek begint op de onderste ligger (eerste rozet).
         const gL = Math.max(gz, wandMaten(r, af.grondOp).g0 + ROZET);
