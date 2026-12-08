@@ -526,6 +526,35 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
         </div>
       </div>
 
+      <section className="pf-lcblok">
+        <h3>Verbruikers{s && <span className="acties">
+          {vrij.length > 0 && <select className="pf-lckoppel" value="" aria-label="Verbruiker van de kaart koppelen" onChange={(e) => { const v = vrij.find((x) => x.id === e.target.value); if (v) koppel(f, v.item, p.id); }}><option value="">Van de kaart koppelen</option>{vrij.map((v) => <option key={v.id} value={v.id}>{v.naam}{v.tekst ? ` · ${v.tekst}` : ''}</option>)}</select>}
+          <button type="button" className="pf-link" onClick={() => { const id = nieuwId(); setVers(id); lijst('verbruikers')((ls) => [...ls, { id, naam: '', aansluiting: '', kw: null }]); }}>+ Verbruiker</button>
+        </span>}</h3>
+        {(vanKaart.length > 0 || eigen.length > 0) && <div className="pf-lct st-vb kop"><span>Verbruiker</span><span>Aansluiting</span><span className="r">kW</span><span>Uren</span><span>Via</span><span /></div>}
+        {vanKaart.map((v) => [
+          <div key={v.id} className="pf-lct st-vb">
+            <b>{v.naam}{v.wat && <span className="pf-stwat">{v.wat}</span>}</b><span className="u">{v.tekst || <i>–</i>}</span><span className="r u">{v.kw ? getalTekst(v.kw) : <i>–</i>}</span>
+            {urenKnop(v.id, v.uren)}
+            <a className="lk" href={`/maps/${plan.id}?${v.binnen ? `binnen=${v.item.velden.binnen.host}` : `item=${v.id}`}`}>{v.binnen ? 'Binnenplan' : 'Kaart'}</a>
+            <span>{s && !v.viaBron && <button type="button" className="t-knop klein stil" title="Loskoppelen van dit stroompunt" onClick={() => koppel(f, v.item, null)}>Los</button>}</span>
+          </div>,
+          urenOpen === v.id && <Lijnen key={`${v.id}u`} ingebed plan={plan} lijnen={v.uren || []} uit={!s} wijzig={(fn) => { const l = fn(v.uren || []); zetStroom(f, v.item, { uren: l.length ? l : null }); }} />,
+        ])}
+        {eigen.map((v) => [
+          <div key={v.id} className="pf-lct st-vb">
+            <Bewaarveld klasse="pf-mobveld vet" waarde={v.naam || ''} uit={!s} label="Verbruiker" placeholder="bv. Finish truck" selecteer={v.id === vers} onBewaar={(x) => zetV(v.id, { naam: x.trim() })} />
+            <Bewaarveld klasse="pf-mobveld" waarde={v.aansluiting || ''} uit={!s} label="Aansluiting" placeholder="bv. 1 × 63 A 3F" onBewaar={(x) => zetV(v.id, { aansluiting: maal(x) })} />
+            <Bewaarveld klasse="pf-mobveld r" waarde={getalTekst(v.kw)} uit={!s} label="Vermogen in kW" placeholder="–" onBewaar={(x) => { const n = leesGetal(x); if (n !== undefined) zetV(v.id, { kw: n }); }} />
+            {urenKnop(v.id, v.uren)}
+            <span className="gr">Fiche</span>
+            <span>{s && <button type="button" className="t-knop klein stil" onClick={() => lijst('verbruikers')((ls) => ls.filter((x) => x.id !== v.id))}>Weg</button>}</span>
+          </div>,
+          urenOpen === v.id && <Lijnen key={`${v.id}u`} ingebed plan={plan} lijnen={v.uren || []} uit={!s} wijzig={(fn) => lijst('verbruikers')((ls) => ls.map((x) => (x.id === v.id ? { ...x, uren: fn(x.uren || []) } : x)))} />,
+        ])}
+        {!vanKaart.length && !eigen.length && <div className="pf-lct leeg">–</div>}
+      </section>
+
       <div className="pf-lcgbromp">
         <div className="links">
           <Lijnen plan={plan} titel={vast ? 'Uren' : 'Draaitijd'} lijnen={p.draaitijd || []} uit={!s} wijzig={lijst('draaitijd')} />
@@ -581,35 +610,6 @@ function Punt({ f, p: bron, kaartV, beeld, puntVanRef, locs, plekken, taken, naa
           </section>
         </div>
       </div>
-
-      <section className="pf-lcblok">
-        <h3>Verbruikers{s && <span className="acties">
-          {vrij.length > 0 && <select className="pf-lckoppel" value="" aria-label="Verbruiker van de kaart koppelen" onChange={(e) => { const v = vrij.find((x) => x.id === e.target.value); if (v) koppel(f, v.item, p.id); }}><option value="">Van de kaart koppelen</option>{vrij.map((v) => <option key={v.id} value={v.id}>{v.naam}{v.tekst ? ` · ${v.tekst}` : ''}</option>)}</select>}
-          <button type="button" className="pf-link" onClick={() => { const id = nieuwId(); setVers(id); lijst('verbruikers')((ls) => [...ls, { id, naam: '', aansluiting: '', kw: null }]); }}>+ Verbruiker</button>
-        </span>}</h3>
-        {(vanKaart.length > 0 || eigen.length > 0) && <div className="pf-lct st-vb kop"><span>Verbruiker</span><span>Aansluiting</span><span className="r">kW</span><span>Uren</span><span>Via</span><span /></div>}
-        {vanKaart.map((v) => [
-          <div key={v.id} className="pf-lct st-vb">
-            <b>{v.naam}{v.wat && <span className="pf-stwat">{v.wat}</span>}</b><span className="u">{v.tekst || <i>–</i>}</span><span className="r u">{v.kw ? getalTekst(v.kw) : <i>–</i>}</span>
-            {urenKnop(v.id, v.uren)}
-            <a className="lk" href={`/maps/${plan.id}?${v.binnen ? `binnen=${v.item.velden.binnen.host}` : `item=${v.id}`}`}>{v.binnen ? 'Binnenplan' : 'Kaart'}</a>
-            <span>{s && !v.viaBron && <button type="button" className="t-knop klein stil" title="Loskoppelen van dit stroompunt" onClick={() => koppel(f, v.item, null)}>Los</button>}</span>
-          </div>,
-          urenOpen === v.id && <Lijnen key={`${v.id}u`} ingebed plan={plan} lijnen={v.uren || []} uit={!s} wijzig={(fn) => { const l = fn(v.uren || []); zetStroom(f, v.item, { uren: l.length ? l : null }); }} />,
-        ])}
-        {eigen.map((v) => [
-          <div key={v.id} className="pf-lct st-vb">
-            <Bewaarveld klasse="pf-mobveld vet" waarde={v.naam || ''} uit={!s} label="Verbruiker" placeholder="bv. Finish truck" selecteer={v.id === vers} onBewaar={(x) => zetV(v.id, { naam: x.trim() })} />
-            <Bewaarveld klasse="pf-mobveld" waarde={v.aansluiting || ''} uit={!s} label="Aansluiting" placeholder="bv. 1 × 63 A 3F" onBewaar={(x) => zetV(v.id, { aansluiting: maal(x) })} />
-            <Bewaarveld klasse="pf-mobveld r" waarde={getalTekst(v.kw)} uit={!s} label="Vermogen in kW" placeholder="–" onBewaar={(x) => { const n = leesGetal(x); if (n !== undefined) zetV(v.id, { kw: n }); }} />
-            {urenKnop(v.id, v.uren)}
-            <span className="gr">Fiche</span>
-            <span>{s && <button type="button" className="t-knop klein stil" onClick={() => lijst('verbruikers')((ls) => ls.filter((x) => x.id !== v.id))}>Weg</button>}</span>
-          </div>,
-          urenOpen === v.id && <Lijnen key={`${v.id}u`} ingebed plan={plan} lijnen={v.uren || []} uit={!s} wijzig={(fn) => lijst('verbruikers')((ls) => ls.map((x) => (x.id === v.id ? { ...x, uren: fn(x.uren || []) } : x)))} />,
-        ])}
-        {!vanKaart.length && !eigen.length && <div className="pf-lct leeg">–</div>}
-      </section>
     </div>
   );
 }
