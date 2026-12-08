@@ -5,14 +5,20 @@
 // die hem voedt. Zo kan een stroompunt eerst in de fiche bestaan en later zijn plaats op de kaart krijgen.
 import { useCallback, useEffect, useState } from 'react';
 import { maps } from './db';
+import { DagKiezer } from '../fiche/gedeeld';
+import { datumVan, vanDatum, leesUur } from '../fiche/dagen';
+
+const nieuwId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
 
 export default function StroompuntKeuze({ item, rol, ro, onZet }) {
   const [punten, setPunten] = useState(null);
+  const [plan, setPlan] = useState(null);
   const laad = useCallback(async () => {
     if (!item.plan_id) { setPunten([]); return; }
     const r = await maps().from('stroompunten').select('id, code, naam, item_id, vast_id, volgorde').eq('plan_id', item.plan_id).order('volgorde');
     setPunten(r.error ? [] : r.data || []);
-  }, [item.plan_id]);
+    if (rol === 'verbruiker') { const p = await maps().from('plannen').select('*').eq('id', item.plan_id).maybeSingle(); setPlan(p.data || null); }
+  }, [item.plan_id, rol]);
   useEffect(() => { laad(); }, [laad]);
   if (!punten || !['bron', 'kast', 'verbruiker'].includes(rol)) return null;
   const naam = (p) => `${p.code ? `${p.code} · ` : ''}${p.naam}`;
@@ -41,12 +47,36 @@ export default function StroompuntKeuze({ item, rol, ro, onZet }) {
   }
   if (!punten.length || (ro && !item.velden?.stroom?.stroompunt)) return null;
   const gekozen = item.velden?.stroom?.stroompunt || '';
+  // Eigen uren van een verbruiker: lijnen met datum, start en einde. Leeg = volgt het stroompunt.
+  const uren = Array.isArray(item.velden?.stroom?.uren) ? item.velden.stroom.uren : [];
+  const zetUren = (l) => onZet({ uren: l.length ? l : null });
+  const erbij = () => {
+    const laatste = uren[uren.length - 1]; let d = { anker: 'start', dag: 0 };
+    if (laatste) { const dt = datumVan(plan, laatste.anker, laatste.dag); d = dt ? vanDatum(plan, new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + 1)) : { anker: laatste.anker, dag: (Number(laatste.dag) || 0) + 1 }; }
+    zetUren([...uren, { id: nieuwId(), anker: d.anker, dag: d.dag, van: laatste?.van || '', tot: laatste?.tot || '' }]);
+  };
+  const uur = (l, k, label) => <input key={`${l.id}${k}${l[k]}`} defaultValue={l[k] || ''} disabled={ro} aria-label={label} placeholder="–" onBlur={(e) => { const v = e.target.value.trim(); const u = v === '' ? '' : leesUur(v); if (u == null) { e.target.value = l[k] || ''; return; } if (u !== (l[k] || '')) zetUren(uren.map((x) => (x.id === l.id ? { ...x, [k]: u } : x))); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
   return (
-    <label className="fm-veld">Stroompunt in de fiche
-      <select value={punten.some((p) => p.id === gekozen) ? gekozen : ''} disabled={ro} onChange={(e) => onZet({ stroompunt: e.target.value || null })}>
-        <option value="">Volgt de bron die dit voedt</option>
-        {punten.map((p) => <option key={p.id} value={p.id}>{naam(p)}</option>)}
-      </select>
-    </label>
+    <>
+      <label className="fm-veld">Stroompunt in de fiche
+        <select value={punten.some((p) => p.id === gekozen) ? gekozen : ''} disabled={ro} onChange={(e) => onZet({ stroompunt: e.target.value || null })}>
+          <option value="">Volgt de bron die dit voedt</option>
+          {punten.map((p) => <option key={p.id} value={p.id}>{naam(p)}</option>)}
+        </select>
+      </label>
+      {rol === 'verbruiker' && plan && (uren.length > 0 || !ro) && (
+        <div className="fm-veld fm-sturen">Eigen uren
+          {uren.map((l) => (
+            <div key={l.id} className="fm-stuur">
+              <DagKiezer plan={plan} anker={l.anker} dag={l.dag} uit={ro} metLabel={false} label="Datum" onChange={(v) => v && zetUren(uren.map((x) => (x.id === l.id ? { ...x, anker: v.anker, dag: v.dag } : x)))} />
+              {uur(l, 'van', 'Start')}{uur(l, 'tot', 'Einde')}
+              {!ro && <button type="button" className="fm-x" aria-label="Lijn weghalen" onClick={() => zetUren(uren.filter((x) => x.id !== l.id))}>×</button>}
+            </div>
+          ))}
+          {!uren.length && <span className="fm-sub">Volgt het stroompunt</span>}
+          {!ro && <button type="button" className="fm-knop klein" style={{ alignSelf: 'flex-start' }} onClick={erbij}>+ Lijn</button>}
+        </div>
+      )}
+    </>
   );
 }

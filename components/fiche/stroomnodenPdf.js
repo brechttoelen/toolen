@@ -8,7 +8,7 @@ import { maakPdf, indeling, passendeSchaal } from '../maps/pdf';
 import { plaatser, bolNaast } from '../maps/stroomDossier';
 import * as geo from '../maps/geo';
 
-const NAVY = [2, 32, 86]; const BLAUW = [3, 105, 161]; const GRIJS = [91, 100, 114]; const LIJN = [201, 206, 214]; const VLAK = [241, 243, 246];
+const WIJZIG = [138, 59, 0]; const NAVY = [2, 32, 86]; const BLAUW = [3, 105, 161]; const GRIJS = [91, 100, 114]; const LIJN = [201, 206, 214]; const VLAK = [241, 243, 246];
 const PB = 297; const PH = 210; const M = 12;
 const veilig = (t) => String(t ?? '').replace(/→/g, '>').replace(/≈/g, '±').replace(/[‘’]/g, "'");
 
@@ -69,6 +69,7 @@ function puntBlok(doc, plan, p, x, y, b) {
   doc.setTextColor(...NAVY); doc.setFont('helvetica', 'bold'); doc.setFontSize(14);
   const tr = doc.splitTextToSize(veilig(`${p.code} · ${p.naam}`), bb); doc.text(tr, bx, y); y += tr.length * 5.6;
   if (p.sub) { doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...GRIJS); doc.text(doc.splitTextToSize(veilig(p.sub), bb)[0], bx, y); y += 4.5; }
+  if (p.tag) { doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...WIJZIG); const tg = doc.splitTextToSize(veilig(p.tag), bb); doc.text(tg, bx, y); y += tg.length * 3.9 + 0.6; }
   doc.setTextColor(0); y += 1;
   y = feiten(doc, bx, y, bb, p.rijen, 30);
   if (p.verbruikers.length) {
@@ -98,8 +99,12 @@ export async function stroomnodenPdf({ plan, lagen, items, elementenMap, gegeven
   const nieuweBlz = (t) => () => { voet(doc, plan); doc.addPage([PB, PH], 'landscape'); titel(doc, M, 17, t); return 25; };
   if (gegevens.punten.length) {
     y = tussenkop(doc, M, y, 'Stroompunten');
-    y = tabel(doc, M, y, [{ t: '', b: 10, vet: true }, { t: 'Stroompunt', b: 70, vet: true }, { t: 'Oplossing', b: 62 }, { t: 'Inschatting', b: 26 }, { t: 'Draaitijd', b: 85 }, { t: 'Uren', b: 20, r: true }],
-      gegevens.punten.map((p) => [p.code, p.sub ? `${p.naam}\n${p.sub}` : p.naam, p.oplossing, p.inschatting, p.draaitijd, p.uren]), { nieuweBlz: nieuweBlz('Stroompunten (vervolg)') });
+    const metTag = gegevens.punten.some((p) => p.tag);
+    y = tabel(doc, M, y, metTag
+      ? [{ t: '', b: 10, vet: true }, { t: 'Stroompunt', b: 58, vet: true }, { t: 'Oplossing', b: 52 }, { t: 'Inschatting', b: 24 }, { t: 'Draaitijd', b: 70 }, { t: 'Uren', b: 16, r: true }, { t: 'Sinds de vorige versie', b: 43 }]
+      : [{ t: '', b: 10, vet: true }, { t: 'Stroompunt', b: 70, vet: true }, { t: 'Oplossing', b: 62 }, { t: 'Inschatting', b: 26 }, { t: 'Draaitijd', b: 85 }, { t: 'Uren', b: 20, r: true }],
+      gegevens.punten.map((p) => { const rij = [p.code, p.sub ? `${p.naam}\n${p.sub}` : p.naam, p.oplossing, p.inschatting, p.draaitijd, p.uren]; return metTag ? [...rij, p.tag || ''] : rij; }), { nieuweBlz: nieuweBlz('Stroompunten (vervolg)') });
+    if (gegevens.geschrapt?.length) { y += 5; doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...WIJZIG); const g = doc.splitTextToSize(veilig(`Geschrapt sinds de vorige versie: ${gegevens.geschrapt.join(', ')}`), PB - 2 * M); doc.text(g, M, y); doc.setTextColor(0); y += g.length * 3.9; }
   }
   if (gegevens.materiaal.length) {
     y += 9; if (y > PH - 40) y = nieuweBlz('Algemeen materiaal')();
@@ -117,7 +122,7 @@ export async function stroomnodenPdf({ plan, lagen, items, elementenMap, gegeven
   let n = 0;
   for (const p of gegevens.punten) {
     n += 1; voortgang(`${p.code} · ${p.naam} (${n} van ${gegevens.punten.length})`);
-    const opKaart = [p.pos, ...p.verbruikers.map((v) => v.pos)].filter(Boolean);
+    const opKaart = gegevens.kaart === false ? [] : [p.pos, ...p.verbruikers.map((v) => v.pos)].filter(Boolean);
     if (!opKaart.length) {
       doc.addPage([PB, PH], 'landscape');
       puntBlok(doc, plan, p, M, 18, PB - 2 * M);

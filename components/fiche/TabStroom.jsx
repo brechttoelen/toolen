@@ -7,7 +7,7 @@
 // Zelfde opbouw en stijl als Locaties: een lijst, en per stroompunt een eigen blad.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUrlStaat } from '../urlStaat';
-import { Bewaarveld, Bewaartekst, DagKiezer } from './gedeeld';
+import { Bewaarveld, Bewaartekst, DagKiezer, Paneel } from './gedeeld';
 import { useExportVraag } from './exportVraag';
 import { bevestig } from '../maps/dialoog';
 import { dagNaam, datumVan, vanDatum, leesUur, uurKort, wedstrijd, datumTekst, label as dagLabel } from './dagen';
@@ -15,7 +15,7 @@ import { locaties } from './locaties';
 import { stroomVan } from '../maps/stroom';
 import { laadVasteAansluitingen, vastVoorPlan, isStroomVa, alsStroomItem, isVaId, vaUuid, uitgangenTekst, BEHEERDERS } from '../maps/vasteAansluitingen';
 import * as geo from '../maps/geo';
-import { SOORTEN, STATUS, ONDERDELEN, naamVan, nieuwId, vrijeCode, lijnMinuten, totaalUren, urenTekst, periodes, kopieVolgendeDag, samenstellingTekst, kwTotaal, kvaNodig, materiaalVoorstel } from './stroomnoden';
+import { SOORTEN, STATUS, ONDERDELEN, naamVan, nieuwId, vrijeCode, lijnMinuten, totaalUren, urenTekst, periodes, kopieVolgendeDag, samenstellingTekst, kwTotaal, kvaNodig, materiaalVoorstel, vervangPeriode, versieVerschil, uurVan } from './stroomnoden';
 
 const getalTekst = (n) => (n == null || n === '' ? '' : Number(n).toLocaleString('nl-BE'));
 const leesGetal = (v) => { const t = String(v ?? '').trim().replace(',', '.'); if (t === '') return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? n : undefined; };
@@ -39,7 +39,8 @@ function dagHulp(plan) {
     return vanDatum(plan, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1));
   };
   const naamVanNr = (n) => { if (!wedstrijd(plan)) return dagLabel(plan, n >= 1000 ? 'einde' : 'start', n >= 1000 ? n - 1000 : n); const u = new Date(n * 864e5); return datumTekst(new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate())); };
-  return { dagNr, volgende, naamVanNr };
+  const dagVanNr = (n) => { if (!wedstrijd(plan)) return n >= 1000 ? { anker: 'einde', dag: n - 1000 } : { anker: 'start', dag: n }; const u = new Date(n * 864e5); return vanDatum(plan, new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate())); };
+  return { dagNr, volgende, naamVanNr, dagVanNr };
 }
 // Een periode als tekst: "do 28 jan 12:00 tot zo 31 jan 22:00"; op één dag: "do 28 jan 12:00 tot 22:00".
 function periodeTekst(plan, p, volgende) {
@@ -177,14 +178,14 @@ export default function TabStroom({ f, naar }) {
   const [scherm, setScherm] = useUrlStaat('punt', 'lijst');
   const elementenMap = useMemo(() => new Map((f.elementen || []).map((e) => [e.id, e])), [f.elementen]);
   const [vastAlle, setVastAlle] = useState([]);
-  const vastKlaar = useRef(false);
-  useEffect(() => { let weg = false; laadVasteAansluitingen().then((l) => { if (!weg) setVastAlle(l); }).catch(() => {}).finally(() => { vastKlaar.current = true; }); return () => { weg = true; }; }, []);
+  const [exportOpen, setExportOpen] = useState(false);
+  useEffect(() => { let weg = false; laadVasteAansluitingen().then((l) => { if (!weg) setVastAlle(l); }).catch(() => {}); return () => { weg = true; }; }, []);
   const vast = useMemo(() => vastVoorPlan(vastAlle, plan, f.items).filter(isStroomVa), [vastAlle, plan, f.items]);
   const punten = useMemo(() => [...(f.d.stroompunten || [])].sort((a, b) => (a.volgorde - b.volgorde) || String(a.created_at).localeCompare(String(b.created_at))), [f.d.stroompunten]);
   const beeld = useMemo(() => kaartBeeld(f.items, elementenMap, vast), [f.items, elementenMap, vast]);
   const locs = useMemo(() => locaties(plan, f.items), [plan, f.items]);
   const plekken = useMemo(() => { const m = new Map(); for (const l of locs) { m.set(l.key, l.naam); for (const r of l.ruimtes) m.set(r.key, `${l.naam} · ${r.naam}`); } return m; }, [locs]);
-  const { dagNr, volgende, naamVanNr } = dagHulp(plan);
+  const { dagNr, volgende, naamVanNr, dagVanNr } = dagHulp(plan);
 
   // Bij welk stroompunt een verbruiker hoort: zelf gekozen, anders dat van de bron die hem op de kaart voedt.
   const puntVanRef = useMemo(() => new Map(punten.map((p) => [refVan(p), p]).filter(([r]) => r)), [punten]);
@@ -207,9 +208,10 @@ export default function TabStroom({ f, naar }) {
     ...(b.va ? { vast_id: vaUuid(b.ref), aansluiting: b.va.max_ampere ? `${b.va.max_ampere} A` : null } : { item_id: b.ref, kva: b.kva || null, samenstelling: b.plek || !b.kva ? [] : [{ id: nieuwId(), soort: 'generator', waarde: `${getalTekst(b.kva)} kVA` }] }),
   });
 
-  // De PDF voor de leverancier (Delen en exporteren › Stroomnoden).
-  const maakPdfNu = async () => {
-    if (!punten.length) { f.meld('Nog geen stroompunten om te exporteren.'); return; }
+  // De PDF voor de leverancier (Delen en exporteren › Stroomnoden). opties: welke onderdelen, voor welke
+  // leverancier, en of de wijzigingen tegenover de vorige bewaarde versie gemarkeerd worden.
+  const versie = plan.instellingen?.stroomnoden?.versie || null;
+  const maakPdfNu = async (o) => {
     f.meld('PDF maken…');
     try {
       const { stroomnodenPdf } = await import('./stroomnodenPdf');
@@ -222,51 +224,61 @@ export default function TabStroom({ f, naar }) {
         ['Contact event', contact ? [contact.naam, contact.telefoon, contact.email].filter(Boolean).join(' · ') : ''],
         ['Permanentie', periodesVan(sn.permanentie).join('\n')],
       ].filter(([, v]) => v);
+      // Alles over één stroompunt, zoals het in de PDF komt.
+      const volledig = punten.map((p) => {
+        const vast0 = p.soort === 'vast'; const b = bronVan(p);
+        const vk = kaartV.filter((v) => v.punt === p.id); const eigen = (p.verbruikers || []).filter((v) => v.naam);
+        const kw = kwTotaal(vk) + kwTotaal(eigen);
+        const onderdelen = (p.samenstelling || []).map((x) => `${naamVan(ONDERDELEN, x.soort)}${x.waarde ? ` ${x.waarde}` : ''}`);
+        const ps = periodesVan(p.draaitijd); const u = totaalUren(p.draaitijd);
+        const lev = (f.d.leveranciers || []).find((x) => x.id === p.leverancier_id);
+        const planning = takenVan(p).map(({ t, d }) => `${t.titel}${d ? `: ${dagNaam(plan, d.anker, d.dag)}${d.uur_van ? ` ${uurKort(d.uur_van)}` : ''}${d.uur_tot ? ` tot ${uurKort(d.uur_tot)}` : ''}` : ''}`);
+        const rijen = [
+          ['Oplossing', onderdelen.length ? onderdelen.join(', ') : samenstellingTekst(p)],
+          vast0 ? ['Aansluiting', [p.aansluiting, p.waar].filter(Boolean).join(' · ')] : ['Inschatting', p.kva ? `${getalTekst(p.kva)} kVA` : ''],
+          ...vastFeiten(b?.va).filter(([l]) => l !== 'Opmerking uit het register'),
+          ['Gevraagd', kw > 0 ? (vast0 ? `${getalTekst(kw)} kW` : `${getalTekst(kw)} kW, ${kvaNodig(kw)} kVA`) : ''],
+          [vast0 ? 'Uren' : 'Draaitijd', ps.length ? `${ps.join('\n')}${u ? `\nSamen ${urenTekst(u)}` : ''}` : ''],
+          ['Planning', planning.join('\n')],
+          !vast0 && ['Opstelling', p.waar || ''],
+          !vast0 && ['Bijtanken', p.bijtanken == null ? '' : p.bijtanken ? 'Bereikbaar' : 'Niet bereikbaar. Externe tank voorzien als de interne te klein is.'],
+          ['Leverancier', lev?.naam || ''],
+          ['Opmerking', p.opmerking || ''],
+        ].filter((x) => x && x[1]);
+        const verbruikers = [...vk, ...eigen].map((v, i) => ({ nr: i + 1, naam: v.naam, aansluiting: v.tekst ?? v.aansluiting ?? '', kw: v.kw ? getalTekst(v.kw) : '', uren: periodesVan(v.uren).join('\n'), pos: v.pos || null, id: v.item?.id || null }));
+        const materiaal = (p.materiaal || []).filter((m) => m.naam).map((m) => ({ naam: m.naam, aantal: getalTekst(m.aantal) }));
+        return {
+          id: p.id, binnen: !!p.locatie, leverancier_id: p.leverancier_id || null,
+          code: p.code || '', naam: p.naam, sub: p.locatie ? plekken.get(p.locatie) || '' : '', rijen, verbruikers, materiaal,
+          oplossing: samenstellingTekst(p), inschatting: vast0 ? '' : p.kva ? `${getalTekst(p.kva)} kVA` : '', draaitijd: ps.join('\n'), uren: urenTekst(u),
+          pos: b?.pos || null, itemIds: [b?.item?.id, ...verbruikers.map((v) => v.id)].filter(Boolean),
+        };
+      });
+      // De stand van nu, om de volgende keer te tonen wat veranderde.
+      const stand = Object.fromEntries(volledig.map((p) => [p.id, { naam: `${p.code} · ${p.naam}`, velden: { ...Object.fromEntries(p.rijen), Verbruikers: p.verbruikers.map((v) => [v.naam, v.aansluiting, v.kw, v.uren].join(' ')).join('\n'), Materiaal: p.materiaal.map((m) => `${m.aantal} ${m.naam}`).join('\n') } }]));
+      const verschil = o.markeer && versie ? versieVerschil(versie.punten, stand) : { tags: {}, geschrapt: [] };
+      const gekozenPunten = volledig.filter((p) => (p.binnen ? o.binnen : o.buiten) && (!o.leverancier || p.leverancier_id === o.leverancier))
+        .map((p) => ({ ...p, tag: verschil.tags[p.id] || '', rijen: o.planning ? p.rijen : p.rijen.filter(([l]) => l !== 'Planning'), verbruikers: o.verbruikers ? p.verbruikers : [], materiaal: o.materiaal ? p.materiaal : [] }));
+      if (!gekozenPunten.length && !o.algemeen) { f.meld('Niets om te exporteren met deze keuze.'); return false; }
+      const nr = (versie?.nr || 0) + (o.bewaar ? 1 : 0);
       const gegevens = {
-        sub: `${punten.length} ${punten.length === 1 ? 'stroompunt' : 'stroompunten'}`, kop,
-        materiaal: (sn.materiaal || []).filter((m) => m.naam).map((m) => ({ ...m, aantal: getalTekst(m.aantal) })),
-        punten: punten.map((p) => {
-          const vast0 = p.soort === 'vast'; const b = bronVan(p);
-          const vk = kaartV.filter((v) => v.punt === p.id); const eigen = (p.verbruikers || []).filter((v) => v.naam);
-          const kw = kwTotaal(vk) + kwTotaal(eigen);
-          const onderdelen = (p.samenstelling || []).map((o) => `${naamVan(ONDERDELEN, o.soort)}${o.waarde ? ` ${o.waarde}` : ''}`);
-          const ps = periodesVan(p.draaitijd); const u = totaalUren(p.draaitijd);
-          const lev = (f.d.leveranciers || []).find((x) => x.id === p.leverancier_id);
-          const planning = takenVan(p).map(({ t, d }) => `${t.titel}${d ? `: ${dagNaam(plan, d.anker, d.dag)}${d.uur_van ? ` ${uurKort(d.uur_van)}` : ''}${d.uur_tot ? ` tot ${uurKort(d.uur_tot)}` : ''}` : ''}`);
-          const rijen = [
-            ['Oplossing', onderdelen.length ? onderdelen.join(', ') : samenstellingTekst(p)],
-            vast0 ? ['Aansluiting', [p.aansluiting, p.waar].filter(Boolean).join(' · ')] : ['Inschatting', p.kva ? `${getalTekst(p.kva)} kVA` : ''],
-            ...vastFeiten(b?.va).filter(([l]) => l !== 'Opmerking uit het register'),
-            ['Gevraagd', kw > 0 ? (vast0 ? `${getalTekst(kw)} kW` : `${getalTekst(kw)} kW, ${kvaNodig(kw)} kVA`) : ''],
-            [vast0 ? 'Uren' : 'Draaitijd', ps.length ? `${ps.join('\n')}${u ? `\nSamen ${urenTekst(u)}` : ''}` : ''],
-            ['Planning', planning.join('\n')],
-            !vast0 && ['Opstelling', p.waar || ''],
-            !vast0 && ['Bijtanken', p.bijtanken == null ? '' : p.bijtanken ? 'Bereikbaar' : 'Niet bereikbaar. Externe tank voorzien als de interne te klein is.'],
-            ['Leverancier', lev?.naam || ''],
-            ['Opmerking', p.opmerking || ''],
-          ].filter((x) => x && x[1]);
-          const verbruikers = [...vk, ...eigen].map((v, i) => ({ nr: i + 1, naam: v.naam, aansluiting: v.tekst ?? v.aansluiting ?? '', kw: v.kw ? getalTekst(v.kw) : '', uren: periodesVan(v.uren).join('\n'), pos: v.pos || null, id: v.item?.id || null }));
-          return {
-            code: p.code || '', naam: p.naam, sub: p.locatie ? plekken.get(p.locatie) || '' : '', rijen, verbruikers,
-            materiaal: (p.materiaal || []).filter((m) => m.naam).map((m) => ({ naam: m.naam, aantal: getalTekst(m.aantal) })),
-            oplossing: samenstellingTekst(p), inschatting: vast0 ? '' : p.kva ? `${getalTekst(p.kva)} kVA` : '', draaitijd: ps.join('\n'), uren: urenTekst(u),
-            pos: b?.pos || null, itemIds: [b?.item?.id, ...verbruikers.map((v) => v.id)].filter(Boolean),
-          };
-        }),
+        sub: [`${gekozenPunten.length} ${gekozenPunten.length === 1 ? 'stroompunt' : 'stroompunten'}`, nr ? `versie ${nr}` : '', o.markeer && versie ? `wijzigingen sinds ${new Date(versie.op).toLocaleDateString('nl-BE')}` : ''].filter(Boolean).join(' · '),
+        kop, kaart: o.kaart, geschrapt: o.leverancier ? [] : verschil.geschrapt,
+        materiaal: o.algemeen ? (sn.materiaal || []).filter((m) => m.naam).map((m) => ({ ...m, aantal: getalTekst(m.aantal) })) : [],
+        punten: gekozenPunten,
       };
       const { doc, meldingen } = await stroomnodenPdf({ plan, lagen: f.lagen, items: f.items.filter((i) => !i.vast), elementenMap, gegevens, voortgang: (t) => f.meld(`PDF maken: ${t}`) });
-      doc.save(`stroomnoden ${plan.naam}.pdf`.replace(/[\\/:*?"<>|]/g, ''));
+      doc.save(`stroomnoden ${plan.naam}${nr ? ` v${nr}` : ''}.pdf`.replace(/[\\/:*?"<>|]/g, ''));
+      if (o.bewaar) await f.planWijzig({ instellingen: { ...(plan.instellingen || {}), stroomnoden: { ...sn, versie: { nr, op: new Date().toISOString(), punten: stand } } } });
       f.meld(meldingen[0] || 'De PDF is gedownload.');
-    } catch (e) { f.meld(`De PDF is niet gelukt: ${e?.message || e}`); }
+      return true;
+    } catch (e) { f.meld(`De PDF is niet gelukt: ${e?.message || e}`); return false; }
   };
-  // De export kan starten voor de vaste aansluitingen binnen zijn: daarop wachten, en dan met de laatste stand werken.
-  const pdfRef = useRef(maakPdfNu);
-  useEffect(() => { pdfRef.current = maakPdfNu; });
-  const pdf = async () => { for (let i = 0; i < 80 && !vastKlaar.current; i++) await new Promise((k) => setTimeout(k, 100)); await new Promise((k) => setTimeout(k, 80)); return pdfRef.current(); };
-  useExportVraag({ pdf });
+  useExportVraag({ pdf: () => setExportOpen(true) });
+  const exportPaneel = exportOpen && <ExportPaneel f={f} punten={punten} versie={versie} onMaak={maakPdfNu} onSluit={() => setExportOpen(false)} />;
 
   const gekozen = punten.find((p) => p.id === scherm);
-  if (gekozen) return <Punt f={f} p={gekozen} kaartV={kaartV} beeld={beeld} puntVanRef={puntVanRef} locs={locs} plekken={plekken} taken={takenVan(gekozen)} naar={naar} terug={() => setScherm('lijst')} />;
+  if (gekozen) return <><Punt f={f} p={gekozen} kaartV={kaartV} beeld={beeld} puntVanRef={puntVanRef} locs={locs} plekken={plekken} taken={takenVan(gekozen)} naar={naar} terug={() => setScherm('lijst')} />{exportPaneel}</>;
 
   const buiten = punten.filter((p) => !p.locatie);
   const binnen = punten.filter((p) => p.locatie);
@@ -308,7 +320,7 @@ export default function TabStroom({ f, naar }) {
       </div>
 
       {actief === 'algemeen' && <Algemeen f={f} />}
-      {actief === 'tijdlijn' && <Tijdlijn punten={punten} kaartV={kaartV} dagNr={dagNr} naamVanNr={naamVanNr} onOpen={setScherm} />}
+      {actief === 'tijdlijn' && <Tijdlijn f={f} punten={punten} kaartV={kaartV} dagNr={dagNr} dagVanNr={dagVanNr} naamVanNr={naamVanNr} onOpen={setScherm} />}
       {actief === 'los' && <>
         {bronnenLos.length > 0 && (
           <section className="pf-lcblok">
@@ -351,31 +363,86 @@ export default function TabStroom({ f, naar }) {
           </div>
         )}
       </>}
+      {exportPaneel}
     </div>
   );
 }
 
-// Tijdlijn: per stroompunt wanneer het draait; eronder de verbruikers met eigen uren.
-function Tijdlijn({ punten, kaartV, dagNr, naamVanNr, onOpen }) {
+// De keuzes bij de PDF voor de leverancier.
+function ExportPaneel({ f, punten, versie, onMaak, onSluit }) {
+  const [o, setO] = useState({ buiten: true, binnen: true, algemeen: true, kaart: true, verbruikers: true, materiaal: true, planning: true, leverancier: '', markeer: !!versie, bewaar: true });
+  const [bezig, setBezig] = useState(false);
+  const levs = useMemo(() => { const ids = new Set(punten.map((p) => p.leverancier_id).filter(Boolean)); return (f.d.leveranciers || []).filter((x) => ids.has(x.id)).sort((a, b) => a.naam.localeCompare(b.naam, 'nl')); }, [punten, f.d.leveranciers]);
+  const vink = (k, tekst, uit = false) => <label className="pf-rij" style={{ gap: 8 }}><input type="checkbox" checked={!!o[k] && !uit} disabled={uit} onChange={(e) => setO({ ...o, [k]: e.target.checked })} /> {tekst}</label>;
+  const groep = (titel, inhoud) => <div className="pf-stkeuze"><b>{titel}</b>{inhoud}</div>;
+  return (
+    <Paneel titel="Stroomnoden voor de leverancier" sub="PDF" onSluit={onSluit}
+      voet={<><button className="t-knop hoofd" disabled={bezig || !punten.length} onClick={async () => { setBezig(true); const ok = await onMaak(o); setBezig(false); if (ok) onSluit(); }}>{bezig ? 'Bezig…' : 'PDF maken'}</button><button className="t-knop" onClick={onSluit}>Annuleren</button></>}>
+      {!punten.length && <div className="pf-stil">Nog geen stroompunten om te exporteren.</div>}
+      {groep('Voor wie', <select className="t-veld" value={o.leverancier} aria-label="Voor wie" onChange={(e) => setO({ ...o, leverancier: e.target.value })}><option value="">Alle stroompunten</option>{levs.map((x) => <option key={x.id} value={x.id}>{x.naam}</option>)}</select>)}
+      {groep('Onderdelen', <>{vink('buiten', 'Stroompunten buiten')}{vink('binnen', 'Binnenlocaties')}{vink('algemeen', 'Algemeen materiaal')}</>)}
+      {groep('Per stroompunt', <>{vink('kaart', 'Kaart met de verbruikers genummerd')}{vink('verbruikers', 'Verbruikers')}{vink('materiaal', 'Materiaal')}{vink('planning', 'Levering en ophalen')}</>)}
+      {groep('Versie', <>
+        {vink('markeer', 'Markeer wat veranderd is', !versie)}
+        {vink('bewaar', `Bewaar als versie ${(versie?.nr || 0) + 1}`)}
+        <span className="pf-stil pf-klein">{versie ? `Vorige versie: ${versie.nr}, ${new Date(versie.op).toLocaleDateString('nl-BE')}` : 'Nog geen vorige versie'}</span>
+      </>)}
+    </Paneel>
+  );
+}
+
+// Tijdlijn: per stroompunt wanneer het draait; eronder de verbruikers met eigen uren. Een balk verslepen verschuift
+// die periode; aan een rand trekken maakt ze langer of korter (per halfuur).
+function Tijdlijn({ f, punten, kaartV, dagNr, dagVanNr, naamVanNr, onOpen }) {
+  const s = f.schrijven;
+  const [sleep, setSleep] = useState(null); // { id, i, start, eind } terwijl een balk versleept wordt
+  const sleepRef = useRef(null);
   const rijen = punten.map((p) => ({ p, ps: periodes(p.draaitijd || [], dagNr), subs: [...kaartV.filter((v) => v.punt === p.id), ...(p.verbruikers || [])].filter((v) => v.uren?.length).map((v) => ({ v, ps: periodes(v.uren, dagNr) })) }));
   const alle = rijen.flatMap((r) => [...r.ps, ...r.subs.flatMap((x) => x.ps)]);
   if (!alle.length) return <div className="pf-leeg" style={{ padding: 24 }}>Nog geen draaitijden ingevuld.</div>;
-  const d0 = Math.min(...alle.map((x) => x.van.dag)); const d1 = Math.max(...alle.map((x) => (x.tot.min === 0 ? x.tot.dag - 1 : x.tot.dag)));
+  // Eén dag marge voor en na, zodat een balk ook naar buiten kan.
+  const d0 = Math.min(...alle.map((x) => x.van.dag)) - (s ? 1 : 0); const d1 = Math.max(...alle.map((x) => (x.tot.min === 0 ? x.tot.dag - 1 : x.tot.dag))) + (s ? 1 : 0);
   const n = Math.min(31, d1 - d0 + 1);
-  const pos = (k) => Math.max(0, Math.min(100, (((k.dag - d0) * 1440 + k.min) / (n * 1440)) * 100));
-  const balken = (ps, klas) => ps.map((x, i) => { const a = pos(x.van); const b = pos(x.tot); return <div key={i} className={klas} style={{ left: `${a}%`, width: `${Math.max(0.4, b - a)}%` }} />; });
+  const lo = d0 * 1440; const hi = (d0 + n) * 1440;
+  const pos = (min) => Math.max(0, Math.min(100, ((min - lo) / (n * 1440)) * 100));
+  const stijl = (a, b) => ({ left: `${pos(a)}%`, width: `${Math.max(0.4, pos(b) - pos(a))}%` });
+  const uurTekst = (a, b) => `${uurVan(a % 1440)} – ${b % 1440 === 0 ? '24:00' : uurVan(b % 1440)}`;
+  const pak = (e, p, i, x, wijze) => {
+    if (!s || e.button > 0) return;
+    e.preventDefault(); e.stopPropagation();
+    const breed = e.currentTarget.closest('.spoor').getBoundingClientRect().width; const minPerPx = (n * 1440) / breed; const x0 = e.clientX;
+    const beweeg = (ev) => {
+      const d = Math.round(((ev.clientX - x0) * minPerPx) / 30) * 30;
+      let a = x.start + (wijze !== 'rechts' ? d : 0); let b = x.eind + (wijze !== 'links' ? d : 0);
+      if (wijze === 'midden') { const duur = x.eind - x.start; a = Math.max(lo, Math.min(hi - duur, a)); b = a + duur; }
+      else { a = Math.max(lo, Math.min(a, b - 30)); b = Math.min(hi, Math.max(b, a + 30)); }
+      sleepRef.current = { id: p.id, i, start: a, eind: b }; setSleep(sleepRef.current);
+    };
+    const los = () => {
+      window.removeEventListener('pointermove', beweeg);
+      const st = sleepRef.current; sleepRef.current = null; setSleep(null);
+      if (st && (st.start !== x.start || st.eind !== x.eind)) f.wijzig('stroompunten', p.id, { draaitijd: vervangPeriode(p.draaitijd, x, st.start, st.eind, dagVanNr) });
+    };
+    window.addEventListener('pointermove', beweeg); window.addEventListener('pointerup', los, { once: true });
+  };
   return (
     <div className="pf-mobvak pf-lctlvak">
       <div className="pf-lctl kop"><div className="nm">Stroompunt</div><div className="dg" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>{Array.from({ length: n }, (_, i) => <div key={i}><b>{naamVanNr(d0 + i)}</b></div>)}</div></div>
       {rijen.map(({ p, ps, subs }) => [
         <div key={p.id} className="pf-lctl rij">
           <div className="nm"><button type="button" onClick={() => onOpen(p.id)}>{p.code} · {p.naam}</button></div>
-          <div className="spoor st" style={{ backgroundSize: `${100 / n}% 100%` }}>{balken(ps, 'op')}</div>
+          <div className="spoor st" style={{ backgroundSize: `${100 / n}% 100%` }}>
+            {ps.map((x, i) => { const bezig = sleep && sleep.id === p.id && sleep.i === i; const a = bezig ? sleep.start : x.start; const b = bezig ? sleep.eind : x.eind; return (
+              <div key={i} className={`op${s ? ' sleep' : ''}${bezig ? ' bezig' : ''}`} style={stijl(a, b)} title={uurTekst(a, b)} onPointerDown={(e) => pak(e, p, i, x, 'midden')}>
+                {s && <i className="l" onPointerDown={(e) => pak(e, p, i, x, 'links')} />}<span>{uurTekst(a, b)}</span>{s && <i className="r" onPointerDown={(e) => pak(e, p, i, x, 'rechts')} />}
+              </div>
+            ); })}
+          </div>
         </div>,
         ...subs.map(({ v, ps: vp }) => (
           <div key={`${p.id}${v.id}`} className="pf-lctl rij sub">
             <div className="nm"><span>{v.naam}</span></div>
-            <div className="spoor st" style={{ backgroundSize: `${100 / n}% 100%` }}>{balken(vp, 'band')}</div>
+            <div className="spoor st" style={{ backgroundSize: `${100 / n}% 100%` }}>{vp.map((x, i) => <div key={i} className="band" style={stijl(x.start, x.eind)} title={uurTekst(x.start, x.eind)} />)}</div>
           </div>
         )),
       ])}

@@ -43,9 +43,9 @@ export function periodes(lijnen, dagNr) {
   const uit = [];
   for (const s of stukken) {
     const vorig = uit[uit.length - 1];
-    if (vorig && s.start <= vorig.eind) { if (s.eind > vorig.eind) { vorig.eind = s.eind; vorig.laatste = s.lijn; } } else uit.push({ start: s.start, eind: s.eind, eerste: s.lijn, laatste: s.lijn });
+    if (vorig && s.start <= vorig.eind) { vorig.ids.push(s.lijn.id); if (s.eind > vorig.eind) { vorig.eind = s.eind; vorig.laatste = s.lijn; } } else uit.push({ start: s.start, eind: s.eind, eerste: s.lijn, laatste: s.lijn, ids: [s.lijn.id] });
   }
-  return uit.map((p) => ({ van: { dag: Math.floor(p.start / 1440), min: p.start % 1440, lijn: p.eerste }, tot: { dag: Math.floor(p.eind / 1440), min: p.eind % 1440, lijn: p.laatste } }));
+  return uit.map((p) => ({ start: p.start, eind: p.eind, ids: p.ids, van: { dag: Math.floor(p.start / 1440), min: p.start % 1440, lijn: p.eerste }, tot: { dag: Math.floor(p.eind / 1440), min: p.eind % 1440, lijn: p.laatste } }));
 }
 export const uurVan = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
@@ -86,4 +86,37 @@ export function materiaalVoorstel(p, kva) {
   if (p.soort !== 'vast') uit.push({ naam: 'Aardingspen met kabel', aantal: 1 });
   const heeft = new Set((p.materiaal || []).map((m) => (m.naam || '').trim().toLowerCase()));
   return uit.filter((m) => !heeft.has(m.naam.toLowerCase())).map((m) => ({ id: nieuwId(), ...m }));
+}
+
+// Een periode (minuten sinds dag 0, zoals periodes() ze geeft) terug naar lijnen: één per dag. dagVanNr(n) geeft
+// { anker, dag } van een dagnummer. Gebruikt als een balk in de tijdlijn versleept wordt.
+export function lijnenVoorPeriode(start, eind, dagVanNr) {
+  const uit = [];
+  for (let d = Math.floor(start / 1440); d * 1440 < eind; d++) {
+    const a = Math.max(start, d * 1440) - d * 1440; const b = Math.min(eind, (d + 1) * 1440) - d * 1440;
+    if (b <= a) continue;
+    const dag = dagVanNr(d);
+    uit.push({ id: nieuwId(), anker: dag.anker, dag: dag.dag, van: uurVan(a), tot: uurVan(b % 1440) });
+  }
+  return uit;
+}
+// Eén periode van een lijst lijnen vervangen door een nieuwe (start, eind in minuten).
+export function vervangPeriode(lijnen, periode, start, eind, dagVanNr) {
+  const weg = new Set(periode.ids);
+  return [...(lijnen || []).filter((l) => !weg.has(l.id)), ...lijnenVoorPeriode(start, eind, dagVanNr)];
+}
+
+// Wat er veranderde tegenover de vorige versie van de export. vorige en nu: { [puntId]: { naam, velden: { label: tekst } } }.
+// Uit: per stroompunt 'Toegevoegd' of 'Gewijzigd: Draaitijd, Verbruikers', en de namen van wat geschrapt is.
+export function versieVerschil(vorige, nu) {
+  const tags = {}; const geschrapt = [];
+  for (const [id, p] of Object.entries(nu || {})) {
+    const oud = vorige?.[id];
+    if (!oud) { tags[id] = 'Toegevoegd'; continue; }
+    const labels = [...new Set([...Object.keys(oud.velden || {}), ...Object.keys(p.velden || {})])].filter((k) => (oud.velden?.[k] || '') !== (p.velden?.[k] || ''));
+    if (oud.naam !== p.naam) labels.unshift('Naam');
+    if (labels.length) tags[id] = `Gewijzigd: ${labels.join(', ')}`;
+  }
+  for (const [id, p] of Object.entries(vorige || {})) if (!nu?.[id]) geschrapt.push(p.naam);
+  return { tags, geschrapt };
 }

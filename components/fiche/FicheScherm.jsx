@@ -21,7 +21,8 @@ import TabMobiliteit from './TabMobiliteit';
 import { TabOverzicht, TabNotitiesPagina, TabInfo, ALLE_TABS } from './TabOverig';
 import { opId } from './data';
 import { SkeletFiche } from '../Skelet';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Icoon } from '../maps/iconen';
 import Delen from '../maps/Delen';
 
 const TAB_GELDIG = (t) => ALLE_TABS.some(([k]) => k === t);
@@ -35,6 +36,12 @@ export default function FicheScherm({ planId }) {
   const elementenMap = useMemo(() => new Map((f.elementen || []).map((e) => [e.id, e])), [f.elementen]);
   // De tab en wat erin open staat, staan in de adresbalk: vorige, volgende en vernieuwen werken.
   const [tab] = useUrlStaat('tab', 'overzicht', { geldig: TAB_GELDIG });
+  // De tweede rij begint recht onder haar hoofdtab, zodat je ziet waar ze bij hoort.
+  const navRef = useRef(null); const [subLinks, setSubLinks] = useState(28);
+  useLayoutEffect(() => {
+    const meet = () => { const b = navRef.current?.querySelector('[data-groep="aan"]'); const k = navRef.current?.closest('.pf-kop'); if (b && k) setSubLinks(Math.max(28, Math.round(b.getBoundingClientRect().left - k.getBoundingClientRect().left) + 12)); };
+    meet(); window.addEventListener('resize', meet); return () => window.removeEventListener('resize', meet);
+  }, [tab, f.laden]);
   const naar = (t, extra = {}) => { zetUrl({ tab: t === 'overzicht' ? null : t, lev: null, weergave: null, zonder: null, punt: null, onderdeel: null, taak: null, export: null, ...extra }); window.scrollTo(0, 0); };
 
   if (f.laden) return <SkeletFiche />;
@@ -67,16 +74,16 @@ export default function FicheScherm({ planId }) {
         <div className="pf-kopregel">
           <h1 className="t-titel">{plan.naam}</h1>
           <span className="pf-kopknoppen">
-            <button className="t-knop" onClick={() => setDelen(true)}>Delen en exporteren</button>
-            <a className="t-knop hoofd" href={`/maps/${plan.id}`} style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>Open het plan</a>
+            <button className="t-knop pf-kopknop" title="Delen en exporteren" onClick={() => setDelen(true)}><Icoon naam="link" maat={16} />Delen</button>
+            <a className="t-knop hoofd pf-kopknop" title="Open het plan op de kaart" href={`/maps/${plan.id}`}><Icoon naam="kaart" maat={16} />Plan</a>
           </span>
         </div>
         <div className="pf-meta">{meta}</div>
-        <nav className="t-tabs" role="tablist" aria-label="Onderdelen van de fiche">
-          {menu.map((m) => <button key={m.k} role="tab" aria-selected={m.aan} className={m.aan ? 'aan' : ''} onClick={() => { if (!m.aan || !m.leden) naar(m.naar); }}>{m.k === 'notities' && notOpen ? `${m.n} · ${notOpen}` : m.n}</button>)}
+        <nav className="t-tabs" role="tablist" aria-label="Onderdelen van de fiche" ref={navRef}>
+          {menu.map((m) => <button key={m.k} role="tab" aria-selected={m.aan} data-groep={m.leden && m.aan ? 'aan' : undefined} className={m.aan ? 'aan' : ''} onClick={() => { if (!m.aan || !m.leden) naar(m.naar); }}>{m.k === 'notities' && notOpen ? `${m.n} · ${notOpen}` : m.n}</button>)}
         </nav>
       </div>
-      {sub && <nav className="pf-subkop" aria-label="Onderdelen van Materialen">{sub.map(([k, n]) => <button key={k} aria-current={actief === k ? 'page' : undefined} className={actief === k ? 'aan' : ''} onClick={() => naar(k)}>{n}</button>)}</nav>}
+      {sub && <nav className="pf-subkop" aria-label="Onderdelen van Materialen" style={{ paddingLeft: subLinks }}>{sub.map(([k, n]) => <button key={k} aria-current={actief === k ? 'page' : undefined} className={actief === k ? 'aan' : ''} onClick={() => naar(k)}>{n}</button>)}</nav>}
       {f.fout && <div className="pf-romp" style={{ paddingBottom: 0 }}><div className="t-melding fout">{f.fout}</div></div>}
       {actief === 'overzicht' && <TabOverzicht f={f} naar={naar} />}
       {actief === 'planning' && <TabPlanning f={f} planId={planId} naar={naar} />}

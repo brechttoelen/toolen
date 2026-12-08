@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { codeVan, vrijeCode, lijnMinuten, totaalUren, periodes, kopieVolgendeDag, samenstellingTekst, kwTotaal, kvaNodig, materiaalVoorstel } from "../components/fiche/stroomnoden";
+import { codeVan, vrijeCode, lijnMinuten, totaalUren, periodes, kopieVolgendeDag, samenstellingTekst, kwTotaal, kvaNodig, materiaalVoorstel, lijnenVoorPeriode, vervangPeriode, versieVerschil } from "../components/fiche/stroomnoden";
 
 describe("stroomnoden", () => {
   it("geeft letters A, Z, AA", () => {
@@ -37,5 +37,20 @@ describe("stroomnoden", () => {
     const v = materiaalVoorstel({ soort: "opwekking", materiaal: [{ naam: "aardingspen met kabel" }] }, 60);
     expect(v.map((m: { naam: string }) => m.naam)).toEqual(["Verdeelkast 125 A", "Kabel 125 A, 5 m"]);
     expect(materiaalVoorstel({ soort: "vast", materiaal: [] }, 0)).toEqual([]);
+  });
+  it("maakt van een versleepte periode weer lijnen per dag", () => {
+    const dagVanNr = (n: number) => ({ anker: "start", dag: n });
+    const l = lijnenVoorPeriode(720, 2 * 1440 + 1320, dagVanNr);
+    expect(l.map((x: { dag: number; van: string; tot: string }) => [x.dag, x.van, x.tot])).toEqual([[0, "12:00", "00:00"], [1, "00:00", "00:00"], [2, "00:00", "22:00"]]);
+    const lijnen = [{ id: "a", dag: 0, van: "12:00", tot: "00:00" }, { id: "b", dag: 1, van: "00:00", tot: "22:00" }, { id: "c", dag: 5, van: "07:00", tot: "19:00" }];
+    const [p] = periodes(lijnen, (x: { dag: number }) => x.dag);
+    expect(p.ids).toEqual(["a", "b"]);
+    const nieuw = vervangPeriode(lijnen, p, p.start + 60, p.eind, dagVanNr);
+    expect(nieuw.map((x: { dag: number; van: string; tot: string }) => [x.dag, x.van, x.tot])).toEqual([[5, "07:00", "19:00"], [0, "13:00", "00:00"], [1, "00:00", "22:00"]]);
+  });
+  it("vergelijkt twee versies van de export", () => {
+    const v = versieVerschil({ a: { naam: "A", velden: { Draaitijd: "x", Materiaal: "m" } }, c: { naam: "Weg", velden: {} } }, { a: { naam: "A", velden: { Draaitijd: "y", Materiaal: "m" } }, b: { naam: "B", velden: {} } });
+    expect(v.tags).toEqual({ a: "Gewijzigd: Draaitijd", b: "Toegevoegd" });
+    expect(v.geschrapt).toEqual(["Weg"]);
   });
 });

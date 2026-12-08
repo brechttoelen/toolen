@@ -3786,3 +3786,10 @@ html:has(.dl-pagina), body:has(.dl-pagina) { overflow-x: hidden; max-width: 100%
   .dl-pagina .fm-deelkop.bundel:not(.open) .fm-deel-tools { display: none; }
   .dl-pagina .fm-deelkop.bundel > span { display: none; }
 }
+
+/* Eigen uren van een verbruiker in het eigenschappenpaneel. */
+.fm-sturen { display: flex; flex-direction: column; gap: 6px; }
+.fm-stuur { display: grid; grid-template-columns: minmax(0, 1fr) 56px 56px 22px; gap: 6px; align-items: center; }
+.fm-stuur input { height: 30px; box-sizing: border-box; min-width: 0; width: 100%; padding: 0 6px; font-size: 12.5px; text-align: center; font-variant-numeric: tabular-nums; }
+.fm-stuur .pf-dag input { text-align: left; border-radius: 0; }
+.fm-stuur .fm-x { border: 0; background: none; font-size: 16px; color: #6B7280; cursor: pointer; padding: 0; }
