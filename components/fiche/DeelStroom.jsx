@@ -1,0 +1,170 @@
+'use client';
+
+// Tab "Stroom" van een gedeelde link: het overzicht uit de fiche, alleen lezen en altijd de laatste stand.
+// Links de stroompunten (buiten en binnen) of één stroompunt met zijn gegevens, verbruikers en materiaal; rechts de
+// kaart in grijs met de letters van de stroompunten, of de nummers van de verbruikers van het open stroompunt.
+// Rekent met dezelfde code als de fiche en de PDF (stroomOverzicht), dus de drie tonen altijd hetzelfde.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import './fiche.css';
+import { sb } from '../maps/db';
+import { isStroomVa } from '../maps/vasteAansluitingen';
+import { SkeletRijen } from '../Skelet';
+import { stroomOverzicht, voorPartij, partijNaam } from './stroomOverzicht';
+import { wedstrijd, datumTekst } from './dagen';
+
+const NAVY = '#022056';
+const getalTekst = (n) => (n == null || n === '' ? '' : Number(n).toLocaleString('nl-BE'));
+
+// De kaart: luchtfoto in grijs, bolletjes erop. punten = [{ c: [lng, lat], t: 'A' of '3', groot }], lijnen = [[van, naar]].
+function Kaart({ plan, punten, lijnen = [], sleutel, onKies = null }) {
+  const gast = useRef(null); const k = useRef(null); const [fout, setFout] = useState(false);
+  useEffect(() => {
+    let weg = false;
+    (async () => {
+      try {
+        const [mod, og] = await Promise.all([import('maplibre-gl'), import('../maps/ondergronden')]);
+        if (weg || !gast.current) return;
+        const maplibregl = mod.default?.Map ? mod.default : mod;
+        og.registreerProtocollen();
+        try { og.kiesFotoVl(plan.instellingen); } catch { /* standaard luchtfoto */ }
+        const start = Array.isArray(plan.centrum) ? plan.centrum : [4.4, 50.9];
+        const map = new maplibregl.Map({ container: gast.current, style: og.basisStijl('luchtfoto', start), center: start, zoom: 15, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
+        map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+        k.current = { map, maplibregl, markers: [], klaar: new Promise((ok) => map.once('load', () => {
+          map.addSource('ds-lijn', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+          map.addLayer({ id: 'ds-lijn', type: 'line', source: 'ds-lijn', paint: { 'line-color': NAVY, 'line-width': 1.4, 'line-dasharray': [2, 2] } });
+          try { og.klapBronvermeldingIn(map); } catch { /* blijft open */ }
+          ok();
+        })) };
+        teken();
+      } catch (e) { console.error('kaart stroom', e); if (!weg) setFout(true); }
+    })();
+    return () => { weg = true; try { k.current?.map.remove(); } catch { /* al weg */ } k.current = null; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const teken = async () => {
+    const x = k.current; if (!x) return; await x.klaar; if (k.current !== x) return;
+    x.markers.forEach((m) => m.remove()); x.markers = [];
+    for (const p of punten) {
+      const el = document.createElement(onKies && p.id ? 'button' : 'div'); el.className = `dl-stbol${p.groot ? ' groot' : ''}`; el.textContent = p.t;
+      if (p.titel) el.title = p.titel;
+      if (onKies && p.id) { el.type = 'button'; el.setAttribute('aria-label', p.titel || p.t); el.addEventListener('click', () => onKies(p.id)); }
+      x.markers.push(new x.maplibregl.Marker({ element: el }).setLngLat(p.c).addTo(x.map));
+    }
+    x.map.getSource('ds-lijn')?.setData({ type: 'FeatureCollection', features: lijnen.map(([a, b]) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [a, b] } })) });
+    const cs = punten.map((p) => p.c);
+    if (cs.length === 1) x.map.jumpTo({ center: cs[0], zoom: 18 });
+    else if (cs.length) { const b = cs.reduce((a, c) => [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[2], c[0]), Math.max(a[3], c[1])], [Infinity, Infinity, -Infinity, -Infinity]); x.map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 60, maxZoom: 19, duration: 0 }); }
+  };
+  useEffect(() => { teken(); }, [sleutel]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <div className="dl-stkaart" ref={gast}>{fout && <span className="stand">De kaart kon niet laden.</span>}{!fout && !punten.length && <span className="stand">Niets van dit stroompunt staat op de kaart.</span>}</div>;
+}
+
+export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onKaart = null }) {
+  const [d, setD] = useState(undefined);
+  const [open, setOpen] = useState(null);
+  const [zicht, setZicht] = useState('punten'); // punten | algemeen
+  const [bezig, setBezig] = useState('');
+  useEffect(() => { sb().schema('maps').rpc('deel_link_stroom', { p_token: token, p_deel: deel }).then(({ data }) => setD(data || null), () => setD(null)); }, [token, deel]);
+  const ov = useMemo(() => (d ? stroomOverzicht({ plan: d.plan, items: d.items || [], elementenMap: new Map((d.elementen || []).map((e) => [e.id, e])), vast: (d.vast || []).filter(isStroomVa), stroompunten: d.stroompunten || [], leveranciers: d.leveranciers || [], taken: d.taken || [], taakDagen: d.taak_dagen || [] }) : null), [d]);
+  const punten = useMemo(() => (ov ? ov.volledig().map((p) => voorPartij(p, d.partij || null)).filter(Boolean) : []), [ov, d]);
+  if (d === undefined) return <div className="dl-st"><div className="dl-stlinks"><SkeletRijen rijen={6} kolommen={[34, "1fr", 110]} /></div></div>;
+  if (!d) return <div className="dl-st"><div className="dl-stlinks"><p className="dl-stleeg">Dit onderdeel is niet beschikbaar.</p></div></div>;
+
+  const plan = d.plan; const sn = plan.instellingen?.stroomnoden || {}; const versie = sn.versie?.nr ? sn.versie : null;
+  const p = open ? punten.find((x) => x.id === open) || null : null;
+  const buiten = punten.filter((x) => !x.binnen); const binnen = punten.filter((x) => x.binnen);
+  const algemeen = d.partij ? [] : (sn.materiaal || []).filter((m) => m.naam);
+  const permanentie = d.partij ? [] : ov.periodesVan(sn.permanentie);
+
+  // De PDF: dezelfde als "Stroomnoden voor de leverancier" in de fiche. Met kaart als de link ook het plan deelt.
+  const pdf = async () => {
+    if (bezig) return;
+    setBezig('PDF maken…');
+    try {
+      const [{ stroomnodenPdf }, volPlan] = await Promise.all([import('./stroomnodenPdf'), laadPlan ? laadPlan() : Promise.resolve(null)]);
+      const w = wedstrijd(plan);
+      const kop = [
+        ['Event', [d.event, plan.naam].filter(Boolean).join(' · ')], ['Locatie', plan.locatie || ''],
+        ['Wedstrijd', w ? (w.lengte > 1 ? `${datumTekst(w.van)} tot ${datumTekst(w.tot, true)}` : datumTekst(w.van, true)) : ''],
+        ['Voor', d.partij ? partijNaam(d.leveranciers, d.partij) : wie],
+        ['Permanentie', permanentie.join('\n')],
+      ].filter(([, v]) => v);
+      const gegevens = {
+        sub: [`${punten.length} ${punten.length === 1 ? 'stroompunt' : 'stroompunten'}`, versie ? `versie ${versie.nr}` : ''].filter(Boolean).join(' · '),
+        kop, kaart: !!volPlan, geschrapt: [], punten: punten.map((x) => ({ ...x, tag: '' })),
+        materiaal: algemeen.map((m) => ({ ...m, aantal: getalTekst(m.aantal) })),
+      };
+      const bron = volPlan || { plan, lagen: [], items: d.items || [], elementen: d.elementen || [] };
+      const { doc } = await stroomnodenPdf({ plan: { ...plan, ...(bron.plan || {}) }, lagen: bron.lagen || [], items: (bron.items || []).filter((i) => !i.vast), elementenMap: new Map((bron.elementen || []).map((e) => [e.id, e])), gegevens, voortgang: (t) => setBezig(`PDF maken: ${t}`) });
+      doc.save(`stroomnoden ${plan.naam}${versie ? ` v${versie.nr}` : ''}.pdf`.replace(/[\\/:*?"<>|]/g, ''));
+    } catch (e) { console.error('pdf stroom', e); }
+    setBezig('');
+  };
+
+  const kaartPunten = p
+    ? [p.pos && { c: p.pos, t: p.code || '•', groot: true, titel: p.naam }, p.netPos && { c: p.netPos, t: 'Net', groot: true, titel: 'Vaste aansluiting erbij' }, ...p.verbruikers.filter((v) => v.pos).map((v) => ({ c: v.pos, t: String(v.nr), titel: v.naam.split('\n')[0] }))].filter(Boolean)
+    : punten.filter((x) => x.pos).map((x) => ({ c: x.pos, t: x.code || '•', groot: true, id: x.id, titel: x.naam }));
+  const kaartLijnen = p && p.pos ? [...p.verbruikers.filter((v) => v.pos).map((v) => [p.pos, v.pos]), ...(p.netPos ? [[p.pos, p.netPos]] : [])] : [];
+
+  const rij = (x) => (
+    <button key={x.id} type="button" className="dl-strij" onClick={() => setOpen(x.id)}>
+      <b className="code">{x.code}</b>
+      <span className="midden"><b>{x.naam}</b>{x.sub && <span>{x.sub}</span>}<span>{x.oplossing}</span>{x.draaitijd && <span className="u">{x.draaitijd.split('\n').length > 1 ? `${x.draaitijd.split('\n')[0]} · ${x.draaitijd.split('\n').length} periodes` : x.draaitijd}</span>}</span>
+      <span className="aantal u">{x.verbruikers.length} {x.verbruikers.length === 1 ? 'verbruiker' : 'verbruikers'}</span>
+    </button>
+  );
+  const metWie = p ? p.verbruikers.some((v) => v.wie) : false; const metUren = p ? p.verbruikers.some((v) => v.uren) : false;
+  const kol = `26px minmax(0, 1fr) 104px${metWie ? ' 120px' : ''} 40px${metUren ? ' 170px' : ''}`;
+
+  return (
+    <div className={`dl-st${p ? ' open' : ''}`}>
+      <div className="dl-stlinks">
+        {!p && <>
+          <div className="dl-stkop">
+            <div className="titel"><h1>Stroom</h1><span>{punten.length} {punten.length === 1 ? 'stroompunt' : 'stroompunten'}{versie ? ` · versie ${versie.nr} van ${new Date(versie.op).toLocaleDateString('nl-BE', { day: 'numeric', month: 'short' })}` : ''}</span></div>
+            <div className="knoppen">
+              <div className="dl-stseg">{[['punten', 'Stroompunten'], (algemeen.length > 0 || permanentie.length > 0) && ['algemeen', 'Algemeen']].filter(Boolean).map(([k, n]) => <button key={k} type="button" className={zicht === k ? 'aan' : ''} aria-pressed={zicht === k} onClick={() => setZicht(k)}>{n}</button>)}</div>
+              <span style={{ flex: 1 }} />
+              <button type="button" className="dl-stknop" disabled={!!bezig || !punten.length} onClick={pdf}>{bezig || 'PDF'}</button>
+            </div>
+          </div>
+          {zicht === 'punten' && <>
+            {!punten.length && <p className="dl-stleeg">Er zijn nog geen stroompunten.</p>}
+            {buiten.length > 0 && <div className="dl-stgroep">Buiten</div>}
+            {buiten.map(rij)}
+            {binnen.length > 0 && <div className="dl-stgroep">Binnenlocaties</div>}
+            {binnen.map(rij)}
+          </>}
+          {zicht === 'algemeen' && <div className="dl-stblad">
+            {permanentie.length > 0 && <section className="dl-stblok"><h3>Permanentie</h3>{permanentie.map((t) => <div key={t} className="feit"><span className="u" style={{ gridColumn: '1 / -1' }}>{t}</span></div>)}</section>}
+            {algemeen.length > 0 && <section className="dl-stblok"><h3>Algemeen materiaal</h3>{algemeen.map((m) => <div key={m.id || m.naam} className="feit"><span className="u">{getalTekst(m.aantal)}</span><span>{m.naam}{m.waarvoor ? ` · ${m.waarvoor}` : ''}</span></div>)}</section>}
+          </div>}
+        </>}
+        {p && <div className="dl-stblad">
+          <div className="dl-stterug"><button type="button" onClick={() => setOpen(null)}>‹ Alle stroompunten</button>{onKaart && p.itemIds.length > 0 && <button type="button" onClick={() => onKaart(p.itemIds)}>Toon op het plan</button>}</div>
+          <div className="dl-stnaam"><b>{p.code}</b><h1>{p.naam}</h1>{p.sub && <span>{p.sub}</span>}</div>
+          <section className="dl-stblok">
+            <h3>Wat er moet staan</h3>
+            {p.rijen.map(([l, v]) => <div key={l} className="feit"><span>{l}</span><span className="waarde">{v}</span></div>)}
+            {!p.rijen.length && <div className="feit"><span>–</span></div>}
+          </section>
+          {p.verbruikers.length > 0 && <section className="dl-stblok">
+            <h3>Verbruikers<small>{p.verbruikers.length} op dit stroompunt</small></h3>
+            <div className="tabel"><div className="vb kop" style={{ gridTemplateColumns: kol }}><span>Nr</span><span>Verbruiker</span><span>Aansluiting</span>{metWie && <span>Sluit aan</span>}<span className="r">kW</span>{metUren && <span>Uren</span>}</div>
+              {p.verbruikers.map((v) => { const [naam, ...rest] = v.naam.split('\n'); return (
+                <div key={v.nr} className="vb" style={{ gridTemplateColumns: kol }}>
+                  <b className="nr u">{v.nr}</b><span className="nm"><b>{naam}</b>{rest.length > 0 && <span>{rest.join(' ')}</span>}</span><span className="u">{v.aansluiting || '–'}</span>{metWie && <span>{v.wie || '–'}</span>}<span className="r u">{v.kw || '–'}</span>{metUren && <span className="u klein">{v.uren || 'Volgt het stroompunt'}</span>}
+                </div>
+              ); })}
+            </div>
+          </section>}
+          {p.materiaal.length > 0 && <section className="dl-stblok"><h3>Materiaal</h3>{p.materiaal.map((m) => <div key={m.naam} className="feit"><span className="u">{m.aantal}</span><span>{m.naam}</span></div>)}</section>}
+        </div>}
+      </div>
+      <div className="dl-strechts">
+        {(!p || !p.binnen || kaartPunten.length > 0) && <Kaart plan={plan} punten={kaartPunten} lijnen={kaartLijnen} sleutel={`${open || ''}|${punten.length}|${zicht}`} onKies={p ? null : (id) => setOpen(id)} />}
+      </div>
+    </div>
+  );
+}

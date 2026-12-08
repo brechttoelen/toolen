@@ -136,6 +136,16 @@ export default function Delen({
   const [sel, setSel] = useState(() => new Set());
   const [open, setOpen] = useState(() => new Set()); // opengeklapte reeksen
   const [fiches, setFiches] = useState([]);
+  // Onderdeel Stroom: de partijen die een stroompunt leveren of een verbruiker aansluiten.
+  const [stroomLev, setStroomLev] = useState([]);
+  useEffect(() => {
+    if (!heeftModule('fiche')) return;
+    maps().from('stroompunten').select('leverancier_id, verbruikers').eq('plan_id', plan.id).then(({ data }) => setStroomLev((data || []).flatMap((x) => [x.leverancier_id, ...(Array.isArray(x.verbruikers) ? x.verbruikers.map((v) => v?.partij) : [])]).filter(Boolean)), () => {});
+  }, [plan.id]);
+  const stroomPartijen = useMemo(() => {
+    const ids = new Set([...stroomLev, ...items.map((x) => x.velden?.stroom?.partij).filter(Boolean)]);
+    return [...leveranciers.filter((l) => ids.has(l.id)).map((l) => ({ id: l.id, naam: l.naam })).sort((a, b) => a.naam.localeCompare(b.naam, 'nl')), ...(ids.has('eigen') ? [{ id: 'eigen', naam: 'Organisator' }] : [])];
+  }, [stroomLev, items, leveranciers]);
   const [bulkDatum, setBulkDatum] = useState('');
   useEffect(() => {
     maps().from('site_leveranciers').select('id, deel_token, leverancier_id, leveranciers(naam)').eq('plan_id', plan.id).not('deel_token', 'is', null)
@@ -449,6 +459,7 @@ export default function Delen({
                     {heeftModule('fiche') && !heeft('planning') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'planning', naam: 'Planning' })}>+ Planning</button>}
                     {heeftModule('fiche') && !heeft('locaties') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'locaties', naam: 'Locaties' })}>+ Locaties</button>}
                     {heeftModule('fiche') && !heeft('contacten') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'contacten', naam: 'Contacten', contacten: {} })}>+ Contacten</button>}
+                    {heeftModule('fiche') && !heeft('stroom') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'stroom', naam: 'Stroom' })}>+ Stroom</button>}
                   </div>
                 )}
                 <div className="fm-dl-heel">
@@ -574,6 +585,14 @@ export default function Delen({
                       const v = d.tonen?.[k] ?? std;
                       return [v, t, () => zetDeel({ tonen: { ...(d.tonen || {}), [k]: !v } })];
                     }))}
+                  </>
+                )}
+                {d?.soort === 'stroom' && (
+                  <>
+                    <b className="fm-dl-h">Stroom instellen</b>
+                    <span className="fm-dl-k">Voor wie</span>
+                    {toggles([[!d.partij, 'Iedereen samen', () => zetDeel({ partij: undefined })], ...stroomPartijen.map((x) => [d.partij === x.id, x.naam, () => zetDeel({ partij: d.partij === x.id ? undefined : x.id })])])}
+                    <p className="fm-sub">Eén partij ziet haar eigen stroompunten volledig, en van de andere enkel wat zij aansluit.</p>
                   </>
                 )}
                 {d?.soort === 'contacten' && (

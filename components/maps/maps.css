@@ -3793,3 +3793,67 @@ html:has(.dl-pagina), body:has(.dl-pagina) { overflow-x: hidden; max-width: 100%
 .fm-stuur input { height: 30px; box-sizing: border-box; min-width: 0; width: 100%; padding: 0 6px; font-size: 12.5px; text-align: center; font-variant-numeric: tabular-nums; }
 .fm-stuur .pf-dag input { text-align: left; border-radius: 0; }
 .fm-stuur .fm-x { border: 0; background: none; font-size: 16px; color: #6B7280; cursor: pointer; padding: 0; }
+
+/* Deellink, tab Stroom: links de lijst of één stroompunt, rechts de kaart in grijs met letters en nummers. */
+.dl-st { display: flex; height: calc(100vh - 52px); background: #F7F8FA; font-size: 13px; }
+.dl-stlinks { width: 470px; flex: none; background: #fff; border-right: 1px solid #E4E7EC; overflow-y: auto; }
+.dl-st.open .dl-stlinks { width: min(760px, 56vw); background: #F7F8FA; }
+.dl-strechts { flex: 1; min-width: 0; position: relative; }
+.dl-stkaart { position: absolute; inset: 0; background: #DCDFE4; }
+.dl-stkaart .maplibregl-canvas { filter: grayscale(1) brightness(1.12) contrast(0.9); }
+.dl-stkaart .stand { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #5B6472; z-index: 1; pointer-events: none; }
+.dl-stbol { all: unset; box-sizing: border-box; width: 24px; height: 24px; border-radius: 50%; background: #0B4FB3; color: #fff; border: 2px solid #fff; display: flex; align-items: center; justify-content: center; font: 700 11px/1 var(--font-sans, 'IBM Plex Sans'), system-ui, sans-serif; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
+.dl-stbol.groot { min-width: 32px; width: auto; height: 32px; padding: 0 7px; border-radius: 16px; background: #022056; font-size: 13.5px; }
+button.dl-stbol { cursor: pointer; }
+button.dl-stbol:focus-visible { outline: 3px solid #9CCBF5; }
+.dl-stkop { padding: 16px 18px 12px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #E4E7EC; }
+.dl-stkop .titel { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.dl-stkop h1 { margin: 0; font-size: 20px; }
+.dl-stkop .titel span { color: #5B6472; }
+.dl-stkop .knoppen { display: flex; gap: 8px; align-items: center; }
+.dl-stseg { display: flex; }
+.dl-stseg button, .dl-stknop { font: inherit; font-size: 12.5px; font-weight: 600; padding: 7px 14px; border: 1px solid #D5D9E0; background: #fff; color: #101828; cursor: pointer; margin-left: -1px; border-radius: 0; }
+.dl-stseg button:first-child { margin-left: 0; }
+.dl-stseg button.aan { background: #022056; border-color: #022056; color: #fff; }
+.dl-stknop { margin-left: 0; border-color: #C4CAD4; }
+.dl-stknop:disabled { color: #5B6472; cursor: default; }
+.dl-stgroep { padding: 8px 18px; background: #0B1F3F; color: #fff; font-size: 12.5px; font-weight: 700; }
+.dl-strij { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 18px; border-bottom: 1px solid #EEF0F3; cursor: pointer; }
+.dl-strij:hover { background: #F1F5FB; }
+.dl-strij:focus-visible { outline: 2px solid #0B5FD0; outline-offset: -2px; }
+.dl-strij .code { font-size: 16px; color: #022056; }
+.dl-strij .midden { min-width: 0; display: flex; flex-direction: column; }
+.dl-strij .midden b { font-weight: 600; }
+.dl-strij .midden span, .dl-strij .aantal { color: #5B6472; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-st .u { font-variant-numeric: tabular-nums; }
+.dl-stleeg { padding: 18px; color: #5B6472; }
+.dl-stblad { padding: 16px 18px 40px; display: flex; flex-direction: column; gap: 14px; }
+.dl-stterug { display: flex; justify-content: space-between; gap: 12px; }
+.dl-stterug button { all: unset; cursor: pointer; color: #0B4FB3; font-size: 12.5px; }
+.dl-stterug button:hover { color: #022056; }
+.dl-stterug button:focus-visible { outline: 2px solid #0B5FD0; outline-offset: 2px; }
+.dl-stnaam { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.dl-stnaam > b { font-size: 24px; color: #022056; }
+.dl-stnaam h1 { margin: 0; font-size: 22px; }
+.dl-stnaam span { color: #5B6472; }
+.dl-stblok { background: #fff; border: 1px solid #E4E7EC; }
+.dl-stblok h3 { margin: 0; padding: 11px 18px; font-size: 14px; display: flex; gap: 10px; align-items: baseline; }
+.dl-stblok h3 small { font-weight: 400; color: #5B6472; font-size: 12px; }
+.dl-stblok .feit { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; padding: 8px 18px; border-top: 1px solid #EEF0F3; }
+.dl-stblok .feit > span:first-child { color: #5B6472; }
+.dl-stblok .feit .waarde { white-space: pre-line; }
+.dl-stblok .tabel { overflow-x: auto; }
+.dl-stblok .vb { display: grid; gap: 10px; align-items: center; padding: 8px 18px; border-top: 1px solid #EEF0F3; min-width: 520px; }
+.dl-stblok .vb.kop { background: #F1F3F6; font-size: 11.5px; font-weight: 600; color: #5B6472; padding-top: 7px; padding-bottom: 7px; }
+.dl-stblok .vb .nr { color: #0B4FB3; }
+.dl-stblok .vb .nm { min-width: 0; display: flex; flex-direction: column; }
+.dl-stblok .vb .nm b { font-weight: 600; }
+.dl-stblok .vb .nm span { color: #5B6472; font-size: 12px; }
+.dl-stblok .vb .r { text-align: right; }
+.dl-stblok .vb .klein { color: #5B6472; font-size: 12px; white-space: pre-line; }
+@media (max-width: 760px) {
+  .dl-st { flex-direction: column-reverse; height: auto; min-height: calc(100vh - 52px); padding-bottom: 70px; }
+  .dl-stlinks, .dl-st.open .dl-stlinks { width: 100%; border-right: 0; overflow: visible; }
+  .dl-strechts { flex: none; height: 0; }
+  .dl-st.open .dl-strechts { height: 250px; }
+}

@@ -24,7 +24,7 @@ export const WERKPLEKKEN = [
   { id: 'brandingplan', naam: 'Brandingplan', module: 'branding' },
 ];
 
-export const SOORT_NAAM = { plan: 'Plan', drie: '3D', binnen: 'Binnenplan', werkplek: 'Werkplek', planning: 'Planning', locaties: 'Locaties', contacten: 'Contacten' };
+export const SOORT_NAAM = { plan: 'Plan', drie: '3D', binnen: 'Binnenplan', werkplek: 'Werkplek', planning: 'Planning', locaties: 'Locaties', contacten: 'Contacten', stroom: 'Stroom' };
 
 // Werkplek in de link (kaart met de info van die werkplek). Voorlopig enkel mobiliteit.
 export const LINK_WERKPLEKKEN = [{ id: 'mobiliteit', naam: 'Mobiliteit', module: 'signalisatie' }];
@@ -79,6 +79,7 @@ export function onderdeelMeta(d, { lagen, locaties = [] }) {
     return g ? (g.length ? g.join(', ') : 'Nog geen gebouw gekozen') : 'Alle gebouwen';
   }
   if (d.soort === 'contacten') { const c = d.contacten || {}; return c.enkel_sleutel ? 'Enkel hoofdcontacten' : c.categorieen?.length ? c.categorieen.join(', ') : 'Alle contacten'; }
+  if (d.soort === 'stroom') return d.partij ? 'Stroompunten en verbruikers van één partij' : 'Alle stroompunten, verbruikers, uren en materiaal';
   if (d.soort === 'drie') return 'In de link: draaien en zoomen. Niet in de PDF.';
   if (d.soort === 'binnen') return 'In de link: alle verdiepingen en inrichting. Niet in de PDF.';
   return '';

@@ -96,4 +96,5 @@ export const MIGRATIES: { naam: string; handmatig?: boolean; vervangen?: boolean
   { naam: "0093_deel_bundel" },
   { naam: "0094_stroompunten" },
   { naam: "0095_taken_stroompunt" },
+  { naam: "0096_deel_stroom" },
 ];
