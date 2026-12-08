@@ -262,7 +262,8 @@ export default function TabStroom({ f, naar }) {
   const bronVan = (p) => beeld.bronnen.find((b) => b.ref === refVan(p)) || null;
   const vanPunt = (p) => [...kaartV.filter((v) => v.punt === p.id), ...(p.verbruikers || [])];
   const periodesVan = (lijnen) => periodes(lijnen || [], dagNr).map((x) => periodeTekst(plan, x, volgende));
-  const draaitijd = (p) => { const ps = periodesVan(p.draaitijd); return ps.length ? `${ps[0]}${ps.length > 1 ? ` · +${ps.length - 1}` : ''}` : ''; };
+  // In het overzicht: van de eerste dag tot de laatste, ook als er dagen of uren tussen stilstaat.
+  const draaitijd = (p) => { const ps = periodes(p.draaitijd || [], dagNr); if (!ps.length) return ''; return ps.length === 1 ? periodeTekst(plan, ps[0], volgende) : `${periodeTekst(plan, { van: ps[0].van, tot: ps[ps.length - 1].tot }, volgende)} · ${ps.length} periodes`; };
   const takenVan = (p) => (f.d.taken || []).filter((t) => t.stroompunt_id === p.id).map((t) => ({ t, d: (f.d.taak_dagen || []).find((d) => d.taak_id === t.id) || null }))
     .sort((a, b) => (a.d ? dagNr(a.d) : 1e9) - (b.d ? dagNr(b.d) : 1e9) || String(a.d?.uur_van || '').localeCompare(String(b.d?.uur_van || '')));
 
