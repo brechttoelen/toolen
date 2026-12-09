@@ -284,7 +284,12 @@ export default function DeelWeergave({ token, deel = null, onData = null, boven 
     };
     map.once('style.load', start); map.once('load', start);
     const lagenIds = ['fm-punt', 'fm-tekst', 'fm-lijn-vol', 'fm-lijn-streep', 'fm-lijn-stip', 'fm-lijn-streeppunt', 'fm-stuk-vulling', 'fm-stuk-lijn-vol', 'fm-vulling', 'fm-patroon', 'fm-vloer', 'fm-vloer-lijn'];
+    // Aanraakscherm: een tik stuurt ook een nagebootste muisbeweging. Daar hoort geen zwarte ballon bij: die bleef
+    // staan naast (of in plaats van) het venster van het aangetikte item en is zelf niet aan te tikken.
+    let tikOp = 0;
+    map.getCanvas().addEventListener('touchstart', () => { tikOp = Date.now(); setZweef(null); }, { passive: true });
     map.on('click', (e) => {
+      setZweef(null);
       if (meetRef.current) { setMeetPunten((l) => [...l, [e.lngLat.lng, e.lngLat.lat]]); return; }
       // Veldpunt raken: ruime zone voor een vinger (en ook op de tekst eronder), het dichtste punt wint.
       const vpHit = () => {
@@ -307,6 +312,7 @@ export default function DeelWeergave({ token, deel = null, onData = null, boven 
       setGekozen(it0?.id || null);
     });
     map.on('mousemove', (e) => {
+      if (Date.now() - tikOp < 1200) return;
       const hits = map.queryRenderedFeatures(e.point, { layers: lagenIds.filter((l) => map.getLayer(l)) });
       map.getCanvas().style.cursor = hits.length ? 'pointer' : '';
       const id = hits[0]?.properties?.id || null;
