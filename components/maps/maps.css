@@ -3915,7 +3915,8 @@ body[data-stbinnen] .fm-binnenscherm { inset: 52px 0 0 min(760px, 56vw); z-index
 .dl-planfilter .dl-zoek { width: 260px; border: 1px solid #D5D9E0; padding: 0 10px; font: inherit; font-size: 13px; background: #fff; }
 .dl-planfilter .dl-soort select { max-width: 220px; }
 .dl-filterstand { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; color: #5B6472; font-variant-numeric: tabular-nums; }
-.dl-mfilter { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px 0; }
-.dl-mfilter .dl-zoek { flex: 1 1 100%; width: auto; height: 40px; border: 1px solid #D5D9E0; padding: 0 10px; font: inherit; font-size: 16px; background: #fff; }
-.dl-mfilter .dl-soort { flex: 1 1 140px; min-width: 0; }
-.dl-mfilter .dl-soort select { width: 100%; height: 40px; }
+.dl-mfilter { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 0 0; }
+.dl-mfilter .dl-zoek { width: 100%; box-sizing: border-box; height: 40px; border: 1px solid #D5D9E0; padding: 0 10px; font: inherit; font-size: 16px; background: #fff; }
+.dl-mfilter .keuzes { display: flex; gap: 6px; }
+.dl-mfilter .keuzes select { flex: 1 1 0; min-width: 0; height: 40px; border: 1px solid #D5D9E0; padding: 0 6px; font: inherit; font-size: 14px; color: #101828; background: #fff; }
+.dl-mfilter .keuzes select.aan { border-color: #022056; border-width: 2px; font-weight: 600; }

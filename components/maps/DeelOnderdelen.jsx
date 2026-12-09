@@ -149,11 +149,15 @@ export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocat
             </button>;
           })}
         </div>
-        <div className="dl-mfilter">{zoekVeld}{filterWie}{filterWaar}{teller}</div>
-        {soorten.length > 1 && <div className="dl-chips">
-          <button className={!soort ? 'aan' : ''} aria-pressed={!soort} onClick={() => setSoort('')}>{t.alleSoorten}</button>
-          {soorten.map((x) => <button key={x} className={soort === x ? 'aan' : ''} aria-pressed={soort === x} onClick={() => setSoort(soort === x ? '' : x)}>{x}</button>)}
-        </div>}
+        <div className="dl-mfilter">
+          {zoekVeld}
+          <div className="keuzes">
+            {soorten.length > 1 && <select value={soort} aria-label={t.soort} className={soort ? 'aan' : ''} onChange={(e) => setSoort(e.target.value)}><option value="">{t.alleSoorten}</option>{soorten.map((x) => <option key={x}>{x}</option>)}</select>}
+            {wieLijst.length > 1 && <select value={wie} aria-label={t.wie} className={wie ? 'aan' : ''} onChange={(e) => setWie(e.target.value)}><option value="">{tz[1]}</option>{wieLijst.map((x) => <option key={x}>{x}</option>)}</select>}
+            {waarLijst.length > 1 && <select value={waar} aria-label={t.waar} className={waar ? 'aan' : ''} onChange={(e) => setWaar(e.target.value)}><option value="">{tz[2]}</option>{waarLijst.map((x) => <option key={x}>{x}</option>)}</select>}
+          </div>
+          {teller}
+        </div>
       </div>
       {!groepen.length && <p className="dl-leeg">{t.leeg}</p>}
       {groepen.map((g) => (
