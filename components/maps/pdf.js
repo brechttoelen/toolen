@@ -89,12 +89,39 @@ function wachtOpKaart(map, { ms = 120000, stil = 15000, onTegels = null } = {}) 
   });
 }
 
-async function tekenOndergrond({ ondergrond, centrum, schaal, kader, dpiDoel, onderleggers = [], onTegels = null }) {
+// Tablets en gsm's hebben veel minder grafisch geheugen: een kaart van 15 miljoen pixels komt daar als een zwart vlak
+// terug (de tekenlaag valt weg). Daar beginnen we kleiner.
+const zwakToestel = () => typeof navigator !== 'undefined' && (navigator.maxTouchPoints > 1 || /Android|iPhone|iPad/i.test(navigator.userAgent || ''));
+// Is het getekende beeld leeg (helemaal zwart of doorzichtig)? Een geldige kaart heeft altijd minstens de lichte achtergrond.
+function beeldLeeg(canvas) {
+  try {
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    if (gl?.isContextLost?.()) return true;
+    const cv = document.createElement('canvas'); cv.width = 24; cv.height = 16; const cx = cv.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(canvas, 0, 0, 24, 16); const d = cx.getImageData(0, 0, 24, 16).data;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 8 || d[i + 1] > 8 || d[i + 2] > 8) return false;
+    return true;
+  } catch { return false; }
+}
+
+// Tekent de ondergrond; komt het beeld leeg terug (te groot voor dit toestel), dan opnieuw op een lagere resolutie.
+async function tekenOndergrond(opties) {
+  let dpi = opties.dpiDoel; let laatste = null;
+  for (let poging = 0; poging < 3; poging++) {
+    laatste = await tekenOndergrondEens({ ...opties, dpiDoel: dpi, maxPx: (zwakToestel() ? 7e6 : 16e6) / (poging ? 2 ** poging : 1) });
+    if (!laatste.leeg) return laatste;
+    if (poging < 2) { try { laatste.map.remove(); laatste.doos.remove(); } catch {} }
+    dpi = Math.max(60, Math.round((laatste.dpi * 0.7) / 10) * 10);
+  }
+  return { ...laatste, beeld: null, melding: 'De ondergrond kon op dit toestel niet getekend worden; de PDF bevat enkel de items. Op een computer lukt het wel.' };
+}
+
+async function tekenOndergrondEens({ ondergrond, centrum, schaal, kader, dpiDoel, onderleggers = [], onTegels = null, maxPx = 16e6 }) {
   // Pixels: zo dicht mogelijk bij dpiDoel, maar binnen wat een browser aankan.
   let dpi = dpiDoel;
   const px = (d) => [Math.round((kader.b / 25.4) * d), Math.round((kader.h / 25.4) * d)];
   let [w, h] = px(dpi);
-  while ((w * h > 16e6 || w > 8000 || h > 8000) && dpi > 60) { dpi -= 10; [w, h] = px(dpi); }
+  while ((w * h > maxPx || w > 8000 || h > 8000) && dpi > 60) { dpi -= 10; [w, h] = px(dpi); }
   // Luchtfoto's hebben geen scherpere beelden dan ± zoom 19 (25 cm per pixel). Fijner
   // ophalen kost enkel veel meer tegels (4× per zoomstap) en dus wachttijd; de items
   // zelf blijven in de PDF scherp omdat ze als vectoren getekend worden.
@@ -122,11 +149,13 @@ async function tekenOndergrond({ ondergrond, centrum, schaal, kader, dpiDoel, on
     const volledig = await wachtOpKaart(map, { onTegels });
     let beeld = null;
     let melding = volledig ? '' : 'Niet alle kaarttegels kwamen op tijd binnen; de ondergrond kan onvolledig zijn.';
-    if (ondergrond !== 'leeg' || metOl.length) {
+    const leeg = (ondergrond !== 'leeg' || metOl.length > 0) && beeldLeeg(map.getCanvas());
+    if (leeg) melding = '';
+    if (!leeg && (ondergrond !== 'leeg' || metOl.length)) {
       try { beeld = map.getCanvas().toDataURL('image/jpeg', 0.88); }
       catch { melding = 'De kaartdienst laat niet toe dat de ondergrond in een PDF komt (CORS). De PDF bevat enkel de items.'; }
     }
-    return { beeld, melding, dpi, project: (c) => { const p = map.project(c); return [kader.x + (p.x / w) * kader.b, kader.y + (p.y / h) * kader.h]; }, map, doos };
+    return { beeld, melding, dpi, leeg, project: (c) => { const p = map.project(c); return [kader.x + (p.x / w) * kader.b, kader.y + (p.y / h) * kader.h]; }, map, doos };
   } catch (e) {
     map.remove(); doos.remove();
     throw e;
