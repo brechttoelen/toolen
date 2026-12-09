@@ -244,8 +244,10 @@ export default function Editor({ planId }) {
   const [plaatLeg, setPlaatLeg] = useState('vak');
   // Voertuigen: los plaatsen, of als parkeerrij langs een getekende lijn (straat).
   const [voertuigLeg, setVoertuigLeg] = useState('los');
+  const [vakGat, setVakGat] = useState(null); // id van het parkeervak waarvoor een uitsparing getekend wordt
   const [plaatsFractie, setPlaatsFractie] = useState(null);
   useEffect(() => { setPlaatsFractie(null); }, [gekozenElement?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (gereedschap !== 'vlak') setVakGat(null); }, [gereedschap]);
   const [doekPenseel, setDoekPenseel] = useState(null); // { itemId, doekId } om hekken op de kaart aan te klikken
   const [herkomstFilter, setHerkomstFilter] = useState(null); // enkel items van deze leverancier scherp (Lijsten › Stuklijst)
   const [focusLijst, setFocusLijst] = useState(null); // { ids: Set, label }: enkel deze items scherp (Toon op de kaart vanuit Leveranciers › Toewijzen)
@@ -391,7 +393,7 @@ export default function Editor({ planId }) {
 
   // Altijd verse waarden in kaart- en Terra Draw-handlers.
   const st = useRef({});
-  st.current = { mijnWp, binnen, doekPenseel, brandPenseel, vasthouden, items, lagen, elementen, gereedschap, gekozenElement, elementRot, elementAantal, lijnStuks, plaatLeg, voertuigLeg, plaatsFractie, actieveLaag, actieveFase, geselecteerd, schrijven, plan, fasen, snap, kalibratie, signZet, extra, plekItems, iso, vast, vastSel, vastMeer, werkruimte };
+  st.current = { mijnWp, binnen, doekPenseel, brandPenseel, vasthouden, items, lagen, elementen, gereedschap, gekozenElement, elementRot, elementAantal, lijnStuks, plaatLeg, voertuigLeg, vakGat, setVakGat, plaatsFractie, actieveLaag, actieveFase, geselecteerd, schrijven, plan, fasen, snap, kalibratie, signZet, extra, plekItems, iso, vast, vastSel, vastMeer, werkruimte };
 
   const lagenMap = useMemo(() => new Map(lagen.map((l) => [l.id, l])), [lagen]);
   const [doeken, setDoeken] = useState([]);
@@ -1564,10 +1566,10 @@ export default function Editor({ planId }) {
       let modus = TD_MODUS[gereedschap] || 'static';
       const perStuk = gekozenElement?.tekenwijze === 'lijn' && Number(gekozenElement.eenheid_m) > 0 && lijnStuks;
       const alsLijn = ((gekozenElement?.tekenwijze === 'lijn' && !perStuk) || (gekozenElement?.eigenschappen?.module && plaatLeg !== 'vak') || (voertuigLeg === 'lijn' && isVoertuig(gekozenElement))) && !isBouwElement(gekozenElement);
-      if (gereedschap === 'element') modus = alsLijn ? 'linestring' : 'static';
+      if (gereedschap === 'element') modus = alsLijn ? 'linestring' : voertuigLeg === 'vak' && isVoertuig(gekozenElement) ? 'polygon' : 'static';
       try { td.setMode(modus); } catch {}
     }
-    zetCursor(map, 'gereedschap', gereedschap === 'element' && (gekozenElement?.tekenwijze !== 'lijn' || isBouwElement(gekozenElement)) && !(gekozenElement?.eigenschappen?.module && plaatLeg !== 'vak') && !(voertuigLeg === 'lijn' && isVoertuig(gekozenElement)) ? 'crosshair' : ['punt', 'tekst', 'sector', 'veelhoek', 'ellips', 'meten', 'meten-vlak', 'maatlijn', 'knip', 'binnenlocatie', 'bouwer', 'lichtricht'].includes(gereedschap) ? 'crosshair' : '');
+    zetCursor(map, 'gereedschap', gereedschap === 'element' && (gekozenElement?.tekenwijze !== 'lijn' || isBouwElement(gekozenElement)) && !(gekozenElement?.eigenschappen?.module && plaatLeg !== 'vak') && !(voertuigLeg !== 'los' && isVoertuig(gekozenElement)) ? 'crosshair' : ['punt', 'tekst', 'sector', 'veelhoek', 'ellips', 'meten', 'meten-vlak', 'maatlijn', 'knip', 'binnenlocatie', 'bouwer', 'lichtricht'].includes(gereedschap) ? 'crosshair' : '');
     setMelding(gereedschap === 'element' && !gekozenElement ? 'Kies links een element uit de bibliotheek' : '');
   }, [gereedschap, gekozenElement, plaatLeg, voertuigLeg, lijnStuks]);
 
@@ -6378,12 +6380,13 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 </span>
               )}
               {isVoertuig(gekozenElement) && (
-                <span className="fm-plaatsrij fm-aantalkies" title="Los plaatsen, of een parkeerrij langs een lijn tekenen (volgt de bochten van de straat)"><span className="l">Plaatsen</span>
+                <span className="fm-plaatsrij fm-aantalkies" title="Los plaatsen, een parkeerrij langs een lijn tekenen (volgt de bochten van de straat), of een vlak vullen met rijen neus aan neus"><span className="l">Plaatsen</span>
                   <button className={voertuigLeg === 'los' ? 'aan' : ''} style={{ width: 'auto', padding: '0 8px' }} onClick={() => setVoertuigLeg('los')}>Los</button>
                   <button className={voertuigLeg === 'lijn' ? 'aan' : ''} style={{ width: 'auto', padding: '0 8px' }} onClick={() => setVoertuigLeg('lijn')}>Langs een lijn</button>
+                  <button className={voertuigLeg === 'vak' ? 'aan' : ''} style={{ width: 'auto', padding: '0 8px' }} onClick={() => setVoertuigLeg('vak')}>In een vak</button>
                 </span>
               )}
-              {gekozenElement?.tekenwijze === 'schaal' && !gekozenElement.eigenschappen?.module && !gekozenElement.eigenschappen?.vakken_standaard && !(voertuigLeg === 'lijn' && isVoertuig(gekozenElement)) && (
+              {gekozenElement?.tekenwijze === 'schaal' && !gekozenElement.eigenschappen?.module && !gekozenElement.eigenschappen?.vakken_standaard && !(voertuigLeg !== 'los' && isVoertuig(gekozenElement)) && (
                 <span className="fm-plaatsrij fm-aantalkies" title="Hoeveel naast elkaar in één keer plaatsen (telt als zoveel stuks)"><span className="l">Naast elkaar</span>
                   {[1, 2, 3, 4, 5].map((n) => <button key={n} className={elementAantal === n ? 'aan' : ''} onClick={() => setElementAantal(n)}>{n}×</button>)}
                   <button title="Meer" onClick={() => setElementAantal((n) => Math.min(50, n + 1))}>+</button>
@@ -6404,7 +6407,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               <Eigenschappen onKiesItem={kiesItemOpKaart} item={item} binnenplan={!binnen && isDekHost(item) ? { dek: true, open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id && !x.velden?.ruimte).length } : item?.geometrie?.type === 'Polygon' ? (binnen ? (item.id !== binnen.host && item.soort !== 'element' ? { ruimte: true } : null) : { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length }) : !binnen && isBinnenPunt(item) ? { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length } : null} groepNaam={item?.groep_id ? groepNaam(item.groep_id) : ''} onGroepNaam={(n) => item?.groep_id && zetGroepNaam(item.groep_id, n)} groepAantal={item?.groep_id ? items.filter((x) => x.groep_id === item.groep_id).length : 0} plan={plan} lagen={lagen} fasen={fasen} elementen={elementen} doeken={heeftModule('branding') ? doeken : GEEN_DOEKEN} doekPenseel={doekPenseel} onDoekPenseel={setDoekPenseel} elementenMap={elementenMap} lagenMap={lagenMap}
                 items={items} schrijven={schrijven && !slotInfo.current.slot && magWp(item)} uitgebreid={uitgebreid} vast={vastHier}
                 onWijzig={(patch) => { if (!item) return; if ('laag_id' in patch && item.groep_id) { for (const x of items.filter((y) => y.groep_id === item.groep_id)) wijzigItem(x.id, { laag_id: patch.laag_id }); const { laag_id, ...rest } = patch; if (Object.keys(rest).length) wijzigItem(item.id, rest); return; } wijzigItem(item.id, patch); if (patch.geometrie) { try { tdRef.current?.updateFeatureGeometry(item.id, geo.rondGeom(patch.geometrie)); } catch { setTimeout(syncTd, 0); } } }} onStijl={(patch) => item && wijzigItem(item.id, { stijl: { ...item.stijl, ...patch } })} onGeometrie={(g, p) => item && zetGeometrie(item.id, g, p)}
-                onDupliceer={() => item && dupliceer(item.id)} onVerwijder={() => item && verwijderItems([item.id])} onRaster={(r, k, x, y) => item && maakRaster(item.id, r, k, x, y)} onLangsLijn={(elId, interval) => item && langsLijn(item.id, elId, interval)} onUittekenen={() => item && uittekenenMateriaal(item.id)}
+                onDupliceer={() => item && dupliceer(item.id)} onVerwijder={() => item && verwijderItems([item.id])} onRaster={(r, k, x, y) => item && maakRaster(item.id, r, k, x, y)} onUitsparing={() => { if (!item) return; setVakGat(item.id); setGereedschap('vlak'); setMelding('Teken de uitsparing in het vak; dubbelklik om te sluiten'); }} onLangsLijn={(elId, interval) => item && langsLijn(item.id, elId, interval)} onUittekenen={() => item && uittekenenMateriaal(item.id)}
                 onAlsElement={() => item && bewaarAlsElement(item.id)} onActie={(soort, arg) => (soort === 'plaatsfiche' ? item && naarPlaatsfiche(item.id) : actie(soort, arg))}
                 gekopieerdeStijl={stijlKlembord} plannen={anderePlannen} fotos={fotos} snelstijlen={snelstijlen} onPlan={wijzigPlanGecontroleerd} onZoom={() => zoomNaar(item)} onKabel={tekenKabel} onMenu={paneelActie} iso={!!iso} />
             </details>
@@ -6425,7 +6428,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               onDupliceer={() => item && dupliceer(item.id)}
               onVerwijder={() => item && verwijderItems([item.id])}
               onRaster={(r, k, x, y) => item && maakRaster(item.id, r, k, x, y)}
-              onLangsLijn={(elId, interval) => item && langsLijn(item.id, elId, interval)} onUittekenen={() => item && uittekenenMateriaal(item.id)}
+              onUitsparing={() => { if (!item) return; setVakGat(item.id); setGereedschap('vlak'); setMelding('Teken de uitsparing in het vak; dubbelklik om te sluiten'); }} onLangsLijn={(elId, interval) => item && langsLijn(item.id, elId, interval)} onUittekenen={() => item && uittekenenMateriaal(item.id)}
               onAlsElement={() => item && bewaarAlsElement(item.id)}
               onActie={(soort, arg) => (soort === 'plaatsfiche' ? item && naarPlaatsfiche(item.id) : actie(soort, arg))}
               gekopieerdeStijl={stijlKlembord} plannen={anderePlannen} fotos={fotos} snelstijlen={snelstijlen} vast={vastHier}

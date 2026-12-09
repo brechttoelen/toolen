@@ -9,7 +9,7 @@ import {
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
 import * as geo from './geo';
 import { platen, padMaat, haaks } from './stijl';
-import { isVoertuig, lijnStukken, PARKEER_STANDAARD } from './parkeren';
+import { isVoertuig, lijnStukken, PARKEER_STANDAARD, vakStukken, VAK_STANDAARD } from './parkeren';
 import { TD_MODUS, KNOOP_PX } from './gereedschap';
 import { bboxVan } from './controle';
 
@@ -224,6 +224,10 @@ export default function terraDrawStart(ctx) {
         const pm = padMaat(nep, el);
         setMelding(`${geo.getal(geo.lengte(g2))} m · ${platen(nep, el).stuks} platen · pad ${geo.getal(pm.W)} m breed`);
       } else if (g2.type === 'LineString' && g2.coordinates.length >= 2) setMelding(`Lengte ${geo.getal(geo.lengte(g2))} m`);
+      else if (g2.type === 'Polygon' && g2.coordinates[0].length >= 4 && st.current.gereedschap === 'element' && st.current.voertuigLeg === 'vak' && isVoertuig(st.current.gekozenElement)) {
+        const vs = vakStukken({ soort: 'element', geometrie: g2, parameters: VAK_STANDAARD }, st.current.gekozenElement);
+        setMelding(`${vs.wagens.length} plaatsen · ${vs.rijen} rijen · ${vs.banen.length} rijbanen · na het tekenen kies je haaks of schuin`);
+      }
       else if (g2.type === 'Polygon' && g2.coordinates[0].length >= 4) setMelding(`Oppervlakte ${geo.getal(geo.oppervlakte(g2), 0)} m² · omtrek ${geo.getal(geo.lengte(g2))} m`);
     });
     // Loslaten: het knooppunt-slepen is voorbij (naAfwerken ruimt het voorbeeld op; dit is het vangnet).
@@ -287,6 +291,9 @@ export default function terraDrawStart(ctx) {
         if (['veelhoek', 'ellips', 'sector'].includes(it.soort) || (it.soort === 'rechthoek' && Number(it.parameters?.afronding) > 0)) {
           const m0 = it.parameters?.midden || oud;
           patch.parameters = { ...it.parameters, midden: [m0[0] + dx, m0[1] + dy] };
+        } else if (it.soort === 'element' && it.parameters?.parkeervak) {
+          // Parkeervak: het vlak zelf is de vorm; bij verschuiven gaan de uitsparingen mee.
+          if (verschoven && Array.isArray(it.parameters.gaten)) patch.parameters = { ...it.parameters, gaten: it.parameters.gaten.map((r) => r.map(([x, y]) => [x + dx, y + dy])) };
         } else if (it.soort === 'element' || it.soort === 'rechthoek') {
           const lees = geo.leesElement(f.geometry);
           if (lees) patch.parameters = { ...it.parameters, midden: lees.midden, rot: geo.rond(lees.rot, 1) };
@@ -343,6 +350,16 @@ export default function terraDrawStart(ctx) {
         const midden = geo.middelpunt(f.geometry);
         const straal = geo.rond(geo.lengte({ type: 'LineString', coordinates: [midden, f.geometry.coordinates[0][0]] }), 2);
         nieuw = { soort: 'cirkel', parameters: { midden, straal }, geometrie: geo.cirkel(midden, straal) };
+      } else if (mode === 'polygon' && st.current.vakGat) {
+        // Uitsparing voor een parkeervak: het getekende vlak wordt geen item, het komt bij het vak als gat.
+        const vak = st.current.items.find((x) => x.id === st.current.vakGat);
+        td.removeFeatures([id]);
+        if (vak) { const ring = f.geometry.coordinates[0].slice(0, -1); wijzigItem(vak.id, { parameters: { ...vak.parameters, gaten: [...(Array.isArray(vak.parameters?.gaten) ? vak.parameters.gaten : []), ring] } }); }
+        st.current.setVakGat?.(null); td.setMode('select'); setGereedschap('selecteer');
+        if (vak) { setGeselecteerd([vak.id]); try { td.selectFeature(vak.id); } catch {} }
+        return;
+      } else if (mode === 'polygon' && g === 'element' && st.current.voertuigLeg === 'vak' && isVoertuig(el)) {
+        nieuw = { soort: 'element', element_id: el.id, laag_id: laagVoorElement(el), geometrie: f.geometry, parameters: { ...VAK_STANDAARD } };
       } else {
         nieuw = { soort: 'vlak', geometrie: f.geometry };
       }

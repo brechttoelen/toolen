@@ -91,7 +91,7 @@ export default function elementPlaatsen(ctx) {
         if (it) naTekenenRef.current?.([it.id]);
         return;
       }
-      if (s.schrijven && s.gereedschap === 'element' && s.gekozenElement && s.gekozenElement.tekenwijze !== 'lijn' && !(s.gekozenElement.eigenschappen?.module && s.plaatLeg !== 'vak') && !(s.voertuigLeg === 'lijn' && isVoertuig(s.gekozenElement))) {
+      if (s.schrijven && s.gereedschap === 'element' && s.gekozenElement && s.gekozenElement.tekenwijze !== 'lijn' && !(s.gekozenElement.eigenschappen?.module && s.plaatLeg !== 'vak') && !(s.voertuigLeg !== 'los' && isVoertuig(s.gekozenElement))) {
         const el = s.gekozenElement;
         const fr = heeftFracties(el) && s.plaatsFractie && !el.eigenschappen.vakken_standaard ? { velden: { fracties: Array(Math.max(1, s.elementAantal || 1)).fill(s.plaatsFractie) } } : {};
         // Voorbeeld lijnde zich uit tegen een rand: daar plaatsen.

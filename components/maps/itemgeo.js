@@ -7,6 +7,7 @@ export function tdModusVoor(it) {
   const t = it.geometrie?.type;
   if (t === 'Point') return 'point';
   if (t === 'LineString') return 'linestring';
+  if (it.soort === 'element' && it.parameters?.parkeervak) return 'polygon'; // parkeervak: een vrij vlak met knooppunten
   if (it.soort === 'element' || it.soort === 'rechthoek') return 'element';
   if (['cirkel', 'veelhoek', 'ellips', 'sector'].includes(it.soort)) return 'cirkel';
   if (it.soort === 'rechthoek' && Number(it.parameters?.afronding) > 0) return 'cirkel';

@@ -1,6 +1,6 @@
 'use client';
 
-import { PARKEERWIJZEN, HOEKEN, isVoertuig, stukMaat, rijMaat, isParkeerlijn, lijnStukken } from './parkeren';
+import { PARKEERWIJZEN, HOEKEN, isVoertuig, stukMaat, rijMaat, isParkeerlijn, lijnStukken, isParkeervak, vakStukken, vakRichtmaat, VAK_HOEKEN } from './parkeren';
 import MateriaalHierBlok from './MateriaalHierBlok';
 import { kanMateriaalHier } from './materiaalHier';
 import { DoekKnop } from './doekkiezer';
@@ -138,7 +138,7 @@ export function PlanAlgemeen({ plan, items, schrijven, onPlan, elementenMap }) {
 
 export default function Eigenschappen(props) {
   const { item, groepNaam = '', onGroepNaam = () => {}, groepAantal = 0, binnenplan = null, plan, lagen, fasen, elementen, doeken: alleDoeken = [], doekPenseel = null, onDoekPenseel = () => {}, elementenMap, lagenMap, items, schrijven,
-    onWijzig, onStijl, onGeometrie, onDupliceer, onVerwijder, onRaster, onLangsLijn, onUittekenen = null, onAlsElement, onPlan, onZoom, onKabel, onActie, gekopieerdeStijl, plannen, fotos, uitgebreid = true, snelstijlen = [], vast = [], onMenu = null, iso = false, onKiesItem = null } = props;
+    onWijzig, onStijl, onGeometrie, onDupliceer, onVerwijder, onRaster, onLangsLijn, onUitsparing = null, onUittekenen = null, onAlsElement, onPlan, onZoom, onKabel, onActie, gekopieerdeStijl, plannen, fotos, uitgebreid = true, snelstijlen = [], vast = [], onMenu = null, iso = false, onKiesItem = null } = props;
   const dragerVanOntwerp = (d) => d?.eigenschappen?.drager || 'hek';
   const doeken = alleDoeken.filter((d) => dragerVanOntwerp(d) === 'hek');
   const panelen = alleDoeken.filter(isPaneel);
@@ -966,6 +966,52 @@ export default function Eigenschappen(props) {
               onBewaar={(v) => onGeometrie(item.soort === 'rechthoek' ? geo.parametrischeVorm('rechthoek', { ...p, midden: p.midden || geo.middelpunt(g), rot: ((v % 360) + 360) % 360 }) : geo.elementVeelhoek(p.midden || geo.middelpunt(g), p.breedte, p.diepte, ((v % 360) + 360) % 360, el?.omtrek), { rot: ((v % 360) + 360) % 360 })} />
           </div>
         )}
+        {isParkeervak(item) && (() => {
+          // Parkeervak: het vlak gevuld met rijen neus aan neus; de maten volgen de richtmaat van de opstelling tot je ze zelf zet.
+          const hoek = [90, 60, 45].includes(Number(p.hoek)) ? Number(p.hoek) : 90;
+          const zet = (x) => onWijzig({ parameters: { ...p, ...x } });
+          const vs = vakStukken(item, el);
+          const gaten = Array.isArray(p.gaten) ? p.gaten : [];
+          const getalVeld = (label, sleutel, standaard, stap = 0.25) => (
+            <label className="fm-veld">{label}
+              <input key={`${sleutel}${item.id}${p[sleutel]}`} type="number" min="0" step={stap} defaultValue={p[sleutel] ?? standaard} disabled={ro} style={{ width: 90 }}
+                onBlur={(e) => { const v = Math.max(0, Number(String(e.target.value).replace(',', '.')) || 0); if (Math.abs(v - (Number(p[sleutel] ?? standaard) || 0)) > 1e-6) zet(sleutel === 'vak' && hoek === 90 ? { vak: v, baan: vakRichtmaat(90, v).baan } : { [sleutel]: v }); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+            </label>
+          );
+          return (
+            <div className="fm-veld">Parkeervak
+              <span className="fm-sub">{vs.wagens.length} plaatsen · {vs.rijen} rijen · {vs.banen.length} rijbanen</span>
+              <div className="fm-opstelling">
+                <div className="fm-segment" role="group" aria-label="Opstelling">
+                  {VAK_HOEKEN.map(([h, t]) => <button key={h} type="button" disabled={ro} className={hoek === h ? 'aan' : ''} aria-pressed={hoek === h} onClick={() => zet({ hoek: h, ...vakRichtmaat(h, p.vak) })}>{t}</button>)}
+                </div>
+                <div className="fm-segment" role="group" aria-label="Richting van de rijen">
+                  <button type="button" disabled={ro} className={p.richting == null ? 'aan' : ''} aria-pressed={p.richting == null} onClick={() => zet({ richting: undefined })}>Langs de langste zijde</button>
+                  <button type="button" disabled={ro} onClick={() => { const c = g.coordinates[0]; let th = 0; let best = 0; for (let k = 0; k < c.length - 1; k++) { const dx = (c[k + 1][0] - c[k][0]) * Math.cos((c[0][1] * Math.PI) / 180); const dy = c[k + 1][1] - c[k][1]; const len = Math.hypot(dx, dy); if (len > best) { best = len; th = (Math.atan2(dy, dx) * 180) / Math.PI; } } zet({ richting: geo.rond((((p.richting ?? th) + 90) % 360 + 360) % 360, 1) }); }}>Draai 90°</button>
+                </div>
+                <label className="fm-vink"><input type="checkbox" disabled={ro} checked={!!p.spiegel} onChange={(e) => zet({ spiegel: e.target.checked || undefined })} />Begin aan de andere kant</label>
+                <label className="fm-vink"><input type="checkbox" disabled={ro} checked={p.banen !== false} onChange={(e) => zet({ banen: e.target.checked ? undefined : false })} />Rijbanen tonen</label>
+              </div>
+              <div className="fm-raster2" style={{ marginTop: 6 }}>
+                {getalVeld('Vakbreedte (m)', 'vak', 2.5, 0.05)}
+                {getalVeld('Rijbaan (m)', 'baan', vakRichtmaat(hoek, p.vak).baan)}
+                {getalVeld('Rij tegen de rand (m)', 'rij', vakRichtmaat(hoek, p.vak).rij)}
+                {getalVeld('Dubbele rij (m)', 'dubbel', vakRichtmaat(hoek, p.vak).dubbel)}
+                {getalVeld('Vrij aan de rand (m)', 'rand', 0.5, 0.1)}
+                {getalVeld('Richting rijen (°)', 'richting', '', 1)}
+                {getalVeld('Lengte wagen (m)', 'stuk_l', Number(el?.breedte_m) || 4.5, 0.1)}
+                {getalVeld('Breedte wagen (m)', 'stuk_w', Number(el?.diepte_m) || 1.9, 0.1)}
+              </div>
+              {!ro && (
+                <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {onUitsparing && <button type="button" className="fm-knop klein" onClick={onUitsparing}>Uitsparing tekenen</button>}
+                  {gaten.length > 0 && <button type="button" className="fm-knop klein" onClick={() => zet({ gaten: gaten.slice(0, -1).length ? gaten.slice(0, -1) : undefined })}>Laatste uitsparing weg{gaten.length > 1 ? ` (${gaten.length})` : ''}</button>}
+                </div>
+              )}
+            </div>
+          );
+        })()}
         {isParkeerlijn(item) && (() => {
           // Parkeerrij langs een getekende lijn: de wagens volgen de bochten van de straat.
           const op = p.parkeren || 'achter';

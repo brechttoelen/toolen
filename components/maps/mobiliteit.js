@@ -31,7 +31,7 @@
 import * as turf from '@turf/turf';
 import { middelpunt, oppervlakte } from './geo';
 import { maten } from './stijl';
-import { isVoertuig, isParkeerlijn, lijnStukken } from './parkeren';
+import { isVoertuig, isParkeerlijn, lijnStukken, isParkeervak, vakStukken, parkeerStukken } from './parkeren';
 
 // Wandel- en fietsroute van een parking naar de site: gemiddelde snelheid voor de tijd, en hoe ze heet.
 export const LOOP_KMU = { voet: 4.5, fiets: 15 };
@@ -67,7 +67,7 @@ export const geldtOp = (it, dag) => { const op = it?.velden?.mob?.op; return !da
 export function isMobItem(it, laag, el) {
   if (mobVan(it)) return true;
   if (laag && (laag.map === 'Mobiliteit' || /^mob\b/i.test(laag.naam || ''))) return true;
-  if (isParkeerlijn(it)) return true;
+  if (isParkeerlijn(it) || isParkeervak(it)) return true;
   if (el && (el.categorie === 'Vervoer' || el.categorie === 'Fietsenstalling' || el.eigenschappen?.fietsen_per_stuk > 0)) return true;
   return false;
 }
@@ -76,6 +76,7 @@ export function isMobItem(it, laag, el) {
 export function aantalWagens(it, el) {
   if (!el || !isVoertuig(el)) return 0;
   if (isParkeerlijn(it)) return lijnStukken(it, el).length;
+  if (isParkeervak(it)) return vakStukken(it, el).wagens.length;
   return Math.max(1, Math.round(Number(it.parameters?.aantal) || 1));
 }
 const isBus = (el) => /bus/i.test(el?.naam || '');
@@ -140,7 +141,7 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
   // Bussen tellen enkel in een parking die bussen telt; in een gewone parking tellen ze niet als wagen.
   const voertuigen = zichtbaar.map((it) => ({ it, el: elVan(it) })).filter(({ el }) => el && isVoertuig(el)).map(({ it, el }) => {
     const bus = isBus(el);
-    if (isParkeerlijn(it)) { let st = stukkenCache.get(it); if (!st) { st = lijnStukken(it, el); stukkenCache.set(it, st); } return { it, bus, n: st.length, plekken: st.map((x) => ({ m: x.midden, n: 1 })) }; }
+    if (isParkeerlijn(it) || isParkeervak(it)) { let st = stukkenCache.get(it); if (!st) { st = parkeerStukken(it, el); stukkenCache.set(it, st); } return { it, bus, n: st.length, plekken: st.map((x) => ({ m: x.midden, n: 1 })) }; }
     const n = aantalWagens(it, el); return { it, bus, n, plekken: [{ m: middelpunt(it.geometrie), n }] };
   });
   const wagens = voertuigen.filter((w) => !w.bus);

@@ -1,7 +1,7 @@
 'use client';
 
 // Stijlen, standaardlagen en de omzetting van items naar kaartlagen.
-import { rijStukken, stukRing, isParkeerlijn, lijnStukken } from './parkeren';
+import { rijStukken, stukRing, isParkeerlijn, lijnStukken, isParkeervak, vakStukken } from './parkeren';
 import { materiaalVan, materiaalTekst } from './materiaalHier';
 import { isLichtmast, lichtVlekken } from './licht';
 import { tekeningFeatures, trapFeatures, plaatser } from './tekening';
@@ -659,6 +659,7 @@ export function maten(item, element) {
     if (element?.eigenschappen?.fietsen_per_stuk > 0 && uit.stuks != null) uit.fietsen = uit.stuks * Number(element.eigenschappen.fietsen_per_stuk);
     if (element?.eigenschappen?.stapelbaar && uit.stuks != null) { const rj = rijenVan(item, element); if (rj > 1) { uit.stuks *= rj; uit.rijen = rj; } }
     if (isParkeerlijn(item)) uit.stuks = lijnStukken(item, element).length;
+    if (isParkeervak(item)) uit.stuks = vakStukken(item, element).wagens.length;
     if (isRijpad(item, element)) {
       const pl = platen(item, element);
       uit.stuks = pl.stuks;
@@ -1552,6 +1553,27 @@ function tekenItem(it, { lagenMap, elementenMap, doek, toebehoren, doeknaam, hek
       vormen.push({ type: 'Feature', geometry: g, properties: { ...basis, dikte: nd, dikte_m: 0 } });
       labels.push({ type: 'Feature', geometry: { type: 'Point', coordinates: c[0] }, properties: { id: it.id, soort: 'pijl', kleur: s.kleur, rot: richtingBij(g, false), dikte: Math.max(1.6, nd), wit_rand: !!s.wit_rand } });
       labels.push({ type: 'Feature', geometry: { type: 'Point', coordinates: c[c.length - 1] }, properties: { id: it.id, soort: 'label', punt: false, label: it.naam || 'Notitie', kleur: s.kleur, tekstgrootte: Number(s.tekstgrootte) || 12, tekst_rot: 0, vet: !!s.vet, cursief: !!s.cursief, achtergrond: true, notitie: true } });
+      return;
+    }
+    // Parkeervak: de rand en de rijbanen licht gestreept, elke wagen op zijn plaats. Bij heel veel wagens enkel de omtrek
+    // van elke wagen (de volledige tekening per wagen zou de kaart traag maken).
+    if (isParkeervak(it) && el) {
+      const lijn = { ...basis, vorm: 'lijn', dekking: 0.6, dikte: 1, dikte_m: 0, streep: 'streep', wit_rand: false, patroon: '' };
+      for (const ring of g.coordinates) vormen.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: ring }, properties: lijn });
+      for (const gat of (Array.isArray(it.parameters?.gaten) ? it.parameters.gaten : [])) if (gat.length >= 3) vormen.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: [...gat, gat[0]] }, properties: { ...lijn, streep: 'stip' } });
+      const vs = vakStukken(it, el);
+      if (it.parameters?.banen !== false) for (const b of vs.banen) vormen.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: b }, properties: { ...lijn, dekking: 0.45 } });
+      const tek = vs.wagens.length <= 400 ? el.eigenschappen?.tekening : null;
+      for (const st of vs.wagens) {
+        if (tek) {
+          const t = tekeningFeatures(pasTekeningAan(tek, it, el), { id: it.id, parameters: { ...it.parameters, midden: st.midden, breedte: st.L, diepte: st.W, rot: st.rot } }, el, basis);
+          vormen.push(...t.vormen);
+        } else {
+          const T = plaatser(st.midden, st.rot);
+          const ring = [[-st.L / 2, -st.W / 2], [st.L / 2, -st.W / 2], [st.L / 2, st.W / 2], [-st.L / 2, st.W / 2], [-st.L / 2, -st.W / 2]].map(T);
+          vormen.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] }, properties: { ...basis, vorm: 'vlak', dikte_m: 0 } });
+        }
+      }
       return;
     }
     // Parkeerrij langs een lijn: de lijn licht gestreept, elke wagen in de richting van de straat ter plaatse.
