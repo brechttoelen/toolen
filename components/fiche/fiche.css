@@ -1198,3 +1198,10 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-st .st-waar { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pf-st .st-waar .pf-mobveld { width: auto; flex: 0 1 220px; min-width: 80px; }
 .pf-st .st-waar i { font-style: normal; color: #5B6676; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Fiche Mobiliteit: verwacht tegenover beschikbaar per doelgroep */
+.pf-mobverwacht { display: grid; grid-template-columns: minmax(0, 1fr) 110px 110px 130px; gap: 12px; padding: 6px 12px; align-items: center; border-top: 1px solid #EEF0F3; }
+.pf-mobverwacht.kop { border-top: 0; font-size: 11.5px; font-weight: 600; color: #5B6472; background: #F1F3F6; }
+.pf-mobverwacht .r { text-align: right; font-variant-numeric: tabular-nums; }
+.pf-mobverwacht small { color: #5B6472; }
+.pf-mobverwacht .tekort { color: #B42318; font-weight: 600; }

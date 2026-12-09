@@ -160,6 +160,19 @@ export default function TabMobiliteit({ f }) {
             <div className="tegel"><b>{g0(tbcVan(wagens(openOp(rDag))))}</b><span>TBC, nog te bevestigen</span></div>
             <div className="tegel"><b>{zonderEigenaar}</b><span>Zonder eigenaar</span></div>
           </div>
+          {dag && rDag.perDoelgroep.length > 0 && (
+            <div className="pf-mobvak">
+              <div className="pf-mobverwacht kop"><span>Voor wie op {dagNaam}</span><span className="r">Verwacht</span><span className="r">Beschikbaar</span><span className="r">Over</span></div>
+              {rDag.perDoelgroep.map((x) => { const over = x.verwacht > 0 ? x.plaatsen - x.verwacht : null; return (
+                <div key={x.naam} className="pf-mobverwacht rij">
+                  <span><b>{x.naam}</b> <small>{x.n} {x.n === 1 ? 'Parking' : 'Parkings'}</small></span>
+                  <Bewaarveld klasse="pf-mobveld r vet" waarde={x.verwacht || ''} uit={!s} label={`Verwacht voor ${x.naam} op ${dagNaam}`} placeholder="Aantal" onBewaar={(v) => zetInst({ verwacht: { ...(inst.verwacht || {}), [dag]: { ...(inst.verwacht?.[dag] || {}), [x.naam]: getal(v) } } })} />
+                  <span className="r"><b>{g0(x.plaatsen)}</b></span>
+                  <span className={`r${over != null && over < 0 ? ' tekort' : ''}`}>{over == null ? '' : over < 0 ? `${g0(-over)} te weinig` : g0(over)}</span>
+                </div>
+              ); })}
+            </div>
+          )}
           <div className="pf-mobvak">
             <div className="pf-mobrooster dag kop"><span>Open</span><span>Parking</span><span>Status</span><span>Type</span><span>Voor</span><span>Uren</span><span className="r">Capaciteit</span><span>Opstappunt</span><span>Eigenaar</span><span>Telefoon</span><span /></div>
             {groepenDag.map((g) => { const open = g.parkings.filter((p) => !(op(p, dag) || p).dicht); return (

@@ -207,6 +207,22 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
     </div>
   );
 
+  // Per doelgroep: wat er die dag verwacht wordt tegenover wat er beschikbaar is (politie en stad kijken hier eerst naar).
+  const metVerwacht = r.perDoelgroep.some((x) => x.verwacht > 0);
+  const doelgroepen = dag && r.perDoelgroep.length > 0 && !zone && !parking ? (
+    <div className="voorwie">
+      <div className={`vk${metVerwacht ? '' : ' kort'}`}><span>Voor wie{dagNaam ? ` op ${dagNaam}` : ''}</span>{metVerwacht && <span className="r">Verwacht</span>}<span className="r">Beschikbaar</span>{metVerwacht && <span className="r">Over</span>}</div>
+      {r.perDoelgroep.map((x) => { const over = x.verwacht > 0 ? x.plaatsen - x.verwacht : null; return (
+        <div key={x.naam} className={`vr${metVerwacht ? '' : ' kort'}`}>
+          <span><b>{x.naam}</b><small> {x.n} {x.n === 1 ? 'Parking' : 'Parkings'}</small></span>
+          {metVerwacht && <span className="r">{x.verwacht > 0 ? g0(x.verwacht) : ''}</span>}
+          <span className="r"><b>{g0(x.plaatsen)}</b></span>
+          {metVerwacht && <span className={`r${over != null && over < 0 ? ' tekort' : ''}`}>{over == null ? '' : over < 0 ? `${g0(-over)} te weinig` : g0(over)}</span>}
+        </div>
+      ); })}
+    </div>
+  ) : null;
+
   const lijst = (
     <div className="lijst">
       {groepen.map((x) => {
@@ -274,6 +290,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
       <>
         <div ref={paneel} className={`fm-mobdeel3 gsm ${scherm}`}>
           {kop}
+          {scherm === 'lijst' && doelgroepen}
           {scherm === 'lijst' && lijst}
         </div>
         {info}
@@ -288,6 +305,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
     <>
       <div ref={paneel} className="fm-mobdeel3">
         {kop}
+        {doelgroepen}
         <div className="kolkop"><span>Parking</span><span>Type</span><span>Open</span><span className="cap">Capaciteit</span></div>
         {lijst}
       </div>

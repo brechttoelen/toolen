@@ -344,7 +344,10 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
     plaatsen: parkings.filter((p) => teltAls(p) === 'wagens').reduce((t, p) => t + p.plaatsen, 0),
     plaatsenTbc: parkings.filter((p) => teltAls(p) === 'wagens' && isTbc(p)).reduce((t, p) => t + p.plaatsen, 0),
     andere: TELT.filter(([k]) => k !== 'wagens').map(([k, naam]) => ({ k, naam, plaatsen: parkings.filter((p) => teltAls(p) === k).reduce((t, p) => t + p.plaatsen, 0), n: parkings.filter((p) => teltAls(p) === k && !p.dicht).length })).filter((x) => x.plaatsen > 0),
-    perDoelgroep: (() => { const m = new Map(); for (const p of parkings) { if (teltAls(p) !== 'wagens' || p.dicht) continue; const k = (p.mob.doelgroep || '').trim() || 'Zonder doelgroep'; const x = m.get(k) || { naam: k, plaatsen: 0, n: 0 }; x.plaatsen += p.plaatsen; x.n += 1; m.set(k, x); } return [...m.values()].sort((a, b) => b.plaatsen - a.plaatsen); })(),
+    perDoelgroep: (() => { const m = new Map(); for (const p of parkings) { if (teltAls(p) !== 'wagens' || p.dicht) continue; const k = (p.mob.doelgroep || '').trim() || 'Zonder doelgroep'; const x = m.get(k) || { naam: k, plaatsen: 0, n: 0 }; x.plaatsen += p.plaatsen; x.n += 1; m.set(k, x); }
+      // Verwacht aantal voertuigen per doelgroep op deze dag (ingevuld in de fiche): staat naast wat er beschikbaar is.
+      for (const [k, n] of Object.entries((dagId && inst.verwacht?.[dagId]) || {})) { if (!(Number(n) > 0)) continue; const x = m.get(k) || { naam: k, plaatsen: 0, n: 0 }; x.verwacht = Number(n); m.set(k, x); }
+      return [...m.values()].sort((a, b) => b.plaatsen - a.plaatsen); })(),
     // Wat daarvan alleen een schatting uit de oppervlakte is (parkings zonder opgegeven of geteld aantal).
     plaatsenGeschat: parkings.filter((p) => teltAls(p) === 'wagens').reduce((t, p) => t + (p.samen != null ? 0 : p.delen.reduce((u, x) => u + (x.bron === 'geschat' ? x.plaatsen : 0), 0)), 0),
     parkingsGeschat: parkings.filter((p) => teltAls(p) === 'wagens' && p.samen == null && p.delen.some((x) => x.bron === 'geschat')).length,
