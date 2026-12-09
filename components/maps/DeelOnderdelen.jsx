@@ -69,6 +69,9 @@ export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocat
   const t = T[taal] || T.nl;
   const [d, setD] = useState(undefined);
   const [soort, setSoort] = useState('');
+  const [zoek, setZoek] = useState('');
+  const [wie, setWie] = useState('');
+  const [waar, setWaar] = useState('');
   const [actief, setActief] = useState(null);
   const rijRef = useRef(new Map());
   const strook = useRef(null);
@@ -76,7 +79,7 @@ export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocat
   useEffect(() => {
     const op = () => {
       let k = null;
-      for (const [kk, el] of rijRef.current) { const top = el.getBoundingClientRect().top; if (top < 190 && (!k || top > k.top)) k = { k: kk, top }; }
+      for (const [kk, el] of rijRef.current) { const top = el.getBoundingClientRect().top; if (top < (document.querySelector('.dl-vast, .dl-mvast')?.getBoundingClientRect().bottom || 150) + 40 && (!k || top > k.top)) k = { k: kk, top }; }
       if (k) setActief((x) => (x === k.k ? x : k.k));
     };
     window.addEventListener('scroll', op, { passive: true });
@@ -98,7 +101,21 @@ export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocat
   if (!d) return <main className="dl-blad"><p>{t.weg}</p></main>;
   const dagen = [...new Map(rijen.map((r) => [r.k, r.c])).values()].sort((a, b) => volgorde(plan, a, b));
   const soorten = [...new Set(rijen.map((r) => r.lab))].sort((a, b) => a.localeCompare(b, 'nl'));
-  const zicht = rijen.filter((r) => !soort || r.lab === soort);
+  // Zoeken en filteren: op tekst (wat, waar, wie, soort), en op wie of waar apart.
+  const tz = { nl: ['Zoek in de planning', 'Iedereen', 'Overal', 'Wis filters'], fr: ['Chercher dans le planning', 'Tout le monde', 'Partout', 'Effacer'], en: ['Search the schedule', 'Everyone', 'Everywhere', 'Clear filters'] }[taal] || ['Zoek in de planning', 'Iedereen', 'Overal', 'Wis filters'];
+  const plat = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const delen = (x) => String(x || '').split(/\s*[,·;]\s*/).map((y) => y.trim()).filter(Boolean);
+  const wieLijst = [...new Set(rijen.flatMap((r) => delen(r.wie)))].sort((a, b) => a.localeCompare(b, 'nl'));
+  const waarLijst = [...new Set(rijen.flatMap((r) => delen(r.waar)))].sort((a, b) => a.localeCompare(b, 'nl'));
+  const woorden = plat(zoek).split(/\s+/).filter(Boolean);
+  const zicht = rijen.filter((r) => (!soort || r.lab === soort) && (!wie || delen(r.wie).includes(wie)) && (!waar || delen(r.waar).includes(waar))
+    && (!woorden.length || woorden.every((w) => plat([r.titel, r.wat, r.waar, r.wie, r.lab, r.label].filter(Boolean).join(' ')).includes(w))));
+  const gefilterd = !!(soort || wie || waar || zoek.trim());
+  const wis = () => { setSoort(''); setWie(''); setWaar(''); setZoek(''); };
+  const zoekVeld = <input type="search" className="dl-zoek" value={zoek} placeholder={tz[0]} aria-label={tz[0]} onChange={(e) => setZoek(e.target.value)} />;
+  const filterWie = wieLijst.length > 1 && <label className="dl-soort"><span>{t.wie}</span><select value={wie} onChange={(e) => setWie(e.target.value)}><option value="">{tz[1]}</option>{wieLijst.map((x) => <option key={x}>{x}</option>)}</select></label>;
+  const filterWaar = waarLijst.length > 1 && <label className="dl-soort"><span>{t.waar}</span><select value={waar} onChange={(e) => setWaar(e.target.value)}><option value="">{tz[2]}</option>{waarLijst.map((x) => <option key={x}>{x}</option>)}</select></label>;
+  const teller = gefilterd && <span className="dl-filterstand"><b>{zicht.length}</b> / {rijen.length}<button type="button" className="dl-tekstknop" onClick={wis}>{tz[3]}</button></span>;
   // Zoals in de fiche: soorten "in één balk" (bv. Beschikbaarheid, Externe events) samen in een smalle balk bovenaan de dag.
   const inBalk = (sn) => !!sn && soortBalk(soortInst(f, sn), soortVol(f, sn));
   const samen = (rs) => {
@@ -112,7 +129,7 @@ export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocat
     return [...uit.filter((x) => x.groep), ...uit.filter((x) => !x.groep)];
   };
   const groepen = dagen.map((c) => ({ c, k: sleutel(c.anker, c.dag), rijen: samen(zicht.filter((r) => r.k === sleutel(c.anker, c.dag)).sort((a, b) => (uurKort(a.uur_van) || '99').localeCompare(uurKort(b.uur_van) || '99'))) })).filter((g) => g.rijen.length);
-  const naarDag = (k) => { setActief(k); const el = rijRef.current.get(k); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 140, behavior: 'smooth' }); };
+  const naarDag = (k) => { setActief(k); const el = rijRef.current.get(k); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - ((document.querySelector('.dl-vast, .dl-mvast')?.getBoundingClientRect().bottom || 130) + 10), behavior: 'smooth' }); };
   const ik = (x) => (soortInst(f, x).icoon ? <SoortIcoon naam={soortInst(f, x).icoon} kleur={soortKleur(f, x) || undefined} /> : null);
   const soortKlas = (sn) => (soortKleur(f, sn) ? `pf-soortrij ${soortVol(f, sn) ? 'vol' : ''} ${soortVol(f, sn) === 'beide' ? 'streep' : ''}` : '');
   const kaartKnop = (x) => (laadItems && x.item_ids?.length > 0
@@ -132,6 +149,7 @@ export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocat
             </button>;
           })}
         </div>
+        <div className="dl-mfilter">{zoekVeld}{filterWie}{filterWaar}{teller}</div>
         {soorten.length > 1 && <div className="dl-chips">
           <button className={!soort ? 'aan' : ''} aria-pressed={!soort} onClick={() => setSoort('')}>{t.alleSoorten}</button>
           {soorten.map((x) => <button key={x} className={soort === x ? 'aan' : ''} aria-pressed={soort === x} onClick={() => setSoort(soort === x ? '' : x)}>{x}</button>)}
@@ -172,7 +190,7 @@ export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocat
             </button>;
           })}
         </div>
-        {soorten.length > 1 && <label className="dl-soort"><span>{t.soort}</span><select value={soort} onChange={(e) => setSoort(e.target.value)}><option value="">{t.alleSoorten}</option>{soorten.map((s) => <option key={s}>{s}</option>)}</select></label>}
+        <div className="dl-planfilter">{zoekVeld}{soorten.length > 1 && <label className="dl-soort"><span>{t.soort}</span><select value={soort} onChange={(e) => setSoort(e.target.value)}><option value="">{t.alleSoorten}</option>{soorten.map((s) => <option key={s}>{s}</option>)}</select></label>}{filterWie}{filterWaar}{teller}</div>
       </div>
       <div className="pf-tabvak dl-planvak">
         <table className="pf-tabel">
