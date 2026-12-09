@@ -539,6 +539,11 @@ export default function Delen({
                 {d?.soort === 'plan' && (
                   <>
                     <b className="fm-dl-h">Plan instellen</b>
+                    <label className="fm-dl-inl">Naam van het tabblad
+                      <input key={d.id} type="text" disabled={!schrijven} defaultValue={d.naam || ''} placeholder={plan.naam} maxLength={40}
+                        onBlur={(e) => { const v = e.target.value.trim() || plan.naam; if (v !== (d.naam || '')) zetDeel({ naam: v }); }}
+                        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+                    </label>
                     <div className="fm-dl-fact">
                       <span>Lagen</span><span>{laagIdsVan(d, lagen).length} van {lagen.length} aan{d.mappen?.length ? ` · ${d.mappen.length === 1 ? 'map' : 'mappen'} ${d.mappen.join(', ')}` : ''}</span>
                       <span>Uitsnede</span><span>{d.beeld ? 'Eigen beeld' : 'Hele parcours'}</span>
