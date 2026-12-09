@@ -307,7 +307,7 @@ export default function DeelWeergave({ token, deel = null, onData = null, boven 
       const bh = map.getLayer('fm-binnen') ? map.queryRenderedFeatures(e.point, { layers: ['fm-binnen', 'fm-binnen-hit'] }) : [];
       if (bh[0]?.properties?.host) { setGekozen(null); setBinnenOpen(bh[0].properties.host); return; }
       // Zoals in de editor: ruime zone met de vinger, voorrang voor punten en lijnen boven grote vlakken.
-      const it0 = hitOp(map, e.point, itemsRef.current || []);
+      const it0 = hitOp(map, e.point, itemsRef.current || [], { stellingEerst: true });
       if (mobAanRef.current) { setGekozen(null); setMobKlik((k) => ({ id: it0?.id || null, n: k.n + 1 })); return; } // de mobiliteitsinfo volgt de klik
       setGekozen(it0?.id || null);
     });

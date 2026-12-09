@@ -22,7 +22,7 @@ export function hitOp(map, point, items, opt = {}) {
   if (eerst || opt.tol != null || !isVinger()) return eerst;
   return hitOp1(map, point, items, { ...opt, tol: 20 });
 }
-function hitOp1(map, point, items, { tol = 6, mag = null } = {}) {
+function hitOp1(map, point, items, { tol = 6, mag = null, stellingEerst = false } = {}) {
   if (!map) return null;
   const lagen = ITEMLAGEN.filter((l) => map.getLayer(l));
   if (!lagen.length) return null;
@@ -63,7 +63,9 @@ function hitOp1(map, point, items, { tol = 6, mag = null } = {}) {
     if (t === 'Polygon' && it.parameters?.inLijn) return 0.5;
     // Een gebouwde stelling (brug, podium, camerastelling) is een lijn als anker, maar op de kaart een vlak waar
     // mensen en camera's op staan: wat erop staat wint, de stelling komt net boven de vloeren.
-    if (t === 'LineString' && it.velden?.stelling?.vakken && Object.keys(it.velden.stelling.vakken).length) return 2.9;
+    // In een deellink (alleen kijken) is het omgekeerd: daar tik je op een brug om haar te bekijken, en moet ze winnen van
+    // de lijnen en vlakken die eronder of erover lopen (parcours, hekken, doeken). Enkel punten gaan nog voor.
+    if (t === 'LineString' && it.velden?.stelling?.vakken && Object.keys(it.velden.stelling.vakken).length) return stellingEerst ? 0.4 : 2.9;
     if (t === 'LineString') return 1;
     return 2;
   };
