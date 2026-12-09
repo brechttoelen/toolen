@@ -42,7 +42,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ pad:
   h.set("x-content-type-options", "nosniff");
   h.set("content-security-policy", "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox");
   // Huisstijl (logo's op de loginpagina) mag gedeeld bewaard worden; al de rest enkel in de eigen browser.
-  h.set("cache-control", naam.startsWith("huisstijl/") ? "public, max-age=3600, s-maxage=86400" : "private, max-age=600");
+  // Een bestand met een tijdstempel of uuid in zijn naam wijzigt nooit meer (een nieuwe versie krijgt een nieuwe naam):
+  // dat mag de browser een maand houden. Anders haalde elke keer openen van een plan een grondplan van 15 MB opnieuw
+  // op bij de opslag, wat het verbruik (egress) ver boven het abonnement duwde.
+  const vast = /(\d{13}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-)[^/]*$/i.test(naam);
+  h.set("cache-control", naam.startsWith("huisstijl/") ? "public, max-age=3600, s-maxage=86400" : vast ? "private, max-age=2592000, immutable" : "private, max-age=600");
   h.set("vary", "Cookie");
   return new Response(blob.stream(), { status: 200, headers: h });
 }
