@@ -11,7 +11,7 @@ import { useBouwerSchild, schildProps } from './bouwerschild';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { createPortal } from 'react-dom';
-import { VAK, LEUNING_H, LADDER_BOVEN, SOORTEN, soortVan, RICHTING, HOEKEN, RAND, schuinVan, randKs, sleutel, uitSleutel, hoogteOp, stellingAfgeleid,  stellingKader, brugVakken, brugMaat, HELLINGEN, afwijking, stellingMaten, HALF, LEUNINGEN, leuningHoogte, delenVan, opCm, grondVan, grondHoek, PLATEN, AANLOOP, LIGGERS, liggerSoort, DOORGANG_FUNCTIES, functieNaam, TRAPMODULES, BORDES, OPSTAP, trapModule, hellingenVanzelf, brugDek, onderDek, WIEL_H, START_TYPES, cameraStelling, platform, tribune, voetgangersbrug, ROZET, schoorOpRand, horizontaleDiagonalen, liggerHoogtes, GEEN_STAANDER, doorgangWand, doorgangOpen, rozetVoet, DEK_ROZET, cameraPlek, cameraStandaard, CAMERA_OOG, CAMERA_SECTOR, isMetaal, metaalDelen, METAAL_OP, toren, randParen, paarSleutel, wandBoven, tussenVloeren, tussenOpen, vloerHoogtes, vloerRozet, vloerLoop, wandMaten, wandRozetten, wandLiggers, wandVloeren, wandVloerLeuning, schoorStukken, schoorStart } from './stellingbouw';
+import { VAK, LEUNING_H, LADDER_BOVEN, SOORTEN, soortVan, RICHTING, HOEKEN, RAND, schuinVan, randKs, sleutel, uitSleutel, hoogteOp, stellingAfgeleid, hellingLengte, stellingKader, brugVakken, brugMaat, HELLINGEN, afwijking, stellingMaten, HALF, LEUNINGEN, leuningHoogte, delenVan, opCm, grondVan, grondHoek, PLATEN, AANLOOP, LIGGERS, liggerSoort, DOORGANG_FUNCTIES, functieNaam, TRAPMODULES, BORDES, OPSTAP, trapModule, hellingenVanzelf, brugDek, onderDek, WIEL_H, START_TYPES, cameraStelling, platform, tribune, voetgangersbrug, ROZET, schoorOpRand, horizontaleDiagonalen, liggerHoogtes, GEEN_STAANDER, doorgangWand, doorgangOpen, rozetVoet, DEK_ROZET, cameraPlek, cameraStandaard, CAMERA_OOG, CAMERA_SECTOR, isMetaal, metaalDelen, METAAL_OP, toren, randParen, paarSleutel, wandBoven, tussenVloeren, tussenOpen, vloerHoogtes, vloerRozet, vloerLoop, wandMaten, wandRozetten, wandLiggers, wandVloeren, wandVloerLeuning, schoorStukken, schoorStart } from './stellingbouw';
 import { LENZEN, OPSTELLINGEN, tvCamTekst } from './tvcamera';
 import { maps, foutTekst, publiekeUrl } from './db';
 import { DoekTegels } from './doekkiezer';
@@ -1020,7 +1020,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                 <label>Overspanning <select value={brug.ligger || ''} onChange={(e) => setBrug((b) => ({ ...b, ligger: e.target.value || null }))}>{LIGGERS.map((x) => <option key={x.k} value={x.k}>Vrij, {x.naam.toLowerCase()}</option>)}<option value="">Met staanders in de doorgang</option></select></label>
                 <label>Op <select value={brug.op} onChange={(e) => setBrug((b) => ({ ...b, op: Number(e.target.value) }))}>{HELLINGEN.map((x) => <option key={x.stap} value={x.stap}>{HELLING_NAAM[x.stap]} {x.naam} ({x.uitleg})</option>)}</select></label>
                 <label>Af <select value={brug.af} onChange={(e) => setBrug((b) => ({ ...b, af: Number(e.target.value) }))}>{HELLINGEN.map((x) => <option key={x.stap} value={x.stap}>{HELLING_NAAM[x.stap]} {x.naam} ({x.uitleg})</option>)}</select></label>
-                {(() => { const m = brugMaat(brug); return <div className="fm-sub">Dek op {getal(m.H)} m · vrije hoogte {getal(m.vrij)} m · {m.nOp} + {brug.doorgang} + {m.nAf} vakken · {getal(m.lengte, 1)} m lang</div>; })()}
+                {(() => { const m = brugMaat(brug); return <div className="fm-sub">Dek op {getal(m.H)} m · vrije hoogte {getal(m.vrij)} m · {m.nOp} + {brug.doorgang} + {m.nAf} vakken · Aanloop {getal(m.aanOp, 1)} en {getal(m.aanAf, 1)} m · {getal(m.lengte, 1)} m lang</div>; })()}
               </>)}
               {sStart === 'voetgangers' && (<>
                 <label>Breedte <select value={vg.breed} onChange={(e) => setVg((b) => ({ ...b, breed: Number(e.target.value) }))}>{[1, 2, 3].map((n) => <option key={n} value={n}>{getal(n * VAK, 2)} m ({n} {n === 1 ? 'vak' : 'vakken'})</option>)}</select></label>
@@ -1175,7 +1175,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                     return (
                       <g key={s}>
                         {schuinVan(v) != null && <rect x={X(i)} y={Y(j + 1)} width={X(i + 1) - X(i)} height={Y(j) - Y(j + 1)} fill="#FFFFFF" fillOpacity="0.01" />}
-                        <polygon points={HOEKEN.filter((_, q) => q !== schuinVan(v)).map(([u, w]) => `${X(i + u)},${Y(j + w)}`).join(' ')} fill={kl} stroke={aan ? '#2563EB' : afwijking(v) ? '#DC2626' : '#8A6A45'} strokeWidth={aan || afwijking(v) ? 2.5 : 1}><title>{afwijking(v) || `${soortVan(v.soort).naam} · ${getal(v.h, 2)} m${schuinVan(v) != null ? ' · afgeschuind' : ''}`}</title></polygon>
+                        <polygon points={HOEKEN.filter((_, q) => q !== schuinVan(v)).map(([u, w]) => `${X(i + u)},${Y(j + w)}`).join(' ')} fill={kl} stroke={aan ? '#2563EB' : afwijking(v, hellingLengte(st, s, v)) ? '#DC2626' : '#8A6A45'} strokeWidth={aan || afwijking(v) ? 2.5 : 1}><title>{afwijking(v) || `${soortVan(v.soort).naam} · ${getal(v.h, 2)} m${schuinVan(v) != null ? ' · afgeschuind' : ''}`}</title></polygon>
                         {aan && <rect x={X(i) + 1.5} y={Y(j + 1) + 1.5} width={X(i + 1) - X(i) - 3} height={Y(j) - Y(j + 1) - 3} fill="#2563EB" fillOpacity="0.15" style={{ pointerEvents: 'none' }} />}
                         {v.doorgang && <rect x={X(i) + 3} y={Y(j + 1) + 3} width={X(i + 1) - X(i) - 6} height={Y(j) - Y(j + 1) - 6} fill="#22C55E" fillOpacity={0.25} stroke="#15803D" strokeWidth={1.5} strokeDasharray="4 3" />}
                         {(() => { const smal = X(i + 1) - X(i) < C * 0.8; return <text x={(X(i) + X(i + 1)) / 2} y={(Y(j + 1) + Y(j)) / 2 + (sch ? -2 : 4)} textAnchor="middle" fontSize={smal ? Math.max(8, C / 6) : Math.max(9, C / 4.6)} fill="#3B2A1A" style={{ pointerEvents: 'none' }}>{sch && !smal ? `${getal(v.laag || 0, 1)}→${getal(v.h, 1)}` : getal(v.h, smal ? 1 : 2)}</text>; })()}
@@ -1345,7 +1345,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
               <div className="fm-sb-kaart">
                 <div className="fm-kop">Soort</div>
                 <div className="fm-sb-chips">{SOORTEN.map((s) => <button key={s.k} type="button" disabled={!schrijven} className={`fm-knop klein${kv.soort === s.k ? ' zwart' : ''}`} title={s.naam} onClick={() => zetKies({ soort: s.k })}>{s.kort}</button>)}</div>
-                {afwijking(kv) && <div className="fm-melding fout">{afwijking(kv)}</div>}
+                {afwijking(kv, hellingLengte(st, selKeys[0], kv)) && <div className="fm-melding fout">{afwijking(kv, hellingLengte(st, selKeys[0], kv))}</div>}
               </div>
               <div className="fm-sb-kaart">
                 <div className="fm-kop">Hoogte</div>
@@ -1566,7 +1566,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
             return (
               <div className="fm-sb-insp">
                 <div className="fm-ws-rkop"><strong>{kant === 'hoog' ? 'Hoge' : 'Lage'} kant van de helling · {getal(Number(kant === 'hoog' ? x?.h : x?.laag) || 0, 2)} m</strong><button className="fm-sluit" aria-label="Selectie wissen" title="Selectie wissen (Esc)" onClick={() => setSel(null)}>×</button></div>
-                <div className="fm-sub">Sleep het bolletje in 3D omhoog of omlaag (per 0,5 m).{x && afwijking(x) ? ` ${afwijking(x)}.` : ''}</div>
+                <div className="fm-sub">Sleep het bolletje in 3D omhoog of omlaag (per 0,5 m).{x && afwijking(x, hellingLengte(st, vk, x)) ? ` ${afwijking(x, hellingLengte(st, vk, x))}.` : ''}</div>
                 <button type="button" className="fm-knop klein" onClick={() => setSel({ soort: 'vak', keys: [vk] })}>Hellingvak</button>
               </div>
             );

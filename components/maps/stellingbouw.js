@@ -97,6 +97,9 @@ export const functieNaam = (k) => DOORGANG_FUNCTIES.find((f) => f.k === k)?.naam
 export const OPSTAP = 0.4;
 export const trapModule = (v) => (v?.soort === 'trap' && v.trap === 'voetganger' ? TRAPMODULES.find((m) => m.k === v.module) || null : null);
 export const AANLOOP = 1.0; // aanloopplaat aan de voet van een helling (van de onderlegplank naar de grond)
+// De voet van een helling mag tot één rozet boven de grond blijven (zoals op de plannen van Gigant): daar staat de laatste
+// staanderrij, en het hellingdek loopt in dezelfde hellingsgraad zonder staanders door tot op de grond.
+export const HELLING_VOET = 0.5;
 // Liggers voor een vrije overspanning (D = hoogte onder het dek).
 export const LIGGERS = [
   { k: 'tralie', naam: 'Tralieligger', D: 0.3, uitleg: 'Tralieligger langs de buitenkant (2,07 tot 7,71 m)' },
@@ -106,11 +109,14 @@ export const LIGGERS = [
 ];
 export const liggerSoort = (k) => (k === 'staal' ? 'rooster' : k);
 // Niet te bouwen met standaardonderdelen: dek niet op een rozet, of een helling die niet 0,5 of 1 m per vak stijgt.
-export function afwijking(v) {
+// Lengte van een vak langs zijn helling (kolom- of rijmaat), voor afwijking().
+export const hellingLengte = (st, s, v) => { const [i, j] = String(s).split(',').map(Number); const M = stellingMaten(st); return (Number(v?.r) || 0) % 2 === 0 ? M.bx(i) : M.by(j); };
+export function afwijking(v, lengte = null) {
   if (!v) return null;
   // De voetspindel (± 0,1–0,5 m) brengt het hele vak op hoogte: een dek hoeft dus niet op een rozet boven 0 te liggen.
   // Een helling hangt wel van rozet naar rozet: 0,5 of 1 m per vak.
-  if (v.soort === 'helling') { const d = Math.abs((Number(v.h) || 0) - (Number(v.laag) || 0)); if (!HELLINGEN.some((x) => Math.abs(x.stap - d) < 0.02)) return 'Helling stijgt geen 0,5 of 1 m per vak'; return null; }
+  // Een korter vak (bv. een half vak van 1,04 m) stijgt in dezelfde hellingsgraad evenredig minder: lengte = lengte van het vak langs de helling.
+  if (v.soort === 'helling') { const d = Math.abs((Number(v.h) || 0) - (Number(v.laag) || 0)); const f = (Number(lengte) || VAK) / VAK; if (!HELLINGEN.some((x) => Math.abs(x.stap * f - d) < 0.02)) return 'Helling stijgt geen 0,5 of 1 m per vak'; return null; }
   if ((Number(v.h) || 0) < grondVan(v) - 0.001) return 'Dek lager dan de grond';
   return null;
 }
@@ -410,9 +416,15 @@ export function stellingAfgeleid(st, opt = {}) {
   // st.aanloop = lengte van de aanloopplaat (standaard 1,75 m, 0 = geen); st.uitloop = plaat aan de voet van een rennerstrap (standaard geen).
   const lAan = st?.aanloop != null ? Number(st.aanloop) || 0 : AANLOOP; const lUit = Number(st?.uitloop) || 0;
   for (const v of lijst) if (v.soort === 'helling' || (v.soort === 'trap' && !trapModule(v))) {
-    const L = v.soort === 'helling' ? lAan : lUit; if (L <= 0) continue;
+    const voet = (Number(v.laag) || 0) - grondVan(v); const door = v.soort === 'helling' && voet >= 0.3 && voet < HELLING_VOET + 0.05;
+    const L = v.soort === 'helling' ? lAan : lUit; if (L <= 0 && !door) continue;
     const k = tegen(Number(v.r) || 0); const [bi, bj] = buur(v.i, v.j, k);
-    if (!bij(bi, bj) && (Number(v.laag) || 0) - grondVan(v) < 0.3 && !verbonden.has(`${v.i},${v.j},${k}`)) aanloop.push({ i: v.i, j: v.j, k, z: v.soort === 'helling' ? Math.max(Number(v.laag) || 0, grondVan(v) + KALVOET) : Number(v.laag) || 0, g: grondVan(v), L, trap: v.soort === 'trap' });
+    // De voet van een helling mag tot een rozet (0,5 m) boven de grond blijven, zoals Gigant bouwt: de laatste staanderrij
+    // staat daar, en het hellingdek loopt in dezelfde hellingsgraad zonder staanders door tot op de grond.
+    if (!bij(bi, bj) && (voet < 0.3 || door) && !verbonden.has(`${v.i},${v.j},${k}`)) {
+      const stijg = v.h - (Number(v.laag) || 0); const lang = (Number(v.r) || 0) % 2 === 0 ? Mm.bx(v.i) : Mm.by(v.j);
+      aanloop.push({ i: v.i, j: v.j, k, z: v.soort === 'helling' ? Math.max(Number(v.laag) || 0, grondVan(v) + KALVOET) : Number(v.laag) || 0, g: grondVan(v), L: door && stijg > 0.01 ? Math.max(L, r3((voet * lang) / stijg)) : L, trap: v.soort === 'trap', ...(door ? { door: true } : {}) });
+    }
   }
   // Opstap: een laag bordes/dek (tot 0,45 m) aan het einde van een voetgangerstrap, zonder buur aan de buitenkant.
   const opstap = [];
@@ -647,8 +659,11 @@ export function stellingKader(st, zonderTorens = false) {
 export const onderDek = (ligger) => (ligger ? LIGGERS.find((x) => x.k === liggerSoort(ligger))?.D || 0.3 : 0.15);
 export const brugDek = (hoogte, ligger) => Math.ceil(((Number(hoogte) || 0) + onderDek(ligger) - 0.01) / ROZET) * ROZET;
 export function brugMaat({ doorgang = 3, hoogte = 2.81, op = 0.5, af = 0.5, ligger = null } = {}) {
-  const H = brugDek(hoogte, ligger); const nOp = Math.round(H / op); const nAf = Math.round(H / af);
-  return { H, nOp, nAf, vrij: r3(H - onderDek(ligger)), lengte: (nOp + doorgang + nAf) * VAK };
+  // Hellingvakken tot de voet nog hoogstens 0,5 m boven de grond ligt; de rest is de doorlopende aanloop (zonder staanders).
+  const H = brugDek(hoogte, ligger); const n = (stap) => Math.max(1, Math.ceil((H - HELLING_VOET) / stap - 1e-6)); const nOp = n(op); const nAf = n(af);
+  const aan = (aantal, stap) => { const voet = Math.max(0, H - aantal * stap); return voet >= 0.3 ? r3((voet * VAK) / stap) : AANLOOP; };
+  const aanOp = aan(nOp, op); const aanAf = aan(nAf, af);
+  return { H, nOp, nAf, aanOp, aanAf, vrij: r3(H - onderDek(ligger)), lengte: (nOp + doorgang + nAf) * VAK + aanOp + aanAf };
 }
 // breed in vakken: 0.5 (1,04 m), 1 (2,07 m), 1.5 (3,11 m = 2,07 + 1,04), 2 (4,14 m), 2.5 (5,18 m = 2,07 + 1,04 + 2,07) of 3 (6,22 m). Geeft { vakken, maten }.
 // ligger: null (staanders in de doorgang), 'tralie' of 'staal' (vrije overspanning).
@@ -656,9 +671,9 @@ export function brugVakken({ breed = 2, doorgang = 3, hoogte = 2.81, op = 0.5, a
   const { H, nOp, nAf } = brugMaat({ doorgang, hoogte, op, af, ligger });
   const vakken = {}; let i = 0; const rijen = breed === 2.5 ? 3 : Math.ceil(breed);
   const zet = (v) => { for (let j = 0; j < rijen; j++) vakken[sleutel(i, j)] = { ...v }; i += 1; };
-  for (let k = 0; k < nOp; k++) zet({ soort: 'helling', laag: r3(k * op), h: r3((k + 1) * op), r: 0 });
+  for (let k = 0; k < nOp; k++) zet({ soort: 'helling', laag: r3(Math.max(0, H - (nOp - k) * op)), h: r3(H - (nOp - k - 1) * op), r: 0 });
   for (let k = 0; k < doorgang; k++) zet({ soort: 'vloer', h: H, doorgang: true, vast: true, ...(ligger ? { vrij: true, ligger: liggerSoort(ligger) } : {}) });
-  for (let k = 0; k < nAf; k++) zet({ soort: 'helling', laag: r3(H - (k + 1) * af), h: r3(H - k * af), r: 2 });
+  for (let k = 0; k < nAf; k++) zet({ soort: 'helling', laag: r3(Math.max(0, H - (k + 1) * af)), h: r3(H - k * af), r: 2 });
   // Een halve rij (1,04 m): bij 1,04 m de enige rij, bij 3,11 m de tweede, bij 5,18 m de middelste.
   const half = breed === 0.5 ? 0 : breed === 1.5 || breed === 2.5 ? 1 : null;
   return { vakken, maten: { x: {}, y: half == null ? {} : { [half]: HALF } } };
@@ -687,7 +702,9 @@ export function hellingenVanzelf(st, stap0 = null) {
         // Dichtste vaste dek links en rechts: de hoogste helling wint.
         let best = null;
         for (const f of vast) { const d = Math.abs(i - f); const top = hoog(f) - (d - 1) * stap; if (!best || top > best.top + 1e-6 || (Math.abs(top - best.top) < 1e-6 && d < best.d)) best = { f, d, top }; }
-        if (!best || best.top <= 0.001) { delete v[sleutel(i, j)]; weg += 1; return; }
+        // Voorbij de voet (hoogstens 0,5 m boven de grond van dat vak) hoeft geen vak meer: de aanloop loopt daar door.
+        const g0 = grondVan(v[sleutel(i, j)]);
+        if (!best || best.top <= 0.001 || (best.d > 1 && best.top - g0 <= HELLING_VOET + 0.001)) { delete v[sleutel(i, j)]; weg += 1; return; }
         const laag = Math.max(0, best.top - stap); const oud = v[sleutel(i, j)] || {};
         v[sleutel(i, j)] = { ...oud, soort: 'helling', laag: r3(laag), h: r3(best.top), r: best.f > i ? 0 : 2, vast: undefined, doorgang: oud.doorgang };
       };
@@ -698,7 +715,7 @@ export function hellingenVanzelf(st, stap0 = null) {
         while (x && n < 40) {
           const onder = x.soort === 'helling' ? Number(x.laag) || 0 : x.vast ? Number(x.h) || 0 : 0;
           const daalt = x.vast || (x.soort === 'helling' && Number(x.r) === (richting > 0 ? 2 : 0));
-          if (!daalt || onder <= 0.001) break;
+          if (!daalt || onder <= 0.001 || (!x.vast && onder - grondVan(x) <= HELLING_VOET + 0.001)) break;
           i += richting; if (v[sleutel(i, j)]) break;
           const top = onder; const laag = Math.max(0, top - stap);
           v[sleutel(i, j)] = { soort: 'helling', laag: r3(laag), h: r3(top), r: richting > 0 ? 2 : 0 }; erbij += 1; n += 1; x = v[sleutel(i, j)];
