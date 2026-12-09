@@ -48,6 +48,11 @@ const T = {
   en: { laden: 'Loading plan…', weg: 'This link is not (or no longer) valid. Ask the organiser for a new link.', lagen: 'Layers', pdf: 'Print PDF', bezig: 'Creating PDF…', navigeer: 'Navigate', opm: 'Comments', naam: 'Your name', tekst: 'Your comment', plaats: 'Post', dank: 'Thank you, your comment has been sent.', kaart: 'Aerial photo', lijn: 'Line drawing', straat: 'Street map', versie: 'version', geen: 'No comments yet.', attesten: 'Inspection certificates', herkomst: 'Supplied by', alleLev: 'All suppliers', materialen: 'Materials', zonderLeg: 'Map without legend', metLeg: 'Map with legend', binnen: 'Look inside', drie: 'View in 3D', },
 };
 
+const GEEN_KAART = {
+  nl: ['De kaart kan hier niet getoond worden', 'Zet hardwareversnelling aan in de instellingen van je browser, of open de link in een andere browser.'],
+  fr: ['La carte ne peut pas être affichée ici', "Activez l'accélération matérielle dans les paramètres de votre navigateur, ou ouvrez le lien dans un autre navigateur."],
+  en: ['The map cannot be shown here', 'Turn on hardware acceleration in your browser settings, or open the link in another browser.'],
+};
 export default function DeelWeergave({ token, deel = null, onData = null, boven = 0, inBundel = false, focus = null, openBinnen = null }) {
   zetDeelToken(token);
   const [data, setData] = useState(undefined); // undefined = laden, null = ongeldig
@@ -60,6 +65,7 @@ export default function DeelWeergave({ token, deel = null, onData = null, boven 
   const [verborgen, setVerborgen] = useState(new Set());
   const [gekozen, setGekozen] = useState(null);
   const [popupDiv, setPopupDiv] = useState(null);
+  const [geenKaart, setGeenKaart] = useState(false); // de browser kan geen kaart tekenen (geen WebGL)
   const [zweef, setZweef] = useState(null); // { id, x, y } zwarte ballon bij zweven
   const [ondergrond, setOndergrond] = useState('luchtfoto');
   const [bezig, setBezig] = useState('');
@@ -251,11 +257,14 @@ export default function DeelWeergave({ token, deel = null, onData = null, boven 
     registreerProtocollen();
     const b = bbox(items.filter((i) => !i.velden?.binnen).map((i) => i.geometrie));
     const centrum = Array.isArray(data.plan.centrum) ? data.plan.centrum : [4.4, 50.9];
-    const map = new maplibregl.Map({
+    // Zonder WebGL (hardwareversnelling uit, verouderde grafische kaart) gooit maplibre hier een fout:
+    // die mag niet het hele scherm doen crashen, de andere tabbladen blijven bruikbaar.
+    let map;
+    try { map = new maplibregl.Map({
       container: kaartRef.current, style: (kiesFotoVl(data.plan.instellingen), basisStijl(ondergrond || data.plan.basiskaart || 'luchtfoto')), // meteen de gekozen ondergrond: geen luchtfoto laden die daarna verborgen wordt
       center: centrum, zoom: Number(data.plan.zoom) || 16, maxZoom: 22, dragRotate: false,
       attributionControl: { compact: true },
-    });
+    }); } catch { setGeenKaart(true); return undefined; }
     map.touchZoomRotate.disableRotation();
     klapBronvermeldingIn(map);
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
@@ -500,6 +509,7 @@ export default function DeelWeergave({ token, deel = null, onData = null, boven 
       {offline && <div className="fm-melding info" style={{ margin: 0, borderRadius: 0 }}>Geen netwerk: je ziet de stand van {new Date(offline).toLocaleString('nl-BE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.</div>}
       <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
         <div ref={kaartRef} style={{ position: 'absolute', inset: 0 }} />
+        {geenKaart && <div className="dl-geenkaart"><b>{GEEN_KAART[taal]?.[0] || GEEN_KAART.nl[0]}</b><span>{GEEN_KAART[taal]?.[1] || GEEN_KAART.nl[1]}</span></div>}
         {hs && !hs.toolen_verbergen && <a className="t-powered fm-deel-powered" href="https://toolen.be" target="_blank" rel="noreferrer">Powered by <ToolenTeken op="licht" grootte={12} /><b>Toolen Maps</b></a>}
         {meet && <MeetPaneel taal={taal} punten={meetPunten} setPunten={setMeetPunten} vlak={meetVlak} setVlak={setMeetVlak} onSluit={() => { setMeet(false); setMeetPunten([]); }} />}
         {vpModus && <VeldpuntPaneel taal={taal} eigen={vpLijst.filter((o) => o.eigen && o.status === 'open')} onKies={(o) => { setVpModus(false); setVpPlek(null); setVpKeuze(o.id); mapRef.current?.easeTo({ center: o.punt, duration: 300 }); }} plek={vpPlek} setPlek={(p) => { setVpPlek(p); if (p) mapRef.current?.easeTo({ center: p, duration: 300 }); }} onBewaar={bewaarVeldpunt} onSluit={() => { setVpModus(false); setVpPlek(null); }} />}

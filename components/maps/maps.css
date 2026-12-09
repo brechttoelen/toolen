@@ -3920,3 +3920,7 @@ body[data-stbinnen] .fm-binnenscherm { inset: 52px 0 0 min(760px, 56vw); z-index
 .dl-mfilter .keuzes { display: flex; gap: 6px; }
 .dl-mfilter .keuzes select { flex: 1 1 0; min-width: 0; height: 40px; border: 1px solid #D5D9E0; padding: 0 6px; font: inherit; font-size: 14px; color: #101828; background: #fff; }
 .dl-mfilter .keuzes select.aan { border-color: #022056; border-width: 2px; font-weight: 600; }
+
+.dl-geenkaart { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; background: #F2F4F7; color: #101828; }
+.dl-geenkaart b { font-size: 18px; }
+.dl-geenkaart span { max-width: 420px; color: #475467; }
