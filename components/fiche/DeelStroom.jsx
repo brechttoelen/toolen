@@ -153,7 +153,8 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
     setBezig({ tekst: 'Nakijken of er al een PDF klaarstaat', tel: '', deel: 0.02 });
     try {
       const nu = (await sb().schema('maps').rpc('deel_link_stroom_pdf', { p_token: token, p_deel: deel })).data || null;
-      if (nu?.pdf?.pad && nu.pdf.stand && nu.pdf.stand === nu.stand) {
+      // Enkel een PDF van de nieuwe soort (stroom2-): de oudere zijn ongecomprimeerd bewaard en wegen vier keer zoveel.
+      if (nu?.pdf?.pad && String(nu.pdf.pad).includes('/stroom2-') && nu.pdf.stand && nu.pdf.stand === nu.stand) {
         const a = document.createElement('a'); a.href = publiekeUrl(nu.pdf.pad); a.download = naam; a.target = '_blank'; a.rel = 'noreferrer'; document.body.appendChild(a); a.click(); a.remove();
         setBezig(null); return;
       }
@@ -175,7 +176,14 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
       const { doc } = await stroomnodenPdf({ plan: bron.plan, lagen: bron.lagen, items: bron.items.filter((i) => !i.vast), elementenMap: new Map(bron.elementen.map((e) => [e.id, e])), gegevens,
         voortgang: (t, n, totaal, wat) => setBezig({ tekst: wat || t, tel: totaal ? `${n} van ${totaal}` : '', deel: totaal ? 0.08 + 0.86 * ((n - 1) / totaal) : 0.5 }) });
       setBezig({ tekst: 'Downloaden', tel: '', deel: 0.97 });
-      doc.save(naam);
+      // Eén keer uitvoeren en dat ene bestand zowel downloaden als bewaren: een tweede uitvoer van hetzelfde
+      // document komt bij jsPDF ongecomprimeerd buiten (de beelden halen de compressie uit de gedeelde instelling).
+      const bestand = doc.output('blob');
+      {
+        const adres = URL.createObjectURL(bestand);
+        const a = document.createElement('a'); a.href = adres; a.download = naam; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(adres), 60000);
+      }
       // Bewaren bij de link: enkel voor wie ingelogd is en de link mag beheren, en enkel als de gegevens op dit blad
       // nog de laatste zijn. Dat loopt op de achtergrond: de download is er al, het doorsturen kan even duren.
       const stand = nu?.stand;
@@ -186,8 +194,8 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
           const { data: link } = await maps().from('deel_links').select('id, organisatie_id, opties').eq('token', token).maybeSingle();
           if (!link?.id || !Array.isArray(link.opties?.onderdelen)) return;
           setBewaard('bezig');
-          const pad = `${link.organisatie_id}/ontvangers/${link.id}/stroom-${deel}-${Date.now()}.pdf`;
-          const up = await sb().storage.from(BUCKET).upload(pad, doc.output('blob'), { contentType: 'application/pdf', cacheControl: '31536000' });
+          const pad = `${link.organisatie_id}/ontvangers/${link.id}/stroom2-${deel}-${Date.now()}.pdf`;
+          const up = await sb().storage.from(BUCKET).upload(pad, bestand, { contentType: 'application/pdf', cacheControl: '31536000' });
           if (up.error) { setBewaard('mislukt'); return; }
           // De link opnieuw lezen: het doorsturen kan lang duren en intussen kan hij gewijzigd zijn.
           const { data: vers } = await maps().from('deel_links').select('opties').eq('id', link.id).maybeSingle();

@@ -95,7 +95,7 @@ function puntBlok(doc, plan, p, x, y, b) {
 export async function stroomnodenPdf({ plan, lagen, items, elementenMap: elementen0, gegevens, voortgang = () => {} }) {
   // Met de meegeleverde tekeningen: een container of kraam staat er als element, niet als leeg vak.
   const elementenMap = new Map(metTekeningen([...elementen0.values()]).map((e) => [e.id, e]));
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [PB, PH], compress: true });
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [PB, PH], compress: true, floatPrecision: 3 });
   const meldingen = [];
 
   // 1. Overzicht.

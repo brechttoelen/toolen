@@ -81,7 +81,8 @@ export default function ExportScherm({ planId }) {
           let pad = null;
           if (doc) {
             const blob = doc.output('blob');
-            doc.save(`${o.bestandsnaam || d.plan.naam}.pdf`);
+            // Niet doc.save erachter: een tweede uitvoer van hetzelfde document komt bij jsPDF ongecomprimeerd buiten.
+            { const adres = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = adres; a.download = `${o.bestandsnaam || d.plan.naam}.pdf`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(adres), 60000); }
             // Bewaren bij de ontvanger: hij kan ze downloaden vanuit zijn link, jij ziet of ze nog klopt.
             const p = `${link.organisatie_id}/ontvangers/${link.id}/${Date.now()}.pdf`;
             const up = await sb().storage.from(BUCKET).upload(p, blob, { contentType: 'application/pdf', cacheControl: '31536000' });
