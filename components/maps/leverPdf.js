@@ -25,7 +25,7 @@ async function wachtKlaar(map, ms = 30000) {
   return false;
 }
 
-async function kaartMaker(plan, centrum) {
+export async function kaartMaker(plan, centrum) {
   registreerProtocollen();
   try { kiesFotoVl(plan.instellingen); } catch { /* standaard luchtfoto */ }
   const doos = document.createElement('div');
@@ -66,7 +66,7 @@ async function fotoData(pad) {
 }
 
 // leverancier: naam (of null voor alle); enkel: id van één leverpunt (dan alleen dat blad).
-export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new Map(), leverancier = null, enkel = null, voortgang = () => {}, bewaren = true }) {
+export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new Map(), leverancier = null, enkel = null, voortgang = () => {}, bewaren = true, doc: bestaand = null, zonderOverzicht = false }) {
   const alle = leverLijst(plan);
   if (!alle.length) throw new Error('er zijn nog geen leverpunten');
   const lagenMap = new Map(lagen.map((l) => [l.id, l]));
@@ -76,7 +76,7 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
   else if (leverancier) groepen = groepen.filter((g) => g.naam === leverancier);
   if (!groepen.length) throw new Error('geen leverpunten voor deze leverancier');
 
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+  const doc = bestaand || new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
   const tekst = (t, x, y, { maat = 9, vet = false, kleur = ZWART, rechts = false, breed = null } = {}) => {
     doc.setFont('helvetica', vet ? 'bold' : 'normal'); doc.setFontSize(maat); doc.setTextColor(kleur[0], kleur[1], kleur[2]);
     let s = String(t ?? '');
@@ -91,7 +91,7 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
   };
   const datum = new Date().toLocaleDateString('nl-BE', { day: 'numeric', month: 'short', year: 'numeric' });
   const voet = (naam) => { tekst([plan.naam, `Leverplan ${naam}`, datum].filter(Boolean).join(' · '), M, H - 9, { maat: 7.5, kleur: GRIJS }); };
-  let eerste = true; const blad = () => { if (!eerste) doc.addPage(); eerste = false; };
+  let eerste = !bestaand; const blad = () => { if (!eerste) doc.addPage(); eerste = false; };
 
   const centrum = alle[0].punt;
   const km = await kaartMaker(plan, centrum);
@@ -103,7 +103,7 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
     const totaal = groepen.reduce((t, g) => t + g.punten.length + (enkel ? 0 : 1), 0); let nr = 0;
     for (const g of groepen) {
       const fc = (features) => ({ type: 'FeatureCollection', features });
-      if (!enkel) {
+      if (!enkel && !zonderOverzicht) {
         nr += 1; voortgang(`Blad ${nr} van ${totaal}`);
         blad();
         tekst('Leverplan', M, 22, { maat: 18, vet: true }); tekst(`${g.naam} · ${g.punten.length} ${g.punten.length === 1 ? 'leverpunt' : 'leverpunten'}`, M + 34, 22, { maat: 10, kleur: GRIJS, breed: B - 36 });

@@ -36,6 +36,7 @@ export default function Delen({
   plan, lagen, fasen, items, elementenMap, leveranciers = [], schrijven, eventNaam = '', eventKleur = '#108AED',
   onSluit, onSnel = null, onPdfBeeld = null, onFiche = null, zicht = null,
 }) {
+  const [ds, setDs] = useState(null); // dossier voor een partij: { partij, delen, beheer, g, bezig, fout }
   const [lvKeuze, setLvKeuze] = useState('alles:'); const [lvBezig, setLvBezig] = useState(''); const [lvFout, setLvFout] = useState('');
   const [links, setLinks] = useState(null);
   const [versies, setVersies] = useState({});
@@ -349,6 +350,40 @@ export default function Delen({
                   {lvFout && <span role="alert" style={{ color: '#B42318', flexBasis: '100%' }}>{lvFout}</span>}
                 </div>
               );
+            })()}
+            {(() => {
+              // Dossier voor een partij: materialen en reserveringen, leverplan, stroomkasten en waterpunten in één PDF.
+              const namen = [...new Set([...leverLijst(plan).map((l) => String(l.leverancier || '').trim()), ...(Array.isArray(plan?.instellingen?.reserveringen) ? plan.instellingen.reserveringen.map((r) => String(r.leverancier || '').trim()) : []), ...(leveranciers || []).map((l) => String(l.naam || l || '').trim())].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'nl'));
+              const openen = async () => {
+                if (ds) { setDs(null); return; }
+                setDs({ partij: namen.find((n) => /^(stad|gemeente)\b/i.test(n)) || namen[0] || '', delen: { overzicht: true, materialen: true, leverplan: true, stroom: true, water: true }, beheer: null, g: null, bezig: '', fout: '' });
+                try { const m = await import('./dossierPdf'); const g = await m.dossierGegevens({ plan, items, lagen, elementenMap }); setDs((d) => (d ? { ...d, g, beheer: g.beheerders.filter((b) => b === 'stad'), namen: Object.fromEntries(g.beheerders.map((b) => [b, m.beheerderNaam(b)])) } : d)); }
+                catch (e) { setDs((d) => (d ? { ...d, fout: `De kasten en waterpunten konden niet geladen worden: ${e?.message || e}` } : d)); }
+              };
+              const maak = async () => {
+                setDs((d) => ({ ...d, bezig: 'Bezig…', fout: '' }));
+                try { const m = await import('./dossierPdf'); await m.dossierPdf({ plan, items, lagen, elementenMap, partij: ds.partij, delen: ds.delen, beheerders: ds.beheer || [], gegevens: ds.g, voortgang: (t) => setDs((d) => (d ? { ...d, bezig: t } : d)) }); setDs((d) => (d ? { ...d, bezig: '' } : d)); }
+                catch (e) { setDs((d) => (d ? { ...d, bezig: '', fout: `Het dossier kon niet gemaakt worden: ${e?.message || e}` } : d)); }
+              };
+              const vink = (k, naam, uitleg) => <label key={k} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '4px 0' }}><input type="checkbox" checked={ds.delen[k] !== false} onChange={() => setDs({ ...ds, delen: { ...ds.delen, [k]: ds.delen[k] === false } })} style={{ marginTop: 3 }} /><span><b style={{ fontWeight: 600 }}>{naam}</b>{uitleg ? <span style={{ color: '#5B6472' }}> · {uitleg}</span> : null}</span></label>;
+              const nS = ds?.g ? ds.g.stroom.filter((x) => (ds.beheer || []).includes(x.va.beheerder)).length : 0; const nW = ds?.g ? ds.g.water.filter((x) => (ds.beheer || []).includes(x.va.beheerder)).length : 0;
+              return (<>
+                <div className="rij"><span>Dossier voor een partij, bijvoorbeeld een stad</span><button onClick={openen} aria-expanded={!!ds}>{ds ? 'Sluiten' : 'Samenstellen'}</button></div>
+                {ds && (
+                  <div style={{ padding: '10px 12px 14px', borderTop: '1px solid #EEF0F3', display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 4, maxWidth: 320 }}><span style={{ color: '#5B6472', fontSize: 12 }}>Voor wie</span>
+                      <input list="fm-ds-namen" value={ds.partij} onChange={(e) => setDs({ ...ds, partij: e.target.value })} style={{ height: 32, border: '1px solid #C4CAD4', padding: '0 8px', font: 'inherit' }} /><datalist id="fm-ds-namen">{namen.map((n) => <option key={n} value={n} />)}</datalist></label>
+                    <div>{vink('overzicht', 'Overzicht', 'één blad met kaartje')}{vink('materialen', 'Materialen en reserveringen')}{vink('leverplan', 'Leverplan', `${leverLijst(plan).filter((l) => String(l.leverancier || '').trim().toLowerCase() === ds.partij.trim().toLowerCase()).length} leverpunten`)}{vink('stroom', 'Stroomkasten', ds.g ? `${nS} in gebruik` : 'laden…')}{vink('water', 'Waterpunten', ds.g ? `${nW} in gebruik` : 'laden…')}</div>
+                    {ds.g && ds.g.beheerders.length > 0 && (
+                      <div><span style={{ color: '#5B6472', fontSize: 12 }}>Kasten en waterpunten van welke beheerder</span>
+                        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>{ds.g.beheerders.map((b) => <label key={b} style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={(ds.beheer || []).includes(b)} onChange={() => setDs({ ...ds, beheer: (ds.beheer || []).includes(b) ? ds.beheer.filter((x) => x !== b) : [...(ds.beheer || []), b] })} />{ds.namen?.[b] || b}</label>)}</div></div>
+                    )}
+                    {ds.g && !ds.g.beheerders.length && <span style={{ color: '#5B6472' }}>Er zijn in dit plan nog geen vaste stroomkasten of waterpunten in gebruik.</span>}
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button className="zwart" onClick={maak} disabled={!!ds.bezig || !ds.partij.trim()}>{ds.bezig || 'PDF maken'}</button></div>
+                    {ds.fout && <span role="alert" style={{ color: '#B42318' }}>{ds.fout}</span>}
+                  </div>
+                )}
+              </>);
             })()}
             {schrijven && onSnel && <div className="rij"><span>Iets inlezen in dit plan</span><button onClick={() => onSnel({ tab: 'importeren' })}>Importeren</button></div>}
           </section>

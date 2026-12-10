@@ -30,7 +30,7 @@ export const AFVOER = [['', 'Niet ingevuld'], ['riool', 'Riool'], ['tank', 'Opva
 // Lijnen waar verkeer of publiek over gaat (routes van Mobiliteit, omleidingen): een darm die erover loopt, vraagt een slangenbrug.
 const isWeg = (it) => it.geometrie?.type === 'LineString' && !it.velden?.water && (!!it.velden?.mob || it.velden?.verkeer?.soort === 'omleiding' || !!it.parameters?.route);
 
-// inst = plan.instellingen.water: { punten: { [id van het waterpunt]: { aanvraag, debiet (m³/u) } } }
+// inst = plan.instellingen.water: { punten: { [id van het waterpunt]: { aanvraag, debiet (m³/u), van, tot (datums), opmerking } } }
 export function waterBerekening({ items = [], vast = [], elementenMap = new Map(), inst = null } = {}) {
   const zicht = items.filter((i) => i && !i.verborgen && i.geometrie && !i.velden?.binnen);
   const darmItems = zicht.filter(isDarm);
@@ -80,7 +80,7 @@ export function waterBerekening({ items = [], vast = [], elementenMap = new Map(
     }
     const lengte = [...gebruikt].reduce((t, d) => t + d.lengte, 0);
     const pi = inst?.punten?.[v.id] || {}; const debiet = Number(pi.debiet) || 0; const gevraagd = verbruikers.reduce((t, x) => t + x.verbruik, 0);
-    punten.push({ va: v, verbruikers: verbruikers.sort((a, b) => a.naam.localeCompare(b.naam, 'nl')), lengte, gevraagd, debiet, aanvraag: pi.aanvraag || '', darmen: [...gebruikt] });
+    punten.push({ va: v, verbruikers: verbruikers.sort((a, b) => a.naam.localeCompare(b.naam, 'nl')), lengte, gevraagd, debiet, aanvraag: pi.aanvraag || '', van: pi.van || '', tot: pi.tot || '', opmerking: pi.opmerking || '', darmen: [...gebruikt] });
     if (v.soort === 'hydrant' && !pi.aanvraag) meldingen.push({ soort: 'let-op', ids: [], va: v.id, tekst: `${v.naam || 'Hydrant'}: gebruik nog aanvragen bij de waterbeheerder, met standpijp en teller.` });
     if (debiet > 0 && gevraagd > debiet + 1e-9) meldingen.push({ soort: 'fout', ids: verbruikers.map((x) => x.it.id), va: v.id, tekst: `${v.naam || 'Waterpunt'}: ${String(Math.round(gevraagd * 10) / 10).replace('.', ',')} m³/u gevraagd, ${String(debiet).replace('.', ',')} m³/u beschikbaar.` });
   }
