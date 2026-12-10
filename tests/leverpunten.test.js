@@ -42,6 +42,8 @@ describe('leverpunten', () => {
     expect(rijen.map((r) => [r.naam, r.aantal])).toEqual([['Dranghek 2,5 m', 20], ['Tent 3 × 3', 1]]);
     expect(rijen[0].lagen).toEqual(['Hekken']);
     expect(inhoudTekst(rijen)).toBe('20 Dranghek 2,5 m, 1 Tent 3 × 3');
+    const met = leverInhoud({ ...lp, extra: [{ id: 'x1', naam: 'Verstraler', aantal: 4 }, { id: 'x2', naam: ' ' }] }, im, elementen, lagen);
+    expect(met.map((r) => [r.naam, r.aantal, r.los || null])).toEqual([['Dranghek 2,5 m', 20, null], ['Tent 3 × 3', 1, null], ['Verstraler', 4, 'x1']]);
   });
 
   it('een tent per travee telt als één tent', () => {
@@ -90,5 +92,7 @@ describe('leverpunten', () => {
     expect(wanneerTekst({})).toBe('');
     expect(ophaalTekst({ ophaal_dag: '2027-02-01', ophaal_uur: '14:00' })).toBe('Ma 1 feb, 14:00');
     expect(ophaalTekst({ dag: '2027-01-19' })).toBe('');
+    expect(wanneerTekst({ dag: '2027-01-18', uur: '08:00', uur_tot: '10:00' })).toBe('Ma 18 jan, 08:00–10:00');
+    expect(wanneerTekst({ dag: '2027-01-18', dag_tot: '2027-01-20' })).toBe('Ma 18 jan t/m wo 20 jan');
   });
 });

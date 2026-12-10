@@ -121,9 +121,12 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
       // Via een leverpunt: de elementen komen bij dat punt, dag en uur staan op het punt; de planning volgt vanzelf.
       const dk = uitSleutel(v.k); const u = leesUur(v.uur); if (v.uur && !u) throw new Error('Uur niet herkend, bv. 08:00');
       const dt = isoDag(datumVan(p, dk.anker, dk.dag)); const ids = items.map((i) => i.id);
-      const velden = open === 'ophaling' ? { ophaal_dag: dt, ophaal_uur: u || '' } : { dag: dt, uur: u || '' };
+      const ut = leesUur(v.uurTot); if (v.uurTot && !ut) throw new Error('Uur niet herkend, bv. 10:00');
+      const tk = v.tot ? uitSleutel(v.tot) : null; const tt = tk ? isoDag(datumVan(p, tk.anker, tk.dag)) : '';
+      const velden = open === 'ophaling' ? { ophaal_dag: dt, ophaal_uur: u || '', ophaal_uur_tot: ut || '', ophaal_dag_tot: tt } : { dag: dt, uur: u || '', uur_tot: ut || '', dag_tot: tt };
       if (v.lp === 'plek') leverActie({ actie: 'plek', ids, velden });
       else if (v.lp === 'nieuw') leverActie({ actie: 'nieuw', ids, velden });
+      else if (v.eigen) leverActie({ actie: 'kopie', id: v.lp, ids, velden });
       else leverActie({ actie: 'koppel', id: v.lp, ids, velden });
       setMelding(v.lp === 'nieuw' ? 'Klik nu op de kaart waar het gelost wordt.' : `${SOORT_NAAM[open]} op ${dagNaam(p, dk.anker, dk.dag)}${u ? ` · ${u}` : ''} via het leverpunt. De regel staat zo meteen in de planning.`);
       setOpen(null); setTimeout(() => planningVerouderd(planId), 3500); return;
@@ -148,7 +151,7 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
 
   // ---------- Een bestaande regel aanpassen of loskoppelen ----------
   const rijSleutel = (r) => `${r.taakId || r.leveringId}:${r.dagId || ''}`;
-  const startBewerk = (r) => { setOpen(null); setMelding(''); setBewerk(bewerk?.sleutel === rijSleutel(r) ? null : { sleutel: rijSleutel(r), r, titel: r.leveringId ? r.naam || '' : r.titel, enkel: true, k: r.anker == null ? STANDAARD_DAG[r.soort] || 'start:-1' : dagSleutel(r.anker, r.dag), uur: r.uur || '', tot: r.kanTot ? dagSleutel(r.kanTot.anker, r.kanTot.dag) : '', hadTot: !!r.kanTot }); };
+  const startBewerk = (r) => { setOpen(null); setMelding(''); setBewerk(bewerk?.sleutel === rijSleutel(r) ? null : { sleutel: rijSleutel(r), r, titel: r.leveringId ? r.naam || '' : r.titel, enkel: true, k: r.anker == null ? STANDAARD_DAG[r.soort] || 'start:-1' : dagSleutel(r.anker, r.dag), uur: r.uur || '', uurTot: r.uurTot || '', tot: r.kanTot ? dagSleutel(r.kanTot.anker, r.kanTot.dag) : '', hadTot: !!r.kanTot }); };
   // Hangen er nog andere items aan deze regel dan de gekozen? Dan kun je enkel de gekozen items aanpassen (ze krijgen een eigen regel).
   const andereIn = (r) => {
     const ids = new Set(items.map((i) => i.id));
@@ -279,7 +282,8 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
         <div className="fm-planform">
           {!lp && <label className="fm-planlab">{r.leveringId ? 'Naam (vrij)' : 'Titel'}<input value={bewerk.titel} onChange={(e) => setBewerk({ ...bewerk, titel: e.target.value })} placeholder={r.leveringId ? 'bv. Rijplaten Kinepolis' : ''} /></label>}
           {dagUur(bewerk.k, bewerk.uur, (k) => setBewerk({ ...bewerk, k, tot: schuifTot(bewerk.k, k, bewerk.tot) }), (uur) => setBewerk({ ...bewerk, uur }))}
-          {r.leveringId && !r.taakId && !lp && kanTotVeld(bewerk.k, bewerk.tot, (tot) => setBewerk({ ...bewerk, tot }), r.soort)}
+          {lp && <label className="fm-planlab">Uur tot<input value={bewerk.uurTot || ''} onChange={(e) => setBewerk({ ...bewerk, uurTot: e.target.value })} placeholder="10:00" aria-label="Uur tot" /></label>}
+          {r.leveringId && !r.taakId && kanTotVeld(bewerk.k, bewerk.tot, (tot) => setBewerk({ ...bewerk, tot }), r.soort)}
           {lp && <span className="fm-planhulp">Dit is de {r.soort} van {leverTitel(lp)}: dag en uur verschuiven voor alle elementen van dat leverpunt.</span>}
           {splitsbaar && (
             <div className="fm-planlab">Geldt voor
@@ -291,7 +295,7 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
             </div>
           )}
           {!splitsbaar && !lp && andereIn(r) > 0 && <span className="fm-planhulp">Geldt voor de hele regel: deze items hangen er via hun groep of laag aan.</span>}
-          {knoppen(lp ? async () => { const dk = uitSleutel(bewerk.k); const u = leesUur(bewerk.uur); if (bewerk.uur && !u) throw new Error('Uur niet herkend, bv. 07:30'); const dt = isoDag(datumVan(p, dk.anker, dk.dag)); leverActie({ actie: 'velden', id: lp.id, velden: r.soort === 'ophaling' ? { ophaal_dag: dt, ophaal_uur: u || '' } : { dag: dt, uur: u || '' } }); setMelding(`${leverTitel(lp)} aangepast: ${dagNaam(p, dk.anker, dk.dag)}${u ? ` · ${u}` : ''}. De planning volgt zo meteen.`); setBewerk(null); setTimeout(() => planningVerouderd(planId), 3500); } : bewaarBewerk, 'Bewaren', () => setBewerk(null))}
+          {knoppen(lp ? async () => { const dk = uitSleutel(bewerk.k); const u = leesUur(bewerk.uur); if (bewerk.uur && !u) throw new Error('Uur niet herkend, bv. 07:30'); const ut = leesUur(bewerk.uurTot); if (bewerk.uurTot && !ut) throw new Error('Uur niet herkend, bv. 10:00'); const dt = isoDag(datumVan(p, dk.anker, dk.dag)); const tk = bewerk.tot ? uitSleutel(bewerk.tot) : null; const tt = tk ? isoDag(datumVan(p, tk.anker, tk.dag)) : ''; leverActie({ actie: 'velden', id: lp.id, velden: r.soort === 'ophaling' ? { ophaal_dag: dt, ophaal_uur: u || '', ophaal_uur_tot: ut || '', ophaal_dag_tot: tt } : { dag: dt, uur: u || '', uur_tot: ut || '', dag_tot: tt } }); setMelding(`${leverTitel(lp)} aangepast: ${dagNaam(p, dk.anker, dk.dag)}${u ? ` · ${u}` : ''}. De planning volgt zo meteen.`); setBewerk(null); setTimeout(() => planningVerouderd(planId), 3500); } : bewaarBewerk, 'Bewaren', () => setBewerk(null))}
           <details className="fm-planmeer">
             <summary>Meer: loskoppelen{lp ? '' : ', samenvoegen'}</summary>
             <div className="fm-planmeer-in">
@@ -325,7 +329,8 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
   const kiesLp = (id) => {
     const l = lpLijst.find((x) => x.id === id); const dag = l ? (open === 'ophaling' ? l.ophaal_dag : l.dag) : ''; const uur = l ? (open === 'ophaling' ? l.ophaal_uur : l.uur) : '';
     const x = dag ? vanDatum(p, dag) : null;
-    setV({ ...v, lp: id, bij: '', ...(x ? { k: dagSleutel(x.anker, x.dag), uur: uur || '' } : {}) });
+    const dt = l ? (open === 'ophaling' ? l.ophaal_dag_tot : l.dag_tot) : ''; const y = dt ? vanDatum(p, dt) : null;
+    setV({ ...v, lp: id, bij: '', eigen: false, ...(x ? { k: dagSleutel(x.anker, x.dag), uur: uur || '', uurTot: (l && (open === 'ophaling' ? l.ophaal_uur_tot : l.uur_tot)) || '', tot: y ? dagSleutel(y.anker, y.dag) : '' } : {}) });
   };
   const lpKeuze = (id, naam, uitleg) => (
     <label key={id || 'geen'} className="fm-planlpkeuze"><input type="radio" name="fm-plan-lp" checked={(v.lp || '') === id} onChange={() => kiesLp(id)} /><span><b>{naam}</b>{uitleg && <span>{uitleg}</span>}</span></label>
@@ -347,6 +352,14 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
           </div>
         </div>
       )}
+      {isLevOpen && lpLijst.some((l) => l.id === v.lp) && (
+        <div className="fm-planlab">Moment
+          <div className="fm-plankeuze" role="radiogroup" aria-label="Welk moment">
+            <button role="radio" aria-checked={!v.eigen} className={!v.eigen ? 'aan' : ''} onClick={() => setV({ ...v, eigen: false })}>Samen met dit leverpunt</button>
+            <button role="radio" aria-checked={!!v.eigen} className={v.eigen ? 'aan' : ''} onClick={() => setV({ ...v, eigen: true })}>Ander moment, zelfde plek</button>
+          </div>
+        </div>
+      )}
       {isLevOpen && !v.lp && (() => {
         const lijst = bestaandeLev(open, v.levId || levKeuze[0]?.l.id);
         if (!lijst.length) return null;
@@ -361,8 +374,9 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
       })()}
       {!(isLevOpen && v.bij && !v.lp) && <>
         {dagUur(v.k, v.uur, (k) => setV({ ...v, k, tot: schuifTot(v.k, k, v.tot) }), (uur) => setV({ ...v, uur }))}
-        {isLevOpen && !v.lp && kanTotVeld(v.k, v.tot, (tot) => setV({ ...v, tot }), open)}
-        <span className="fm-planhulp">{isLevOpen && v.lp && lpLijst.some((l) => l.id === v.lp) ? 'Dag en uur gelden voor het hele leverpunt: wijzig je ze hier, dan verschuift de hele levering.' : "Staat er die dag al zo'n regel, dan komen de items erbij."}</span>
+        {isLevOpen && v.lp && <label className="fm-planlab">Uur tot<input value={v.uurTot || ''} onChange={(e) => setV({ ...v, uurTot: e.target.value })} placeholder="10:00" aria-label="Uur tot" /></label>}
+        {isLevOpen && kanTotVeld(v.k, v.tot, (tot) => setV({ ...v, tot }), open)}
+        <span className="fm-planhulp">{isLevOpen && v.lp && lpLijst.some((l) => l.id === v.lp) ? (v.eigen ? 'Er komt een nieuw leverpunt op dezelfde plek, met zijn eigen moment en deze elementen.' : 'Dag en uur gelden voor het hele leverpunt: wijzig je ze hier, dan verschuift de hele levering.') : "Staat er die dag al zo'n regel, dan komen de items erbij."}</span>
       </>}
       {knoppen(bewaar, 'Bewaren', () => setOpen(null))}
     </div>

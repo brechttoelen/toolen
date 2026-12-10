@@ -7,10 +7,10 @@
 import { maps } from './db';
 import { vanDatum, wedstrijd } from '../fiche/dagen';
 import { planningVerouderd } from '../fiche/itemPlanning';
-import { leverTitel } from './leverpunten';
+import { leverTitel, leverExtra } from './leverpunten';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const planSig = (lp) => JSON.stringify([String(lp.leverancier || '').trim().toLowerCase(), lp.dag || '', lp.uur || '', lp.ophaal_dag || '', lp.ophaal_uur || '', lp.naam || '', [...(lp.items || [])].sort()]);
+export const planSig = (lp) => JSON.stringify([String(lp.leverancier || '').trim().toLowerCase(), lp.dag || '', lp.uur || '', lp.uur_tot || '', lp.dag_tot || '', lp.ophaal_dag || '', lp.ophaal_uur || '', lp.ophaal_uur_tot || '', lp.ophaal_dag_tot || '', lp.naam || '', [...(lp.items || [])].sort(), leverExtra(lp).map((x) => `${x.aantal} ${x.naam}`)]);
 export const moetNaarPlanning = (lp) => (lp.plan_sig || '') !== planSig(lp) && (!!lp.dag || !!lp.ophaal_dag || !!lp.levering_id || !!lp.ophaling_id);
 
 // Zet de planning gelijk met dit leverpunt. Geeft de velden terug die op het leverpunt bewaard moeten worden.
@@ -27,10 +27,11 @@ export async function leverNaarPlanning(plan, lp, itemIds = null) {
   if (!sl.data) { sl = await maps().from('site_leveranciers').insert({ plan_id: plan.id, leverancier_id: levId }).select('id').single(); if (sl.error) throw sl.error; }
   const items = (lp.items || []).filter((id) => UUID.test(id) && (!itemIds || itemIds.has(id)));
   const titel = [leverTitel(lp), lp.naam].filter(Boolean).join(' · ');
-  for (const [soort, dag, uur, sleutel] of [['levering', lp.dag, lp.uur, 'levering_id'], ['ophaling', lp.ophaal_dag, lp.ophaal_uur, 'ophaling_id']]) {
+  const dagen = (van, tot) => { if (!tot || tot <= van) return 1; const n = Math.round((new Date(`${tot}T12:00:00`) - new Date(`${van}T12:00:00`)) / 86400000) + 1; return n > 1 && n < 120 ? n : 1; };
+  for (const [soort, dag, uur, sleutel, uurTot, dagTot] of [['levering', lp.dag, lp.uur, 'levering_id', lp.uur_tot, lp.dag_tot], ['ophaling', lp.ophaal_dag, lp.ophaal_uur, 'ophaling_id', lp.ophaal_uur_tot, lp.ophaal_dag_tot]]) {
     if (!dag) continue; // zonder dag blijft een eerdere rij staan zoals ze is
     const dk = vanDatum(plan, dag);
-    const rij = { site_leverancier_id: sl.data.id, soort, anker: dk.anker, dag: dk.dag, uur_van: uur || null, item_ids: items, naam: titel, leverpunt_tekst: lp.naam || null, dagen: 1, vrije_dag: false };
+    const rij = { site_leverancier_id: sl.data.id, soort, anker: dk.anker, dag: dk.dag, uur_van: uur || null, uur_tot: uurTot || null, item_ids: items, wat: leverExtra(lp).map((x) => `${x.aantal} ${x.naam}`).join(', ') || null, naam: titel, leverpunt_tekst: lp.naam || null, dagen: dagen(dag, dagTot), vrije_dag: dagen(dag, dagTot) > 1 };
     let id = lp[sleutel] || null;
     if (id) { const r = await maps().from('leveringen').update(rij).eq('id', id).select('id'); if (r.error) throw r.error; if (!r.data?.length) id = null; }
     if (!id) { const r = await maps().from('leveringen').insert(rij).select('id').single(); if (r.error) throw r.error; id = r.data.id; }

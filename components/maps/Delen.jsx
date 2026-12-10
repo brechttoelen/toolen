@@ -21,7 +21,7 @@ import {
   nieuwId, soortenVoorPakket, WERKPLEKKEN, SOORT_NAAM, onderdelenVan, linkAan, onderdeelMeta,
   rijMetOnderdelen, pdfVerouderd, pdfOnderdelen, laagIdsVan, isLinkWerkplek,
 } from './ontvangers';
-import { leverLijst, perLeverancier, zonderLev } from './leverpunten';
+import { leverLijst, perLeverancier, zonderLev, leverLabel, wanneerTekst as wanneerLever } from './leverpunten';
 
 const RECHTEN = [
   ['notities', 'Notities, tijden en contact zien'],
@@ -36,6 +36,7 @@ export default function Delen({
   plan, lagen, fasen, items, elementenMap, leveranciers = [], schrijven, eventNaam = '', eventKleur = '#108AED',
   onSluit, onSnel = null, onPdfBeeld = null, onFiche = null, zicht = null,
 }) {
+  const [lvKeuze, setLvKeuze] = useState('alles:'); const [lvBezig, setLvBezig] = useState(''); const [lvFout, setLvFout] = useState('');
   const [links, setLinks] = useState(null);
   const [versies, setVersies] = useState({});
   const [kies, setKies] = useState(null);
@@ -328,6 +329,27 @@ export default function Delen({
             ].filter(Boolean).map(([n, fm]) => (
               <div key={n} className="rij"><span>{n}</span>{fm.map(([f, doe]) => <button key={f} onClick={doe}>{f}</button>)}</div>
             ))}
+            {leverLijst(plan).length > 0 && (() => {
+              // Leverplan: alles samen als één dossier, per leverancier, of één leverpunt (één levering).
+              const lijst = leverLijst(plan); const groepen = perLeverancier(lijst);
+              const maak = async () => {
+                if (lvBezig) return; setLvBezig('Bezig…');
+                try { const m = await import('./leverPdf'); const [soort, id] = String(lvKeuze || 'alles:').split(/:(.*)/s); await m.leverplanPdf({ plan, items, lagen, elementenMap, leverancier: soort === 'lev' ? id : null, enkel: soort === 'punt' ? id : null, voortgang: setLvBezig }); }
+                catch (e) { setLvFout(`Het leverplan kon niet gemaakt worden: ${e?.message || e}`); }
+                setLvBezig('');
+              };
+              return (
+                <div className="rij"><span>Leverplan</span>
+                  <select aria-label="Welk leverplan" value={lvKeuze} onChange={(e) => setLvKeuze(e.target.value)} style={{ maxWidth: 230 }}>
+                    <option value="alles:">Alles samen als dossier ({lijst.length} leverpunten)</option>
+                    <optgroup label="Per leverancier">{groepen.map((g) => <option key={g.naam} value={`lev:${g.naam}`}>{g.naam} ({g.punten.length})</option>)}</optgroup>
+                    <optgroup label="Per levering">{[...lijst].sort((a, b) => (a.nr || 0) - (b.nr || 0)).map((l) => <option key={l.id} value={`punt:${l.id}`}>{leverLabel(l)} · {[l.naam, wanneerLever(l)].filter(Boolean).join(' · ') || 'Leverpunt'}</option>)}</optgroup>
+                  </select>
+                  <button onClick={maak} disabled={!!lvBezig}>{lvBezig || 'PDF'}</button>
+                  {lvFout && <span role="alert" style={{ color: '#B42318', flexBasis: '100%' }}>{lvFout}</span>}
+                </div>
+              );
+            })()}
             {schrijven && onSnel && <div className="rij"><span>Iets inlezen in dit plan</span><button onClick={() => onSnel({ tab: 'importeren' })}>Importeren</button></div>}
           </section>
         </div>

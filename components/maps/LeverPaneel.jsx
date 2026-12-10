@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { sb, BUCKET, publiekeUrl, foutTekst } from './db';
 import { bevestig } from './dialoog';
 import { useLeveranciers } from './leveranciers';
-import { leverLijst, leverTitel, leverLabel, leverInhoud, inhoudTekst, perLeverancier, leverSamenvatting, wanneerTekst, ophaalTekst, wijzigLeverpunt, LEVER_KLEUR } from './leverpunten';
+import { leverLijst, leverTitel, leverLabel, leverInhoud, leverExtra, inhoudTekst, perLeverancier, leverSamenvatting, wanneerTekst, ophaalTekst, wijzigLeverpunt, LEVER_KLEUR } from './leverpunten';
 import { startStraat, maakStraatFoto, sluitStraat, straatSteun, straatOpen } from './straatfoto';
 
 const G = '#5B6472'; const L = '#E4E7EC';
@@ -54,6 +54,8 @@ export default function LeverPaneel({ plan, items, elementenMap, lagenMap, schri
   const lpRef = useRef(lp); lpRef.current = lp;
   const zetLijst = (n) => onPlan?.({ instellingen: { ...(plan.instellingen || {}), leverpunten: n } });
   const zet = (patch) => lp && zetLijst(wijzigLeverpunt(leverLijst(plan), lp.id, patch));
+  // Een foto pas uit de opslag halen als geen ander leverpunt (zelfde plek, ander moment) ze nog gebruikt.
+  const ruimFoto = (pad) => { if (pad && !leverLijst(plan).some((l) => l.id !== lpRef.current?.id && l.foto === pad)) sb().storage.from(BUCKET).remove([pad]).then(() => {}, () => {}); };
   useEffect(() => { setFout(''); setStraat(null); }, [gekozen]);
   useEffect(() => () => sluitStraat(), []);
 
@@ -68,7 +70,7 @@ export default function LeverPaneel({ plan, items, elementenMap, lagenMap, schri
       const { pad, blob } = await bewaarLeverFoto(plan.id, doel.id, bron);
       const oud = doel.foto;
       zetLijst(wijzigLeverpunt(leverLijst(plan), doel.id, { foto: pad }));
-      if (oud && oud !== pad) sb().storage.from(BUCKET).remove([oud]).then(() => {}, () => {});
+      if (oud && oud !== pad) ruimFoto(oud);
       if (aanduiden) await openTeken(URL.createObjectURL(blob));
     } catch (e) { setFout(`Niet bewaard: ${foutTekst(e)}`); }
     setBezig('');
@@ -131,16 +133,27 @@ export default function LeverPaneel({ plan, items, elementenMap, lagenMap, schri
         <Veld titel="Uitzetten door" waarde={lp.uitzetten} schrijven={schrijven} onZet={(v) => zet({ uitzetten: v })} />
         <Veld titel="Komt te staan" breed waarde={lp.bestemming} schrijven={schrijven} onZet={(v) => zet({ bestemming: v })} />
         <Veld titel="Leveren op" type="date" waarde={lp.dag} schrijven={schrijven} onZet={(v) => zet({ dag: v })} />
-        <Veld titel="Uur" type="time" waarde={lp.uur} schrijven={schrijven} onZet={(v) => zet({ uur: v })} />
+        <Veld titel="Kan tot en met" type="date" waarde={lp.dag_tot} schrijven={schrijven} onZet={(v) => zet({ dag_tot: v })} />
+        <Veld titel="Leveren van" type="time" waarde={lp.uur} schrijven={schrijven} onZet={(v) => zet({ uur: v })} />
+        <Veld titel="Tot" type="time" waarde={lp.uur_tot} schrijven={schrijven} onZet={(v) => zet({ uur_tot: v })} />
         <Veld titel="Ophalen op" type="date" waarde={lp.ophaal_dag} schrijven={schrijven} onZet={(v) => zet({ ophaal_dag: v })} />
-        <Veld titel="Uur van ophalen" type="time" waarde={lp.ophaal_uur} schrijven={schrijven} onZet={(v) => zet({ ophaal_uur: v })} />
+        <Veld titel="Kan tot en met " type="date" waarde={lp.ophaal_dag_tot} schrijven={schrijven} onZet={(v) => zet({ ophaal_dag_tot: v })} />
+        <Veld titel="Ophalen van" type="time" waarde={lp.ophaal_uur} schrijven={schrijven} onZet={(v) => zet({ ophaal_uur: v })} />
+        <Veld titel="Tot " type="time" waarde={lp.ophaal_uur_tot} schrijven={schrijven} onZet={(v) => zet({ ophaal_uur_tot: v })} />
         <Veld titel="Contact ter plaatse" waarde={lp.contact} schrijven={schrijven} onZet={(v) => zet({ contact: v })} />
         <Veld titel="Telefoon" type="tel" waarde={lp.tel} schrijven={schrijven} onZet={(v) => zet({ tel: v })} />
       </div>
       {(lp.plan_stand || lp.levering_id || lp.ophaling_id) && <div style={{ padding: '0 12px 12px', color: lp.plan_stand ? '#B54708' : G, fontSize: 12 }}>{lp.plan_stand || `In de planning: ${[lp.levering_id ? 'levering' : '', lp.ophaling_id ? 'ophaling' : ''].filter(Boolean).join(' en ')}.`}</div>}
       <div style={{ ...kop, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 60px', gap: 8 }}><span>Wat hier geleverd wordt</span><span style={{ textAlign: 'right' }}>Aantal</span></div>
-      {inh.map((r) => <div key={r.sleutel} role="button" tabIndex={0} onClick={() => onKiesItem?.(r.ids)} onKeyDown={(e) => { if (e.key === 'Enter') onKiesItem?.(r.ids); }} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 60px', gap: 8, padding: '8px 12px', borderTop: '1px solid #EEF0F3', cursor: 'pointer' }}><span>{r.naam}{r.extra ? <span style={{ color: G }}> · {r.extra}</span> : null}</span><b style={{ textAlign: 'right' }}>{r.aantal || `${Math.round(r.meter)} m`}</b></div>)}
+      {inh.map((r) => <div key={r.sleutel} role="button" tabIndex={0} onClick={() => onKiesItem?.(r.ids)} onKeyDown={(e) => { if (e.key === 'Enter') onKiesItem?.(r.ids); }} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 60px', gap: 8, padding: '8px 12px', borderTop: '1px solid #EEF0F3', cursor: 'pointer' }}><span>{r.naam}{r.extra ? <span style={{ color: G }}> · {r.extra}</span> : null}</span><b style={{ textAlign: 'right' }}>{r.aantal || `${Math.round(r.meter)} m`}{r.los && schrijven ? <button type="button" aria-label={`${r.naam} weghalen`} title="Weghalen" onClick={(e) => { e.stopPropagation(); zet({ extra: leverExtra(lp).filter((x) => x.id !== r.los) }); }} style={{ marginLeft: 8, border: 0, background: 'none', cursor: 'pointer', font: 'inherit', color: G, padding: 0 }}>×</button> : null}</b></div>)}
       {!inh.length && <div style={{ padding: '8px 12px', color: G }}>Nog niets gekoppeld.</div>}
+      {schrijven && (
+        <form key={`x${lp.id}${leverExtra(lp).length}`} onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const naam = String(f.get('naam') || '').trim(); if (!naam) return; zet({ extra: [...leverExtra(lp), { id: Math.random().toString(36).slice(2, 10), naam, aantal: Math.max(1, Math.round(Number(f.get('aantal')) || 1)) }] }); }} style={{ display: 'grid', gridTemplateColumns: '56px minmax(0, 1fr) auto', gap: 8, padding: '8px 12px', borderTop: '1px solid #EEF0F3', alignItems: 'end' }}>
+          <label style={lab}>Aantal<input name="aantal" style={veld} inputMode="numeric" defaultValue="1" /></label>
+          <label style={lab}>Wordt meegeleverd<input name="naam" style={veld} placeholder="bv. Verstraler" /></label>
+          <button type="submit" style={knop}>Toevoegen</button>
+        </form>
+      )}
       <div style={{ padding: 12, display: 'flex', gap: 8, flexWrap: 'wrap', borderTop: `1px solid ${L}` }}>
         {schrijven && <button type="button" style={zwart} onClick={() => onItems?.(lp.id)}>Items toevoegen</button>}
         <button type="button" style={knop} onClick={() => onToon?.(lp)}>Toon op kaart</button>
@@ -158,7 +171,7 @@ export default function LeverPaneel({ plan, items, elementenMap, lagenMap, schri
             <button type="button" style={knop} disabled={!!bezig} onClick={() => bestand.current?.click()}>Foto opladen</button>
             <button type="button" style={knop} disabled={!!bezig} onClick={plak}>Plakken</button>
             {lp.foto && <button type="button" style={knop} disabled={!!bezig} onClick={() => openTeken(publiekeUrl(lp.foto))}>Aanduiden</button>}
-            {lp.foto && <button type="button" style={knop} disabled={!!bezig} onClick={async () => { if (await bevestig('De foto van dit leverpunt weghalen?', { ok: 'Weghalen', gevaar: true })) { const oud = lp.foto; zet({ foto: '' }); sb().storage.from(BUCKET).remove([oud]).then(() => {}, () => {}); } }}>Weghalen</button>}
+            {lp.foto && <button type="button" style={knop} disabled={!!bezig} onClick={async () => { if (await bevestig('De foto van dit leverpunt weghalen?', { ok: 'Weghalen', gevaar: true })) { const oud = lp.foto; zet({ foto: '' }); ruimFoto(oud); } }}>Weghalen</button>}
             <input ref={bestand} type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) neemFoto(f); }} />
           </div>
         )}
@@ -176,8 +189,8 @@ export default function LeverPaneel({ plan, items, elementenMap, lagenMap, schri
       <div style={{ padding: 12 }}>
         <textarea aria-label="Opmerking voor de chauffeur" style={{ ...veld, height: 84, padding: 8, resize: 'vertical' }} disabled={!schrijven} defaultValue={lp.opmerking || ''} key={`${lp.id}${lp.opmerking || ''}`} onBlur={(e) => { const v = e.target.value.trim(); if (v !== (lp.opmerking || '')) zet({ opmerking: v }); }} />
       </div>
-      {schrijven && <div style={{ padding: '0 12px 12px' }}><button type="button" style={{ ...knop, color: '#B42318' }} onClick={async () => { if (await bevestig(`${leverTitel(lp)} verwijderen? De elementen zelf blijven staan.`, { ok: 'Verwijderen', gevaar: true })) { const oud = lp.foto; zetLijst(leverLijst(plan).filter((l) => l.id !== lp.id)); if (oud) sb().storage.from(BUCKET).remove([oud]).then(() => {}, () => {}); onKies(null); } }}>Leverpunt verwijderen</button></div>}
-      {teken && createPortal(<teken.Scherm bron={teken.bron} onSluit={() => setTeken(null)} onKlaar={async (blob) => { const doel = lpRef.current; if (!doel) return; const { pad } = await bewaarLeverFoto(plan.id, doel.id, blob); const oud = doel.foto; zetLijst(wijzigLeverpunt(leverLijst(plan), doel.id, { foto: pad })); if (oud && oud !== pad) sb().storage.from(BUCKET).remove([oud]).then(() => {}, () => {}); setTeken(null); }} />, document.body)}
+      {schrijven && <div style={{ padding: '0 12px 12px' }}><button type="button" style={{ ...knop, color: '#B42318' }} onClick={async () => { if (await bevestig(`${leverTitel(lp)} verwijderen? De elementen zelf blijven staan.`, { ok: 'Verwijderen', gevaar: true })) { const oud = lp.foto; zetLijst(leverLijst(plan).filter((l) => l.id !== lp.id)); if (oud) ruimFoto(oud); onKies(null); } }}>Leverpunt verwijderen</button></div>}
+      {teken && createPortal(<teken.Scherm bron={teken.bron} onSluit={() => setTeken(null)} onKlaar={async (blob) => { const doel = lpRef.current; if (!doel) return; const { pad } = await bewaarLeverFoto(plan.id, doel.id, blob); const oud = doel.foto; zetLijst(wijzigLeverpunt(leverLijst(plan), doel.id, { foto: pad })); if (oud && oud !== pad) ruimFoto(oud); setTeken(null); }} />, document.body)}
     </div>
   );
 }

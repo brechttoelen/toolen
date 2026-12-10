@@ -4013,6 +4013,13 @@ export default function Editor({ planId }) {
       if (a.actie === 'open') { los(); setVastSel(null); setLever({ id: a.id }); return; }
       if (!s0.schrijven) return;
       if (a.actie === 'koppel') zetLeverpunten((l) => wijzigLeverpunt(koppel(l, a.id, a.ids || []), a.id, a.velden || {}));
+      else if (a.actie === 'kopie') {
+        // Zelfde plek, ander moment: een nieuw leverpunt met de gegevens van de plek, een paar meter ernaast zodat beide zichtbaar blijven.
+        const lijst = leverLijst(s0.plan); const bron = lijst.find((l) => l.id === a.id); if (!bron) return;
+        const naast = lijst.filter((l) => Math.abs(l.punt[0] - bron.punt[0]) < 0.0002 && Math.abs(l.punt[1] - bron.punt[1]) < 0.0001).length;
+        const r = maakLeverpunt(lijst, [bron.punt[0] + 0.00006 * naast, bron.punt[1]], a.ids || [], { naam: bron.naam, leverancier: bron.leverancier, bestemming: bron.bestemming || '', uitzetten: bron.uitzetten || '', contact: bron.contact || '', tel: bron.tel || '', opmerking: bron.opmerking || '', foto: bron.foto || '', ...(a.velden || {}) });
+        zetLeverpunten(() => r.lijst);
+      }
       else if (a.actie === 'velden') zetLeverpunten((l) => wijzigLeverpunt(l, a.id, a.velden || {}));
       else if (a.actie === 'ontkoppel') zetLeverpunten((l) => ontkoppel(l, a.ids || []));
       else if (a.actie === 'nieuw') { setLeverKies({ soort: 'nieuw', ids: a.ids || [], velden: a.velden || {} }); setMelding('Klik waar het gelost wordt, of klik op een bestaand leverpunt.'); }

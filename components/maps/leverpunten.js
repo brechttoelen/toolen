@@ -1,7 +1,7 @@
 // Leverpunten: de plek waar een leverancier materiaal lost, met de elementen die daar geleverd worden.
 // Bewaard per plan: plan.instellingen.leverpunten = [{ id, nr, punt: [lng, lat], naam, leverancier, dag, uur,
 // ophaal_dag, ophaal_uur, bestemming (waar het komt te staan), uitzetten, contact, tel, opmerking, foto (pad in de
-// bucket), items: [id van een item] }].
+// bucket), items: [id van een item], extra: [{ id, naam, aantal }] voor wat meegeleverd wordt maar niet op het plan staat }].
 // Een item hoort bij hoogstens één leverpunt. De nummers (L1, L2…) blijven staan als er een punt verdwijnt, zodat een
 // leverplan dat al verstuurd is blijft kloppen.
 import { maten, herkomstVan } from './stijl';
@@ -11,6 +11,8 @@ export const LEVER_KLEUR = '#B45309';
 export const leverLijst = (plan) => (Array.isArray(plan?.instellingen?.leverpunten) ? plan.instellingen.leverpunten.filter((l) => l && l.id && Array.isArray(l.punt)) : []);
 export const leverLabel = (lp) => `L${lp?.nr ?? ''}`;
 export const leverTitel = (lp) => `Leverpunt ${lp?.nr ?? ''}`.trim();
+// Losse regels bij een leverpunt: [{ id, naam, aantal }] in lp.extra.
+export const leverExtra = (lp) => (Array.isArray(lp?.extra) ? lp.extra.filter((x) => x && x.id && String(x.naam || '').trim()).map((x) => ({ id: String(x.id), naam: String(x.naam).trim(), aantal: Math.max(1, Math.round(Number(x.aantal) || 1)) })) : []);
 export const leverpuntVan = (lijst, itemId) => lijst.find((l) => (l.items || []).includes(itemId)) || null;
 const maat = (n) => (Math.round(Number(n) * 10) / 10).toLocaleString('nl-BE');
 const nieuwId = () => (globalThis.crypto?.randomUUID?.() || `lp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
@@ -56,7 +58,9 @@ export function leverInhoud(lp, itemsMap, elementenMap = new Map(), lagenMap = n
     const laag = lagenMap.get(it.laag_id)?.naam; if (laag) r.lagen.add(laag);
     rijen.set(sl, r);
   }
-  return [...rijen.values()].map((r) => ({ ...r, extra: '', lagen: [...r.lagen] })).sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
+  // Wat meegeleverd wordt zonder dat het op het plan staat (bv. 4 verstralers in de tent): achteraan.
+  const los = leverExtra(lp).map((x) => ({ sleutel: `los:${x.id}`, naam: x.naam, aantal: x.aantal, meter: 0, ids: [], lagen: [], extra: 'meegeleverd', los: x.id }));
+  return [...[...rijen.values()].map((r) => ({ ...r, extra: '', lagen: [...r.lagen] })).sort((a, b) => a.naam.localeCompare(b.naam, 'nl')), ...los];
 }
 export const inhoudTekst = (rijen) => rijen.map((r) => `${r.aantal || (r.meter ? `${Math.round(r.meter)} m` : 1)} ${r.naam}`).join(', ');
 
@@ -79,13 +83,16 @@ export function leverSamenvatting(lijst) {
 }
 
 const DAG = new Intl.DateTimeFormat('nl-BE', { weekday: 'short', day: 'numeric', month: 'short' });
-function moment(dag, uur) {
+const dagKort = (dag) => { const x = new Date(`${dag}T12:00:00`); return Number.isNaN(x.getTime()) ? String(dag) : DAG.format(x).replace(/\./g, ''); };
+// "Ma 18 jan, 08:00–10:00", of met een vrije periode "Ma 18 jan t/m wo 20 jan, 08:00–10:00".
+function moment(dag, uur, uurTot = '', dagTot = '') {
   let d = '';
-  if (dag) { const x = new Date(`${dag}T12:00:00`); d = Number.isNaN(x.getTime()) ? String(dag) : DAG.format(x).replace(/\./g, ''); d = d.charAt(0).toUpperCase() + d.slice(1); }
-  return [d, uur].filter(Boolean).join(', ');
+  if (dag) { d = dagKort(dag); d = d.charAt(0).toUpperCase() + d.slice(1); if (dagTot && dagTot > dag) d += ` t/m ${dagKort(dagTot)}`; }
+  const u = uur ? (uurTot ? `${uur}–${uurTot}` : uur) : uurTot ? `tot ${uurTot}` : '';
+  return [d, u].filter(Boolean).join(', ');
 }
-export const wanneerTekst = (lp) => moment(lp?.dag, lp?.uur);
-export const ophaalTekst = (lp) => moment(lp?.ophaal_dag, lp?.ophaal_uur);
+export const wanneerTekst = (lp) => moment(lp?.dag, lp?.uur, lp?.uur_tot, lp?.dag_tot);
+export const ophaalTekst = (lp) => moment(lp?.ophaal_dag, lp?.ophaal_uur, lp?.ophaal_uur_tot, lp?.ophaal_dag_tot);
 
 // Voor de kaart: de punten, en voor de getoonde punten een lijn naar elk element en een rand rond elk element.
 // toon: Set van id's die zichtbaar zijn (null = alle); gekozen: id van het gekozen punt (lijnen enkel daar, of bij 'lijnen').
