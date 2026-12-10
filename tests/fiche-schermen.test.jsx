@@ -144,13 +144,25 @@ describe('materiaal per leverancier', () => {
 import { Bestelling } from '../components/fiche/TabLeveranciers';
 import { samenvatting } from '../components/fiche/bestelling';
 describe('bestelling van een leverancier', () => {
+  it('toont de bestelling per levering en per soort, met leverpunten en reserveringen', () => {
+    const f = fiche(true);
+    const sl = f.d.site_leveranciers[0]; const lev = f.d.leveranciers[0];
+    f.plan = { ...f.plan, instellingen: { ...(f.plan.instellingen || {}),
+      leverpunten: [{ id: 'lp1', nr: 1, punt: [3, 51], naam: 'Stuiverstraat', leverancier: lev.naam, dag: '2027-01-18', uur: '08:00', items: [f.items[0].id], extra: [{ id: 'x1', naam: 'Kar met stoelen', aantal: 2 }] }],
+      reserveringen: [{ id: 'r1', leverancier: lev.naam, naam: 'Werfhek', aantal: 200, van: '2027-01-05', tot: '2027-02-08' }] } };
+    const toon = (w) => renderToString(<Bestelling f={f} sl={sl} lev={lev} s={samenvatting(f, sl)} suggesties={[]} terug={() => {}} onExcel={() => {}} weergave0={w} />).replace(/<!-- -->/g, '');
+    const a = toon('levering');
+    expect(a).toContain('Per levering'); expect(a).toContain('Stuiverstraat'); expect(a).toContain('Kar met stoelen'); expect(a).toContain('Buiten de kaart');
+    const b = toon('soort');
+    expect(b).toContain('Werfhek'); expect(b).toContain('200 vrij'); expect(b).toContain('Reservering toevoegen');
+  });
   it('toont materiaal van de kaart, een vrije regel en de periode', () => {
     const f = fiche(true);
     const sl = f.d.site_leveranciers[0];
     f.d.bestelregels = [{ id: 'v1', site_leverancier_id: sl.id, wat: 'Toiletrollen', kaart_naam: null, eenheid: 'st', aantal: 200, groep: 'Event', levering_id: f.d.leveringen[0].id }];
     for (const vast of [false, true]) {
       const x = { ...sl, vastgezet_op: vast ? '2026-11-18T10:00:00Z' : null };
-      const html = renderToString(<Bestelling f={f} sl={x} lev={f.d.leveranciers[0]} s={samenvatting(f, x)} suggesties={[]} terug={() => {}} onExcel={() => {}} />).replace(/<!-- -->/g, '');
+      const html = renderToString(<Bestelling f={f} sl={x} lev={f.d.leveranciers[0]} s={samenvatting(f, x)} suggesties={[]} terug={() => {}} onExcel={() => {}} weergave0="klassiek" />).replace(/<!-- -->/g, '');
       expect(html).toContain('Toiletrollen');
       expect(html).toContain('niet getekend');
       expect(html).toContain(vast ? 'Vastgezet' : 'Loopt mee met de kaart');

@@ -18,6 +18,7 @@ import { maps } from '../maps/db';
 import { bevestig } from '../maps/dialoog';
 import { GEEN_LEV } from '../maps/stijl';
 import RijKaart from './RijKaart';
+import { BestelLeveringen, BestelSoorten } from './BestelNieuw';
 import { leverlijstRijen } from '../maps/Stuklijst';
 
 export { STATUS_LEV, materiaalVan, leveranciersOpKaart, betrokken, matTekst, itemsVanLevering, somVan };
@@ -337,7 +338,7 @@ function Documenten({ opties, bezig, naam }) {
   );
 }
 
-export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel }) {
+export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weergave0 = null }) {
   const s = f.schrijven;
   const [sel, setSel] = useState(() => new Set());
   const [actie, setActie] = useState(null);       // 'levering' | 'ophaling' | 'periode' | 'locatie' | 'groep' | 'opmerking' | 'naar'
@@ -345,6 +346,9 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel }) {
   const [mLev, setMLev] = useState({ anker: 'start', dag: -1, van: '', tot: '', werk: false, dagen: 1 });
   const [mOph, setMOph] = useState({ anker: 'einde', dag: 1, van: '', tot: '', werk: false, dagen: 1 });
   const [groeperen, setGroeperen] = useState('soort');
+  // Weergave: per levering (leverpunten), per soort (reserveringen) of de regels zoals vroeger.
+  const [weergave, setWeergaveSt] = useState(() => { if (weergave0) return weergave0; try { return localStorage.getItem('pf-bestel-weergave') || 'levering'; } catch { return 'levering'; } });
+  const setWeergave = (w) => { setWeergaveSt(w); try { localStorage.setItem('pf-bestel-weergave', w); } catch { /* geen opslag */ } };
   const [nieuw, setNieuw] = useState('');
   const [bezig, setBezig] = useState(false);
   const [kolom, setKolom] = useState('geplaatst');   // laatste kolom: geplaatst op de kaart of geleverd op het terrein
@@ -525,8 +529,9 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel }) {
           <StatusKeuze waarde={sl.status} opties={STATUS_LEV} uit={!s} label={`Status ${lev.naam}`} onChange={(v) => f.wijzig('site_leveranciers', sl.id, { status: v })} />
           <span className={`t-pil ${b.vast ? 'ok' : ''}`}>{b.vast ? 'Vastgezet' : 'Loopt mee met de kaart'}</span>
           <div className="pf-vul" />
-          <span className="pf-stil pf-klein">Groeperen</span>
-          <Seg waarde={groeperen} onChange={setGroeperen} label="Groeperen" opties={[['soort', 'Soort'], ['locatie', 'Laag'], ['groep', 'Groep'], ['levering', 'Levering'], ['geen', 'Geen']]} />
+          <Seg waarde={weergave} onChange={setWeergave} label="Weergave" opties={[['levering', 'Per levering'], ['soort', 'Per soort'], ['klassiek', 'Regels']]} />
+          {weergave === 'klassiek' && <span className="pf-stil pf-klein">Groeperen</span>}
+          {weergave === 'klassiek' && <Seg waarde={groeperen} onChange={setGroeperen} label="Groeperen" opties={[['soort', 'Soort'], ['locatie', 'Laag'], ['groep', 'Groep'], ['levering', 'Levering'], ['geen', 'Geen']]} />}
           <Documenten opties={[
             ['Bestelling', 'Excel: aantal, wat, groep, locatie, en per item waar het staat (Google Maps)', onExcel],
             ['Leverfiche', 'PDF: wat, waar en wanneer per levering of opbouw', leverfichePdf],
@@ -541,6 +546,9 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel }) {
           <label><span className="t-label">Opmerking</span><Bewaarveld klasse="t-veld" waarde={sl.opmerking || ''} uit={!s} label="Opmerking" onBewaar={(v) => f.wijzig('site_leveranciers', sl.id, { opmerking: v.trim() || null })} /></label>
         </div>
 
+        {weergave === 'levering' && <BestelLeveringen f={f} lev={lev} sl={sl} />}
+        {weergave === 'soort' && <BestelSoorten f={f} lev={lev} />}
+        {weergave === 'klassiek' && (<>
         {s && gekozen.length > 0 && (<div className="pf-vastbalk" style={{ top: kopHoogte }}>
           <div className="pf-bulk">
             <b>{gekozen.length} {gekozen.length === 1 ? 'regel' : 'regels'}</b>
@@ -669,6 +677,7 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel }) {
             {losseMomenten.map((l) => <span key={l.id} className="t-pil" style={{ marginRight: 6 }}>{momentNaam(l)} {momentKort(f.plan, l)}{l.wat ? ` · ${l.wat}` : ''}{s && <button className="pf-link" style={{ marginLeft: 6 }} onClick={() => f.wis('leveringen', l.id)} aria-label="Moment wissen">✕</button>}</span>)}
           </div>
         )}
+        </>)}
         {s && sl.deel_token && <div className="pf-klein pf-rij"><span className="pf-stil">Deellink voor {lev.naam}:</span><a className="pf-link" href={deelAdres} target="_blank" rel="noreferrer">{deelAdres}</a><button className="pf-link" onClick={() => f.wijzig('site_leveranciers', sl.id, { deel_token: null })}>Intrekken</button>{!b.vast && <span className="pf-let">toont niets zolang de bestelling niet vaststaat</span>}</div>}
         {sl.materiaal && <label className="pf-veld"><span className="t-label">Vroegere vrije lijst (zet dit om in regels)</span><Bewaartekst waarde={sl.materiaal || ''} uit={!s} label="Ander materiaal" rijen={2} onBewaar={(v) => f.wijzig('site_leveranciers', sl.id, { materiaal: v.trim() || null })} /></label>}
       </section>
