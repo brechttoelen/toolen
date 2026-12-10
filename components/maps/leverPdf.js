@@ -68,7 +68,7 @@ async function fotoData(pad) {
 }
 
 // leverancier: naam (of null voor alle); enkel: id van één leverpunt (dan alleen dat blad).
-export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new Map(), leverancier = null, enkel = null, voortgang = () => {}, bewaren = true, doc: bestaand = null, zonderOverzicht = false }) {
+export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new Map(), leverancier = null, enkel = null, voortgang = () => {}, bewaren = true, doc: bestaand = null, zonderOverzicht = false, bestelregels = [], leveringen = [] }) {
   const alle = leverLijst(plan);
   if (!alle.length) throw new Error('er zijn nog geen leverpunten');
   const lagenMap = new Map(lagen.map((l) => [l.id, l]));
@@ -109,7 +109,7 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
         // niet over leverpunten verdeeld zijn. De kaart en de foto staan op het blad van de levering zelf.
         nr += 1; voortgang(`Blad ${nr} van ${totaal}`);
         const std = plan.instellingen?.leveranciers || null;
-        const regels = materiaalRegels({ plan, leverancier: g.naam, items: items.filter((it) => !it.vast), elementenMap, lagenMap, herkomst: (it) => herkomstVan(it, elementenMap.get(it.element_id), std) });
+        const regels = materiaalRegels({ plan, leverancier: g.naam, items: items.filter((it) => !it.vast), elementenMap, lagenMap, herkomst: (it) => herkomstVan(it, elementenMap.get(it.element_id), std), bestelregels: groepen.length === 1 ? bestelregels : [], leveringen });
         const n = plekkenVan(g.punten).length;
         tekenLijst(doc, {
           titel: 'Leverplan', sub: `${g.naam} · ${n} ${n === 1 ? 'leverpunt' : 'leverpunten'} · ${g.punten.length} ${g.punten.length === 1 ? 'levering' : 'leveringen'}`,

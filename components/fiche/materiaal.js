@@ -2,17 +2,19 @@
 // levering, ophaling en opmerking. Drie bronnen geven regels:
 //   - wat op de kaart staat (elementen van die leverancier), bij een levering of nog zonder leverpunt;
 //   - wat niet op de kaart staat maar meegeleverd wordt (lp.extra);
-//   - wat gereserveerd is en nog nergens zit (het deel van een reservering dat nog vrij is).
+//   - wat gereserveerd is en nog nergens zit (het deel van een reservering dat nog vrij is);
+//   - losse bestelregels uit de oude bestelling (niet van de kaart en geen kopie van iets dat meegeleverd wordt).
 // Groeperen (op soort, leverpunt, levermoment) verandert enkel hoe dezelfde regels getoond worden.
 // De functies hieronder zijn puur: ze geven de nieuwe lijst leverpunten en reserveringen terug, plus welke
 // leveringen gewijzigd zijn (die moeten opnieuw naar de planning) en welke verdwenen zijn.
 import { leverLijst, leverInhoud, leverExtra, plekVan, nieuweLevering, koppel, ontkoppel, wijzigLeverpunt } from '../maps/leverpunten';
 import { reserveringenVan, verdeel, nieuwReserveringId } from './reserveringen';
+import { datumVan, isoDag } from './dagen';
 
 const klein = (s) => String(s || '').trim().toLowerCase();
 const nid = () => Math.random().toString(36).slice(2, 10);
 
-export function materiaalRegels({ plan, leverancier, items, elementenMap = new Map(), lagenMap = new Map(), herkomst }) {
+export function materiaalRegels({ plan, leverancier, items, elementenMap = new Map(), lagenMap = new Map(), herkomst, bestelregels = [], leveringen = [] }) {
   const lev = klein(leverancier);
   const itemsMap = new Map(items.map((i) => [i.id, i]));
   const punten = leverLijst(plan);
@@ -43,6 +45,15 @@ export function materiaalRegels({ plan, leverancier, items, elementenMap = new M
       const vrij = v.r.aantal - v.toegewezen;
       if (vrij > 0) lijst.push({ id: `res|${v.r.id}`, soort: v.r.naam, wat: v.r.naam, aantal: vrij, eenheid: 'st', lp: null, los: null, sleutel: null, ids: [], kaart: false, opmerking: v.r.opmerking || '', lagen: [], dag: v.r.van || '', ophaal: v.r.tot || '', res: v.r, gereserveerd: v.r.aantal, verdeeld: v.toegewezen, geplaatst: geplaatst.get(k) || 0 });
     }
+  }
+  // Losse bestelregels (van deze leverancier, door de aanroeper gekozen): nog zonder leverpunt, met hun moment uit de planning.
+  const kopie = new Set(punten.flatMap((l) => [...leverExtra(l).map((x) => x.regel_id), ...(Array.isArray(l.extra_regels) ? l.extra_regels : [])]).filter(Boolean));
+  const momenten = new Map(leveringen.map((l) => [l.id, l]));
+  const dagVan = (m) => { if (!m) return ''; const d = datumVan(plan, m.anker, m.dag); return d ? isoDag(d) : ''; };
+  for (const r of bestelregels) {
+    if (r.kaart_sleutel || r.kaart_naam || kopie.has(r.id) || !String(r.wat || '').trim()) continue;
+    const l = momenten.get(r.levering_id); const o = momenten.get(r.ophaling_id);
+    lijst.push({ id: `br|${r.id}`, bestel: r, soort: r.wat, wat: r.wat, aantal: Number(r.aantal) || 0, eenheid: r.eenheid === 'm' ? 'm' : 'st', lp: null, los: null, sleutel: null, ids: [], kaart: false, opmerking: r.opmerking || '', lagen: [], dag: dagVan(l), ophaal: dagVan(o), uur: l?.uur_van || '', uurTot: l?.uur_tot || '', ophaalUur: o?.uur_van || '', ophaalUurTot: o?.uur_tot || '', locatie: r.locatie_tekst || lagenMap.get(r.locatie_laag_id)?.naam || '', res: null });
   }
   // Per soort: hoeveel er op de kaart staat (met of zonder leverpunt), voor de kop van een soort met een reservering.
   lijst.geplaatst = Object.fromEntries(geplaatst);

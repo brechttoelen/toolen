@@ -24,9 +24,9 @@ export function lijstRijen(regels) {
     return {
       wat: r.wat,
       aantal: `${getal(r.aantal)}${r.eenheid === 'm' ? ' m' : ''}`, n: r.aantal, eenheid: r.eenheid,
-      ...(() => { const l = r.lp ? moment(r.lp.dag, r.lp.dag_tot, r.lp.uur, r.lp.uur_tot) : moment(r.dag); const o = r.lp ? moment(r.lp.ophaal_dag, r.lp.ophaal_dag_tot, r.lp.ophaal_uur, r.lp.ophaal_uur_tot) : moment(r.ophaal); return { levering: l.dag, leveringUur: l.uur, ophaling: o.dag, ophalingUur: o.uur }; })(),
+      ...(() => { const l = r.lp ? moment(r.lp.dag, r.lp.dag_tot, r.lp.uur, r.lp.uur_tot) : moment(r.dag, '', r.uur, r.uurTot); const o = r.lp ? moment(r.lp.ophaal_dag, r.lp.ophaal_dag_tot, r.lp.ophaal_uur, r.lp.ophaal_uur_tot) : moment(r.ophaal, '', r.ophaalUur, r.ophaalUurTot); return { levering: l.dag, leveringUur: l.uur, ophaling: o.dag, ophalingUur: o.uur }; })(),
       punt: r.lp ? leverLabel(r.lp) : '',
-      locatie: r.lp ? r.lp.naam || '' : r.res ? '' : 'Op de kaart, nog zonder leverpunt',
+      locatie: r.lp ? r.lp.naam || '' : r.res ? '' : r.bestel ? r.locatie || '' : 'Op de kaart, nog zonder leverpunt',
       opmerking: opm,
       vrij: !r.lp,
     };

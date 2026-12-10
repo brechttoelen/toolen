@@ -49,7 +49,7 @@ export async function dossierGegevens({ plan, items, lagen = [], elementenMap = 
 }
 export const beheerderNaam = (b) => BEHEER_NAAM[b] || b;
 
-export async function dossierPdf({ plan, items, lagen = [], elementenMap = new Map(), partij, delen = {}, beheerders = [], gegevens = null, voortgang = () => {} }) {
+export async function dossierPdf({ plan, items, lagen = [], elementenMap = new Map(), partij, delen = {}, beheerders = [], gegevens = null, voortgang = () => {}, bestelregels = [], leveringen = [] }) {
   const naam = String(partij || '').trim(); if (!naam) throw new Error('kies voor wie het dossier is');
   voortgang('Gegevens ophalen…');
   const g = gegevens || await dossierGegevens({ plan, items, lagen, elementenMap });
@@ -58,9 +58,9 @@ export async function dossierPdf({ plan, items, lagen = [], elementenMap = new M
   const water = delen.water === false ? [] : g.water.filter((p) => kies.has(p.va.beheerder));
   const std = plan?.instellingen?.leveranciers || null;
   const soorten = soortenOverzicht({ plan, leverancier: naam, items, elementenMap, lagenMap: g.lagenMap, herkomst: (i) => herkomstVan(i, elementenMap.get(i.element_id), std) });
-  const regels = materiaalRegels({ plan, leverancier: naam, items: items.filter((i) => !i.vast), elementenMap, lagenMap: g.lagenMap, herkomst: (i) => herkomstVan(i, elementenMap.get(i.element_id), std) });
+  const regels = materiaalRegels({ plan, leverancier: naam, items: items.filter((i) => !i.vast), elementenMap, lagenMap: g.lagenMap, herkomst: (i) => herkomstVan(i, elementenMap.get(i.element_id), std), bestelregels, leveringen });
   const punten = leverLijst(plan).filter((l) => klein(l.leverancier) === klein(naam)).sort((a, b) => (a.nr || 0) - (b.nr || 0));
-  if (!soorten.length && !punten.length && !stroom.length && !water.length) throw new Error(`er staat niets van ${naam} in dit plan`);
+  if (!soorten.length && !regels.length && !punten.length && !stroom.length && !water.length) throw new Error(`er staat niets van ${naam} in dit plan`);
 
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
   const tekst0 = doc.text.bind(doc); doc.text = (t, ...r) => tekst0(typeof t === 'string' ? t.replace(/³/g, '3') : Array.isArray(t) ? t.map((x) => String(x).replace(/³/g, '3')) : t, ...r);

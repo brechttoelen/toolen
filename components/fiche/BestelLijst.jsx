@@ -47,7 +47,8 @@ export default function BestelLijst({ f, lev, sl = null }) {
     const herkomst = (i) => herkomstVan(i, elementenMap.get(i.element_id), std);
     return { elementenMap, lagenMap, herkomst };
   }, [f.elementen, f.lagen, f.plan?.instellingen?.leveranciers]);
-  const regels = useMemo(() => materiaalRegels({ plan: f.plan, leverancier: lev.naam, items: f.items || [], ...b }), [f.plan, f.items, b, lev.naam]);
+  const bestel = useMemo(() => (sl?.id ? (f.d?.bestelregels || []).filter((r) => r.site_leverancier_id === sl.id) : []), [f.d?.bestelregels, sl?.id]);
+  const regels = useMemo(() => materiaalRegels({ plan: f.plan, leverancier: lev.naam, items: f.items || [], ...b, bestelregels: bestel, leveringen: f.d?.leveringen || [] }), [f.plan, f.items, b, lev.naam, bestel, f.d?.leveringen]);
   // De deellink van de leverfiche toont deze lijst: de laatste stand bewaren bij de leverancier van deze site.
   // Vergelijken met gesorteerde sleutels: de databank (jsonb) bewaart de sleutels in een andere volgorde.
   const vast = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((y) => [y, x[y]])) : x));
@@ -85,8 +86,17 @@ export default function BestelLijst({ f, lev, sl = null }) {
     setBezig(false);
   };
   const staat = () => ({ lijst: leverLijst(f.plan), res: Array.isArray(f.plan?.instellingen?.reserveringen) ? f.plan.instellingen.reserveringen : [], leverancier: lev.naam });
-  const zet = (r, patch) => bewaar(zetRegel(staat(), r, patch));
-  const naarPlek = (r, plek) => bewaar(verplaats(staat(), r, { plek: plek || null, dag: r.dag, ophaal: r.ophaal }));
+  // Een losse bestelregel (uit de oude bestelling): aantal en opmerking op de regel zelf; naar een leverpunt wordt ze
+  // iets dat met die levering meegeleverd wordt, en de bestelregel verdwijnt.
+  const zet = (r, patch) => {
+    if (r.bestel) { const p = {}; if ('aantal' in patch) p.aantal = patch.aantal; if ('opmerking' in patch) p.opmerking = patch.opmerking || null; return Object.keys(p).length ? f.wijzig('bestelregels', r.bestel.id, p) : null; }
+    return bewaar(zetRegel(staat(), r, patch));
+  };
+  const naarPlek = async (r, plek) => {
+    if (r.bestel) { if (!plek) return; await bewaar(nieuweRegel(staat(), { wat: r.wat, aantal: r.aantal, plek, dag: r.dag, ophaal: r.ophaal, opmerking: r.opmerking })); await f.wis('bestelregels', r.bestel.id); return; }
+    bewaar(verplaats(staat(), r, { plek: plek || null, dag: r.dag, ophaal: r.ophaal }));
+  };
+  const wis = (r) => (r.bestel ? f.wis('bestelregels', r.bestel.id) : bewaar(wisRegel(staat(), r)));
   const doeSplit = () => {
     const r = regels.find((x) => x.id === split.id); if (!r) return;
     const n = Math.round(Number(split.n) || 0); if (n < 1 || n > r.aantal) { f.meld?.(`Kies een aantal van 1 tot ${r.aantal}.`); return; }
@@ -107,7 +117,7 @@ export default function BestelLijst({ f, lev, sl = null }) {
         <div style={{ display: 'grid', gridTemplateColumns: KOL, gap: 8, padding: '7px 14px', borderTop: '1px solid #EEF0F3', alignItems: 'center', background: open ? '#F5F8FF' : undefined, boxShadow: open ? 'inset 3px 0 0 #101828' : undefined }}>
           <div style={{ minWidth: 0 }}>
             <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.wat}>{r.wat}</span>
-            <span style={{ color: r.res ? LET : G, fontSize: 12 }}>{r.res ? `Reservering van ${r.gereserveerd.toLocaleString('nl-BE')}${r.verdeeld ? `, ${r.verdeeld.toLocaleString('nl-BE')} al over leverpunten verdeeld` : ''}` : r.kaart ? `Op de kaart${r.lagen.length ? ` · ${r.lagen.join(', ')}` : ''}` : 'Niet op de kaart'}</span>
+            <span style={{ color: r.res ? LET : G, fontSize: 12 }}>{r.bestel ? ['Uit de bestelling', r.locatie].filter(Boolean).join(' · ') : r.res ? `Reservering van ${r.gereserveerd.toLocaleString('nl-BE')}${r.verdeeld ? `, ${r.verdeeld.toLocaleString('nl-BE')} al over leverpunten verdeeld` : ''}` : r.kaart ? `Op de kaart${r.lagen.length ? ` · ${r.lagen.join(', ')}` : ''}` : 'Niet op de kaart'}</span>
           </div>
           {r.kaart ? <span style={{ ...veld, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', fontWeight: 700, background: '#F7F8FA' }} title="Volgt de kaart">{r.aantal.toLocaleString('nl-BE')}{r.eenheid === 'm' ? ' m' : ''}</span>
             : <Vak label={`Aantal ${r.wat}`} rechts waarde={String(r.aantal)} uit={!s || bezig} onZet={(v) => zet(r, { aantal: Math.max(0, Math.round(Number(v.replace(',', '.')) || 0)) })} />}
@@ -116,12 +126,12 @@ export default function BestelLijst({ f, lev, sl = null }) {
             <option value="">Nog niet vast</option>
             {plekken.map((p) => <option key={p.id} value={p.id}>{plekNaam(p)}</option>)}
           </select>
-          <Vak label={`Levering ${r.wat}`} type="date" waarde={r.dag} uit={!s || bezig || (r.kaart && !r.lp)} onZet={(v) => zet(r, { dag: v })} />
-          <Vak label={`Ophaling ${r.wat}`} type="date" waarde={r.ophaal} uit={!s || bezig || (r.kaart && !r.lp)} onZet={(v) => zet(r, { ophaal: v })} />
+          <Vak label={`Levering ${r.wat}`} type="date" waarde={r.dag} uit={!s || bezig || (r.kaart && !r.lp) || !!r.bestel} onZet={(v) => zet(r, { dag: v })} />
+          <Vak label={`Ophaling ${r.wat}`} type="date" waarde={r.ophaal} uit={!s || bezig || (r.kaart && !r.lp) || !!r.bestel} onZet={(v) => zet(r, { ophaal: v })} />
           <Vak label={`Opmerking ${r.wat}`} waarde={r.opmerking} placeholder="Opmerking" uit={!s || bezig || (r.kaart && !r.lp)} onZet={(v) => zet(r, { opmerking: v })} />
           <span style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', alignItems: 'center' }}>
-            {s && !r.kaart && <button type="button" style={link} onClick={() => setSplit(open ? null : { id: r.id, n: String(Math.max(1, Math.floor(r.aantal / 2))), plek: '', dag: r.dag, ophaal: r.ophaal })}>Splitsen</button>}
-            {s && !r.kaart && <button type="button" aria-label={`${r.wat} weghalen`} title="Weghalen" disabled={bezig} onClick={() => bewaar(wisRegel(staat(), r))} style={{ ...link, color: G, fontWeight: 400 }}>×</button>}
+            {s && !r.kaart && !r.bestel && <button type="button" style={link} onClick={() => setSplit(open ? null : { id: r.id, n: String(Math.max(1, Math.floor(r.aantal / 2))), plek: '', dag: r.dag, ophaal: r.ophaal })}>Splitsen</button>}
+            {s && !r.kaart && <button type="button" aria-label={`${r.wat} weghalen`} title="Weghalen" disabled={bezig} onClick={() => wis(r)} style={{ ...link, color: G, fontWeight: 400 }}>×</button>}
           </span>
         </div>
         {open && (

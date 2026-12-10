@@ -360,7 +360,7 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
   const [kaartRij, setKaartRij] = useState(null);   // rij waaronder de luchtfoto openstaat
   // Leverplan en dossier: dezelfde PDF's als in Delen → Exporteren, meteen voor deze leverancier.
   const heeftLeverpunten = leverLijst(f.plan).some((l) => String(l.leverancier || '').trim().toLowerCase() === lev.naam.trim().toLowerCase());
-  const pdfBasis = () => ({ plan: f.plan, items: (f.items || []).filter((i) => !i.vast), lagen: f.lagen || [], elementenMap: new Map(metTekeningen(f.elementen || []).map((e) => [e.id, e])) });
+  const pdfBasis = () => ({ plan: f.plan, items: (f.items || []).filter((i) => !i.vast), lagen: f.lagen || [], elementenMap: new Map(metTekeningen(f.elementen || []).map((e) => [e.id, e])), bestelregels: (f.d.bestelregels || []).filter((r) => r.site_leverancier_id === sl.id), leveringen: f.d.leveringen || [] });
   const leverplanDoc = async () => { try { const m = await import('../maps/leverPdf'); await m.leverplanPdf({ ...pdfBasis(), leverancier: leverLijst(f.plan).find((l) => String(l.leverancier || '').trim().toLowerCase() === lev.naam.trim().toLowerCase())?.leverancier || lev.naam }); } catch (e) { f.meld?.(`Het leverplan kon niet gemaakt worden: ${e?.message || e}`); } };
   const dossierDoc = async () => {
     try { const m = await import('../maps/dossierPdf'); const basis = pdfBasis(); const g = await m.dossierGegevens(basis); await m.dossierPdf({ ...basis, partij: lev.naam, delen: {}, beheerders: /^(stad|gemeente)\b/i.test(lev.naam) ? g.beheerders.filter((x) => x === 'stad') : [], gegevens: g }); }
@@ -482,7 +482,7 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
     const [{ materiaalRegels }, { herkomstVan }] = await Promise.all([import('./materiaal'), import('../maps/stijl')]);
     const elementenMap = new Map(metTekeningen(f.elementen || []).map((e) => [e.id, e]));
     const std = f.plan?.instellingen?.leveranciers || null;
-    return materiaalRegels({ plan: f.plan, leverancier: lev.naam, items: (f.items || []).filter((i) => !i.vast), elementenMap, lagenMap: new Map((f.lagen || []).map((l) => [l.id, l])), herkomst: (i) => herkomstVan(i, elementenMap.get(i.element_id), std) });
+    return materiaalRegels({ plan: f.plan, leverancier: lev.naam, items: (f.items || []).filter((i) => !i.vast), elementenMap, lagenMap: new Map((f.lagen || []).map((l) => [l.id, l])), herkomst: (i) => herkomstVan(i, elementenMap.get(i.element_id), std), bestelregels: (f.d.bestelregels || []).filter((r) => r.site_leverancier_id === sl.id), leveringen: f.d.leveringen || [] });
   };
   const lijstExcel = async () => {
     const { lijstRijen } = await import('./lijstPdf');

@@ -89,3 +89,15 @@ describe('tabel van de leverfiche', () => {
     expect(rijen[3].opmerking).toBe('2 al over leverpunten verdeeld');
   });
 });
+
+describe('losse bestelregels in de lijst', () => {
+  it('een vrije bestelregel staat erin, met moment; een kopie van iets meegeleverd en een kaartregel niet', () => {
+    const p = plan({ ...basis(), leverpunten: basis().leverpunten.map((l) => (l.id === 'p1' ? { ...l, extra: [{ id: 'x1', naam: 'Klapstoelen', aantal: 200, regel_id: 'b2' }] } : l)) });
+    p.wedstrijd_van = '2027-01-30'; p.wedstrijd_tot = '2027-02-01';
+    const r = materiaalRegels({ plan: p, leverancier: 'Stad', items, elementenMap, herkomst,
+      bestelregels: [{ id: 'b1', wat: 'Toiletrollen', aantal: 200, eenheid: 'st', levering_id: 'lv', opmerking: 'In de kast' }, { id: 'b2', wat: 'Klapstoelen', aantal: 200 }, { id: 'b3', wat: 'Nadar', kaart_sleutel: 'el:nadar' }],
+      leveringen: [{ id: 'lv', anker: 'start', dag: -2, uur_van: '08:00:00' }] });
+    const b = r.filter((x) => x.bestel);
+    expect(b.map((x) => [x.wat, x.aantal, x.dag, x.opmerking])).toEqual([['Toiletrollen', 200, '2027-01-28', 'In de kast']]);
+  });
+});
