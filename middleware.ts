@@ -62,7 +62,8 @@ async function route(req: NextRequest) {
   // zo leest Next de nonce (op Vercel ziet Next de afgedwongen kop van het antwoord, zie docs CSP-onderzoek).
   // Overal elders blijft de regel voor scripts in rapportmodus en wordt er niets geblokkeerd.
   const afdwingen = sub === "proeftuin" || host.endsWith(".vercel.app");
-  const vol = csp ? `${vasteCsp(pad)}; ${csp.waarde}` : "";
+  // Eén kop: object-src en base-uri staan al in de vaste regel, die niet herhalen.
+  const vol = csp ? `${vasteCsp(pad)}; ${csp.waarde.split("; ").filter((d) => !d.startsWith("object-src") && !d.startsWith("base-uri")).join("; ")}` : "";
   if (csp) {
     kop.set("x-nonce", csp.nonce);
     kop.set("content-security-policy", afdwingen ? vol : csp.waarde);
