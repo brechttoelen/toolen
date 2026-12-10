@@ -3,6 +3,7 @@
 // De vormen komen uit dezelfde 3D-scène als de bouwer (stelling/scene.js → doekVorm), dus wat je ziet is wat je meet.
 // Maten: van staander tot staander (systeemmaat 2072 en 1036 mm), hoogtes tussen de liggers.
 import { jsPDF } from 'jspdf';
+import './pdfNaam';
 import { doekVormenVan } from './StellingDrieGL';
 
 const SOORT = { leuning: 'Op de leuning', zijkant: 'Zijkant tot de grond', band: 'Band onder het dek', onder: 'Onderste 2 m', doorgang: 'Boven een doorgang', vlak: 'Tussen liggers', dak: 'Bovenop' };

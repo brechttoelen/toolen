@@ -5,6 +5,7 @@
 // staat er als één regel met haar periode, zonder punt en locatie.
 // Gebruikt door de leverfiche (enkel de tabel) en als eerste blad van het leverplan.
 import { jsPDF } from 'jspdf';
+import '../maps/pdfNaam';
 import { leverLabel } from '../maps/leverpunten';
 
 const ZWART = [16, 24, 40]; const GRIJS = [91, 100, 114];

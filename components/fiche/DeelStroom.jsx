@@ -15,6 +15,7 @@ import { DeelBinnen } from '../maps/DeelWeergave';
 import { SkeletRijen } from '../Skelet';
 import { stroomOverzicht, voorPartij, partijNaam, vastFeiten } from './stroomOverzicht';
 import { wedstrijd, datumTekst } from './dagen';
+import { metStempel } from '../maps/stempel';
 
 const NAVY = '#022056';
 // Het plan voor de kaart en de PDF: wat de link van het plan deelt (vd), aangevuld met alles van stroom (d). Zo staat
@@ -149,7 +150,7 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
   // dan blijft ze bij de link bewaard: wie de link daarna opent, downloadt ze meteen, zolang er niets gewijzigd is.
   const pdf = async () => {
     if (bezig) return;
-    const naam = `stroomnoden ${plan.naam}${versie ? ` v${versie.nr}` : ''}.pdf`.replace(/[\\/:*?"<>|]/g, '');
+    const naam = metStempel(`stroomnoden ${plan.naam}${versie ? ` v${versie.nr}` : ''}.pdf`.replace(/[\\/:*?"<>|]/g, ''));
     setBezig({ tekst: 'Nakijken of er al een PDF klaarstaat', tel: '', deel: 0.02 });
     try {
       const nu = (await sb().schema('maps').rpc('deel_link_stroom_pdf', { p_token: token, p_deel: deel })).data || null;

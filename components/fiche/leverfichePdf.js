@@ -2,6 +2,7 @@
 
 // Leverfiche als PDF (A4 staand): kop met leverancier en site, daarna de regels per levermoment.
 import { jsPDF } from 'jspdf';
+import '../maps/pdfNaam';
 import { leverficheGroepen, eindeTekst, aantalTekst } from './bestelling';
 
 export function maakLeverfichePdf({ plan, leverancier, organisatie, wat, regels, vast }) {

@@ -16,7 +16,7 @@ export function afsluitingenCsv(plan, items) {
 }
 
 export async function afsluitingenPdf(plan, items) {
-  const { jsPDF } = await import('jspdf');
+  const { jsPDF } = await import('jspdf'); await import('./pdfNaam');
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(`Wegafsluitingen · ${plan.naam}`, 12, 16);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text([plan.editie_naam, plan.locatie, `versie ${plan.versie}`].filter(Boolean).join(' · '), 12, 22);

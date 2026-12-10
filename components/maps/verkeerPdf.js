@@ -6,6 +6,7 @@
 import * as maplibregl from 'maplibre-gl';
 import './kaartwerker';
 import { jsPDF } from 'jspdf';
+import './pdfNaam';
 import { basisStijl, registreerProtocollen, drukbaar, bronvermelding } from './ondergronden';
 import { kader as bbox } from './geo';
 import { svgNaarPng } from './bord';

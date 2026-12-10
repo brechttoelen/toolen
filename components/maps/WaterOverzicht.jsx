@@ -16,7 +16,7 @@ const knop = { height: 32, padding: '0 12px', border: '1px solid #C4CAD4', backg
 export function waterVan({ plan, items, vast, elementenMap }) { return waterBerekening({ items, vast, elementenMap, inst: plan?.instellingen?.water || null }); }
 
 export async function waterPdf(r, titel) {
-  const { jsPDF } = await import('jspdf');
+  const { jsPDF } = await import('jspdf'); await import('./pdfNaam');
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true }); const B = 210;
   // Het standaardlettertype van de PDF kent het teken voor de derde macht niet: m3 voluit.
   const tekst0 = doc.text.bind(doc); doc.text = (t, ...r) => tekst0(typeof t === 'string' ? t.replace(/³/g, '3') : t, ...r); const M = 14; let y = 18;

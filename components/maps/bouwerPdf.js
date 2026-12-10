@@ -2,6 +2,7 @@
 // aanzichten. Alles komt uit dezelfde 3D-scène als in de bouwer: orthografische zichten met maatlijnen die uit de
 // staanders (palen, spanten, stellingstaanders) volgen, plus de belangrijkste hoogtes.
 import { jsPDF } from 'jspdf';
+import './pdfNaam';
 import { wereld, omkader, standpunt, passend } from './StellingDrieGL';
 
 const MM_PX = 6; // pixels per mm in de beelden (± 150 dpi)

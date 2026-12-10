@@ -5,6 +5,7 @@
 import * as maplibregl from 'maplibre-gl';
 import './kaartwerker';
 import { jsPDF } from 'jspdf';
+import './pdfNaam';
 import QRCode from 'qrcode';
 import { basisStijl, registreerProtocollen, drukbaar, bronvermelding } from './ondergronden';
 import { kader as bbox } from './geo';

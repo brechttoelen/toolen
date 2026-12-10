@@ -8,6 +8,7 @@
 //   5. Waterpunten van de gekozen beheerders die in gebruik zijn
 // Alles komt uit het plan en de fiche; hier wordt niets bewaard.
 import { jsPDF } from 'jspdf';
+import './pdfNaam';
 import { maps } from './db';
 import { herkomstVan } from './stijl';
 import { leverplanPdf, kaartMaker } from './leverPdf';

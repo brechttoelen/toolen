@@ -5,6 +5,7 @@
 // getallen als getal en links als hyperlink. PDF: jsPDF, A4, kop met plan en leverancier, tabel over meerdere pagina's.
 import JSZip from 'jszip';
 import { jsPDF } from 'jspdf';
+import './pdfNaam';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
 const kolNaam = (i) => { let s = ''; i += 1; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };

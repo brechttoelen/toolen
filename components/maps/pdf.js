@@ -6,6 +6,7 @@
 import * as maplibregl from 'maplibre-gl';
 import './kaartwerker';
 import { jsPDF } from 'jspdf';
+import './pdfNaam';
 import { zetOnderleggers } from './onderlegger';
 import { basisStijl, bronvermelding, drukbaar, registreerProtocollen } from './ondergronden';
 import { effectieveStijl, STREPEN, naarGeojson, losseFeatures, TEXTUUR_KLEUR, doekVan, toebehorenTelling, toebehorenVan, doekRuns, doekenPerHek, totemPanelen, isVlagHek } from './stijl';

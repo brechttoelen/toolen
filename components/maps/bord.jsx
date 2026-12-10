@@ -209,7 +209,7 @@ export function bordenLijst(items, inst, isSign) {
 
 // PDF met één bord per blad, op het gekozen papierformaat, met het aantal in de rand.
 export async function bordenPdf({ plan, items, inst, isSign, formaat = 'A4', alleBestemmingen = false, voortgang = () => {} }) {
-  const { jsPDF } = await import('jspdf');
+  const { jsPDF } = await import('jspdf'); await import('./pdfNaam');
   const type = inst.bord || 'paneel';
   const bestMap = new Map(inst.bestemmingen.map((b) => [b.id, b]));
   let lijst = bordenLijst(items, inst, isSign);

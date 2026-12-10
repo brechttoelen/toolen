@@ -6,6 +6,7 @@
 import * as maplibregl from 'maplibre-gl';
 import './kaartwerker';
 import { jsPDF } from 'jspdf';
+import './pdfNaam';
 import { basisStijl, registreerProtocollen, bronvermelding } from './ondergronden';
 import { kader as bbox, middelpunt } from './geo';
 import { mobBerekening, mobVan, teltAls, isTbc, zoneFocus } from './mobiliteit';

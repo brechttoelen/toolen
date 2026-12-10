@@ -45,7 +45,7 @@ export async function veiligheidsplanPdf({ plan, lagen, items, elementenMap, lag
 
 // Checklist voor de brandweer, los als A4.
 export async function checklistPdf({ plan, items, elementenMap }) {
-  const { jsPDF } = await import('jspdf');
+  const { jsPDF } = await import('jspdf'); await import('./pdfNaam');
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   checklistInPdf(doc, { plan, items, elementenMap });
   doc.save(bestandsnaam(`Checklist brandweer - ${plan.naam} v${plan.versie}.pdf`));

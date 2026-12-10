@@ -46,7 +46,7 @@ function Schema({ rijen }) {
 
 // jsPDF pas laden bij het maken van de PDF.
 export async function schemaPdf(plan, r) {
-  const { jsPDF } = await import('jspdf');
+  const { jsPDF } = await import('jspdf'); await import('./pdfNaam');
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   schemaInPdf(doc, plan, r);
   doc.save(`Eendraadschema - ${plan.naam}.pdf`.replace(/[\\/:*?"<>|]/g, ''));

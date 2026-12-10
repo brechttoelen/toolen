@@ -1901,7 +1901,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
     try {
       await new Promise((ok) => setTimeout(ok, 350));
       const vb0 = await vangBeeld(); if (!vb0) return; const { cv, W0, H0, sPx } = vb0;
-      const { jsPDF } = await import('jspdf');
+      const { jsPDF } = await import('jspdf'); await import('./pdfNaam');
       const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3' });
       const PB = 420; const PH = 297; const M = 12; const ZIJ = 92;
       // Kop
@@ -1939,7 +1939,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
     const wacht = (ms) => new Promise((ok) => setTimeout(ok, ms));
     const wij = getOrganisatie()?.kort || getOrganisatie()?.naam || 'ons';
     try {
-      const { jsPDF } = await import('jspdf');
+      const { jsPDF } = await import('jspdf'); await import('./pdfNaam');
       const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
       const PB = 297; const PH = 210; const M = 10; const ZIJ = 88; const datum = new Date().toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric' });
       const lijst = [...ruimtes].sort((a, b) => String(a.naam || '').localeCompare(String(b.naam || ''), 'nl', { numeric: true }));

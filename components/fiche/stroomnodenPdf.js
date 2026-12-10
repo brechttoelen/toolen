@@ -4,6 +4,7 @@
 // daarna één blad per stroompunt met links de kaart (de verbruikers genummerd tegenover de bron) en rechts wat de
 // leverancier moet weten. Een stroompunt zonder plaats op de kaart krijgt een blad zonder kaart.
 import { jsPDF } from 'jspdf';
+import '../maps/pdfNaam';
 import { maakPdf, indeling, passendeSchaal } from '../maps/pdf';
 import { plaatser, bolNaast } from '../maps/stroomDossier';
 import * as geo from '../maps/geo';
