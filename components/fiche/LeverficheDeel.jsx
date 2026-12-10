@@ -1,11 +1,15 @@
 'use client';
 
-// Leverfiche op een deellink (zonder login): de vastgezette bestelling van één leverancier op één site.
+// Leverfiche op een deellink (zonder login): de lijst regels van één leverancier op één site, zoals ze laatst in de
+// fiche stond (wat, aantal, levering, ophaling, leverpunt, locatie, opmerking). Oude links zonder lijst tonen nog de
+// vastgezette bestelling.
 import { useEffect, useState } from 'react';
 import { sb } from '../maps/db';
 import { leverficheGroepen, eindeTekst, aantalTekst } from './bestelling';
 import './fiche.css';
 import { SkeletRijen } from '../Skelet';
+
+const LET = '#B54708';
 
 export default function LeverficheDeel({ token }) {
   const [d, setD] = useState(undefined);
@@ -14,25 +18,42 @@ export default function LeverficheDeel({ token }) {
   if (!d) return <main className="pf-lf"><h1>Leverfiche</h1><p>Deze link bestaat niet of is ingetrokken.</p></main>;
   const plan = { naam: d.plan, wedstrijd_van: d.wedstrijd_van, wedstrijd_tot: d.wedstrijd_tot };
   const van = d.wedstrijd_van ? new Date(`${d.wedstrijd_van}T12:00:00`).toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-  const groepen = leverficheGroepen(plan, d.regels || []);
+  const stand = d.lijst_op ? new Date(d.lijst_op).toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const lijst = Array.isArray(d.lijst) ? d.lijst : null;
+  const groepen = lijst ? [] : leverficheGroepen(plan, d.regels || []);
   return (
-    <main className="pf-lf">
+    <main className="pf-lf" style={lijst ? { maxWidth: 1200 } : undefined}>
       <div className="pf-rij"><h1 style={{ flex: 1 }}>Leverfiche · {d.plan}</h1><button className="t-knop klein pf-lf-geen-druk" onClick={() => window.print()}>Afdrukken of PDF</button></div>
-      <p className="pf-stil">{[van && `Wedstrijd ${van}`, d.locatie, d.vastgezet_op && `stand van ${new Date().toLocaleDateString('nl-BE')}`].filter(Boolean).join(' · ')}</p>
+      <p className="pf-stil">{[d.editie, van && `Wedstrijd ${van}`, d.locatie, lijst && stand && `stand van ${stand}`].filter(Boolean).join(' · ')}</p>
       <div className="pf-lf-band"><b>{String(d.leverancier || '').toUpperCase()}{d.organisatie ? ` · via ${d.organisatie}` : ''}</b><span>{d.wat || ''}</span></div>
-      {!d.vastgezet_op && <p>De bestelling staat nog niet vast. Zodra ze vastgezet is, staat ze hier.</p>}
-      {groepen.map((g) => (
-        <section key={g.titel}>
-          <h2>{g.titel}</h2>
+      {lijst ? (
+        <div style={{ overflowX: 'auto' }}>
           <table>
-            <thead><tr><th className="getal">Aantal</th><th>Omschrijving</th><th>Groep</th><th>Locatie</th><th>Ophaling of afbraak</th></tr></thead>
-            <tbody>{g.rijen.map((r, i) => (
-              <tr key={i}><td className="getal"><b>{aantalTekst(r)}</b></td><td>{r.wat}{r.opmerking && <small>{r.opmerking}</small>}</td><td>{r.groep}</td><td>{r.locatie}</td><td>{eindeTekst(plan, r.oph)}</td></tr>
+            <thead><tr><th>Omschrijving</th><th className="getal">Aantal</th><th>Levering</th><th>Ophaling</th><th>Locatie</th><th>Opmerking</th></tr></thead>
+            <tbody>{lijst.map((r, i) => (
+              <tr key={i}>
+                <td>{r.wat}</td><td className="getal"><b>{r.aantal}</b></td><td>{r.levering}{r.leveringUur && <small>{r.leveringUur}</small>}</td><td>{r.ophaling}{r.ophalingUur && <small>{r.ophalingUur}</small>}</td>
+                <td style={r.vrij ? { color: LET } : undefined}>{r.locatie}</td><td>{r.opmerking}</td>
+              </tr>
             ))}</tbody>
           </table>
-        </section>
-      ))}
-      <p className="pf-stil pf-klein">Deze pagina toont altijd de laatste stand van de bestelling.</p>
+          {!lijst.length && <p>Nog geen regels.</p>}
+        </div>
+      ) : (<>
+        {!d.vastgezet_op && <p>De bestelling staat nog niet vast. Zodra ze vastgezet is, staat ze hier.</p>}
+        {groepen.map((g) => (
+          <section key={g.titel}>
+            <h2>{g.titel}</h2>
+            <table>
+              <thead><tr><th className="getal">Aantal</th><th>Omschrijving</th><th>Groep</th><th>Locatie</th><th>Ophaling of afbraak</th></tr></thead>
+              <tbody>{g.rijen.map((r, i) => (
+                <tr key={i}><td className="getal"><b>{aantalTekst(r)}</b></td><td>{r.wat}{r.opmerking && <small>{r.opmerking}</small>}</td><td>{r.groep}</td><td>{r.locatie}</td><td>{eindeTekst(plan, r.oph)}</td></tr>
+              ))}</tbody>
+            </table>
+          </section>
+        ))}
+      </>)}
+      <p className="pf-stil pf-klein">Deze pagina toont de lijst zoals ze laatst in de fiche van de organisator stond.</p>
     </main>
   );
 }

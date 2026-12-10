@@ -477,19 +477,24 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
     if (!nieuw.length) { f.meld('Geen regels herkend. Verwacht per lijn: aantal, wat, groep, locatie, opmerking.'); return; }
     if (await f.voegToe('bestelregels', nieuw)) { f.meld(`${nieuw.length} ${nieuw.length === 1 ? 'regel' : 'regels'} toegevoegd.`); setPlak(null); }
   });
-  const leverfichePdf = async () => {
-    // Dezelfde regels als de lijst in de fiche: reserveringen, leverpunten, wat meegeleverd wordt.
-    const [{ maakLijstPdf }, { materiaalRegels }, { herkomstVan }] = await Promise.all([import('./lijstPdf'), import('./materiaal'), import('../maps/stijl')]);
+  // Dezelfde regels als de lijst in de fiche: reserveringen, leverpunten, wat meegeleverd wordt.
+  const lijstRegels = async () => {
+    const [{ materiaalRegels }, { herkomstVan }] = await Promise.all([import('./materiaal'), import('../maps/stijl')]);
     const elementenMap = new Map(metTekeningen(f.elementen || []).map((e) => [e.id, e]));
     const std = f.plan?.instellingen?.leveranciers || null;
-    const regels = materiaalRegels({ plan: f.plan, leverancier: lev.naam, items: (f.items || []).filter((i) => !i.vast), elementenMap, lagenMap: new Map((f.lagen || []).map((l) => [l.id, l])), herkomst: (i) => herkomstVan(i, elementenMap.get(i.element_id), std) });
-    maakLijstPdf({ plan: f.plan, leverancier: lev.naam, wat: sl.wat, regels }).save(`Leverfiche ${lev.naam} ${f.plan.naam}.pdf`);
+    return materiaalRegels({ plan: f.plan, leverancier: lev.naam, items: (f.items || []).filter((i) => !i.vast), elementenMap, lagenMap: new Map((f.lagen || []).map((l) => [l.id, l])), herkomst: (i) => herkomstVan(i, elementenMap.get(i.element_id), std) });
+  };
+  const leverfichePdf = async () => {
+    const { maakLijstPdf } = await import('./lijstPdf');
+    maakLijstPdf({ plan: f.plan, leverancier: lev.naam, wat: sl.wat, regels: await lijstRegels() }).save(`Leverfiche ${lev.naam} ${f.plan.naam}.pdf`);
   };
   const deelAdres = sl.deel_token && typeof window !== 'undefined' ? `${window.location.origin}/d/l/${sl.deel_token}` : '';
   const deel = () => metBezig(async () => {
-    if (!b.vast) { f.meld('Zet de bestelling eerst vast: een deellink toont enkel een vaste bestelling.'); return; }
     let token = sl.deel_token;
     if (!token) { const a = new Uint8Array(24); window.crypto.getRandomValues(a); token = [...a].map((x) => x.toString(16).padStart(2, '0')).join(''); if (!(await f.wijzig('site_leveranciers', sl.id, { deel_token: token }))) return; }
+    // De deellink toont de lijst: de stand van nu meegeven.
+    const { lijstRijen } = await import('./lijstPdf');
+    await f.wijzig('site_leveranciers', sl.id, { lijst: lijstRijen(await lijstRegels()), lijst_op: new Date().toISOString() });
     const adres = `${window.location.origin}/d/l/${token}`;
     try { await navigator.clipboard.writeText(adres); f.meld('Link naar de leverfiche gekopieerd.'); } catch { f.meld(adres); }
   });
@@ -551,7 +556,7 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
             ['Leverfiche', 'PDF: de lijst, met wat, aantal, levering, ophaling, leverpunt en opmerking', leverfichePdf],
             ...(heeftLeverpunten ? [['Leverplan', 'PDF: per levering een blad met kaartje van het leverpunt, foto en lijst', leverplanDoc]] : []),
             ['Dossier', 'PDF: materialen en reserveringen, leverplan, en de stroomkasten en waterpunten die je van hen gebruikt', dossierDoc],
-            ...(s ? [[sl.deel_token ? 'Deellink kopiëren' : 'Deellink maken', 'De leverfiche online, zonder login, altijd de laatste stand', deel]] : []),
+            ...(s ? [[sl.deel_token ? 'Deellink kopiëren' : 'Deellink maken', 'De leverfiche online, zonder login: de lijst zoals ze laatst in de fiche stond', deel]] : []),
           ]} bezig={bezig} naam={lev.naam} />
           {s && <button className={`t-knop klein ${b.vast ? '' : 'hoofd'}`} disabled={bezig} onClick={() => metBezig(() => zetVast(f, sl, !b.vast))} title={b.vast ? 'De aantallen volgen opnieuw wat er op de kaart staat (regels zonder aantal).' : 'Elke regel krijgt het aantal dat nu op de kaart staat. Daarna zie je het verschil.'}>{b.vast ? 'Laten meelopen' : 'Vastzetten'}</button>}
         </div>
@@ -562,7 +567,7 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
           <label><span className="t-label">Opmerking</span><Bewaarveld klasse="t-veld" waarde={sl.opmerking || ''} uit={!s} label="Opmerking" onBewaar={(v) => f.wijzig('site_leveranciers', sl.id, { opmerking: v.trim() || null })} /></label>
         </div>
 
-        {weergave === 'lijst' && <BestelLijst f={f} lev={lev} />}
+        {weergave === 'lijst' && <BestelLijst f={f} lev={lev} sl={sl} />}
         {weergave === 'klassiek' && (<>
         {s && gekozen.length > 0 && (<div className="pf-vastbalk" style={{ top: kopHoogte }}>
           <div className="pf-bulk">

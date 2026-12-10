@@ -83,9 +83,9 @@ describe('tabel van de leverfiche', () => {
   it('op leverdag, opmerking van de levering één keer, reservering met wat geplaatst en verdeeld is', () => {
     const rijen = lijstRijen(regels(plan()));
     expect(rijen.map((r) => [r.wat, r.aantal, r.punt, r.locatie])).toEqual([
-      ['Klapstoelen', '200', 'L1', 'Hypodroom'], ['Nadar', '1', 'L1', 'Hypodroom'], ['Nadar', '1', 'L2', 'Stuiverstraat'], ['Nadar', '8', '', 'Nog te verdelen over leverpunten'],
+      ['Klapstoelen', '200', 'L1', 'Hypodroom'], ['Nadar', '1', 'L1', 'Hypodroom'], ['Nadar', '1', 'L2', 'Stuiverstraat'], ['Nadar', '8', '', ''],
     ]);
     expect(rijen[0].opmerking).toBe('Na de duik'); expect(rijen[1].opmerking).toBe('');
-    expect(rijen[3].opmerking).toBe('3 geplaatst op de kaart · 2 al over leverpunten verdeeld');
+    expect(rijen[3].opmerking).toBe('2 al over leverpunten verdeeld');
   });
 });

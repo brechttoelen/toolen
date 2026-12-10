@@ -4,12 +4,13 @@
 // niet vast), levering, ophaling en opmerking. Groeperen op soort, leverpunt of levermoment toont dezelfde rijen anders;
 // in elke groepering pas je dezelfde velden aan. Splitsen zet een deel van een regel naar een ander leverpunt of
 // moment. Een klik op een L-vak opent de plek (waar lossen, contact, uitzetten, foto).
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { herkomstVan } from '../maps/stijl';
 import { publiekeUrl } from '../maps/db';
 import { leverLijst, leverLabel, leverTitel, plekkenVan, plekVan, wijzigLeverpunt, wanneerTekst, ophaalTekst, LEVER_KLEUR } from '../maps/leverpunten';
 import { leverNaarPlanning } from '../maps/leverPlanning';
 import { materiaalRegels, verplaats, zetRegel, wisRegel, nieuweRegel } from './materiaal';
+import { lijstRijen } from './lijstPdf';
 
 const G = '#5B6472'; const L = '#E4E7EC'; const LET = '#B54708';
 const klein = (s) => String(s || '').trim().toLowerCase();
@@ -29,7 +30,7 @@ function Vak({ waarde, onZet, type = 'text', uit = false, placeholder = '', labe
     onBlur={(e) => { const v = e.target.value.trim(); if (v !== String(waarde ?? '')) onZet(v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }} />;
 }
 
-export default function BestelLijst({ f, lev }) {
+export default function BestelLijst({ f, lev, sl = null }) {
   const s = f.schrijven;
   const [groep, setGroepSt] = useState(() => { try { return localStorage.getItem(GROEP_SLEUTEL) || 'soort'; } catch { return 'soort'; } });
   const setGroep = (g) => { setGroepSt(g); try { localStorage.setItem(GROEP_SLEUTEL, g); } catch { /* geen opslag */ } };
@@ -47,6 +48,15 @@ export default function BestelLijst({ f, lev }) {
     return { elementenMap, lagenMap, herkomst };
   }, [f.elementen, f.lagen, f.plan?.instellingen?.leveranciers]);
   const regels = useMemo(() => materiaalRegels({ plan: f.plan, leverancier: lev.naam, items: f.items || [], ...b }), [f.plan, f.items, b, lev.naam]);
+  // De deellink van de leverfiche toont deze lijst: de laatste stand bewaren bij de leverancier van deze site.
+  // Vergelijken met gesorteerde sleutels: de databank (jsonb) bewaart de sleutels in een andere volgorde.
+  const vast = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((y) => [y, x[y]])) : x));
+  const rijenTekst = useMemo(() => vast(lijstRijen(regels)), [regels]);
+  useEffect(() => {
+    if (!s || !sl?.id || rijenTekst === vast(sl.lijst ?? null)) return undefined;
+    const t = setTimeout(() => { f.wijzig?.('site_leveranciers', sl.id, { lijst: JSON.parse(rijenTekst), lijst_op: new Date().toISOString() }); }, 1200);
+    return () => clearTimeout(t);
+  }, [rijenTekst, sl?.id, s]); // eslint-disable-line react-hooks/exhaustive-deps
   const alle = leverLijst(f.plan);
   const plekken = plekkenVan(alle);
   const plekNaam = (p) => `${leverLabel(p)} · ${p.naam || leverTitel(p)}`;
