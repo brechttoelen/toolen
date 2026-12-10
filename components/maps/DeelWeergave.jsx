@@ -53,7 +53,7 @@ const GEEN_KAART = {
   fr: ['La carte ne peut pas être affichée ici', "Activez l'accélération matérielle dans les paramètres de votre navigateur, ou ouvrez le lien dans un autre navigateur."],
   en: ['The map cannot be shown here', 'Turn on hardware acceleration in your browser settings, or open the link in another browser.'],
 };
-export default function DeelWeergave({ token, deel = null, onData = null, boven = 0, inBundel = false, focus = null, openBinnen = null }) {
+export default function DeelWeergave({ token, deel = null, voorraad = null, onData = null, boven = 0, inBundel = false, focus = null, openBinnen = null }) {
   zetDeelToken(token);
   const [data, setData] = useState(undefined); // undefined = laden, null = ongeldig
   // Na vernieuwen terug waar je was: kaartbeeld, ondergrond, verborgen lagen en het gebouw waar je binnenkeek
@@ -124,7 +124,11 @@ export default function DeelWeergave({ token, deel = null, onData = null, boven 
     // Snel openen: de laatst bewaarde stand meteen tonen, de verse stand vervangt ze zodra ze binnen is.
     let toonde = false;
     try { const c = JSON.parse(localStorage.getItem(sleutel) || 'null'); if (c?.d && Date.now() - c.op < 7 * 864e5) { setData(c.d); onData?.(c.d); init(c.d); toonde = true; } } catch {}
-    sb().schema('maps').rpc('deel_link_lezen', deel ? { p_token: token, p_deel: deel } : { p_token: token }).then(({ data: d0, error }) => {
+    const vraag = () => sb().schema('maps').rpc('deel_link_lezen', deel ? { p_token: token, p_deel: deel } : { p_token: token });
+    // De pagina vroeg de kaart al op bij het openen: die gebruiken als ze bij dit onderdeel hoort, anders zelf vragen.
+    let bron = null;
+    if (voorraad && !voorraad.gebruikt) { voorraad.gebruikt = true; bron = voorraad.p.then((r) => (r?.data && !r.error && (!deel || r.data.deel === deel) ? r : vraag())); }
+    (bron || vraag()).then(({ data: d0, error }) => {
       let d = d0;
       if (error) {
         let c = null; try { c = JSON.parse(localStorage.getItem(sleutel) || 'null'); } catch {}

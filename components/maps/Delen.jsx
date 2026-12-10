@@ -22,6 +22,7 @@ import {
   rijMetOnderdelen, pdfVerouderd, pdfOnderdelen, laagIdsVan, isLinkWerkplek,
 } from './ontvangers';
 import { leverLijst, perLeverancier, zonderLev, leverLabel, wanneerTekst as wanneerLever } from './leverpunten';
+import { mobBerekening, mobKeuzeItems, heeftMobKeuze, MOB_SOORTEN } from './mobiliteit';
 
 const RECHTEN = [
   ['notities', 'Notities, tijden en contact zien'],
@@ -93,6 +94,22 @@ export default function Delen({
     return data;
   };
   const zetOnderdelen = (lijst) => link && bewaar(link.id, rijMetOnderdelen(link, lijst, lagen));
+  // Mobiliteit met een keuze van zones of parkings: de berekening van het plan, pas gemaakt als ze nodig is.
+  const mobRef = useRef(null);
+  const mobR = () => { if (!mobRef.current) { try { mobRef.current = mobBerekening({ plan, items, lagenMap: new Map(lagen.map((l) => [l.id, l])), elementenMap }); } catch { mobRef.current = null; } } return mobRef.current; };
+  // Links met zo'n keuze volgen het plan: bij het openen van Delen wordt de lijst van items opnieuw bepaald
+  // (een parking die er in een gekozen zone bijkwam, zit er dan ook in).
+  const mobBij = useRef(false);
+  useEffect(() => {
+    if (mobBij.current || !links || !schrijven) return; mobBij.current = true;
+    for (const l of links) {
+      if (!linkAan(l)) continue;
+      const o = onderdelenVan(l); if (!o.some((d) => isLinkWerkplek(d) && heeftMobKeuze(d.mob_keuze))) continue;
+      const r = mobR(); if (!r) return;
+      const nieuw = o.map((d) => (isLinkWerkplek(d) && heeftMobKeuze(d.mob_keuze) ? { ...d, enkel_items: mobKeuzeItems(r, d.mob_keuze) } : d));
+      if (JSON.stringify(nieuw) !== JSON.stringify(o)) bewaar(l.id, rijMetOnderdelen(l, nieuw, lagen));
+    }
+  }, [links]); // eslint-disable-line react-hooks/exhaustive-deps
   const zetOptie = (k, v) => link && bewaar(link.id, { opties: { ...(link.opties || {}), [k]: v, profiel: null } });
   const publiceer = async (naam) => {
     const { data, error } = await maps().from('versies').insert({ plan_id: plan.id, versie: plan.versie || 1, opmerking: `Gedeeld met ${naam}`, momentopname: { items, lagen, fasen } }).select('id, versie, created_at').single();
@@ -636,6 +653,35 @@ export default function Delen({
                     <b className="fm-dl-h">Mobiliteit instellen</b>
                     <span className="fm-dl-k">Tonen</span>
                     {toggles([[!!link.opties?.mob_contact, 'Contactgegevens van parkingeigenaars', () => zetOptie('mob_contact', !link.opties?.mob_contact)], [!!link.opties?.opmerkingen, 'Opmerkingen lezen en plaatsen', () => zetOptie('opmerkingen', !link.opties?.opmerkingen)]])}
+                    {(() => {
+                      // Wat in deze link zit: alles, of een keuze van zones en parkings. Wat er niet in zit, wordt niet meegestuurd.
+                      const k = d.mob_keuze || null; const keuze = !!k; const r = keuze ? mobR() : null;
+                      const zet = (nk) => zetDeel({ mob_keuze: nk || undefined, enkel_items: nk && mobR() ? mobKeuzeItems(mobR(), nk) || undefined : undefined });
+                      const zones = new Set(k?.zones || []); const parkings = new Set(k?.parkings || []);
+                      const wisselZone = (id) => { const n = new Set(zones); if (n.has(id)) n.delete(id); else n.add(id); zet({ ...k, zones: [...n] }); };
+                      const wisselParking = (id) => { const n = new Set(parkings); if (n.has(id)) n.delete(id); else n.add(id); zet({ ...k, parkings: [...n] }); };
+                      const vink = (aan, naam, sub, doe, kleur = null, inspring = 0, uitg = false) => <label key={`${inspring}${naam}`} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: `6px 8px 6px ${8 + inspring}px`, borderTop: '1px solid #EEF0F3', borderLeft: kleur ? `5px solid ${kleur}` : undefined, opacity: uitg ? 0.55 : 1 }}><input type="checkbox" checked={aan} disabled={uitg} onChange={doe} /><span style={{ flex: 1, fontWeight: inspring ? 400 : 600 }}>{naam}</span><span style={{ color: '#5B6472', fontSize: 12 }}>{sub}</span></label>;
+                      const nIn = keuze && r ? (() => { const set = new Set(mobKeuzeItems(r, k) || []); const ps = r.parkings.filter((q) => set.has(q.it.id)); return { n: ps.length, plaatsen: ps.reduce((t, q) => t + (q.plaatsen || 0), 0) }; })() : null;
+                      return (<>
+                        <span className="fm-dl-k">Wat zit in deze link</span>
+                        <div className="fm-dl-toggles"><span>{knop(!keuze, 'Alles', () => zet(null))}</span><span>{knop(keuze, 'Een keuze van zones of parkings', () => { if (!keuze) zet({ zones: [], parkings: [], soorten: {} }); })}</span></div>
+                        {keuze && r && (<>
+                          <div style={{ border: '1px solid #E4E7EC', background: '#fff', fontSize: 13 }}>
+                            {r.groepen.filter((g) => g.parkings.length).map((g) => [
+                              vink(zones.has(g.id), g.naam, `${g.parkings.length} ${g.parkings.length === 1 ? 'parking' : 'parkings'} · ${g.parkings.reduce((t, q) => t + (q.plaatsen || 0), 0).toLocaleString('nl-BE')}`, () => wisselZone(g.id), g.kleur || '#98A2B3'),
+                              ...g.parkings.map((q) => vink(zones.has(g.id) || parkings.has(q.it.id), q.naam, [q.mob?.doelgroep, (q.plaatsen || 0).toLocaleString('nl-BE')].filter(Boolean).join(' · '), () => wisselParking(q.it.id), null, 22, zones.has(g.id))),
+                            ])}
+                            {r.zonderGroep.map((q) => vink(parkings.has(q.it.id), q.naam, [q.mob?.doelgroep, 'zonder zone', (q.plaatsen || 0).toLocaleString('nl-BE')].filter(Boolean).join(' · '), () => wisselParking(q.it.id)))}
+                          </div>
+                          <span className="fm-dl-k">Wat ze erbij zien</span>
+                          <div style={{ border: '1px solid #E4E7EC', background: '#fff', fontSize: 13 }}>
+                            {MOB_SOORTEN.filter(([s0]) => s0 !== 'parking').map(([s0, naam]) => vink(k.soorten?.[s0] !== false, naam, '', () => zet({ ...k, soorten: { ...(k.soorten || {}), [s0]: k.soorten?.[s0] === false } })))}
+                          </div>
+                          <span className="fm-sub">{heeftMobKeuze(k) ? `In de link: ${nIn.n} ${nIn.n === 1 ? 'parking' : 'parkings'}, ${nIn.plaatsen.toLocaleString('nl-BE')} plaatsen. De rest wordt niet meegestuurd.` : 'Vink minstens één zone of parking aan; tot dan zit alles in de link.'}</span>
+                        </>)}
+                        {keuze && !r && <span className="fm-sub">Er zijn nog geen parkings in dit plan.</span>}
+                      </>);
+                    })()}
                   </>
                 )}
                 {d?.soort === 'werkplek' && !isLinkWerkplek(d) && <><b className="fm-dl-h">{deelNaam(d)}</b><p className="fm-sub">Eigen PDF, niet in de link.</p></>}

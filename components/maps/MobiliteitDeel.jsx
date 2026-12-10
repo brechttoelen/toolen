@@ -6,8 +6,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import './kaartwerker';
-import { mobBerekening, mobVan, teltAls, isTbc, geldtOp, zoneFocus, parkingFocus, loopTekst } from './mobiliteit';
+import { mobBerekening, mobVan, teltAls, isTbc, geldtOp, zoneFocus, parkingFocus, loopTekst, mobSoort, MOB_SOORTEN } from './mobiliteit';
 import { kader as bbox } from './geo';
+import { Icoon } from './iconen';
 
 const g0 = (x, d = 0) => Number(x || 0).toLocaleString('nl-BE', { maximumFractionDigits: d });
 
@@ -60,6 +61,8 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
   const [parking, setParking] = useState(null); // gekozen parking (id van het hoofdvlak)
   const [scherm, setScherm] = useState('lijst'); // gsm: 'lijst' of 'kaart'
   const [matOpen, setMatOpen] = useState(false);
+  const [soortOpen, setSoortOpen] = useState(false); // het blok Wat zie je: dicht tot je het openklapt
+  const [uit, setUit] = useState(() => new Set()); // soorten die verborgen zijn (zoals lagen): 'route', 'parking', 'shuttle', 'voet', 'fiets', 'verkeer'
   const [infoOpen, setInfoOpen] = useState(false); // gsm: het kader toont eerst alleen naam en capaciteit, zodat de kaart zichtbaar blijft
   const paneel = useRef(null); const kader = useRef(null);
   const markers = useRef([]); const rijen = useRef(new Map());
@@ -120,12 +123,31 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
       else if (m.soort === 'ingang' && focus && !focus.has(it.id)) set.add(it.id); // bij een gekoppelde ingang alleen die
     }
     for (const q of r.parkings) {
-      if (past(q)) continue;
+      if (past(q) && !uit.has('parking')) continue;
       for (const d of q.delen) { set.add(d.it.id); for (const w of d.wagenIds || []) set.add(w); }
       for (const x of q.materiaal) for (const id of x.ids) set.add(id);
     }
+    // Soorten die uit staan: zoals een laag die je verbergt.
+    if (uit.size) for (const it of r.items || []) { const c = mobSoort(it); if (c && c !== 'parking' && uit.has(c)) set.add(it.id); }
     return set;
-  }, [r, focus, dag, type, groepen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [r, focus, dag, type, groepen, uit]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Hoeveel er van elke soort is, binnen de gekozen zone of parking (anders in het hele plan), op de gekozen dag.
+  const soortTel = useMemo(() => {
+    const n = { route: 0, parking: 0, shuttle: 0, voet: 0, fiets: 0, verkeer: 0 };
+    const inLijst = new Set(groepen.map((x) => x.id));
+    for (const it of r.items || []) {
+      const c = mobSoort(it); if (!c || c === 'parking') continue;
+      const m = mobVan(it);
+      if (m && ((dag && !geldtOp(it, dag)) || (m.groep && !inLijst.has(m.groep)))) continue;
+      if (focus && c !== 'verkeer' && !focus.has(it.id)) continue;
+      n[c] += 1;
+    }
+    n.parking = p ? 1 : (g ? [g] : groepen).reduce((t, x) => t + x.parkings.filter(past).length, 0);
+    return n;
+  }, [r, focus, dag, groepen, p, g]); // eslint-disable-line react-hooks/exhaustive-deps
+  const soortenHier = MOB_SOORTEN.filter(([k]) => soortTel[k] > 0);
+  const enkel = (k) => setUit((o) => { const andere = soortenHier.map(([x]) => x).filter((x) => x !== k); const alEnkel = andere.every((x) => o.has(x)) && !o.has(k); return new Set(alEnkel ? [] : andere); });
+  const wissel = (k) => setUit((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   useEffect(() => {
     if (!onFocus) return undefined;
     onFocus(zone && !(focus && focus.size) ? new Set(['geen']) : focus, weg);
@@ -151,7 +173,8 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
   useEffect(() => {
     if (!map) return undefined;
     const lijst = [];
-    if (g) for (const q of g.parkings) { if (q.pos) lijst.push({ pos: q.pos, tekst: plaats(q), kleur: g.kleur, aan: q.it.id === parking, klik: () => kiesParking(q, false) }); }
+    if (uit.has('parking')) { /* parkings verborgen: geen aantallen op de kaart */ }
+    else if (g) for (const q of g.parkings) { if (q.pos) lijst.push({ pos: q.pos, tekst: plaats(q), kleur: g.kleur, aan: q.it.id === parking, klik: () => kiesParking(q, false) }); }
     else for (const x of groepen) {
       const ps = x.parkings.filter((q) => q.pos); if (!ps.length) continue;
       lijst.push({ pos: [ps.reduce((t, q) => t + q.pos[0], 0) / ps.length, ps.reduce((t, q) => t + q.pos[1], 0) / ps.length], tekst: g0(som(vast(x.parkings))), kleur: x.kleur, aan: false, klik: () => kiesZone(x.id) });
@@ -159,7 +182,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
     for (const x of r.ingangen || []) if (!focus || focus.has(x.it.id)) lijst.push({ pos: x.pos, tekst: x.naam, kleur: '#022056', aan: false, ingang: true, klik: () => {} });
     markers.current = lijst.map((x) => { const e = label(x.tekst, x.kleur, x.aan); if (x.ingang) e.classList.add('ingang'); e.addEventListener('click', (ev) => { ev.stopPropagation(); x.klik(); }); return new maplibregl.Marker({ element: e }).setLngLat(x.pos).addTo(map); });
     return () => { for (const m of markers.current) m.remove(); markers.current = []; };
-  }, [map, groepen, zone, parking]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [map, groepen, zone, parking, uit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const kiesDag = (id) => { setDag(id); setMatOpen(false); };
   const dagTabs = perDag.map((d) => { const w = wagens(openOp(d.r)); return { ...d, n: som(vast(w)), tbc: tbcVan(w), parkings: w.length, zones: new Set(w.map((q) => q.groep || 'zonder')).size }; });
@@ -222,6 +245,33 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
       ); })}
     </div>
   ) : null;
+
+  // Wat zie je: de soorten aan en uit, voor de gekozen zone of voor alles.
+  const actief = soortenHier.filter(([k]) => !uit.has(k));
+  const soortenBlok = soortenHier.length > 1 ? (gsm ? (
+    <div role="group" aria-label="Wat zie je" style={{ display: 'flex', gap: 8, padding: '8px 12px', overflowX: 'auto', borderBottom: '1px solid #E4E7EC', background: '#fff' }}>
+      {[['', 'Alles'], ...soortenHier].map(([k, n]) => { const aan = k ? actief.length === 1 && actief[0][0] === k : uit.size === 0; return <button key={k || 'alles'} type="button" aria-pressed={aan} onClick={() => (k ? enkel(k) : setUit(new Set()))} style={{ height: 34, padding: '0 12px', flex: 'none', whiteSpace: 'nowrap', font: 'inherit', fontWeight: 600, border: `1px solid ${aan ? '#101828' : '#C4CAD4'}`, background: aan ? '#101828' : '#fff', color: aan ? '#fff' : '#101828', borderRadius: 0 }}>{n.split(' en ')[0]}</button>; })}
+    </div>
+  ) : (
+    <div style={{ borderBottom: '1px solid #E4E7EC', background: '#fff' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 16px', background: '#F1F3F6', fontSize: 11.5, fontWeight: 600, color: '#5B6472' }}>
+        <button type="button" aria-expanded={soortOpen} onClick={() => setSoortOpen((o) => !o)} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, border: 0, background: 'none', font: 'inherit', color: 'inherit', cursor: 'pointer', padding: '8px 0', textAlign: 'left', minWidth: 0 }}>
+          <span style={{ display: 'inline-flex', transform: soortOpen ? 'none' : 'rotate(-90deg)', transition: 'transform .15s' }}><Icoon naam="pijlomlaag" maat={14} /></span>
+          <span>Wat zie je{g ? ` van zone ${g.naam}` : p ? ` van ${p.naam}` : ''}</span>
+          {!soortOpen && <span style={{ fontWeight: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{uit.size === 0 ? 'Alles' : actief.map(([, n]) => n).join(', ') || 'Niets'}</span>}
+        </button>
+        {uit.size > 0 && <button type="button" onClick={() => setUit(new Set())} style={{ border: 0, background: 'none', font: 'inherit', color: '#0B5FD0', cursor: 'pointer', padding: 0, flex: 'none' }}>Alles tonen</button>}
+      </div>
+      {soortOpen && soortenHier.map(([k, n]) => { const aan = !uit.has(k); const alleen = aan && actief.length === 1; return (
+        <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 16px', borderTop: '1px solid #EEF0F3' }}>
+          <span style={{ flex: 1, fontWeight: aan ? 600 : 400, color: aan ? '#101828' : '#5B6472' }}>{n}</span>
+          <span style={{ color: '#5B6472', fontSize: 12 }}>{g0(soortTel[k])}</span>
+          <button type="button" onClick={() => enkel(k)} style={{ border: 0, background: 'none', font: 'inherit', fontSize: 12, color: alleen ? '#101828' : '#0B5FD0', fontWeight: alleen ? 700 : 400, cursor: 'pointer', padding: 0 }}>{alleen ? 'Alles tonen' : 'Enkel dit'}</button>
+          <button type="button" role="switch" aria-checked={aan} aria-label={n} onClick={() => wissel(k)} style={{ width: 40, height: 22, border: `2px solid ${aan ? '#101828' : '#98A2B3'}`, background: aan ? '#101828' : '#fff', position: 'relative', padding: 0, flex: 'none', borderRadius: 11, cursor: 'pointer' }}><span style={{ borderRadius: '50%', position: 'absolute', top: 2, left: aan ? 20 : 2, width: 14, height: 14, background: aan ? '#fff' : '#98A2B3', transition: 'left .15s' }} /></button>
+        </div>
+      ); })}
+    </div>
+  )) : null;
 
   const lijst = (
     <div className="lijst">
@@ -290,6 +340,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
       <>
         <div ref={paneel} className={`fm-mobdeel3 gsm ${scherm}`}>
           {kop}
+          {soortenBlok}
           {scherm === 'lijst' && doelgroepen}
           {scherm === 'lijst' && lijst}
         </div>
@@ -305,6 +356,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
     <>
       <div ref={paneel} className="fm-mobdeel3">
         {kop}
+        {soortenBlok}
         {doelgroepen}
         <div className="kolkop"><span>Parking</span><span>Type</span><span>Open</span><span className="cap">Capaciteit</span></div>
         {lijst}

@@ -35,7 +35,13 @@ export default function DeelPagina({ token }) {
   const [locOpen, setLocOpen] = useState(null);
   const [oud, setOud] = useState(null);
   const itemsRef = useRef(null); // oude link: { lijst, huidig, pdf, taal } uit deel_link_lezen
-  useEffect(() => { sb().schema('maps').rpc('deel_link_bundel', { p_token: token }).then(({ data }) => setBundel(data || null), () => setBundel(null)); }, [token]);
+  // Snel openen: de kaart wordt al opgevraagd terwijl de inhoud van de link nog onderweg is (anders wachten ze op elkaar).
+  const voorraad = useRef(null);
+  useEffect(() => {
+    const d0 = new URLSearchParams(window.location.search).get('deel');
+    voorraad.current = { gebruikt: false, p: sb().schema('maps').rpc('deel_link_lezen', d0 ? { p_token: token, p_deel: d0 } : { p_token: token }).then((r) => r, () => ({ data: null, error: true })) };
+    sb().schema('maps').rpc('deel_link_bundel', { p_token: token }).then(({ data }) => setBundel(data || null), () => setBundel(null));
+  }, [token]);
   const kies = (id) => {
     setDeel(id);
     try { const u = new URL(window.location.href); u.searchParams.set('deel', id); window.history.replaceState(null, '', u); } catch {}
@@ -51,7 +57,7 @@ export default function DeelPagina({ token }) {
     return (
       <>
         <DeelTaken token={token} />
-        <DeelWeergave token={token} onData={(d) => setOud(d ? { pdf: d.pdf || null, taal: d.link?.opties?.taal } : null)} />
+        <DeelWeergave token={token} voorraad={voorraad.current} onData={(d) => setOud(d ? { pdf: d.pdf || null, taal: d.link?.opties?.taal } : null)} />
         {oud?.pdf?.pad && <nav className="fm-deelbalk" aria-label={t.delen}><a className="pdf" href={publiekeUrl(oud.pdf.pad)} target="_blank" rel="noreferrer">{t.pdf}</a></nav>}
       </>
     );
@@ -80,7 +86,7 @@ export default function DeelPagina({ token }) {
         <span style={{ flex: 1 }} />
         {bundel.pdf?.pad && <a className="dl-pdf" href={publiekeUrl(bundel.pdf.pad)} target="_blank" rel="noreferrer">{t.pdf}</a>}
       </header>
-      {KAART.has(huidig.soort) && <DeelWeergave key={huidig.id} token={token} deel={huidig.id} boven={BALK} inBundel focus={focus?.ids || null} openBinnen={focus?.binnen || null} />}
+      {KAART.has(huidig.soort) && <DeelWeergave key={huidig.id} token={token} deel={huidig.id} voorraad={voorraad.current} boven={BALK} inBundel focus={focus?.ids || null} openBinnen={focus?.binnen || null} />}
       {huidig.soort === 'planning' && <div style={{ paddingTop: BALK }}><DeelPlanning token={token} deel={huidig.id} taal={bundel.taal} onKaart={naarKaart} onLocatie={naarLocatie} laadItems={laadItems} /></div>}
       {huidig.soort === 'locaties' && <div style={{ paddingTop: BALK }}><DeelLocaties token={token} deel={huidig.id} taal={bundel.taal} open={locOpen} onKaart={naarKaart} /></div>}
       {huidig.soort === 'stroom' && <div style={{ paddingTop: BALK }}><DeelStroom token={token} deel={huidig.id} wie={bundel.naam || ''} laadPlan={laadItems} onKaart={naarKaart} /></div>}

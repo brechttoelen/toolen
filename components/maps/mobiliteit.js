@@ -456,3 +456,38 @@ export function zoneFocus(r, groepId) {
   }
   return set;
 }
+
+
+// ---------- Soorten in de deellink (aan en uit zoals lagen) en de keuze van zones en parkings per link ----------
+export const MOB_SOORTEN = [['route', 'Aanrijroutes'], ['parking', 'Parkings'], ['shuttle', 'Shuttleroutes en haltes'], ['voet', 'Wandelroutes'], ['fiets', 'Fietsroutes en stallingen'], ['verkeer', 'Afsluitingen en omleidingen']];
+// Tot welke soort een item hoort; null voor wat altijd blijft staan (ingangen, eventzones, de rest van het plan).
+export function mobSoort(it) {
+  const m = mobVan(it);
+  if (m) {
+    if (m.soort === 'aanrijroute') return 'route';
+    if (m.soort === 'shuttle' || m.soort === 'halte') return 'shuttle';
+    if (m.soort === 'looproute') return m.wijze === 'fiets' ? 'fiets' : 'voet';
+    if (m.soort === 'fietsstalling') return 'fiets';
+    if (m.soort === 'parking') return 'parking';
+    return null;
+  }
+  return it?.velden?.verkeer ? 'verkeer' : null;
+}
+// Is er een keuze gemaakt voor deze link (zones of parkings aangevinkt)?
+export const heeftMobKeuze = (k) => !!k && ((k.zones || []).length > 0 || (k.parkings || []).length > 0);
+// De items die in een link met een keuze zitten: alles van de gekozen zones en parkings (met hun routes, shuttles,
+// haltes, ingangen en materiaal), zonder de soorten die uit staan. Wat hier niet in zit, wordt niet meegestuurd.
+// Een route die bij meerdere zones hoort, zit erin zodra één van die zones gekozen is; routes zonder zone altijd.
+export function mobKeuzeItems(r, keuze) {
+  if (!heeftMobKeuze(keuze)) return null;
+  const set = new Set(); const uit = keuze.soorten || {};
+  for (const z of keuze.zones || []) for (const id of zoneFocus(r, z) || []) set.add(id);
+  for (const p of keuze.parkings || []) for (const id of parkingFocus(r, p) || []) set.add(id);
+  for (const it of r.items || []) {
+    const srt = mobSoort(it); const m = mobVan(it);
+    if (srt === 'verkeer') set.add(it.id); // afsluitingen en omleidingen horen bij geen zone
+    if (m && !m.groep && ['route', 'shuttle', 'voet', 'fiets'].includes(srt) && !(m.soort === 'looproute' && m.van)) set.add(it.id); // routes zonder zone
+    if (srt && srt !== 'parking' && uit[srt] === false) set.delete(it.id);
+  }
+  return [...set];
+}
