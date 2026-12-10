@@ -131,6 +131,7 @@ function afstandOnthouden(geom, v) {
   return a;
 }
 const stukkenCache = new WeakMap(); // item → wagens langs een parkeerlijn
+const plekCache = new WeakMap(); // item → { ms: middens van de wagens, per, n, bbox }
 const matenCache = new WeakMap(); // item → { el, stuks, meter }
 function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
   const inst = mobInst(plan);
@@ -141,8 +142,17 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
   // Bussen tellen enkel in een parking die bussen telt; in een gewone parking tellen ze niet als wagen.
   const voertuigen = zichtbaar.map((it) => ({ it, el: elVan(it) })).filter(({ el }) => el && isVoertuig(el)).map(({ it, el }) => {
     const bus = isBus(el);
-    if (isParkeerlijn(it) || isParkeervak(it)) { let st = stukkenCache.get(it); if (!st) { st = parkeerStukken(it, el); stukkenCache.set(it, st); } return { it, bus, n: st.length, plekken: st.map((x) => ({ m: x.midden, n: 1 })) }; }
-    const n = aantalWagens(it, el); return { it, bus, n, plekken: [{ m: middelpunt(it.geometrie), n }] };
+    // De plekken van een voertuig (en hun kader) hangen alleen van het item af: één keer rekenen, niet bij elke wijziging elders in het plan.
+    let pk = plekCache.get(it);
+    if (!pk || pk.el !== el) {
+      const rij = isParkeerlijn(it) || isParkeervak(it);
+      let st = null; if (rij) { st = stukkenCache.get(it); if (!st) { st = parkeerStukken(it, el); stukkenCache.set(it, st); } }
+      const ms = rij ? st.map((x) => x.midden) : [middelpunt(it.geometrie)]; const per = rij ? 1 : aantalWagens(it, el);
+      let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
+      for (const m of ms) { if (!m) continue; if (m[0] < x0) x0 = m[0]; if (m[0] > x1) x1 = m[0]; if (m[1] < y0) y0 = m[1]; if (m[1] > y1) y1 = m[1]; }
+      pk = { el, ms, per, n: rij ? st.length : per, bbox: [x0, y0, x1, y1] }; plekCache.set(it, pk);
+    }
+    return { it, bus, n: pk.n, pk, geteld: null };
   });
   const wagens = voertuigen.filter((w) => !w.bus);
   const binnenGeteld = new Map(); // item-id → aantal wagens dat al in een parking geteld is
@@ -155,10 +165,15 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
       const [x0, y0, x1, y1] = bbox;
       const hoofd = mob.deel_van ? zichtbaar.find((i) => i.id === mob.deel_van) : null; // een deel telt wat zijn parking telt
       const metBus = (mob.telt || (hoofd ? mobOpDag(mobVan(hoofd), dagId)?.telt : null)) === 'bussen';
-      for (const w of voertuigen) for (const pl of w.plekken) {
+      for (const w of voertuigen) {
         if (w.bus !== metBus) continue;
-        if (pl.geteld || !pl.m || pl.m[0] < x0 || pl.m[0] > x1 || pl.m[1] < y0 || pl.m[1] > y1) continue;
-        if (turf.booleanPointInPolygon(pl.m, poly)) { pl.geteld = true; n += pl.n; wagenIds.add(w.it.id); binnenGeteld.set(w.it.id, (binnenGeteld.get(w.it.id) || 0) + pl.n); }
+        const kb = w.pk.bbox; if (kb[0] > x1 || kb[2] < x0 || kb[1] > y1 || kb[3] < y0) continue; // het hele voertuig (of de hele rij) ligt ernaast
+        const ms = w.pk.ms;
+        for (let k = 0; k < ms.length; k++) {
+          const m = ms[k];
+          if (!m || (w.geteld && w.geteld[k]) || m[0] < x0 || m[0] > x1 || m[1] < y0 || m[1] > y1) continue;
+          if (turf.booleanPointInPolygon(m, poly)) { if (!w.geteld) w.geteld = new Uint8Array(ms.length); w.geteld[k] = 1; n += w.pk.per; wagenIds.add(w.it.id); binnenGeteld.set(w.it.id, (binnenGeteld.get(w.it.id) || 0) + w.pk.per); }
+        }
       }
     } catch { poly = null; /* ongeldig vlak */ }
     const opp = oppervlakte(it.geometrie);
