@@ -1,6 +1,7 @@
 'use client';
 
 import { containerHoofd } from './containerbouw';
+import WaterOverzicht from './WaterOverzicht';
 import { isVoertuig } from './parkeren';
 import dynamic from 'next/dynamic';
 import { heeftModule, nietInPakket } from './merk';
@@ -5769,6 +5770,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               {tab === 'stroom' && heeftModule('stroom') && (
                 <StroomPaneel plan={plan} items={items} lagen={lagen} fasen={fasen} elementenMap={elementenMap} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} onKabelgoten={legKabelgoten} vast={vastHier} inBeeld={vastInBeeld} gekozenVa={vastSel?.id || null} onKiesVa={kiesVa} onNieuweVa={() => { setGereedschap('vast'); setMelding('Klik op de kaart waar de vaste aansluiting staat.'); }} geselecteerd={geselecteerd} />
               )}
+              {tab === 'water' && <WaterOverzicht plan={plan} items={items} vast={vastHier} elementenMap={elementenMap} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} />}
               {tab === 'branding' && (
                 <BrandingPaneel plan={plan} items={items} doeken={doeken} elementenMap={elementenMap} schrijven={schrijven} beheerder={profiel?.role === 'admin'}
                   penseel={brandPenseel} onPenseel={(p) => { if (p) { p = { modus: brandPenseel?.modus || laatstePenseel.current?.modus, ...p }; setGereedschap('selecteer'); setDoekPenseel(null); } setBrandPenseel(p); }}

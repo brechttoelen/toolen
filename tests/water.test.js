@@ -32,3 +32,28 @@ describe('water', () => {
   });
   it('zonder darmen is er niets te rekenen', () => { expect(waterBerekening({ items: [unit('wc', 0, 0)], vast: [hydrant] }).darmen).toHaveLength(0); });
 });
+
+describe('water: aanvraag, debiet, slangenbrug en afvoer', () => {
+  const basis = () => [unit('wc', 30, 0, { water: { verbruik: 3.6, afvoer: 'tank' } }), darm('d', [1, 0], [30, 1])];
+  it('hydrant zonder aanvraag geeft een melding, met aanvraag niet', () => {
+    expect(waterBerekening({ items: basis(), vast: [hydrant], elementenMap: m }).meldingen.some((x) => /aanvragen/.test(x.tekst))).toBe(true);
+    expect(waterBerekening({ items: basis(), vast: [hydrant], elementenMap: m, inst: { punten: { h1: { aanvraag: 'aangevraagd' } } } }).meldingen.some((x) => /aanvragen/.test(x.tekst))).toBe(false);
+  });
+  it('meer gevraagd dan beschikbaar is een fout', () => {
+    const r = waterBerekening({ items: basis(), vast: [hydrant], elementenMap: m, inst: { punten: { h1: { aanvraag: 'goedgekeurd', debiet: 2 } } } });
+    expect(r.meldingen.some((x) => x.soort === 'fout' && /beschikbaar/.test(x.tekst))).toBe(true); expect(r.punten[0].debiet).toBe(2);
+  });
+  it('een darm over een route vraagt een slangenbrug, tot je ze opgeeft', () => {
+    const route = { id: 'r', naam: 'Aanrijroute', velden: { mob: { soort: 'route' } }, geometrie: { type: 'LineString', coordinates: [P(15, -20), P(15, 20)] } };
+    const r = waterBerekening({ items: [...basis(), route], vast: [hydrant], elementenMap: m });
+    expect(r.meldingen.some((x) => /slangenbrug/.test(x.tekst))).toBe(true); expect(r.stuklijst.find((x) => x.naam === 'Slangenbrug').aantal).toBe(1);
+    const items = [...basis(), route]; items[1] = { ...items[1], velden: { water: { darm: true, bruggen: 1 } } };
+    expect(waterBerekening({ items, vast: [hydrant], elementenMap: m }).meldingen.some((x) => /slangenbrug/.test(x.tekst))).toBe(false);
+  });
+  it('telt opvangtanks en meldt een verbruiker zonder afvoer', () => {
+    const r = waterBerekening({ items: basis(), vast: [hydrant], elementenMap: m });
+    expect(r.stuklijst.find((x) => x.naam === 'Opvangtank').aantal).toBe(1);
+    const z = waterBerekening({ items: [unit('wc', 30, 0), darm('d', [1, 0], [30, 1])], vast: [hydrant], elementenMap: m });
+    expect(z.meldingen.some((x) => /afvoer/.test(x.tekst))).toBe(true);
+  });
+});

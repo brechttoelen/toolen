@@ -25,10 +25,16 @@ function afstandTot(p, geom) {
   return Infinity;
 }
 
-export function waterBerekening({ items = [], vast = [], elementenMap = new Map() } = {}) {
+export const AANVRAAG = [['', 'Nog aan te vragen'], ['aangevraagd', 'Aangevraagd'], ['goedgekeurd', 'Goedgekeurd']];
+export const AFVOER = [['', 'Niet ingevuld'], ['riool', 'Riool'], ['tank', 'Opvangtank'], ['geen', 'Geen afvoer nodig']];
+// Lijnen waar verkeer of publiek over gaat (routes van Mobiliteit, omleidingen): een darm die erover loopt, vraagt een slangenbrug.
+const isWeg = (it) => it.geometrie?.type === 'LineString' && !it.velden?.water && (!!it.velden?.mob || it.velden?.verkeer?.soort === 'omleiding' || !!it.parameters?.route);
+
+// inst = plan.instellingen.water: { punten: { [id van het waterpunt]: { aanvraag, debiet (m³/u) } } }
+export function waterBerekening({ items = [], vast = [], elementenMap = new Map(), inst = null } = {}) {
   const zicht = items.filter((i) => i && !i.verborgen && i.geometrie && !i.velden?.binnen);
   const darmItems = zicht.filter(isDarm);
-  const leeg = { darmen: [], punten: [], verdelers: [], meldingen: [], stuklijst: [], perItem: new Map(), totaal: 0 };
+  const leeg = { darmen: [], punten: [], verdelers: [], meldingen: [], stuklijst: [], perItem: new Map(), totaal: 0, afvoer: [] };
   if (!darmItems.length) return leeg;
   const bronnen = vast.filter(isWaterpunt); const verdelers = zicht.filter(isVerdeler);
   // Verbruikers: elementen en vlakken (geen lijnen: hekken, kabels en andere darmen liggen overal langs).
@@ -41,9 +47,13 @@ export function waterBerekening({ items = [], vast = [], elementenMap = new Map(
     for (const v of kand) { const d = afstandTot(p, v.geometrie); if (d <= BIJ_VERBRUIKER && (!best || d < best.d)) best = { soort: 'verbruiker', id: v.id, it: v, d }; }
     return best;
   };
+  const wegen = zicht.filter(isWeg);
   const darmen = darmItems.map((it) => {
     const c = it.geometrie.coordinates; let lengte = 0; try { lengte = turf.length(it.geometrie, M); } catch { /* */ }
-    return { it, lengte, stuks: darmStuks(lengte), a: knoop(c[0]), b: knoop(c[c.length - 1]) };
+    // Slangenbruggen: wat je zelf opgaf, of minstens één per route die de darm kruist.
+    const kruist = []; for (const w of wegen) { try { if (turf.lineIntersect(it.geometrie, w.geometrie).features.length) kruist.push(w.naam || 'een route'); } catch { /* */ } }
+    const zelf = Number(it.velden.water.bruggen) || 0;
+    return { it, lengte, stuks: darmStuks(lengte), a: knoop(c[0]), b: knoop(c[c.length - 1]), kruist, bruggen: Math.max(zelf, kruist.length), bruggenZelf: zelf };
   });
   // Vanuit elk waterpunt de boom volgen: via verdelers verder, tot bij de verbruikers.
   const buren = new Map();
@@ -63,29 +73,37 @@ export function waterBerekening({ items = [], vast = [], elementenMap = new Map(
         if (naar.soort === 'verbruiker') {
           const verbruik = Number(naar.it.velden?.water?.verbruik) || 0;
           verbruikers.push({ it: naar.it, naam: naamVan(naar), lengte: stap.lengte, darmIds: stap.pad, verbruik });
-          perItem.set(naar.it.id, { bron: v, lengte: stap.lengte, darmIds: stap.pad, verbruik });
+          perItem.set(naar.it.id, { bron: v, lengte: stap.lengte, darmIds: stap.pad, verbruik, afvoer: naar.it.velden?.water?.afvoer || '' });
           if (stap.lengte > DARM_MAX) meldingen.push({ soort: 'let-op', ids: [naar.it.id], tekst: `${naamVan(naar)}: ${Math.round(stap.lengte)} m darm vanaf ${v.naam}. Reken op drukverlies; een dikkere darm of een tweede uitgang helpt.` });
         } else if (naar.soort === 'verdeler') rij.push(stap);
       }
     }
     const lengte = [...gebruikt].reduce((t, d) => t + d.lengte, 0);
-    punten.push({ va: v, verbruikers: verbruikers.sort((a, b) => a.naam.localeCompare(b.naam, 'nl')), lengte, gevraagd: verbruikers.reduce((t, x) => t + x.verbruik, 0), darmen: [...gebruikt] });
-    if (v.soort === 'hydrant') meldingen.push({ soort: 'let-op', ids: [], tekst: `${v.naam || 'Hydrant'}: gebruik aanvragen bij de waterbeheerder, met standpijp en teller.` });
+    const pi = inst?.punten?.[v.id] || {}; const debiet = Number(pi.debiet) || 0; const gevraagd = verbruikers.reduce((t, x) => t + x.verbruik, 0);
+    punten.push({ va: v, verbruikers: verbruikers.sort((a, b) => a.naam.localeCompare(b.naam, 'nl')), lengte, gevraagd, debiet, aanvraag: pi.aanvraag || '', darmen: [...gebruikt] });
+    if (v.soort === 'hydrant' && !pi.aanvraag) meldingen.push({ soort: 'let-op', ids: [], va: v.id, tekst: `${v.naam || 'Hydrant'}: gebruik nog aanvragen bij de waterbeheerder, met standpijp en teller.` });
+    if (debiet > 0 && gevraagd > debiet + 1e-9) meldingen.push({ soort: 'fout', ids: verbruikers.map((x) => x.it.id), va: v.id, tekst: `${v.naam || 'Waterpunt'}: ${String(Math.round(gevraagd * 10) / 10).replace('.', ',')} m³/u gevraagd, ${String(debiet).replace('.', ',')} m³/u beschikbaar.` });
   }
   for (const d of darmen) {
     if (!d.a || !d.b) meldingen.push({ soort: 'fout', ids: [d.it.id], tekst: `${d.it.naam || 'Waterdarm'}: ${!d.a && !d.b ? 'beide uiteinden liggen' : 'een uiteinde ligt'} nergens tegen. Leg het tegen een waterpunt, een verdeler of de verbruiker.` });
     else if (!d.bron) meldingen.push({ soort: 'fout', ids: [d.it.id], tekst: `${d.it.naam || 'Waterdarm'}: hangt niet aan een hydrant of tappunt.` });
+    if (d.kruist.length > d.bruggenZelf) meldingen.push({ soort: 'let-op', ids: [d.it.id], tekst: `${d.it.naam || 'Waterdarm'} kruist ${[...new Set(d.kruist)].join(', ')}: slangenbrug voorzien.` });
     perItem.set(d.it.id, { darm: d });
   }
   for (const v of verdelers) {
     const n = (buren.get(v.id) || []).length; const uit = Number(v.velden.water.verdeler) || 3;
     if (n - 1 > uit) meldingen.push({ soort: 'fout', ids: [v.id], tekst: `${v.naam || 'Verdeler'}: ${n - 1} darmen op ${uit} uitgangen.` });
   }
+  // Afvoer per verbruiker (ook zonder darm): riool, opvangtank met ledigen, of niet nodig.
+  const afvoer = zicht.filter((i) => !isDarm(i) && !isVerdeler(i) && (i.velden?.water?.afvoer || perItem.get(i.id)?.bron)).map((i) => ({ it: i, naam: i.naam || elementenMap.get(i.element_id)?.naam || 'Item', afvoer: i.velden?.water?.afvoer || '', tank: Number(i.velden?.water?.tank) || 0, ledigen: i.velden?.water?.ledigen || '' }));
+  for (const x of afvoer) if (!x.afvoer && perItem.get(x.it.id)?.bron) meldingen.push({ soort: 'let-op', ids: [x.it.id], tekst: `${x.naam}: afvoer nog niet ingevuld.` });
   const totaal = darmen.reduce((t, d) => t + d.lengte, 0);
   const stuklijst = [
     { naam: `Waterdarm ${DARM_STUK} m`, aantal: darmen.reduce((t, d) => t + d.stuks, 0), uitleg: `${Math.round(totaal)} m + 10 % speling` },
     { naam: 'Standpijp met teller', aantal: punten.filter((p) => p.va.soort === 'hydrant').length, uitleg: 'Per hydrant in gebruik' },
     { naam: 'Verdeler', aantal: verdelers.length, uitleg: '' },
+    { naam: 'Slangenbrug', aantal: darmen.reduce((t, d) => t + d.bruggen, 0), uitleg: 'Oversteek van een rijweg of looppad' },
+    { naam: 'Opvangtank', aantal: afvoer.filter((x) => x.afvoer === 'tank').length, uitleg: afvoer.filter((x) => x.afvoer === 'tank').map((x) => x.naam).join(', ') },
   ].filter((r) => r.aantal > 0);
-  return { darmen, punten, verdelers, meldingen, stuklijst, perItem, totaal };
+  return { darmen, punten, verdelers, meldingen, stuklijst, perItem, totaal, afvoer };
 }

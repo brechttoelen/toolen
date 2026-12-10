@@ -50,7 +50,7 @@ import { isPubliekeStructuur, capaciteit, instBrand } from './veiligheid';
 import { sorteerCategorieen } from './categorieen';
 import { familieVan, BOUWFAMILIES } from './familie';
 import { ContainerBlok } from './ContainerStudio';
-import { waterBerekening, isDarm, isVerdeler, DARM_STUK } from './water';
+import { waterBerekening, isDarm, isVerdeler, DARM_STUK, AFVOER } from './water';
 import { isContainerDeel } from './containerbouw';
 import { magModule } from './modules';
 import { PaneelKop, Kern, PaneelTabs } from './Paneel';
@@ -147,7 +147,7 @@ export default function Eigenschappen(props) {
   const trussDoeken = alleDoeken.filter((d) => dragerVanOntwerp(d) === 'truss');
   const frameDoeken = alleDoeken.filter((d) => dragerVanOntwerp(d) === 'frame');
   const drapeDoeken = alleDoeken.filter((d) => dragerVanOntwerp(d) === 'drape');
-  const water = useMemo(() => waterBerekening({ items, vast, elementenMap }), [items, vast, elementenMap]);
+  const water = useMemo(() => waterBerekening({ items, vast, elementenMap, inst: plan?.instellingen?.water || null }), [items, vast, elementenMap, plan?.instellingen?.water]);
   const [raster, setRaster] = useState({ rijen: 2, kolommen: 4, x: 2, y: 2 });
   const [langs, setLangs] = useState({ element: '', interval: 10 });
   const [vakKeuze, setVakKeuze] = useState([]); // gekozen vakken in een vlakvullend element ('i,j'); Ctrl/Shift: meerdere
@@ -763,6 +763,8 @@ export default function Eigenschappen(props) {
                 <div className="fm-tr-feit"><span>Lengte</span><b>{m(w.darm.lengte)} · {w.darm.stuks} × {DARM_STUK} m</b></div>
                 {w.darm.bron && <div className="fm-tr-feit"><span>Van</span><b>{w.darm.van}</b></div>}
                 {w.darm.bron && <div className="fm-tr-feit"><span>Naar</span><b>{w.darm.naar}</b></div>}
+                <label className="fm-sub" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>Slangenbruggen
+                  <select className="fm-in" value={Math.max(Number(vw?.bruggen) || 0, 0)} disabled={!schrijven} onChange={(e) => { const n = Number(e.target.value); const { bruggen: _b, ...r } = vw || {}; onWijzig({ velden: { ...(item.velden || {}), water: n ? { ...r, bruggen: n } : r } }); }}>{[0, 1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
               </>}
               {isVerdeler(item) && <label className="fm-sub" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>Uitgangen
                 <select className="fm-in" value={Number(vw?.verdeler) || 3} disabled={!schrijven} onChange={(e) => onWijzig({ velden: { ...(item.velden || {}), water: { ...(vw || {}), verdeler: Number(e.target.value) } } })}>{[2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
@@ -772,6 +774,19 @@ export default function Eigenschappen(props) {
                 <label className="fm-sub" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>Verbruik in m³ per uur
                   <input className="fm-in" style={{ width: 80 }} inputMode="decimal" disabled={!schrijven} defaultValue={vw?.verbruik ?? ''} key={`${item.id}${vw?.verbruik ?? ''}`} onBlur={(e) => { const v = Number(String(e.target.value).replace(',', '.')); const nieuw = Number.isFinite(v) && v > 0 ? v : null; if ((vw?.verbruik ?? null) !== nieuw) { const { verbruik: _v, ...r } = vw || {}; const wn = nieuw != null ? { ...r, verbruik: nieuw } : r; const { water: _w, ...rest } = item.velden || {}; onWijzig({ velden: Object.keys(wn).length ? { ...rest, water: wn } : rest }); } }} /></label>
               </>}
+              {!isDarm(item) && !isVerdeler(item) && (() => {
+                const zetW = (patch) => { const wn = { ...(vw || {}), ...patch }; for (const k of Object.keys(wn)) if (wn[k] == null || wn[k] === '') delete wn[k]; const { water: _w, ...rest } = item.velden || {}; onWijzig({ velden: Object.keys(wn).length ? { ...rest, water: wn } : rest }); };
+                return <>
+                  <label className="fm-sub" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 }}>Afvoer naar
+                    <select className="fm-in" value={vw?.afvoer || ''} disabled={!schrijven} onChange={(e) => zetW({ afvoer: e.target.value })}>{AFVOER.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+                  {vw?.afvoer === 'tank' && <>
+                    <label className="fm-sub" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 }}>Tank in m³
+                      <input className="fm-in" style={{ width: 80 }} inputMode="decimal" disabled={!schrijven} defaultValue={vw?.tank ?? ''} key={`t${item.id}${vw?.tank ?? ''}`} onBlur={(e) => { const v = Number(String(e.target.value).replace(',', '.')); zetW({ tank: Number.isFinite(v) && v > 0 ? v : null }); }} /></label>
+                    <label className="fm-sub" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 }}>Ledigen
+                      <input className="fm-in" style={{ flex: 1, minWidth: 0 }} disabled={!schrijven} placeholder="Dagelijks, 07:00" defaultValue={vw?.ledigen ?? ''} key={`l${item.id}${vw?.ledigen ?? ''}`} onBlur={(e) => { if ((vw?.ledigen ?? '') !== e.target.value.trim()) zetW({ ledigen: e.target.value.trim() }); }} /></label>
+                  </>}
+                </>;
+              })()}
               {meld.map((x, k) => <div key={k} className={`fm-melding ${x.soort === 'fout' ? 'fout' : ''}`} style={{ marginTop: 6 }}>{x.tekst}</div>)}
             </div>
           );

@@ -206,7 +206,7 @@ export const WERKRUIMTES = [
   {
     // Water: darmen van een hydrant of tappunt (vaste aansluiting) naar de verbruikers, eventueel via een verdeler.
     // Wat waar aan hangt volgt uit de tekening (water.js); de vaste aansluitingen staan hier altijd aan.
-    id: 'water', accent: '#0284C7', icoon: 'druppel', naam: 'Water', beta: true, kleur: '#0284C7', toets: '7', tab: null,
+    id: 'water', accent: '#0284C7', icoon: 'druppel', naam: 'Water', beta: true, kleur: '#0284C7', toets: '7', tab: 'water',
     tools: [
       { id: 'selecteer' },
       { id: 'waterdarm', naam: 'Darm', icoon: 'lijn', lijn: { naam: 'Waterdarm', stijl: { kleur: '#0284C7', dikte: 3, wit_rand: true }, velden: { water: { darm: true } }, laag: /^water$/i, laagNaam: 'Water', laagKleur: '#0284C7' }, uitleg: 'Klik op een hydrant of tappunt, klik de bochten, eindig op de verbruiker (dubbelklik = klaar)' },
