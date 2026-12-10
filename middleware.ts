@@ -57,12 +57,20 @@ async function route(req: NextRequest) {
   // Next zet de nonce zelf op zijn scripts als de kop in de aanvraag staat (pagina's moeten dynamisch zijn).
   const csp = pad.startsWith("/api/") || pad.startsWith("/b/") ? null : cspKop();
   const kop = new Headers(req.headers);
-  // Next leest de nonce uit de kop Content-Security-Policy van de AANVRAAG (zo staat het in de documentatie); met enkel
-  // de rapportkop kregen de scripts op Vercel geen nonce en meldde elke pagina al haar eigen scripts. Dit is een kop
-  // van de aanvraag: de browser krijgt nog altijd alleen de rapportkop hieronder, er wordt dus niets geblokkeerd.
-  if (csp) { kop.set("x-nonce", csp.nonce); kop.set("content-security-policy", csp.waarde); kop.set("content-security-policy-report-only", csp.waarde); }
+  // Proef met de afgedwongen regel: enkel op de testorganisatie (proeftuin.toolen.be) en op de adressen van Vercel zelf.
+  // Daar krijgt de browser één kop met de vaste regel én de regel voor scripts, en dezelfde waarde staat op de aanvraag:
+  // zo leest Next de nonce (op Vercel ziet Next de afgedwongen kop van het antwoord, zie docs CSP-onderzoek).
+  // Overal elders blijft de regel voor scripts in rapportmodus en wordt er niets geblokkeerd.
+  const afdwingen = sub === "proeftuin" || host.endsWith(".vercel.app");
+  const vol = csp ? `${vasteCsp(pad)}; ${csp.waarde}` : "";
+  if (csp) {
+    kop.set("x-nonce", csp.nonce);
+    kop.set("content-security-policy", afdwingen ? vol : csp.waarde);
+    if (afdwingen) kop.delete("content-security-policy-report-only"); else kop.set("content-security-policy-report-only", csp.waarde);
+  }
   const res = doel ? NextResponse.rewrite(doel, { request: { headers: kop } }) : NextResponse.next({ request: { headers: kop } });
-  if (csp) { res.headers.set("Content-Security-Policy-Report-Only", csp.waarde); res.headers.set("Content-Security-Policy", vasteCsp(pad)); }
+  if (csp && afdwingen) res.headers.set("Content-Security-Policy", vol);
+  else if (csp) { res.headers.set("Content-Security-Policy-Report-Only", csp.waarde); res.headers.set("Content-Security-Policy", vasteCsp(pad)); }
   if (zetOrg) res.cookies.set(ORG_COOKIE, zetOrg, { path: "/", sameSite: "lax" });
 
   // Sessie verversen (Supabase SSR), enkel als er een sessie-cookie is.
