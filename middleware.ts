@@ -55,7 +55,10 @@ async function route(req: NextRequest) {
   // Next zet de nonce zelf op zijn scripts als de kop in de aanvraag staat (pagina's moeten dynamisch zijn).
   const csp = pad.startsWith("/api/") || pad.startsWith("/b/") ? null : cspKop();
   const kop = new Headers(req.headers);
-  if (csp) { kop.set("x-nonce", csp.nonce); kop.set("content-security-policy-report-only", csp.waarde); }
+  // Next leest de nonce uit de kop Content-Security-Policy van de AANVRAAG (zo staat het in de documentatie); met enkel
+  // de rapportkop kregen de scripts op Vercel geen nonce en meldde elke pagina al haar eigen scripts. Dit is een kop
+  // van de aanvraag: de browser krijgt nog altijd alleen de rapportkop hieronder, er wordt dus niets geblokkeerd.
+  if (csp) { kop.set("x-nonce", csp.nonce); kop.set("content-security-policy", csp.waarde); kop.set("content-security-policy-report-only", csp.waarde); }
   const res = doel ? NextResponse.rewrite(doel, { request: { headers: kop } }) : NextResponse.next({ request: { headers: kop } });
   if (csp) res.headers.set("Content-Security-Policy-Report-Only", csp.waarde);
   if (zetOrg) res.cookies.set(ORG_COOKIE, zetOrg, { path: "/", sameSite: "lax" });
