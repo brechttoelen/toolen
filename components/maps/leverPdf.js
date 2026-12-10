@@ -130,10 +130,21 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
         // Volgorde: wat er geleverd wordt, de opmerking, de luchtfoto met het lospunt, de foto van de plek.
         let y = 50;
         const nieuwBlad = () => { voet(g.naam); doc.addPage('a4', 'portrait'); y = 22; };
-        const rij = (c, vet = false, kleur = ZWART) => { tekst(c[0], M, y, { maat: vet ? 8 : 9, vet, kleur, breed: B - 30 }); tekst(c[1], M + B, y, { maat: vet ? 8 : 9, vet: true, kleur, rechts: true }); };
-        rij(['Wat', 'Aantal'], true, GRIJS); y += 2.5; lijn(M, y, M + B, y); y += 5.5;
+        // Drie kolommen: wat, aantal (rechts) en de opmerking van de regel (mag over meerdere regels lopen).
+        const KW = 74; const KA = 18; const KO = B - KW - KA - 6;
+        const kop3 = () => { tekst('Wat', M, y, { maat: 8, vet: true, kleur: GRIJS }); tekst('Aantal', M + KW + KA, y, { maat: 8, vet: true, kleur: GRIJS, rechts: true }); tekst('Opmerking', M + KW + KA + 6, y, { maat: 8, vet: true, kleur: GRIJS }); y += 2.5; lijn(M, y, M + B, y); y += 5.5; };
+        kop3();
         const inh = leverInhoud(p, itemsMap, elementenMap, lagenMap);
-        for (const r of inh) { if (y > H - 16) nieuwBlad(); rij([r.opmerking ? `${r.naam} · ${r.opmerking}` : r.naam, String(r.aantal || `${Math.round(r.meter)} m`)]); y += 2.4; lijn(M, y, M + B, y, [238, 240, 243]); y += 5; }
+        for (const r of inh) {
+          const wat = doc.setFont('helvetica', 'normal').setFontSize(9).splitTextToSize(r.naam, KW - 3).slice(0, 3);
+          const opm = r.opmerking ? doc.setFont('helvetica', 'normal').setFontSize(9).splitTextToSize(r.opmerking, KO).slice(0, 6) : [];
+          const h = Math.max(wat.length, opm.length, 1) * 4.3;
+          if (y + h > H - 16) { nieuwBlad(); kop3(); }
+          wat.forEach((t, k) => tekst(t, M, y + k * 4.3));
+          tekst(String(r.aantal || `${Math.round(r.meter)} m`), M + KW + KA, y, { vet: true, rechts: true });
+          opm.forEach((t, k) => tekst(t, M + KW + KA + 6, y + k * 4.3));
+          y += h - 1.9; lijn(M, y, M + B, y, [238, 240, 243]); y += 5;
+        }
         if (!inh.length) { tekst('Nog niets gekoppeld aan dit leverpunt.', M, y, { kleur: GRIJS }); y += 6; }
         if (p.opmerking) {
           const regels = doc.setFont('helvetica', 'normal').setFontSize(9).splitTextToSize(p.opmerking, B - 6).slice(0, 8);

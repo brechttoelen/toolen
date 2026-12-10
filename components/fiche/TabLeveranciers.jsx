@@ -484,9 +484,12 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
     const std = f.plan?.instellingen?.leveranciers || null;
     return materiaalRegels({ plan: f.plan, leverancier: lev.naam, items: (f.items || []).filter((i) => !i.vast), elementenMap, lagenMap: new Map((f.lagen || []).map((l) => [l.id, l])), herkomst: (i) => herkomstVan(i, elementenMap.get(i.element_id), std) });
   };
-  const leverfichePdf = async () => {
-    const { maakLijstPdf } = await import('./lijstPdf');
-    maakLijstPdf({ plan: f.plan, leverancier: lev.naam, wat: sl.wat, regels: await lijstRegels() }).save(`Leverfiche ${lev.naam} ${f.plan.naam}.pdf`);
+  const lijstExcel = async () => {
+    const { lijstRijen } = await import('./lijstPdf');
+    const rijen = lijstRijen(await lijstRegels());
+    const kop = ['Omschrijving', 'Aantal', 'Eenheid', 'Levering', 'Uur', 'Ophaling', 'Uur', 'Locatie', 'Opmerking'];
+    const lijst = { naam: 'Lijst', rijen: [kop, ...rijen.map((r) => [r.wat, r.n, r.eenheid === 'm' ? 'm' : 'st', r.levering, r.leveringUur || '', r.ophaling, r.ophalingUur || '', r.locatie, r.opmerking])] };
+    bewaarBestand(await maakXlsx([lijst, waarBlad(f, lev)]), `${lev.naam} ${f.plan.naam}.xlsx`);
   };
   const deelAdres = sl.deel_token && typeof window !== 'undefined' ? `${window.location.origin}/d/l/${sl.deel_token}` : '';
   const deel = () => metBezig(async () => {
@@ -552,8 +555,8 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
           {weergave === 'klassiek' && <span className="pf-stil pf-klein">Groeperen</span>}
           {weergave === 'klassiek' && <Seg waarde={groeperen} onChange={setGroeperen} label="Groeperen" opties={[['soort', 'Soort'], ['locatie', 'Laag'], ['groep', 'Groep'], ['levering', 'Levering'], ['geen', 'Geen']]} />}
           <Documenten opties={[
-            ['Bestelling', 'Excel: aantal, wat, groep, locatie, en per item waar het staat (Google Maps)', onExcel],
-            ['Leverfiche', 'PDF: de lijst, met wat, aantal, levering, ophaling, leverpunt en opmerking', leverfichePdf],
+            ['Excel', 'De lijst: omschrijving, aantal, levering, ophaling, locatie en opmerking, en per item waar het staat', lijstExcel],
+            ...(weergave === 'klassiek' ? [['Bestelregels', 'Excel: de bestelregels zoals vroeger (aantal, wat, groep, locatie)', onExcel]] : []),
             ...(heeftLeverpunten ? [['Leverplan', 'PDF: per levering een blad met kaartje van het leverpunt, foto en lijst', leverplanDoc]] : []),
             ['Dossier', 'PDF: materialen en reserveringen, leverplan, en de stroomkasten en waterpunten die je van hen gebruikt', dossierDoc],
             ...(s ? [[sl.deel_token ? 'Deellink kopiëren' : 'Deellink maken', 'De leverfiche online, zonder login: de lijst zoals ze laatst in de fiche stond', deel]] : []),

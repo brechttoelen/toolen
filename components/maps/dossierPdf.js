@@ -11,14 +11,16 @@ import { jsPDF } from 'jspdf';
 import { maps } from './db';
 import { herkomstVan } from './stijl';
 import { leverplanPdf, kaartMaker } from './leverPdf';
-import { leverLijst, leverLabel, wanneerTekst, ophaalTekst, LEVER_KLEUR } from './leverpunten';
+import { leverLijst, leverLabel, LEVER_KLEUR } from './leverpunten';
 import { laadVasteAansluitingen, vastVoorPlan, SOORT_NAAM, BEHEERDERS, kvaVan } from './vasteAansluitingen';
 import { waterBerekening, AANVRAAG } from './water';
 import { soortenOverzicht } from '../fiche/reserveringen';
+import { materiaalRegels } from '../fiche/materiaal';
+import { tekenLijst } from '../fiche/lijstPdf';
 import { stroomOverzicht } from '../fiche/stroomOverzicht';
 
 const W = 210; const H = 297; const M = 14; const B = W - 2 * M;
-const GRIJS = [91, 100, 114]; const LIJN = [208, 213, 221]; const ZWART = [16, 24, 40]; const ROOD = [180, 35, 24];
+const GRIJS = [91, 100, 114]; const LIJN = [208, 213, 221]; const ZWART = [16, 24, 40];
 const klein = (s) => String(s || '').trim().toLowerCase();
 const BEHEER_NAAM = Object.fromEntries(BEHEERDERS);
 const dagKort = (d) => { if (!d) return ''; const x = new Date(`${d}T12:00:00`); return Number.isNaN(x.getTime()) ? d : new Intl.DateTimeFormat('nl-BE', { day: 'numeric', month: 'short' }).format(x).replace(/\./g, ''); };
@@ -56,6 +58,7 @@ export async function dossierPdf({ plan, items, lagen = [], elementenMap = new M
   const water = delen.water === false ? [] : g.water.filter((p) => kies.has(p.va.beheerder));
   const std = plan?.instellingen?.leveranciers || null;
   const soorten = soortenOverzicht({ plan, leverancier: naam, items, elementenMap, lagenMap: g.lagenMap, herkomst: (i) => herkomstVan(i, elementenMap.get(i.element_id), std) });
+  const regels = materiaalRegels({ plan, leverancier: naam, items: items.filter((i) => !i.vast), elementenMap, lagenMap: g.lagenMap, herkomst: (i) => herkomstVan(i, elementenMap.get(i.element_id), std) });
   const punten = leverLijst(plan).filter((l) => klein(l.leverancier) === klein(naam)).sort((a, b) => (a.nr || 0) - (b.nr || 0));
   if (!soorten.length && !punten.length && !stroom.length && !water.length) throw new Error(`er staat niets van ${naam} in dit plan`);
 
@@ -73,7 +76,6 @@ export async function dossierPdf({ plan, items, lagen = [], elementenMap = new M
   const voet = () => tekst([plan.naam, `Dossier ${naam}`, datum].filter(Boolean).join(' · '), M, H - 9, { maat: 7.5, kleur: GRIJS });
   let eerste = true; let y = 0;
   const blad = (titel, sub) => { if (!eerste) doc.addPage(); eerste = false; tekst(titel, M, 22, { maat: 18, vet: true }); if (sub) tekst(sub, M, 28, { maat: 9, kleur: GRIJS, breed: B }); voet(); y = 36; };
-  const verder = (h = 6) => { y += h; if (y > H - 18) { doc.addPage(); voet(); y = 22; } };
   // Tabel: kolommen [titel, breedte, rechts], rijen met tekst die mag afbreken over meerdere regels.
   const tabel = (kolommen, rijen) => {
     let x = M; for (const [t, w, r] of kolommen) { tekst(t, r ? x + w - 2 : x, y, { maat: 8, vet: true, kleur: GRIJS, rechts: !!r }); x += w; }
@@ -124,20 +126,14 @@ export async function dossierPdf({ plan, items, lagen = [], elementenMap = new M
       if (hk > 50 && await kaartMet(km, alleMerken, y + 2, hk)) y += hk + 8;
     }
 
-    if (delen.materialen !== false && soorten.length) {
+    if (delen.materialen !== false && regels.length) {
+      // Materialen: dezelfde tabel als de leverfiche en het leverplan (de lijst regels), op liggende bladen.
       voortgang('Materialen…');
-      blad('Materialen', 'Gereserveerd, toegewezen en bij welk leverpunt');
-      const rijen = [];
-      for (const x of soorten) {
-        const waar = (delenL) => delenL.reduce((acc, d) => { const k = d.lp ? leverLabel(d.lp) : 'nog zonder leverpunt'; const al = acc.find((q) => q.k === k); if (al) al.n += d.n; else acc.push({ k, n: d.n }); return acc; }, []).map((q) => `${q.k}: ${q.n.toLocaleString('nl-BE')}`).join(' · ');
-        if (x.reserveringen.length) x.reserveringen.forEach((v, i) => rijen.push({ cellen: [`${x.naam}${x.reserveringen.length > 1 ? ` (${i + 1})` : ''}`, v.r.aantal.toLocaleString('nl-BE'), v.toegewezen.toLocaleString('nl-BE'), periode(v.r.van, v.r.tot), waar(v.delen)], vet: true, kleur: v.vrij < 0 ? { 2: ROOD } : null }));
-        else rijen.push({ cellen: [x.naam, '–', x.getekend.toLocaleString('nl-BE'), '', waar(x.delen)], vet: true });
-      }
-      tabel([['Wat', 58], ['Gereserveerd', 24, true], ['Toegewezen', 24, true], ['Periode', 34], ['Waar', B - 140]], rijen);
-      if (punten.length) {
-        verder(4); tekst('Leverpunten', M, y, { maat: 11, vet: true }); verder(7);
-        tabel([['Punt', 14], ['Waar lossen', 62], ['Leveren', 46], ['Ophalen', B - 122]], punten.map((l) => ({ cellen: [leverLabel(l), l.naam || '', wanneerTekst(l) || 'Nog geen dag', ophaalTekst(l) || ''], vet: true })));
-      }
+      tekenLijst(doc, {
+        titel: 'Materialen', sub: naam, kop: 'Wat, hoeveel, wanneer en waar · reserveringen die nog niet verdeeld zijn zonder locatie', regels,
+        nieuwBlad: () => { if (eerste) { doc.addPage('a4', 'landscape'); doc.deletePage(1); } else doc.addPage('a4', 'landscape'); eerste = false; },
+        voet: () => tekst([plan.naam, `Dossier ${naam}`, datum].filter(Boolean).join(' · '), M, 202, { maat: 7.5, kleur: GRIJS }),
+      });
     }
 
     if (delen.leverplan !== false && punten.length) {

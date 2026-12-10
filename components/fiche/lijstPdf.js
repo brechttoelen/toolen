@@ -23,7 +23,7 @@ export function lijstRijen(regels) {
     const opm = [eerste ? r.lp.opmerking : '', r.opmerking, r.res && r.verdeeld ? `${getal(r.verdeeld)} al over leverpunten verdeeld` : ''].filter(Boolean).join(' · ');
     return {
       wat: r.wat,
-      aantal: `${getal(r.aantal)}${r.eenheid === 'm' ? ' m' : ''}`,
+      aantal: `${getal(r.aantal)}${r.eenheid === 'm' ? ' m' : ''}`, n: r.aantal, eenheid: r.eenheid,
       ...(() => { const l = r.lp ? moment(r.lp.dag, r.lp.dag_tot, r.lp.uur, r.lp.uur_tot) : moment(r.dag); const o = r.lp ? moment(r.lp.ophaal_dag, r.lp.ophaal_dag_tot, r.lp.ophaal_uur, r.lp.ophaal_uur_tot) : moment(r.ophaal); return { levering: l.dag, leveringUur: l.uur, ophaling: o.dag, ophalingUur: o.uur }; })(),
       punt: r.lp ? leverLabel(r.lp) : '',
       locatie: r.lp ? r.lp.naam || '' : r.res ? '' : 'Op de kaart, nog zonder leverpunt',
