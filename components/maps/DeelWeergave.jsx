@@ -264,6 +264,8 @@ export default function DeelWeergave({ token, deel = null, onData = null, boven 
       container: kaartRef.current, style: (kiesFotoVl(data.plan.instellingen), basisStijl(ondergrond || data.plan.basiskaart || 'luchtfoto')), // meteen de gekozen ondergrond: geen luchtfoto laden die daarna verborgen wordt
       center: centrum, zoom: Number(data.plan.zoom) || 16, maxZoom: 22, dragRotate: false,
       attributionControl: { compact: true },
+      // Op gsm en tablet: op hoogstens 2x tekenen en minder tegels bijhouden, anders sluit iOS de pagina af bij een groot plan.
+      ...(window.matchMedia?.('(pointer: coarse)').matches ? { pixelRatio: Math.min(window.devicePixelRatio || 1, 2), maxTileCacheZoomLevels: 2 } : {}),
     }); } catch { setGeenKaart(true); return undefined; }
     map.touchZoomRotate.disableRotation();
     klapBronvermeldingIn(map);

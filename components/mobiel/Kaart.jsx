@@ -210,7 +210,10 @@ export default function Kaart({ planId, profiel, doel, onKiesPlan, dag = null, o
     // Waar je de vorige keer keek op dit plan (positie en zoom), anders het midden van het plan.
     const zichtSleutel = `fm-mob-zicht-${data.plan.id}`;
     const zicht = leesJson(zichtSleutel, null);
-    const map = new maplibregl.Map({ container: kaartRef.current, style: basisStijl(start, data.plan.centrum), center: zicht?.c || data.plan.centrum || [4.4, 50.9], zoom: zicht?.z || Number(data.plan.zoom) || 17, maxZoom: 21, dragRotate: false, pitchWithRotate: false, attributionControl: false });
+    const map = new maplibregl.Map({ container: kaartRef.current, style: basisStijl(start, data.plan.centrum), center: zicht?.c || data.plan.centrum || [4.4, 50.9], zoom: zicht?.z || Number(data.plan.zoom) || 17, maxZoom: 21, dragRotate: false, pitchWithRotate: false, attributionControl: false,
+      // Geheugen op de gsm: een iPhone tekent op 3x en sluit de pagina af als een groot plan bij het zoomen te veel vraagt.
+      // Op 2x tekenen is ruim de helft minder grafisch geheugen; minder tegels van vorige zoomniveaus bijhouden doet de rest.
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 2), maxTileCacheZoomLevels: 2 });
     // Bronvermelding linksonder: rechtsonder staat het gereedschap.
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
     klapBronvermeldingIn(map);
