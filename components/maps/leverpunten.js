@@ -8,7 +8,39 @@ import { maten, herkomstVan } from './stijl';
 import { middelpunt } from './geo';
 
 export const LEVER_KLEUR = '#B45309';
-export const leverLijst = (plan) => (Array.isArray(plan?.instellingen?.leverpunten) ? plan.instellingen.leverpunten.filter((l) => l && l.id && Array.isArray(l.punt)) : []);
+// Een leverpunt is een plek; op één plek kunnen meerdere leveringen komen (ander moment, andere leverancier).
+// Elke rij in de lijst is één levering. Rijen van dezelfde plek delen plek (id van de plek), nr, punt en de gegevens
+// van de plek (naam, contact, tel, uitzetten, opmerking, foto). Een rij zonder plek is haar eigen plek.
+export const leverLijst = (plan) => (Array.isArray(plan?.instellingen?.leverpunten) ? plan.instellingen.leverpunten.filter((l) => l && l.id && Array.isArray(l.punt)).map((l) => (l.plek ? l : { ...l, plek: l.id })) : []);
+export const PLEK_VELDEN = ['punt', 'naam', 'uitzetten', 'contact', 'tel', 'opmerking', 'foto', 'nr'];
+export const plekVan = (l) => l?.plek || l?.id;
+// De plekken met hun leveringen: [{ id, nr, punt, naam, …, leveringen: [rij, …] }], op nummer.
+export function plekkenVan(lijst) {
+  const m = new Map();
+  for (const l of lijst) { const k = plekVan(l); if (!m.has(k)) m.set(k, { id: k, nr: l.nr, punt: l.punt, naam: l.naam || '', uitzetten: l.uitzetten || '', contact: l.contact || '', tel: l.tel || '', opmerking: l.opmerking || '', foto: l.foto || '', leveringen: [] }); m.get(k).leveringen.push(l); }
+  const dagVolg = (a, b) => String(a.dag || '9999').localeCompare(String(b.dag || '9999')) || String(a.uur || '').localeCompare(String(b.uur || ''));
+  return [...m.values()].map((p) => ({ ...p, leveringen: [...p.leveringen].sort(dagVolg) })).sort((a, b) => (a.nr || 0) - (b.nr || 0));
+}
+export const leveringenOp = (lijst, l) => lijst.filter((x) => plekVan(x) === plekVan(l));
+const afstandM = (a, b) => { const dy = (a[1] - b[1]) * 111320; const dx = (a[0] - b[0]) * 111320 * Math.cos((a[1] * Math.PI) / 180); return Math.hypot(dx, dy); };
+// Leveringen die op dezelfde plek liggen (zelfde omschrijving, binnen 30 m) worden één plek: het laagste nummer blijft,
+// de gegevens van de plek komen van de eerste rij die ze heeft. Geeft dezelfde lijst terug als er niets te doen is.
+export function voegPlekkenSamen(lijst) {
+  const norm = (t) => String(t || '').trim().toLowerCase();
+  const groepen = [];
+  for (const p of plekkenVan(lijst)) {
+    const g = norm(p.naam) ? groepen.find((q) => norm(q[0].naam) === norm(p.naam) && afstandM(q[0].punt, p.punt) <= 30) : null;
+    if (g) g.push(p); else groepen.push([p]);
+  }
+  let anders = false; const doel = new Map();
+  for (const g of groepen) {
+    const eerste = g[0]; const veld = (k) => g.map((p) => p[k]).find((x) => x) || '';
+    const plek = { plek: eerste.id, nr: eerste.nr, punt: eerste.punt, naam: eerste.naam, uitzetten: veld('uitzetten'), contact: veld('contact'), tel: veld('tel'), opmerking: veld('opmerking'), foto: veld('foto') };
+    for (const p of g) for (const l of p.leveringen) doel.set(l.id, plek);
+  }
+  const uit = lijst.map((l) => { const d = doel.get(l.id); if (!d) return l; const zelfde = l.plek === d.plek && PLEK_VELDEN.every((k) => JSON.stringify(l[k] ?? '') === JSON.stringify(d[k] ?? '')); if (zelfde) return l; anders = true; return { ...l, ...d }; });
+  return anders ? uit : lijst;
+}
 export const leverLabel = (lp) => `L${lp?.nr ?? ''}`;
 export const leverTitel = (lp) => `Leverpunt ${lp?.nr ?? ''}`.trim();
 // Losse regels bij een leverpunt: [{ id, naam, aantal, regel_id }] in lp.extra. regel_id is de vrije regel in de bestelling
@@ -32,7 +64,19 @@ export function ontkoppel(lijst, itemIds) {
   const set = new Set(itemIds);
   return lijst.map((l) => ((l.items || []).some((i) => set.has(i)) ? { ...l, items: l.items.filter((i) => !set.has(i)) } : l));
 }
-export const wijzigLeverpunt = (lijst, id, patch) => lijst.map((l) => (l.id === id ? { ...l, ...patch } : l));
+// Een levering wijzigen. Wat bij de plek hoort (omschrijving, contact, foto, plaats op de kaart) geldt meteen voor
+// alle leveringen op die plek.
+export function wijzigLeverpunt(lijst, id, patch) {
+  const doel = lijst.find((l) => l.id === id); if (!doel) return lijst;
+  const vanPlek = Object.fromEntries(Object.entries(patch).filter(([k]) => PLEK_VELDEN.includes(k)));
+  const heeftPlek = Object.keys(vanPlek).length > 0; const k = plekVan(doel);
+  return lijst.map((l) => (l.id === id ? { ...l, ...patch } : heeftPlek && plekVan(l) === k ? { ...l, ...vanPlek } : l));
+}
+// Een nieuwe levering op de plek van een bestaande: zelfde plek, nummer en gegevens van de plek, eigen moment en inhoud.
+export function nieuweLevering(lijst, bron, itemIds = [], velden = {}) {
+  const lp = { ...nieuwLeverpunt(lijst, bron.punt, itemIds, { naam: bron.naam || '', leverancier: bron.leverancier || '', uitzetten: bron.uitzetten || '', contact: bron.contact || '', tel: bron.tel || '', opmerking: bron.opmerking || '', foto: bron.foto || '', ...velden }), nr: bron.nr, plek: plekVan(bron) };
+  return { lijst: [...ontkoppel(lijst, itemIds), lp], lp };
+}
 
 // Een nieuw punt toevoegen (met de items) en de bijgewerkte lijst teruggeven.
 export function maakLeverpunt(lijst, punt, itemIds = [], velden = {}) {
@@ -81,7 +125,7 @@ export function perLeverancier(lijst) {
   return [...m.entries()].map(([naam, punten]) => ({ naam, punten })).sort((a, b) => (a.naam === zonderLev) - (b.naam === zonderLev) || a.naam.localeCompare(b.naam, 'nl'));
 }
 export function leverSamenvatting(lijst) {
-  const n = lijst.length; const lev = new Set(lijst.map((l) => String(l.leverancier || '').trim()).filter(Boolean)).size;
+  const n = new Set(lijst.map(plekVan)).size; const lev = new Set(lijst.map((l) => String(l.leverancier || '').trim()).filter(Boolean)).size;
   return `${n} ${n === 1 ? 'punt' : 'punten'}${lev ? ` · ${lev} ${lev === 1 ? 'leverancier' : 'leveranciers'}` : ''}`;
 }
 
@@ -101,10 +145,14 @@ export const ophaalTekst = (lp) => moment(lp?.ophaal_dag, lp?.ophaal_uur, lp?.op
 // toon: Set van id's die zichtbaar zijn (null = alle); gekozen: id van het gekozen punt (lijnen enkel daar, of bij 'lijnen').
 export function leverGeojson(lijst, itemsMap, { toon = null, gekozen = null, lijnenVoor = null } = {}) {
   const punten = []; const lijnen = []; const randen = [];
+  const gekozenPlek = gekozen ? plekVan(lijst.find((l) => l.id === gekozen)) : null;
+  const getoond = new Set(lijst.filter((l) => !toon || toon.has(l.id)).map(plekVan));
+  const gehad = new Set();
   for (const l of lijst) {
-    if (toon && !toon.has(l.id)) continue;
-    punten.push({ type: 'Feature', properties: { id: l.id, label: leverLabel(l), naam: [leverTitel(l), l.leverancier].filter(Boolean).join(' · '), gekozen: l.id === gekozen ? 1 : 0 }, geometry: { type: 'Point', coordinates: l.punt } });
-    if (l.id !== gekozen && !(lijnenVoor && lijnenVoor.has(l.id))) continue;
+    const k = plekVan(l);
+    if (!getoond.has(k)) continue;
+    if (!gehad.has(k)) { gehad.add(k); const n = lijst.filter((x) => plekVan(x) === k).length; punten.push({ type: 'Feature', properties: { id: l.id, label: leverLabel(l), naam: [leverTitel(l), n > 1 ? `${n} leveringen` : l.leverancier].filter(Boolean).join(' · '), gekozen: k === gekozenPlek ? 1 : 0 }, geometry: { type: 'Point', coordinates: l.punt } }); }
+    if (k !== gekozenPlek && !(lijnenVoor && lijnenVoor.has(l.id))) continue;
     for (const id of l.items || []) {
       const it = itemsMap.get(id); if (!it?.geometrie || it.verborgen) continue;
       let c = null; try { c = middelpunt(it.geometrie); } catch { /* */ }

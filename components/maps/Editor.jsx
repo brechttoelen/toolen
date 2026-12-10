@@ -4,7 +4,7 @@ import { containerHoofd } from './containerbouw';
 import WaterOverzicht from './WaterOverzicht';
 import LeverPaneel from './LeverPaneel';
 import { leverNaarPlanning, moetNaarPlanning } from './leverPlanning';
-import { leverLijst, leverpuntVan, koppel, ontkoppel, maakLeverpunt, wijzigLeverpunt, leverGeojson, leverKader, leverancierVoorstel, leverSamenvatting, leverTitel, LEVER_KLEUR } from './leverpunten';
+import { leverLijst, leverpuntVan, koppel, ontkoppel, maakLeverpunt, nieuweLevering, voegPlekkenSamen, leveringenOp, wijzigLeverpunt, leverGeojson, leverKader, leverancierVoorstel, leverSamenvatting, leverTitel, LEVER_KLEUR } from './leverpunten';
 import { isVoertuig } from './parkeren';
 import dynamic from 'next/dynamic';
 import { heeftModule, nietInPakket } from './merk';
@@ -2440,7 +2440,7 @@ export default function Editor({ planId }) {
     // Focus: geïsoleerde groep, of de items van de werkruimte (de rest gedimd, blijft selecteerbaar).
     let focus = iso ? new Set(items.filter((x) => x.groep_id === iso).map((x) => x.id)) : binnen ? new Set(basisItems.filter((x) => x.id !== binnen.host).map((x) => x.id)) : null;
     // Een open leverpunt: zijn elementen scherp, de rest van het plan gedimd.
-    if (!focus && lever?.id) { const lp = leverLijst(plan).find((l) => l.id === lever.id); if (lp?.items?.length) focus = new Set([...lp.items, geselecteerd, ...extra].filter(Boolean)); }
+    if (!focus && lever?.id) { const alle = leverLijst(plan); const lp = alle.find((l) => l.id === lever.id); const ids = lp ? leveringenOp(alle, lp).flatMap((l) => l.items || []) : []; if (ids.length) focus = new Set([...ids, geselecteerd, ...extra].filter(Boolean)); }
     if (!focus && hkFocus) focus = new Set([...hkFocus, geselecteerd, ...extra].filter(Boolean));
     if (!focus && wrFocus && !toonAlles) focus = new Set([...wrFocus, geselecteerd, ...extra].filter(Boolean));
     if (!focus && standNr != null && levens) focus = new Set([...zichtbaar.filter((x) => levens.has(x.id)).map((x) => x.id), geselecteerd, ...extra].filter(Boolean));
@@ -3987,7 +3987,13 @@ export default function Editor({ planId }) {
       const s0 = st.current; const k = leverRef.current.leverKies; const hit = raak(e); const punt = [e.lngLat.lng, e.lngLat.lat];
       if (k?.soort === 'nieuw' && s0.schrijven) {
         let id = hit;
-        if (hit) zetLeverpunten((l) => wijzigLeverpunt(koppel(l, hit, k.ids), hit, k.velden || {}));
+        if (hit) {
+          // Op een bestaand leverpunt: bij de levering met dat moment, of een nieuwe levering als het moment anders is.
+          const lijst = leverLijst(s0.plan); const bron = lijst.find((x) => x.id === hit); const v = k.velden || {};
+          const zelfde = bron ? leveringenOp(lijst, bron).find((x) => !v.dag || !x.dag || x.dag === v.dag) : null;
+          if (zelfde) { id = zelfde.id; zetLeverpunten((l) => wijzigLeverpunt(koppel(l, zelfde.id, k.ids), zelfde.id, Object.fromEntries(Object.entries(v).filter(([q]) => !['naam', 'contact', 'tel', 'opmerking'].includes(q) || !zelfde[q])))); }
+          else if (bron) { const r = nieuweLevering(lijst, bron, k.ids, Object.fromEntries(Object.entries(v).filter(([q]) => !['naam', 'contact', 'tel', 'opmerking'].includes(q)))); id = r.lp.id; zetLeverpunten(() => r.lijst); }
+        }
         else {
           const im = new Map(s0.items.map((i) => [i.id, i]));
           const r = maakLeverpunt(leverLijst(s0.plan), punt, k.ids, { leverancier: leverancierVoorstel(k.ids, im, new Map(s0.elementen.map((x) => [x.id, x])), s0.plan?.instellingen?.leveranciers || null), ...(k.velden || {}) });
@@ -4017,11 +4023,9 @@ export default function Editor({ planId }) {
       if (!s0.schrijven) return;
       if (a.actie === 'koppel') zetLeverpunten((l) => wijzigLeverpunt(koppel(l, a.id, a.ids || []), a.id, a.velden || {}));
       else if (a.actie === 'kopie') {
-        // Zelfde plek, ander moment: een nieuw leverpunt met de gegevens van de plek, een paar meter ernaast zodat beide zichtbaar blijven.
+        // Zelfde plek, ander moment: een nieuwe levering op dat leverpunt.
         const lijst = leverLijst(s0.plan); const bron = lijst.find((l) => l.id === a.id); if (!bron) return;
-        const naast = lijst.filter((l) => Math.abs(l.punt[0] - bron.punt[0]) < 0.0002 && Math.abs(l.punt[1] - bron.punt[1]) < 0.0001).length;
-        const r = maakLeverpunt(lijst, [bron.punt[0] + 0.00006 * naast, bron.punt[1]], a.ids || [], { naam: bron.naam, leverancier: bron.leverancier, bestemming: bron.bestemming || '', uitzetten: bron.uitzetten || '', contact: bron.contact || '', tel: bron.tel || '', opmerking: bron.opmerking || '', foto: bron.foto || '', ...(a.velden || {}) });
-        zetLeverpunten(() => r.lijst);
+        zetLeverpunten(() => nieuweLevering(lijst, bron, a.ids || [], { bestemming: bron.bestemming || '', ...(a.velden || {}) }).lijst);
       }
       else if (a.actie === 'extra') zetLeverpunten((l) => l.map((x) => (x.id === a.id ? { ...x, extra: [...(Array.isArray(x.extra) ? x.extra : []), { id: Math.random().toString(36).slice(2, 10), naam: String(a.naam || '').trim(), aantal: Math.max(1, Math.round(Number(a.aantal) || 1)) }] } : x)));
       else if (a.actie === 'velden') zetLeverpunten((l) => wijzigLeverpunt(l, a.id, a.velden || {}));
@@ -4041,6 +4045,12 @@ export default function Editor({ planId }) {
     const ids = (geselecteerd ? [geselecteerd, ...extra] : extra).filter((id) => leverpuntVan(leverpunten, id)?.id !== leverKies.lpId);
     if (ids.length) zetLeverpunten((l) => koppel(l, leverKies.lpId, ids));
   }, [leverKies, geselecteerd, extra]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Leveringen die op dezelfde plek liggen, horen bij één leverpunt: bestaande punten worden één keer samengevoegd.
+  useEffect(() => {
+    if (!schrijven || !leverpunten.length) return;
+    const samen = voegPlekkenSamen(leverpunten);
+    if (samen !== leverpunten) zetLeverpunten(() => samen);
+  }, [leverpunten, schrijven]); // eslint-disable-line react-hooks/exhaustive-deps
   // Leverpunten volgen in de planning: kort na een wijziging van moment, leverancier of elementen.
   const leverPlanBezig = useRef(false);
   useEffect(() => {

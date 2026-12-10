@@ -8,7 +8,7 @@
 import { useMemo, useState } from 'react';
 import { herkomstVan } from '../maps/stijl';
 import { bevestig } from '../maps/dialoog';
-import { leverLijst, leverLabel, leverTitel, leverInhoud, leverExtra, wanneerTekst, ophaalTekst, wijzigLeverpunt, maakLeverpunt, LEVER_KLEUR } from '../maps/leverpunten';
+import { leverLijst, leverLabel, leverTitel, leverInhoud, leverExtra, wanneerTekst, ophaalTekst, wijzigLeverpunt, nieuweLevering, plekkenVan, LEVER_KLEUR } from '../maps/leverpunten';
 import { leverNaarPlanning } from '../maps/leverPlanning';
 import { momentKort } from './bestelling';
 import { soortenOverzicht, nieuwReserveringId } from './reserveringen';
@@ -64,13 +64,14 @@ export function BestelLeveringen({ f, lev, sl }) {
   const bewaar = (id, patch) => bewaarLijst(wijzigLeverpunt(leverLijst(f.plan), id, patch), id);
   // Een regel buiten de kaart toevoegen. Met een eigen lever- of ophaaldag die afwijkt van het leverpunt komt er een
   // nieuw leverpunt op dezelfde plek (zelfde omschrijving, contact, opmerking en foto) met dat moment.
-  const voegRegelToe = (l, { naam, aantal, dag, ophaal }) => {
+  const voegRegelToe = (opPlek, { naam, aantal, dag, ophaal }) => {
     const regel = { id: Math.random().toString(36).slice(2, 10), naam, aantal };
-    const anders = (dag && dag !== (l.dag || '')) || (ophaal && ophaal !== (l.ophaal_dag || ''));
-    if (!anders) return bewaar(l.id, { extra: [...leverExtra(l), regel], ...(dag && !l.dag ? { dag } : {}), ...(ophaal && !l.ophaal_dag ? { ophaal_dag: ophaal } : {}) });
-    const lijst = leverLijst(f.plan);
-    const naast = lijst.filter((x) => Math.abs(x.punt[0] - l.punt[0]) < 0.0002 && Math.abs(x.punt[1] - l.punt[1]) < 0.0001).length;
-    const r = maakLeverpunt(lijst, [l.punt[0] + 0.00006 * naast, l.punt[1]], [], { naam: l.naam, leverancier: l.leverancier, bestemming: l.bestemming || '', uitzetten: l.uitzetten || '', contact: l.contact || '', tel: l.tel || '', opmerking: l.opmerking || '', foto: l.foto || '', dag: dag || '', uur: dag ? l.uur || '' : '', ophaal_dag: ophaal || '', ophaal_uur: ophaal ? l.ophaal_uur || '' : '', extra: [regel] });
+    // Bij de levering met dat moment; is er geen, dan een nieuwe levering op dezelfde plek.
+    const past = (l) => (!dag || !l.dag || l.dag === dag) && (!ophaal || !l.ophaal_dag || l.ophaal_dag === ophaal);
+    const l = opPlek.find((x) => (dag ? x.dag === dag : true) && (ophaal ? x.ophaal_dag === ophaal : true)) || opPlek.find(past);
+    if (l) return bewaar(l.id, { extra: [...leverExtra(l), regel], ...(dag && !l.dag ? { dag } : {}), ...(ophaal && !l.ophaal_dag ? { ophaal_dag: ophaal } : {}) });
+    const bron = opPlek[0];
+    const r = nieuweLevering(leverLijst(f.plan), bron, [], { leverancier: lev.naam, bestemming: bron.bestemming || '', dag: dag || '', uur: '', ophaal_dag: ophaal || '', ophaal_uur: '', extra: [regel] });
     return bewaarLijst(r.lijst, r.lp.id);
   };
   const bewaarLijst = async (lijst, id) => {
@@ -90,7 +91,7 @@ export function BestelLeveringen({ f, lev, sl }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, fontSize: 13, color: '#101828' }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-        <span style={{ color: G, flex: 1 }}>{punten.length} {punten.length === 1 ? 'levering' : 'leveringen'} via een leverpunt · {stuks.toLocaleString('nl-BE')} stuks op de kaart{buiten ? ` · ${buiten} ${buiten === 1 ? 'regel' : 'regels'} buiten de kaart` : ''}</span>
+        <span style={{ color: G, flex: 1 }}>{punten.length} {punten.length === 1 ? 'levering' : 'leveringen'} op {new Set(punten.map((l) => l.plek || l.id)).size} {new Set(punten.map((l) => l.plek || l.id)).size === 1 ? 'leverpunt' : 'leverpunten'} · {stuks.toLocaleString('nl-BE')} stuks op de kaart{buiten ? ` · ${buiten} ${buiten === 1 ? 'regel' : 'regels'} buiten de kaart` : ''}</span>
         <a style={knop} href={`/maps/${f.plan.id}`}>Leverpunt maken op de kaart</a>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: RASTER, gap: 10, padding: '0 14px', fontSize: 11.5, fontWeight: 600, color: G }}><span style={{ textAlign: 'right' }}>Aantal</span><span>Wat</span><span>Bron</span><span>Komt te staan</span></div>
@@ -103,42 +104,52 @@ export function BestelLeveringen({ f, lev, sl }) {
           {zonder.map((r) => <Rij key={r.sleutel} aantal={r.aantal || `${Math.round(r.meter)} m`} wat={r.naam} bron="Kaart" waar={r.lagen.join(', ')} />)}
         </div>
       )}
-      {punten.map((l) => {
-        const inh = leverInhoud(l, b.itemsMap, b.elementenMap, b.lagenMap); const aan = open === l.id;
+      {plekkenVan(alle).map((pl) => ({ ...pl, mijn: pl.leveringen.filter((l) => klein(l.leverancier) === klein(lev.naam)) })).filter((pl) => pl.mijn.length).map((pl) => {
+        const eerste = pl.mijn[0]; const anderen = pl.leveringen.length - pl.mijn.length;
         return (
-          <div key={l.id} style={{ background: '#fff', border: `1px solid ${L}` }}>
+          <div key={pl.id} style={{ background: '#fff', border: `1px solid ${L}` }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', flexWrap: 'wrap' }}>
-              <span style={vak()}>{leverLabel(l)}</span>
-              <div style={{ flex: 1, minWidth: 200 }}><b style={{ display: 'block', fontSize: 14 }}>{l.naam || leverTitel(l)}</b>
-                <span>{wanneerTekst(l) ? `Leveren ${wanneerTekst(l)}` : <span style={{ color: LET }}>Nog geen leverdag</span>}</span><span style={{ color: G }}>{ophaalTekst(l) ? ` · Ophalen ${ophaalTekst(l)}` : ' · Nog geen ophaaldag'}</span>
-                {l.plan_stand && <span style={{ display: 'block', color: LET, fontSize: 12 }}>{l.plan_stand}</span>}
-              </div>
-              {s && <button type="button" style={aan ? zwart : knop} aria-expanded={aan} onClick={() => setOpen(aan ? null : l.id)}>{aan ? 'Sluiten' : 'Aanpassen'}</button>}
+              <span style={vak()}>{leverLabel(eerste)}</span>
+              <div style={{ flex: 1, minWidth: 200 }}><b style={{ display: 'block', fontSize: 14 }}>{pl.naam || leverTitel(eerste)}</b>
+                <span style={{ color: G }}>{pl.mijn.length} {pl.mijn.length === 1 ? 'levering' : 'leveringen'} van {lev.naam}{anderen ? ` · ${anderen} van een andere leverancier` : ''}</span></div>
             </div>
-            {aan && (
-              <div style={{ padding: '0 14px 12px', display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10 }}>
-                <Tekstveld titel="Waar lossen" breed waarde={l.naam} uit={bezig} onZet={(v) => bewaar(l.id, { naam: v })} />
-                <Tekstveld titel="Leveren op" type="date" waarde={l.dag} uit={bezig} onZet={(v) => bewaar(l.id, { dag: v })} />
-                <Tekstveld titel="Kan tot en met" type="date" waarde={l.dag_tot} uit={bezig} onZet={(v) => bewaar(l.id, { dag_tot: v })} />
-                <Tekstveld titel="Leveren van" type="time" waarde={l.uur} uit={bezig} onZet={(v) => bewaar(l.id, { uur: v })} />
-                <Tekstveld titel="Tot" type="time" waarde={l.uur_tot} uit={bezig} onZet={(v) => bewaar(l.id, { uur_tot: v })} />
-                <Tekstveld titel="Ophalen op" type="date" waarde={l.ophaal_dag} uit={bezig} onZet={(v) => bewaar(l.id, { ophaal_dag: v })} />
-                <Tekstveld titel="Kan tot en met " type="date" waarde={l.ophaal_dag_tot} uit={bezig} onZet={(v) => bewaar(l.id, { ophaal_dag_tot: v })} />
-                <Tekstveld titel="Ophalen van" type="time" waarde={l.ophaal_uur} uit={bezig} onZet={(v) => bewaar(l.id, { ophaal_uur: v })} />
-                <Tekstveld titel="Tot " type="time" waarde={l.ophaal_uur_tot} uit={bezig} onZet={(v) => bewaar(l.id, { ophaal_uur_tot: v })} />
-                <Tekstveld titel="Komt te staan" breed waarde={l.bestemming} uit={bezig} onZet={(v) => bewaar(l.id, { bestemming: v })} />
-              </div>
-            )}
-            {inh.map((r) => <Rij key={r.sleutel} aantal={r.aantal || `${Math.round(r.meter)} m`} wat={r.naam} bron={r.los ? 'Buiten de kaart' : 'Kaart'} waar={r.los ? l.bestemming || '' : r.lagen.join(', ')}
-              actie={r.los && s ? <button type="button" aria-label={`${r.naam} weghalen`} title="Weghalen" disabled={bezig} onClick={() => bewaar(l.id, { extra: leverExtra(l).filter((x) => x.id !== r.los) })} style={{ border: 0, background: 'none', cursor: 'pointer', font: 'inherit', color: G, padding: '0 4px' }}>×</button> : null} />)}
-            {!inh.length && <div style={{ padding: '8px 14px', color: G, borderTop: '1px solid #EEF0F3' }}>Nog niets in deze levering.</div>}
+            {pl.mijn.map((l, n) => {
+              const inh = leverInhoud(l, b.itemsMap, b.elementenMap, b.lagenMap); const aan = open === l.id;
+              return (
+                <div key={l.id} style={{ borderTop: `1px solid ${L}` }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: '#FAFBFC', flexWrap: 'wrap' }}>
+                    <span style={{ width: 22, height: 22, flex: 'none', background: '#101828', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 11 }}>{n + 1}</span>
+                    <div style={{ flex: 1, minWidth: 180 }}><b>{wanneerTekst(l) ? `Leveren ${wanneerTekst(l)}` : <span style={{ color: LET }}>Nog geen leverdag</span>}</b><span style={{ color: G }}>{ophaalTekst(l) ? ` · Ophalen ${ophaalTekst(l)}` : ' · Nog geen ophaaldag'}</span>
+                      {l.plan_stand && <span style={{ display: 'block', color: LET, fontSize: 12 }}>{l.plan_stand}</span>}</div>
+                    {s && <button type="button" style={aan ? zwart : knop} aria-expanded={aan} onClick={() => setOpen(aan ? null : l.id)}>{aan ? 'Sluiten' : 'Aanpassen'}</button>}
+                  </div>
+                  {aan && (
+                    <div style={{ padding: '10px 14px 12px', display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10, background: '#FAFBFC' }}>
+                      <Tekstveld titel="Waar lossen (geldt voor de hele plek)" breed waarde={l.naam} uit={bezig} onZet={(v) => bewaar(l.id, { naam: v })} />
+                      <Tekstveld titel="Leveren op" type="date" waarde={l.dag} uit={bezig} onZet={(v) => bewaar(l.id, { dag: v })} />
+                      <Tekstveld titel="Kan tot en met" type="date" waarde={l.dag_tot} uit={bezig} onZet={(v) => bewaar(l.id, { dag_tot: v })} />
+                      <Tekstveld titel="Leveren van" type="time" waarde={l.uur} uit={bezig} onZet={(v) => bewaar(l.id, { uur: v })} />
+                      <Tekstveld titel="Tot" type="time" waarde={l.uur_tot} uit={bezig} onZet={(v) => bewaar(l.id, { uur_tot: v })} />
+                      <Tekstveld titel="Ophalen op" type="date" waarde={l.ophaal_dag} uit={bezig} onZet={(v) => bewaar(l.id, { ophaal_dag: v })} />
+                      <Tekstveld titel="Kan tot en met " type="date" waarde={l.ophaal_dag_tot} uit={bezig} onZet={(v) => bewaar(l.id, { ophaal_dag_tot: v })} />
+                      <Tekstveld titel="Ophalen van" type="time" waarde={l.ophaal_uur} uit={bezig} onZet={(v) => bewaar(l.id, { ophaal_uur: v })} />
+                      <Tekstveld titel="Tot " type="time" waarde={l.ophaal_uur_tot} uit={bezig} onZet={(v) => bewaar(l.id, { ophaal_uur_tot: v })} />
+                      <Tekstveld titel="Komt te staan" breed waarde={l.bestemming} uit={bezig} onZet={(v) => bewaar(l.id, { bestemming: v })} />
+                    </div>
+                  )}
+                  {inh.map((r) => <Rij key={r.sleutel} aantal={r.aantal || `${Math.round(r.meter)} m`} wat={r.naam} bron={r.los ? 'Buiten de kaart' : 'Kaart'} waar={r.los ? l.bestemming || '' : r.lagen.join(', ')}
+                    actie={r.los && s ? <button type="button" aria-label={`${r.naam} weghalen`} title="Weghalen" disabled={bezig} onClick={() => bewaar(l.id, { extra: leverExtra(l).filter((x) => x.id !== r.los) })} style={{ border: 0, background: 'none', cursor: 'pointer', font: 'inherit', color: G, padding: '0 4px' }}>×</button> : null} />)}
+                  {!inh.length && <div style={{ padding: '8px 14px', color: G, borderTop: '1px solid #EEF0F3' }}>Nog niets in deze levering.</div>}
+                </div>
+              );
+            })}
             {s && (
-              <form key={`x${l.id}${leverExtra(l).length}${lijstLengte}`} onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const naam = String(fd.get('naam') || '').trim(); if (!naam) return; voegRegelToe(l, { naam, aantal: Math.max(1, Math.round(Number(fd.get('aantal')) || 1)), dag: String(fd.get('dag') || ''), ophaal: String(fd.get('ophaal') || '') }); }}
-                style={{ display: 'grid', gridTemplateColumns: '70px minmax(0, 1fr) 150px 150px auto', gap: 10, padding: '8px 14px', borderTop: '1px solid #EEF0F3', alignItems: 'end' }}>
+              <form key={`x${pl.id}${pl.mijn.reduce((t, l) => t + leverExtra(l).length, 0)}${lijstLengte}`} onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const naam = String(fd.get('naam') || '').trim(); if (!naam) return; voegRegelToe(pl.mijn, { naam, aantal: Math.max(1, Math.round(Number(fd.get('aantal')) || 1)), dag: String(fd.get('dag') || ''), ophaal: String(fd.get('ophaal') || '') }); }}
+                style={{ display: 'grid', gridTemplateColumns: '70px minmax(0, 1fr) 150px 150px auto', gap: 10, padding: '10px 14px', borderTop: `1px solid ${L}`, alignItems: 'end' }}>
                 <label style={lab}>Aantal<input name="aantal" style={{ ...veld, textAlign: 'right' }} inputMode="numeric" defaultValue="1" /></label>
                 <label style={lab}>Niet op de kaart<input name="naam" style={veld} placeholder="bv. klapstoelen, kar met tafels" /></label>
-                <label style={lab}>Leveren op<input name="dag" type="date" style={veld} defaultValue={l.dag || ''} /></label>
-                <label style={lab}>Ophalen op<input name="ophaal" type="date" style={veld} defaultValue={l.ophaal_dag || ''} /></label>
+                <label style={lab}>Leveren op<input name="dag" type="date" style={veld} defaultValue={eerste.dag || ''} /></label>
+                <label style={lab}>Ophalen op<input name="ophaal" type="date" style={veld} defaultValue={eerste.ophaal_dag || ''} /></label>
                 <button type="submit" style={knop} disabled={bezig}>Toevoegen</button>
               </form>
             )}

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { maps, foutTekst } from '../maps/db';
 import { herkomstVan } from '../maps/stijl';
 import { uitSleutel, sleutel as dagSleutel, leesUur, dagNaam, canoniek, datumVan, vanDatum, isoDag } from './dagen';
-import { leverLijst, leverpuntVan, leverLabel, leverTitel, leverExtra, wanneerTekst as leverWanneer } from '../maps/leverpunten';
+import { leverLijst, leverpuntVan, leverLabel, leverTitel, leverExtra, plekkenVan, plekVan, leveringenOp, wanneerTekst as leverWanneer, ophaalTekst as leverOphaal } from '../maps/leverpunten';
 import { dagVerschil } from './bestelling';
 import { DagKiezer } from './gedeeld';
 import { usePlanning, planningVerouderd, regelsVoor, wanneerTekst, taakSoort, leveringInTaak, SOORT_NAAM, STANDAARD_DAG } from './itemPlanning';
@@ -306,7 +306,7 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
               <button type="button" className="fm-knop klein" disabled={!String(bewerk.xNaam || '').trim()} onClick={() => { leverActie({ actie: 'extra', id: lp.id, naam: bewerk.xNaam, aantal: bewerk.xAantal ?? 1 }); setBewerk({ ...bewerk, xNaam: '', xAantal: '1' }); setMelding(`Toegevoegd aan ${leverTitel(lp)}. Het staat zo meteen ook in de bestelling van ${lp.leverancier || 'de leverancier'}.`); }}>Toevoegen</button>
             </div>
           )}
-          {lp && <span className="fm-planhulp">Dit is de {r.soort} van {leverTitel(lp)}: dag en uur verschuiven voor alle elementen van dat leverpunt.</span>}
+          {lp && <span className="fm-planhulp">Dag en uur verschuiven voor alle elementen in deze {r.soort} op {leverTitel(lp)}. De gegevens van de plek gelden voor alle leveringen daar.</span>}
           {splitsbaar && (
             <div className="fm-planlab">Geldt voor
               <div className="fm-plankeuze" role="radiogroup" aria-label="Voor welke items">
@@ -367,7 +367,9 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
       {isLevOpen && (
         <div className="fm-planlab">{open === 'ophaling' ? 'Waar ophalen' : 'Waar lossen'}
           <div role="radiogroup" aria-label={open === 'ophaling' ? 'Waar ophalen' : 'Waar lossen'} className="fm-planlplijst">
-            {lpLijst.map((l) => lpKeuze(l.id, `${leverLabel(l)} · ${l.naam || leverTitel(l)}`, [l.leverancier, leverWanneer(l), l.id === lpVanItems?.id ? 'hoort hier al bij' : ''].filter(Boolean).join(' · ')))}
+            {plekkenVan(lpLijst).map((pl) => { const gekozenHier = lpLijst.some((l) => l.id === v.lp && plekVan(l) === pl.id); const eerste = pl.leveringen.find((l) => l.id === lpVanItems?.id) || pl.leveringen[0]; return (
+              <label key={pl.id} className="fm-planlpkeuze"><input type="radio" name="fm-plan-lp" checked={gekozenHier} onChange={() => kiesLp(eerste.id)} /><span><b>{leverLabel(eerste)} · {pl.naam || leverTitel(eerste)}</b><span>{[pl.leveringen.length > 1 ? `${pl.leveringen.length} leveringen` : [eerste.leverancier, (open === 'ophaling' ? leverOphaal(eerste) : leverWanneer(eerste))].filter(Boolean).join(' · '), plekVan(lpVanItems) === pl.id ? 'hoort hier al bij' : ''].filter(Boolean).join(' · ')}</span></span></label>
+            ); })}
             {open === 'levering' && lpKeuze('plek', 'Op de plek zelf', 'Leveren en plaatsen waar het element staat')}
             {open === 'levering' && lpKeuze('nieuw', 'Nieuw leverpunt', 'Klik daarna op de kaart waar het gelost wordt')}
             {lpKeuze('', 'Geen leverpunt', 'Enkel een regel in de planning')}
@@ -384,9 +386,9 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
       </>)}
       {isLevOpen && lpLijst.some((l) => l.id === v.lp) && (
         <div className="fm-planlab">Moment
-          <div className="fm-plankeuze" role="radiogroup" aria-label="Welk moment">
-            <button role="radio" aria-checked={!v.eigen} className={!v.eigen ? 'aan' : ''} onClick={() => setV({ ...v, eigen: false })}>Samen met dit leverpunt</button>
-            <button role="radio" aria-checked={!!v.eigen} className={v.eigen ? 'aan' : ''} onClick={() => setV({ ...v, eigen: true })}>Ander moment, zelfde plek</button>
+          <div className="fm-plankeuze" role="radiogroup" aria-label="Welk moment" style={{ flexWrap: 'wrap' }}>
+            {leveringenOp(lpLijst, lpLijst.find((l) => l.id === v.lp)).map((l) => { const m = open === 'ophaling' ? leverOphaal(l) || leverWanneer(l) : leverWanneer(l); return <button key={l.id} role="radio" aria-checked={!v.eigen && v.lp === l.id} className={!v.eigen && v.lp === l.id ? 'aan' : ''} onClick={() => kiesLp(l.id)}>{[m || 'Nog zonder dag', l.leverancier].filter(Boolean).join(' · ')}</button>; })}
+            <button role="radio" aria-checked={!!v.eigen} className={v.eigen ? 'aan' : ''} onClick={() => setV({ ...v, eigen: true })}>Ander moment</button>
           </div>
         </div>
       )}
@@ -406,7 +408,7 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
         {dagUur(v.k, v.uur, (k) => setV({ ...v, k, tot: schuifTot(v.k, k, v.tot) }), (uur) => setV({ ...v, uur }))}
         {isLevOpen && v.lp && <label className="fm-planlab">Uur tot<input value={v.uurTot || ''} onChange={(e) => setV({ ...v, uurTot: e.target.value })} placeholder="10:00" aria-label="Uur tot" /></label>}
         {isLevOpen && kanTotVeld(v.k, v.tot, (tot) => setV({ ...v, tot }), open)}
-        <span className="fm-planhulp">{isLevOpen && v.lp && lpLijst.some((l) => l.id === v.lp) ? (v.eigen ? 'Er komt een nieuw leverpunt op dezelfde plek, met zijn eigen moment en deze elementen.' : 'Dag en uur gelden voor het hele leverpunt: wijzig je ze hier, dan verschuift de hele levering.') : "Staat er die dag al zo'n regel, dan komen de items erbij."}</span>
+        <span className="fm-planhulp">{isLevOpen && v.lp && lpLijst.some((l) => l.id === v.lp) ? (v.eigen ? 'Er komt een nieuwe levering op dit leverpunt, met haar eigen moment en deze elementen.' : 'Dag en uur gelden voor die hele levering: wijzig je ze hier, dan verschuift ze voor alle elementen erin.') : "Staat er die dag al zo'n regel, dan komen de items erbij."}</span>
       </>}
       {knoppen(bewaar, 'Bewaren', () => setOpen(null))}
     </div>

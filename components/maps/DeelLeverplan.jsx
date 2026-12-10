@@ -24,7 +24,9 @@ function Kaart({ plan, punten, itemsMap, vol, gekozen, onKies, t }) {
     x.markers.forEach((m) => m.remove()); x.markers = [];
     const gek = s.punten.find((p) => p.id === s.gekozen) || null;
     x.map.getSource('lv-rand')?.setData(gek ? leverGeojson([gek], s.itemsMap, { gekozen: gek.id }).randen : { type: 'FeatureCollection', features: [] });
-    for (const p of s.punten) {
+    // Eén merkteken per plek: meerdere leveringen op dezelfde plek delen hun nummer.
+    const perPlek = new Map(); for (const p of s.punten) { const k = p.plek || p.id; if (!perPlek.has(k) || p.id === s.gekozen) perPlek.set(k, p); }
+    for (const p of perPlek.values()) {
       const el = document.createElement('button'); el.type = 'button'; el.textContent = leverLabel(p); el.setAttribute('aria-label', leverTitel(p));
       Object.assign(el.style, { all: 'unset', boxSizing: 'border-box', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '700', fontSize: '13px', cursor: 'pointer', border: `3px solid ${LEVER_KLEUR}`, background: p.id === s.gekozen ? '#101828' : '#fff', color: p.id === s.gekozen ? '#fff' : LEVER_KLEUR, fontFamily: 'inherit' });
       el.addEventListener('click', (e) => { e.stopPropagation(); nu.current.onKies(p.id); });

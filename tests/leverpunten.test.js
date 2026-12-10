@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { leverLijst, maakLeverpunt, koppel, ontkoppel, leverpuntVan, leverInhoud, inhoudTekst, perLeverancier, leverSamenvatting, leverGeojson, leverKader, wanneerTekst, leverancierVoorstel, zonderLev, ophaalTekst } from '../components/maps/leverpunten';
+import { leverLijst, maakLeverpunt, koppel, ontkoppel, leverpuntVan, leverInhoud, inhoudTekst, perLeverancier, leverSamenvatting, leverGeojson, leverKader, wanneerTekst, leverancierVoorstel, zonderLev, ophaalTekst, plekkenVan, voegPlekkenSamen, nieuweLevering, wijzigLeverpunt } from '../components/maps/leverpunten';
 
 const hek = { id: 'el-hek', naam: 'Dranghek 2,5 m', tekenwijze: 'lijn', eenheid_m: 2.5, leverancier: 'Stad Oostende', eigenschappen: {} };
 const tent = { id: 'el-tent', naam: 'Tent 3 × 3', tekenwijze: 'vlak', leverancier: 'Tentenbouwer', eigenschappen: {} };
@@ -64,6 +64,30 @@ describe('leverpunten', () => {
     const its = new Map([['p', l('p', 'n2')], ['q', l('q', 'n1')]]);
     const { lp } = maakLeverpunt([], [2.9, 51.2], ['p', 'q']);
     expect(leverInhoud(lp, its, new Map([['n2', a1], ['n1', a2]])).map((r) => [r.naam, r.aantal])).toEqual([['Fietsnadar 2,5 m', 20]]);
+  });
+
+  it('één plek met meerdere leveringen: zelfde nummer, gedeelde gegevens van de plek', () => {
+    let { lijst, lp } = maakLeverpunt([], [2.9, 51.2], ['a'], { naam: 'Hippodroom', leverancier: 'Stad Oostende', dag: '2027-01-05', contact: 'Brecht' });
+    const r = nieuweLevering(lijst.map((l) => ({ ...l, plek: l.id })), { ...lp, plek: lp.id }, [], { dag: '2027-01-06', extra: [{ id: 'x', naam: 'Klapstoelen', aantal: 200 }] }); lijst = r.lijst;
+    expect(r.lp.nr).toBe(1); expect(r.lp.plek).toBe(lp.id); expect(r.lp.contact).toBe('Brecht');
+    const p = plekkenVan(lijst);
+    expect(p).toHaveLength(1); expect(p[0].leveringen.map((l) => l.dag)).toEqual(['2027-01-05', '2027-01-06']);
+    expect(leverSamenvatting(lijst)).toBe('1 punt · 1 leverancier');
+    // De omschrijving wijzigen geldt voor de hele plek, het moment enkel voor die levering.
+    const w = wijzigLeverpunt(lijst, r.lp.id, { naam: 'Hippodroom, graspiste', dag: '2027-01-07' });
+    expect(w.map((l) => [l.naam, l.dag])).toEqual([['Hippodroom, graspiste', '2027-01-05'], ['Hippodroom, graspiste', '2027-01-07']]);
+    expect(leverGeojson(w, im).punten.features).toHaveLength(1);
+    // Een nieuw punt krijgt het volgende nummer, niet nummer 3.
+    expect(maakLeverpunt(w, [3, 51]).lp.nr).toBe(2);
+  });
+
+  it('voegt leveringen op dezelfde plek automatisch samen', () => {
+    const rij = (id, nr, punt, naam, extra = {}) => ({ id, nr, punt, naam, plek: id, items: [], ...extra });
+    const lijst = [rij('a', 2, [2.9, 51.2], 'Productie Hippodroom', { foto: 'f.jpg' }), rij('b', 5, [2.90006, 51.2], 'productie hippodroom ', { contact: 'Brecht' }), rij('c', 6, [2.95, 51.2], 'Productie Hippodroom'), rij('d', 7, [2.9, 51.2], '')];
+    const uit = voegPlekkenSamen(lijst);
+    expect(uit.map((l) => [l.id, l.plek, l.nr])).toEqual([['a', 'a', 2], ['b', 'a', 2], ['c', 'c', 6], ['d', 'd', 7]]);
+    expect(uit[1].punt).toEqual([2.9, 51.2]); expect(uit[1].foto).toBe('f.jpg'); expect(uit[0].contact).toBe('Brecht');
+    expect(voegPlekkenSamen(uit)).toBe(uit);
   });
 
   it('stelt de leverancier van de elementen voor', () => {
