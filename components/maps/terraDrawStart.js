@@ -2,6 +2,7 @@
 // Uit Editor.jsx gehaald: de body van een useEffect; Editor roept dit aan met zijn
 // state, refs en callbacks. Geeft de opruimfunctie terug.
 
+import { containerHoofd } from './containerbouw';
 import {
   TerraDraw, TerraDrawSelectMode, TerraDrawPointMode, TerraDrawLineStringMode, TerraDrawPolygonMode,
   TerraDrawRectangleMode, TerraDrawCircleMode, TerraDrawFreehandMode, TerraDrawModeUndoRedo,
@@ -190,6 +191,10 @@ export default function terraDrawStart(ctx) {
         setExtra(it?.groep_id && !st.current.iso ? st.current.items.filter((x) => x.groep_id === it.groep_id && x.id !== nid).map((x) => x.id) : []);
       }
       laatsteSelectie.current = nid;
+      // Een containeropstelling is één geheel: waar je ook klikt, je krijgt de eigenschappen van dezelfde unit.
+      const geklikt = st.current.items.find((x) => x.id === nid);
+      const hoofd = geklikt?.groep_id && !st.current.iso && !shiftRef.current ? containerHoofd(geklikt, st.current.items, new Map((st.current.elementen || []).map((e) => [e.id, e]))) : null;
+      if (hoofd && hoofd.id !== nid) { setExtra(st.current.items.filter((x) => x.groep_id === geklikt.groep_id && x.id !== hoofd.id).map((x) => x.id)); setGeselecteerd(hoofd.id); return; }
       setGeselecteerd(nid);
     });
     // Vlag op de kaart (overleeft een herstart van Terra Draw): er staat een knooppunt-voorbeeld.

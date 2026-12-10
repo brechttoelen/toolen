@@ -185,7 +185,9 @@ export function openInGroep(g) {
 const trapBij = (t, g) => {
   if ((t.vrij || g.vrij) && t.hk && g.hk) return veelhoekAfstand(t.hk, g.hk) < 0.35 && !veelhoekenOverlap(t.hk, g.hk, 0.3);
   const ov = Math.min(t.x1, g.x1) - Math.max(t.x0, g.x0) > 0.3 && Math.min(t.y1, g.y1) - Math.max(t.y0, g.y0) > 0.3;
-  return Math.min(t.x1, g.x1 + 0.2) - Math.max(t.x0, g.x0 - 0.2) > 0.3 && Math.min(t.y1, g.y1 + 0.2) - Math.max(t.y0, g.y0 - 0.2) > 0.05 && !ov;
+  // Ertegen: langs een zijde (minstens 30 cm gedeeld) met hoogstens 25 cm speling, aan eender welke kant.
+  const ox = Math.min(t.x1, g.x1) - Math.max(t.x0, g.x0); const oy = Math.min(t.y1, g.y1) - Math.max(t.y0, g.y0);
+  return !ov && ((ox > 0.3 && oy > -0.25) || (oy > 0.3 && ox > -0.25));
 };
 const puntBij = (p, hk) => (binnen(p, hk) ? 0 : Math.min(...hk.map((a, i) => puntSeg(p, a, hk[(i + 1) % hk.length]))));
 
@@ -246,15 +248,15 @@ export function plekTrap(g, trapEl, zijde = 'V', kant = 'L') {
   // Unit die in het kader langs y ligt: rekenen in gespiegelde assen en terug omzetten.
   if (g.y1 - g.y0 > g.x1 - g.x0 + 0.01) {
     const p = plekTrap({ ...g, x0: g.y0, x1: g.y1, y0: g.x0, y1: g.x1 }, trapEl, zijde, kant);
-    return { x0: p.y0, y0: p.x0, L: p.B, B: p.L, v: p.v, q: { 0: 90, 90: 0, 180: 270, 270: 180 }[p.q] };
+    return { x0: p.y0, y0: p.x0, L: p.B, B: p.L, v: p.v, q: { 0: 270, 180: 90, 270: 0, 90: 180 }[p.q] };
   }
   const lang = Number(trapEl.breedte_m) || 5.6; const diep = Number(trapEl.diepte_m) || 1.4;
   const v = g.it?.velden?.dakterras ? g.v : Math.max(0, g.v - 1);
   if (zijde === 'L' || zijde === 'R') {
     const x0 = zijde === 'L' ? g.x0 - diep : g.x1;
     const y0 = kant === 'A' ? g.y1 - lang : g.y0;
-    // Draaiing t.o.v. het kader: 90° = klimt naar +y (bordes achter), 270° = naar −y (bordes voor).
-    return { x0, y0, L: diep, B: lang, v, q: kant === 'A' ? 90 : 270 };
+    // Draaiing t.o.v. het kader (met de klok mee): 270° = klimt naar +y (bordes achter), 90° = naar −y (bordes voor).
+    return { x0, y0, L: diep, B: lang, v, q: kant === 'A' ? 270 : 90 };
   }
   const x0 = kant === 'L' ? g.x0 : g.x1 - lang;
   return { x0, y0: zijde === 'V' ? g.y0 - diep : g.y1, L: lang, B: diep, v, q: kant === 'L' ? 180 : 0 };
@@ -321,8 +323,9 @@ export function containerPrims(groep, gekozen = null, opties = {}) {
     if (g.auto) { autoPrims(g, { net, data, aan: gekozen === g.it.id }); continue; }
     if (g.trap) {
       // De trap klimt langs de lange zijde, in de richting van de draaiing (0° = naar +x); andere richtingen via een spiegeling van de assen.
-      const langY = y1 - y0 > x1 - x0; const terug = g.rot === 180 || g.rot === 270;
-      const M = ([x, y, z]) => { let [u, w] = langY ? [y, x] : [x, y]; if (terug) u = (langY ? y0 + y1 : x0 + x1) - u; return langY ? [w, u, z] : [u, w, z]; };
+      const langY = y1 - y0 > x1 - x0; const terug = langY ? g.rot === 90 : g.rot === 180; // 90° (met de klok mee) = de trap klimt naar −y, zoals op het plan
+      // De trap wordt langs zijn lange as getekend (u van laag naar bordes, w dwars) en daarna in het kader gezet.
+      const M = ([u, w, z]) => { const u2 = terug ? (langY ? y0 + y1 : x0 + x1) - u : u; return langY ? [w, u2, z] : [u2, w, z]; };
       const g2 = langY ? { ...g, x0: y0, x1: y1, y0: x0, y1: x1 } : g;
       trapPrims(g2, { vlak: (w, ...r) => vlak(w.map(M), ...r), balk: (a, b, ...r) => balk(M(a), M(b), ...r), GALVA, ROOSTER, data, groep: langY ? groep.map((u) => ({ ...u, x0: u.y0, x1: u.y1, y0: u.x0, y1: u.x1 })) : groep });
       continue;
@@ -450,7 +453,7 @@ export function containerPrims(groep, gekozen = null, opties = {}) {
       ...groep.filter((o) => o.v === g.v + 1 && !o.trap && !o.auto && o.hk).map((o) => o.hk.map(terug)),
       ...groep.filter((t) => t.trap && t.v === g.v).map((t) => {
         if (t.vrij && t.T) return [[t.Lu - 1.5, -0.3], [t.Lu, -0.3], [t.Lu, t.Bu + 0.3], [t.Lu - 1.5, t.Bu + 0.3]].map(t.T).map(terug);
-        const langY = t.y1 - t.y0 > t.x1 - t.x0; const terugT = t.rot === 180 || t.rot === 270; const d = 1.5;
+        const langY = t.y1 - t.y0 > t.x1 - t.x0; const terugT = langY ? t.rot === 90 : t.rot === 180; const d = 1.5;
         const r = langY ? { x0: t.x0 - 0.3, x1: t.x1 + 0.3, y0: terugT ? t.y0 : t.y1 - d, y1: terugT ? t.y0 + d : t.y1 } : { y0: t.y0 - 0.3, y1: t.y1 + 0.3, x0: terugT ? t.x0 : t.x1 - d, x1: terugT ? t.x0 + d : t.x1 };
         return hoeken(r).map(terug);
       }),
@@ -697,4 +700,63 @@ function plekBijSlepen1(groep, el, q, grond, hit, weg = null) {
   }
   if (best) return uit(best.x0, best.y0, best.v, 'tegen', 0, best.d);
   return uit(Math.round((c[0] - L / 2) * 10) / 10, Math.round((c[1] - B / 2) * 10) / 10, 0, 'vrij', 0, 999);
+}
+
+// ---------- Deuren en ramen vrij plaatsen (per unit, velden.gevel) ----------
+export const gevelVan = (g) => g?.it?.velden?.gevel || g?.el?.eigenschappen?.gevel || [];
+export const gevelBreedte = (o) => { const S = GEVEL_SOORTEN[o.soort] || GEVEL_SOORTEN.raam; return Number(o.breedte) > 0 ? Number(o.breedte) : S.b; };
+// Een punt (unit-lokaal, meter) naar de dichtste wand: { zijde, van } met het midden van de opening onder het punt.
+// Per 5 cm, en altijd volledig op de wand (een te brede opening wordt ingekort tot de wand).
+export function gevelOpPunt(o, L, B, [x, y]) {
+  const af = { V: Math.abs(y), A: Math.abs(B - y), L: Math.abs(x), R: Math.abs(L - x) };
+  const zijde = Object.entries(af).sort((p, q) => p[1] - q[1])[0][0];
+  const len = gevelZijdeLengte(zijde, L, B); const b = Math.min(gevelBreedte(o), len);
+  const langs = zijde === 'V' ? x : zijde === 'A' ? L - x : zijde === 'L' ? B - y : y;
+  const van = Math.max(0, Math.min(len - b, Math.round((langs - b / 2) * 20) / 20));
+  return { ...o, zijde, van, ...(b < gevelBreedte(o) ? { breedte: b } : {}) };
+}
+// Overlappen twee openingen op dezelfde wand?
+export const gevelBotst = (gevel, i) => { const o = gevel[i]; const a0 = Number(o.van) || 0; const a1 = a0 + gevelBreedte(o); return gevel.some((p, j) => j !== i && p.zijde === o.zijde && Math.min(a1, (Number(p.van) || 0) + gevelBreedte(p)) - Math.max(a0, Number(p.van) || 0) > 0.02); };
+
+// ---------- Trap: zoekt zelf zijn plek ----------
+// Een trap staat tegen een zijde van een unit op de verdieping die hij bedient, met het bordes voor een deur,
+// tegen een hoek, of waar je hem langs de wand schuift. Geeft de plek het dichtst bij `punt` (kader van de groep):
+//   { mid, hoek (radialen, tegen de klok in: de klimrichting), deur, d } of null.
+// doelen: [{ ring (4 hoeken in het kader, vanaf de lokale oorsprong), Lu, Bu, T, gevel }]
+export function trapPlek(doelen, trapEl, punt, vrij = () => true) {
+  const lang = Math.max(Number(trapEl?.breedte_m) || 5.6, Number(trapEl?.diepte_m) || 1.4); const kort = Math.min(Number(trapEl?.breedte_m) || 5.6, Number(trapEl?.diepte_m) || 1.4);
+  const bord = Math.min(1.4, lang * 0.3); let best = null;
+  for (const u of doelen) {
+    const { T, terug } = unitLokaal(u); const hu = Math.atan2(u.ring[1][1] - u.ring[0][1], u.ring[1][0] - u.ring[0][0]);
+    const p = terug(punt);
+    const deuren = (u.gevel || []).filter((o) => /deur/.test(o.soort || '')).map((o) => { const { a, e } = gevelLijn(o, u.Lu, u.Bu); return { zijde: o.zijde, m: [(a[0] + e[0]) / 2, (a[1] + e[1]) / 2] }; });
+    for (const z of ['V', 'A', 'L', 'R']) {
+      const langsX = z === 'V' || z === 'A'; const len = langsX ? u.Lu : u.Bu; if (len < bord) continue;
+      const tMuis = Math.max(bord / 2, Math.min(len - bord / 2, Math.round((langsX ? p[0] : p[1]) * 20) / 20));
+      const doel = [...deuren.filter((d) => d.zijde === z).map((d) => ({ t: Math.max(bord / 2, Math.min(len - bord / 2, langsX ? d.m[0] : d.m[1])), deur: true })), { t: bord / 2 }, { t: len - bord / 2 }, { t: tMuis, vrij: true }];
+      for (const dl of doel) for (const plus of [true, false]) {
+        // Midden van de trap langs de wand: het bordes ligt rond t, de trap komt van de andere kant.
+        const c = plus ? dl.t + bord / 2 - lang / 2 : dl.t - bord / 2 + lang / 2;
+        const dw = z === 'V' ? -kort / 2 : z === 'A' ? u.Bu + kort / 2 : z === 'L' ? -kort / 2 : u.Lu + kort / 2;
+        const mid = T(langsX ? [c, dw] : [dw, c]);
+        const hoek = hu + (langsX ? (plus ? 0 : Math.PI) : (plus ? Math.PI / 2 : -Math.PI / 2));
+        if (!vrij(mid, hoek, lang, kort)) continue;
+        // Een deur trekt aan (1,5 m), een hoek een beetje (0,4 m): zo klikt de trap vast, maar schuift hij ook vrij.
+        const d = Math.hypot(mid[0] - punt[0], mid[1] - punt[1]) - (dl.deur ? 1.5 : dl.vrij ? 0 : 0.4);
+        if (!best || d < best.d) best = { mid, hoek, d, deur: !!dl.deur, zijde: z };
+      }
+    }
+  }
+  return best && best.d < lang ? best : null;
+}
+
+// Het vaste aanspreekpunt van een opstelling op het plan: de unit met een naam, anders de eerste op de grond.
+// Zo opent een klik op eender welke unit altijd dezelfde eigenschappen (één geheel).
+export function containerHoofd(it, items = [], elementenMap = new Map()) {
+  if (!it?.groep_id) return it;
+  const leden = items.filter((x) => x.groep_id === it.groep_id);
+  if (leden.length < 2 || !leden.every((x) => isContainerDeel(elementenMap.get(x.element_id)))) return it;
+  const units = leden.filter((x) => isUnitEl(elementenMap.get(x.element_id))); if (!units.length) return it;
+  const rang = (x) => [x.naam ? 0 : 1, Number(x.velden?.verdieping) || 0, String(x.created_at || ''), String(x.id)];
+  return [...units].sort((a, b) => { const p = rang(a); const q = rang(b); for (let k = 0; k < 4; k++) { if (p[k] < q[k]) return -1; if (p[k] > q[k]) return 1; } return 0; })[0];
 }

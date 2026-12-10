@@ -4,7 +4,7 @@
 // Alt = niet kleven), draaien met de greep (Shift = per 15°), uit de lijst op het plan slepen, en per verdieping
 // zien waar je kan stapelen. Werkt in het vaste kader van de bouwer (meter, x naar rechts, y naar boven).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { veelhoekenOverlap, gevelLijn, stapelMax, isAutoEl, isTrapEl, heeftGlas } from './containerbouw';
+import { veelhoekenOverlap, gevelLijn, stapelMax, isAutoEl, isTrapEl, heeftGlas, gevelVan, gevelOpPunt, gevelBotst, trapPlek, unitLokaal } from './containerbouw';
 
 const KLEEF_PX = 12;
 const ringOm = (mid, L, B, hoek) => {
@@ -17,7 +17,7 @@ const opSeg = (p, a, b) => { const dx = b[0] - a[0]; const dy = b[1] - a[1]; con
 // Hoek van een unit in het kader (radialen, tegen de klok in): de lange as van de ring.
 const hoekVan = (ring) => Math.atan2(ring[1][1] - ring[0][1], ring[1][0] - ring[0][0]);
 
-export default function ContainerPlan2D({ groep, A, sel, onKies, verd, schrijven, lijstEl, onWijzig, onPlaats, onMelding }) {
+export default function ContainerPlan2D({ groep, A, sel, onKies, verd, schrijven, lijstEl, onWijzig, onPlaats, onMelding, onGevel, gevelSel = null, onGevelKies }) {
   const svgRef = useRef(null);
   const [maat, setMaat] = useState({ w: 800, h: 600 });
   useEffect(() => {
@@ -83,12 +83,26 @@ export default function ContainerPlan2D({ groep, A, sel, onKies, verd, schrijven
   const voorbeeld = (s, p, e) => {
     const vv = s.v ?? verd; // een trap blijft op zijn eigen verdieping, ook als je een verdieping hoger kijkt
     if (s.soort === 'pan') { setBeeld({ ...B, cx: s.c0[0] - (e.clientX - s.x0) / B.s, cy: s.c0[1] + (e.clientY - s.y0) / B.s }); return s; }
+    if (s.soort === 'gevel') {
+      // Een deur of raam langs de wanden van de unit slepen: springt naar de dichtste wand, per 5 cm.
+      const u = units.find((x) => x.g.it.id === s.id); if (!u) return s;
+      const lok = unitLokaal(u.g).terug(p);
+      const gevel = s.gevel.map((o, j) => (j === s.i ? gevelOpPunt(o, u.L, u.B, lok) : o));
+      return { ...s, gevel, ok: !gevelBotst(gevel, s.i) };
+    }
+    if ((s.soort === 'verplaats' || s.soort === 'nieuw') && s.trap && !e.altKey) {
+      // Een trap zoekt zelf zijn plek tegen een unit van de verdieping die hij bedient (of een dakterras),
+      // met het bordes voor een deur of tegen een hoek, en draait daarbij mee.
+      const doelen = units.filter((u) => !u.trap && !u.auto && u.g.it.id !== s.id && (u.g.v === vv + 1 || (u.g.v === vv && u.g.it.velden?.dakterras)));
+      const plek = doelen.length ? trapPlek(doelen.map((u) => ({ ring: u.ring, Lu: u.L, Bu: u.B, T: u.g.T, gevel: gevelVan(u.g) })), s.el, p, (mid, hoek, lang, kort) => !botst(ringOm(mid, lang, kort, hoek), vv, s.id)) : null;
+      if (plek) return { ...s, mid: plek.mid, hoek: plek.hoek, ring: ringOm(plek.mid, s.L, s.Bm, plek.hoek), ok: true, vast: true };
+    }
     if (s.soort === 'verplaats' || s.soort === 'nieuw') {
       let mid = s.soort === 'nieuw' ? p : [s.mid0[0] + p[0] - s.p0[0], s.mid0[1] + p[1] - s.p0[1]];
       let ring = ringOm(mid, s.L, s.Bm, s.hoek);
       if (!e.altKey) { const [dx, dy] = kleef(ring, vv, s.id); mid = [mid[0] + dx, mid[1] + dy]; ring = ringOm(mid, s.L, s.Bm, s.hoek); }
       const ok = !botst(ring, vv, s.id, isA(s)) && magOp(mid, vv, s.id, ring);
-      return { ...s, mid, ring, ok };
+      return { ...s, mid, ring, ok, vast: false };
     }
     if (s.soort === 'draai') {
       let a = Math.atan2(p[1] - s.mid0[1], p[0] - s.mid0[0]) - s.a0 + s.hoek0;
@@ -107,7 +121,7 @@ export default function ContainerPlan2D({ groep, A, sel, onKies, verd, schrijven
     const p = naarW(e); const hoek = hoekVan(u.ring);
     const s = soort === 'draai'
       ? { soort, v: u.g.v, id: u.g.it.id, mid0: u.mid, a0: Math.atan2(p[1] - u.mid[1], p[0] - u.mid[0]), hoek0: hoek, hoek, L: u.L, Bm: u.B, rot0: Number(u.g.it.parameters?.rot) || 0, ring: u.ring, mid: u.mid, ok: true, bewogen: false }
-      : { soort, v: u.g.v, id: u.g.it.id, p0: p, mid0: u.mid, hoek, L: u.L, Bm: u.B, rot0: Number(u.g.it.parameters?.rot) || 0, ring: u.ring, mid: u.mid, ok: true, bewogen: false };
+      : { soort, v: u.g.v, id: u.g.it.id, trap: u.trap, el: u.g.el, p0: p, mid0: u.mid, hoek0: hoek, hoek, L: u.L, Bm: u.B, rot0: Number(u.g.it.parameters?.rot) || 0, ring: u.ring, mid: u.mid, ok: true, bewogen: false };
     setSleep(s);
   };
   const achtergrond = (e) => { if (e.button !== 0 && e.button !== 1) return; setSleep({ soort: 'pan', x0: e.clientX, y0: e.clientY, c0: [B.cx, B.cy] }); };
@@ -115,10 +129,15 @@ export default function ContainerPlan2D({ groep, A, sel, onKies, verd, schrijven
     const beweeg = (e) => { const s = sleepRef.current; if (!s || !svgRef.current) return; const n = voorbeeld(s, naarW(e), e); n.bewogen = true; setSleep(n); };
     const los = () => {
       const s = sleepRef.current; if (!s) return; setSleep(null);
+      if (s.soort === 'gevel') {
+        if (!s.bewogen) { onGevelKies?.(s.i); return; }
+        if (!s.ok) { onMelding('Daar zit al een deur of raam.'); return; }
+        onGevel?.(s.id, s.gevel); onGevelKies?.(s.i); return;
+      }
       if (s.soort === 'pan' || !s.bewogen) return;
       if (!s.ok) { onMelding(s.soort === 'draai' ? (botst(s.ring, verd, s.id, isA(s)) ? 'Zo draaien kan niet: de unit komt over een andere unit.' : 'Zo draaien kan niet: de unit rust dan niet meer op de units eronder.') : (botst(s.ring, verd, s.id, isA(s)) ? 'Daar staat al een unit.' : 'Hier kan je niet stapelen: zet het midden of beide kopse kanten op een unit die zo hoog gestapeld mag worden.')); return; }
       // Geografische draaiing: met de klok mee, dus tegengesteld aan de hoek in het kader.
-      const dRot = s.soort === 'draai' ? -((s.hoek - s.hoek0) * 180) / Math.PI : 0;
+      const dRot = s.hoek0 != null ? -((s.hoek - s.hoek0) * 180) / Math.PI : 0; // ook een trap die bij het slepen meedraait
       const rot = Math.round(((((s.rot0 + dRot) % 360) + 360) % 360) * 10) / 10;
       onWijzig(s.id, { midden: A.naarGeo(s.mid), rot });
     };
@@ -132,14 +151,14 @@ export default function ContainerPlan2D({ groep, A, sel, onKies, verd, schrijven
   const nieuwS = (e) => {
     const el = lijstEl(); if (!el) return null;
     const L = Number(el.breedte_m) || 6; const Bm = Number(el.diepte_m) || 2.44;
-    const s0 = sleepRef.current?.soort === 'nieuw' ? sleepRef.current : { soort: 'nieuw', id: null, el, L, Bm, hoek: 0, rot0: Number(A.rot) || 0, v: isTrapEl(el) && verd > 0 ? verd - 1 : undefined };
+    const s0 = sleepRef.current?.soort === 'nieuw' ? sleepRef.current : { soort: 'nieuw', id: null, el, trap: isTrapEl(el), L, Bm, hoek0: 0, hoek: 0, rot0: Number(A.rot) || 0, v: isTrapEl(el) && verd > 0 ? verd - 1 : undefined };
     return voorbeeld(s0, naarW(e), e);
   };
   const overSlepen = (e) => { if (!schrijven) return; e.preventDefault(); const s = nieuwS(e); if (s) setSleep(s); };
   const neerzetten = (e) => {
     e.preventDefault(); const s = nieuwS(e); setSleep(null); if (!s) return;
     if (!s.ok) { onMelding(botst(s.ring, verd, null, isA(s)) ? 'Daar staat al een unit.' : 'Hier kan je niet stapelen.'); return; }
-    onPlaats(s.el, { midden: A.naarGeo(s.mid), rot: Math.round(((((s.rot0) % 360) + 360) % 360) * 10) / 10, verdieping: s.v ?? verd });
+    onPlaats(s.el, { midden: A.naarGeo(s.mid), rot: Math.round(((((s.rot0 - (s.hoek * 180) / Math.PI) % 360) + 360) % 360) * 10) / 10, verdieping: s.v ?? verd });
   };
 
   const getoond = units.filter((u) => u.g.v <= verd).sort((a, b) => a.g.v - b.g.v || Number(a.auto) - Number(b.auto));
@@ -170,7 +189,7 @@ export default function ContainerPlan2D({ groep, A, sel, onKies, verd, schrijven
         return <g pointerEvents="none">{l}</g>;
       })()}
       {getoond.map((u) => {
-        const op = u.g.v === verd || (u.trap && u.g.v === verd - 1); const weg = s && s.id === u.g.it.id;
+        const op = u.g.v === verd || (u.trap && u.g.v === verd - 1); const weg = s && s.ring && s.id === u.g.it.id;
         const onder = verd > 0 && u.g.v === verd - 1;
         const kan = onder && draagt(u, verd);
         return (
@@ -180,16 +199,28 @@ export default function ContainerPlan2D({ groep, A, sel, onKies, verd, schrijven
             {u.trap && (() => { const a = naarS(u.g.T([u.L * 0.75, 0])); const b = naarS(u.g.T([u.L * 0.75, u.B])); const p0 = naarS(u.g.T([u.L * 0.1, u.B / 2])); const p1 = naarS(u.g.T([u.L * 0.68, u.B / 2])); return <g pointerEvents="none"><line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="#57534E" strokeWidth={1.5} /><line x1={p0[0]} y1={p0[1]} x2={p1[0]} y2={p1[1]} stroke="#57534E" strokeWidth={1.5} markerEnd="url(#cb-pijl)" /></g>; })()}
             {u.g.it.velden?.dakterras && <path d={pad(u.ring.map((q) => [q[0] + (u.mid[0] - q[0]) * 0.06, q[1] + (u.mid[1] - q[1]) * 0.12]))} fill="none" stroke="#1F2328" strokeWidth={2} strokeDasharray="2 3" pointerEvents="none" />}
             {/* Deuren, ramen, glas en klep op de wanden. */}
-            {op && !u.trap && (u.g.it.velden?.gevel || u.g.el?.eigenschappen?.gevel || []).map((o, k) => {
+            {op && !u.trap && (sleep?.soort === 'gevel' && sleep.id === u.g.it.id ? sleep.gevel : gevelVan(u.g)).map((o, k) => {
               const { a, e } = gevelLijn(o, u.L, u.B); const p1 = naarS(u.g.T(a)); const p2 = naarS(u.g.T(e));
               const kl = o.soort === 'glas' ? '#2563EB' : o.soort === 'klep' ? '#D97706' : o.soort === 'raam' ? '#60A5FA' : o.soort === 'open' || o.soort === 'neerklap' ? '#16A34A' : '#111827';
-              return <line key={k} x1={p1[0]} y1={p1[1]} x2={p2[0]} y2={p2[1]} stroke={kl} strokeWidth={o.soort === 'glas' ? 3 : 4} strokeLinecap="butt" pointerEvents="none" />;
+              // Van de gekozen unit versleep je deuren en ramen langs de wanden.
+              const vast = schrijven && onGevel && !u.auto && u.g.it.id === sel;
+              const gekozen = vast && (sleep?.soort === 'gevel' ? sleep.i === k : gevelSel === k);
+              const fout = sleep?.soort === 'gevel' && sleep.id === u.g.it.id && sleep.i === k && !sleep.ok;
+              return (
+                <g key={k} pointerEvents={vast ? undefined : 'none'} style={vast ? { cursor: 'grab' } : undefined}
+                  onPointerDown={vast ? (ev) => { if (ev.button !== 0) return; ev.stopPropagation(); setSleep({ soort: 'gevel', id: u.g.it.id, i: k, gevel: gevelVan(u.g).map((x) => ({ ...x })), ok: true, bewogen: false }); } : undefined}>
+                  {vast && <line x1={p1[0]} y1={p1[1]} x2={p2[0]} y2={p2[1]} stroke="transparent" strokeWidth={18} />}
+                  {gekozen && <line x1={p1[0]} y1={p1[1]} x2={p2[0]} y2={p2[1]} stroke={fout ? '#DC2626' : '#F59E0B'} strokeWidth={9} strokeLinecap="butt" />}
+                  <line x1={p1[0]} y1={p1[1]} x2={p2[0]} y2={p2[1]} stroke={fout ? '#DC2626' : kl} strokeWidth={o.soort === 'glas' ? 3 : 4} strokeLinecap="butt" />
+                </g>
+              );
             })}
-            {B.s > 8 && (() => { const [x, y] = naarS(u.mid); const h = (-hoekVan(u.ring) * 180) / Math.PI; const t = u.trap ? 'Trap' : String(u.g.it.naam || u.g.el?.naam || 'Unit').replace(/\s*\(.*\)\s*$/, ''); return <text x={x} y={y} transform={`rotate(${((h + 90) % 180) - 90} ${x} ${y})`} textAnchor="middle" dominantBaseline="middle" fontSize={Math.min(13, B.s * 0.9)} fill="#111827" pointerEvents="none">{t}{u.g.v ? ` · V${u.g.v}` : ''}</text>; })()}
+            {B.s > 8 && (() => { const [x, y] = naarS(u.mid); const h = (-hoekVan(u.ring) * 180) / Math.PI + (u.B > u.L ? 90 : 0); const code = /\(([^)]*\d[^)]*)\)\s*$/.exec(u.g.el?.naam || ''); const t = u.trap ? 'Trap' : String(u.g.it.naam || (code ? code[1].replace(/^Warsco /, '') : u.g.el?.naam) || 'Unit'); return <text x={x} y={y} transform={`rotate(${((h + 90) % 180) - 90} ${x} ${y})`} textAnchor="middle" dominantBaseline="middle" fontSize={Math.min(13, B.s * 0.9)} fill="#111827" pointerEvents="none">{t}{u.g.v ? ` · V${u.g.v}` : ''}</text>; })()}
           </g>
         );
       })}
       {s && s.ring && <path d={pad(s.ring)} fill={s.ok ? 'rgba(37,99,235,0.18)' : 'rgba(220,38,38,0.25)'} stroke={s.ok ? '#2563EB' : '#DC2626'} strokeWidth={2} strokeDasharray="6 4" pointerEvents="none" />}
+      {s && s.ring && s.trap && (() => { const r = s.L / 2; const a = naarS([s.mid[0] - Math.cos(s.hoek) * r * 0.8, s.mid[1] - Math.sin(s.hoek) * r * 0.8]); const b = naarS([s.mid[0] + Math.cos(s.hoek) * r * 0.45, s.mid[1] + Math.sin(s.hoek) * r * 0.45]); return <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={s.ok ? '#2563EB' : '#DC2626'} strokeWidth={2} markerEnd="url(#cb-pijl)" pointerEvents="none" />; })()}
       {s && s.soort === 'draai' && (() => { const [x, y] = naarS(s.mid0); return <text x={x} y={y - 22} textAnchor="middle" fontSize="13" fontWeight="600" fill="#1D4ED8" pointerEvents="none">{Math.round(((((s.rot0 - ((s.hoek - s.hoek0) * 180) / Math.PI) % 360) + 360) % 360) * 10) / 10}°</text>; })()}
       {schrijven && geselecteerd && !s && (() => {
         const [gx, gy] = naarS(greep(geselecteerd)); const [mx, my] = naarS(geselecteerd.mid);

@@ -1,5 +1,6 @@
 'use client';
 
+import { containerHoofd } from './containerbouw';
 import { isVoertuig } from './parkeren';
 import dynamic from 'next/dynamic';
 import { heeftModule, nietInPakket } from './merk';
@@ -2230,6 +2231,7 @@ export default function Editor({ planId }) {
         if (leden.length > 1) {
           const tenten = leden.filter((x) => x.velden?.tent && x.geometrie?.type === 'Polygon');
           if (tenten.length) kaartId = tenten.reduce((a, b) => (geo.oppervlakte(b.geometrie) > geo.oppervlakte(a.geometrie) ? b : a)).id;
+          else kaartId = containerHoofd(raak, s.items, new Map((s.elementen || []).map((x) => [x.id, x]))).id; // containeropstelling: altijd hetzelfde kaartje
         }
         const groep = leden.length > 1 ? leden.map((x) => x.id) : null;
         if (bij) setZweef(null); else setZweef((z) => (z?.id === kaartId ? z : { id: kaartId, x: e.point.x, y: e.point.y, groep }));
@@ -3626,7 +3628,7 @@ export default function Editor({ planId }) {
       }
       case 'unit-branding': { const { branding: _b, ...r } = it.velden || {}; const b = arg?.branding || {}; wijzigItem(it.id, { velden: Object.values(b).some(Boolean) ? { ...r, branding: b } : r }); break; }
       case 'unit-terras': { const { dakterras: _d, ...r } = it.velden || {}; wijzigItem(it.id, { velden: arg?.aan ? { ...r, dakterras: true } : r }); break; }
-      case 'unit-gevel': { wijzigItem(it.id, { velden: { ...(it.velden || {}), gevel: arg?.gevel?.length ? arg.gevel : undefined } }); break; }
+      case 'unit-gevel': { const { gevel: _g, ...r } = it.velden || {}; wijzigItem(it.id, { velden: Array.isArray(arg?.gevel) ? { ...r, gevel: arg.gevel } : r }); break; } // null = terug naar de leverancier; een lege lijst = bewust geen openingen
       case 'tent-lid': {
         // Tentbouwer: een gekoppelde tent aangepast in dezelfde bouwer.
         if (arg?.tent) wijzigItem(it.id, { velden: { ...(it.velden || {}), tent: arg.tent } });

@@ -12,6 +12,7 @@ import GevelBeheer from './GevelBeheer';
 import { schakelGedraaid, veelhoekAfstand, veelhoekenOverlap } from './containerbouw';
 import ContainerPlan2D from './ContainerPlan2D';
 import { publiekeUrl } from './db';
+import { gevelVan, gevelBotst, gevelZijdeLengte, gevelBreedte, GEVEL_SOORTEN } from './containerbouw';
 import { unitGroep, unitAssen, isUnitEl, isTrapEl, isAutoEl, schakelPlan, schakelElement, containerMeldingen, plekNaast, plekTrap, containerTelling, containerPrims, dakDekking, stapelMax, plekBijSlepen, unitStijl, openZijden, schakelVan, gevelLijn } from './containerbouw';
 
 const DrieGL = dynamic(() => import('./TentDrieGL'), { ssr: false, loading: () => <div className="fm-wz fm-sub" style={{ display: 'grid', placeItems: 'center' }}>3D laden…</div> });
@@ -53,6 +54,8 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
   const [extra, setExtra] = useState([]); // units die in de bouwer geplaatst zijn
   const groep = useMemo(() => unitGroep(it, el, items, elementenMap, kader0, extra), [it, el, items, elementenMap, kader0, extra]);
   const [sel, setSel] = useState(it.id);
+  const [gevelSel, setGevelSel] = useState(null); // gekozen deur of raam van de gekozen unit
+  useEffect(() => { setGevelSel(null); }, [sel]);
   const [zicht, setZicht] = useState('plan'); // plan (2D, bouwen) of 3d (bekijken)
   const [verd, setVerd] = useState(0);
   const [melding, setMelding] = useState(''); useEffect(() => { if (!melding) return undefined; const t = setTimeout(() => setMelding(''), 4000); return () => clearTimeout(t); }, [melding]);
@@ -125,9 +128,16 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
         const s0 = sleepRef.current; if (s0) { setSleep(met({ ...s0, q: (s0.q + 90) % 360 }, s0.grond, s0.hit)); return; }
         if (g) onActie('unit-wijzig', { _it: g.it.id, rot: ((Number(g.it.parameters?.rot) || 0) + 90) % 360 });
       }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && schrijven && g) { e.preventDefault(); weg(g); }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && schrijven && g) {
+        e.preventDefault();
+        // Een gekozen deur of raam gaat eerst weg, niet de hele unit.
+        if (gevelSel != null && !g.trap && !g.auto) { onActie('unit-gevel', { _it: g.it.id, gevel: gevelVan(g).filter((_, j) => j !== gevelSel) }); setGevelSel(null); return; }
+        weg(g);
+      }
+      if (e.key === 'Escape' && gevelSel != null) setGevelSel(null);
     };
-    window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h);
+    // In de capture-fase: het schild van de bouwer houdt toetsen tegen zodra de focus op een knop in de bouwer staat.
+    window.addEventListener('keydown', h, true); return () => window.removeEventListener('keydown', h, true);
   });
 
   // De opstelling als één geheel op het plan: alle aaneengesloten units in dezelfde groep.
@@ -195,13 +205,13 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
               <ContainerPlan2D groep={groep} A={A} sel={sel} onKies={setSel} verd={verd} schrijven={schrijven} lijstEl={() => lijstSleep.current}
                 onWijzig={(id, w) => onActie('unit-wijzig', { _it: id, ...w })}
                 onPlaats={(e2, w) => { setWacht({ midden: w.midden, v: w.verdieping }); onActie('unit-plaats', { el: e2.id, midden: w.midden, breedte: Number(e2.breedte_m), diepte: Number(e2.diepte_m), rot: w.rot, verdieping: w.verdieping }); }}
-                onMelding={setMelding} />
+                onMelding={setMelding} onGevel={(id, gevel) => onActie('unit-gevel', { _it: id, gevel })} gevelSel={gevelSel} onGevelKies={setGevelSel} />
               <div className="fm-cb-verd" role="group" aria-label="Verdieping">
                 {Array.from({ length: Math.min(4, hoog + 1) }, (_, v) => <button key={v} type="button" className={verd === v ? 'aan' : ''} onClick={() => setVerd(v)}>{v === 0 ? 'Grond' : `Verdieping ${v}`}</button>)}
               </div>
               {verd > 0 && <div className="fm-cb-legende fm-sub"><span className="ja" /> hier kan je stapelen <span className="nee" /> niet stapelbaar (of al te hoog)</div>}
               {melding && <div className="fm-melding fout fm-cb-plan-melding">{melding}</div>}
-              {schrijven && <div className="fm-ws-tip fm-sub" style={{ top: 'auto', bottom: 12 }}>Sleep een unit uit de lijst op het plan · slepen = verschuiven (kleeft, Alt = vrij) · bolletje = draaien (Shift = per 15°) · leeg slepen = schuiven · scrollen = zoomen</div>}
+              {schrijven && <div className="fm-ws-tip fm-sub" style={{ top: 'auto', bottom: 12 }}>Sleep een unit of trap uit de lijst op het plan · slepen = verschuiven (kleeft, Alt = vrij) · deur of raam van de gekozen unit slepen = verplaatsen · bolletje = draaien (Shift = per 15°) · leeg slepen = schuiven · scrollen = zoomen</div>}
             </>
           ) : (
             prims ? <DrieGL prims={prims} kies={(d) => { if (d?.unit) setSel(d.unit); }} /> : <div className="fm-sub" style={{ padding: 20 }}>3D is niet beschikbaar in deze browser.</div>
@@ -244,7 +254,27 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
                 </details>
               );
             })()}
-            {g.el?.eigenschappen?.gevelVrij && !g.trap && <GevelBeheer L={Number(g.el.breedte_m) || 6} B={Number(g.el.diepte_m) || 3} gevel={g.it.velden?.gevel || g.el.eigenschappen?.gevel || []} schrijven onZet={(gevel) => onActie('unit-gevel', { _it: g.it.id, gevel })} />}
+            {!g.trap && !g.auto && (() => {
+              // Deuren en ramen kies je per unit: erbij zetten, in het plan langs de wanden slepen, of terug naar wat de leverancier standaard levert.
+              const gevel = gevelVan(g); const eigen = Array.isArray(g.it.velden?.gevel);
+              const zetG = (lijst) => onActie('unit-gevel', { _it: g.it.id, gevel: lijst });
+              const erbij = (soort) => {
+                const o0 = { soort, zijde: 'V', van: 0 };
+                // Eerste vrije plek: per wand van links naar rechts, per 10 cm.
+                for (const zijde of ['V', 'A', 'L', 'R']) { const len = gevelZijdeLengte(zijde, g.Lu, g.Bu); const b = gevelBreedte(o0); for (let van = 0.3; van + b <= len - 0.2; van = Math.round((van + 0.1) * 100) / 100) { const proef = [...gevel, { ...o0, zijde, van }]; if (!gevelBotst(proef, proef.length - 1)) { zetG(proef); setGevelSel(proef.length - 1); setZicht('plan'); setVerd(g.v); return; } } }
+                setMelding('Geen plaats meer op de wanden van deze unit.');
+              };
+              return (
+                <details className="fm-sectie" open style={{ margin: '8px 0' }}>
+                  <summary><b>Deuren en ramen</b></summary>
+                  <div className="fm-cb-zijden" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+                    {['deur', 'deur2', 'raam', 'glas'].map((k) => <button key={k} type="button" className="fm-knop klein" onClick={() => erbij(k)}>+ {GEVEL_SOORTEN[k].naam}</button>)}
+                  </div>
+                  {gevel.length > 0 && <GevelBeheer L={g.Lu} B={g.Bu} gevel={gevel} schrijven zonderKnoppen gekozen={gevelSel} onKies={setGevelSel} onZet={zetG} />}
+                  {eigen && <button type="button" className="fm-knop klein" style={{ marginTop: 6 }} onClick={() => { onActie('unit-gevel', { _it: g.it.id, gevel: null }); setGevelSel(null); }}>Zoals de leverancier ze levert</button>}
+                </details>
+              );
+            })()}
             <div className="fm-cb-zijden" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
               <button type="button" className="fm-knop klein" title="Een kwartslag (R)" onClick={() => onActie('unit-wijzig', { _it: g.it.id, rot: ((Number(g.it.parameters?.rot) || 0) + 90) % 360 })}>Draaien 90°</button>
               <button type="button" className="fm-knop klein" onClick={() => weg(g)}>Weghalen</button>
