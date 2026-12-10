@@ -7,8 +7,10 @@ import * as maplibregl from 'maplibre-gl';
 import './kaartwerker';
 import { jsPDF } from 'jspdf';
 import { basisStijl, registreerProtocollen, kiesFotoVl } from './ondergronden';
-import { naarGeojson, kaartLagen, zorgVoorPatronen } from './stijl';
+import { naarGeojson, kaartLagen, zorgVoorPatronen, herkomstVan } from './stijl';
 import { publiekeUrl } from './db';
+import { materiaalRegels } from '../fiche/materiaal';
+import { tekenLijst } from '../fiche/lijstPdf';
 import { leverLijst, leverLabel, leverTitel, leverInhoud, plekkenVan, perLeverancier, wanneerTekst, ophaalTekst, leverKader, leverGeojson, LEVER_KLEUR } from './leverpunten';
 
 const W = 210; const H = 297; const M = 14; const B = W - 2 * M; const PX = 7;
@@ -103,42 +105,18 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
     const totaal = groepen.reduce((t, g) => t + g.punten.length + (enkel ? 0 : 1), 0); let nr = 0;
     for (const g of groepen) {
       if (!enkel && !zonderOverzicht) {
-        // Overzicht: één liggende tabel met elke regel van elke levering (wat, aantal, levering, ophaling, waar, opmerking),
-        // in de volgorde van de leverdag. De kaart en de foto staan op het blad van de levering zelf.
+        // Overzicht: dezelfde tabel als de leverfiche (de lijst regels van de leverancier), met de reserveringen die nog
+        // niet over leverpunten verdeeld zijn. De kaart en de foto staan op het blad van de levering zelf.
         nr += 1; voortgang(`Blad ${nr} van ${totaal}`);
-        const LW = 297; const LH = 210; const LB = LW - 2 * M;
-        const liggend = () => { if (eerste && !bestaand) { doc.addPage('a4', 'landscape'); doc.deletePage(1); } else doc.addPage('a4', 'landscape'); eerste = false; };
-        const kol = [64, 16, 40, 40, 12, 56, LB - 228];
-        const kx = kol.map((_, n) => M + kol.slice(0, n).reduce((a, b) => a + b, 0));
-        const voetL = () => tekst([plan.naam, `Leverplan ${g.naam}`, datum].filter(Boolean).join(' · '), M, LH - 8, { maat: 7.5, kleur: GRIJS });
-        const kop = (vervolg) => {
-          liggend();
-          tekst('Leverplan', M, 18, { maat: 18, vet: true }); tekst(`${g.naam} · ${plekkenVan(g.punten).length} ${plekkenVan(g.punten).length === 1 ? 'leverpunt' : 'leverpunten'} · ${g.punten.length} ${g.punten.length === 1 ? 'levering' : 'leveringen'}${vervolg ? ' · vervolg' : ''}`, M + 34, 18, { maat: 10, kleur: GRIJS, breed: LB - 36 });
-          tekst([plan.naam, plan.editie_naam, plan.locatie].filter(Boolean).join(' · '), M, 24, { maat: 9, kleur: GRIJS, breed: LB });
-          doc.setFillColor(...ZWART); doc.rect(M, 29, LB, 7, 'F');
-          ['Omschrijving', 'Aantal', 'Levering', 'Ophaling', 'Punt', 'Locatie', 'Opmerking'].forEach((t, n) => tekst(t, n === 1 ? kx[1] + kol[1] - 4 : kx[n] + 1.5, 33.8, { maat: 8.5, vet: true, kleur: [255, 255, 255], rechts: n === 1 }));
-          return 41.5;
-        };
-        let y = kop(false);
-        const opDag = [...g.punten].sort((a, b) => String(a.dag || '9').localeCompare(String(b.dag || '9')) || String(a.uur || '').localeCompare(String(b.uur || '')) || (a.nr || 0) - (b.nr || 0));
-        const snij = (t, w) => (t ? doc.setFont('helvetica', 'normal').setFontSize(9).splitTextToSize(String(t), w - 3).slice(0, 3) : []);
-        for (const p of opDag) {
-          const inh = leverInhoud(p, itemsMap, elementenMap, lagenMap);
-          const rijen = inh.length ? inh : [{ naam: 'Nog niets gekoppeld', aantal: '', leeg: true }];
-          for (const [ri, r] of rijen.entries()) {
-            // De opmerking geldt voor de hele levering: één keer, bij de eerste regel.
-            const waar = snij(p.naam, kol[5]); const opm = snij([ri === 0 ? p.opmerking : '', r.opmerking].filter(Boolean).join(' · '), kol[6]); const wat = snij(r.naam, kol[0]);
-            const h = Math.max(1, waar.length, opm.length, wat.length) * 4.3 + 2.6;
-            if (y + h > LH - 14) { voetL(); y = kop(true); }
-            wat.forEach((t, n) => tekst(t, kx[0] + 1.5, y + n * 4.3, { kleur: r.leeg ? GRIJS : ZWART }));
-            tekst(r.leeg ? '' : String(r.aantal || `${Math.round(r.meter)} m`), kx[1] + kol[1] - 4, y, { vet: true, rechts: true });
-            tekst(wanneerTekst(p), kx[2] + 1.5, y, { breed: kol[2] - 3 }); tekst(ophaalTekst(p), kx[3] + 1.5, y, { breed: kol[3] - 3 });
-            tekst(leverLabel(p), kx[4] + 1.5, y, { vet: true, kleur: ORANJE });
-            waar.forEach((t, n) => tekst(t, kx[5] + 1.5, y + n * 4.3)); opm.forEach((t, n) => tekst(t, kx[6] + 1.5, y + n * 4.3));
-            y += h; lijn(M, y - 3.4, M + LB, y - 3.4, [208, 213, 221]);
-          }
-        }
-        voetL();
+        const std = plan.instellingen?.leveranciers || null;
+        const regels = materiaalRegels({ plan, leverancier: g.naam, items: items.filter((it) => !it.vast), elementenMap, lagenMap, herkomst: (it) => herkomstVan(it, elementenMap.get(it.element_id), std) });
+        const n = plekkenVan(g.punten).length;
+        tekenLijst(doc, {
+          titel: 'Leverplan', sub: `${g.naam} · ${n} ${n === 1 ? 'leverpunt' : 'leverpunten'} · ${g.punten.length} ${g.punten.length === 1 ? 'levering' : 'leveringen'}`,
+          kop: [plan.naam, plan.editie_naam, plan.locatie].filter(Boolean).join(' · '), regels,
+          nieuwBlad: () => { if (eerste && !bestaand) { doc.addPage('a4', 'landscape'); doc.deletePage(1); } else doc.addPage('a4', 'landscape'); eerste = false; },
+          voet: () => tekst([plan.naam, `Leverplan ${g.naam}`, datum].filter(Boolean).join(' · '), M, 202, { maat: 7.5, kleur: GRIJS }),
+        });
       }
       for (let i = 0; i < g.punten.length; i += 1) {
         const p = g.punten[i]; nr += 1; voortgang(`Blad ${nr} van ${totaal}`);

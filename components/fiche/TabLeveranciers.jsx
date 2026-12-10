@@ -12,7 +12,7 @@ import { useUrlStaat, zetUrl } from '../urlStaat';
 import { opId, euro, getal, getalTekst } from './data';
 import { uurKort, leesUur, volgorde } from './dagen';
 import { STATUS_LEV, EENHEDEN, materiaalVan, leveranciersOpKaart, betrokken, matTekst, itemsVanLevering, somVan,
-  bestelRijen, samenvatting, stand, momentKort, momentCel, momentNaam, dagVerschil, locatieTekst, namenTekst, regelsVan, maakEcht, zetMoment, zetVast, splitsPerLocatie, leverficheRegels } from './bestelling';
+  bestelRijen, samenvatting, stand, momentKort, momentCel, momentNaam, dagVerschil, locatieTekst, namenTekst, regelsVan, maakEcht, zetMoment, zetVast, splitsPerLocatie } from './bestelling';
 import { maakXlsx, bewaarBestand } from '../maps/tabelExport';
 import { maps } from '../maps/db';
 import { bevestig } from '../maps/dialoog';
@@ -478,8 +478,12 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
     if (await f.voegToe('bestelregels', nieuw)) { f.meld(`${nieuw.length} ${nieuw.length === 1 ? 'regel' : 'regels'} toegevoegd.`); setPlak(null); }
   });
   const leverfichePdf = async () => {
-    const { maakLeverfichePdf } = await import('./leverfichePdf');
-    maakLeverfichePdf({ plan: f.plan, leverancier: lev.naam, organisatie: null, wat: sl.wat, regels: leverficheRegels(f, sl), vast: b.vast }).save(`Leverfiche ${lev.naam} ${f.plan.naam}.pdf`);
+    // Dezelfde regels als de lijst in de fiche: reserveringen, leverpunten, wat meegeleverd wordt.
+    const [{ maakLijstPdf }, { materiaalRegels }, { herkomstVan }] = await Promise.all([import('./lijstPdf'), import('./materiaal'), import('../maps/stijl')]);
+    const elementenMap = new Map(metTekeningen(f.elementen || []).map((e) => [e.id, e]));
+    const std = f.plan?.instellingen?.leveranciers || null;
+    const regels = materiaalRegels({ plan: f.plan, leverancier: lev.naam, items: (f.items || []).filter((i) => !i.vast), elementenMap, lagenMap: new Map((f.lagen || []).map((l) => [l.id, l])), herkomst: (i) => herkomstVan(i, elementenMap.get(i.element_id), std) });
+    maakLijstPdf({ plan: f.plan, leverancier: lev.naam, wat: sl.wat, regels }).save(`Leverfiche ${lev.naam} ${f.plan.naam}.pdf`);
   };
   const deelAdres = sl.deel_token && typeof window !== 'undefined' ? `${window.location.origin}/d/l/${sl.deel_token}` : '';
   const deel = () => metBezig(async () => {
@@ -544,7 +548,7 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
           {weergave === 'klassiek' && <Seg waarde={groeperen} onChange={setGroeperen} label="Groeperen" opties={[['soort', 'Soort'], ['locatie', 'Laag'], ['groep', 'Groep'], ['levering', 'Levering'], ['geen', 'Geen']]} />}
           <Documenten opties={[
             ['Bestelling', 'Excel: aantal, wat, groep, locatie, en per item waar het staat (Google Maps)', onExcel],
-            ['Leverfiche', 'PDF: wat, waar en wanneer per levering of opbouw', leverfichePdf],
+            ['Leverfiche', 'PDF: de lijst, met wat, aantal, levering, ophaling, leverpunt en opmerking', leverfichePdf],
             ...(heeftLeverpunten ? [['Leverplan', 'PDF: per levering een blad met kaartje van het leverpunt, foto en lijst', leverplanDoc]] : []),
             ['Dossier', 'PDF: materialen en reserveringen, leverplan, en de stroomkasten en waterpunten die je van hen gebruikt', dossierDoc],
             ...(s ? [[sl.deel_token ? 'Deellink kopiëren' : 'Deellink maken', 'De leverfiche online, zonder login, altijd de laatste stand', deel]] : []),
