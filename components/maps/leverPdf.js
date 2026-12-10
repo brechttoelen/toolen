@@ -41,10 +41,10 @@ async function kaartMaker(plan, centrum) {
   map.addLayer({ id: 'lv-rand', type: 'line', source: 'lv-rand', layout: { 'line-join': 'round' }, paint: { 'line-color': LEVER_KLEUR, 'line-width': 3.5 } });
   return {
     zetPlan(vormen, labels) { try { zorgVoorPatronen(map, vormen.features, labels.features); } catch { /* zonder patronen */ } map.getSource('fm-vormen').setData(vormen); map.getSource('fm-labels').setData(labels); },
-    async beeld(randen, kader, hoogteMm, { maxZoom = 19.5, rand = 70 } = {}) {
+    async beeld(randen, kader, hoogteMm, { maxZoom = 18.5, rand = 110 } = {}) {
       doos.style.height = `${hoogteMm * PX}px`; map.resize();
       map.getSource('lv-rand').setData(randen);
-      if (kader[0] === kader[2] && kader[1] === kader[3]) map.jumpTo({ center: [kader[0], kader[1]], zoom: 18 });
+      if (kader[0] === kader[2] && kader[1] === kader[3]) map.jumpTo({ center: [kader[0], kader[1]], zoom: 17.5 });
       else map.fitBounds([[kader[0], kader[1]], [kader[2], kader[3]]], { padding: rand, maxZoom, duration: 0 });
       await wachtKlaar(map);
       try { return map.getCanvas().toDataURL('image/jpeg', 0.84); } catch { return null; }
@@ -98,8 +98,8 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
   try {
     // Het plan op de kaart: alles behalve binnenplannen, kabels en darmen. Niet gedimd, de geleverde elementen krijgen een rand.
     const planItems = items.filter((i) => !i.verborgen && i.geometrie && !i.velden?.binnen && i.velden?.stroom?.rol !== 'kabel' && !i.velden?.water?.darm);
-    const { vormen, labels } = naarGeojson(planItems, lagenMap, elementenMap, { verbergElementen: plan?.instellingen?.verborgen_elementen, camNamen: false });
-    km.zetPlan(vormen, { type: 'FeatureCollection', features: [] }); void labels;
+    // Per blad staan enkel de elementen van dat leverpunt (of van die leverancier) op de luchtfoto: de rest van het plan leidt af.
+    const toonEnkel = (ids) => { const set = new Set(ids); const { vormen } = naarGeojson(planItems.filter((i) => set.has(i.id)), lagenMap, elementenMap, { camNamen: false }); km.zetPlan(vormen, { type: 'FeatureCollection', features: [] }); };
     const totaal = groepen.reduce((t, g) => t + g.punten.length + (enkel ? 0 : 1), 0); let nr = 0;
     for (const g of groepen) {
       const fc = (features) => ({ type: 'FeatureCollection', features });
@@ -110,7 +110,8 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
         tekst([plan.naam, plan.editie_naam, plan.locatie].filter(Boolean).join(' · '), M, 28, { maat: 9, kleur: GRIJS, breed: B });
         const kh = 118; const ky = 33;
         let k = [Infinity, Infinity, -Infinity, -Infinity]; for (const p of g.punten) { const q = leverKader(p, itemsMap); k = [Math.min(k[0], q[0]), Math.min(k[1], q[1]), Math.max(k[2], q[2]), Math.max(k[3], q[3])]; }
-        const beeld = await km.beeld(fc(g.punten.flatMap((p) => leverGeojson([p], itemsMap, { gekozen: p.id }).randen.features)), k, kh, { maxZoom: 18.5 });
+        toonEnkel(g.punten.flatMap((p) => p.items || []));
+        const beeld = await km.beeld(fc(g.punten.flatMap((p) => leverGeojson([p], itemsMap, { gekozen: p.id }).randen.features)), k, kh, { maxZoom: 18, rand: 110 });
         if (beeld) doc.addImage(beeld, 'JPEG', M, ky, B, kh); kader(M, ky, B, kh);
         for (const p of g.punten) { const [x, y] = km.punt(p.punt, M, ky); merkMidden(p, Math.max(M + 4, Math.min(M + B - 4, x)), Math.max(ky + 4, Math.min(ky + kh - 4, y))); }
         let y = ky + kh + 9;
@@ -138,7 +139,8 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
         feit('Contact', [p.contact, p.tel].filter(Boolean).join(' · '), M, 41); feit('Uitzetten door', p.uitzetten, M + B / 2, 41);
         const ky = 46.5; const kh = 100;
         const d = leverGeojson([p], itemsMap, { gekozen: p.id });
-        const beeld = await km.beeld(d.randen, leverKader(p, itemsMap), kh);
+        toonEnkel(p.items || []);
+        const beeld = await km.beeld(d.randen, leverKader(p, itemsMap), kh, { maxZoom: 18.5, rand: 190 });
         if (beeld) doc.addImage(beeld, 'JPEG', M, ky, B, kh); kader(M, ky, B, kh);
         { const [x, y] = km.punt(p.punt, M, ky); const mx = Math.max(M + 5, Math.min(M + B - 5, x)); const my = Math.max(ky + 5, Math.min(ky + kh - 5, y)); merkMidden(p, mx, my, true, 8); doc.setFillColor(255, 255, 255); const t = 'Lossen hier'; doc.setFont('helvetica', 'bold'); doc.setFontSize(8); const tw = doc.getTextWidth(t) + 3; const tx = mx + 5.5 + tw > M + B ? mx - 5.5 - tw : mx + 5.5; doc.rect(tx, my - 2.8, tw, 5.6, 'F'); tekst(t, tx + 1.5, my + 1.1, { maat: 8, vet: true }); }
         let y = ky + kh + 5;
@@ -156,7 +158,7 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
         const rij = (c, vet = false, kleur = ZWART) => { tekst(c[0], M, y, { maat: vet ? 8 : 9, vet, kleur, breed: B - 30 }); tekst(c[1], M + B, y, { maat: vet ? 8 : 9, vet: true, kleur, rechts: true }); };
         rij(['Wat', 'Aantal'], true, GRIJS); y += 2.5; lijn(M, y, M + B, y); y += 5.5;
         const inh = leverInhoud(p, itemsMap, elementenMap, lagenMap);
-        for (const r of inh) { if (y > H - 16) { voet(g.naam); doc.addPage(); y = 22; } rij([r.naam, String(r.aantal || `${Math.round(r.meter)} m`)]); y += 2.4; lijn(M, y, M + B, y, [238, 240, 243]); y += 5; }
+        for (const r of inh) { if (y > H - 16) { voet(g.naam); doc.addPage(); y = 22; } rij([r.extra ? `${r.naam} · ${r.extra}` : r.naam, String(r.aantal || `${Math.round(r.meter)} m`)]); y += 2.4; lijn(M, y, M + B, y, [238, 240, 243]); y += 5; }
         if (!inh.length) tekst('Nog niets gekoppeld aan dit leverpunt.', M, y, { kleur: GRIJS });
         voet(g.naam);
       }

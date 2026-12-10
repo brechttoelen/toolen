@@ -5913,7 +5913,13 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           })()}
           {leverKies && (
             <div className="fm-penseelbalk" role="status">
-              <span><b>{leverKies.soort === 'nieuw' ? `Leverpunt voor ${leverKies.ids.length} ${leverKies.ids.length === 1 ? 'element' : 'elementen'}` : leverTitel(leverpunten.find((l) => l.id === leverKies.lpId))}</b> · {leverKies.soort === 'nieuw' ? 'klik waar ze gelost worden, of op een bestaand leverpunt' : leverKies.soort === 'verplaats' ? 'klik op de nieuwe plek' : 'klik de elementen aan die hier geleverd worden'}{leverKies.soort !== 'items' ? ' · Esc stopt' : ''}</span>
+              <span><b>{leverKies.soort === 'nieuw' ? `Leverpunt voor ${leverKies.ids.length} ${leverKies.ids.length === 1 ? 'element' : 'elementen'}` : leverTitel(leverpunten.find((l) => l.id === leverKies.lpId))}</b> · {leverKies.soort === 'nieuw' ? 'klik waar ze gelost worden, op een bestaand leverpunt, of kies Op de plek zelf' : leverKies.soort === 'verplaats' ? 'klik op de nieuwe plek' : 'klik de elementen aan die hier geleverd worden'}{leverKies.soort !== 'items' ? ' · Esc stopt' : ''}</span>
+              {leverKies.soort === 'nieuw' && <button className="fm-knop klein zwart" title="Het leverpunt komt op het element zelf: leveren en plaatsen op die plek" onClick={() => {
+                const k = leverKies; const kd = geo.kader(k.ids.map((id) => itemsMap.get(id)?.geometrie).filter(Boolean)); if (!kd) return;
+                const r = maakLeverpunt(leverLijst(st.current.plan), [(kd[0] + kd[2]) / 2, (kd[1] + kd[3]) / 2], k.ids, { bestemming: 'Leveren en plaatsen op deze plek', leverancier: leverancierVoorstel(k.ids, itemsMap, elementenMap, levStd) });
+                zetLeverpunten(() => r.lijst); setLeverKies(null);
+                const g = st.current.geselecteerd; if (g) { try { tdRef.current?.deselectFeature(g); } catch {} } setGeselecteerd(null); setExtra([]); setLever({ id: r.lp.id });
+              }}>Op de plek zelf</button>}
               <button className={`fm-knop klein${leverKies.soort === 'items' ? ' zwart' : ''}`} onClick={() => { const k = leverKies; setLeverKies(null); if (k.soort === 'items') { const g = st.current.geselecteerd; if (g) { try { tdRef.current?.deselectFeature(g); } catch {} } setGeselecteerd(null); setExtra([]); setLever({ id: k.lpId }); } }}>{leverKies.soort === 'items' ? 'Klaar' : 'Annuleren'}</button>
             </div>
           )}

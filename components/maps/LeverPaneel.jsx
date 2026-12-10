@@ -138,7 +138,7 @@ export default function LeverPaneel({ plan, items, elementenMap, lagenMap, schri
         <Veld titel="Telefoon" type="tel" waarde={lp.tel} schrijven={schrijven} onZet={(v) => zet({ tel: v })} />
       </div>
       <div style={{ ...kop, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 60px', gap: 8 }}><span>Wat hier geleverd wordt</span><span style={{ textAlign: 'right' }}>Aantal</span></div>
-      {inh.map((r) => <div key={r.sleutel} role="button" tabIndex={0} onClick={() => onKiesItem?.(r.ids)} onKeyDown={(e) => { if (e.key === 'Enter') onKiesItem?.(r.ids); }} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 60px', gap: 8, padding: '8px 12px', borderTop: '1px solid #EEF0F3', cursor: 'pointer' }}><span>{r.naam}</span><b style={{ textAlign: 'right' }}>{r.aantal || `${Math.round(r.meter)} m`}</b></div>)}
+      {inh.map((r) => <div key={r.sleutel} role="button" tabIndex={0} onClick={() => onKiesItem?.(r.ids)} onKeyDown={(e) => { if (e.key === 'Enter') onKiesItem?.(r.ids); }} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 60px', gap: 8, padding: '8px 12px', borderTop: '1px solid #EEF0F3', cursor: 'pointer' }}><span>{r.naam}{r.extra ? <span style={{ color: G }}> · {r.extra}</span> : null}</span><b style={{ textAlign: 'right' }}>{r.aantal || `${Math.round(r.meter)} m`}</b></div>)}
       {!inh.length && <div style={{ padding: '8px 12px', color: G }}>Nog niets gekoppeld.</div>}
       <div style={{ padding: 12, display: 'flex', gap: 8, flexWrap: 'wrap', borderTop: `1px solid ${L}` }}>
         {schrijven && <button type="button" style={zwart} onClick={() => onItems?.(lp.id)}>Items toevoegen</button>}

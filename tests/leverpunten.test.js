@@ -44,6 +44,17 @@ describe('leverpunten', () => {
     expect(inhoudTekst(rijen)).toBe('20 Dranghek 2,5 m, 1 Tent 3 × 3');
   });
 
+  it('een tent per travee telt als één tent', () => {
+    const kt = { id: 'el-kt', naam: 'Kadertent 6 m breed (per travee 5 m)', categorie: 'Tenten', tekenwijze: 'schaal', breedte_m: 6, diepte_m: 5, eigenschappen: { module: { b: 6, d: 5 } } };
+    const m = new Map([[kt.id, kt]]);
+    const t = (id) => ({ id, element_id: kt.id, parameters: { midden: [2.9, 51.2], breedte: 6, diepte: 15, rot: 0 }, geometrie: { type: 'Polygon', coordinates: [[[2.9, 51.2], [2.90009, 51.2], [2.90009, 51.20013], [2.9, 51.20013], [2.9, 51.2]]] } });
+    const its = new Map([['t1', t('t1')], ['t2', t('t2')]]);
+    const { lp } = maakLeverpunt([], [2.9, 51.2], ['t1', 't2']);
+    const r = leverInhoud(lp, its, m)[0];
+    expect(r.aantal).toBe(2);
+    if (r.traveeen) expect(r.extra).toBe(`${r.traveeen} traveeën samen`);
+  });
+
   it('stelt de leverancier van de elementen voor', () => {
     expect(leverancierVoorstel(['a', 'b', 'c'], im, elementen)).toBe('Stad Oostende');
     expect(leverancierVoorstel([], im, elementen)).toBe('');

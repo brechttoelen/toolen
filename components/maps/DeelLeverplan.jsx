@@ -30,7 +30,7 @@ function Kaart({ plan, punten, itemsMap, vol, gekozen, onKies, t }) {
       el.addEventListener('click', (e) => { e.stopPropagation(); nu.current.onKies(p.id); });
       x.markers.push(new x.maplibregl.Marker({ element: el }).setLngLat(p.punt).addTo(x.map));
     }
-    if (gek) { const b = leverKader(gek, s.itemsMap); if (b[0] === b[2] && b[1] === b[3]) x.map.jumpTo({ center: gek.punt, zoom: 18 }); else x.map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 50, maxZoom: 19.5, duration: 0 }); }
+    if (gek) { const b = leverKader(gek, s.itemsMap); if (b[0] === b[2] && b[1] === b[3]) x.map.jumpTo({ center: gek.punt, zoom: 18 }); else x.map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 70, maxZoom: 18.5, duration: 0 }); }
     else if (s.punten.length === 1) x.map.jumpTo({ center: s.punten[0].punt, zoom: 17 });
     else if (s.punten.length) { const b = s.punten.reduce((a, p) => [Math.min(a[0], p.punt[0]), Math.min(a[1], p.punt[1]), Math.max(a[2], p.punt[0]), Math.max(a[3], p.punt[1])], [Infinity, Infinity, -Infinity, -Infinity]); x.map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 50, maxZoom: 18, duration: 0 }); }
   };
@@ -108,7 +108,7 @@ export default function DeelLeverplan({ token, deel, taal = 'nl' }) {
                 {p.uitzetten && <div><b>{t.uitzetten}</b> {p.uitzetten}</div>}
                 {p.opmerking && <div style={{ padding: 10, border: '1px solid #98A2B3', whiteSpace: 'pre-wrap' }}><b style={{ display: 'block', marginBottom: 2 }}>{t.opmerking}</b>{p.opmerking}</div>}
                 {p.foto && <button type="button" onClick={() => setGroot(p.foto)} aria-label={t.foto} style={{ all: 'unset', cursor: 'zoom-in', display: 'block' }}><img src={publiekeUrl(p.foto)} alt={t.foto} loading="lazy" style={{ width: '100%', maxHeight: 320, objectFit: 'contain', background: '#F1F3F6', display: 'block' }} /></button>}
-                {inh.length > 0 && <div>{inh.map((r) => <div key={r.sleutel} style={{ display: 'flex', gap: 10, padding: '7px 0', borderTop: '1px solid #EEF0F3' }}><span style={{ flex: 1 }}>{r.naam}</span><b>{r.aantal || `${Math.round(r.meter)} m`}</b></div>)}</div>}
+                {inh.length > 0 && <div>{inh.map((r) => <div key={r.sleutel} style={{ display: 'flex', gap: 10, padding: '7px 0', borderTop: '1px solid #EEF0F3' }}><span style={{ flex: 1 }}>{r.naam}{r.extra ? <span style={{ color: G }}> · {r.extra}</span> : null}</span><b>{r.aantal || `${Math.round(r.meter)} m`}</b></div>)}</div>}
                 <div style={{ display: 'flex', gap: 8 }}>
                   <a href={routeUrl(p)} target="_blank" rel="noreferrer" style={{ ...knop, background: '#101828', color: '#fff' }}>{t.route}</a>
                   {p.tel && <a href={`tel:${String(p.tel).replace(/[^+\d]/g, '')}`} style={{ ...knop, border: '1px solid #C4CAD4', background: '#fff', color: '#101828' }}>{t.bel}{p.contact ? ` ${p.contact.split(/[ ·,]/)[0]}` : ''}</a>}

@@ -45,14 +45,16 @@ export function leverInhoud(lp, itemsMap, elementenMap = new Map(), lagenMap = n
     const naam = el?.naam || it.naam || 'Vorm';
     let m = {}; try { m = maten(it, el); } catch { /* vorm zonder maten */ }
     const lijn = it.geometrie?.type === 'LineString';
-    const stuks = m.stuks != null ? m.stuks : (lijn && !el ? 0 : 1);
+    // Een tent per travee is één tent: de traveeën staan erbij, maar het aantal is het aantal tenten.
+    const tent = !lijn && m.stuks > 1 && /tent/i.test(`${el?.categorie || ''} ${el?.naam || ''}`) && /travee/i.test(el?.naam || '');
+    const stuks = tent ? 1 : m.stuks != null ? m.stuks : (lijn && !el ? 0 : 1);
     const sl = el ? `el:${el.id}` : `vrij:${naam}`;
-    const r = rijen.get(sl) || { sleutel: sl, naam, aantal: 0, meter: 0, ids: [], lagen: new Set() };
-    r.aantal += stuks; if (lijn && m.lengte) r.meter += m.lengte; r.ids.push(id);
+    const r = rijen.get(sl) || { sleutel: sl, naam, aantal: 0, meter: 0, traveeen: 0, ids: [], lagen: new Set() };
+    r.aantal += stuks; if (tent) r.traveeen += m.stuks; if (lijn && m.lengte) r.meter += m.lengte; r.ids.push(id);
     const laag = lagenMap.get(it.laag_id)?.naam; if (laag) r.lagen.add(laag);
     rijen.set(sl, r);
   }
-  return [...rijen.values()].map((r) => ({ ...r, lagen: [...r.lagen] })).sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
+  return [...rijen.values()].map((r) => ({ ...r, extra: r.traveeen ? `${r.traveeen} traveeën samen` : '', lagen: [...r.lagen] })).sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
 }
 export const inhoudTekst = (rijen) => rijen.map((r) => `${r.aantal || (r.meter ? `${Math.round(r.meter)} m` : 1)} ${r.naam}`).join(', ');
 
