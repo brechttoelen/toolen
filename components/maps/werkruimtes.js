@@ -203,6 +203,19 @@ export const WERKRUIMTES = [
     ],
     exports: [],
   },
+  {
+    // Water: darmen van een hydrant of tappunt (vaste aansluiting) naar de verbruikers, eventueel via een verdeler.
+    // Wat waar aan hangt volgt uit de tekening (water.js); de vaste aansluitingen staan hier altijd aan.
+    id: 'water', accent: '#0284C7', icoon: 'druppel', naam: 'Water', beta: true, kleur: '#0284C7', toets: '7', tab: null,
+    tools: [
+      { id: 'selecteer' },
+      { id: 'waterdarm', naam: 'Darm', icoon: 'lijn', lijn: { naam: 'Waterdarm', stijl: { kleur: '#0284C7', dikte: 3, wit_rand: true }, velden: { water: { darm: true } }, laag: /^water$/i, laagNaam: 'Water', laagKleur: '#0284C7' }, uitleg: 'Klik op een hydrant of tappunt, klik de bochten, eindig op de verbruiker (dubbelklik = klaar)' },
+      { id: 'waterverdeler', naam: 'Verdeler', icoon: 'punt', punt: { naam: 'Verdeler', stijl: { kleur: '#0284C7', label: true }, velden: { water: { verdeler: 3 } }, laag: /^water$/i, laagNaam: 'Water', laagKleur: '#0284C7' }, uitleg: 'Klik waar de verdeler ligt · leg er de darmen tegen' },
+      { id: 'vast', naam: 'Waterpunt', icoon: 'druppel' },
+      { id: 'meten', naam: 'Meten' },
+    ],
+    exports: [],
+  },
 ];
 export const werkruimteOp = (id) => WERKRUIMTES.find((w) => w.id === id) || WERKRUIMTES[0];
 
@@ -228,6 +241,8 @@ export function relevanteItems(wrId, { plan, items, lagenMap, elementenMap, modu
     for (const it of items) if (stroomVan(it, el(it)).rol || /stroom|elektr/.test(laagNaam(it)) || /kabelgoot|kabelbrug/i.test(el(it)?.naam || '')) set.add(it.id);
   } else if (wrId === 'branding') {
     for (const it of items) if (dragerVan(el(it)) || /branding|doek|sponsor/.test(laagNaam(it))) set.add(it.id);
+  } else if (wrId === 'water') {
+    for (const it of items) if (it.velden?.water || /^water/.test(laagNaam(it))) set.add(it.id);
   } else if (wrId === 'tv') {
     for (const it of items) {
       const e = el(it);

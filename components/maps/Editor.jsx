@@ -971,6 +971,8 @@ export default function Editor({ planId }) {
   // Vaste aansluitingen als lagen (stroomkasten, waterpunten, hydranten): per gebruiker en plan aan of uit.
   const [vastUit, setVastUit] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem(`fm-vastuit-${planId}`) || '[]')); } catch { return new Set(); } });
   const wisselVastUit = (id) => setVastUit((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); try { localStorage.setItem(`fm-vastuit-${planId}`, JSON.stringify([...n])); } catch { /* geen opslag */ } return n; });
+  // Eén knop: alle vaste aansluitingen aan, of (als alles al aan staat) alles uit.
+  const zetVastAlles = () => setVastUit((o) => { const n = o.size ? new Set() : new Set(VA_GROEPEN.map((g) => g.id)); try { localStorage.setItem(`fm-vastuit-${planId}`, JSON.stringify([...n])); } catch { /* geen opslag */ } return n; });
   const chatRef = useRef(null);
   berichtRef.current = (m) => { if (m?.soort === 'aankondiging') { bewaarAllesNu(); setAankondiging(m); } };
   useEffect(() => { if (!laden && profiel?.id) sindsVorigBezoek(planId, profiel.id).then((b) => b && setBezoek(b)).catch(() => {}); }, [laden, profiel?.id, planId]);
@@ -3878,7 +3880,7 @@ export default function Editor({ planId }) {
     const map = mapRef.current;
     if (!map || !kaartKlaar) return undefined;
     zorgVoorVaIconen(map);
-    const data = naarGeojsonVa([...vast.filter((v) => werkruimte === 'stroom' || !vastUit.has(vaGroep(v))), ...(vastSel && !vastSel.id ? [{ ...vastSel, id: 'nieuw', naam: vastSel.naam || 'Nieuw', soort: vastSel.soort || 'straatkast' }] : [])], { gekozen: vastMeer.length ? new Set(vastMeer) : vastSel?.id || (vastSel ? 'nieuw' : null) });
+    const data = naarGeojsonVa([...vast.filter((v) => werkruimte === 'stroom' || werkruimte === 'water' || !vastUit.has(vaGroep(v))), ...(vastSel && !vastSel.id ? [{ ...vastSel, id: 'nieuw', naam: vastSel.naam || 'Nieuw', soort: vastSel.soort || 'straatkast' }] : [])], { gekozen: vastMeer.length ? new Set(vastMeer) : vastSel?.id || (vastSel ? 'nieuw' : null) });
     if (map.getSource('fm-va')) map.getSource('fm-va').setData(data);
     else {
       map.addSource('fm-va', { type: 'geojson', data });
@@ -5712,7 +5714,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 <Lagenpaneel lagen={lagen} items={items} actieveLaag={actieveLaag} schrijven={schrijven}
                   onKies={setActieveLaag} onWijzig={wijzigLaag} onNieuw={nieuweLaag} onVerwijder={verwijderLaag} onRuimOp={ruimLegeLagenOp} onVolgorde={herschikLagen}
                   legeMappen={plan.instellingen?.mappen || []} onLegeMappen={(lijst) => wijzigPlan({ instellingen: { ...(plan.instellingen || {}), mappen: lijst } })}
-                  vasteLagen={vast.length ? { altijd: werkruimte === 'stroom', onZicht: wisselVastUit, groepen: VA_GROEPEN.map((g) => ({ ...g, n: vast.filter((v) => vaGroep(v) === g.id).length, zicht: !vastUit.has(g.id) })).filter((g) => g.n) } : null} geselecteerd={geselecteerd} extra={extra} onKiesItems={(ids) => { setGeselecteerd(ids[0] || null); setExtra(ids.slice(1)); }} onKiesItem={kiesItemOpKaart} groepNaam={groepNaam} onKiesGroep={kiesGroepOpKaart} onGroepNaam={vraagGroepNaam}
+                  vasteLagen={vast.length ? { altijd: werkruimte === 'stroom' || werkruimte === 'water', onZicht: wisselVastUit, onAlles: zetVastAlles, groepen: VA_GROEPEN.map((g) => ({ ...g, n: vast.filter((v) => vaGroep(v) === g.id).length, zicht: !vastUit.has(g.id) })).filter((g) => g.n) } : null} geselecteerd={geselecteerd} extra={extra} onKiesItems={(ids) => { setGeselecteerd(ids[0] || null); setExtra(ids.slice(1)); }} onKiesItem={kiesItemOpKaart} groepNaam={groepNaam} onKiesGroep={kiesGroepOpKaart} onGroepNaam={vraagGroepNaam}
                   elementenMap={elementenMap} verbergElementen={plan.instellingen?.verborgen_elementen || []}
                   onVerbergElementen={(lijst) => { wijzigPlan({ instellingen: { ...(plan.instellingen || {}), verborgen_elementen: lijst } }); setTimeout(syncTd, 50); }}
                   onItemZicht={(id, zicht) => { wijzigItem(id, { verborgen: !zicht }); setTimeout(syncTd, 0); }}

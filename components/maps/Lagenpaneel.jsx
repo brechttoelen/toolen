@@ -357,7 +357,8 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
               <span className="tel">{g.n}</span>
             </div>
           ))}
-          {vasteLagen.altijd && <div className="fm-sub" style={{ padding: '2px 12px 8px' }}>In de werkplek Elektriciteit staan ze altijd aan.</div>}
+          {!vasteLagen.altijd && vasteLagen.onAlles && <div style={{ padding: '4px 12px 8px' }}><button type="button" className="fm-knop klein" onClick={vasteLagen.onAlles}>{vasteLagen.groepen.every((g) => g.zicht) ? 'Alle vaste aansluitingen verbergen' : 'Alle vaste aansluitingen tonen'}</button></div>}
+          {vasteLagen.altijd && <div className="fm-sub" style={{ padding: '2px 12px 8px' }}>In de werkplekken Elektriciteit en Water staan ze altijd aan.</div>}
         </div>
       )}
       {typesInPlan.length > 0 && (

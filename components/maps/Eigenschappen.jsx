@@ -20,7 +20,7 @@ import { trapKeuze } from './tekening';
 import { heeftModule } from './merk';
 import { LaagOpties } from './laagOpties';
 import { vraagTekst } from './dialoog';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { parcoursKant, andereKant, pootjesKant } from './hekzijde';
 import { isDeurElement, isPoortElement, deurLijnId, deurBreedte, schuifOpening, deurPlaats } from './deur';
 import { afstandVan, effectieveStijl, tekeningZijdig, maten, matenTekst, modules, KLEUREN, VULLINGEN, toebehorenTelling, toebehorenVan, toebehorenInst, driehoekPlekken, nadenVan, doekRuns, overlapVan, overlapKanten, overlapLangs, padMaat, isRijpad, bochtStraal, verspringVan, heeftFracties, fractiesVan, toegelatenFracties, fractieVan, rijenVan, isTotem, isPaneel, isVlag, isVlagHek, isFrame, isDrape, totemPanelen, TOTEM_ZIJDEN, herkomstVan, trussDoek, zijdenVan, moduleMaat, hellingVan, inBanen, tentVloerItem, hulpKleur, toebehorenNaam, VOERTUIGKLEUREN , lintMeter, isHekElement , openingenVanItem } from './stijl';
@@ -50,6 +50,7 @@ import { isPubliekeStructuur, capaciteit, instBrand } from './veiligheid';
 import { sorteerCategorieen } from './categorieen';
 import { familieVan, BOUWFAMILIES } from './familie';
 import { ContainerBlok } from './ContainerStudio';
+import { waterBerekening, isDarm, isVerdeler, DARM_STUK } from './water';
 import { isContainerDeel } from './containerbouw';
 import { magModule } from './modules';
 import { PaneelKop, Kern, PaneelTabs } from './Paneel';
@@ -146,6 +147,7 @@ export default function Eigenschappen(props) {
   const trussDoeken = alleDoeken.filter((d) => dragerVanOntwerp(d) === 'truss');
   const frameDoeken = alleDoeken.filter((d) => dragerVanOntwerp(d) === 'frame');
   const drapeDoeken = alleDoeken.filter((d) => dragerVanOntwerp(d) === 'drape');
+  const water = useMemo(() => waterBerekening({ items, vast, elementenMap }), [items, vast, elementenMap]);
   const [raster, setRaster] = useState({ rijen: 2, kolommen: 4, x: 2, y: 2 });
   const [langs, setLangs] = useState({ element: '', interval: 10 });
   const [vakKeuze, setVakKeuze] = useState([]); // gekozen vakken in een vlakvullend element ('i,j'); Ctrl/Shift: meerdere
@@ -746,6 +748,32 @@ export default function Eigenschappen(props) {
               </select>
               {vm && <span className="fm-sub">{vm.stuks} × {vEl.naam} · zichtbaar als raster in de tent, telt mee in de stuklijst</span>}
             </label>
+          );
+        })()}
+        {(() => {
+          // Water: wat aan deze darm, verdeler of verbruiker hangt, afgeleid uit de tekening.
+          const w = water.perItem.get(item.id); const vw = item.velden?.water || null;
+          if (!w && !vw) return null;
+          const m = (x) => `${Math.round(x).toLocaleString('nl-BE')} m`;
+          const meld = water.meldingen.filter((x) => x.ids.includes(item.id));
+          return (
+            <div className="fm-sectie">
+              <div className="fm-kop">Water</div>
+              {isDarm(item) && w?.darm && <>
+                <div className="fm-tr-feit"><span>Lengte</span><b>{m(w.darm.lengte)} · {w.darm.stuks} × {DARM_STUK} m</b></div>
+                {w.darm.bron && <div className="fm-tr-feit"><span>Van</span><b>{w.darm.van}</b></div>}
+                {w.darm.bron && <div className="fm-tr-feit"><span>Naar</span><b>{w.darm.naar}</b></div>}
+              </>}
+              {isVerdeler(item) && <label className="fm-sub" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>Uitgangen
+                <select className="fm-in" value={Number(vw?.verdeler) || 3} disabled={!schrijven} onChange={(e) => onWijzig({ velden: { ...(item.velden || {}), water: { ...(vw || {}), verdeler: Number(e.target.value) } } })}>{[2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
+              {!isDarm(item) && !isVerdeler(item) && <>
+                {w?.bron && <div className="fm-tr-feit"><span>Aanvoer van</span><b>{w.bron.naam || 'Waterpunt'}</b></div>}
+                {w?.bron && <div className="fm-tr-feit"><span>Darm</span><b>{m(w.lengte)}</b></div>}
+                <label className="fm-sub" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>Verbruik in m³ per uur
+                  <input className="fm-in" style={{ width: 80 }} inputMode="decimal" disabled={!schrijven} defaultValue={vw?.verbruik ?? ''} key={`${item.id}${vw?.verbruik ?? ''}`} onBlur={(e) => { const v = Number(String(e.target.value).replace(',', '.')); const nieuw = Number.isFinite(v) && v > 0 ? v : null; if ((vw?.verbruik ?? null) !== nieuw) { const { verbruik: _v, ...r } = vw || {}; const wn = nieuw != null ? { ...r, verbruik: nieuw } : r; const { water: _w, ...rest } = item.velden || {}; onWijzig({ velden: Object.keys(wn).length ? { ...rest, water: wn } : rest }); } }} /></label>
+              </>}
+              {meld.map((x, k) => <div key={k} className={`fm-melding ${x.soort === 'fout' ? 'fout' : ''}`} style={{ marginTop: 6 }}>{x.tekst}</div>)}
+            </div>
           );
         })()}
         {isContainerDeel(el) && item.parameters?.midden && <ContainerBlok it={item} el={el} items={items} elementen={elementen} elementenMap={elementenMap} schrijven={schrijven} onActie={onActie} />}
