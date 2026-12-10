@@ -373,7 +373,7 @@ export default function Delen({
               const namen = [...new Set([...leverLijst(plan).map((l) => String(l.leverancier || '').trim()), ...(Array.isArray(plan?.instellingen?.reserveringen) ? plan.instellingen.reserveringen.map((r) => String(r.leverancier || '').trim()) : []), ...(leveranciers || []).map((l) => String(l.naam || l || '').trim())].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'nl'));
               const openen = async () => {
                 if (ds) { setDs(null); return; }
-                setDs({ partij: namen.find((n) => /^(stad|gemeente)\b/i.test(n)) || namen[0] || '', delen: { overzicht: true, materialen: true, leverplan: true, stroom: true, water: true }, beheer: null, g: null, bezig: '', fout: '' });
+                setDs({ partij: namen.find((n) => /^(stad|gemeente)\b/i.test(n)) || namen[0] || '', delen: { overzicht: false, materialen: true, leverplan: true, stroom: true, water: true }, beheer: null, g: null, bezig: '', fout: '' });
                 try { const m = await import('./dossierPdf'); const g = await m.dossierGegevens({ plan, items, lagen, elementenMap }); setDs((d) => (d ? { ...d, g, beheer: g.beheerders.filter((b) => b === 'stad'), namen: Object.fromEntries(g.beheerders.map((b) => [b, m.beheerderNaam(b)])) } : d)); }
                 catch (e) { setDs((d) => (d ? { ...d, fout: `De kasten en waterpunten konden niet geladen worden: ${e?.message || e}` } : d)); }
               };

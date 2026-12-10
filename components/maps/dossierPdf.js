@@ -112,7 +112,8 @@ export async function dossierPdf({ plan, items, lagen = [], elementenMap = new M
     const resVan = res.map((r) => r.van).filter(Boolean).sort()[0]; const resTot = res.map((r) => r.tot).filter(Boolean).sort().pop();
     const watVan = water.map((p) => p.van).filter(Boolean).sort()[0]; const watTot = water.map((p) => p.tot).filter(Boolean).sort().pop();
 
-    if (delen.overzicht !== false) {
+    // Het overzichtsblad (samenvatting met kaartje) komt er enkel in als het uitdrukkelijk gevraagd wordt.
+    if (delen.overzicht === true) {
       voortgang('Overzicht…');
       blad(`Dossier ${naam}`, [plan.naam, plan.editie_naam, plan.locatie].filter(Boolean).join(' · '));
       const rijen = [];
