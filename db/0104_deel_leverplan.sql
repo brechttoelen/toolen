@@ -48,7 +48,7 @@ begin
     'elementen', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'naam', b.naam, 'categorie', b.categorie, 'tekenwijze', b.tekenwijze,
                              'breedte_m', b.breedte_m, 'diepte_m', b.diepte_m, 'eenheid_m', b.eenheid_m, 'hoogte_m', b.hoogte_m, 'stijl', b.stijl, 'icoon', b.icoon,
                              'eigenschappen', coalesce((select jsonb_object_agg(e.key, e.value) from jsonb_each(b.eigenschappen) e
-                                where e.key in ('tekening_ref', 'tekening', 'doek', 'doek_kleur', 'kleur', 'afmeting', 'fietsen_per_stuk', 'module', 'banen', 'helling', 'stapelbaar', 'rijen_standaard', 'tekening_rekken')), '{}'::jsonb)))
+                                where e.key in ('tekening_ref', 'tekening', 'doek', 'doek_kleur', 'kleur', 'afmeting', 'fietsen_per_stuk', 'module', 'banen', 'helling', 'stapelbaar', 'rijen_standaard', 'tekening_rekken', 'telt_als')), '{}'::jsonb)))
                              from maps.bibliotheek b where b.id in (select i.element_id from maps.items i where i.plan_id = pl.id and i.id = any(v_ids))), '[]'::jsonb));
 end $$;
 grant execute on function maps.deel_link_leverplan(text, text) to anon, authenticated;

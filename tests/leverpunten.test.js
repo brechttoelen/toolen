@@ -57,6 +57,15 @@ describe('leverpunten', () => {
     expect(r.naam).toBe('Kadertent 6 × 15 m');
   });
 
+  it('varianten met telt_als staan samen op één regel', () => {
+    const a1 = { id: 'n2', naam: 'Fietsnadar 2,5 m (6 fietsen)', tekenwijze: 'lijn', eenheid_m: 2.5, eigenschappen: { telt_als: 'Fietsnadar 2,5 m' } };
+    const a2 = { id: 'n1', naam: 'Fietsnadar 2,5 m, één kant (3 fietsen)', tekenwijze: 'lijn', eenheid_m: 2.5, eigenschappen: { telt_als: 'Fietsnadar 2,5 m' } };
+    const l = (id, el) => ({ id, element_id: el, geometrie: { type: 'LineString', coordinates: [[2.9, 51.2], [2.9 + 25 / 69800, 51.2]] } });
+    const its = new Map([['p', l('p', 'n2')], ['q', l('q', 'n1')]]);
+    const { lp } = maakLeverpunt([], [2.9, 51.2], ['p', 'q']);
+    expect(leverInhoud(lp, its, new Map([['n2', a1], ['n1', a2]])).map((r) => [r.naam, r.aantal])).toEqual([['Fietsnadar 2,5 m', 20]]);
+  });
+
   it('stelt de leverancier van de elementen voor', () => {
     expect(leverancierVoorstel(['a', 'b', 'c'], im, elementen)).toBe('Stad Oostende');
     expect(leverancierVoorstel([], im, elementen)).toBe('');

@@ -46,14 +46,16 @@ export function leverInhoud(lp, itemsMap, elementenMap = new Map(), lagenMap = n
   for (const id of lp?.items || []) {
     const it = itemsMap.get(id); if (!it || it.verborgen) continue;
     const el = it.element_id ? elementenMap.get(it.element_id) : null;
-    let naam = el?.naam || it.naam || 'Vorm';
+    // Varianten van hetzelfde materiaal (eigenschappen.telt_als) tellen samen op één regel.
+    const samen = String(el?.eigenschappen?.telt_als || '').trim();
+    let naam = samen || el?.naam || it.naam || 'Vorm';
     let m = {}; try { m = maten(it, el); } catch { /* vorm zonder maten */ }
     const lijn = it.geometrie?.type === 'LineString';
     // Een tent per travee is één tent met haar volledige maat (6 × 15 m), niet een aantal traveeën.
     const tent = !lijn && /tent/i.test(`${el?.categorie || ''} ${el?.naam || ''}`) && /travee/i.test(el?.naam || '') && m.breedte > 0 && m.diepte > 0;
     if (tent) naam = `${el.naam.replace(/\s*\(per travee[^)]*\)/i, '').replace(/\s+\d+(?:[.,]\d+)?\s*m\s+breed/i, '').trim()} ${maat(Math.min(m.breedte, m.diepte))} × ${maat(Math.max(m.breedte, m.diepte))} m`;
     const stuks = tent ? 1 : m.stuks != null ? m.stuks : (lijn && !el ? 0 : 1);
-    const sl = el ? `el:${el.id}${tent ? `:${naam}` : ''}` : `vrij:${naam}`;
+    const sl = samen ? `als:${samen.toLowerCase()}` : el ? `el:${el.id}${tent ? `:${naam}` : ''}` : `vrij:${naam}`;
     const r = rijen.get(sl) || { sleutel: sl, naam, aantal: 0, meter: 0, ids: [], lagen: new Set() };
     r.aantal += stuks; if (lijn && m.lengte) r.meter += m.lengte; r.ids.push(id);
     const laag = lagenMap.get(it.laag_id)?.naam; if (laag) r.lagen.add(laag);
