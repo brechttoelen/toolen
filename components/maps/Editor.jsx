@@ -3993,7 +3993,10 @@ export default function Editor({ planId }) {
           const r = maakLeverpunt(leverLijst(s0.plan), punt, k.ids, { leverancier: leverancierVoorstel(k.ids, im, new Map(s0.elementen.map((x) => [x.id, x])), s0.plan?.instellingen?.leveranciers || null), ...(k.velden || {}) });
           id = r.lp.id; zetLeverpunten(() => r.lijst);
         }
-        setLeverKies(null); setTimeout(() => { los(); setLever({ id }); }, 0);
+        setLeverKies(null);
+        // Vanuit de planning van een element: het element blijft geselecteerd, alles van de levering staat daar.
+        if (k.blijf && k.ids.length) setTimeout(() => { setGeselecteerd(k.ids[0]); setExtra(k.ids.slice(1)); try { tdRef.current?.selectFeature(k.ids[0]); } catch {} }, 120);
+        else setTimeout(() => { los(); setLever({ id }); }, 0);
         return;
       }
       if (k?.soort === 'verplaats' && s0.schrijven) { zetLeverpunten((l) => wijzigLeverpunt(l, k.lpId, { punt })); setLeverKies(null); setTimeout(() => { los(); setLever({ id: k.lpId }); }, 0); return; }
@@ -4023,7 +4026,7 @@ export default function Editor({ planId }) {
       else if (a.actie === 'extra') zetLeverpunten((l) => l.map((x) => (x.id === a.id ? { ...x, extra: [...(Array.isArray(x.extra) ? x.extra : []), { id: Math.random().toString(36).slice(2, 10), naam: String(a.naam || '').trim(), aantal: Math.max(1, Math.round(Number(a.aantal) || 1)) }] } : x)));
       else if (a.actie === 'velden') zetLeverpunten((l) => wijzigLeverpunt(l, a.id, a.velden || {}));
       else if (a.actie === 'ontkoppel') zetLeverpunten((l) => ontkoppel(l, a.ids || []));
-      else if (a.actie === 'nieuw') { setLeverKies({ soort: 'nieuw', ids: a.ids || [], velden: a.velden || {} }); setMelding('Klik waar het gelost wordt, of klik op een bestaand leverpunt.'); }
+      else if (a.actie === 'nieuw') { setLeverKies({ soort: 'nieuw', ids: a.ids || [], velden: a.velden || {}, blijf: !!a.blijf }); setMelding('Klik waar het gelost wordt, of klik op een bestaand leverpunt.'); }
       else if (a.actie === 'plek') {
         const im = new Map(s0.items.map((i) => [i.id, i])); const kd = geo.kader((a.ids || []).map((id) => im.get(id)?.geometrie).filter(Boolean)); if (!kd) return;
         const r = maakLeverpunt(leverLijst(s0.plan), [(kd[0] + kd[2]) / 2, (kd[1] + kd[3]) / 2], a.ids, { bestemming: 'Leveren en plaatsen op deze plek', leverancier: leverancierVoorstel(a.ids, im, new Map(s0.elementen.map((x) => [x.id, x])), s0.plan?.instellingen?.leveranciers || null), ...(a.velden || {}) });

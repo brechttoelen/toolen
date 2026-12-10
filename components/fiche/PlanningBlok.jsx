@@ -123,9 +123,10 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
       const dt = isoDag(datumVan(p, dk.anker, dk.dag)); const ids = items.map((i) => i.id);
       const ut = leesUur(v.uurTot); if (v.uurTot && !ut) throw new Error('Uur niet herkend, bv. 10:00');
       const tk = v.tot ? uitSleutel(v.tot) : null; const tt = tk ? isoDag(datumVan(p, tk.anker, tk.dag)) : '';
-      const velden = open === 'ophaling' ? { ophaal_dag: dt, ophaal_uur: u || '', ophaal_uur_tot: ut || '', ophaal_dag_tot: tt } : { dag: dt, uur: u || '', uur_tot: ut || '', dag_tot: tt };
+      const nieuwPunt = v.lp === 'plek' || v.lp === 'nieuw';
+      const velden = { ...(nieuwPunt && v.lpNaam?.trim() ? { naam: v.lpNaam.trim() } : {}), ...(nieuwPunt && v.lpOpm?.trim() ? { opmerking: v.lpOpm.trim() } : {}), ...(nieuwPunt && v.lpContact?.trim() ? { contact: v.lpContact.trim() } : {}), ...(nieuwPunt && v.lpTel?.trim() ? { tel: v.lpTel.trim() } : {}), ...(open === 'ophaling' ? { ophaal_dag: dt, ophaal_uur: u || '', ophaal_uur_tot: ut || '', ophaal_dag_tot: tt } : { dag: dt, uur: u || '', uur_tot: ut || '', dag_tot: tt }) };
       if (v.lp === 'plek') leverActie({ actie: 'plek', ids, velden });
-      else if (v.lp === 'nieuw') leverActie({ actie: 'nieuw', ids, velden });
+      else if (v.lp === 'nieuw') leverActie({ actie: 'nieuw', ids, velden, blijf: true });
       else if (v.eigen) leverActie({ actie: 'kopie', id: v.lp, ids, velden });
       else leverActie({ actie: 'koppel', id: v.lp, ids, velden });
       setMelding(v.lp === 'nieuw' ? 'Klik nu op de kaart waar het gelost wordt.' : `${SOORT_NAAM[open]} op ${dagNaam(p, dk.anker, dk.dag)}${u ? ` · ${u}` : ''} via het leverpunt. De regel staat zo meteen in de planning.`);
@@ -284,6 +285,20 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
           {dagUur(bewerk.k, bewerk.uur, (k) => setBewerk({ ...bewerk, k, tot: schuifTot(bewerk.k, k, bewerk.tot) }), (uur) => setBewerk({ ...bewerk, uur }))}
           {lp && <label className="fm-planlab">Uur tot<input value={bewerk.uurTot || ''} onChange={(e) => setBewerk({ ...bewerk, uurTot: e.target.value })} placeholder="10:00" aria-label="Uur tot" /></label>}
           {r.leveringId && !r.taakId && kanTotVeld(bewerk.k, bewerk.tot, (tot) => setBewerk({ ...bewerk, tot }), r.soort)}
+          {lp && (() => {
+            // Alles van de levering staat hier bij het element: de losplek, wie uitzet, het contact en de opmerking.
+            const w = { naam: lp.naam || '', bestemming: lp.bestemming || '', uitzetten: lp.uitzetten || '', contact: lp.contact || '', tel: lp.tel || '', opmerking: lp.opmerking || '', ...(bewerk.lpv || {}) };
+            const zetW = (k, x) => setBewerk({ ...bewerk, lpv: { ...(bewerk.lpv || {}), [k]: x } });
+            const inv = (k, titel, ph = '') => <label className="fm-planlab">{titel}<input value={w[k]} onChange={(e) => zetW(k, e.target.value)} placeholder={ph} /></label>;
+            return (<>
+              {inv('naam', r.soort === 'ophaling' ? 'Waar ophalen' : 'Waar lossen', 'bv. Stuiverstraat, parking')}
+              {r.soort === 'levering' && inv('bestemming', 'Komt te staan', 'bv. Fietsstalling Kursaal')}
+              <div className="fm-plandag" style={{ gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' }}>{inv('contact', 'Contact ter plaatse')}{inv('tel', 'Telefoon')}</div>
+              {inv('uitzetten', 'Uitzetten door')}
+              <label className="fm-planlab">Opmerking voor de chauffeur<textarea value={w.opmerking} onChange={(e) => zetW('opmerking', e.target.value)} rows={2} style={{ font: 'inherit', padding: 8, resize: 'vertical' }} /></label>
+              <button type="button" className="fm-planpen" style={{ alignSelf: 'flex-start' }} onClick={() => leverActie({ actie: 'open', id: lp.id })}>{lp.foto ? 'Foto van de plek bekijken of wijzigen' : 'Foto van de plek toevoegen (Street View of eigen foto)'}</button>
+            </>);
+          })()}
           {lp && r.soort === 'levering' && (
             <div className="fm-plandag" style={{ gridTemplateColumns: '64px minmax(0, 1fr) auto', alignItems: 'end' }}>
               <label className="fm-planlab">Aantal<input value={bewerk.xAantal ?? '1'} onChange={(e) => setBewerk({ ...bewerk, xAantal: e.target.value })} inputMode="numeric" aria-label="Aantal meegeleverd" /></label>
@@ -302,7 +317,7 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
             </div>
           )}
           {!splitsbaar && !lp && andereIn(r) > 0 && <span className="fm-planhulp">Geldt voor de hele regel: deze items hangen er via hun groep of laag aan.</span>}
-          {knoppen(lp ? async () => { const dk = uitSleutel(bewerk.k); const u = leesUur(bewerk.uur); if (bewerk.uur && !u) throw new Error('Uur niet herkend, bv. 07:30'); const ut = leesUur(bewerk.uurTot); if (bewerk.uurTot && !ut) throw new Error('Uur niet herkend, bv. 10:00'); const dt = isoDag(datumVan(p, dk.anker, dk.dag)); const tk = bewerk.tot ? uitSleutel(bewerk.tot) : null; const tt = tk ? isoDag(datumVan(p, tk.anker, tk.dag)) : ''; leverActie({ actie: 'velden', id: lp.id, velden: r.soort === 'ophaling' ? { ophaal_dag: dt, ophaal_uur: u || '', ophaal_uur_tot: ut || '', ophaal_dag_tot: tt } : { dag: dt, uur: u || '', uur_tot: ut || '', dag_tot: tt } }); setMelding(`${leverTitel(lp)} aangepast: ${dagNaam(p, dk.anker, dk.dag)}${u ? ` · ${u}` : ''}. De planning volgt zo meteen.`); setBewerk(null); setTimeout(() => planningVerouderd(planId), 3500); } : bewaarBewerk, 'Bewaren', () => setBewerk(null))}
+          {knoppen(lp ? async () => { const dk = uitSleutel(bewerk.k); const u = leesUur(bewerk.uur); if (bewerk.uur && !u) throw new Error('Uur niet herkend, bv. 07:30'); const ut = leesUur(bewerk.uurTot); if (bewerk.uurTot && !ut) throw new Error('Uur niet herkend, bv. 10:00'); const dt = isoDag(datumVan(p, dk.anker, dk.dag)); const tk = bewerk.tot ? uitSleutel(bewerk.tot) : null; const tt = tk ? isoDag(datumVan(p, tk.anker, tk.dag)) : ''; leverActie({ actie: 'velden', id: lp.id, velden: { ...(bewerk.lpv || {}), ...(r.soort === 'ophaling' ? { ophaal_dag: dt, ophaal_uur: u || '', ophaal_uur_tot: ut || '', ophaal_dag_tot: tt } : { dag: dt, uur: u || '', uur_tot: ut || '', dag_tot: tt }) } }); setMelding(`${leverTitel(lp)} aangepast: ${dagNaam(p, dk.anker, dk.dag)}${u ? ` · ${u}` : ''}. De planning volgt zo meteen.`); setBewerk(null); setTimeout(() => planningVerouderd(planId), 3500); } : bewaarBewerk, 'Bewaren', () => setBewerk(null))}
           <details className="fm-planmeer">
             <summary>Meer: loskoppelen{lp ? '' : ', samenvoegen'}</summary>
             <div className="fm-planmeer-in">
@@ -359,6 +374,14 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
           </div>
         </div>
       )}
+      {isLevOpen && (v.lp === 'plek' || v.lp === 'nieuw') && (<>
+        <label className="fm-planlab">Waar lossen<input value={v.lpNaam || ''} onChange={(e) => setV({ ...v, lpNaam: e.target.value })} placeholder="bv. Stuiverstraat, parking" /></label>
+        <div className="fm-plandag" style={{ gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' }}>
+          <label className="fm-planlab">Contact ter plaatse<input value={v.lpContact || ''} onChange={(e) => setV({ ...v, lpContact: e.target.value })} /></label>
+          <label className="fm-planlab">Telefoon<input value={v.lpTel || ''} onChange={(e) => setV({ ...v, lpTel: e.target.value })} /></label>
+        </div>
+        <label className="fm-planlab">Opmerking voor de chauffeur<textarea value={v.lpOpm || ''} onChange={(e) => setV({ ...v, lpOpm: e.target.value })} rows={2} style={{ font: 'inherit', padding: 8, resize: 'vertical' }} /></label>
+      </>)}
       {isLevOpen && lpLijst.some((l) => l.id === v.lp) && (
         <div className="fm-planlab">Moment
           <div className="fm-plankeuze" role="radiogroup" aria-label="Welk moment">
