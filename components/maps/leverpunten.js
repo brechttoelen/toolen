@@ -11,8 +11,9 @@ export const LEVER_KLEUR = '#B45309';
 export const leverLijst = (plan) => (Array.isArray(plan?.instellingen?.leverpunten) ? plan.instellingen.leverpunten.filter((l) => l && l.id && Array.isArray(l.punt)) : []);
 export const leverLabel = (lp) => `L${lp?.nr ?? ''}`;
 export const leverTitel = (lp) => `Leverpunt ${lp?.nr ?? ''}`.trim();
-// Losse regels bij een leverpunt: [{ id, naam, aantal }] in lp.extra.
-export const leverExtra = (lp) => (Array.isArray(lp?.extra) ? lp.extra.filter((x) => x && x.id && String(x.naam || '').trim()).map((x) => ({ id: String(x.id), naam: String(x.naam).trim(), aantal: Math.max(1, Math.round(Number(x.aantal) || 1)) })) : []);
+// Losse regels bij een leverpunt: [{ id, naam, aantal, regel_id }] in lp.extra. regel_id is de vrije regel in de bestelling
+// van de leverancier (fiche), zodat het meegeleverde ook in zijn bestelling en leverfiche staat.
+export const leverExtra = (lp) => (Array.isArray(lp?.extra) ? lp.extra.filter((x) => x && x.id && String(x.naam || '').trim()).map((x) => ({ id: String(x.id), naam: String(x.naam).trim(), aantal: Math.max(1, Math.round(Number(x.aantal) || 1)), ...(x.regel_id ? { regel_id: x.regel_id } : {}) })) : []);
 export const leverpuntVan = (lijst, itemId) => lijst.find((l) => (l.items || []).includes(itemId)) || null;
 const maat = (n) => (Math.round(Number(n) * 10) / 10).toLocaleString('nl-BE');
 const nieuwId = () => (globalThis.crypto?.randomUUID?.() || `lp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);

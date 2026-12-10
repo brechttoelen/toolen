@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { maps, foutTekst } from '../maps/db';
 import { herkomstVan } from '../maps/stijl';
 import { uitSleutel, sleutel as dagSleutel, leesUur, dagNaam, canoniek, datumVan, vanDatum, isoDag } from './dagen';
-import { leverLijst, leverpuntVan, leverLabel, leverTitel, wanneerTekst as leverWanneer } from '../maps/leverpunten';
+import { leverLijst, leverpuntVan, leverLabel, leverTitel, leverExtra, wanneerTekst as leverWanneer } from '../maps/leverpunten';
 import { dagVerschil } from './bestelling';
 import { DagKiezer } from './gedeeld';
 import { usePlanning, planningVerouderd, regelsVoor, wanneerTekst, taakSoort, leveringInTaak, SOORT_NAAM, STANDAARD_DAG } from './itemPlanning';
@@ -275,7 +275,7 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
   const regelRij = (r, i) => { const aan = bewerk?.sleutel === rijSleutel(r); const lp = lpVanRegel(r); const splitsbaar = aan && !lp && andereIn(r) > 0 && kanSplitsen(r); return (
     <div key={`${rijSleutel(r)}-${i}`} className={`fm-planregel${aan ? ' open' : ''}`}>
       <div className="fm-planrij">
-        <span className="tekst"><b>{lp ? lp.leverancier || r.titel : r.titel}</b><span>{wanneerTekst(p, r)}{r.n < items.length ? ` · ${r.n} van ${items.length} items` : ''}{r.status === 'klaar' ? ' · klaar' : ''}</span>{lp && lpVak(lp, r.soort === 'ophaling' && lp.levering_id ? `${lp.naam || leverTitel(lp)} · zelfde plek als de levering` : '')}</span>
+        <span className="tekst"><b>{lp ? lp.leverancier || r.titel : r.titel}</b><span>{wanneerTekst(p, r)}{r.n < items.length ? ` · ${r.n} van ${items.length} items` : ''}{r.status === 'klaar' ? ' · klaar' : ''}</span>{lp && lpVak(lp, r.soort === 'ophaling' && lp.levering_id ? `${lp.naam || leverTitel(lp)} · zelfde plek als de levering` : '')}{lp && r.soort === 'levering' && leverExtra(lp).length > 0 && <span>Meegeleverd: {leverExtra(lp).map((x) => `${x.aantal} ${x.naam}`).join(', ')}</span>}</span>
         {schrijven && <button className="fm-planpen" aria-expanded={aan} aria-label={`${r.titel} aanpassen`} title="Aanpassen" onClick={() => startBewerk(r)}>{aan ? 'Sluiten' : 'Aanpassen'}</button>}
       </div>
       {aan && (
@@ -284,6 +284,13 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
           {dagUur(bewerk.k, bewerk.uur, (k) => setBewerk({ ...bewerk, k, tot: schuifTot(bewerk.k, k, bewerk.tot) }), (uur) => setBewerk({ ...bewerk, uur }))}
           {lp && <label className="fm-planlab">Uur tot<input value={bewerk.uurTot || ''} onChange={(e) => setBewerk({ ...bewerk, uurTot: e.target.value })} placeholder="10:00" aria-label="Uur tot" /></label>}
           {r.leveringId && !r.taakId && kanTotVeld(bewerk.k, bewerk.tot, (tot) => setBewerk({ ...bewerk, tot }), r.soort)}
+          {lp && r.soort === 'levering' && (
+            <div className="fm-plandag" style={{ gridTemplateColumns: '64px minmax(0, 1fr) auto', alignItems: 'end' }}>
+              <label className="fm-planlab">Aantal<input value={bewerk.xAantal ?? '1'} onChange={(e) => setBewerk({ ...bewerk, xAantal: e.target.value })} inputMode="numeric" aria-label="Aantal meegeleverd" /></label>
+              <label className="fm-planlab">Wordt meegeleverd<input value={bewerk.xNaam || ''} onChange={(e) => setBewerk({ ...bewerk, xNaam: e.target.value })} placeholder="bv. Verstraler" /></label>
+              <button type="button" className="fm-knop klein" disabled={!String(bewerk.xNaam || '').trim()} onClick={() => { leverActie({ actie: 'extra', id: lp.id, naam: bewerk.xNaam, aantal: bewerk.xAantal ?? 1 }); setBewerk({ ...bewerk, xNaam: '', xAantal: '1' }); setMelding(`Toegevoegd aan ${leverTitel(lp)}. Het staat zo meteen ook in de bestelling van ${lp.leverancier || 'de leverancier'}.`); }}>Toevoegen</button>
+            </div>
+          )}
           {lp && <span className="fm-planhulp">Dit is de {r.soort} van {leverTitel(lp)}: dag en uur verschuiven voor alle elementen van dat leverpunt.</span>}
           {splitsbaar && (
             <div className="fm-planlab">Geldt voor

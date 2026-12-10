@@ -4020,6 +4020,7 @@ export default function Editor({ planId }) {
         const r = maakLeverpunt(lijst, [bron.punt[0] + 0.00006 * naast, bron.punt[1]], a.ids || [], { naam: bron.naam, leverancier: bron.leverancier, bestemming: bron.bestemming || '', uitzetten: bron.uitzetten || '', contact: bron.contact || '', tel: bron.tel || '', opmerking: bron.opmerking || '', foto: bron.foto || '', ...(a.velden || {}) });
         zetLeverpunten(() => r.lijst);
       }
+      else if (a.actie === 'extra') zetLeverpunten((l) => l.map((x) => (x.id === a.id ? { ...x, extra: [...(Array.isArray(x.extra) ? x.extra : []), { id: Math.random().toString(36).slice(2, 10), naam: String(a.naam || '').trim(), aantal: Math.max(1, Math.round(Number(a.aantal) || 1)) }] } : x)));
       else if (a.actie === 'velden') zetLeverpunten((l) => wijzigLeverpunt(l, a.id, a.velden || {}));
       else if (a.actie === 'ontkoppel') zetLeverpunten((l) => ontkoppel(l, a.ids || []));
       else if (a.actie === 'nieuw') { setLeverKies({ soort: 'nieuw', ids: a.ids || [], velden: a.velden || {} }); setMelding('Klik waar het gelost wordt, of klik op een bestaand leverpunt.'); }
