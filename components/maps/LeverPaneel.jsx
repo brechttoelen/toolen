@@ -137,6 +137,7 @@ export default function LeverPaneel({ plan, items, elementenMap, lagenMap, schri
         <Veld titel="Contact ter plaatse" waarde={lp.contact} schrijven={schrijven} onZet={(v) => zet({ contact: v })} />
         <Veld titel="Telefoon" type="tel" waarde={lp.tel} schrijven={schrijven} onZet={(v) => zet({ tel: v })} />
       </div>
+      {(lp.plan_stand || lp.levering_id || lp.ophaling_id) && <div style={{ padding: '0 12px 12px', color: lp.plan_stand ? '#B54708' : G, fontSize: 12 }}>{lp.plan_stand || `In de planning: ${[lp.levering_id ? 'levering' : '', lp.ophaling_id ? 'ophaling' : ''].filter(Boolean).join(' en ')}.`}</div>}
       <div style={{ ...kop, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 60px', gap: 8 }}><span>Wat hier geleverd wordt</span><span style={{ textAlign: 'right' }}>Aantal</span></div>
       {inh.map((r) => <div key={r.sleutel} role="button" tabIndex={0} onClick={() => onKiesItem?.(r.ids)} onKeyDown={(e) => { if (e.key === 'Enter') onKiesItem?.(r.ids); }} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 60px', gap: 8, padding: '8px 12px', borderTop: '1px solid #EEF0F3', cursor: 'pointer' }}><span>{r.naam}{r.extra ? <span style={{ color: G }}> · {r.extra}</span> : null}</span><b style={{ textAlign: 'right' }}>{r.aantal || `${Math.round(r.meter)} m`}</b></div>)}
       {!inh.length && <div style={{ padding: '8px 12px', color: G }}>Nog niets gekoppeld.</div>}

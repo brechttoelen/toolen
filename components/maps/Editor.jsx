@@ -3,6 +3,7 @@
 import { containerHoofd } from './containerbouw';
 import WaterOverzicht from './WaterOverzicht';
 import LeverPaneel from './LeverPaneel';
+import { leverNaarPlanning, moetNaarPlanning } from './leverPlanning';
 import { leverLijst, leverpuntVan, koppel, maakLeverpunt, wijzigLeverpunt, leverGeojson, leverKader, leverancierVoorstel, leverSamenvatting, leverTitel, LEVER_KLEUR } from './leverpunten';
 import { isVoertuig } from './parkeren';
 import dynamic from 'next/dynamic';
@@ -2438,6 +2439,8 @@ export default function Editor({ planId }) {
     if (standNr != null && levens) zichtbaar = zichtbaar.filter((x) => !itemsMap.has(x.id) || staatOp(levens.get(x.id), standNr));
     // Focus: geïsoleerde groep, of de items van de werkruimte (de rest gedimd, blijft selecteerbaar).
     let focus = iso ? new Set(items.filter((x) => x.groep_id === iso).map((x) => x.id)) : binnen ? new Set(basisItems.filter((x) => x.id !== binnen.host).map((x) => x.id)) : null;
+    // Een open leverpunt: zijn elementen scherp, de rest van het plan gedimd.
+    if (!focus && lever?.id) { const lp = leverLijst(plan).find((l) => l.id === lever.id); if (lp?.items?.length) focus = new Set([...lp.items, geselecteerd, ...extra].filter(Boolean)); }
     if (!focus && hkFocus) focus = new Set([...hkFocus, geselecteerd, ...extra].filter(Boolean));
     if (!focus && wrFocus && !toonAlles) focus = new Set([...wrFocus, geselecteerd, ...extra].filter(Boolean));
     if (!focus && standNr != null && levens) focus = new Set([...zichtbaar.filter((x) => levens.has(x.id)).map((x) => x.id), geselecteerd, ...extra].filter(Boolean));
@@ -2470,7 +2473,7 @@ export default function Editor({ planId }) {
       }
     } catch { /* de stijl wordt nog geladen */ }
     bronBijwerken(map, 'fm-labels', labels);
-  }, [items, lagenMap, elementenMap, verborgenLagen, actieveFase, selFocusSleutel, kaartKlaar, schrijven, plekItems, plan?.instellingen?.verborgen_elementen, verdFilter, iso, binnen, wrFocus, hkFocus, toonAlles, werkruimte, stroomRes, standNr, levens, mobVerberg, extraAan]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [items, lagenMap, elementenMap, verborgenLagen, actieveFase, selFocusSleutel, kaartKlaar, schrijven, plekItems, plan?.instellingen?.verborgen_elementen, verdFilter, iso, binnen, wrFocus, hkFocus, toonAlles, werkruimte, stroomRes, standNr, levens, mobVerberg, extraAan, lever?.id, plan?.instellingen?.leverpunten]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (kaartKlaar) syncTd(); }, [lagen, actieveFase, kaartKlaar, syncTd, plan?.instellingen?.verborgen_elementen, iso]);
   // Na een (de)selectie: wat niet meer geselecteerd is, mag uit Terra Draw (even wachten tot de selectie rond is).
@@ -4008,6 +4011,19 @@ export default function Editor({ planId }) {
     const ids = (geselecteerd ? [geselecteerd, ...extra] : extra).filter((id) => leverpuntVan(leverpunten, id)?.id !== leverKies.lpId);
     if (ids.length) zetLeverpunten((l) => koppel(l, leverKies.lpId, ids));
   }, [leverKies, geselecteerd, extra]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Leverpunten volgen in de planning: kort na een wijziging van moment, leverancier of elementen.
+  const leverPlanBezig = useRef(false);
+  useEffect(() => {
+    if (!schrijven || !heeftModule('fiche') || !plan?.id) return undefined;
+    const doel = leverpunten.find(moetNaarPlanning); if (!doel) return undefined;
+    const t = setTimeout(async () => {
+      if (leverPlanBezig.current) return; leverPlanBezig.current = true;
+      try { const patch = await leverNaarPlanning(st.current.plan, doel, new Set(st.current.items.map((i) => i.id))); zetLeverpunten((l) => wijzigLeverpunt(l, doel.id, patch)); }
+      catch (e) { zetLeverpunten((l) => wijzigLeverpunt(l, doel.id, { plan_sig: JSON.stringify('fout'), plan_stand: `Niet in de planning gezet: ${e?.message || e}` })); }
+      leverPlanBezig.current = false;
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [leverpunten, schrijven, plan?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const toonLeverpunt = useCallback((lp) => { const map = mapRef.current; if (!map || !lp) return; const k = leverKader(lp, new Map(st.current.items.map((i) => [i.id, i]))); if (k[0] === k[2] && k[1] === k[3]) map.easeTo({ center: lp.punt, zoom: Math.max(map.getZoom(), 18) }); else map.fitBounds([[k[0], k[1]], [k[2], k[3]]], { padding: 90, maxZoom: 20 }); }, []);
   const leverPdf = useCallback(async (leverancier, enkel = null) => {
     if (leverPdfBezig) return;

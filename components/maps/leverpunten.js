@@ -12,6 +12,7 @@ export const leverLijst = (plan) => (Array.isArray(plan?.instellingen?.leverpunt
 export const leverLabel = (lp) => `L${lp?.nr ?? ''}`;
 export const leverTitel = (lp) => `Leverpunt ${lp?.nr ?? ''}`.trim();
 export const leverpuntVan = (lijst, itemId) => lijst.find((l) => (l.items || []).includes(itemId)) || null;
+const maat = (n) => (Math.round(Number(n) * 10) / 10).toLocaleString('nl-BE');
 const nieuwId = () => (globalThis.crypto?.randomUUID?.() || `lp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
 
 export function nieuwLeverpunt(lijst, punt, itemIds = [], velden = {}) {
@@ -42,19 +43,20 @@ export function leverInhoud(lp, itemsMap, elementenMap = new Map(), lagenMap = n
   for (const id of lp?.items || []) {
     const it = itemsMap.get(id); if (!it || it.verborgen) continue;
     const el = it.element_id ? elementenMap.get(it.element_id) : null;
-    const naam = el?.naam || it.naam || 'Vorm';
+    let naam = el?.naam || it.naam || 'Vorm';
     let m = {}; try { m = maten(it, el); } catch { /* vorm zonder maten */ }
     const lijn = it.geometrie?.type === 'LineString';
-    // Een tent per travee is één tent: de traveeën staan erbij, maar het aantal is het aantal tenten.
-    const tent = !lijn && m.stuks > 1 && /tent/i.test(`${el?.categorie || ''} ${el?.naam || ''}`) && /travee/i.test(el?.naam || '');
+    // Een tent per travee is één tent met haar volledige maat (6 × 15 m), niet een aantal traveeën.
+    const tent = !lijn && /tent/i.test(`${el?.categorie || ''} ${el?.naam || ''}`) && /travee/i.test(el?.naam || '') && m.breedte > 0 && m.diepte > 0;
+    if (tent) naam = `${el.naam.replace(/\s*\(per travee[^)]*\)/i, '').replace(/\s+\d+(?:[.,]\d+)?\s*m\s+breed/i, '').trim()} ${maat(Math.min(m.breedte, m.diepte))} × ${maat(Math.max(m.breedte, m.diepte))} m`;
     const stuks = tent ? 1 : m.stuks != null ? m.stuks : (lijn && !el ? 0 : 1);
-    const sl = el ? `el:${el.id}` : `vrij:${naam}`;
-    const r = rijen.get(sl) || { sleutel: sl, naam, aantal: 0, meter: 0, traveeen: 0, ids: [], lagen: new Set() };
-    r.aantal += stuks; if (tent) r.traveeen += m.stuks; if (lijn && m.lengte) r.meter += m.lengte; r.ids.push(id);
+    const sl = el ? `el:${el.id}${tent ? `:${naam}` : ''}` : `vrij:${naam}`;
+    const r = rijen.get(sl) || { sleutel: sl, naam, aantal: 0, meter: 0, ids: [], lagen: new Set() };
+    r.aantal += stuks; if (lijn && m.lengte) r.meter += m.lengte; r.ids.push(id);
     const laag = lagenMap.get(it.laag_id)?.naam; if (laag) r.lagen.add(laag);
     rijen.set(sl, r);
   }
-  return [...rijen.values()].map((r) => ({ ...r, extra: r.traveeen ? `${r.traveeen} traveeën samen` : '', lagen: [...r.lagen] })).sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
+  return [...rijen.values()].map((r) => ({ ...r, extra: '', lagen: [...r.lagen] })).sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
 }
 export const inhoudTekst = (rijen) => rijen.map((r) => `${r.aantal || (r.meter ? `${Math.round(r.meter)} m` : 1)} ${r.naam}`).join(', ');
 

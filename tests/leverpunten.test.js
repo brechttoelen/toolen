@@ -52,7 +52,7 @@ describe('leverpunten', () => {
     const { lp } = maakLeverpunt([], [2.9, 51.2], ['t1', 't2']);
     const r = leverInhoud(lp, its, m)[0];
     expect(r.aantal).toBe(2);
-    if (r.traveeen) expect(r.extra).toBe(`${r.traveeen} traveeën samen`);
+    expect(r.naam).toBe('Kadertent 6 × 15 m');
   });
 
   it('stelt de leverancier van de elementen voor', () => {
