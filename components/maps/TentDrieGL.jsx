@@ -304,10 +304,10 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
 }
 
 // Kleine 3D-foto van een tent; tot die klaar is (of zonder WebGL) de 2D-tekening.
-export function TentFotoBeeld({ prims, sleutel, terugval = null, maat = null }) {
+export function TentFotoBeeld({ prims, sleutel, terugval = null, maat = null, hoek = null }) {
   const [url, setUrl] = useState(null);
-  const k = useMemo(() => sleutel, [sleutel]);
-  useEffect(() => { let weg = false; tentFoto(prims, k, maat ? { b: maat * 3, h: maat * 3 } : undefined).then((u) => { if (!weg) setUrl(u || null); }); return () => { weg = true; }; }, [k]); // eslint-disable-line react-hooks/exhaustive-deps
+  const k = useMemo(() => `${sleutel}|${hoek ?? ''}`, [sleutel, hoek]);
+  useEffect(() => { let weg = false; tentFoto(prims, k, { ...(maat ? { b: maat * 3, h: maat * 3 } : {}), ...(hoek != null ? { hoek } : {}) }).then((u) => { if (!weg) setUrl(u || null); }); return () => { weg = true; }; }, [k]); // eslint-disable-line react-hooks/exhaustive-deps
   // eslint-disable-next-line @next/next/no-img-element
   if (url && maat) return <img src={url} alt="" width={maat} height={maat} style={{ width: maat, height: maat, objectFit: 'cover', display: 'block' }} />;
   return url ? <div className="fm-wz mini fm-wz-foto"><img src={url} alt="3D-voorbeeld van de tent" /></div> : terugval;

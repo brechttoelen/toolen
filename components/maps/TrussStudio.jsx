@@ -394,9 +394,14 @@ export function TrussZicht({ it, el, doeken = [], groot = false }) {
   const [gl, setGl] = useState(false); useEffect(() => { setGl(webglKan()); }, []);
   const dm = useMemo(() => new Map(doeken.map((d) => [d.id, d])), [doeken]);
   const prims = useMemo(() => (gl ? trussPrims(st, it.velden?.truss?.doeken || [], dm, /zwart/i.test(el?.naam || '')) : null), [gl, it, el, dm]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Kijkhoek: schuin op de voorkant van de truss. Een vaste hoek keek bij een portaal dat op de kaart in een andere
+  // richting ligt soms recht op de zijkant, en dan leek het één paal met een doek ernaast. De lange liggende stukken
+  // bepalen de richting; de camera staat er loodrecht op, 25° gedraaid.
+  const lang = st.filter((x) => !x.op).sort((a, b) => b.L - a.L)[0];
+  const hoekCam = lang ? (((lang.r * 180) / Math.PI + 25) % 360 + 360) % 360 : 32;
   if (prims && st.length) {
-    if (groot) return <DrieGL prims={prims} />;
-    return <TentFotoBeeld prims={prims} sleutel={JSON.stringify([it.velden?.truss, el?.id])} terugval={<Zicht stukken={st} doeken={it.velden?.truss?.doeken || []} doekMap={dm} zwart={/zwart/i.test(el?.naam || '')} hoek={35} kantel={22} mini />} />;
+    if (groot) return <DrieGL prims={prims} hoek={hoekCam} />;
+    return <TentFotoBeeld prims={prims} hoek={hoekCam} sleutel={JSON.stringify([it.velden?.truss, el?.id])} terugval={<Zicht stukken={st} doeken={it.velden?.truss?.doeken || []} doekMap={dm} zwart={/zwart/i.test(el?.naam || '')} hoek={35} kantel={22} mini />} />;
   }
   return <Zicht stukken={st} doeken={it.velden?.truss?.doeken || []} doekMap={new Map(doeken.map((d) => [d.id, d]))} zwart={/zwart/i.test(el?.naam || '')} hoek={stand ? stand[0] : 35} kantel={stand ? stand[1] : 24} mini={!groot} vast={groot && !!stand} zoom={groot ? zoom : 1}
     onDraai={groot ? (a, b) => setStand([a, b]) : undefined} onZoom={groot ? (k) => setZoom((z) => Math.max(0.2, Math.min(8, z * k))) : undefined} />;
