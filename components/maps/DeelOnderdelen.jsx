@@ -70,6 +70,7 @@ export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocat
   const [d, setD] = useState(undefined);
   const [soort, setSoort] = useState('');
   const [zoek, setZoek] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false); // zoek- en filterbalk: dicht tot je ze nodig hebt
   const [wie, setWie] = useState('');
   const [waar, setWaar] = useState('');
   const [actief, setActief] = useState(null);
@@ -112,9 +113,10 @@ export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocat
     && (!woorden.length || woorden.every((w) => plat([r.titel, r.wat, r.waar, r.wie, r.lab, r.label].filter(Boolean).join(' ')).includes(w))));
   const gefilterd = !!(soort || wie || waar || zoek.trim());
   const wis = () => { setSoort(''); setWie(''); setWaar(''); setZoek(''); };
-  const zoekVeld = <input type="search" className="dl-zoek" value={zoek} placeholder={tz[0]} aria-label={tz[0]} onChange={(e) => setZoek(e.target.value)} />;
+  const zoekVeld = <input type="search" className="dl-zoek" autoFocus={!gsm} value={zoek} placeholder={tz[0]} aria-label={tz[0]} onChange={(e) => setZoek(e.target.value)} />;
   const filterWie = wieLijst.length > 1 && <label className="dl-soort"><span>{t.wie}</span><select value={wie} onChange={(e) => setWie(e.target.value)}><option value="">{tz[1]}</option>{wieLijst.map((x) => <option key={x}>{x}</option>)}</select></label>;
   const filterWaar = waarLijst.length > 1 && <label className="dl-soort"><span>{t.waar}</span><select value={waar} onChange={(e) => setWaar(e.target.value)}><option value="">{tz[2]}</option>{waarLijst.map((x) => <option key={x}>{x}</option>)}</select></label>;
+  const filterKnop = <button type="button" className={`dl-filterknop${filterOpen || gefilterd ? ' aan' : ''}`} aria-expanded={filterOpen} aria-label={tz[0]} title={tz[0]} onClick={() => setFilterOpen((v) => !v)}><Icoon naam="zoek" maat={18} /></button>;
   const teller = gefilterd && <span className="dl-filterstand"><b>{zicht.length}</b> / {rijen.length}<button type="button" className="dl-tekstknop" onClick={wis}>{tz[3]}</button></span>;
   // Zoals in de fiche: soorten "in één balk" (bv. Beschikbaarheid, Externe events) samen in een smalle balk bovenaan de dag.
   const inBalk = (sn) => !!sn && soortBalk(soortInst(f, sn), soortVol(f, sn));
@@ -141,6 +143,7 @@ export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocat
   if (gsm) return (
     <main className="dl-blad dl-planning dl-m">
       <div className="dl-mvast">
+        <div className="dl-dagrij">
         <div className="pf-dagstrook" ref={strook} role="tablist" aria-label="Spring naar een dag">
           {groepen.map((g) => {
             const dt = datumVan(plan, g.c.anker, g.c.dag);
@@ -149,7 +152,10 @@ export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocat
             </button>;
           })}
         </div>
-        <div className="dl-mfilter">
+        {filterKnop}
+        </div>
+        {!filterOpen && gefilterd && <div className="dl-mfilter">{teller}</div>}
+        {filterOpen && <div className="dl-mfilter">
           {zoekVeld}
           <div className="keuzes">
             {soorten.length > 1 && <select value={soort} aria-label={t.soort} className={soort ? 'aan' : ''} onChange={(e) => setSoort(e.target.value)}><option value="">{t.alleSoorten}</option>{soorten.map((x) => <option key={x}>{x}</option>)}</select>}
@@ -157,7 +163,7 @@ export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocat
             {waarLijst.length > 1 && <select value={waar} aria-label={t.waar} className={waar ? 'aan' : ''} onChange={(e) => setWaar(e.target.value)}><option value="">{tz[2]}</option>{waarLijst.map((x) => <option key={x}>{x}</option>)}</select>}
           </div>
           {teller}
-        </div>
+        </div>}
       </div>
       {!groepen.length && <p className="dl-leeg">{t.leeg}</p>}
       {groepen.map((g) => (
@@ -194,7 +200,9 @@ export function DeelPlanning({ token, deel, taal = 'nl', onKaart = null, onLocat
             </button>;
           })}
         </div>
-        <div className="dl-planfilter">{zoekVeld}{soorten.length > 1 && <label className="dl-soort"><span>{t.soort}</span><select value={soort} onChange={(e) => setSoort(e.target.value)}><option value="">{t.alleSoorten}</option>{soorten.map((s) => <option key={s}>{s}</option>)}</select></label>}{filterWie}{filterWaar}{teller}</div>
+        {filterKnop}
+        {!filterOpen && gefilterd && <div className="dl-planfilter">{teller}</div>}
+        {filterOpen && <div className="dl-planfilter">{zoekVeld}{soorten.length > 1 && <label className="dl-soort"><span>{t.soort}</span><select value={soort} onChange={(e) => setSoort(e.target.value)}><option value="">{t.alleSoorten}</option>{soorten.map((s) => <option key={s}>{s}</option>)}</select></label>}{filterWie}{filterWaar}{teller}</div>}
       </div>
       <div className="pf-tabvak dl-planvak">
         <table className="pf-tabel">

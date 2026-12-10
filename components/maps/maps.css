@@ -3924,3 +3924,9 @@ body[data-stbinnen] .fm-binnenscherm { inset: 52px 0 0 min(760px, 56vw); z-index
 .dl-geenkaart { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; background: #F2F4F7; color: #101828; }
 .dl-geenkaart b { font-size: 18px; }
 .dl-geenkaart span { max-width: 420px; color: #475467; }
+
+.dl-filterknop { flex: none; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #D5D9E0; background: #fff; color: #101828; cursor: pointer; }
+.dl-filterknop.aan { border-color: #022056; border-width: 2px; }
+.dl-dagrij { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
+.dl-dagrij .pf-dagstrook { flex: 1 1 0; min-width: 0; padding-right: 0 !important; }
+.dl-planbalk.dl-vast .pf-dagstrook { flex: 1 1 0; }
