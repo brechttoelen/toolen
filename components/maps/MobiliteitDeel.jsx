@@ -233,14 +233,19 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
 
   // Per doelgroep: wat er die dag verwacht wordt tegenover wat er beschikbaar is (politie en stad kijken hier eerst naar).
   const metVerwacht = r.perDoelgroep.some((x) => x.verwacht > 0);
-  const doelgroepen = dag && r.perDoelgroep.length > 0 && !zone && !parking ? (
-    <div className="voorwie">
-      {/* Dicht: één regel met de grootste doelgroepen, zodat de lijst van parkings meteen in beeld komt. */}
-      <button type="button" aria-expanded={voorWieOpen} onClick={() => setVoorWieOpen((o) => !o)} style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', border: 0, background: 'none', font: 'inherit', textAlign: 'left', padding: '10px 20px', cursor: 'pointer', color: '#5B6472', fontSize: 12.5, fontWeight: 600 }}>
-        <span style={{ display: 'inline-flex', transform: voorWieOpen ? 'none' : 'rotate(-90deg)', transition: 'transform .15s' }}><Icoon naam="pijlomlaag" maat={14} /></span>
-        <span style={{ flex: 'none' }}>Voor wie{dagNaam ? ` op ${dagNaam}` : ''}</span>
-        {!voorWieOpen && <span style={{ fontWeight: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{r.perDoelgroep.slice(0, 4).map((x) => `${x.naam} ${g0(x.plaatsen)}`).join(' · ')}{r.perDoelgroep.length > 4 ? ' · …' : ''}</span>}
+  // Een blauwe balk die een blok open- en dichtklapt: enkel de titel, het pijltje rechts.
+  const balk = (titel, open, wissel, extra = null) => (
+    <div style={{ display: 'flex', alignItems: 'center', background: '#022056', color: '#fff', borderBottom: '1px solid #011539' }}>
+      <button type="button" aria-expanded={open} onClick={wissel} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, padding: '0 16px 0 20px', border: 0, background: 'none', color: '#fff', font: 'inherit', fontWeight: 600, fontSize: 13, cursor: 'pointer', textAlign: 'left' }}>
+        <span style={{ flex: 1 }}>{titel}</span>
+        <span style={{ display: 'inline-flex', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }}><Icoon naam="pijlomlaag" maat={16} /></span>
       </button>
+      {extra}
+    </div>
+  );
+  const doelgroepen = dag && r.perDoelgroep.length > 0 && !zone && !parking ? (
+    <div className="voorwie" data-open={voorWieOpen ? '1' : '0'}>
+      {balk(`Voor wie${dagNaam ? ` op ${dagNaam}` : ''}`, voorWieOpen, () => setVoorWieOpen((o) => !o))}
       {voorWieOpen && <div className={`vk${metVerwacht ? '' : ' kort'}`}><span /> {metVerwacht && <span className="r">Verwacht</span>}<span className="r">Beschikbaar</span>{metVerwacht && <span className="r">Over</span>}</div>}
       {voorWieOpen && r.perDoelgroep.map((x) => { const over = x.verwacht > 0 ? x.plaatsen - x.verwacht : null; return (
         <div key={x.naam} className={`vr${metVerwacht ? '' : ' kort'}`}>
@@ -261,14 +266,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
     </div>
   ) : (
     <div style={{ borderBottom: '1px solid #E4E7EC', background: '#fff' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 16px', background: '#F1F3F6', fontSize: 11.5, fontWeight: 600, color: '#5B6472' }}>
-        <button type="button" aria-expanded={soortOpen} onClick={() => setSoortOpen((o) => !o)} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, border: 0, background: 'none', font: 'inherit', color: 'inherit', cursor: 'pointer', padding: '8px 0', textAlign: 'left', minWidth: 0 }}>
-          <span style={{ display: 'inline-flex', transform: soortOpen ? 'none' : 'rotate(-90deg)', transition: 'transform .15s' }}><Icoon naam="pijlomlaag" maat={14} /></span>
-          <span>Wat zie je{g ? ` van zone ${g.naam}` : p ? ` van ${p.naam}` : ''}</span>
-          {!soortOpen && <span style={{ fontWeight: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{uit.size === 0 ? 'Alles' : actief.map(([, n]) => n).join(', ') || 'Niets'}</span>}
-        </button>
-        {uit.size > 0 && <button type="button" onClick={() => setUit(new Set())} style={{ border: 0, background: 'none', font: 'inherit', color: '#0B5FD0', cursor: 'pointer', padding: 0, flex: 'none' }}>Alles tonen</button>}
-      </div>
+      {balk(`Wat zie je${g ? ` van zone ${g.naam}` : p ? ` van ${p.naam}` : ''}`, soortOpen, () => setSoortOpen((o) => !o), uit.size > 0 ? <button type="button" onClick={() => setUit(new Set())} style={{ border: 0, background: 'none', font: 'inherit', fontSize: 12.5, color: '#fff', textDecoration: 'underline', cursor: 'pointer', padding: '0 16px', flex: 'none' }}>Alles tonen</button> : null)}
       {soortOpen && soortenHier.map(([k, n]) => { const aan = !uit.has(k); const alleen = aan && actief.length === 1; return (
         <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 16px', borderTop: '1px solid #EEF0F3' }}>
           <span style={{ flex: 1, fontWeight: aan ? 600 : 400, color: aan ? '#101828' : '#5B6472' }}>{n}</span>

@@ -3905,7 +3905,8 @@ body[data-stbinnen] .fm-binnenscherm { inset: 52px 0 0 min(760px, 56vw); z-index
 }
 
 /* Deellink Mobiliteit: per doelgroep verwacht tegenover beschikbaar */
-.fm-mobdeel3 .voorwie { flex: none; border-bottom: 1px solid #E4E7EC; padding: 6px 0 8px; }
+.fm-mobdeel3 .voorwie { flex: none; border-bottom: 1px solid #E4E7EC; padding: 0; }
+.fm-mobdeel3 .voorwie[data-open="1"] { padding-bottom: 8px; }
 .fm-mobdeel3 .voorwie .vk, .fm-mobdeel3 .voorwie .vr { display: grid; grid-template-columns: minmax(0, 1fr) 84px 96px 110px; gap: 10px; padding: 5px 20px 5px 24px; align-items: baseline; }
 .fm-mobdeel3 .voorwie .kort { grid-template-columns: minmax(0, 1fr) 96px; }
 .fm-mobdeel3 .voorwie .vk { font-size: 11.5px; font-weight: 600; color: #5B6472; }
