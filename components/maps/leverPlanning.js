@@ -28,6 +28,8 @@ export async function leverNaarPlanning(plan, lp, itemIds = null) {
   const items = (lp.items || []).filter((id) => UUID.test(id) && (!itemIds || itemIds.has(id)));
   const titel = [leverTitel(lp), lp.naam].filter(Boolean).join(' · ');
   const metDag = !!wedstrijd(plan);
+  // Rijen die al van een (ander) leverpunt zijn.
+  const bezet = new Set((Array.isArray(plan.instellingen?.leverpunten) ? plan.instellingen.leverpunten : []).flatMap((l) => [l.levering_id, l.ophaling_id]).filter(Boolean));
   const dagen = (van, tot) => { if (!tot || tot <= van) return 1; const n = Math.round((new Date(`${tot}T12:00:00`) - new Date(`${van}T12:00:00`)) / 86400000) + 1; return n > 1 && n < 120 ? n : 1; };
   for (const [soort, dag, uur, sleutel, uurTot, dagTot] of [['levering', lp.dag, lp.uur, 'levering_id', lp.uur_tot, lp.dag_tot], ['ophaling', lp.ophaal_dag, lp.ophaal_uur, 'ophaling_id', lp.ophaal_uur_tot, lp.ophaal_dag_tot]]) {
     if (!dag || !metDag) continue; // zonder dag blijft een eerdere rij staan zoals ze is
@@ -35,7 +37,16 @@ export async function leverNaarPlanning(plan, lp, itemIds = null) {
     const rij = { site_leverancier_id: sl.data.id, soort, anker: dk.anker, dag: dk.dag, uur_van: uur || null, uur_tot: uurTot || null, item_ids: items, wat: null, naam: titel, leverpunt_tekst: lp.naam || null, dagen: dagen(dag, dagTot), vrije_dag: dagen(dag, dagTot) > 1 };
     let id = lp[sleutel] || null;
     if (id) { const r = await maps().from('leveringen').update(rij).eq('id', id).select('id'); if (r.error) throw r.error; if (!r.data?.length) id = null; }
+    if (!id) {
+      // Twee schermen (of twee beurten kort na elkaar) mogen niet elk een rij maken: bestaat er al net zo'n rij die
+      // bij geen enkel leverpunt hoort, dan is dat de onze.
+      const b = await maps().from('leveringen').select('id').eq('site_leverancier_id', sl.data.id).eq('soort', soort).eq('naam', titel).eq('anker', dk.anker).eq('dag', dk.dag).order('created_at');
+      if (b.error) throw b.error;
+      id = (b.data || []).map((x) => x.id).find((x) => !bezet.has(x)) || null;
+      if (id) { const r = await maps().from('leveringen').update(rij).eq('id', id); if (r.error) throw r.error; }
+    }
     if (!id) { const r = await maps().from('leveringen').insert(rij).select('id').single(); if (r.error) throw r.error; id = r.data.id; }
+    bezet.add(id);
     uit[sleutel] = id;
   }
   // Wat meegeleverd wordt zonder dat het op het plan staat: een vrije regel in de bestelling van de leverancier,

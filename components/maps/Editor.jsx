@@ -4058,7 +4058,7 @@ export default function Editor({ planId }) {
     const doel = leverpunten.find(moetNaarPlanning); if (!doel) return undefined;
     const t = setTimeout(async () => {
       if (leverPlanBezig.current) return; leverPlanBezig.current = true;
-      try { const patch = await leverNaarPlanning(st.current.plan, doel, new Set(st.current.items.map((i) => i.id))); zetLeverpunten((l) => wijzigLeverpunt(l, doel.id, patch)); }
+      try { const patch = await leverNaarPlanning({ ...st.current.plan, instellingen: { ...(st.current.plan.instellingen || {}), leverpunten } }, doel, new Set(st.current.items.map((i) => i.id))); zetLeverpunten((l) => wijzigLeverpunt(l, doel.id, patch)); }
       catch (e) { zetLeverpunten((l) => wijzigLeverpunt(l, doel.id, { plan_sig: JSON.stringify('fout'), plan_stand: `Niet in de planning gezet: ${e?.message || e}` })); }
       leverPlanBezig.current = false;
     }, 1500);
