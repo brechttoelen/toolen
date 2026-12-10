@@ -748,12 +748,16 @@ export default function Editor({ planId }) {
     const huidig = td.getSnapshot().filter((f) => f.properties?.pid);
     const weg = huidig.filter((f) => !gewenst.has(f.id)).map((f) => f.id);
     if (weg.length) {
-      if (weg.includes(st.current.geselecteerd)) {
-        // Een item uit een groep zit niet in Terra Draw (de groep beweegt als geheel): het eruit halen mag de
-        // selectie in de app niet wissen, anders ging het paneel meteen weer dicht.
-        const id0 = st.current.geselecteerd;
-        st.current.stilDeselect = st.current.items.some((x) => x.id === id0 && x.groep_id && !st.current.iso);
-        try { td.deselectFeature(id0); } catch {}
+      // Een item uit een groep zit niet in Terra Draw (de groep beweegt als geheel): het eruit halen mag de
+      // selectie in de app niet wissen, anders ging het paneel meteen weer dicht. Dat geldt ook voor het lid
+      // waarop je klikte als de app daarna het vaste aanspreekpunt van de groep kiest (containeropstelling).
+      const id0 = st.current.geselecteerd;
+      const gid0 = st.current.items.find((x) => x.id === id0)?.groep_id || null;
+      const inGroep = (id) => st.current.items.some((x) => x.id === id && x.groep_id && (x.id === id0 || x.groep_id === gid0));
+      const stil = !st.current.iso && weg.some(inGroep);
+      if (stil || weg.includes(id0)) {
+        st.current.stilDeselect = stil;
+        for (const id of weg) if (id === id0 || inGroep(id)) { try { td.deselectFeature(id); } catch {} }
         st.current.stilDeselect = false;
       }
       td.removeFeatures(weg);
