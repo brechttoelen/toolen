@@ -7,7 +7,7 @@
 import { jsPDF } from 'jspdf';
 import { leverLabel } from '../maps/leverpunten';
 
-const ZWART = [16, 24, 40]; const GRIJS = [91, 100, 114]; const LET = [181, 71, 8];
+const ZWART = [16, 24, 40]; const GRIJS = [91, 100, 114];
 const dagTekst = (d) => { if (!d) return ''; const x = new Date(`${d}T12:00:00`); return Number.isNaN(x.getTime()) ? d : new Intl.DateTimeFormat('nl-BE', { weekday: 'short', day: 'numeric', month: 'short' }).format(x).replace(/\./g, '').replace(/^./, (c) => c.toUpperCase()); };
 const getal = (n) => Number(n || 0).toLocaleString('nl-BE');
 // Een moment in twee delen: de dag (met t/m) en daaronder het uur (van–tot).
@@ -20,7 +20,7 @@ export function lijstRijen(regels) {
   const gezien = new Set();
   return volg.map((r) => {
     const eerste = r.lp && !gezien.has(r.lp.id); if (r.lp) gezien.add(r.lp.id);
-    const opm = [eerste ? r.lp.opmerking : '', r.opmerking, r.res && r.verdeeld ? `${getal(r.verdeeld)} al over leverpunten verdeeld` : ''].filter(Boolean).join(' · ');
+    const opm = [eerste ? r.lp.opmerking : '', r.opmerking].filter(Boolean).join(' · ');
     return {
       wat: r.wat,
       aantal: `${getal(r.aantal)}${r.eenheid === 'm' ? ' m' : ''}`, n: r.aantal, eenheid: r.eenheid,
@@ -60,7 +60,7 @@ export function tekenLijst(doc, { titel, sub, kop, regels, voet, nieuwBlad }) {
     tekst(r.aantal, kx[1] + kol[1] - 3, y, { vet: true, rechts: true });
     tekst(r.levering, kx[2] + 1.5, y); if (r.leveringUur) tekst(r.leveringUur, kx[2] + 1.5, y + 4.3, { kleur: GRIJS });
     tekst(r.ophaling, kx[3] + 1.5, y); if (r.ophalingUur) tekst(r.ophalingUur, kx[3] + 1.5, y + 4.3, { kleur: GRIJS });
-    waar.forEach((t, n) => tekst(t, kx[4] + 1.5, y + n * 4.3, { kleur: r.vrij ? LET : ZWART }));
+    waar.forEach((t, n) => tekst(t, kx[4] + 1.5, y + n * 4.3));
     opm.forEach((t, n) => tekst(t, kx[5] + 1.5, y + n * 4.3));
     y += h; doc.setDrawColor(208, 213, 221); doc.setLineWidth(0.2); doc.line(M, y - 3.4, M + LB, y - 3.4);
   }

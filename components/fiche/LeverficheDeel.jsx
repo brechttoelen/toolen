@@ -9,7 +9,6 @@ import { leverficheGroepen, eindeTekst, aantalTekst } from './bestelling';
 import './fiche.css';
 import { SkeletRijen } from '../Skelet';
 
-const LET = '#B54708';
 
 export default function LeverficheDeel({ token }) {
   const [d, setD] = useState(undefined);
@@ -33,7 +32,7 @@ export default function LeverficheDeel({ token }) {
             <tbody>{lijst.map((r, i) => (
               <tr key={i}>
                 <td>{r.wat}</td><td className="getal"><b>{r.aantal}</b></td><td>{r.levering}{r.leveringUur && <small>{r.leveringUur}</small>}</td><td>{r.ophaling}{r.ophalingUur && <small>{r.ophalingUur}</small>}</td>
-                <td style={r.vrij ? { color: LET } : undefined}>{r.locatie}</td><td>{r.opmerking}</td>
+                <td>{r.locatie}</td><td>{r.opmerking}</td>
               </tr>
             ))}</tbody>
           </table>

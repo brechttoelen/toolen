@@ -86,7 +86,7 @@ describe('tabel van de leverfiche', () => {
       ['Klapstoelen', '200', 'L1', 'Hypodroom'], ['Nadar', '1', 'L1', 'Hypodroom'], ['Nadar', '1', 'L2', 'Stuiverstraat'], ['Nadar', '8', '', ''],
     ]);
     expect(rijen[0].opmerking).toBe('Na de duik'); expect(rijen[1].opmerking).toBe('');
-    expect(rijen[3].opmerking).toBe('2 al over leverpunten verdeeld');
+    expect(rijen[3].opmerking).toBe('');
   });
 });
 
