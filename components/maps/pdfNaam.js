@@ -6,8 +6,20 @@ import { metStempel } from './stempel';
 
 export { stempel, metStempel } from './stempel';
 
+// jsPDF.API is enkel voor uitbreidingen: daar staat geen eigen save op (die zit per document binnen jsPDF), maar wat hier
+// staat, vervangt wel de save van elk nieuw document. Dus zelf bewaren: het document als blob en een downloadlink.
 if (jsPDF?.API && !jsPDF.API.__metStempel) {
-  const oud = jsPDF.API.save;
-  jsPDF.API.save = function bewaarMetStempel(naam, opties) { return oud.call(this, metStempel(naam), opties); };
+  jsPDF.API.save = function bewaarMetStempel(naam, opties = {}) {
+    const n = metStempel(naam || 'document.pdf');
+    const doe = () => {
+      const blob = this.output('blob');
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = n; a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    };
+    if (opties?.returnPromise) return new Promise((ok, fout) => { try { doe(); ok(this); } catch (e) { fout(e); } });
+    doe(); return this;
+  };
   jsPDF.API.__metStempel = true;
 }

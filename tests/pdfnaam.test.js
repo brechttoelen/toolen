@@ -12,3 +12,17 @@ describe('bestandsnaam van een PDF', () => {
     expect(jsPDF.API.__metStempel).toBe(true);
   });
 });
+
+describe('bewaren van een PDF', () => {
+  it('jsPDF.save werkt en downloadt met datum en uur vooraan', () => {
+    const links = [];
+    const oudDoc = globalThis.document; const oudUrl = globalThis.URL.createObjectURL;
+    globalThis.document = { createElement: () => { const a = { click() { links.push(a.download); }, remove() {} }; return a; }, body: { appendChild() {} } };
+    globalThis.URL.createObjectURL = () => 'blob:x'; globalThis.URL.revokeObjectURL = () => {};
+    try {
+      const doc = new jsPDF(); doc.text('proef', 10, 10);
+      expect(() => doc.save('Leverplan.pdf')).not.toThrow();
+      expect(links[0]).toMatch(/^\d{6} \d{4} Leverplan\.pdf$/);
+    } finally { globalThis.document = oudDoc; globalThis.URL.createObjectURL = oudUrl; }
+  });
+});
