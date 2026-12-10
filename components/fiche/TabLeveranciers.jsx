@@ -19,6 +19,8 @@ import { bevestig } from '../maps/dialoog';
 import { GEEN_LEV } from '../maps/stijl';
 import RijKaart from './RijKaart';
 import { BestelLeveringen, BestelSoorten } from './BestelNieuw';
+import { leverLijst } from '../maps/leverpunten';
+import { metTekeningen } from '../maps/tekeningen';
 import { leverlijstRijen } from '../maps/Stuklijst';
 
 export { STATUS_LEV, materiaalVan, leveranciersOpKaart, betrokken, matTekst, itemsVanLevering, somVan };
@@ -356,6 +358,14 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
   const [kopHoogte, setKopHoogte] = useState(160);   // de selectiebalk blijft net onder de vaste kop van de fiche staan
   useEffect(() => { const meet = () => { const k = document.querySelector('.pf-kop'); if (k) setKopHoogte(k.offsetHeight); }; meet(); window.addEventListener('resize', meet); return () => window.removeEventListener('resize', meet); }, []);
   const [kaartRij, setKaartRij] = useState(null);   // rij waaronder de luchtfoto openstaat
+  // Leverplan en dossier: dezelfde PDF's als in Delen → Exporteren, meteen voor deze leverancier.
+  const heeftLeverpunten = leverLijst(f.plan).some((l) => String(l.leverancier || '').trim().toLowerCase() === lev.naam.trim().toLowerCase());
+  const pdfBasis = () => ({ plan: f.plan, items: (f.items || []).filter((i) => !i.vast), lagen: f.lagen || [], elementenMap: new Map(metTekeningen(f.elementen || []).map((e) => [e.id, e])) });
+  const leverplanDoc = async () => { try { const m = await import('../maps/leverPdf'); await m.leverplanPdf({ ...pdfBasis(), leverancier: leverLijst(f.plan).find((l) => String(l.leverancier || '').trim().toLowerCase() === lev.naam.trim().toLowerCase())?.leverancier || lev.naam }); } catch (e) { f.meld?.(`Het leverplan kon niet gemaakt worden: ${e?.message || e}`); } };
+  const dossierDoc = async () => {
+    try { const m = await import('../maps/dossierPdf'); const basis = pdfBasis(); const g = await m.dossierGegevens(basis); await m.dossierPdf({ ...basis, partij: lev.naam, delen: {}, beheerders: /^(stad|gemeente)\b/i.test(lev.naam) ? g.beheerders.filter((x) => x === 'stad') : [], gegevens: g }); }
+    catch (e) { f.meld?.(`Het dossier kon niet gemaakt worden: ${e?.message || e}`); }
+  };
   const lvMap = opId(f.d.leveringen);
   const lagen = f.lagen || [];
   const gekozen = b.rijen.filter((x) => sel.has(x.id));
@@ -535,6 +545,8 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
           <Documenten opties={[
             ['Bestelling', 'Excel: aantal, wat, groep, locatie, en per item waar het staat (Google Maps)', onExcel],
             ['Leverfiche', 'PDF: wat, waar en wanneer per levering of opbouw', leverfichePdf],
+            ...(heeftLeverpunten ? [['Leverplan', 'PDF: per levering een blad met kaartje van het leverpunt, foto en lijst', leverplanDoc]] : []),
+            ['Dossier', 'PDF: materialen en reserveringen, leverplan, en de stroomkasten en waterpunten die je van hen gebruikt', dossierDoc],
             ...(s ? [[sl.deel_token ? 'Deellink kopiëren' : 'Deellink maken', 'De leverfiche online, zonder login, altijd de laatste stand', deel]] : []),
           ]} bezig={bezig} naam={lev.naam} />
           {s && <button className={`t-knop klein ${b.vast ? '' : 'hoofd'}`} disabled={bezig} onClick={() => metBezig(() => zetVast(f, sl, !b.vast))} title={b.vast ? 'De aantallen volgen opnieuw wat er op de kaart staat (regels zonder aantal).' : 'Elke regel krijgt het aantal dat nu op de kaart staat. Daarna zie je het verschil.'}>{b.vast ? 'Laten meelopen' : 'Vastzetten'}</button>}
