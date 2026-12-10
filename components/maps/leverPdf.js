@@ -149,31 +149,35 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
         feit('Leveren', wanneerTekst(p), M, 30); feit('Lossen', p.naam, M + B / 2, 30);
         feit('Ophalen', ophaalTekst(p), M, 35.5); feit('Komt te staan', p.bestemming, M + B / 2, 35.5);
         feit('Contact', [p.contact, p.tel].filter(Boolean).join(' · '), M, 41); feit('Uitzetten door', p.uitzetten, M + B / 2, 41);
-        const ky = 46.5; const kh = 100;
+        // Volgorde: wat er geleverd wordt, de opmerking, de luchtfoto met het lospunt, de foto van de plek.
+        let y = 50;
+        const nieuwBlad = () => { voet(g.naam); doc.addPage('a4', 'portrait'); y = 22; };
+        const rij = (c, vet = false, kleur = ZWART) => { tekst(c[0], M, y, { maat: vet ? 8 : 9, vet, kleur, breed: B - 30 }); tekst(c[1], M + B, y, { maat: vet ? 8 : 9, vet: true, kleur, rechts: true }); };
+        rij(['Wat', 'Aantal'], true, GRIJS); y += 2.5; lijn(M, y, M + B, y); y += 5.5;
+        const inh = leverInhoud(p, itemsMap, elementenMap, lagenMap);
+        for (const r of inh) { if (y > H - 16) nieuwBlad(); rij([r.naam, String(r.aantal || `${Math.round(r.meter)} m`)]); y += 2.4; lijn(M, y, M + B, y, [238, 240, 243]); y += 5; }
+        if (!inh.length) { tekst('Nog niets gekoppeld aan dit leverpunt.', M, y, { kleur: GRIJS }); y += 6; }
+        if (p.opmerking) {
+          const regels = doc.setFont('helvetica', 'normal').setFontSize(9).splitTextToSize(p.opmerking, B - 6).slice(0, 8);
+          const oh = 9.5 + regels.length * 4.4;
+          if (y + oh > H - 14) nieuwBlad();
+          y += 1; kader(M, y, B, oh); tekst('Opmerking', M + 3, y + 5.5, { vet: true });
+          regels.forEach((t, k) => tekst(t, M + 3, y + 10.5 + k * 4.4));
+          y += oh + 5;
+        } else y += 1;
+        // De luchtfoto: zo groot als er plaats is (hoogstens 100 mm); minder dan 70 mm plaats, dan op een nieuw blad.
+        if (H - 16 - y < 70) nieuwBlad();
+        const ky = y; const kh = Math.min(100, H - 16 - y);
         const d = leverGeojson([p], itemsMap, { gekozen: p.id });
         toonEnkel(p.items || []);
         const beeld = await km.beeld(d.randen, leverKader(p, itemsMap), kh, { maxZoom: 18.5, rand: 190 });
         if (beeld) doc.addImage(beeld, 'JPEG', M, ky, B, kh); kader(M, ky, B, kh);
         { const [x, y] = km.punt(p.punt, M, ky); const mx = Math.max(M + 5, Math.min(M + B - 5, x)); const my = Math.max(ky + 5, Math.min(ky + kh - 5, y)); merkMidden(p, mx, my, true, 8); doc.setFillColor(255, 255, 255); const t = 'Lossen hier'; doc.setFont('helvetica', 'bold'); doc.setFontSize(8); const tw = doc.getTextWidth(t) + 3; const tx = mx + 5.5 + tw > M + B ? mx - 5.5 - tw : mx + 5.5; doc.rect(tx, my - 2.8, tw, 5.6, 'F'); tekst(t, tx + 1.5, my + 1.1, { maat: 8, vet: true }); }
-        let y = ky + kh + 8;
-        const rij = (c, vet = false, kleur = ZWART) => { tekst(c[0], M, y, { maat: vet ? 8 : 9, vet, kleur, breed: B - 30 }); tekst(c[1], M + B, y, { maat: vet ? 8 : 9, vet: true, kleur, rechts: true }); };
-        rij(['Wat', 'Aantal'], true, GRIJS); y += 2.5; lijn(M, y, M + B, y); y += 5.5;
-        const inh = leverInhoud(p, itemsMap, elementenMap, lagenMap);
-        for (const r of inh) { if (y > H - 16) { voet(g.naam); doc.addPage('a4', 'portrait'); y = 22; } rij([r.naam, String(r.aantal || `${Math.round(r.meter)} m`)]); y += 2.4; lijn(M, y, M + B, y, [238, 240, 243]); y += 5; }
-        if (!inh.length) { tekst('Nog niets gekoppeld aan dit leverpunt.', M, y, { kleur: GRIJS }); y += 6; }
-        // Opmerking voor de chauffeur, daaronder de foto van de plek.
-        if (p.opmerking) {
-          const regels = doc.setFont('helvetica', 'normal').setFontSize(9).splitTextToSize(p.opmerking, B - 6).slice(0, 8);
-          const oh = 9.5 + regels.length * 4.4;
-          if (y + oh > H - 14) { voet(g.naam); doc.addPage('a4', 'portrait'); y = 22; }
-          y += 1; kader(M, y, B, oh); tekst('Opmerking', M + 3, y + 5.5, { vet: true });
-          regels.forEach((t, k) => tekst(t, M + 3, y + 10.5 + k * 4.4));
-          y += oh + 5;
-        }
+        y = ky + kh + 6;
         const foto = p.foto ? await fotoData(p.foto) : null;
         if (foto) {
           const fw = 110; let fh = Math.min(70, H - 14 - y - 6);
-          if (fh < 40) { voet(g.naam); doc.addPage('a4', 'portrait'); y = 22; fh = 70; }
+          if (fh < 40) { nieuwBlad(); fh = 70; }
           const sch = Math.min(fw / foto.w, fh / foto.h); const w = foto.w * sch; const h = foto.h * sch;
           tekst('Foto van de plek', M, y + 3, { maat: 8, vet: true, kleur: GRIJS }); y += 5.5;
           doc.addImage(foto.data, 'JPEG', M, y, w, h); kader(M, y, w, h);
