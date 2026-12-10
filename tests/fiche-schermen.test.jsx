@@ -105,7 +105,8 @@ describe('planning op de kaart', () => {
   it('planningsblok toont dezelfde knoppen voor een selectie', () => {
     const html = renderToString(<PlanningBlok items={items} plan={f.plan} schrijven />).replace(/<!-- -->/g, '');
     expect(html).toContain('Planning van 2 items');
-    expect(html).toContain('+ Plaatsen'); expect(html).toContain('+ Weghalen'); expect(html).toContain('Alles in één keer plannen');
+    // Vier vaste stappen, elk met zijn eigen knop Plannen.
+    expect(html).toContain('<b>Plaatsen</b>'); expect(html).toContain('<b>Weghalen</b>'); expect(html).toContain('>Plannen</button>'); expect(html).toContain('Alles in één keer plannen');
   });
   it('planningsblok biedt bij één item de hele groep aan', () => {
     const html = renderToString(<PlanningBlok items={[{ ...items[1], groep_id: 'g1' }]} plan={f.plan} schrijven groepAantal={3} groepNaam="Trailers" />).replace(/<!-- -->/g, '');

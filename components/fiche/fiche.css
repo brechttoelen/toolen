@@ -1205,3 +1205,25 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-mobverwacht .r { text-align: right; font-variant-numeric: tabular-nums; }
 .pf-mobverwacht small { color: #5B6472; }
 .pf-mobverwacht .tekort { color: #B42318; font-weight: 600; }
+
+/* Planningsblok van een element: vier vaste stappen met het leverpunt erbij */
+.fm-planstaprij { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid #EEF0F3; }
+.fm-planstaprij > .nr { width: 24px; height: 24px; flex: none; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; background: #101828; color: #fff; border: 2px solid #101828; box-sizing: border-box; }
+.fm-planstaprij.leeg > .nr { background: #fff; color: #98A2B3; border-color: #98A2B3; }
+.fm-planstaprij > .in { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.fm-planstaprij .kop { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.fm-planstaprij .kop b { flex: 1; }
+.fm-planstaprij .niet { color: #B54708; }
+.fm-planstaprij .fm-planregel { border-top: 0; padding: 0; }
+.fm-planstaprij .fm-planrij .tekst b { font-weight: 500; }
+.fm-planlp { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; color: #101828; }
+.fm-planlp .vak { width: 24px; height: 24px; flex: none; border: 2px solid #B45309; color: #B45309; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 11px; box-sizing: border-box; background: #fff; }
+.fm-planlp:hover span:last-child { text-decoration: underline; }
+.fm-planlp:focus-visible { outline: 2px solid #108AED; outline-offset: 2px; }
+.fm-planlplijst { display: flex; flex-direction: column; border: 1px solid #D5D9E0; background: #fff; }
+.fm-planlpkeuze { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-top: 1px solid #EEF0F3; cursor: pointer; color: #101828; font-size: 13px; }
+.fm-planlpkeuze:first-child { border-top: 0; }
+.fm-planlpkeuze input { margin-top: 3px; flex: none; }
+.fm-planlpkeuze span { display: flex; flex-direction: column; min-width: 0; }
+.fm-planlpkeuze span b { font-weight: 600; }
+.fm-planlpkeuze span span { color: #5B6472; font-size: 12px; }

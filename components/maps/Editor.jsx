@@ -4,7 +4,7 @@ import { containerHoofd } from './containerbouw';
 import WaterOverzicht from './WaterOverzicht';
 import LeverPaneel from './LeverPaneel';
 import { leverNaarPlanning, moetNaarPlanning } from './leverPlanning';
-import { leverLijst, leverpuntVan, koppel, maakLeverpunt, wijzigLeverpunt, leverGeojson, leverKader, leverancierVoorstel, leverSamenvatting, leverTitel, LEVER_KLEUR } from './leverpunten';
+import { leverLijst, leverpuntVan, koppel, ontkoppel, maakLeverpunt, wijzigLeverpunt, leverGeojson, leverKader, leverancierVoorstel, leverSamenvatting, leverTitel, LEVER_KLEUR } from './leverpunten';
 import { isVoertuig } from './parkeren';
 import dynamic from 'next/dynamic';
 import { heeftModule, nietInPakket } from './merk';
@@ -3987,10 +3987,10 @@ export default function Editor({ planId }) {
       const s0 = st.current; const k = leverRef.current.leverKies; const hit = raak(e); const punt = [e.lngLat.lng, e.lngLat.lat];
       if (k?.soort === 'nieuw' && s0.schrijven) {
         let id = hit;
-        if (hit) zetLeverpunten((l) => koppel(l, hit, k.ids));
+        if (hit) zetLeverpunten((l) => wijzigLeverpunt(koppel(l, hit, k.ids), hit, k.velden || {}));
         else {
           const im = new Map(s0.items.map((i) => [i.id, i]));
-          const r = maakLeverpunt(leverLijst(s0.plan), punt, k.ids, { leverancier: leverancierVoorstel(k.ids, im, new Map(s0.elementen.map((x) => [x.id, x])), s0.plan?.instellingen?.leveranciers || null) });
+          const r = maakLeverpunt(leverLijst(s0.plan), punt, k.ids, { leverancier: leverancierVoorstel(k.ids, im, new Map(s0.elementen.map((x) => [x.id, x])), s0.plan?.instellingen?.leveranciers || null), ...(k.velden || {}) });
           id = r.lp.id; zetLeverpunten(() => r.lijst);
         }
         setLeverKies(null); setTimeout(() => { los(); setLever({ id }); }, 0);
@@ -4005,6 +4005,25 @@ export default function Editor({ planId }) {
     map.on('click', klik); map.on('mousemove', zweef); window.addEventListener('keydown', toets);
     return () => { map.off('click', klik); map.off('mousemove', zweef); window.removeEventListener('keydown', toets); };
   }, [kaartKlaar, zetLeverpunten]);
+  // Het planningsblok van een element vraagt hier om een leverpunt te openen of te wijzigen.
+  useEffect(() => {
+    const h = (e) => {
+      const a = e.detail || {}; const s0 = st.current;
+      const los = () => { const g = s0.geselecteerd; if (g) { try { tdRef.current?.deselectFeature(g); } catch {} } setGeselecteerd(null); setExtra([]); };
+      if (a.actie === 'open') { los(); setVastSel(null); setLever({ id: a.id }); return; }
+      if (!s0.schrijven) return;
+      if (a.actie === 'koppel') zetLeverpunten((l) => wijzigLeverpunt(koppel(l, a.id, a.ids || []), a.id, a.velden || {}));
+      else if (a.actie === 'velden') zetLeverpunten((l) => wijzigLeverpunt(l, a.id, a.velden || {}));
+      else if (a.actie === 'ontkoppel') zetLeverpunten((l) => ontkoppel(l, a.ids || []));
+      else if (a.actie === 'nieuw') { setLeverKies({ soort: 'nieuw', ids: a.ids || [], velden: a.velden || {} }); setMelding('Klik waar het gelost wordt, of klik op een bestaand leverpunt.'); }
+      else if (a.actie === 'plek') {
+        const im = new Map(s0.items.map((i) => [i.id, i])); const kd = geo.kader((a.ids || []).map((id) => im.get(id)?.geometrie).filter(Boolean)); if (!kd) return;
+        const r = maakLeverpunt(leverLijst(s0.plan), [(kd[0] + kd[2]) / 2, (kd[1] + kd[3]) / 2], a.ids, { bestemming: 'Leveren en plaatsen op deze plek', leverancier: leverancierVoorstel(a.ids, im, new Map(s0.elementen.map((x) => [x.id, x])), s0.plan?.instellingen?.leveranciers || null), ...(a.velden || {}) });
+        zetLeverpunten(() => r.lijst);
+      }
+    };
+    window.addEventListener('fm-lever', h); return () => window.removeEventListener('fm-lever', h);
+  }, [zetLeverpunten]);
   // Items toevoegen aan een leverpunt: wat je aanklikt, komt erbij.
   useEffect(() => {
     if (leverKies?.soort !== 'items') return;
