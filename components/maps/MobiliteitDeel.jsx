@@ -61,7 +61,8 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
   const [parking, setParking] = useState(null); // gekozen parking (id van het hoofdvlak)
   const [scherm, setScherm] = useState('lijst'); // gsm: 'lijst' of 'kaart'
   const [matOpen, setMatOpen] = useState(false);
-  const [soortOpen, setSoortOpen] = useState(false); // het blok Wat zie je: dicht tot je het openklapt
+  const [soortOpen, setSoortOpen] = useState(false);
+  const [voorWieOpen, setVoorWieOpen] = useState(false); // het blok Voor wie: dicht, met een samenvatting // het blok Wat zie je: dicht tot je het openklapt
   const [uit, setUit] = useState(() => new Set()); // soorten die verborgen zijn (zoals lagen): 'route', 'parking', 'shuttle', 'voet', 'fiets', 'verkeer'
   const [infoOpen, setInfoOpen] = useState(false); // gsm: het kader toont eerst alleen naam en capaciteit, zodat de kaart zichtbaar blijft
   const paneel = useRef(null); const kader = useRef(null);
@@ -234,8 +235,14 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
   const metVerwacht = r.perDoelgroep.some((x) => x.verwacht > 0);
   const doelgroepen = dag && r.perDoelgroep.length > 0 && !zone && !parking ? (
     <div className="voorwie">
-      <div className={`vk${metVerwacht ? '' : ' kort'}`}><span>Voor wie{dagNaam ? ` op ${dagNaam}` : ''}</span>{metVerwacht && <span className="r">Verwacht</span>}<span className="r">Beschikbaar</span>{metVerwacht && <span className="r">Over</span>}</div>
-      {r.perDoelgroep.map((x) => { const over = x.verwacht > 0 ? x.plaatsen - x.verwacht : null; return (
+      {/* Dicht: één regel met de grootste doelgroepen, zodat de lijst van parkings meteen in beeld komt. */}
+      <button type="button" aria-expanded={voorWieOpen} onClick={() => setVoorWieOpen((o) => !o)} style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', border: 0, background: 'none', font: 'inherit', textAlign: 'left', padding: '10px 20px', cursor: 'pointer', color: '#5B6472', fontSize: 12.5, fontWeight: 600 }}>
+        <span style={{ display: 'inline-flex', transform: voorWieOpen ? 'none' : 'rotate(-90deg)', transition: 'transform .15s' }}><Icoon naam="pijlomlaag" maat={14} /></span>
+        <span style={{ flex: 'none' }}>Voor wie{dagNaam ? ` op ${dagNaam}` : ''}</span>
+        {!voorWieOpen && <span style={{ fontWeight: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{r.perDoelgroep.slice(0, 4).map((x) => `${x.naam} ${g0(x.plaatsen)}`).join(' · ')}{r.perDoelgroep.length > 4 ? ' · …' : ''}</span>}
+      </button>
+      {voorWieOpen && <div className={`vk${metVerwacht ? '' : ' kort'}`}><span /> {metVerwacht && <span className="r">Verwacht</span>}<span className="r">Beschikbaar</span>{metVerwacht && <span className="r">Over</span>}</div>}
+      {voorWieOpen && r.perDoelgroep.map((x) => { const over = x.verwacht > 0 ? x.plaatsen - x.verwacht : null; return (
         <div key={x.naam} className={`vr${metVerwacht ? '' : ' kort'}`}>
           <span><b>{x.naam}</b><small> {x.n} {x.n === 1 ? 'Parking' : 'Parkings'}</small></span>
           {metVerwacht && <span className="r">{x.verwacht > 0 ? g0(x.verwacht) : ''}</span>}

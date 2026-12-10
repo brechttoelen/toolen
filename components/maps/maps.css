@@ -3295,6 +3295,12 @@ button.fm-mobkaart-rij:hover { background: var(--fm-aan-bg); }
 .fm-mobdeel3 .kolkop { flex: none; padding: 8px 20px 8px 24px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #5B6472; background: #F7F8FA; border-bottom: 1px solid #E4E7EC; }
 .fm-mobdeel3 .cap { text-align: right; font-variant-numeric: tabular-nums; }
 .fm-mobdeel3 .lijst { flex: 1; min-height: 0; overflow-y: auto; }
+/* Groot scherm: het hele paneel schuift (kop, wat je ziet, voor wie en de lijst). Met enkel de lijst als schuifvak bleef
+   er onder een lange "voor wie" bijna niets over en kon je links niet meer scrollen. De kolomkop blijft bovenaan staan. */
+.fm-mobdeel3:not(.gsm) { overflow-y: auto; overscroll-behavior: contain; }
+.fm-mobdeel3:not(.gsm) > * { flex-shrink: 0; }
+.fm-mobdeel3:not(.gsm) .lijst { flex: none; overflow: visible; min-height: auto; }
+.fm-mobdeel3:not(.gsm) .kolkop { position: sticky; top: 0; z-index: 2; }
 .fm-mobdeel3 .zone { border-left: 10px solid #98A2B3; }
 .fm-mobdeel3 .zone.dim { opacity: 0.5; }
 .fm-mobdeel3 .zonekop { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px 20px 10px 14px; min-height: 44px; border: 0; border-bottom: 1px solid #E4E7EC; background: #F7F8FA; }
