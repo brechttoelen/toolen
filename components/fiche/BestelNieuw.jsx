@@ -8,7 +8,7 @@
 import { useMemo, useState } from 'react';
 import { herkomstVan } from '../maps/stijl';
 import { bevestig } from '../maps/dialoog';
-import { leverLijst, leverLabel, leverTitel, leverInhoud, leverExtra, wanneerTekst, ophaalTekst, wijzigLeverpunt, LEVER_KLEUR } from '../maps/leverpunten';
+import { leverLijst, leverLabel, leverTitel, leverInhoud, leverExtra, wanneerTekst, ophaalTekst, wijzigLeverpunt, maakLeverpunt, LEVER_KLEUR } from '../maps/leverpunten';
 import { leverNaarPlanning } from '../maps/leverPlanning';
 import { momentKort } from './bestelling';
 import { soortenOverzicht, nieuwReserveringId } from './reserveringen';
@@ -53,6 +53,7 @@ export function BestelLeveringen({ f, lev, sl }) {
   const [open, setOpen] = useState(null); const [bezig, setBezig] = useState(false);
   const alle = leverLijst(f.plan);
   const punten = alle.filter((l) => klein(l.leverancier) === klein(lev.naam)).sort((x, y) => String(x.dag || '9999').localeCompare(String(y.dag || '9999')) || (x.nr || 0) - (y.nr || 0));
+  const lijstLengte = alle.length;
   const inPunt = new Set(alle.flatMap((l) => l.items || []));
   const vanPunt = new Set(alle.flatMap((l) => [l.levering_id, l.ophaling_id]).filter(Boolean));
   const losLev = (f.d.leveringen || []).filter((l) => l.site_leverancier_id === sl.id && !vanPunt.has(l.id));
@@ -60,10 +61,21 @@ export function BestelLeveringen({ f, lev, sl }) {
   const zonder = leverInhoud({ items: b.mijn.filter((i) => !inPunt.has(i.id) && !inLosLev.has(i.id)).map((i) => i.id) }, b.itemsMap, b.elementenMap, b.lagenMap);
 
   // Een leverpunt wijzigen: bewaren op het plan en meteen gelijkzetten met de planning en de bestelling.
-  const bewaar = async (id, patch) => {
+  const bewaar = (id, patch) => bewaarLijst(wijzigLeverpunt(leverLijst(f.plan), id, patch), id);
+  // Een regel buiten de kaart toevoegen. Met een eigen lever- of ophaaldag die afwijkt van het leverpunt komt er een
+  // nieuw leverpunt op dezelfde plek (zelfde omschrijving, contact, opmerking en foto) met dat moment.
+  const voegRegelToe = (l, { naam, aantal, dag, ophaal }) => {
+    const regel = { id: Math.random().toString(36).slice(2, 10), naam, aantal };
+    const anders = (dag && dag !== (l.dag || '')) || (ophaal && ophaal !== (l.ophaal_dag || ''));
+    if (!anders) return bewaar(l.id, { extra: [...leverExtra(l), regel], ...(dag && !l.dag ? { dag } : {}), ...(ophaal && !l.ophaal_dag ? { ophaal_dag: ophaal } : {}) });
+    const lijst = leverLijst(f.plan);
+    const naast = lijst.filter((x) => Math.abs(x.punt[0] - l.punt[0]) < 0.0002 && Math.abs(x.punt[1] - l.punt[1]) < 0.0001).length;
+    const r = maakLeverpunt(lijst, [l.punt[0] + 0.00006 * naast, l.punt[1]], [], { naam: l.naam, leverancier: l.leverancier, bestemming: l.bestemming || '', uitzetten: l.uitzetten || '', contact: l.contact || '', tel: l.tel || '', opmerking: l.opmerking || '', foto: l.foto || '', dag: dag || '', uur: dag ? l.uur || '' : '', ophaal_dag: ophaal || '', ophaal_uur: ophaal ? l.ophaal_uur || '' : '', extra: [regel] });
+    return bewaarLijst(r.lijst, r.lp.id);
+  };
+  const bewaarLijst = async (lijst, id) => {
     if (bezig) return; setBezig(true);
     try {
-      const lijst = wijzigLeverpunt(leverLijst(f.plan), id, patch);
       await f.planWijzig({ instellingen: { ...(f.plan.instellingen || {}), leverpunten: lijst } });
       const lp = lijst.find((l) => l.id === id);
       const p2 = await leverNaarPlanning(f.plan, lp, new Set((f.items || []).map((i) => i.id)));
@@ -121,10 +133,12 @@ export function BestelLeveringen({ f, lev, sl }) {
               actie={r.los && s ? <button type="button" aria-label={`${r.naam} weghalen`} title="Weghalen" disabled={bezig} onClick={() => bewaar(l.id, { extra: leverExtra(l).filter((x) => x.id !== r.los) })} style={{ border: 0, background: 'none', cursor: 'pointer', font: 'inherit', color: G, padding: '0 4px' }}>×</button> : null} />)}
             {!inh.length && <div style={{ padding: '8px 14px', color: G, borderTop: '1px solid #EEF0F3' }}>Nog niets in deze levering.</div>}
             {s && (
-              <form key={`x${l.id}${leverExtra(l).length}`} onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const naam = String(fd.get('naam') || '').trim(); if (!naam) return; bewaar(l.id, { extra: [...leverExtra(l), { id: Math.random().toString(36).slice(2, 10), naam, aantal: Math.max(1, Math.round(Number(fd.get('aantal')) || 1)) }] }); }}
-                style={{ display: 'grid', gridTemplateColumns: '70px minmax(0, 1fr) auto', gap: 10, padding: '8px 14px', borderTop: '1px solid #EEF0F3', alignItems: 'center' }}>
-                <input name="aantal" style={{ ...veld, textAlign: 'right' }} inputMode="numeric" defaultValue="1" aria-label="Aantal" />
-                <input name="naam" style={veld} placeholder="Regel toevoegen die niet op de kaart staat, bv. kar met stoelen" aria-label="Wat wordt meegeleverd" />
+              <form key={`x${l.id}${leverExtra(l).length}${lijstLengte}`} onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const naam = String(fd.get('naam') || '').trim(); if (!naam) return; voegRegelToe(l, { naam, aantal: Math.max(1, Math.round(Number(fd.get('aantal')) || 1)), dag: String(fd.get('dag') || ''), ophaal: String(fd.get('ophaal') || '') }); }}
+                style={{ display: 'grid', gridTemplateColumns: '70px minmax(0, 1fr) 150px 150px auto', gap: 10, padding: '8px 14px', borderTop: '1px solid #EEF0F3', alignItems: 'end' }}>
+                <label style={lab}>Aantal<input name="aantal" style={{ ...veld, textAlign: 'right' }} inputMode="numeric" defaultValue="1" /></label>
+                <label style={lab}>Niet op de kaart<input name="naam" style={veld} placeholder="bv. klapstoelen, kar met tafels" /></label>
+                <label style={lab}>Leveren op<input name="dag" type="date" style={veld} defaultValue={l.dag || ''} /></label>
+                <label style={lab}>Ophalen op<input name="ophaal" type="date" style={veld} defaultValue={l.ophaal_dag || ''} /></label>
                 <button type="submit" style={knop} disabled={bezig}>Toevoegen</button>
               </form>
             )}
