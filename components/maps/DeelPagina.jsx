@@ -10,12 +10,13 @@ import DeelTaken from '../fiche/DeelTaken';
 import ContactenDeel from '../fiche/ContactenDeel';
 import { DeelPlanning, DeelLocaties } from './DeelOnderdelen';
 import DeelStroom from '../fiche/DeelStroom';
+import DeelLeverplan from './DeelLeverplan';
 import { sb, publiekeUrl } from './db';
 
 const T = {
-  nl: { pdf: 'Alles als PDF', delen: 'Onderdelen', plan: 'Plan', drie: '3D', binnen: 'Binnenplan', mobiliteit: 'Mobiliteit', planning: 'Planning', locaties: 'Locaties', contacten: 'Contacten', stroom: 'Stroom', voor: 'Voor', weg: 'Deze link is niet (meer) geldig. Vraag de organisator om een nieuwe link.' },
-  fr: { pdf: 'Tout en PDF', delen: 'Parties', plan: 'Plan', drie: '3D', binnen: 'Plan intérieur', mobiliteit: 'Mobilité', planning: 'Planning', locaties: 'Lieux', contacten: 'Contacts', stroom: 'Électricité', voor: 'Pour', weg: "Ce lien n'est pas (ou plus) valable. Demandez un nouveau lien à l'organisateur." },
-  en: { pdf: 'Everything as PDF', delen: 'Parts', plan: 'Plan', drie: '3D', binnen: 'Floor plan', mobiliteit: 'Mobility', planning: 'Planning', locaties: 'Locations', contacten: 'Contacts', stroom: 'Power', voor: 'For', weg: 'This link is not (or no longer) valid. Ask the organiser for a new link.' },
+  nl: { pdf: 'Alles als PDF', delen: 'Onderdelen', plan: 'Plan', drie: '3D', binnen: 'Binnenplan', mobiliteit: 'Mobiliteit', planning: 'Planning', locaties: 'Locaties', contacten: 'Contacten', stroom: 'Stroom', leverplan: 'Leverplan', voor: 'Voor', weg: 'Deze link is niet (meer) geldig. Vraag de organisator om een nieuwe link.' },
+  fr: { pdf: 'Tout en PDF', delen: 'Parties', plan: 'Plan', drie: '3D', binnen: 'Plan intérieur', mobiliteit: 'Mobilité', planning: 'Planning', locaties: 'Lieux', contacten: 'Contacts', stroom: 'Électricité', leverplan: 'Livraison', voor: 'Pour', weg: "Ce lien n'est pas (ou plus) valable. Demandez un nouveau lien à l'organisateur." },
+  en: { pdf: 'Everything as PDF', delen: 'Parts', plan: 'Plan', drie: '3D', binnen: 'Floor plan', mobiliteit: 'Mobility', planning: 'Planning', locaties: 'Locations', contacten: 'Contacts', stroom: 'Power', leverplan: 'Delivery', voor: 'For', weg: 'This link is not (or no longer) valid. Ask the organiser for a new link.' },
 };
 const BALK = 52;
 const KAART = new Set(['plan', 'werkplek', 'drie', 'binnen']);
@@ -64,7 +65,7 @@ export default function DeelPagina({ token }) {
   const naarLocatie = locTab ? (key) => { setLocOpen(String(key || '').startsWith('loc:') ? key.slice(4) : null); kies(locTab.id); } : null;
   // De items van het plan, één keer opgehaald: voor het kaartje dat in de planning openklapt.
   const laadItems = eerstePlan ? () => { if (!itemsRef.current) itemsRef.current = sb().schema('maps').rpc('deel_link_lezen', { p_token: token, p_deel: eerstePlan.id }).then(({ data }) => data || null); return itemsRef.current; } : null;
-  const IK = { plan: 'kaart', werkplek: 'auto', planning: 'kalender', locaties: 'gebouw', contacten: 'collegas', stroom: 'bliksem', drie: 'kaart', binnen: 'gebouw' };
+  const IK = { plan: 'kaart', werkplek: 'auto', planning: 'kalender', locaties: 'gebouw', contacten: 'collegas', stroom: 'bliksem', leverplan: 'vrachtwagen', drie: 'kaart', binnen: 'gebouw' };
   const titel = bundel.event || bundel.plan?.editie_naam || bundel.plan?.naam || '';
 
   return (
@@ -83,6 +84,7 @@ export default function DeelPagina({ token }) {
       {huidig.soort === 'planning' && <div style={{ paddingTop: BALK }}><DeelPlanning token={token} deel={huidig.id} taal={bundel.taal} onKaart={naarKaart} onLocatie={naarLocatie} laadItems={laadItems} /></div>}
       {huidig.soort === 'locaties' && <div style={{ paddingTop: BALK }}><DeelLocaties token={token} deel={huidig.id} taal={bundel.taal} open={locOpen} onKaart={naarKaart} /></div>}
       {huidig.soort === 'stroom' && <div style={{ paddingTop: BALK }}><DeelStroom token={token} deel={huidig.id} wie={bundel.naam || ''} laadPlan={laadItems} onKaart={naarKaart} /></div>}
+      {huidig.soort === 'leverplan' && <div style={{ paddingTop: BALK }}><DeelLeverplan token={token} deel={huidig.id} taal={bundel.taal} /></div>}
       {huidig.soort === 'contacten' && <div style={{ paddingTop: BALK }}><ContactenDeel token={token} deel={huidig.id} /></div>}
       {lijst.length > 1 && (
         <nav className="dl-onder" aria-label={t.delen}>

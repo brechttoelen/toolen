@@ -24,7 +24,7 @@ export const WERKPLEKKEN = [
   { id: 'brandingplan', naam: 'Brandingplan', module: 'branding' },
 ];
 
-export const SOORT_NAAM = { plan: 'Plan', drie: '3D', binnen: 'Binnenplan', werkplek: 'Werkplek', planning: 'Planning', locaties: 'Locaties', contacten: 'Contacten', stroom: 'Stroom' };
+export const SOORT_NAAM = { plan: 'Plan', drie: '3D', binnen: 'Binnenplan', werkplek: 'Werkplek', planning: 'Planning', locaties: 'Locaties', contacten: 'Contacten', stroom: 'Stroom', leverplan: 'Leverplan' };
 
 // Werkplek in de link (kaart met de info van die werkplek). Voorlopig enkel mobiliteit.
 export const LINK_WERKPLEKKEN = [{ id: 'mobiliteit', naam: 'Mobiliteit', module: 'signalisatie' }];
@@ -80,6 +80,7 @@ export function onderdeelMeta(d, { lagen, locaties = [] }) {
   }
   if (d.soort === 'contacten') { const c = d.contacten || {}; return c.enkel_sleutel ? 'Enkel hoofdcontacten' : c.categorieen?.length ? c.categorieen.join(', ') : 'Alle contacten'; }
   if (d.soort === 'stroom') return d.partij || (Array.isArray(d.partijen) && d.partijen.length) ? 'Stroompunten en verbruikers van de gekozen partijen' : Array.isArray(d.zonder) && d.zonder.length ? 'Een keuze van stroompunten, met hun verbruikers en materiaal' : 'Alle stroompunten, verbruikers, uren en materiaal';
+  if (d.soort === 'leverplan') return d.leverancier ? `Leverpunten van ${d.leverancier}, met kaart, foto en route` : 'Alle leverpunten, met kaart, foto en route';
   if (d.soort === 'drie') return 'In de link: draaien en zoomen. Niet in de PDF.';
   if (d.soort === 'binnen') return 'In de link: alle verdiepingen en inrichting. Niet in de PDF.';
   return '';

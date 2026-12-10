@@ -341,9 +341,10 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
         );
       })()}
       {paneelTab === 'extra' && (() => {
-        const schakel = (naam, uitleg, aan, vast, wissel) => (
+        const schakel = (naam, uitleg, aan, vast, wissel, knop = null) => (
           <div key={naam} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', borderTop: '1px solid #EEF0F3' }}>
             <div style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block', fontWeight: 600 }}>{naam}</b><span className="fm-sub">{uitleg}</span></div>
+            {knop && <button type="button" className="fm-knop klein" onClick={knop[1]}>{knop[0]}</button>}
             <button type="button" role="switch" aria-checked={aan} aria-label={naam} disabled={vast} onClick={wissel} style={{ width: 46, height: 26, border: `2px solid ${aan ? '#101828' : '#98A2B3'}`, background: aan ? '#101828' : '#fff', position: 'relative', padding: 0, flex: 'none', borderRadius: 13, opacity: vast ? 0.5 : 1, cursor: vast ? 'default' : 'pointer', transition: 'background .15s' }}><span style={{ borderRadius: '50%', position: 'absolute', top: 2, left: aan ? 22 : 2, width: 18, height: 18, background: aan ? '#fff' : '#98A2B3', transition: 'left .15s' }} /></button>
           </div>
         );
@@ -351,7 +352,7 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
         return (
           <div>
             <div className="fm-sub" style={{ padding: '10px 12px' }}>Bovenop het plan. Geldt alleen voor jou.</div>
-            {(extras?.rijen || []).map((r) => schakel(r.naam, r.uitleg, r.aan, r.vast, () => extras.onWissel(r.id)))}
+            {(extras?.rijen || []).map((r) => schakel(r.naam, r.uitleg, r.aan, r.vast, () => extras.onWissel(r.id), r.knop || null))}
             {vg.map((x) => { const aan = vasteLagen.altijd || x.gr.every((g) => g.zicht); return schakel(x.naam, `${x.gr.reduce((t, g) => t + g.n, 0)} in dit kaartbeeld`, aan, vasteLagen.altijd, () => { for (const g of x.gr) if (g.zicht === aan) vasteLagen.onZicht(g.id); }); })}
             <div style={{ padding: '10px 12px', display: 'flex', gap: 6, borderTop: '1px solid #E4E7EC' }}>
               <button className="fm-knop klein" onClick={() => { extras?.onAlles(true); if (vasteLagen && !vasteLagen.altijd) for (const g of vasteLagen.groepen) if (!g.zicht) vasteLagen.onZicht(g.id); }}>Alles aan</button>

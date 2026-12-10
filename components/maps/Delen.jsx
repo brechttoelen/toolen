@@ -21,6 +21,7 @@ import {
   nieuwId, soortenVoorPakket, WERKPLEKKEN, SOORT_NAAM, onderdelenVan, linkAan, onderdeelMeta,
   rijMetOnderdelen, pdfVerouderd, pdfOnderdelen, laagIdsVan, isLinkWerkplek,
 } from './ontvangers';
+import { leverLijst, perLeverancier, zonderLev } from './leverpunten';
 
 const RECHTEN = [
   ['notities', 'Notities, tijden en contact zien'],
@@ -470,6 +471,7 @@ export default function Delen({
                     {heeftModule('fiche') && !heeft('locaties') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'locaties', naam: 'Locaties' })}>+ Locaties</button>}
                     {heeftModule('fiche') && !heeft('contacten') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'contacten', naam: 'Contacten', contacten: {} })}>+ Contacten</button>}
                     {heeftModule('fiche') && !heeft('stroom') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'stroom', naam: 'Stroom' })}>+ Stroom</button>}
+                    {leverLijst(plan).length > 0 && !heeft('leverplan') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'leverplan', naam: 'Leverplan', leverancier: perLeverancier(leverLijst(plan)).find((g) => g.naam.toLowerCase() === String(link?.naam || '').trim().toLowerCase())?.naam })}>+ Leverplan</button>}
                   </div>
                 )}
                 <div className="fm-dl-heel">
@@ -599,6 +601,16 @@ export default function Delen({
                       const v = d.tonen?.[k] ?? std;
                       return [v, t, () => zetDeel({ tonen: { ...(d.tonen || {}), [k]: !v } })];
                     }))}
+                  </>
+                )}
+                {d?.soort === 'leverplan' && (
+                  <>
+                    <b className="fm-dl-h">Leverplan instellen</b>
+                    <span className="fm-dl-k">Voor wie</span>
+                    <select aria-label="Leverancier" value={d.leverancier || ''} onChange={(e) => zetDeel({ leverancier: e.target.value || undefined })}>
+                      <option value="">Alle leverpunten</option>
+                      {perLeverancier(leverLijst(plan)).filter((g) => g.naam !== zonderLev).map((g) => <option key={g.naam} value={g.naam}>{g.naam} ({g.punten.length})</option>)}
+                    </select>
                   </>
                 )}
                 {d?.soort === 'stroom' && (

@@ -2,6 +2,8 @@
 
 import { containerHoofd } from './containerbouw';
 import WaterOverzicht from './WaterOverzicht';
+import LeverPaneel from './LeverPaneel';
+import { leverLijst, leverpuntVan, koppel, maakLeverpunt, wijzigLeverpunt, leverGeojson, leverKader, leverancierVoorstel, leverSamenvatting, leverTitel, LEVER_KLEUR } from './leverpunten';
 import { isVoertuig } from './parkeren';
 import dynamic from 'next/dynamic';
 import { heeftModule, nietInPakket } from './merk';
@@ -975,6 +977,11 @@ export default function Editor({ planId }) {
   // Extra's: stroomkabels en waterdarmen, standaard uit buiten hun eigen werkplek.
   const [extraAan, setExtraAan] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem(`fm-extra-${planId}`) || '[]')); } catch { return new Set(); } });
   const zetExtra = (f) => setExtraAan((o) => { const n = f(new Set(o)); try { localStorage.setItem(`fm-extra-${planId}`, JSON.stringify([...n])); } catch { /* geen opslag */ } return n; });
+  // Leverpunten: het paneel (lijst of één punt) en wat een klik op de kaart nu doet (nieuw punt, items erbij, verplaatsen).
+  const [lever, setLever] = useState(null); // null | { id: id van het punt of null voor de lijst }
+  const [leverKies, setLeverKies] = useState(null); // { soort: 'nieuw', ids } | { soort: 'items', lpId } | { soort: 'verplaats', lpId }
+  const [leverPdfBezig, setLeverPdfBezig] = useState('');
+  const leverRef = useRef({}); leverRef.current = { lever, leverKies };
   const wisselVastUit = (id) => setVastUit((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); try { localStorage.setItem(`fm-vastuit-${planId}`, JSON.stringify([...n])); } catch { /* geen opslag */ } return n; });
   // Eén knop: alle vaste aansluitingen aan, of (als alles al aan staat) alles uit.
   const zetVastAlles = () => setVastUit((o) => { const n = o.size ? new Set() : new Set(VA_GROEPEN.map((g) => g.id)); try { localStorage.setItem(`fm-vastuit-${planId}`, JSON.stringify([...n])); } catch { /* geen opslag */ } return n; });
@@ -3934,6 +3941,81 @@ export default function Editor({ planId }) {
     return () => { map.off('click', klik); map.off('mousemove', zweef); };
   }, [kaartKlaar, kiesVa]);
   useEffect(() => { if (geselecteerd && vastSel) setVastSel(null); if (geselecteerd && vastMeer.length) setVastMeer([]); }, [geselecteerd]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- Leverpunten op de kaart ----------
+  // Standaard uit (Extra's). Een punt verschijnt wel als het gekozen is, of als een geselecteerd element erbij hoort:
+  // dan met een lijn naar zijn elementen en een rand errond.
+  const leverpunten = useMemo(() => leverLijst(plan), [plan?.instellingen?.leverpunten]); // eslint-disable-line react-hooks/exhaustive-deps
+  const zetLeverpunten = useCallback((f) => { const p = st.current.plan; if (!p) return; wijzigPlanRef.current?.({ instellingen: { ...(p.instellingen || {}), leverpunten: f(leverLijst(p)) } }); }, []);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !kaartKlaar) return;
+    const sel = geselecteerd ? [geselecteerd, ...extra] : extra;
+    const bijSel = new Set(sel.map((id) => leverpuntVan(leverpunten, id)?.id).filter(Boolean));
+    const alles = extraAan.has('lever') || leverKies?.soort === 'nieuw' || (lever && !lever.id);
+    const toon = binnen ? new Set() : alles ? null : new Set([lever?.id, leverKies?.lpId, ...bijSel].filter(Boolean));
+    const d = leverGeojson(leverpunten, itemsMap, { toon, gekozen: lever?.id || leverKies?.lpId || null, lijnenVoor: bijSel });
+    try {
+      if (!map.hasImage('fm-lever')) {
+        for (const [naam, grond, rand] of [['fm-lever', '#ffffff', LEVER_KLEUR], ['fm-lever-aan', '#101828', LEVER_KLEUR]]) {
+          const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d');
+          x.fillStyle = grond; x.fillRect(0, 0, 64, 64); x.strokeStyle = rand; x.lineWidth = 8; x.strokeRect(4, 4, 56, 56);
+          map.addImage(naam, x.getImageData(0, 0, 64, 64), { pixelRatio: 2 });
+        }
+      }
+      if (map.getSource('fm-lever')) { map.getSource('fm-lever').setData(d.punten); map.getSource('fm-lever-lijn').setData(d.lijnen); map.getSource('fm-lever-rand').setData(d.randen); }
+      else {
+        map.addSource('fm-lever-rand', { type: 'geojson', data: d.randen }); map.addSource('fm-lever-lijn', { type: 'geojson', data: d.lijnen }); map.addSource('fm-lever', { type: 'geojson', data: d.punten });
+        map.addLayer({ id: 'fm-lever-rand', type: 'line', source: 'fm-lever-rand', layout: { 'line-join': 'round' }, paint: { 'line-color': LEVER_KLEUR, 'line-width': 3 } });
+        map.addLayer({ id: 'fm-lever-lijn', type: 'line', source: 'fm-lever-lijn', paint: { 'line-color': LEVER_KLEUR, 'line-width': 1.4, 'line-dasharray': [3, 3] } });
+        map.addLayer({ id: 'fm-lever', type: 'symbol', source: 'fm-lever',
+          layout: { 'icon-image': ['case', ['==', ['get', 'gekozen'], 1], 'fm-lever-aan', 'fm-lever'], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-allow-overlap': true, 'text-ignore-placement': true },
+          paint: { 'text-color': ['case', ['==', ['get', 'gekozen'], 1], '#ffffff', LEVER_KLEUR] } });
+      }
+      for (const l of ['fm-lever-rand', 'fm-lever-lijn', 'fm-lever']) if (map.getLayer(l)) map.moveLayer(l);
+    } catch { /* de stijl wordt nog geladen */ }
+  }, [leverpunten, itemsMap, geselecteerd, extra, extraAan, lever, leverKies, kaartKlaar, binnen]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !kaartKlaar) return undefined;
+    const raak = (e) => (map.getLayer('fm-lever') ? map.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: ['fm-lever'] })[0]?.properties?.id || null : null);
+    const los = () => { const g = st.current.geselecteerd; if (g) { try { tdRef.current?.deselectFeature(g); } catch {} } setGeselecteerd(null); setExtra([]); };
+    const klik = (e) => {
+      const s0 = st.current; const k = leverRef.current.leverKies; const hit = raak(e); const punt = [e.lngLat.lng, e.lngLat.lat];
+      if (k?.soort === 'nieuw' && s0.schrijven) {
+        let id = hit;
+        if (hit) zetLeverpunten((l) => koppel(l, hit, k.ids));
+        else {
+          const im = new Map(s0.items.map((i) => [i.id, i]));
+          const r = maakLeverpunt(leverLijst(s0.plan), punt, k.ids, { leverancier: leverancierVoorstel(k.ids, im, new Map(s0.elementen.map((x) => [x.id, x])), s0.plan?.instellingen?.leveranciers || null) });
+          id = r.lp.id; zetLeverpunten(() => r.lijst);
+        }
+        setLeverKies(null); setTimeout(() => { los(); setLever({ id }); }, 0);
+        return;
+      }
+      if (k?.soort === 'verplaats' && s0.schrijven) { zetLeverpunten((l) => wijzigLeverpunt(l, k.lpId, { punt })); setLeverKies(null); setTimeout(() => { los(); setLever({ id: k.lpId }); }, 0); return; }
+      if (k || !hit || !['selecteer', 'hand'].includes(s0.gereedschap)) return;
+      e.preventDefault?.(); setTimeout(() => { los(); setVastSel(null); setLever({ id: hit }); }, 0);
+    };
+    const zweef = (e) => { const k = leverRef.current.leverKies; zetCursor(map, 'lever', k && k.soort !== 'items' ? 'crosshair' : raak(e) ? 'pointer' : ''); };
+    const toets = (e) => { if (e.key === 'Escape' && leverRef.current.leverKies) setLeverKies(null); };
+    map.on('click', klik); map.on('mousemove', zweef); window.addEventListener('keydown', toets);
+    return () => { map.off('click', klik); map.off('mousemove', zweef); window.removeEventListener('keydown', toets); };
+  }, [kaartKlaar, zetLeverpunten]);
+  // Items toevoegen aan een leverpunt: wat je aanklikt, komt erbij.
+  useEffect(() => {
+    if (leverKies?.soort !== 'items') return;
+    const ids = (geselecteerd ? [geselecteerd, ...extra] : extra).filter((id) => leverpuntVan(leverpunten, id)?.id !== leverKies.lpId);
+    if (ids.length) zetLeverpunten((l) => koppel(l, leverKies.lpId, ids));
+  }, [leverKies, geselecteerd, extra]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toonLeverpunt = useCallback((lp) => { const map = mapRef.current; if (!map || !lp) return; const k = leverKader(lp, new Map(st.current.items.map((i) => [i.id, i]))); if (k[0] === k[2] && k[1] === k[3]) map.easeTo({ center: lp.punt, zoom: Math.max(map.getZoom(), 18) }); else map.fitBounds([[k[0], k[1]], [k[2], k[3]]], { padding: 90, maxZoom: 20 }); }, []);
+  const leverPdf = useCallback(async (leverancier, enkel = null) => {
+    if (leverPdfBezig) return;
+    setLeverPdfBezig('PDF maken…');
+    try { const m = await import('./leverPdf'); await m.leverplanPdf({ plan: st.current.plan, items: st.current.items, lagen: st.current.lagen, elementenMap: new Map(st.current.elementen.map((x) => [x.id, x])), leverancier, enkel, voortgang: (t) => setLeverPdfBezig(t) }); }
+    catch (e) { setFout(`Het leverplan kon niet gemaakt worden: ${e?.message || e}`); }
+    setLeverPdfBezig('');
+  }, [leverPdfBezig]);
   useEffect(() => { const map = mapRef.current; if (map && kaartKlaar) zetCursor(map, 'vast', gereedschap === 'vast' ? 'crosshair' : ''); }, [gereedschap, kaartKlaar]);
 
   // ---------- Kabel-gereedschap: klik de bron of kast, dan de verbruiker ----------
@@ -4847,7 +4929,7 @@ export default function Editor({ planId }) {
   useEffect(() => {
     const t = setTimeout(() => { try { mapRef.current?.resize(); } catch {} }, 0);
     return () => clearTimeout(t);
-  }, [tab, volScherm, !!item, !!vastSel]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tab, volScherm, !!item, !!vastSel, !!lever]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- Werkruimte kiezen, gereedschap en export ----------
   const wr = werkruimteOp(werkruimte);
@@ -5287,6 +5369,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 <option value="midden-h">Midden (verticale as)</option><option value="midden-v">Midden (horizontale as)</option>
                 <option value="verdeel-h">Gelijk verdelen horizontaal</option><option value="verdeel-v">Gelijk verdelen verticaal</option>
               </select>
+              <button title="Aanduiden waar deze elementen geleverd worden" onClick={() => { setLeverKies({ soort: 'nieuw', ids: [...selectie] }); setMelding('Klik waar ze gelost worden, of klik op een bestaand leverpunt.'); }}>Leverpunt</button>
               <button onClick={() => multiActie('dupliceren')}>Dupliceren</button>
               {(() => {
                 // Meerdere voertuigen tegelijk omzetten naar een ander voertuig (bv. alle Leapmotors naar SUV).
@@ -5724,7 +5807,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 <Lagenpaneel lagen={lagen} items={items} actieveLaag={actieveLaag} schrijven={schrijven}
                   onKies={setActieveLaag} onWijzig={wijzigLaag} onNieuw={nieuweLaag} onVerwijder={verwijderLaag} onRuimOp={ruimLegeLagenOp} onVolgorde={herschikLagen}
                   legeMappen={plan.instellingen?.mappen || []} onLegeMappen={(lijst) => wijzigPlan({ instellingen: { ...(plan.instellingen || {}), mappen: lijst } })}
-                  extras={(() => { const kab = items.filter((x) => x.velden?.stroom?.rol === 'kabel' && !x.velden?.binnen); const drm = items.filter((x) => x.velden?.water?.darm); const m = (l) => `${Math.round(l.reduce((t, x) => { try { return t + geo.lengte(x.geometrie); } catch { return t; } }, 0)).toLocaleString('nl-BE')} m`; return { rijen: [{ id: 'kabels', naam: 'Stroomkabels', uitleg: `${kab.length} kabels · ${m(kab)}`, aan: werkruimte === 'stroom' || extraAan.has('kabels'), vast: werkruimte === 'stroom' }, { id: 'darmen', naam: 'Waterdarmen', uitleg: `${drm.length} darmen · ${m(drm)}`, aan: werkruimte === 'water' || extraAan.has('darmen'), vast: werkruimte === 'water' }], onWissel: (id) => zetExtra((n) => { if (n.has(id)) n.delete(id); else n.add(id); return n; }), onAlles: (aan) => zetExtra(() => new Set(aan ? ['kabels', 'darmen'] : [])) }; })()}
+                  extras={(() => { const kab = items.filter((x) => x.velden?.stroom?.rol === 'kabel' && !x.velden?.binnen); const drm = items.filter((x) => x.velden?.water?.darm); const m = (l) => `${Math.round(l.reduce((t, x) => { try { return t + geo.lengte(x.geometrie); } catch { return t; } }, 0)).toLocaleString('nl-BE')} m`; return { rijen: [{ id: 'kabels', naam: 'Stroomkabels', uitleg: `${kab.length} kabels · ${m(kab)}`, aan: werkruimte === 'stroom' || extraAan.has('kabels'), vast: werkruimte === 'stroom' }, { id: 'darmen', naam: 'Waterdarmen', uitleg: `${drm.length} darmen · ${m(drm)}`, aan: werkruimte === 'water' || extraAan.has('darmen'), vast: werkruimte === 'water' }, { id: 'lever', naam: 'Leverpunten', uitleg: leverpunten.length ? leverSamenvatting(leverpunten) : 'Nog geen leverpunten', aan: extraAan.has('lever'), knop: ['Lijst', () => { setGeselecteerd(null); setExtra([]); setVastSel(null); setLever({ id: null }); }] }], onWissel: (id) => zetExtra((n) => { if (n.has(id)) n.delete(id); else n.add(id); return n; }), onAlles: (aan) => zetExtra(() => new Set(aan ? ['kabels', 'darmen', 'lever'] : [])) }; })()}
                   vasteLagen={vast.length ? { altijd: werkruimte === 'stroom' || werkruimte === 'water', onZicht: wisselVastUit, onAlles: zetVastAlles, groepen: VA_GROEPEN.map((g) => ({ ...g, n: vast.filter((v) => vaGroep(v) === g.id).length, zicht: !vastUit.has(g.id) })).filter((g) => g.n) } : null} geselecteerd={geselecteerd} extra={extra} onKiesItems={(ids) => { setGeselecteerd(ids[0] || null); setExtra(ids.slice(1)); }} onKiesItem={kiesItemOpKaart} groepNaam={groepNaam} onKiesGroep={kiesGroepOpKaart} onGroepNaam={vraagGroepNaam}
                   elementenMap={elementenMap} verbergElementen={plan.instellingen?.verborgen_elementen || []}
                   onVerbergElementen={(lijst) => { wijzigPlan({ instellingen: { ...(plan.instellingen || {}), verborgen_elementen: lijst } }); setTimeout(syncTd, 50); }}
@@ -5828,6 +5911,12 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             const zet = (patch) => wijzigPlan({ instellingen: { ...(st.current.plan?.instellingen || {}), onderleggers: (st.current.plan?.instellingen?.onderleggers || []).map((x) => (x.id === o.id ? { ...x, ...patch } : x)) } });
             return <OnderleggerGrepen map={mapRef.current} o={o} onKlaar={(n) => zet({ midden: n.midden, breedte: n.breedte, rot: n.rot })} onDekking={(d) => zet({ dekking: d })} onStop={() => setOlBewerk(null)} />;
           })()}
+          {leverKies && (
+            <div className="fm-penseelbalk" role="status">
+              <span><b>{leverKies.soort === 'nieuw' ? `Leverpunt voor ${leverKies.ids.length} ${leverKies.ids.length === 1 ? 'element' : 'elementen'}` : leverTitel(leverpunten.find((l) => l.id === leverKies.lpId))}</b> · {leverKies.soort === 'nieuw' ? 'klik waar ze gelost worden, of op een bestaand leverpunt' : leverKies.soort === 'verplaats' ? 'klik op de nieuwe plek' : 'klik de elementen aan die hier geleverd worden'}{leverKies.soort !== 'items' ? ' · Esc stopt' : ''}</span>
+              <button className={`fm-knop klein${leverKies.soort === 'items' ? ' zwart' : ''}`} onClick={() => { const k = leverKies; setLeverKies(null); if (k.soort === 'items') { const g = st.current.geselecteerd; if (g) { try { tdRef.current?.deselectFeature(g); } catch {} } setGeselecteerd(null); setExtra([]); setLever({ id: k.lpId }); } }}>{leverKies.soort === 'items' ? 'Klaar' : 'Annuleren'}</button>
+            </div>
+          )}
           {ewKies && gereedschap === 'evenwijdig' && (
             <div className="fm-penseelbalk" role="status">
               <span><b>Evenwijdige kopie</b> · {ewKies.a == null ? 'klik op de lijn waar het stuk begint' : 'klik waar het stuk eindigt'} · Esc stopt</span>
@@ -5985,6 +6074,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                       {schrijven && <button onClick={() => { setCtxMenu(null); openTekenscherm(selectie); }}>Openen in tekenscherm</button>}
                       <button onClick={() => multiActie(groepSel ? 'degroeperen' : 'groeperen')}>{groepSel ? 'Groep opheffen' : 'Groeperen'}</button>
                       <button onClick={() => multiActie('dupliceren')}><Icoon naam="kopie" maat={14} />Dupliceren</button>
+                      {schrijven && <button onClick={() => { setLeverKies({ soort: 'nieuw', ids: [...selectie] }); setMelding('Klik waar ze gelost worden, of klik op een bestaand leverpunt.'); }}>Leverpunt…</button>}
                       <button onClick={() => kopieer(selectie)}>Kopiëren</button>
                       <button className="gevaar" onClick={() => multiActie('verwijderen')}><Icoon naam="prullenbak" maat={14} />Verwijderen</button>
                     </>;
@@ -5993,6 +6083,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                     const lijn = it.geometrie?.type === 'LineString';
                     return <>
                       <div className="fm-ctxkop">{it.naam || elementenMap.get(it.element_id)?.naam || it.soort}</div>
+                      {schrijven && !it.velden?.binnen && (() => { const lp = leverpuntVan(leverpunten, it.id); return <button onClick={() => { setCtxMenu(null); if (lp) { const g = st.current.geselecteerd; if (g) { try { tdRef.current?.deselectFeature(g); } catch {} } setGeselecteerd(null); setExtra([]); setLever({ id: lp.id }); } else { setLeverKies({ soort: 'nieuw', ids: [it.id] }); setMelding('Klik waar het gelost wordt, of klik op een bestaand leverpunt.'); } }}>{lp ? `${leverTitel(lp)} openen` : 'Leverpunt…'}</button>; })()}
                       <div className="fm-menukop">Hier</div>
                       {lijn && <button onClick={() => knipLijn(it.id, ctxMenu.lngLat)}><Icoon naam="schaar" maat={14} />Hier knippen</button>}
                       {lijn && schrijven && !it.parameters?.openingen?.length && <button onClick={() => { setCtxMenu(null); knikLijn(it.id, ctxMenu.lngLat); }}><Icoon naam="verder" maat={14} />Hier een knooppunt toevoegen</button>}
@@ -6309,6 +6400,17 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           <aside className="fm-eigenschappen">
             <div className="fm-paneelkop"><span className="fm-paneelnaam">{vastMeer.length} vaste {vastMeer.length === 1 ? 'aansluiting' : 'aansluitingen'}</span><button className="fm-sluit" aria-label="Sluiten" onClick={() => setVastMeer([])}>×</button></div>
             <VastAanvragen plan={plan} kasten={vastMeer.map((id) => vast.find((v) => v.id === id)).filter(Boolean)} schrijven={schrijven} onWeg={(id) => setVastMeer((l) => l.filter((x) => x !== id))} onKlaar={() => setVastMeer([])} onMeld={setMelding} />
+          </aside>
+        )}
+        {!volScherm && lever && !item && !vastSel && !veelSel && plan && (
+          <aside className="fm-eigenschappen">
+            <div className="fm-paneelkop"><span className="fm-paneelnaam">Leverpunten</span><button className="fm-sluit" aria-label="Sluiten" onClick={() => setLever(null)}>×</button></div>
+            <div className="fm-paneel-inhoud" style={{ padding: 0 }}>
+              <LeverPaneel plan={plan} items={items} elementenMap={elementenMap} lagenMap={lagenMap} schrijven={schrijven} onPlan={wijzigPlan} gekozen={lever.id} bezigPdf={leverPdfBezig}
+                onKies={(id) => setLever({ id })} onToon={toonLeverpunt} onPdf={leverPdf}
+                onItems={(id) => { setLeverKies({ soort: 'items', lpId: id }); }} onVerplaats={(id) => { setLeverKies({ soort: 'verplaats', lpId: id }); }}
+                onKiesItem={(ids) => { const l = ids.filter((id) => itemsMap.has(id)); if (!l.length) return; const k = geo.kader(l.map((id) => itemsMap.get(id).geometrie)); if (k) { if (k[0] === k[2] && k[1] === k[3]) mapRef.current?.easeTo({ center: [k[0], k[1]], zoom: Math.max(mapRef.current.getZoom(), 19) }); else mapRef.current?.fitBounds(k, { padding: 90, maxZoom: 20 }); } }} />
+            </div>
           </aside>
         )}
         {!volScherm && vastSel && !item && (

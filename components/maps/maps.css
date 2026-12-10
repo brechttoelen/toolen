@@ -3740,7 +3740,7 @@ html:has(.dl-pagina), body:has(.dl-pagina) { overflow-x: hidden; max-width: 100%
   .dl-onder button { all: unset; box-sizing: border-box; cursor: pointer; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #667085; border-top: 3px solid transparent; font-size: 10.5px; font-weight: 500; }
   .dl-onder button span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dl-onder button.aan { color: #022056; border-top-color: #022056; font-weight: 700; }
-  .dl-pagina > .fm { bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important; }
+  .dl-pagina:has(.dl-onder) > .fm { bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important; }
   .dl-blad.dl-m { padding: 0 0 calc(84px + env(safe-area-inset-bottom, 0px)); min-height: calc(100vh - 52px); font-size: 14px; }
   .dl-mvast { position: sticky; top: 52px; z-index: 20; background: #fff; border-bottom: 1px solid #E4E7EC; padding: 10px 0 10px 12px; display: flex; flex-direction: column; gap: 8px; }
   .dl-mvast .pf-dagstrook { overflow-x: auto; padding-right: 12px; }
