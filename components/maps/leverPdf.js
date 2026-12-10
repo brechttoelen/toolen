@@ -12,7 +12,7 @@ import { naarGeojson, kaartLagen, zorgVoorPatronen, herkomstVan } from './stijl'
 import { publiekeUrl } from './db';
 import { materiaalRegels } from '../fiche/materiaal';
 import { tekenLijst } from '../fiche/lijstPdf';
-import { leverLijst, leverLabel, leverTitel, leverInhoud, plekkenVan, perLeverancier, wanneerTekst, ophaalTekst, leverKader, leverGeojson, LEVER_KLEUR } from './leverpunten';
+import { leverLijst, leverLabel, leverInhoud, plekkenVan, perLeverancier, wanneerTekst, ophaalTekst, leverKader, leverGeojson, LEVER_KLEUR } from './leverpunten';
 
 const W = 210; const H = 297; const M = 14; const B = W - 2 * M; const PX = 7;
 const GRIJS = [91, 100, 114]; const LIJN = [208, 213, 221]; const ZWART = [16, 24, 40]; const ORANJE = [180, 83, 9];
@@ -124,10 +124,12 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
       for (let i = 0; i < opDag.length; i += 1) {
         const p = opDag[i]; nr += 1; voortgang(`Blad ${nr} van ${totaal}`);
         blad();
-        tekst(leverTitel(p), M, 22, { maat: 18, vet: true });
-        tekst(`${g.naam}${enkel ? '' : ` · ${i + 1} van ${g.punten.length}`}`, M + 44, 22, { maat: 10, kleur: GRIJS, breed: B - 46 });
+        // Titel = het moment van de levering (de bladen staan op leverdag); het leverpunt staat bij Lossen en op de kaart.
+        const titel = wanneerTekst(p) ? `Levering ${wanneerTekst(p)}` : 'Levering, nog zonder dag';
+        tekst(titel, M, 22, { maat: 18, vet: true }); doc.setFont('helvetica', 'bold'); doc.setFontSize(18); const tw = doc.getTextWidth(titel);
+        tekst([enkel ? '' : `${i + 1} van ${g.punten.length}`, g.naam].filter(Boolean).join(' · '), M + tw + 5, 22, { maat: 10, kleur: GRIJS, breed: B - tw - 7 });
         const feit = (t, v, x, y) => { tekst(t, x, y, { vet: true }); tekst(v || '-', x + doc.getTextWidth(`${t} `) + 1.5, y, { breed: B / 2 - 6 - doc.getTextWidth(`${t} `) }); };
-        feit('Leveren', wanneerTekst(p), M, 30); feit('Lossen', p.naam, M + B / 2, 30);
+        feit('Leveren', wanneerTekst(p), M, 30); feit('Lossen', [leverLabel(p), p.naam].filter(Boolean).join(' · '), M + B / 2, 30);
         feit('Ophalen', ophaalTekst(p), M, 35.5); feit('Komt te staan', p.bestemming, M + B / 2, 35.5);
         feit('Contact', [p.contact, p.tel].filter(Boolean).join(' · '), M, 41); feit('Uitzetten door', p.uitzetten, M + B / 2, 41);
         // Volgorde: wat er geleverd wordt, de opmerking, de luchtfoto met het lospunt, de foto van de plek.
