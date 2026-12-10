@@ -2,7 +2,7 @@
 
 import Info from './info';
 import { vraagTekst, useSluitBuiten } from './dialoog';
-import { useRef, useState } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { LaagOpties } from './laagOpties';
 import { Icoon } from './iconen';
 import { KLEUREN, VULLINGEN } from './stijl';
@@ -54,7 +54,11 @@ function LaagStijl({ l, aantalEigen, onWijzig, onStijlWissen, onSluit }) {
 // Eén sorteerder voor de hele lijst (localeCompare met opties is per vergelijking traag).
 const ALFABET = new Intl.Collator('nl', { numeric: true, sensitivity: 'base' });
 
-export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKies, onWijzig, onNieuw, onVerwijder, onRuimOp, geselecteerd, onKiesItem, groepNaam = () => '', onKiesGroep, onGroepNaam, onStijlWissen, elementenMap = new Map(), verbergElementen = [], onVerbergElementen, onItemZicht, onItemSlot, onItemLaag, onVolgorde, legeMappen = [], onLegeMappen, extra = [], onKiesItems, vasteLagen = null }) {
+export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKies, onWijzig, onNieuw, onVerwijder, onRuimOp, geselecteerd, onKiesItem, groepNaam = () => '', onKiesGroep, onGroepNaam, onStijlWissen, elementenMap = new Map(), verbergElementen = [], onVerbergElementen, onItemZicht, onItemSlot, onItemLaag, onVolgorde, legeMappen = [], onLegeMappen, extra = [], onKiesItems, vasteLagen = null, extras = null }) {
+  const [paneelTab, setPaneelTab] = useState('lagen'); // lagen | extra
+  // Een aangeklikte groep: daar komt de nieuwe laag in, ook als er geen laag van die groep actief is.
+  const [gekozenMap, setGekozenMap] = useState(null);
+  useEffect(() => { setGekozenMap(null); }, [actieveLaag]);
   const [dropLaag, setDropLaag] = useState(null);
   const [instellen, setInstellen] = useState(null);
   const [menuLaag, setMenuLaag] = useState(null);
@@ -95,9 +99,12 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
   const mappen = [...new Set([...lagen.map((l) => l.map).filter(Boolean), ...legeMappen])];
   const leeg = legeMappen.filter((m) => !lagen.some((l) => l.map === m));
   // Nieuwe laag komt in de groep van de actieve laag.
-  const actiefMap = lagen.find((l) => l.id === actieveLaag)?.map || null;
+  const actiefMap = (gekozenMap && [...lagen.map((l) => l.map), ...legeMappen].includes(gekozenMap) ? gekozenMap : null) || lagen.find((l) => l.id === actieveLaag)?.map || null;
   const blokken = leeg.map((m) => ({ map: m, lagen: [] }));
   { const gezien = new Set(); for (const l of lagen) { if (!l.map) blokken.push({ laag: l }); else if (!gezien.has(l.map)) { gezien.add(l.map); blokken.push({ map: l.map, lagen: lagen.filter((x) => x.map === l.map) }); } } }
+  // Altijd alfabetisch: groepen en losse lagen door elkaar op naam, en de lagen binnen een groep ook.
+  blokken.sort((a, b) => ALFABET.compare(a.map || a.laag.naam || '', b.map || b.laag.naam || ''));
+  for (const b of blokken) if (b.lagen) b.lagen.sort((x, y) => ALFABET.compare(x.naam || '', y.naam || ''));
   const stopSlepen = () => { setSleepLaag(null); setDropLaag(null); setDropMap(null); setDropEind(false); };
   // Laag `vanId` vóór laag `voorId` zetten (null = helemaal onderaan), met de map erbij.
   const zetLaag = (vanId, voorId, map) => {
@@ -266,7 +273,7 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
     };
     return (
       <div key={`map:${m}`}>
-        <div className={`fm-laag fm-map${dropMap === m ? ' drop' : ''}`} onClick={() => wisselDicht(m)} title={schrijven ? 'Sleep een laag hierop om ze in deze groep te steken' : undefined}
+        <div className={`fm-laag fm-map${dropMap === m ? ' drop' : ''}${gekozenMap === m ? ' actief' : ''}`} onClick={() => { if (gekozenMap === m || !schrijven) wisselDicht(m); else { setGekozenMap(m); if (dicht.has(m)) wisselDicht(m); } }} title={schrijven ? 'Sleep een laag hierop om ze in deze groep te steken' : undefined}
           onDragOver={(e) => { if (schrijven && e.dataTransfer.types.includes('text/fm-laag')) { e.preventDefault(); if (dropMap !== m) setDropMap(m); } }}
           onDragLeave={() => setDropMap((d) => (d === m ? null : d))}
           onDrop={(e) => {
@@ -325,17 +332,49 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
           ); })()}
         </div>
       )}
-      {schrijven && (
+      {(extras || vasteLagen) && (() => {
+        const aantal = (extras ? extras.rijen.filter((r) => r.aan).length : 0) + (vasteLagen ? vasteLagen.groepen.filter((g) => g.zicht || vasteLagen.altijd).length : 0);
+        return (
+          <div role="tablist" style={{ display: 'flex', gap: 20, padding: '0 12px', borderBottom: '1px solid #E4E7EC' }}>
+            {[['lagen', 'Lagen'], ['extra', aantal ? `Extra's · ${aantal}` : "Extra's"]].map(([k, n]) => <button key={k} role="tab" aria-selected={paneelTab === k} onClick={() => setPaneelTab(k)} style={{ height: 38, border: 0, borderBottom: `3px solid ${paneelTab === k ? '#101828' : 'transparent'}`, background: 'none', borderRadius: 0, font: 'inherit', fontWeight: paneelTab === k ? 700 : 500, color: paneelTab === k ? '#101828' : '#5B6472', padding: 0, cursor: 'pointer' }}>{n}</button>)}
+          </div>
+        );
+      })()}
+      {paneelTab === 'extra' && (() => {
+        const schakel = (naam, uitleg, aan, vast, wissel) => (
+          <div key={naam} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', borderTop: '1px solid #EEF0F3' }}>
+            <div style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block', fontWeight: 600 }}>{naam}</b><span className="fm-sub">{uitleg}</span></div>
+            <button type="button" role="switch" aria-checked={aan} aria-label={naam} disabled={vast} onClick={wissel} style={{ width: 46, height: 26, border: `2px solid ${aan ? '#101828' : '#98A2B3'}`, background: aan ? '#101828' : '#fff', position: 'relative', padding: 0, flex: 'none', borderRadius: 13, opacity: vast ? 0.5 : 1, cursor: vast ? 'default' : 'pointer', transition: 'background .15s' }}><span style={{ borderRadius: '50%', position: 'absolute', top: 2, left: aan ? 22 : 2, width: 18, height: 18, background: aan ? '#fff' : '#98A2B3', transition: 'left .15s' }} /></button>
+          </div>
+        );
+        const vg = vasteLagen ? [['Vaste stroomkasten', ['stroom']], ['Waterpunten en hydranten', ['water', 'hydrant']]].map(([naam, ids]) => ({ naam, ids, gr: vasteLagen.groepen.filter((g) => ids.includes(g.id)) })).filter((x) => x.gr.length) : [];
+        return (
+          <div>
+            <div className="fm-sub" style={{ padding: '10px 12px' }}>Bovenop het plan. Geldt alleen voor jou.</div>
+            {(extras?.rijen || []).map((r) => schakel(r.naam, r.uitleg, r.aan, r.vast, () => extras.onWissel(r.id)))}
+            {vg.map((x) => { const aan = vasteLagen.altijd || x.gr.every((g) => g.zicht); return schakel(x.naam, `${x.gr.reduce((t, g) => t + g.n, 0)} in dit kaartbeeld`, aan, vasteLagen.altijd, () => { for (const g of x.gr) if (g.zicht === aan) vasteLagen.onZicht(g.id); }); })}
+            <div style={{ padding: '10px 12px', display: 'flex', gap: 6, borderTop: '1px solid #E4E7EC' }}>
+              <button className="fm-knop klein" onClick={() => { extras?.onAlles(true); if (vasteLagen && !vasteLagen.altijd) for (const g of vasteLagen.groepen) if (!g.zicht) vasteLagen.onZicht(g.id); }}>Alles aan</button>
+              <button className="fm-knop klein" onClick={() => { extras?.onAlles(false); if (vasteLagen && !vasteLagen.altijd) for (const g of vasteLagen.groepen) if (g.zicht) vasteLagen.onZicht(g.id); }}>Alles uit</button>
+            </div>
+          </div>
+        );
+      })()}
+      {paneelTab === 'lagen' && schrijven && (
         <div className="fm-lagen-top">
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'stretch' }}>
             <button className="fm-knop vol" style={{ flex: 1 }} title={actiefMap ? `Nieuwe laag in de groep ${actiefMap}` : 'Nieuwe laag'} onClick={() => onNieuw(actiefMap || undefined)}><span>Nieuwe laag{actiefMap ? ` in ${actiefMap}` : ''}</span></button>
             <button className="fm-knop vol" style={{ flex: 1 }} title="Een groep om lagen samen te zetten, bv. Evenementieel" onClick={async () => { const m = (await vraagTekst('Naam van de groep (bv. Evenementieel)'))?.trim(); if (!m) return; if (mappen.includes(m)) return; if (onLegeMappen) { onLegeMappen([...legeMappen, m]); setDicht((d) => { const n = new Set(d); n.delete(m); return n; }); } else onNieuw(m); }}><span>Nieuwe groep</span></button>
           </div>
-          {onRuimOp && (() => { const n = lagen.filter((l) => !items.some((i) => i.laag_id === l.id)).length; return n > 0 && lagen.length > 1 ? <button className="fm-knop klein vol" onClick={onRuimOp}>Lege lagen opruimen ({n})</button> : null; })()}
+          <div style={{ display: 'flex', gap: 6 }}>
+            {(() => { const alles = lagen.every((l) => l.zichtbaar); return <button className="fm-knop klein vol" style={{ flex: 1 }} onClick={() => { for (const l of lagen) if (l.zichtbaar === alles) onWijzig(l.id, { zichtbaar: !alles }); }}>{alles ? 'Alle lagen uit' : 'Alle lagen aan'}</button>; })()}
+            {onRuimOp && (() => { const n = lagen.filter((l) => !items.some((i) => i.laag_id === l.id)).length; return n > 0 && lagen.length > 1 ? <button className="fm-knop klein vol" style={{ flex: 1 }} onClick={onRuimOp}>Lege lagen opruimen ({n})</button> : null; })()}
+          </div>
         </div>
       )}
-      {blokken.map((b) => (b.map ? mapRij(b) : laagRij(b.laag)))}
-      {schrijven && sleepLaag && (
+      {paneelTab === 'lagen' && !schrijven && (() => { const alles = lagen.every((l) => l.zichtbaar); return <div style={{ padding: '8px 12px' }}><button className="fm-knop klein" onClick={() => { for (const l of lagen) if (l.zichtbaar === alles) onWijzig(l.id, { zichtbaar: !alles }); }}>{alles ? 'Alle lagen uit' : 'Alle lagen aan'}</button></div>; })()}
+      {paneelTab === 'lagen' && blokken.map((b) => (b.map ? mapRij(b) : laagRij(b.laag)))}
+      {paneelTab === 'lagen' && schrijven && sleepLaag && (
         <div className={`fm-laag-eind${dropEind ? ' drop' : ''}`}
           onDragOver={(e) => { if (e.dataTransfer.types.includes('text/fm-laag')) { e.preventDefault(); if (!dropEind) setDropEind(true); } }}
           onDragLeave={() => setDropEind(false)}
@@ -343,24 +382,7 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
           Onderaan, buiten een groep
         </div>
       )}
-      {zonderLaag.length > 0 && <div className="fm-sub" style={{ padding: '8px 12px' }}>{zonderLaag.length} items zonder laag</div>}
-      {vasteLagen && (
-        <div className="fm-vastelagen">
-          <div className="fm-kop" style={{ padding: '8px 12px 2px' }}>Vaste aansluitingen<Info>Uit het register van de organisatie (kasten van de stad, waterpunten, hydranten). Tonen of verbergen geldt enkel voor jou. In de werkplek Elektriciteit staan ze altijd aan.</Info></div>
-          {vasteLagen.groepen.map((g) => (
-            <div key={g.id} className="fm-laag">
-              <button aria-label={`${g.zicht ? 'Verberg' : 'Toon'} ${g.naam}`} aria-pressed={g.zicht} disabled={vasteLagen.altijd} onClick={() => vasteLagen.onZicht(g.id)} style={{ color: g.zicht || vasteLagen.altijd ? '#1d1d1b' : '#9CA3AF' }}>
-                <Icoon naam={g.zicht || vasteLagen.altijd ? 'oog' : 'oogdicht'} maat={16} />
-              </button>
-              <span style={{ width: 14, height: 14, background: g.kleur, flex: "none" }} />
-              <span className="naam">{g.naam}</span>
-              <span className="tel">{g.n}</span>
-            </div>
-          ))}
-          {!vasteLagen.altijd && vasteLagen.onAlles && <div style={{ padding: '4px 12px 8px' }}><button type="button" className="fm-knop klein" onClick={vasteLagen.onAlles}>{vasteLagen.groepen.every((g) => g.zicht) ? 'Alle vaste aansluitingen verbergen' : 'Alle vaste aansluitingen tonen'}</button></div>}
-          {vasteLagen.altijd && <div className="fm-sub" style={{ padding: '2px 12px 8px' }}>In de werkplekken Elektriciteit en Water staan ze altijd aan.</div>}
-        </div>
-      )}
+      {paneelTab === 'lagen' && zonderLaag.length > 0 && <div className="fm-sub" style={{ padding: '8px 12px' }}>{zonderLaag.length} items zonder laag</div>}
       {typesInPlan.length > 0 && (
         <details className="fm-meer" style={{ margin: '0 12px 12px' }} open={verbergEl.size > 0}>
           <summary>Tonen per soort element{verbergEl.size ? ` · ${verbergEl.size} verborgen` : ''}<Info>Bv. alle heras even weg om de tenten te zien. Geldt ook voor de PDF, deel-links en de opbouwmodus.</Info></summary>

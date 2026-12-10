@@ -970,7 +970,11 @@ export default function Editor({ planId }) {
     if (uit.length > lijst.length) gezienTimer.current = setTimeout(() => aanwezigRef.current?.(state), 6100);
   };
   // Vaste aansluitingen als lagen (stroomkasten, waterpunten, hydranten): per gebruiker en plan aan of uit.
-  const [vastUit, setVastUit] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem(`fm-vastuit-${planId}`) || '[]')); } catch { return new Set(); } });
+  // Vaste aansluitingen staan in de werkplek Plan standaard uit (tab Extra's in Lagen); wie al koos, houdt zijn keuze.
+  const [vastUit, setVastUit] = useState(() => { try { const r = localStorage.getItem(`fm-vastuit-${planId}`); return new Set(r ? JSON.parse(r) : VA_GROEPEN.map((g) => g.id)); } catch { return new Set(VA_GROEPEN.map((g) => g.id)); } });
+  // Extra's: stroomkabels en waterdarmen, standaard uit buiten hun eigen werkplek.
+  const [extraAan, setExtraAan] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem(`fm-extra-${planId}`) || '[]')); } catch { return new Set(); } });
+  const zetExtra = (f) => setExtraAan((o) => { const n = f(new Set(o)); try { localStorage.setItem(`fm-extra-${planId}`, JSON.stringify([...n])); } catch { /* geen opslag */ } return n; });
   const wisselVastUit = (id) => setVastUit((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); try { localStorage.setItem(`fm-vastuit-${planId}`, JSON.stringify([...n])); } catch { /* geen opslag */ } return n; });
   // Eén knop: alle vaste aansluitingen aan, of (als alles al aan staat) alles uit.
   const zetVastAlles = () => setVastUit((o) => { const n = o.size ? new Set() : new Set(VA_GROEPEN.map((g) => g.id)); try { localStorage.setItem(`fm-vastuit-${planId}`, JSON.stringify([...n])); } catch { /* geen opslag */ } return n; });
@@ -2418,6 +2422,11 @@ export default function Editor({ planId }) {
     const basisItems = binnen ? items.filter((i) => i.id === binnen.host || inBinnen(i, binnen)) : items.filter((i) => !i.velden?.binnen);
     let zichtbaar = [...(binnen ? [] : plekItems.map((x) => ({ ...x, stijl: { kleur: '#686D76', streep: 'streep', vuldekking: 0.08, ...(x.stijl || {}) } }))), ...basisItems.filter((i) => !isSign(i) && !isVerkeerBord(i))];
     if (mobVerberg) zichtbaar = zichtbaar.filter((x) => !mobVerberg.has(x.id) || x.id === geselecteerd);
+    // Extra's: kabels en darmen staan uit tot je ze aanzet in Lagen, behalve in hun eigen werkplek. Wat geselecteerd is, blijft staan.
+    if (!binnen) {
+      const kabelsUit = werkruimte !== 'stroom' && !extraAan.has('kabels'); const darmenUit = werkruimte !== 'water' && !extraAan.has('darmen');
+      if (kabelsUit || darmenUit) zichtbaar = zichtbaar.filter((x) => x.id === geselecteerd || extra.includes(x.id) || !((kabelsUit && x.velden?.stroom?.rol === 'kabel') || (darmenUit && x.velden?.water?.darm)));
+    }
     // Stand op een dag: wat er nog niet staat of al weg is, verdwijnt; wat niet gepland is, dimt.
     if (standNr != null && levens) zichtbaar = zichtbaar.filter((x) => !itemsMap.has(x.id) || staatOp(levens.get(x.id), standNr));
     // Focus: geïsoleerde groep, of de items van de werkruimte (de rest gedimd, blijft selecteerbaar).
@@ -2454,7 +2463,7 @@ export default function Editor({ planId }) {
       }
     } catch { /* de stijl wordt nog geladen */ }
     bronBijwerken(map, 'fm-labels', labels);
-  }, [items, lagenMap, elementenMap, verborgenLagen, actieveFase, selFocusSleutel, kaartKlaar, schrijven, plekItems, plan?.instellingen?.verborgen_elementen, verdFilter, iso, binnen, wrFocus, hkFocus, toonAlles, werkruimte, stroomRes, standNr, levens, mobVerberg]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [items, lagenMap, elementenMap, verborgenLagen, actieveFase, selFocusSleutel, kaartKlaar, schrijven, plekItems, plan?.instellingen?.verborgen_elementen, verdFilter, iso, binnen, wrFocus, hkFocus, toonAlles, werkruimte, stroomRes, standNr, levens, mobVerberg, extraAan]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (kaartKlaar) syncTd(); }, [lagen, actieveFase, kaartKlaar, syncTd, plan?.instellingen?.verborgen_elementen, iso]);
   // Na een (de)selectie: wat niet meer geselecteerd is, mag uit Terra Draw (even wachten tot de selectie rond is).
@@ -5715,6 +5724,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 <Lagenpaneel lagen={lagen} items={items} actieveLaag={actieveLaag} schrijven={schrijven}
                   onKies={setActieveLaag} onWijzig={wijzigLaag} onNieuw={nieuweLaag} onVerwijder={verwijderLaag} onRuimOp={ruimLegeLagenOp} onVolgorde={herschikLagen}
                   legeMappen={plan.instellingen?.mappen || []} onLegeMappen={(lijst) => wijzigPlan({ instellingen: { ...(plan.instellingen || {}), mappen: lijst } })}
+                  extras={(() => { const kab = items.filter((x) => x.velden?.stroom?.rol === 'kabel' && !x.velden?.binnen); const drm = items.filter((x) => x.velden?.water?.darm); const m = (l) => `${Math.round(l.reduce((t, x) => { try { return t + geo.lengte(x.geometrie); } catch { return t; } }, 0)).toLocaleString('nl-BE')} m`; return { rijen: [{ id: 'kabels', naam: 'Stroomkabels', uitleg: `${kab.length} kabels · ${m(kab)}`, aan: werkruimte === 'stroom' || extraAan.has('kabels'), vast: werkruimte === 'stroom' }, { id: 'darmen', naam: 'Waterdarmen', uitleg: `${drm.length} darmen · ${m(drm)}`, aan: werkruimte === 'water' || extraAan.has('darmen'), vast: werkruimte === 'water' }], onWissel: (id) => zetExtra((n) => { if (n.has(id)) n.delete(id); else n.add(id); return n; }), onAlles: (aan) => zetExtra(() => new Set(aan ? ['kabels', 'darmen'] : [])) }; })()}
                   vasteLagen={vast.length ? { altijd: werkruimte === 'stroom' || werkruimte === 'water', onZicht: wisselVastUit, onAlles: zetVastAlles, groepen: VA_GROEPEN.map((g) => ({ ...g, n: vast.filter((v) => vaGroep(v) === g.id).length, zicht: !vastUit.has(g.id) })).filter((g) => g.n) } : null} geselecteerd={geselecteerd} extra={extra} onKiesItems={(ids) => { setGeselecteerd(ids[0] || null); setExtra(ids.slice(1)); }} onKiesItem={kiesItemOpKaart} groepNaam={groepNaam} onKiesGroep={kiesGroepOpKaart} onGroepNaam={vraagGroepNaam}
                   elementenMap={elementenMap} verbergElementen={plan.instellingen?.verborgen_elementen || []}
                   onVerbergElementen={(lijst) => { wijzigPlan({ instellingen: { ...(plan.instellingen || {}), verborgen_elementen: lijst } }); setTimeout(syncTd, 50); }}
@@ -6498,7 +6508,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
       <AppDialogen />
       {dialoog === 'delen' && <Delen zicht={{ laag_ids: lagen.filter((l) => !verborgenLagen.has(l.id)).map((l) => l.id), verberg_elementen: plan?.instellingen?.verborgen_elementen || [], beeld: mapRef.current ? { c: [mapRef.current.getCenter().lng, mapRef.current.getCenter().lat], z: mapRef.current.getZoom(), b: mapRef.current.getBearing() } : null }} plan={plan} lagen={lagen} fasen={fasen} items={items} elementenMap={elementenMap} schrijven={schrijven} eventNaam={planEvent?.naam || plan.editie_naam || ''} eventKleur={planEvent?.kleur || '#108AED'} leveranciers={[...new Set(items.filter((i) => i.element_id).map((i) => herkomstVan(i, elementenMap.get(i.element_id), levStd)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'nl'))} onSluit={() => setDialoog(null)} onSnel={(x) => setUitvoer(x)} onPdfBeeld={() => { setPdfNaDelen(true); setDialoog('pdf'); }} />}
       {tekenscherm && <Tekenscherm start={tekenscherm} elementen={elementen} elementenMap={elementenMap} onKlaar={tekenschermKlaar} onSluit={() => setTekenscherm(null)} />}
-      {dialoog === 'pdf' && <PdfDialoog nieuwTab={!binnen} plan={plan} lagen={lagen} fasen={GEEN_FASEN} items={binnen ? items.filter((x) => x.id === binnen.host || inBinnen(x, binnen)) : items.filter((x) => !x.velden?.binnen)} elementenMap={elementenMap} actieveFase={null} kaart={mapRef.current} onPlan={wijzigPlan} onSluit={() => { setDialoog(pdfNaDelen ? 'delen' : null); setPdfNaDelen(false); }} />}
+      {dialoog === 'pdf' && <PdfDialoog nieuwTab={!binnen} plan={plan} lagen={lagen} fasen={GEEN_FASEN} items={binnen ? items.filter((x) => x.id === binnen.host || inBinnen(x, binnen)) : items.filter((x) => !x.velden?.binnen && !((werkruimte !== 'stroom' && !extraAan.has('kabels') && x.velden?.stroom?.rol === 'kabel') || (werkruimte !== 'water' && !extraAan.has('darmen') && x.velden?.water?.darm)))} elementenMap={elementenMap} actieveFase={null} kaart={mapRef.current} onPlan={wijzigPlan} onSluit={() => { setDialoog(pdfNaDelen ? 'delen' : null); setPdfNaDelen(false); }} />}
     </div>
   );
 }
