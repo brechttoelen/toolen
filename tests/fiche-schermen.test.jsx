@@ -144,17 +144,16 @@ describe('materiaal per leverancier', () => {
 import { Bestelling } from '../components/fiche/TabLeveranciers';
 import { samenvatting } from '../components/fiche/bestelling';
 describe('bestelling van een leverancier', () => {
-  it('toont de bestelling per levering en per soort, met leverpunten en reserveringen', () => {
+  it('toont de bestelling als één lijst regels, met leverpunten en reserveringen', () => {
     const f = fiche(true);
     const sl = f.d.site_leveranciers[0]; const lev = f.d.leveranciers[0];
     f.plan = { ...f.plan, instellingen: { ...(f.plan.instellingen || {}),
       leverpunten: [{ id: 'lp1', nr: 1, punt: [3, 51], naam: 'Stuiverstraat', leverancier: lev.naam, dag: '2027-01-18', uur: '08:00', items: [f.items[0].id], extra: [{ id: 'x1', naam: 'Kar met stoelen', aantal: 2 }] }],
       reserveringen: [{ id: 'r1', leverancier: lev.naam, naam: 'Werfhek', aantal: 200, van: '2027-01-05', tot: '2027-02-08' }] } };
     const toon = (w) => renderToString(<Bestelling f={f} sl={sl} lev={lev} s={samenvatting(f, sl)} suggesties={[]} terug={() => {}} onExcel={() => {}} weergave0={w} />).replace(/<!-- -->/g, '');
-    const a = toon('levering');
-    expect(a).toContain('Per levering'); expect(a).toContain('Stuiverstraat'); expect(a).toContain('Kar met stoelen'); expect(a).toContain('Buiten de kaart');
-    const b = toon('soort');
-    expect(b).toContain('Werfhek'); expect(b).toContain('200 vrij'); expect(b).toContain('Reservering toevoegen');
+    const a = toon('lijst');
+    expect(a).toContain('Groeperen op'); expect(a).toContain('L1 · Stuiverstraat'); expect(a).toContain('Kar met stoelen'); expect(a).toContain('Niet op de kaart');
+    expect(a).toContain('Werfhek'); expect(a).toContain('Reservering, nog te verdelen (200 gereserveerd)'); expect(a).toContain('Nog niet vast');
   });
   it('toont materiaal van de kaart, een vrije regel en de periode', () => {
     const f = fiche(true);

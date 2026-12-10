@@ -10,9 +10,10 @@ import { middelpunt } from './geo';
 export const LEVER_KLEUR = '#B45309';
 // Een leverpunt is een plek; op één plek kunnen meerdere leveringen komen (ander moment, andere leverancier).
 // Elke rij in de lijst is één levering. Rijen van dezelfde plek delen plek (id van de plek), nr, punt en de gegevens
-// van de plek (naam, contact, tel, uitzetten, opmerking, foto). Een rij zonder plek is haar eigen plek.
+// van de plek (naam, contact, tel, uitzetten, foto). De opmerking hoort bij de levering zelf (en per regel:
+// extra[].opmerking, regel_opm[sleutel] voor wat van de kaart komt). Een rij zonder plek is haar eigen plek.
 export const leverLijst = (plan) => (Array.isArray(plan?.instellingen?.leverpunten) ? plan.instellingen.leverpunten.filter((l) => l && l.id && Array.isArray(l.punt)).map((l) => (l.plek ? l : { ...l, plek: l.id })) : []);
-export const PLEK_VELDEN = ['punt', 'naam', 'uitzetten', 'contact', 'tel', 'opmerking', 'foto', 'nr'];
+export const PLEK_VELDEN = ['punt', 'naam', 'uitzetten', 'contact', 'tel', 'foto', 'nr'];
 export const plekVan = (l) => l?.plek || l?.id;
 // De plekken met hun leveringen: [{ id, nr, punt, naam, …, leveringen: [rij, …] }], op nummer.
 export function plekkenVan(lijst) {
@@ -35,7 +36,7 @@ export function voegPlekkenSamen(lijst) {
   let anders = false; const doel = new Map();
   for (const g of groepen) {
     const eerste = g[0]; const veld = (k) => g.map((p) => p[k]).find((x) => x) || '';
-    const plek = { plek: eerste.id, nr: eerste.nr, punt: eerste.punt, naam: eerste.naam, uitzetten: veld('uitzetten'), contact: veld('contact'), tel: veld('tel'), opmerking: veld('opmerking'), foto: veld('foto') };
+    const plek = { plek: eerste.id, nr: eerste.nr, punt: eerste.punt, naam: eerste.naam, uitzetten: veld('uitzetten'), contact: veld('contact'), tel: veld('tel'), foto: veld('foto') };
     for (const p of g) for (const l of p.leveringen) doel.set(l.id, plek);
   }
   const uit = lijst.map((l) => { const d = doel.get(l.id); if (!d) return l; const zelfde = l.plek === d.plek && PLEK_VELDEN.every((k) => JSON.stringify(l[k] ?? '') === JSON.stringify(d[k] ?? '')); if (zelfde) return l; anders = true; return { ...l, ...d }; });
@@ -45,7 +46,7 @@ export const leverLabel = (lp) => `L${lp?.nr ?? ''}`;
 export const leverTitel = (lp) => `Leverpunt ${lp?.nr ?? ''}`.trim();
 // Losse regels bij een leverpunt: [{ id, naam, aantal, regel_id }] in lp.extra. regel_id is de vrije regel in de bestelling
 // van de leverancier (fiche), zodat het meegeleverde ook in zijn bestelling en leverfiche staat.
-export const leverExtra = (lp) => (Array.isArray(lp?.extra) ? lp.extra.filter((x) => x && x.id && String(x.naam || '').trim()).map((x) => ({ id: String(x.id), naam: String(x.naam).trim(), aantal: Math.max(1, Math.round(Number(x.aantal) || 1)), ...(x.regel_id ? { regel_id: x.regel_id } : {}) })) : []);
+export const leverExtra = (lp) => (Array.isArray(lp?.extra) ? lp.extra.filter((x) => x && x.id && String(x.naam || '').trim()).map((x) => ({ id: String(x.id), naam: String(x.naam).trim(), aantal: Math.max(1, Math.round(Number(x.aantal) || 1)), ...(x.regel_id ? { regel_id: x.regel_id } : {}), ...(String(x.opmerking || '').trim() ? { opmerking: String(x.opmerking).trim() } : {}) })) : []);
 export const leverpuntVan = (lijst, itemId) => lijst.find((l) => (l.items || []).includes(itemId)) || null;
 const maat = (n) => (Math.round(Number(n) * 10) / 10).toLocaleString('nl-BE');
 const nieuwId = () => (globalThis.crypto?.randomUUID?.() || `lp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
@@ -74,7 +75,7 @@ export function wijzigLeverpunt(lijst, id, patch) {
 }
 // Een nieuwe levering op de plek van een bestaande: zelfde plek, nummer en gegevens van de plek, eigen moment en inhoud.
 export function nieuweLevering(lijst, bron, itemIds = [], velden = {}) {
-  const lp = { ...nieuwLeverpunt(lijst, bron.punt, itemIds, { naam: bron.naam || '', leverancier: bron.leverancier || '', uitzetten: bron.uitzetten || '', contact: bron.contact || '', tel: bron.tel || '', opmerking: bron.opmerking || '', foto: bron.foto || '', ...velden }), nr: bron.nr, plek: plekVan(bron) };
+  const lp = { ...nieuwLeverpunt(lijst, bron.punt, itemIds, { naam: bron.naam || '', leverancier: bron.leverancier || '', uitzetten: bron.uitzetten || '', contact: bron.contact || '', tel: bron.tel || '', foto: bron.foto || '', ...velden }), nr: bron.nr, plek: plekVan(bron) };
   return { lijst: [...ontkoppel(lijst, itemIds), lp], lp };
 }
 
@@ -106,8 +107,9 @@ export function leverInhoud(lp, itemsMap, elementenMap = new Map(), lagenMap = n
     rijen.set(sl, r);
   }
   // Wat meegeleverd wordt zonder dat het op het plan staat (bv. 4 verstralers in de tent): achteraan.
-  const los = leverExtra(lp).map((x) => ({ sleutel: `los:${x.id}`, naam: x.naam, aantal: x.aantal, meter: 0, ids: [], lagen: [], extra: 'meegeleverd', los: x.id }));
-  return [...[...rijen.values()].map((r) => ({ ...r, extra: '', lagen: [...r.lagen] })).sort((a, b) => a.naam.localeCompare(b.naam, 'nl')), ...los];
+  const los = leverExtra(lp).map((x) => ({ sleutel: `los:${x.id}`, naam: x.naam, aantal: x.aantal, meter: 0, ids: [], lagen: [], extra: 'meegeleverd', los: x.id, opmerking: x.opmerking || '' }));
+  const opm = lp?.regel_opm && typeof lp.regel_opm === 'object' ? lp.regel_opm : {};
+  return [...[...rijen.values()].map((r) => ({ ...r, extra: '', lagen: [...r.lagen], opmerking: String(opm[r.sleutel] || '') })).sort((a, b) => a.naam.localeCompare(b.naam, 'nl')), ...los];
 }
 export const inhoudTekst = (rijen) => rijen.map((r) => `${r.aantal || (r.meter ? `${Math.round(r.meter)} m` : 1)} ${r.naam}`).join(', ');
 

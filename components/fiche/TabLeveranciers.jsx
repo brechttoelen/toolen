@@ -18,7 +18,7 @@ import { maps } from '../maps/db';
 import { bevestig } from '../maps/dialoog';
 import { GEEN_LEV } from '../maps/stijl';
 import RijKaart from './RijKaart';
-import { BestelLeveringen, BestelSoorten } from './BestelNieuw';
+import BestelLijst from './BestelLijst';
 import { leverLijst } from '../maps/leverpunten';
 import { metTekeningen } from '../maps/tekeningen';
 import { leverlijstRijen } from '../maps/Stuklijst';
@@ -348,8 +348,8 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
   const [mLev, setMLev] = useState({ anker: 'start', dag: -1, van: '', tot: '', werk: false, dagen: 1 });
   const [mOph, setMOph] = useState({ anker: 'einde', dag: 1, van: '', tot: '', werk: false, dagen: 1 });
   const [groeperen, setGroeperen] = useState('soort');
-  // Weergave: per levering (leverpunten), per soort (reserveringen) of de regels zoals vroeger.
-  const [weergave, setWeergaveSt] = useState(() => { if (weergave0) return weergave0; try { return localStorage.getItem('pf-bestel-weergave') || 'levering'; } catch { return 'levering'; } });
+  // Weergave: de lijst regels (gegroepeerd op soort, leverpunt of levermoment) of de bestelregels zoals vroeger.
+  const [weergave, setWeergaveSt] = useState(() => { if (weergave0) return weergave0 === 'klassiek' ? 'klassiek' : 'lijst'; try { return localStorage.getItem('pf-bestel-weergave') === 'klassiek' ? 'klassiek' : 'lijst'; } catch { return 'lijst'; } });
   const setWeergave = (w) => { setWeergaveSt(w); try { localStorage.setItem('pf-bestel-weergave', w); } catch { /* geen opslag */ } };
   const [nieuw, setNieuw] = useState('');
   const [bezig, setBezig] = useState(false);
@@ -539,7 +539,7 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
           <StatusKeuze waarde={sl.status} opties={STATUS_LEV} uit={!s} label={`Status ${lev.naam}`} onChange={(v) => f.wijzig('site_leveranciers', sl.id, { status: v })} />
           <span className={`t-pil ${b.vast ? 'ok' : ''}`}>{b.vast ? 'Vastgezet' : 'Loopt mee met de kaart'}</span>
           <div className="pf-vul" />
-          <Seg waarde={weergave} onChange={setWeergave} label="Weergave" opties={[['levering', 'Per levering'], ['soort', 'Per soort'], ['klassiek', 'Regels']]} />
+          <Seg waarde={weergave} onChange={setWeergave} label="Weergave" opties={[['lijst', 'Lijst'], ['klassiek', 'Bestelregels']]} />
           {weergave === 'klassiek' && <span className="pf-stil pf-klein">Groeperen</span>}
           {weergave === 'klassiek' && <Seg waarde={groeperen} onChange={setGroeperen} label="Groeperen" opties={[['soort', 'Soort'], ['locatie', 'Laag'], ['groep', 'Groep'], ['levering', 'Levering'], ['geen', 'Geen']]} />}
           <Documenten opties={[
@@ -558,8 +558,7 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
           <label><span className="t-label">Opmerking</span><Bewaarveld klasse="t-veld" waarde={sl.opmerking || ''} uit={!s} label="Opmerking" onBewaar={(v) => f.wijzig('site_leveranciers', sl.id, { opmerking: v.trim() || null })} /></label>
         </div>
 
-        {weergave === 'levering' && <BestelLeveringen f={f} lev={lev} sl={sl} />}
-        {weergave === 'soort' && <BestelSoorten f={f} lev={lev} />}
+        {weergave === 'lijst' && <BestelLijst f={f} lev={lev} />}
         {weergave === 'klassiek' && (<>
         {s && gekozen.length > 0 && (<div className="pf-vastbalk" style={{ top: kopHoogte }}>
           <div className="pf-bulk">

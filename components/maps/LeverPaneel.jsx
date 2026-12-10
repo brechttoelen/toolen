@@ -135,9 +135,6 @@ export default function LeverPaneel({ plan, items, elementenMap, lagenMap, schri
         <Veld titel="Contact ter plaatse" waarde={lp.contact} schrijven={schrijven} onZet={(v) => zet({ contact: v })} />
         <Veld titel="Telefoon" type="tel" waarde={lp.tel} schrijven={schrijven} onZet={(v) => zet({ tel: v })} />
         <Veld titel="Uitzetten door" breed waarde={lp.uitzetten} schrijven={schrijven} onZet={(v) => zet({ uitzetten: v })} />
-        <label style={{ ...lab, gridColumn: '1 / -1' }}>Opmerking voor de chauffeur
-          <textarea aria-label="Opmerking voor de chauffeur" style={{ ...veld, height: 64, padding: 8, resize: 'vertical' }} disabled={!schrijven} defaultValue={lp.opmerking || ''} key={`${plekVan(lp)}${lp.opmerking || ''}`} onBlur={(e) => { const v = e.target.value.trim(); if (v !== (lp.opmerking || '')) zet({ opmerking: v }); }} />
-        </label>
       </div>
       <div style={{ padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
         {lp.foto
@@ -189,6 +186,9 @@ export default function LeverPaneel({ plan, items, elementenMap, lagenMap, schri
                   <Veld titel="Kan tot en met " type="date" waarde={x.ophaal_dag_tot} schrijven={schrijven} onZet={(v) => zetOp(x.id, { ophaal_dag_tot: v })} />
                   <Veld titel="Ophalen van" type="time" waarde={x.ophaal_uur} schrijven={schrijven} onZet={(v) => zetOp(x.id, { ophaal_uur: v })} />
                   <Veld titel="Tot " type="time" waarde={x.ophaal_uur_tot} schrijven={schrijven} onZet={(v) => zetOp(x.id, { ophaal_uur_tot: v })} />
+                  <label style={{ ...lab, gridColumn: '1 / -1' }}>Opmerking bij deze levering
+                    <textarea aria-label="Opmerking bij deze levering" style={{ ...veld, height: 64, padding: 8, resize: 'vertical' }} disabled={!schrijven} defaultValue={x.opmerking || ''} key={`${x.id}${x.opmerking || ''}`} onBlur={(e) => { const v = e.target.value.trim(); if (v !== (x.opmerking || '')) zetOp(x.id, { opmerking: v }); }} />
+                  </label>
                 </div>
                 {(x.plan_stand || x.levering_id || x.ophaling_id) && <div style={{ padding: '0 12px 10px', color: x.plan_stand ? '#B54708' : G, fontSize: 12 }}>{x.plan_stand || `In de planning: ${[x.levering_id ? 'levering' : '', x.ophaling_id ? 'ophaling' : ''].filter(Boolean).join(' en ')}.`}</div>}
                 {inh.map((r) => <div key={r.sleutel} role="button" tabIndex={0} onClick={() => onKiesItem?.(r.ids)} onKeyDown={(e) => { if (e.key === 'Enter') onKiesItem?.(r.ids); }} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 70px', gap: 8, padding: '8px 12px', borderTop: '1px solid #EEF0F3', cursor: 'pointer', background: '#fff' }}><span>{r.naam}{r.extra ? <span style={{ color: G }}> · {r.extra}</span> : null}</span><b style={{ textAlign: 'right' }}>{r.aantal || `${Math.round(r.meter)} m`}{r.los && schrijven ? <button type="button" aria-label={`${r.naam} weghalen`} title="Weghalen" onClick={(e) => { e.stopPropagation(); zetOp(x.id, { extra: leverExtra(x).filter((q) => q.id !== r.los) }); }} style={{ marginLeft: 8, border: 0, background: 'none', cursor: 'pointer', font: 'inherit', color: G, padding: 0 }}>×</button> : null}</b></div>)}

@@ -127,7 +127,7 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
           const rijen = inh.length ? inh : [{ naam: 'Nog niets gekoppeld', aantal: '', leeg: true }];
           for (const [ri, r] of rijen.entries()) {
             // De opmerking geldt voor de hele levering: één keer, bij de eerste regel.
-            const waar = snij(p.naam, kol[5]); const opm = ri === 0 ? snij(p.opmerking, kol[6]) : []; const wat = snij(r.naam, kol[0]);
+            const waar = snij(p.naam, kol[5]); const opm = snij([ri === 0 ? p.opmerking : '', r.opmerking].filter(Boolean).join(' · '), kol[6]); const wat = snij(r.naam, kol[0]);
             const h = Math.max(1, waar.length, opm.length, wat.length) * 4.3 + 2.6;
             if (y + h > LH - 14) { voetL(); y = kop(true); }
             wat.forEach((t, n) => tekst(t, kx[0] + 1.5, y + n * 4.3, { kleur: r.leeg ? GRIJS : ZWART }));
@@ -155,7 +155,7 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
         const rij = (c, vet = false, kleur = ZWART) => { tekst(c[0], M, y, { maat: vet ? 8 : 9, vet, kleur, breed: B - 30 }); tekst(c[1], M + B, y, { maat: vet ? 8 : 9, vet: true, kleur, rechts: true }); };
         rij(['Wat', 'Aantal'], true, GRIJS); y += 2.5; lijn(M, y, M + B, y); y += 5.5;
         const inh = leverInhoud(p, itemsMap, elementenMap, lagenMap);
-        for (const r of inh) { if (y > H - 16) nieuwBlad(); rij([r.naam, String(r.aantal || `${Math.round(r.meter)} m`)]); y += 2.4; lijn(M, y, M + B, y, [238, 240, 243]); y += 5; }
+        for (const r of inh) { if (y > H - 16) nieuwBlad(); rij([r.opmerking ? `${r.naam} · ${r.opmerking}` : r.naam, String(r.aantal || `${Math.round(r.meter)} m`)]); y += 2.4; lijn(M, y, M + B, y, [238, 240, 243]); y += 5; }
         if (!inh.length) { tekst('Nog niets gekoppeld aan dit leverpunt.', M, y, { kleur: GRIJS }); y += 6; }
         if (p.opmerking) {
           const regels = doc.setFont('helvetica', 'normal').setFontSize(9).splitTextToSize(p.opmerking, B - 6).slice(0, 8);
