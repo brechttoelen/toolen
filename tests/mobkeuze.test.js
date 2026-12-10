@@ -20,6 +20,7 @@ describe('keuze van zones en parkings in de deellink Mobiliteit', () => {
   it('kent de soort van een item', () => {
     expect(mobSoort(items[0])).toBe('parking'); expect(mobSoort(items[2])).toBe('route'); expect(mobSoort(items[5])).toBe('shuttle'); expect(mobSoort(items[6])).toBe('verkeer'); expect(mobSoort(items[7])).toBeNull();
     expect(mobSoort(lijn('x', 1, { mob: { soort: 'looproute', wijze: 'fiets' } }))).toBe('fiets');
+    expect(mobSoort({ id: 'i', velden: { mob: { soort: 'ingang' } } })).toBe('ingang');
   });
   it('zonder keuze wordt alles meegestuurd', () => {
     expect(heeftMobKeuze(null)).toBe(false); expect(heeftMobKeuze({ zones: [] })).toBe(false);

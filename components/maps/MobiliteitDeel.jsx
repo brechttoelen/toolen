@@ -133,7 +133,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
   }, [r, focus, dag, type, groepen, uit]); // eslint-disable-line react-hooks/exhaustive-deps
   // Hoeveel er van elke soort is, binnen de gekozen zone of parking (anders in het hele plan), op de gekozen dag.
   const soortTel = useMemo(() => {
-    const n = { route: 0, parking: 0, shuttle: 0, voet: 0, fiets: 0, verkeer: 0 };
+    const n = { route: 0, parking: 0, ingang: 0, shuttle: 0, voet: 0, fiets: 0, verkeer: 0 };
     const inLijst = new Set(groepen.map((x) => x.id));
     for (const it of r.items || []) {
       const c = mobSoort(it); if (!c || c === 'parking') continue;
@@ -179,7 +179,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
       const ps = x.parkings.filter((q) => q.pos); if (!ps.length) continue;
       lijst.push({ pos: [ps.reduce((t, q) => t + q.pos[0], 0) / ps.length, ps.reduce((t, q) => t + q.pos[1], 0) / ps.length], tekst: g0(som(vast(x.parkings))), kleur: x.kleur, aan: false, klik: () => kiesZone(x.id) });
     }
-    for (const x of r.ingangen || []) if (!focus || focus.has(x.it.id)) lijst.push({ pos: x.pos, tekst: x.naam, kleur: '#022056', aan: false, ingang: true, klik: () => {} });
+    for (const x of r.ingangen || []) if (!uit.has('ingang') && (!focus || focus.has(x.it.id))) lijst.push({ pos: x.pos, tekst: x.naam, kleur: '#022056', aan: false, ingang: true, klik: () => {} });
     markers.current = lijst.map((x) => { const e = label(x.tekst, x.kleur, x.aan); if (x.ingang) e.classList.add('ingang'); e.addEventListener('click', (ev) => { ev.stopPropagation(); x.klik(); }); return new maplibregl.Marker({ element: e }).setLngLat(x.pos).addTo(map); });
     return () => { for (const m of markers.current) m.remove(); markers.current = []; };
   }, [map, groepen, zone, parking, uit]); // eslint-disable-line react-hooks/exhaustive-deps

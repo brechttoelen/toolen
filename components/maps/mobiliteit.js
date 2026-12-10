@@ -459,8 +459,8 @@ export function zoneFocus(r, groepId) {
 
 
 // ---------- Soorten in de deellink (aan en uit zoals lagen) en de keuze van zones en parkings per link ----------
-export const MOB_SOORTEN = [['route', 'Aanrijroutes'], ['parking', 'Parkings'], ['shuttle', 'Shuttleroutes en haltes'], ['voet', 'Wandelroutes'], ['fiets', 'Fietsroutes en stallingen'], ['verkeer', 'Afsluitingen en omleidingen']];
-// Tot welke soort een item hoort; null voor wat altijd blijft staan (ingangen, eventzones, de rest van het plan).
+export const MOB_SOORTEN = [['route', 'Aanrijroutes'], ['parking', 'Parkings'], ['ingang', 'Ingangen'], ['shuttle', 'Shuttleroutes en haltes'], ['voet', 'Wandelroutes'], ['fiets', 'Fietsroutes en stallingen'], ['verkeer', 'Afsluitingen en omleidingen']];
+// Tot welke soort een item hoort; null voor wat altijd blijft staan (eventzones, de rest van het plan).
 export function mobSoort(it) {
   const m = mobVan(it);
   if (m) {
@@ -469,6 +469,7 @@ export function mobSoort(it) {
     if (m.soort === 'looproute') return m.wijze === 'fiets' ? 'fiets' : 'voet';
     if (m.soort === 'fietsstalling') return 'fiets';
     if (m.soort === 'parking') return 'parking';
+    if (m.soort === 'ingang') return 'ingang';
     return null;
   }
   return it?.velden?.verkeer ? 'verkeer' : null;
