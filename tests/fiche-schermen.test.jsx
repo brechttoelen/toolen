@@ -153,7 +153,7 @@ describe('bestelling van een leverancier', () => {
     const toon = (w) => renderToString(<Bestelling f={f} sl={sl} lev={lev} s={samenvatting(f, sl)} suggesties={[]} terug={() => {}} onExcel={() => {}} weergave0={w} />).replace(/<!-- -->/g, '');
     const a = toon('lijst');
     expect(a).toContain('Groeperen op'); expect(a).toContain('L1 · Stuiverstraat'); expect(a).toContain('Kar met stoelen'); expect(a).toContain('Niet op de kaart');
-    expect(a).toContain('Werfhek'); expect(a).toContain('Reservering, nog te verdelen (200 gereserveerd)'); expect(a).toContain('Nog niet vast');
+    expect(a).toContain('Werfhek'); expect(a).toContain('Reservering van 200'); expect(a).toContain('gereserveerd 200 · 0 geplaatst op de kaart'); expect(a).toContain('Nog niet vast');
   });
   it('toont materiaal van de kaart, een vrije regel en de periode', () => {
     const f = fiche(true);

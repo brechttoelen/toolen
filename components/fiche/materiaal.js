@@ -30,16 +30,23 @@ export function materiaalRegels({ plan, leverancier, items, elementenMap = new M
   }
   const zonder = items.filter((i) => !i.vast && !i.verborgen && i.geometrie && !i.velden?.binnen && !inPunt.has(i.id) && klein(herkomst(i)) === lev).map((i) => i.id);
   for (const r of leverInhoud({ items: zonder }, itemsMap, elementenMap, lagenMap)) neem(null, r);
-  // Reserveringen: wat getekend of meegeleverd is telt als toegewezen; het vrije deel is een regel "nog niet vast".
+  // Reserveringen: zolang een soort niet over leverpunten verdeeld is, blijft de reservering de regel (dat ziet de
+  // leverancier). Wat al op de kaart staat zonder leverpunt is geen eigen regel; het telt als geplaatst. Enkel wat in een
+  // leverpunt zit (getekend of meegeleverd) gaat van de reservering af.
   const res = reserveringenVan(plan, leverancier);
-  for (const k of new Set(res.map((r) => klein(r.naam)))) {
-    const delen = uit.filter((x) => klein(x.soort) === k).map((x) => ({ lp: x.lp, dag: x.lp?.dag || '', n: x.aantal }));
+  const metRes = new Set(res.map((r) => klein(r.naam)));
+  const geplaatst = new Map(); for (const x of uit) if (x.kaart) geplaatst.set(klein(x.soort), (geplaatst.get(klein(x.soort)) || 0) + x.aantal);
+  const lijst = uit.filter((x) => x.lp || !metRes.has(klein(x.soort)));
+  for (const k of metRes) {
+    const delen = lijst.filter((x) => klein(x.soort) === k && x.lp).map((x) => ({ lp: x.lp, dag: x.lp.dag || '', n: x.aantal }));
     for (const v of verdeel(res.filter((r) => klein(r.naam) === k), delen)) {
       const vrij = v.r.aantal - v.toegewezen;
-      if (vrij > 0) uit.push({ id: `res|${v.r.id}`, soort: v.r.naam, wat: v.r.naam, aantal: vrij, eenheid: 'st', lp: null, los: null, sleutel: null, ids: [], kaart: false, opmerking: v.r.opmerking || '', lagen: [], dag: v.r.van || '', ophaal: v.r.tot || '', res: v.r, gereserveerd: v.r.aantal });
+      if (vrij > 0) lijst.push({ id: `res|${v.r.id}`, soort: v.r.naam, wat: v.r.naam, aantal: vrij, eenheid: 'st', lp: null, los: null, sleutel: null, ids: [], kaart: false, opmerking: v.r.opmerking || '', lagen: [], dag: v.r.van || '', ophaal: v.r.tot || '', res: v.r, gereserveerd: v.r.aantal, verdeeld: v.toegewezen, geplaatst: geplaatst.get(k) || 0 });
     }
   }
-  return uit;
+  // Per soort: hoeveel er op de kaart staat (met of zonder leverpunt), voor de kop van een soort met een reservering.
+  lijst.geplaatst = Object.fromEntries(geplaatst);
+  return lijst;
 }
 
 // De levering van deze leverancier op die plek met dat moment; bestaat ze niet, dan een nieuwe levering op die plek.

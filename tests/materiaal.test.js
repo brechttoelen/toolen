@@ -18,17 +18,22 @@ const staat = (p) => ({ lijst: p.instellingen.leverpunten, res: p.instellingen.r
 const toe = (p, u) => plan({ ...p.instellingen, leverpunten: u.lijst, reserveringen: u.res });
 
 describe('materiaal als één lijst regels', () => {
-  it('kaart, meegeleverd, zonder leverpunt en het vrije deel van een reservering', () => {
+  it('kaart, meegeleverd en de reservering; getekend zonder leverpunt telt als geplaatst, niet als regel', () => {
     const r = regels(plan());
     expect(r.map((x) => [x.wat, x.aantal, x.lp?.id || null, !!x.res])).toEqual([
-      ['Nadar', 1, 'p1', false], ['Klapstoelen', 200, 'p1', false], ['Nadar', 1, 'p2', false], ['Nadar', 1, null, false], ['Nadar', 7, null, true],
+      ['Nadar', 1, 'p1', false], ['Klapstoelen', 200, 'p1', false], ['Nadar', 1, 'p2', false], ['Nadar', 8, null, true],
     ]);
+    expect(r.geplaatst.nadar).toBe(3); expect(r.find((x) => x.res)).toMatchObject({ gereserveerd: 10, verdeeld: 2 });
+  });
+  it('zonder reservering blijft wat getekend is zonder leverpunt een eigen regel', () => {
+    const r = regels(plan({ ...basis(), reserveringen: [] }));
+    expect(r.filter((x) => !x.lp).map((x) => [x.wat, x.aantal, x.kaart])).toEqual([['Nadar', 1, true]]);
   });
   it('een deel van de reservering naar een leverpunt splitsen', () => {
     const p = plan(); const res = regels(p).find((x) => x.res);
     const u = verplaats(staat(p), res, { plek: 'p2', dag: '2027-01-18', ophaal: '2027-02-03', n: 3 });
     const r = regels(toe(p, u));
-    expect(r.find((x) => x.res).aantal).toBe(4);
+    expect(r.find((x) => x.res).aantal).toBe(5);
     expect(r.filter((x) => x.lp?.id === 'p2' && x.los).map((x) => [x.wat, x.aantal])).toEqual([['Nadar', 3]]);
     expect(u.geraakt).toEqual(['p2']);
   });
@@ -55,7 +60,7 @@ describe('materiaal als één lijst regels', () => {
     const p2 = toe(p, u); r = regels(p2);
     expect(r.find((x) => x.lp?.id === 'p1' && x.kaart).opmerking).toBe('Langs de piste');
     u = zetRegel(staat(p2), r.find((x) => x.res), { aantal: 20 });
-    expect(u.res[0].aantal).toBe(23); expect(regels(toe(p2, u)).find((x) => x.res).aantal).toBe(20);
+    expect(u.res[0].aantal).toBe(22); expect(regels(toe(p2, u)).find((x) => x.res).aantal).toBe(20);
   });
   it('nieuwe regel zonder leverpunt is een reservering, met leverpunt meegeleverd', () => {
     const p = plan();

@@ -97,7 +97,7 @@ export default function BestelLijst({ f, lev }) {
         <div style={{ display: 'grid', gridTemplateColumns: KOL, gap: 8, padding: '7px 14px', borderTop: '1px solid #EEF0F3', alignItems: 'center', background: open ? '#F5F8FF' : undefined, boxShadow: open ? 'inset 3px 0 0 #101828' : undefined }}>
           <div style={{ minWidth: 0 }}>
             <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.wat}>{r.wat}</span>
-            <span style={{ color: r.res ? LET : G, fontSize: 12 }}>{r.res ? `Reservering, nog te verdelen (${r.gereserveerd.toLocaleString('nl-BE')} gereserveerd)` : r.kaart ? `Op de kaart${r.lagen.length ? ` · ${r.lagen.join(', ')}` : ''}` : 'Niet op de kaart'}</span>
+            <span style={{ color: r.res ? LET : G, fontSize: 12 }}>{r.res ? `Reservering van ${r.gereserveerd.toLocaleString('nl-BE')}${r.verdeeld ? `, ${r.verdeeld.toLocaleString('nl-BE')} al over leverpunten verdeeld` : ''}` : r.kaart ? `Op de kaart${r.lagen.length ? ` · ${r.lagen.join(', ')}` : ''}` : 'Niet op de kaart'}</span>
           </div>
           {r.kaart ? <span style={{ ...veld, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', fontWeight: 700, background: '#F7F8FA' }} title="Volgt de kaart">{r.aantal.toLocaleString('nl-BE')}{r.eenheid === 'm' ? ' m' : ''}</span>
             : <Vak label={`Aantal ${r.wat}`} rechts waarde={String(r.aantal)} uit={!s || bezig} onZet={(v) => zet(r, { aantal: Math.max(0, Math.round(Number(v.replace(',', '.')) || 0)) })} />}
@@ -140,7 +140,8 @@ export default function BestelLijst({ f, lev }) {
     const m = new Map(); for (const r of getoond) { const k = klein(r.soort); if (!m.has(k)) m.set(k, []); m.get(k).push(r); }
     groepen = [...m.values()].sort((a, c) => a[0].soort.localeCompare(c[0].soort, 'nl')).map((rs) => {
       const res = (Array.isArray(f.plan?.instellingen?.reserveringen) ? f.plan.instellingen.reserveringen : []).filter((x) => klein(x.leverancier) === klein(lev.naam) && klein(x.naam) === klein(rs[0].soort));
-      const sub = res.length ? `gereserveerd ${res.reduce((t, x) => t + (Number(x.aantal) || 0), 0).toLocaleString('nl-BE')}${res[0].van || res[0].tot ? ` · ${dagTekst(res[0].van) || '…'} tot ${dagTekst(res[0].tot) || '…'}` : ''}` : rs.every((x) => x.kaart) ? 'op de kaart' : rs.every((x) => !x.kaart) ? 'niet op de kaart' : '';
+      const opKaart = regels.geplaatst?.[klein(rs[0].soort)] || 0;
+      const sub = res.length ? `gereserveerd ${res.reduce((t, x) => t + (Number(x.aantal) || 0), 0).toLocaleString('nl-BE')} · ${opKaart.toLocaleString('nl-BE')} geplaatst op de kaart${res[0].van || res[0].tot ? ` · ${dagTekst(res[0].van) || '…'} tot ${dagTekst(res[0].tot) || '…'}` : ''}` : rs.every((x) => x.kaart) ? 'op de kaart' : rs.every((x) => !x.kaart) ? 'niet op de kaart' : '';
       return blok(`s${rs[0].soort}`, kopSimpel(rs[0].soort, sub, rs.reduce((t, x) => t + x.aantal, 0).toLocaleString('nl-BE')), [...rs].sort(opDag));
     });
   } else if (groep === 'leverpunt') {
