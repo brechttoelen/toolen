@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { connection } from "next/server";
 // Lettertypes in de repo zelf (app/lettertypes): geen plug-in en geen Google Fonts tijdens de build.
 import "./lettertypes.css";
 import "./toolen.css";
@@ -18,7 +19,9 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Elke pagina per aanvraag opbouwen: enkel dan kan Next de nonce van de Content-Security-Policy op de scripts zetten.
+  await connection();
   return (
     <html lang="nl" suppressHydrationWarning>
       <body><FoutMelder /><ZoekKeuzelijst />{children}</body>

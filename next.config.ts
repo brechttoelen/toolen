@@ -31,8 +31,12 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      { source: "/((?!d/).*)", headers: [...basis, { key: "X-Frame-Options", value: "SAMEORIGIN" }, { key: "Content-Security-Policy", value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" }] },
-      { source: "/d/:pad*", headers: [...basis, { key: "Content-Security-Policy", value: "object-src 'none'; base-uri 'self'; form-action 'self'" }] },
+      // De Content-Security-Policy van de pagina's zet de middleware (VASTE_CSP in middleware.ts), niet deze lijst: op Vercel
+      // kwam de kop van hier ook als kop van de aanvraag bij Next terecht, en Next las daar de nonce voor de scripts uit.
+      // Zonder script-src erin kreeg dan geen enkel script een nonce. Hier enkel nog de paden waar de middleware niets zet.
+      { source: "/((?!d/).*)", headers: [...basis, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
+      { source: "/d/:pad*", headers: basis },
+      { source: "/(api|b|m|3d)/:pad*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" }] },
     ];
   },
 };

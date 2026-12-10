@@ -19,7 +19,9 @@ export async function middleware(req: NextRequest) {
     return await route(req);
   } catch (e) {
     console.error("middleware", e);
-    return NextResponse.next();
+    const res = NextResponse.next();
+    res.headers.set("Content-Security-Policy", vasteCsp(req.nextUrl.pathname));
+    return res;
   }
 }
 
@@ -60,7 +62,7 @@ async function route(req: NextRequest) {
   // van de aanvraag: de browser krijgt nog altijd alleen de rapportkop hieronder, er wordt dus niets geblokkeerd.
   if (csp) { kop.set("x-nonce", csp.nonce); kop.set("content-security-policy", csp.waarde); kop.set("content-security-policy-report-only", csp.waarde); }
   const res = doel ? NextResponse.rewrite(doel, { request: { headers: kop } }) : NextResponse.next({ request: { headers: kop } });
-  if (csp) res.headers.set("Content-Security-Policy-Report-Only", csp.waarde);
+  if (csp) { res.headers.set("Content-Security-Policy-Report-Only", csp.waarde); res.headers.set("Content-Security-Policy", vasteCsp(pad)); }
   if (zetOrg) res.cookies.set(ORG_COOKIE, zetOrg, { path: "/", sameSite: "lax" });
 
   // Sessie verversen (Supabase SSR), enkel als er een sessie-cookie is.
@@ -84,6 +86,11 @@ async function route(req: NextRequest) {
     }
   }
   return res;
+}
+
+// De vaste regels van elke pagina (afgedwongen). Deellinks (/d/...) mogen ingebed worden, al de rest niet.
+function vasteCsp(pad: string) {
+  return `${pad.startsWith("/d/") ? "" : "frame-ancestors 'self'; "}object-src 'none'; base-uri 'self'; form-action 'self'`;
 }
 
 function cspKop() {
