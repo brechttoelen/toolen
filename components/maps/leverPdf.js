@@ -118,8 +118,10 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
           voet: () => tekst([plan.naam, `Leverplan ${g.naam}`, datum].filter(Boolean).join(' · '), M, 202, { maat: 7.5, kleur: GRIJS }),
         });
       }
-      for (let i = 0; i < g.punten.length; i += 1) {
-        const p = g.punten[i]; nr += 1; voortgang(`Blad ${nr} van ${totaal}`);
+      // Een blad per levering, in de volgorde van de leverdag (en het uur), niet op nummer van het leverpunt.
+      const opDag = [...g.punten].sort((a, b) => String(a.dag || '9999').localeCompare(String(b.dag || '9999')) || String(a.uur || '').localeCompare(String(b.uur || '')) || (a.nr || 0) - (b.nr || 0));
+      for (let i = 0; i < opDag.length; i += 1) {
+        const p = opDag[i]; nr += 1; voortgang(`Blad ${nr} van ${totaal}`);
         blad();
         tekst(leverTitel(p), M, 22, { maat: 18, vet: true });
         tekst(`${g.naam}${enkel ? '' : ` · ${i + 1} van ${g.punten.length}`}`, M + 44, 22, { maat: 10, kleur: GRIJS, breed: B - 46 });
