@@ -6,12 +6,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { sb, publiekeUrl } from './db';
 import { metTekeningen } from './tekeningen';
-import { leverLabel, leverTitel, leverInhoud, inhoudTekst, wanneerTekst, leverKader, leverGeojson, routeUrl, LEVER_KLEUR } from './leverpunten';
+import { leverLabel, leverTitel, leverInhoud, inhoudTekst, wanneerTekst, ophaalTekst, leverKader, leverGeojson, routeUrl, LEVER_KLEUR } from './leverpunten';
 
 const T = {
-  nl: { titel: 'Leverplan', leeg: 'Er zijn nog geen leverpunten voor jou.', route: 'Route', bel: 'Bel', uitzetten: 'Uitzetten door', opmerking: 'Opmerking', niets: 'Nog niets gekoppeld', kaartFout: 'De kaart kan hier niet getoond worden.', weg: 'Dit onderdeel is niet (meer) beschikbaar.', foto: 'Foto van de plek', alle: 'Alle punten' },
-  fr: { titel: 'Plan de livraison', leeg: "Il n'y a pas encore de points de livraison pour vous.", route: 'Itinéraire', bel: 'Appeler', uitzetten: 'Mise en place par', opmerking: 'Remarque', niets: 'Rien de lié pour le moment', kaartFout: 'La carte ne peut pas être affichée ici.', weg: "Cette partie n'est pas (ou plus) disponible.", foto: 'Photo du lieu', alle: 'Tous les points' },
-  en: { titel: 'Delivery plan', leeg: 'There are no delivery points for you yet.', route: 'Route', bel: 'Call', uitzetten: 'Set out by', opmerking: 'Note', niets: 'Nothing linked yet', kaartFout: 'The map cannot be shown here.', weg: 'This part is not (or no longer) available.', foto: 'Photo of the spot', alle: 'All points' },
+  nl: { titel: 'Leverplan', leeg: 'Er zijn nog geen leverpunten voor jou.', route: 'Route', bel: 'Bel', uitzetten: 'Uitzetten door', ophalen: 'Ophalen', staan: 'Komt te staan', leveren: 'Leveren', opmerking: 'Opmerking', niets: 'Nog niets gekoppeld', kaartFout: 'De kaart kan hier niet getoond worden.', weg: 'Dit onderdeel is niet (meer) beschikbaar.', foto: 'Foto van de plek', alle: 'Alle punten' },
+  fr: { titel: 'Plan de livraison', leeg: "Il n'y a pas encore de points de livraison pour vous.", route: 'Itinéraire', bel: 'Appeler', uitzetten: 'Mise en place par', ophalen: 'Enlèvement', staan: 'Emplacement', leveren: 'Livraison', opmerking: 'Remarque', niets: 'Rien de lié pour le moment', kaartFout: 'La carte ne peut pas être affichée ici.', weg: "Cette partie n'est pas (ou plus) disponible.", foto: 'Photo du lieu', alle: 'Tous les points' },
+  en: { titel: 'Delivery plan', leeg: 'There are no delivery points for you yet.', route: 'Route', bel: 'Call', uitzetten: 'Set out by', ophalen: 'Pick-up', staan: 'Goes to', leveren: 'Delivery', opmerking: 'Note', niets: 'Nothing linked yet', kaartFout: 'The map cannot be shown here.', weg: 'This part is not (or no longer) available.', foto: 'Photo of the spot', alle: 'All points' },
 };
 const G = '#5B6472';
 
@@ -98,16 +98,17 @@ export default function DeelLeverplan({ token, deel, taal = 'nl' }) {
               <span style={{ width: 34, height: 34, flex: 'none', border: `3px solid ${LEVER_KLEUR}`, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, background: open ? '#101828' : '#fff', color: open ? '#fff' : LEVER_KLEUR }}>{leverLabel(p)}</span>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <b style={{ display: 'block', fontSize: 16 }}>{p.naam || leverTitel(p)}</b>
-                <span style={{ display: 'block' }}>{[wn, d.leverancier ? null : p.leverancier].filter(Boolean).join(' · ')}</span>
+                <span style={{ display: 'block' }}>{[wn ? `${t.leveren} ${wn}` : '', ophaalTekst(p) ? `${t.ophalen} ${ophaalTekst(p)}` : '', d.leverancier ? null : p.leverancier].filter(Boolean).join(' · ')}</span>
                 <span style={{ display: 'block', color: G }}>{inh.length ? inhoudTekst(inh) : t.niets}</span>
               </span>
             </button>
             {open && (
               <div style={{ padding: '0 16px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {p.bestemming && <div><b>{t.staan}</b> {p.bestemming}</div>}
                 {p.uitzetten && <div><b>{t.uitzetten}</b> {p.uitzetten}</div>}
                 {p.opmerking && <div style={{ padding: 10, border: '1px solid #98A2B3', whiteSpace: 'pre-wrap' }}><b style={{ display: 'block', marginBottom: 2 }}>{t.opmerking}</b>{p.opmerking}</div>}
                 {p.foto && <button type="button" onClick={() => setGroot(p.foto)} aria-label={t.foto} style={{ all: 'unset', cursor: 'zoom-in', display: 'block' }}><img src={publiekeUrl(p.foto)} alt={t.foto} loading="lazy" style={{ width: '100%', maxHeight: 320, objectFit: 'contain', background: '#F1F3F6', display: 'block' }} /></button>}
-                {inh.length > 0 && <div>{inh.map((r) => <div key={r.sleutel} style={{ display: 'flex', gap: 10, padding: '7px 0', borderTop: '1px solid #EEF0F3' }}><span style={{ flex: 1 }}>{r.naam}{r.lagen.length ? <span style={{ color: G }}> · {r.lagen.join(', ')}</span> : null}</span><b>{r.aantal || `${Math.round(r.meter)} m`}</b></div>)}</div>}
+                {inh.length > 0 && <div>{inh.map((r) => <div key={r.sleutel} style={{ display: 'flex', gap: 10, padding: '7px 0', borderTop: '1px solid #EEF0F3' }}><span style={{ flex: 1 }}>{r.naam}</span><b>{r.aantal || `${Math.round(r.meter)} m`}</b></div>)}</div>}
                 <div style={{ display: 'flex', gap: 8 }}>
                   <a href={routeUrl(p)} target="_blank" rel="noreferrer" style={{ ...knop, background: '#101828', color: '#fff' }}>{t.route}</a>
                   {p.tel && <a href={`tel:${String(p.tel).replace(/[^+\d]/g, '')}`} style={{ ...knop, border: '1px solid #C4CAD4', background: '#fff', color: '#101828' }}>{t.bel}{p.contact ? ` ${p.contact.split(/[ ·,]/)[0]}` : ''}</a>}

@@ -1,6 +1,7 @@
 // Leverpunten: de plek waar een leverancier materiaal lost, met de elementen die daar geleverd worden.
 // Bewaard per plan: plan.instellingen.leverpunten = [{ id, nr, punt: [lng, lat], naam, leverancier, dag, uur,
-// uitzetten, contact, tel, opmerking, foto (pad in de bucket), items: [id van een item] }].
+// ophaal_dag, ophaal_uur, bestemming (waar het komt te staan), uitzetten, contact, tel, opmerking, foto (pad in de
+// bucket), items: [id van een item] }].
 // Een item hoort bij hoogstens één leverpunt. De nummers (L1, L2…) blijven staan als er een punt verdwijnt, zodat een
 // leverplan dat al verstuurd is blijft kloppen.
 import { maten, herkomstVan } from './stijl';
@@ -15,7 +16,7 @@ const nieuwId = () => (globalThis.crypto?.randomUUID?.() || `lp-${Date.now().toS
 
 export function nieuwLeverpunt(lijst, punt, itemIds = [], velden = {}) {
   const nr = lijst.reduce((m, l) => Math.max(m, Number(l.nr) || 0), 0) + 1;
-  return { id: nieuwId(), nr, punt: [Number(punt[0]), Number(punt[1])], naam: '', leverancier: '', dag: '', uur: '', uitzetten: '', contact: '', tel: '', opmerking: '', foto: '', ...velden, items: [...new Set(itemIds)] };
+  return { id: nieuwId(), nr, punt: [Number(punt[0]), Number(punt[1])], naam: '', leverancier: '', dag: '', uur: '', ophaal_dag: '', ophaal_uur: '', bestemming: '', uitzetten: '', contact: '', tel: '', opmerking: '', foto: '', ...velden, items: [...new Set(itemIds)] };
 }
 
 // Items aan een leverpunt hangen: ze verdwijnen bij elk ander punt.
@@ -74,11 +75,13 @@ export function leverSamenvatting(lijst) {
 }
 
 const DAG = new Intl.DateTimeFormat('nl-BE', { weekday: 'short', day: 'numeric', month: 'short' });
-export function wanneerTekst(lp) {
+function moment(dag, uur) {
   let d = '';
-  if (lp?.dag) { const x = new Date(`${lp.dag}T12:00:00`); d = Number.isNaN(x.getTime()) ? String(lp.dag) : DAG.format(x).replace(/\./g, ''); d = d.charAt(0).toUpperCase() + d.slice(1); }
-  return [d, lp?.uur].filter(Boolean).join(', ');
+  if (dag) { const x = new Date(`${dag}T12:00:00`); d = Number.isNaN(x.getTime()) ? String(dag) : DAG.format(x).replace(/\./g, ''); d = d.charAt(0).toUpperCase() + d.slice(1); }
+  return [d, uur].filter(Boolean).join(', ');
 }
+export const wanneerTekst = (lp) => moment(lp?.dag, lp?.uur);
+export const ophaalTekst = (lp) => moment(lp?.ophaal_dag, lp?.ophaal_uur);
 
 // Voor de kaart: de punten, en voor de getoonde punten een lijn naar elk element en een rand rond elk element.
 // toon: Set van id's die zichtbaar zijn (null = alle); gekozen: id van het gekozen punt (lijnen enkel daar, of bij 'lijnen').

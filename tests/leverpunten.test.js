@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { leverLijst, maakLeverpunt, koppel, ontkoppel, leverpuntVan, leverInhoud, inhoudTekst, perLeverancier, leverSamenvatting, leverGeojson, leverKader, wanneerTekst, leverancierVoorstel, zonderLev } from '../components/maps/leverpunten';
+import { leverLijst, maakLeverpunt, koppel, ontkoppel, leverpuntVan, leverInhoud, inhoudTekst, perLeverancier, leverSamenvatting, leverGeojson, leverKader, wanneerTekst, leverancierVoorstel, zonderLev, ophaalTekst } from '../components/maps/leverpunten';
 
 const hek = { id: 'el-hek', naam: 'Dranghek 2,5 m', tekenwijze: 'lijn', eenheid_m: 2.5, leverancier: 'Stad Oostende', eigenschappen: {} };
 const tent = { id: 'el-tent', naam: 'Tent 3 × 3', tekenwijze: 'vlak', leverancier: 'Tentenbouwer', eigenschappen: {} };
@@ -77,5 +77,7 @@ describe('leverpunten', () => {
     expect(wanneerTekst({ dag: '2027-01-19', uur: '08:00' })).toBe('Di 19 jan, 08:00');
     expect(wanneerTekst({ uur: '08:00' })).toBe('08:00');
     expect(wanneerTekst({})).toBe('');
+    expect(ophaalTekst({ ophaal_dag: '2027-02-01', ophaal_uur: '14:00' })).toBe('Ma 1 feb, 14:00');
+    expect(ophaalTekst({ dag: '2027-01-19' })).toBe('');
   });
 });

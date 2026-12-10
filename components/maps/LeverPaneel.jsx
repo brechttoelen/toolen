@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { sb, BUCKET, publiekeUrl, foutTekst } from './db';
 import { bevestig } from './dialoog';
 import { useLeveranciers } from './leveranciers';
-import { leverLijst, leverTitel, leverLabel, leverInhoud, inhoudTekst, perLeverancier, leverSamenvatting, wanneerTekst, wijzigLeverpunt, LEVER_KLEUR } from './leverpunten';
+import { leverLijst, leverTitel, leverLabel, leverInhoud, inhoudTekst, perLeverancier, leverSamenvatting, wanneerTekst, ophaalTekst, wijzigLeverpunt, LEVER_KLEUR } from './leverpunten';
 import { startStraat, maakStraatFoto, sluitStraat, straatSteun, straatOpen } from './straatfoto';
 
 const G = '#5B6472'; const L = '#E4E7EC';
@@ -107,7 +107,7 @@ export default function LeverPaneel({ plan, items, elementenMap, lagenMap, schri
             {g.punten.map((p) => { const inh = leverInhoud(p, itemsMap, elementenMap, lagenMap); return (
               <button type="button" key={p.id} onClick={() => { onKies(p.id); onToon?.(p); }} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 12px', background: '#fff', borderWidth: '1px 0 0', borderStyle: 'solid', borderColor: '#EEF0F3', width: '100%', textAlign: 'left', font: 'inherit', cursor: 'pointer' }}>
                 <span style={vak(p)}>{leverLabel(p)}</span>
-                <span style={{ minWidth: 0, flex: 1 }}><b style={{ display: 'block' }}>{p.naam || leverTitel(p)}</b><span style={{ color: G, fontSize: 12 }}>{[wanneerTekst(p), inh.length ? inhoudTekst(inh) : 'Nog niets gekoppeld'].filter(Boolean).join(' · ')}</span></span>
+                <span style={{ minWidth: 0, flex: 1 }}><b style={{ display: 'block' }}>{p.naam || leverTitel(p)}</b><span style={{ color: G, fontSize: 12 }}>{[wanneerTekst(p), ophaalTekst(p) ? `ophalen ${ophaalTekst(p)}` : '', inh.length ? inhoudTekst(inh) : 'Nog niets gekoppeld'].filter(Boolean).join(' · ')}</span></span>
               </button>); })}
           </div>
         ))}
@@ -129,8 +129,11 @@ export default function LeverPaneel({ plan, items, elementenMap, lagenMap, schri
         <Veld titel="Waar" breed waarde={lp.naam} schrijven={schrijven} onZet={(v) => zet({ naam: v })} />
         <Veld titel="Leverancier" waarde={lp.leverancier} lijst="fm-lever-levs" schrijven={schrijven} onZet={(v) => zet({ leverancier: v })} />
         <Veld titel="Uitzetten door" waarde={lp.uitzetten} schrijven={schrijven} onZet={(v) => zet({ uitzetten: v })} />
-        <Veld titel="Dag" type="date" waarde={lp.dag} schrijven={schrijven} onZet={(v) => zet({ dag: v })} />
+        <Veld titel="Komt te staan" breed waarde={lp.bestemming} schrijven={schrijven} onZet={(v) => zet({ bestemming: v })} />
+        <Veld titel="Leveren op" type="date" waarde={lp.dag} schrijven={schrijven} onZet={(v) => zet({ dag: v })} />
         <Veld titel="Uur" type="time" waarde={lp.uur} schrijven={schrijven} onZet={(v) => zet({ uur: v })} />
+        <Veld titel="Ophalen op" type="date" waarde={lp.ophaal_dag} schrijven={schrijven} onZet={(v) => zet({ ophaal_dag: v })} />
+        <Veld titel="Uur van ophalen" type="time" waarde={lp.ophaal_uur} schrijven={schrijven} onZet={(v) => zet({ ophaal_uur: v })} />
         <Veld titel="Contact ter plaatse" waarde={lp.contact} schrijven={schrijven} onZet={(v) => zet({ contact: v })} />
         <Veld titel="Telefoon" type="tel" waarde={lp.tel} schrijven={schrijven} onZet={(v) => zet({ tel: v })} />
       </div>
