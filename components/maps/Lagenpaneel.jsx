@@ -61,6 +61,7 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
   useEffect(() => { setGekozenMap(null); }, [actieveLaag]);
   const [dropLaag, setDropLaag] = useState(null);
   const [instellen, setInstellen] = useState(null);
+  const [meerLaag, setMeerLaag] = useState({}); // per laag: hoeveel items de lijst toont
   const [menuLaag, setMenuLaag] = useState(null);
   const [sleepLaag, setSleepLaag] = useState(null);
   const [dropMap, setDropMap] = useState(null);
@@ -207,7 +208,7 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
                   const namen = new Map(rijen.map((x) => [x, naamVan(x)]));
                   rijen.sort((x, y) => ALFABET.compare(namen.get(x), namen.get(y)));
                   return rijen;
-                })().slice(0, 60).map((i, _k, alle) => {
+                })().slice(0, meerLaag[l.id] || 60).map((i, _k, alle) => {
                   const eigenIds = alle.filter((x) => !x.groep).map((x) => x.id);
                   if (i.groep) return (
                     <div key={`g${i.groep}`} className="fm-laagitem" draggable={schrijven} onDragStart={(e) => { e.dataTransfer.setData('text/fm-item', i.eerste); e.dataTransfer.effectAllowed = 'move'; }}>
@@ -249,7 +250,13 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
                   );
                 })}
                 {schrijven && eigen.some((i) => i.verborgen) && <div style={{ padding: '4px 12px 6px 30px' }}><button className="fm-knop klein" onClick={() => eigen.filter((i) => i.verborgen).forEach((i) => onItemZicht?.(i.id, true))}>Alle verborgen items in deze laag tonen</button></div>}
-                {eigen.length > 60 && <div className="fm-sub" style={{ padding: '6px 12px 6px 30px' }}>+ {eigen.length - 60} meer</div>}
+                {eigen.length > (meerLaag[l.id] || 60) && (
+                  // Lange lagen tonen eerst 60 items; per klik 200 meer (alles tegelijk maakt het paneel traag).
+                  <div style={{ padding: '6px 12px 6px 30px', display: 'flex', gap: 12 }}>
+                    <button type="button" className="fm-knop klein" onClick={() => setMeerLaag((m) => ({ ...m, [l.id]: (m[l.id] || 60) + 200 }))}>{eigen.length - (meerLaag[l.id] || 60) > 200 ? 'Nog 200 tonen' : `Nog ${eigen.length - (meerLaag[l.id] || 60)} tonen`}</button>
+                    {eigen.length - (meerLaag[l.id] || 60) > 200 && <button type="button" className="fm-knop klein" onClick={() => setMeerLaag((m) => ({ ...m, [l.id]: eigen.length }))}>Alle {eigen.length} tonen</button>}
+                  </div>
+                )}
                 {schrijven && instellen === l.id && (
                   <LaagStijl key={l.id} l={l} aantalEigen={items.filter((i) => i.laag_id === l.id).filter((i) => i.stijl && ['kleur', 'vulkleur', 'dikte', 'streep', 'vulpatroon', 'vuldekking', 'label', 'wit_rand', 'tekstgrootte', 'dekking'].some((k) => k in i.stijl)).length} onWijzig={onWijzig} onStijlWissen={onStijlWissen} onSluit={() => setInstellen(null)} />
                 )}
