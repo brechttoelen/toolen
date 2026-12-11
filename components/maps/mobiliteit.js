@@ -205,6 +205,9 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
     const samenDag = samen != null && dagId && Number(v.mob.dagen?.[dagId]?.plaatsen) > 0 ? Number(v.mob.dagen[dagId].plaatsen) : null;
     const p = { it: v.it, mob: v.mob, naam: v.naam, groep: groepId, delen, opp: som('opp'), geteld: som('geteld'), geschat: som('geschat'), zelf: meer ? samen : v.zelf, samen, dicht,
       plaatsen: samen != null ? (dicht ? 0 : samenDag ?? samen) : som('plaatsen'), standaard: samen ?? som('standaard'), bron: meer ? (dicht ? 'dicht' : samen != null ? `${delen.length} delen, opgegeven` : `${delen.length} delen`) : v.bron, pos: v.pos, materiaal: [] };
+    // Alle namen van de delen (bv. Northlaan & Nieuwpoortsesteenweg), voor de deellink.
+    const namen = [...new Set(delen.map((x) => String(x.it.naam || '').trim()).filter(Boolean))];
+    p.namen = namen.length > 1 ? namen.join(' & ') : p.naam;
     for (const x of delen) parkingVan.set(x.it.id, p);
     parkings.push(p);
   }

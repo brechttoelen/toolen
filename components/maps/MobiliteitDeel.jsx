@@ -301,7 +301,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
             </button>
             {!dim && x.parkings.map((q) => (
               <button key={q.it.id} type="button" ref={(e) => { if (e) rijen.current.set(q.it.id, e); else rijen.current.delete(q.it.id); }} className={`rij${parking === q.it.id ? ' aan' : ''}${isTbc(q) ? ' tbc' : ''}`} aria-pressed={parking === q.it.id} onClick={() => (parking === q.it.id && !gsm ? setParking(null) : kiesParking(q))}>
-                <span className="naam"><span>{q.naam}{isTbc(q) ? <i className="tbc">TBC</i> : null}</span><small className="breed">{onderRegel(q)}</small><small className="smal">{compact(q)}</small></span>
+                <span className="naam"><span>{q.namen || q.naam}{isTbc(q) ? <i className="tbc">TBC</i> : null}</span><small className="breed">{onderRegel(q)}</small><small className="smal">{compact(q)}</small></span>
                 <span className="kol">{q.mob.type || (teltAls(q) !== 'wagens' ? EENHEID[teltAls(q)] : '')}</span>
                 <span className="kol uren">{urenOp(q, dag) || (dag ? 'Open' : '')}</span>
                 <span className="cap">{plaats(q)}</span>
@@ -318,7 +318,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
   const info = p && (!gsm || scherm === 'kaart') ? (
     <div ref={kader} className={`fm-mobinfo${gsm ? ' gsm' : ''}`} style={{ borderTopColor: kleurVan(p) }}>
       <div className="boven">
-        <div className="titel"><b>{p.naam}</b><small>{[pg ? `Zone ${pg.naam}` : null, p.mob.type, isTbc(p) ? 'TBC, nog te bevestigen' : null].filter(Boolean).join(' · ')}</small></div>
+        <div className="titel"><b>{p.namen || p.naam}</b><small>{[pg ? `Zone ${pg.naam}` : null, p.mob.type, isTbc(p) ? 'TBC, nog te bevestigen' : null].filter(Boolean).join(' · ')}</small></div>
         <button className="fm-x" aria-label="Detail sluiten" onClick={() => setParking(null)}>×</button>
       </div>
       <div className="cap"><b>{plaats(p)}</b><span>{EENHEID[teltAls(p)]}{dagNaam ? ` op ${dagNaam}` : ''}{gsm && urenOp(p, dag) ? ` · ${urenOp(p, dag)}` : ''}</span>{gsm && <button type="button" className="meer" aria-expanded={infoOpen} onClick={() => setInfoOpen((x) => !x)}>{infoOpen ? 'Minder' : 'Meer info'}</button>}</div>
