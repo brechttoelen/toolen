@@ -19,7 +19,7 @@ export default function ContactenDeel({ token, deel = null }) {
   if (d === undefined) return <main className="dl-blad"><SkeletRijen rijen={8} kolommen={['1fr', '20%', 120]} /></main>;
   if (!d) return <main className="dl-blad"><p>Deze link bestaat niet of is ingetrokken.</p></main>;
   const q = zoek.trim().toLowerCase();
-  const ps = (d.personen || []).filter((p) => !q || `${p.naam} ${p.rol || ''} ${p.org} ${p.cat}`.toLowerCase().includes(q));
+  const ps = (d.personen || []).filter((p) => !q || `${p.naam} ${p.rol || ''} ${p.org} ${p.wat || ''} ${p.cat}`.toLowerCase().includes(q));
   const volg = ['Sleutelcontacten', 'Ons team', ...(d.categorieen || [])];
   const groepen = [];
   const sleutel = ps.filter((p) => p.ster);
@@ -29,7 +29,7 @@ export default function ContactenDeel({ token, deel = null }) {
   if (gsm) return (
     <main className="dl-blad dl-m">
       <div className="dl-mvast">
-        <input className="dl-mzoek" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Zoek naam, rol of firma" aria-label="Zoeken" />
+        <input className="dl-mzoek" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Zoek naam, rol, firma of functie" aria-label="Zoeken" />
         {groepen.length > 1 && <div className="dl-chips">
           <button className={!groep ? 'aan' : ''} aria-pressed={!groep} onClick={() => setGroep('')}>Alles</button>
           {groepen.map(([c]) => <button key={c} className={groep === c ? 'aan' : ''} aria-pressed={groep === c} onClick={() => setGroep(groep === c ? '' : c)}>{c}</button>)}
@@ -40,7 +40,7 @@ export default function ContactenDeel({ token, deel = null }) {
         <section key={c} className="dl-mdag">
           <h2><b>{c}</b><span className="vul" /><span>{rij.length}</span></h2>
           {rij.map((p, i) => (
-            <div key={`${p.naam}${i}`} className="dl-mcon"><span className="tekst"><b>{p.naam}</b><small>{[p.rol, p.org].filter(Boolean).join(' · ')}</small></span>
+            <div key={`${p.naam}${i}`} className="dl-mcon"><span className="tekst"><b>{p.naam}</b><small>{[p.rol, p.org && p.wat ? `${p.org} (${p.wat})` : p.org].filter(Boolean).join(' · ')}</small></span>
               {p.email && <a className="licht" href={`mailto:${p.email}`}>Mail</a>}{p.telefoon && <a href={telLink(p.telefoon)}>Bellen</a>}</div>
           ))}
         </section>
@@ -51,7 +51,7 @@ export default function ContactenDeel({ token, deel = null }) {
     <main className="dl-blad">
       {!deel && <div className="dl-kop"><h1>Contacten · {d.plan}</h1>{d.event && <span>{d.event}</span>}</div>}
       <div className="dl-planbalk">
-        <input className="t-veld dl-zoek pf-lf-geen-druk" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Zoek naam, rol of firma" aria-label="Zoeken" />
+        <input className="t-veld dl-zoek pf-lf-geen-druk" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Zoek naam, rol, firma of functie" aria-label="Zoeken" />
         <span style={{ flex: 1 }} />
         <button className="t-knop pf-lf-geen-druk" onClick={() => window.print()}>Afdrukken of PDF</button>
       </div>
@@ -64,7 +64,7 @@ export default function ContactenDeel({ token, deel = null }) {
               gi > 0 && <tr key={`s${c}`} className="pf-dagruimte" aria-hidden="true"><td colSpan={5} /></tr>,
               <tr key={`g${c}`} className="groep dag"><td colSpan={5}><span className="pf-dagkop"><b>{c}</b><span>{rij.length}</span></span></td></tr>,
               ...rij.map((p, i) => (
-                <tr key={`${c}${p.naam}${i}`}><td><b className="dl-wat">{p.naam}</b></td><td>{p.rol || ''}</td><td>{p.org}</td>
+                <tr key={`${c}${p.naam}${i}`}><td><b className="dl-wat">{p.naam}</b></td><td>{p.rol || ''}</td><td>{p.org}{p.wat && <small className="dl-firmawat">{p.wat}</small>}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{p.telefoon && <a className="dl-a" href={telLink(p.telefoon)}>{p.telefoon}</a>}</td>
                   <td>{p.email && <a className="dl-a" href={`mailto:${p.email}`}>{p.email}</a>}</td></tr>
               )),
