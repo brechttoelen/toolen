@@ -394,7 +394,7 @@ export default function Editor({ planId }) {
   const [concept, setConcept] = useState(null); // conceptbouwer: { midden }
   useSluitBuiten(!!bouwMenu, () => setBouwMenu(null));
   const bouwerRef = useRef(null); // { soort: 'tent' | 'binnen' | 'teken', el }
-  useEffect(() => { const w = laatsteWerkruimte(); setWerkruimte(WR_MODULE[w] && !heeftModule(WR_MODULE[w]) ? 'plan' : w); }, []);
+  useEffect(() => { const w0 = laatsteWerkruimte(); const w = WR_MODULE[w0] && !heeftModule(WR_MODULE[w0]) ? 'plan' : w0; setWerkruimte(w); if (w === 'planning') setTab('planning'); }, []);
 
   const [mijnWp, setMijnWp] = useState(null); // null = het hele plan; anders enkel deze werkplekken
   const magWp = (it) => !mijnWp || !Array.isArray(it?.werkplekken) || it.werkplekken.some((w) => mijnWp.includes(w)); // nieuw item: de database beslist
