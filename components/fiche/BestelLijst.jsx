@@ -117,13 +117,13 @@ export default function BestelLijst({ f, lev, sl = null }) {
   const plekZet = (plek, patch) => { const eerste = alle.find((l) => plekVan(l) === plek); if (eerste) bewaar({ lijst: wijzigLeverpunt(leverLijst(f.plan), eerste.id, patch), res: staat().res, geraakt: [], weg: [] }); };
   const levZet = (lp, patch) => bewaar({ lijst: wijzigLeverpunt(leverLijst(f.plan), lp.id, patch), res: staat().res, geraakt: [], weg: [] });
 
-  const getoond = regels.filter((r) => (filter === 'vrij' ? !r.lp : filter === 'kaart' ? r.kaart : filter === 'los' ? !r.kaart : true));
-  const nVrij = regels.filter((r) => !r.lp).length; const nKaart = regels.filter((r) => r.kaart).length;
-  const stuksVrij = regels.filter((r) => !r.lp).reduce((t, r) => t + r.aantal, 0);
+  const getoond = regels.filter((r) => (filter === 'vrij' ? !r.lp && !r.gepland : filter === 'kaart' ? r.kaart : filter === 'los' ? !r.kaart : true));
+  const nVrij = regels.filter((r) => !r.lp && !r.gepland).length; const nKaart = regels.filter((r) => r.kaart).length;
+  const stuksVrij = regels.filter((r) => !r.lp && !r.gepland).reduce((t, r) => t + r.aantal, 0);
   const opDag = (a, c) => String(a.dag || '9999').localeCompare(String(c.dag || '9999')) || (a.lp?.nr || 999) - (c.lp?.nr || 999);
 
   const rij = (r) => {
-    const splitOpen = split?.id === r.id; const open = splitOpen || nieuwLp === r.id; const vrij = !r.lp;
+    const splitOpen = split?.id === r.id; const open = splitOpen || nieuwLp === r.id; const vrij = !r.lp && !r.gepland;
     return (
       <div key={r.id}>
         <div style={{ display: 'grid', gridTemplateColumns: KOL, gap: 8, padding: '7px 14px', borderTop: '1px solid #EEF0F3', alignItems: 'center', background: open ? '#F5F8FF' : undefined, boxShadow: open ? 'inset 3px 0 0 #101828' : undefined }}>
@@ -135,9 +135,9 @@ export default function BestelLijst({ f, lev, sl = null }) {
             : <Vak label={`Aantal ${r.wat}`} rechts waarde={String(r.aantal)} uit={!s || bezig} onZet={(v) => zet(r, { aantal: Math.max(0, Math.round(Number(v.replace(',', '.')) || 0)) })} />}
           <select aria-label={`Leverpunt ${r.wat}`} disabled={!s || bezig} value={r.lp ? plekVan(r.lp) : ''} onChange={(e) => naarPlek(r, e.target.value)}
             style={{ ...veld, ...(vrij ? { borderColor: '#F0B429', background: '#FFFAEB', color: LET, fontWeight: 600 } : {}) }}>
-            <option value="">{nieuwLp === r.id ? 'Nieuw leverpunt' : 'Nog niet vast'}</option>
+            <option value="">{nieuwLp === r.id ? 'Nieuw leverpunt' : r.gepland ? 'Op de plek' : 'Nog niet vast'}</option>
             {plekken.map((p) => <option key={p.id} value={p.id}>{plekNaam(p)}</option>)}
-            {vrij && <option value="__nieuw">+ Nieuw leverpunt</option>}
+            {!r.lp && <option value="__nieuw">+ Nieuw leverpunt</option>}
           </select>
           <Vak label={`Levering ${r.wat}`} type="date" waarde={r.dag} uit={!s || bezig || (r.kaart && !r.lp) || !!r.bestel} onZet={(v) => { const x = vanTot(r.dag, r.ophaal, 'van', v); zet(r, { dag: x.van || '', ...(x.tot !== (r.ophaal || null) ? { ophaal: x.tot || '' } : {}) }); }} />
           <Vak label={`Ophaling ${r.wat}`} type="date" min={minVoor(r.dag)} waarde={r.ophaal} uit={!s || bezig || (r.kaart && !r.lp) || !!r.bestel} onZet={(v) => { const x = vanTot(r.dag, r.ophaal, 'tot', v); zet(r, { ophaal: x.tot || '', ...(x.van !== (r.dag || null) ? { dag: x.van || '' } : {}) }); }} />
@@ -170,6 +170,12 @@ export default function BestelLijst({ f, lev, sl = null }) {
   const kopSimpel = (titel, sub, tel, links = null) => (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 14px', flexWrap: 'wrap' }}>{links}<div style={{ flex: 1, minWidth: 0 }}><b style={{ fontSize: 14 }}>{titel}</b>{sub && <span style={{ color: G, marginLeft: 10 }}>{sub}</span>}</div>{tel != null && <b>{tel}</b>}</div>
   );
+  // Op de plek geleverd (rijplaten, tenten): geen leverpunt, wel een moment in de planning. Per rit een blok.
+  const ritten = () => {
+    const m = new Map(); for (const r of getoond.filter((x) => !x.lp && x.gepland)) { if (!m.has(r.rit)) m.set(r.rit, []); m.get(r.rit).push(r); }
+    return [...m.values()].map((rs) => ({ dag: rs[0].dag || '', el: blok(`r${rs[0].rit}`, kopSimpel(rs[0].dag ? `Leveren ${dagTekst(rs[0].dag)}` : 'Nog geen leverdag', ['Op de plek', rs[0].moment, rs[0].ophaal ? `ophalen ${dagTekst(rs[0].ophaal)}` : ''].filter(Boolean).join(' · '), rs.reduce((t, x) => t + x.aantal, 0).toLocaleString('nl-BE')), rs) }));
+  };
+  const opPlekBlok = () => { const rs = getoond.filter((r) => !r.lp && r.gepland); return rs.length ? blok('opplek', kopSimpel('Op de plek', 'Ze leggen het waar het op de kaart staat; dag en uur komen uit de planning', null), [...rs].sort(opDag)) : null; };
   const vrijBlok = (rijen) => (rijen.length ? blok('vrij', kopSimpel('Nog niet vast', 'Gereserveerd of op de kaart, nog zonder leverpunt', null), rijen, { geel: true }) : null);
 
   let groepen;
@@ -185,10 +191,10 @@ export default function BestelLijst({ f, lev, sl = null }) {
     groepen = [...plekken.map((p) => {
       const rs = getoond.filter((r) => r.lp && plekVan(r.lp) === p.id); if (!rs.length) return null;
       return blok(`p${p.id}`, kopSimpel(p.naam || leverTitel(p), `${rs.length} ${rs.length === 1 ? 'regel' : 'regels'}`, null, <button type="button" style={vak(plekOpen === p.id)} aria-label={`${leverTitel(p)} aanpassen`} onClick={() => setPlekOpen(plekOpen === p.id ? null : p.id)}>{leverLabel(p)}</button>), [...rs].sort(opDag));
-    }).filter(Boolean), vrijBlok(getoond.filter((r) => !r.lp))];
+    }).filter(Boolean), opPlekBlok(), vrijBlok(getoond.filter((r) => !r.lp && !r.gepland))];
   } else if (groep === 'moment') {
     const lps = [...new Map(getoond.filter((r) => r.lp).map((r) => [r.lp.id, alle.find((l) => l.id === r.lp.id) || r.lp])).values()].sort(opDag);
-    groepen = [...lps.map((lp) => {
+    groepen = [...[...lps.map((lp) => {
       const rs = getoond.filter((r) => r.lp?.id === lp.id);
       const kop = (
         <>
@@ -204,8 +210,8 @@ export default function BestelLijst({ f, lev, sl = null }) {
           </div>
         </>
       );
-      return blok(`m${lp.id}`, kop, rs);
-    }), vrijBlok(getoond.filter((r) => !r.lp))];
+      return { dag: lp.dag || '', el: blok(`m${lp.id}`, kop, rs) };
+    }), ...ritten()].sort((a, c) => String(a.dag || '9999').localeCompare(String(c.dag || '9999'))).map((x) => x.el), vrijBlok(getoond.filter((r) => !r.lp && !r.gepland))];
   } else groepen = [blok('alles', null, [...getoond].sort((a, c) => a.soort.localeCompare(c.soort, 'nl') || opDag(a, c)))];
 
   const po = plekOpen ? plekken.find((p) => p.id === plekOpen) : null;

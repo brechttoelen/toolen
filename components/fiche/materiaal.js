@@ -48,7 +48,7 @@ export function materiaalRegels({ plan, leverancier, items, elementenMap = new M
       neem(null, r);
       if (k === '|') continue;
       const x = uit[uit.length - 1];
-      Object.assign(x, { id: `kaart|${k}|${r.sleutel}`, dag: dagVanM(g.l), ophaal: dagVanM(g.o), uur: g.l?.uur_van || '', ophaalUur: g.o?.uur_van || '', moment: g.l?.naam || g.o?.naam || '', gepland: true });
+      Object.assign(x, { id: `kaart|${k}|${r.sleutel}`, dag: dagVanM(g.l), ophaal: dagVanM(g.o), uur: g.l?.uur_van || '', ophaalUur: g.o?.uur_van || '', moment: g.l?.naam || g.o?.naam || '', rit: g.l?.id || g.o?.id || k, gepland: true });
     }
   }
   // Reserveringen: zolang een soort niet over leverpunten verdeeld is, blijft de reservering de regel (dat ziet de
