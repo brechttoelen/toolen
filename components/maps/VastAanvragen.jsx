@@ -6,6 +6,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { maps } from './db';
 import { wedstrijd, datumTekst } from '../fiche/dagen';
+import Blok from './blok';
+import { Rij, Samenvatting } from './paneelstijl';
 
 const g0 = (n) => String(n).replace('.', ',');
 const vrijeCodes = (bezet, n) => {
@@ -50,17 +52,15 @@ export default function VastAanvragen({ plan, kasten, schrijven, onWeg, onKlaar,
   };
   return (
     <div className="fm-vaaanvraag">
-      <div className="lijst">
+      <Samenvatting groot={`${kasten.length} ${kasten.length === 1 ? 'kast' : 'kasten'} aanvragen`} klein={bij ? `${bij} al in de fiche` : 'Bij de partij die de kasten beheert'} />
+      <Blok titel="Gekozen kasten" teller={kasten.length}>
         {kasten.map((k) => (
-          <div key={k.id} className="rij">
-            <span className="naam"><b>{k.naam}</b><small>{[k.adres, k.gemeente].filter(Boolean).join(', ')}{bestaand.has(k.id) ? `${k.adres || k.gemeente ? ' · ' : ''}stroompunt ${bestaand.get(k.id).code || ''}` : ''}</small></span>
-            <span className="amp">{k.max_ampere ? `${g0(k.max_ampere)} A` : ''}</span>
-            <button type="button" className="fm-sluit" aria-label={`${k.naam} uit de keuze halen`} onClick={() => onWeg(k.id)}>×</button>
-          </div>
+          <Rij key={k.id} label={k.naam} sub={[[k.adres, k.gemeente].filter(Boolean).join(', '), bestaand.has(k.id) ? `stroompunt ${bestaand.get(k.id).code || ''}` : ''].filter(Boolean).join(' · ') || null}
+            waarde={k.max_ampere ? `${g0(k.max_ampere)} A` : null}
+            kind={<span role="button" tabIndex={0} className="fm-rijweg" aria-label={`${k.naam} uit de keuze halen`} onClick={() => onWeg(k.id)} onKeyDown={(e) => { if (e.key === 'Enter') onWeg(k.id); }}>×</span>} />
         ))}
-      </div>
-      <div className="fm-sectie">
-        <div className="fm-kop">Aanvragen</div>
+      </Blok>
+      <Blok titel="Aanvraag" vast>
         <label className="fm-veld">Bij wie
           <select value={wie} disabled={!schrijven || !lev} onChange={(e) => setWie(e.target.value)}>
             <option value="">Kies een partij</option>
@@ -80,7 +80,7 @@ export default function VastAanvragen({ plan, kasten, schrijven, onWeg, onKlaar,
         </div>}
         <label className="fm-veld">Opmerking<input type="text" value={opm} disabled={!schrijven} onChange={(e) => setOpm(e.target.value)} /></label>
         <button type="button" className="fm-knop zwart" disabled={!kan} onClick={maak}>{bezig ? 'Bezig' : nieuw.length ? `Maak ${nieuw.length} ${nieuw.length === 1 ? 'stroompunt' : 'stroompunten'}${bij ? `, werk ${bij} bij` : ''}` : `Werk ${bij} ${bij === 1 ? 'stroompunt' : 'stroompunten'} bij`}</button>
-      </div>
+      </Blok>
     </div>
   );
 }

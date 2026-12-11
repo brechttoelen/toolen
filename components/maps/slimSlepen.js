@@ -596,8 +596,11 @@ export default function slimSlepen(ctx) {
         if (sleep.draai) {
           let delta = turf.bearing(sleep.centrum, [e.lngLat.lng, e.lngLat.lat]) - sleep.start;
           let gelijk = null;
-          if (e.originalEvent.shiftKey) delta = Math.round(delta / 15) * 15;
-          else if (!(e.originalEvent.ctrlKey || e.originalEvent.metaKey) && sleep.buren.length) {
+          // Shift: vrij draaien. Ctrl of Cmd: per 15°. Anders: plakken op een rand in de buurt (binnen 3°),
+          // dan op 0°, 90°, 180° of 270°, en verder per 5°.
+          const rot0 = sleep.multi ? 0 : Number(sleep.orig[0]?.parameters?.rot ?? sleep.orig[0]?.parameters?.richting ?? 0) || 0;
+          if (e.originalEvent.ctrlKey || e.originalEvent.metaKey) delta = Math.round(delta / 15) * 15;
+          else if (!e.originalEvent.shiftKey && sleep.buren.length) {
             // Evenwijdig of haaks op een rand in de buurt: binnen 3° klikt het vast.
             let best = null;
             for (const o of sleep.eigen) for (const b of sleep.buren) {
@@ -605,6 +608,11 @@ export default function slimSlepen(ctx) {
               if (Math.abs(d) < 3 && (!best || Math.abs(d) < Math.abs(best.d) - 0.05 || (Math.abs(Math.abs(d) - Math.abs(best.d)) <= 0.05 && o.l > best.l))) best = { d, b, l: o.l };
             }
             if (best) { delta += best.d; gelijk = best.b; }
+          }
+          if (!e.originalEvent.shiftKey && !(e.originalEvent.ctrlKey || e.originalEvent.metaKey) && !gelijk) {
+            const nu = rot0 + delta;
+            const recht = Math.round(nu / 90) * 90;
+            delta = Math.abs(nu - recht) < 3 ? recht - rot0 : Math.round(nu / 5) * 5 - rot0;
           }
           tekenGidsen(gelijk ? [lijn(gelijk.a, gelijk.b, { soort: 'lijn' })] : []);
           sleep.hoek = delta; sleep.bewogen = true; sleep.gelijk = !!gelijk;
@@ -617,7 +625,7 @@ export default function slimSlepen(ctx) {
             for (const n of nieuw.values()) { try { tdRef.current?.updateFeatureGeometry(n.id, geo.rondGeom(n.geometrie)); } catch {} }
             const n = nieuw.values().next().value;
             const rot = sleep.multi ? null : (n.parameters?.rot ?? n.parameters?.richting);
-            setMelding(`Draaien ${geo.getal(sleep.hoek, 1)}°${rot != null ? ` · nu ${geo.getal(rot, 1)}°` : ''}${sleep.gelijk ? ' · gelijk met het item ernaast' : ''} · Shift: per 15° · Ctrl: vrij`);
+            setMelding(`Draaien ${geo.getal(sleep.hoek, 1)}°${rot != null ? ` · nu ${geo.getal(rot, 1)}°` : ''}${sleep.gelijk ? ' · gelijk met het item ernaast' : ''} · per 5° · Shift: vrij · Ctrl: per 15°`);
           });
           return;
         }

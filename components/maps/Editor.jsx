@@ -66,6 +66,7 @@ import DraaiboekPaneel from './DraaiboekPaneel';
 import { controleer } from './controle';
 import Delen from './Delen';
 import PlanPaneel, { verschil } from './PlanPaneel';
+import { PaneelKop } from './Paneel';
 import OnderleggerGrepen from './OnderleggerGrepen';
 import { zetOnderleggers, naarLokaal, pasAan, pasAanVast, planTransform, nieuweOnderlegger, dxfGeojson, laadDxf, pdfLijnen, bewaarVectorOnderlegger } from './onderlegger';
 import StroomPaneel from './StroomPaneel';
@@ -3370,15 +3371,17 @@ export default function Editor({ planId }) {
     const gid = items.find((x) => x.id === selectie[0])?.groep_id;
     return !!gid && selectie.every((id) => items.find((x) => x.id === id)?.groep_id === gid);
   }, [selectie, items]);
-  const multiActie = useCallback(async (soort) => {
+  const multiActie = useCallback(async (soort, graden = 0) => {
     const ids = selectie;
     const lijst = st.current.items.filter((x) => ids.includes(x.id));
     if (!lijst.length) return;
-    if (soort === 'draai+' || soort === 'draai-') {
+    if (soort === 'draai+' || soort === 'draai-' || soort === 'draai') {
+      const hoek = soort === 'draai' ? Number(graden) || 0 : soort === 'draai+' ? 15 : -15;
+      if (!hoek) return;
       const k = geo.kader(lijst.filter((x) => x.geometrie).map((x) => x.geometrie));
       const c = [(k[0] + k[2]) / 2, (k[1] + k[3]) / 2];
       const ids2 = new Set(lijst.map((x) => x.id));
-      for (const x of lijst) if (!vastItem(x) && x.geometrie && !(deurLijnId(x) && ids2.has(deurLijnId(x)))) pasToe(x, draaiRond(x, soort === 'draai+' ? 15 : -15, c, st.current.elementen));
+      for (const x of lijst) if (!vastItem(x) && x.geometrie && !(deurLijnId(x) && ids2.has(deurLijnId(x)))) pasToe(x, draaiRond(x, hoek, c, st.current.elementen));
       setTimeout(syncTd, 0);
       return;
     }
@@ -3541,6 +3544,62 @@ export default function Editor({ planId }) {
         const n = draaiItem(it, delta, st.current.elementen);
         if (n !== it) { pasToe(it, n); try { tdRef.current?.updateFeatureGeometry(n.id, geo.rondGeom(n.geometrie)); } catch { setTimeout(syncTd, 0); } }
         setMelding(`Evenwijdig gedraaid aan een lijn op ${geo.getal(best.d, 1)} m (${geo.getal(delta, 1)}°).`);
+        break;
+      }
+      case 'richten': {
+        // Richten op een lijn: na de klik neemt het item de richting van de dichtste lijn bij de klik over
+        // (getekende lijnen, randen van andere items, GRB, DXF-onderlegger, straten). haaks = 90° daarop.
+        const map = mapRef.current; if (!map) break;
+        const haaks = arg === 'haaks';
+        setMelding(haaks ? 'Klik een lijn: het item komt er haaks op. Esc stopt.' : 'Klik een weg, gevel, hek of rand van een ander item. Esc stopt.');
+        const canvas = map.getCanvas(); const cursor = canvas.style.cursor; canvas.style.cursor = 'crosshair';
+        const stop = () => { map.off('click', klik); window.removeEventListener('keydown', esc, true); canvas.style.cursor = cursor; };
+        const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); stop(); setMelding(''); } };
+        const klik = (e) => {
+          stop();
+          const nu = st.current.items.find((x) => x.id === it.id); if (!nu) return;
+          const c = [e.lngLat.lng, e.lngLat.lat];
+          const kand = [];
+          for (const x of st.current.items) {
+            if (x.id === nu.id || x.verborgen || !x.geometrie) continue;
+            if (x.geometrie.type === 'LineString') kand.push(x.geometrie);
+            else if (x.geometrie.type === 'Polygon') kand.push({ type: 'LineString', coordinates: x.geometrie.coordinates[0] });
+          }
+          for (const l of grbRef.current || []) kand.push(l);
+          for (const l of [...(map._fmSnaplijnen || []), ...(map._fmHulplijnen || [])]) kand.push(l);
+          try {
+            if (map.getLayer('og-straten-lijn') && map.getLayoutProperty('og-straten-lijn', 'visibility') === 'visible') {
+              for (const f of map.queryRenderedFeatures([[e.point.x - 20, e.point.y - 20], [e.point.x + 20, e.point.y + 20]], { layers: ['og-straten-lijn'] })) {
+                if (f.geometry.type === 'LineString') kand.push(f.geometry);
+                else if (f.geometry.type === 'MultiLineString') for (const cc of f.geometry.coordinates) kand.push({ type: 'LineString', coordinates: cc });
+              }
+            }
+          } catch {}
+          // Binnen ± 20 pixels van de klik.
+          const mpp = (40075016.686 * Math.cos((c[1] * Math.PI) / 180)) / (512 * 2 ** map.getZoom());
+          let best = null;
+          for (const l of kand) {
+            if (!l?.coordinates || l.coordinates.length < 2) continue;
+            try {
+              const np = turf.nearestPointOnLine(turf.lineString(l.coordinates), c, { units: 'meters' });
+              const d = np.properties.dist;
+              if (d > 20 * mpp || (best && d >= best.d)) continue;
+              const i = Math.min(np.properties.index, l.coordinates.length - 2);
+              best = { d, r: turf.bearing(l.coordinates[i], l.coordinates[i + 1]) };
+            } catch {}
+          }
+          if (!best) { setMelding('Geen lijn gevonden bij die klik. Klik dichter op een weg, gevel, hek of rand.'); setTimeout(() => { setGeselecteerd(nu.id); try { tdRef.current?.selectFeature(nu.id); } catch {} }, 80); return; }
+          const huidig = Number(nu.parameters?.rot) || 0;
+          const doel = (((haaks ? best.r : best.r - 90) % 180) + 180) % 180;
+          let delta = (((doel - huidig) % 180) + 180) % 180;
+          if (delta > 90) delta -= 180;
+          const n = draaiItem(nu, delta, st.current.elementen);
+          if (n !== nu) { pasToe(nu, n); try { tdRef.current?.updateFeatureGeometry(n.id, geo.rondGeom(n.geometrie)); } catch { setTimeout(syncTd, 0); } }
+          setMelding(`${haaks ? 'Haaks op' : 'Gericht op'} de lijn (${geo.getal(delta, 1)}°).`);
+          // De klik op de lijn mag de selectie niet wegnemen: het item blijft gekozen.
+          setTimeout(() => { setGeselecteerd(nu.id); setExtra([]); try { tdRef.current?.selectFeature(nu.id); } catch {} }, 80);
+        };
+        setTimeout(() => { map.on('click', klik); window.addEventListener('keydown', esc, true); }, 0);
         break;
       }
       case 'voor': wijzigItem(it.id, { volgorde: maxV() + 1 }); break;
@@ -5412,8 +5471,6 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
   const selectieActies = schrijven && selectie.length > 1 ? (
     <>
               {groepSel && <button title="De groep een naam geven (de onderdelen zelf krijgen geen naam)" onClick={() => vraagGroepNaam(items.find((x) => x.id === selectie[0])?.groep_id)}>Naam…</button>}
-              <button title="Geheel 15° linksom draaien" onClick={() => multiActie('draai-')}><Icoon naam="draailinks" maat={15} />15°</button>
-              <button title="Geheel 15° rechtsom draaien" onClick={() => multiActie('draai+')}><Icoon naam="draairechts" maat={15} />15°</button>
               {groepSel && !iso && schrijven && <button title="De groep recht op een raster bewerken, met maten en bestaande elementen" onClick={() => openTekenscherm(selectie)}>Tekenscherm</button>}
               {groepSel && !iso && <button className="zwart" title="Enkel deze groep bewerken; de rest van het plan blijft zichtbaar als achtergrond (ook: dubbelklik)" onClick={() => { const g = items.find((x) => x.id === selectie[0])?.groep_id; setIso(g); setGeselecteerd(null); setExtra([]); }}>Groep bewerken</button>}
               {groepSel
@@ -6508,7 +6565,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
         )}
         {(() => { slotInfo.current = item ? { slot: slotVan(item.id), kijkers: anderen.filter((a) => a.selectie?.includes(item.id) && !(a.bewerkt === item.id && Date.now() - (a.actief || 0) < 30000)) } : { slot: null, kijkers: [] }; return null; })()}
         {eigenschappenOpen && veelSel && (
-          <SelectieInfo acties={selectieActies} plan={plan} stroom={werkruimte === 'stroom' ? { items, vast: vastHier } : null} sel={items.filter((x) => selectie.includes(x.id))} lagen={lagen} lagenMap={lagenMap} fasen={GEEN_FASEN} elementenMap={elementenMap} schrijven={schrijven}
+          <SelectieInfo acties={selectieActies} onDraai={(gr) => multiActie('draai', gr)} plan={plan} stroom={werkruimte === 'stroom' ? { items, vast: vastHier } : null} sel={items.filter((x) => selectie.includes(x.id))} lagen={lagen} lagenMap={lagenMap} fasen={GEEN_FASEN} elementenMap={elementenMap} schrijven={schrijven}
             onWijzig={(id, patch) => { wijzigItem(id, patch); setTimeout(syncTd, 0); }} onVerwijder={(ids) => ids.length && verwijderItems(ids)}
             onSluit={() => { setGeselecteerd(null); setExtra([]); }} onKies={(ids) => { setGeselecteerd(ids[0]); setExtra(ids.slice(1)); }}
             onMaak={(lijst) => { const n = lijst.map((x) => maakItem(x)); try { tdRef.current?.addFeatures(n.map((x) => tdFeature(x))); } catch { setTimeout(syncTd, 0); } setMelding?.(`${n.length} schuine hekken geplaatst`); }} />
@@ -6585,6 +6642,11 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           <aside className="fm-eigenschappen">
             <div className="fm-paneelkop"><span className="fm-paneelnaam fm-familienaam">{isSign(item) ? `Bordpunt ${item.velden.sign.nr}` : FAMILIE_NAAM[familieVan(item, elementenMap.get(item.element_id))]}</span><button className="fm-sluit" aria-label="Selectie opheffen" onClick={() => { try { tdRef.current?.deselectFeature(item.id); } catch {} setGeselecteerd(null); setExtra([]); }}>×</button></div>
             <SlotBanner slot={slotInfo.current.slot} kijkers={slotInfo.current.kijkers} onToch={() => setOvername((o) => new Set([...o, item.id]))} />
+            {!isSign(item) && (
+              <PaneelKop std={plan?.instellingen?.leveranciers || null} item={item} el={elementenMap.get(item.element_id)} elementen={elementen} lagen={lagen} fasen={GEEN_FASEN} items={items} elementenMap={elementenMap}
+                schrijven={schrijven && !slotInfo.current.slot && magWp(item)} onWijzig={(patch) => wijzigItem(item.id, patch)} onActie={(a, arg) => paneelActie(a, arg)}
+                onWissel={(id, soort) => (soort === 'formaat' ? actie('formaat', id) : soort === 'lijn' ? wijzigItem(item.id, id ? { soort: 'element', element_id: id } : { soort: 'lijn', element_id: null }) : wijzigItem(item.id, { element_id: id }))} />
+            )}
             {wrDetail}
             <ItemGeschiedenis item={item} />
             <details className="fm-blok fm-wr-alles"><summary><span>Alle eigenschappen</span></summary>

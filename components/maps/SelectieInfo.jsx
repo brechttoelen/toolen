@@ -12,11 +12,14 @@ import { alsStroomItem, isStroomVa } from './vasteAansluitingen';
 import PlanningBlok from '../fiche/PlanningBlok';
 import { BestelBlok } from '../fiche/KaartBestellingen';
 import { heeftModule } from './merk';
+import Blok from './blok';
+import Info from './info';
+import { Rij, Knoppen, Gevaar, Schakelaar, Samenvatting } from './paneelstijl';
 
 const SOORT = { punt: 'Punt', lijn: 'Lijn', vlak: 'Vlak', rechthoek: 'Rechthoek', cirkel: 'Cirkel', tekst: 'Tekst', notitie: 'Notitie', veelhoek: 'Veelhoek', ellips: 'Ellips', sector: 'Kijkhoek', afstand: 'Maatlijn' };
 const g1 = (v) => (Math.round(v * 10) / 10).toLocaleString('nl-BE');
 
-export default function SelectieInfo({ sel, lagen, lagenMap, fasen, elementenMap, schrijven, onWijzig, onVerwijder, onSluit, onKies, onMaak, plan = null, acties = null, stroom = null }) {
+export default function SelectieInfo({ sel, lagen, lagenMap, fasen, elementenMap, schrijven, onWijzig, onVerwijder, onSluit, onKies, onMaak, plan = null, acties = null, stroom = null, onDraai = null }) {
   const [herkomst, setHerkomst] = useState('');
   const [schoor, setSchoor] = useState({ om: 5, patroon: 'zigzag' });
   // Twee nadarlijnen geselecteerd: schuine dranghekken ertussen om ze te verstevigen.
@@ -58,114 +61,113 @@ export default function SelectieInfo({ sel, lagen, lagenMap, fasen, elementenMap
   const slot = sel.filter((x) => x.vergrendeld).length;
   const zet = (f) => { for (const it of sel) { const p = f(it); if (p) onWijzig(it.id, p); } };
   const faseStaat = (id) => { const n = sel.filter((x) => x.fase_ids?.includes(id)).length; return n === 0 ? 'geen' : n === sel.length ? 'alle' : 'deels'; };
+  const totaalM = rijen.reduce((t, r) => t + r.m, 0);
+  const klein = [`${rijen.length} ${rijen.length === 1 ? 'soort' : 'soorten'}`, totaalM ? `${g1(totaalM)} m` : '', laagIds.length > 1 ? `${laagIds.length} lagen` : (lagenMap.get(laagIds[0])?.naam || '')].filter(Boolean).join(' · ');
+  const context = schrijven && ((gens.length === 2) || (schuinEl && onMaak));
+  const [draai, setDraai] = useState('15');
+  const graden = () => Number(String(draai).replace(',', '.')) || 0;
   return (
     <aside className="fm-eigenschappen">
       <div className="fm-paneelkop"><span className="fm-paneelnaam fm-familienaam">Selectie</span><button className="fm-sluit" aria-label="Selectie opheffen" onClick={onSluit}>×</button></div>
       <div className="fm-paneel-inhoud fm-selinfo">
-        <div className="fm-kern"><div className="groot">{sel.length} geselecteerd</div></div>
-        {acties && <div className="fm-sectie fm-selacties" role="toolbar" aria-label="Acties voor de selectie">{acties}</div>}
-        <div className="fm-sectie">
-          <div className="fm-kop">In de selectie</div>
-          <table className="fm-tabel fm-selinfo-tabel">
-            <tbody>
-              {rijen.map((r) => (
-                <tr key={r.naam} onClick={() => onKies?.(r.ids)} title="Enkel deze selecteren">
-                  <td><span className="fm-afkap">{r.naam}</span></td>
-                  <td className="getal">{r.n}×</td>
-                  <td className="getal fm-sub">{[r.stuks && r.stuks !== r.n ? `${r.stuks} st.` : '', r.m ? `${g1(r.m)} m` : '', r.m2 ? `${Math.round(r.m2)} m²` : ''].filter(Boolean).join(' · ')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {schrijven && gens.length === 2 && (
-          <div className="fm-sectie">
-            <div className="fm-kop">Twin</div>
-            {twinVan ? (
-              <>
-                <div className="fm-sub">{twinVan.s.twinWijze === 'reserve' ? `Gekoppeld: telt als ${twinVan.s.kva || '?'} kVA, de tweede is reserve.` : `Gekoppeld: telt als één bron van ${(Number(gens[0].s.kva) || 0) + (Number(gens[1].s.kva) || 0)} kVA.`}</div>
-                <div className="fm-selinfo-rij">
-                  <div className="fm-segment" role="group" aria-label="Werking">
-                    {[['samen', 'Samen leveren'], ['reserve', 'Reserve']].map(([k, n]) => <button key={k} className={twinVan.s.twinWijze === k ? 'aan' : ''} onClick={() => zetStroom(twinVan, { twinWijze: k })}>{n}</button>)}
-                  </div>
-                  <button className="fm-knop klein" onClick={() => zetStroom(twinVan, { twin: null })}>Ontkoppelen</button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="fm-sub">Twee stroomgroepen als één bron in de stroomberekening.</div>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <button className="fm-knop klein zwart" onClick={() => koppelTwin('samen')}>Koppelen · samen leveren</button>
-                  <button className="fm-knop klein" onClick={() => koppelTwin('reserve')}>Koppelen · één als reserve</button>
-                </div>
-              </>
-            )}
-          </div>
-        )}
+        <Samenvatting groot={`${sel.length} geselecteerd`} klein={klein} />
         {schrijven && schuinEl && onMaak && (() => {
           const L = Number(schuinEl.eenheid_m) || 2.5;
           const v = schoorTussen(hekken[0].geometrie.coordinates, hekken[1].geometrie.coordinates, { om: schoor.om, lengte: L, patroon: schoor.patroon });
           return (
-            <div className="fm-sectie">
-              <div className="fm-kop">Verstevigen tussen de twee lijnen</div>
-              <div className="fm-selinfo-rij">
-                <div className="fm-segment" role="group" aria-label="Patroon">
-                  {[['zigzag', 'Zigzag'], ['schuin', 'Schuin']].map(([k, n]) => <button key={k} className={schoor.patroon === k ? 'aan' : ''} onClick={() => setSchoor((x) => ({ ...x, patroon: k }))}>{n}</button>)}
+            <Blok titel="Verstevigen tussen de twee lijnen" vast>
+              <div className="fm-raster2">
+                <div className="fm-veld">Patroon
+                  <div className="fm-segment" role="group" aria-label="Patroon">
+                    {[['zigzag', 'Zigzag'], ['schuin', 'Schuin']].map(([k, n]) => <button key={k} className={schoor.patroon === k ? 'aan' : ''} onClick={() => setSchoor((x) => ({ ...x, patroon: k }))}>{n}</button>)}
+                  </div>
                 </div>
-                <label className="fm-sub" style={{ whiteSpace: 'nowrap' }}>om <input type="number" min="2" step="0.5" value={schoor.om} style={{ width: 56 }} onChange={(e) => setSchoor((x) => ({ ...x, om: Number(e.target.value) || 5 }))} /> m</label>
+                <label className="fm-veld">Om de (m)<input type="number" min="2" step="0.5" value={schoor.om} onChange={(e) => setSchoor((x) => ({ ...x, om: Number(e.target.value) || 5 }))} /></label>
               </div>
-              <div className="fm-sub">{v.lijnen.length} × {schuinEl.naam}{v.tebreed ? ` · ${v.tebreed} keer is de tussenruimte breder dan ${g1(L)} m` : ''}</div>
-              <button className="fm-knop klein zwart" disabled={!v.lijnen.length} onClick={plaatsSchoren}>Schuine hekken plaatsen</button>
-            </div>
+              <Rij label="Schuine hekken" waarde={`${v.lijnen.length} × ${schuinEl.naam}`} />
+              {v.tebreed > 0 && <div className="fm-sub">{v.tebreed} keer is de tussenruimte breder dan {g1(L)} m</div>}
+              <button className="fm-knop zwart" disabled={!v.lijnen.length} onClick={plaatsSchoren}>Schuine hekken plaatsen</button>
+            </Blok>
           );
         })()}
+        {schrijven && gens.length === 2 && (
+          <Blok titel="Twin" vast info="Twee stroomgroepen als één bron in de stroomberekening.">
+            {twinVan ? (
+              <>
+                <Rij label="Gekoppeld" waarde={twinVan.s.twinWijze === 'reserve' ? `${twinVan.s.kva || '?'} kVA · reserve` : `${(Number(gens[0].s.kva) || 0) + (Number(gens[1].s.kva) || 0)} kVA samen`} />
+                <div className="fm-segment" role="group" aria-label="Werking">
+                  {[['samen', 'Samen leveren'], ['reserve', 'Reserve']].map(([k, n]) => <button key={k} className={twinVan.s.twinWijze === k ? 'aan' : ''} onClick={() => zetStroom(twinVan, { twinWijze: k })}>{n}</button>)}
+                </div>
+                <Knoppen><button className="fm-knop" onClick={() => zetStroom(twinVan, { twin: null })}>Ontkoppelen</button></Knoppen>
+              </>
+            ) : (
+              <>
+                <button className="fm-knop zwart" onClick={() => koppelTwin('samen')}>Koppelen · samen leveren</button>
+                <Knoppen><button className="fm-knop" onClick={() => koppelTwin('reserve')}>Koppelen · één als reserve</button></Knoppen>
+              </>
+            )}
+          </Blok>
+        )}
+        <Blok titel="In de selectie" teller={rijen.length} open={!context} samen={rijen.length === 1 ? rijen[0].naam : `${rijen.length} soorten`} info="Klik een soort om enkel die te selecteren.">
+          {rijen.map((r) => (
+            <Rij key={r.naam} label={r.naam} titel="Enkel deze selecteren" onKlik={onKies ? () => onKies(r.ids) : null}
+              waarde={[`${r.n}×`, r.stuks && r.stuks !== r.n ? `${r.stuks} st.` : '', r.m ? `${g1(r.m)} m` : '', r.m2 ? `${Math.round(r.m2)} m²` : ''].filter(Boolean).join(' · ')} />
+          ))}
+        </Blok>
+        {acties && (
+          <Blok titel="Bewerken" open={!context} samen="Groeperen, dupliceren, uitlijnen">
+            <div className="fm-selacties" role="toolbar" aria-label="Acties voor de selectie">{acties}</div>
+          </Blok>
+        )}
+        {schrijven && onDraai && (
+          <Blok titel="Draaien als geheel" open={false} samen="Rond het midden">
+            <div className="fm-draaistap">
+              <button type="button" className="fm-knop" aria-label="Linksom draaien" onClick={() => onDraai(-graden())}>↺</button>
+              <label className="fm-veld">Graden<input type="text" inputMode="decimal" value={draai} onChange={(e) => setDraai(e.target.value)} /></label>
+              <button type="button" className="fm-knop" aria-label="Rechtsom draaien" onClick={() => onDraai(graden())}>↻</button>
+            </div>
+          </Blok>
+        )}
         {schrijven && (
-          <div className="fm-sectie">
+          <Blok titel="Voor allemaal" open={!context} samen={laagIds.length === 1 ? lagenMap.get(laagIds[0])?.naam || '' : `${laagIds.length} lagen`}>
             <label className="fm-veld">Laag
               <select value={laagIds.length === 1 ? laagIds[0] || '' : ''} onChange={(e) => { const d = e.target.value; if (d) zet((x) => (x.laag_id !== d && !x.vergrendeld ? { laag_id: d } : null)); }}>
                 {laagIds.length !== 1 && <option value="">{laagIds.length} verschillende lagen</option>}
                 <LaagOpties lagen={lagen} />
               </select>
             </label>
-            {laagIds.length > 1 && <div className="fm-sub">{laagIds.map((id) => lagenMap.get(id)?.naam || 'zonder laag').join(', ')}</div>}
-            {fasen.length > 0 && (
-              <div>
-                <div className="fm-sub" style={{ marginBottom: 4 }}>Fasen (geen vinkje = in alle fasen)</div>
-                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                  {fasen.map((f) => { const s = faseStaat(f.id); return (
-                    <label key={f.id} className="fm-vink"><input type="checkbox" checked={s === 'alle'} ref={(el) => { if (el) el.indeterminate = s === 'deels'; }}
-                      onChange={() => zet((x) => { if (x.vergrendeld) return null; const l = x.fase_ids || []; const nl = s === 'alle' ? l.filter((y) => y !== f.id) : [...new Set([...l, f.id])]; return { fase_ids: nl.length ? nl : null }; })} />{f.naam}</label>
-                  ); })}
-                </div>
-              </div>
+            {sel.some((x) => x.element_id) && (
+              <label className="fm-veld">Leverancier
+                <input aria-label="Geleverd door" value={herkomst} placeholder={herk.length === 1 ? herk[0] || 'Zoals de bibliotheek' : `${herk.length} verschillende`} onChange={(e) => setHerkomst(e.target.value)}
+                  onBlur={() => { const v = herkomst.trim(); if (!v) return; zet((x) => (x.element_id && !x.vergrendeld ? { velden: { ...(x.velden || {}), herkomst: v } } : null)); setHerkomst(''); }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setHerkomst(''); }} />
+              </label>
             )}
             {teVoeden.length > 0 && (
-              <div className="fm-veld">Voeding
+              <label className="fm-veld">Voeding
                 <select value={voedingNu.length === 1 ? voedingNu[0] : '~'} onChange={(e) => zetVoeding(e.target.value || null)}>
                   {voedingNu.length > 1 && <option value="~" disabled>{voedingNu.length} verschillende</option>}
                   <option value="">Niet aangesloten</option>
                   {voedingen.map((v) => <option key={v.id} value={v.id}>{voedingNaam(v)}</option>)}
                 </select>
-              </div>
+              </label>
             )}
-            {sel.some((x) => x.element_id) && (
-              <div className="fm-veld">Leverancier
-                <div className="fm-selinfo-rij">
-                  <input aria-label="Geleverd door" value={herkomst} placeholder={herk.length === 1 ? herk[0] || 'leverancier uit de bibliotheek' : `${herk.length} verschillende`} onChange={(e) => setHerkomst(e.target.value)} />
-                  <button className="fm-knop klein" disabled={!herkomst.trim()} onClick={() => { const v = herkomst.trim(); zet((x) => (x.element_id && !x.vergrendeld ? { velden: { ...(x.velden || {}), herkomst: v } } : null)); setHerkomst(''); }}>Toepassen</button>
+            {fasen.length > 0 && (
+              <div className="fm-veld">Fasen<Info>Geen vinkje: in alle fasen.</Info>
+                <div className="fm-raster2">
+                  {fasen.map((f) => { const st = faseStaat(f.id); return (
+                    <label key={f.id} className="fm-vink"><input type="checkbox" checked={st === 'alle'} ref={(el) => { if (el) el.indeterminate = st === 'deels'; }}
+                      onChange={() => zet((x) => { if (x.vergrendeld) return null; const l = x.fase_ids || []; const nl = st === 'alle' ? l.filter((y) => y !== f.id) : [...new Set([...l, f.id])]; return { fase_ids: nl.length ? nl : null }; })} />{f.naam}</label>
+                  ); })}
                 </div>
               </div>
             )}
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <button className="fm-knop klein" onClick={() => zet((x) => ({ vergrendeld: slot !== sel.length }))}>{slot === sel.length ? 'Ontgrendelen' : 'Vergrendelen'}</button>
-              <button className="fm-knop klein" onClick={() => zet((x) => (x.vergrendeld ? null : { verborgen: true }))}>Verbergen</button>
-              <span style={{ flex: 1 }} />
-              <button className="fm-knop klein" style={{ color: '#B4123A' }} onClick={() => onVerwijder(sel.filter((x) => !x.vergrendeld).map((x) => x.id))}>Wissen</button>
-            </div>
-            {slot > 0 && <div className="fm-sub">{slot} vergrendeld: die blijven ongewijzigd.</div>}
-          </div>
+            <Schakelaar label="Vergrendeld" sub={slot > 0 && slot < sel.length ? `${slot} van ${sel.length}` : null} aan={slot === sel.length} onWissel={(v) => zet(() => ({ vergrendeld: v }))} />
+            <Knoppen><button className="fm-knop" onClick={() => zet((x) => (x.vergrendeld ? null : { verborgen: true }))}>Verbergen</button></Knoppen>
+          </Blok>
         )}
         {heeftModule('fiche') && sel[0]?.plan_id && <><PlanningBlok items={sel} plan={plan} schrijven={schrijven} elementenMap={elementenMap} /><BestelBlok planId={sel[0].plan_id} items={sel} /></>}
+        {schrijven && <Gevaar onKlik={() => onVerwijder(sel.filter((x) => !x.vergrendeld).map((x) => x.id))}>{sel.length - slot} {sel.length - slot === 1 ? 'item' : 'items'} verwijderen</Gevaar>}
       </div>
     </aside>
   );

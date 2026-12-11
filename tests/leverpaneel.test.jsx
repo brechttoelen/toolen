@@ -22,7 +22,7 @@ describe('leverpuntpaneel', () => {
   it('één plek met haar leveringen, de gekozen levering open', () => {
     const h = toon('l2b');
     expect(h).toContain('2 leveringen op deze plek'); expect(h).toContain('De plek'); expect(h).toContain('Waar lossen');
-    expect(h).toContain('Leveren Di 5 jan, 08:00'); expect(h).toContain('Leveren Wo 6 jan'); expect(h).toContain('Klapstoelen'); expect(h).toContain('Levering toevoegen');
+    expect(h).toContain('Levering Di 5 jan, 08:00'); expect(h).toContain('Levering Wo 6 jan'); expect(h).toContain('Klapstoelen'); expect(h).toContain('Levering toevoegen');
     expect(h.match(/Komt te staan/g)).toHaveLength(1);
   });
 });

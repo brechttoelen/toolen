@@ -169,7 +169,7 @@ select.t-veld { padding-right: 6px; }
 .t-zij-links a { color: #DCE6F5; display: flex; align-items: center; padding: 10px 12px; border-radius: 8px; font-size: 14px; min-height: 44px; box-sizing: border-box; }
 .t-zij-links a:hover { background: rgba(255,255,255,.08); color: var(--t-wit); }
 .t-zij-links a.aan { background: var(--t-wit); color: var(--t-navy); font-weight: 600; }
-.t-zij-kop { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .6; padding: 0 12px 6px; }
+.t-zij-kop { font-size: 11px; letter-spacing: .08em; text-transform: none; opacity: .6; padding: 0 12px 6px; }
 .t-zij-voet { margin-top: auto; position: sticky; bottom: 0; z-index: 2; background: var(--t-navy); padding: 12px 0 16px; border-top: 1px solid rgba(255,255,255,.12); display: flex; flex-direction: column; gap: 8px; }
 .t-zij-eigen { justify-content: center; padding: 6px 8px 2px; }
 .t-zij-actie { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; color: #DCE6F5; font-size: 14px; min-height: 40px; }
@@ -198,7 +198,7 @@ select.t-veld { padding-right: 6px; }
 .t-inlog-onder { margin: -8px 0 6px; font-size: 19px; color: #DCE6F5; }
 .t-momenten { position: relative; height: 48px; }
 .t-moment { position: absolute; inset: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; font-size: 17px; color: #C9D6EA; opacity: 0; animation: t-moment 16s infinite; }
-.t-moment b { font-size: 12.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #108AED; }
+.t-moment b { font-size: 12.5px; font-weight: 600; letter-spacing: .08em; text-transform: none; color: #108AED; }
 @keyframes t-moment { 0% { opacity: 0; transform: translateY(8px); } 3%, 22% { opacity: 1; transform: none; } 25%, 100% { opacity: 0; transform: translateY(-6px); } }
 .t-sc-parcours, .t-sc-hek, .t-sc-kabel { stroke-dasharray: 100; stroke-dashoffset: 100; animation: t-teken 14s infinite; }
 .t-sc-hek { stroke-dasharray: 100; animation-delay: .9s; }
@@ -378,7 +378,7 @@ section.t-kaart:has(> .t-sys-kop), section.t-kaart:has(> .t-rij .t-sys-kop) { pa
 .tz-zoeklijst-zoek input, .tz-zoekveld input { flex: 1; min-width: 0; height: 100%; border: 0 !important; outline: none; background: transparent !important; font: inherit; color: #101828; padding: 0 !important; box-shadow: none !important; border-radius: 0; }
 .tz-zoeklijst-zoek input::placeholder, .tz-zoekveld input::placeholder { color: #98A2B3; }
 .tz-zoeklijst-lijst { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0; overscroll-behavior: contain; }
-.tz-zoeklijst-kop { padding: 8px 12px 3px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: #667085; }
+.tz-zoeklijst-kop { padding: 8px 12px 3px; font-size: 10.5px; font-weight: 600; text-transform: none; letter-spacing: .05em; color: #667085; }
 .tz-zoeklijst-rij { padding: 6px 12px; line-height: 1.3; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tz-zoeklijst-rij.ingesprongen { padding-left: 20px; }
 .tz-zoeklijst-rij.actief { background: #EEF2F8; }

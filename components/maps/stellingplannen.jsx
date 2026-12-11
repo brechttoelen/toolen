@@ -2,6 +2,7 @@
 
 // Plannen van de stellingbouwer (Gigant…) bij een stelling: de 3D in de bouwer is een visuele voorstelling,
 // deze plannen (PDF, DWG, beeld) zijn de echte. Bewaard in de bucket en in de tabel bestanden (soort 'stellingplan').
+import Info from './info';
 import { Icoon } from './iconen';
 import { useEffect, useRef, useState } from 'react';
 import { sb, maps, BUCKET, publiekeUrl, foutTekst } from './db';
@@ -45,7 +46,7 @@ export function StellingPlannen({ planId, itemId, schrijven, compact = false, va
   };
   return (
     <div className={`fm-stplan${compact ? ' compact' : ''}${kop ? ' kop' : ''}`}>
-      {!kop && <div className="fm-stplan-melding">Indicatieve weergave. Enkel de plannen van de {wie} zijn bindend.</div>}
+      {!kop && <div className="fm-stplan-melding">Plannen van de {wie}<Info>Wat je hier ziet is een indicatieve weergave. Enkel de plannen van de {wie} zijn bindend.</Info></div>}
       {lijst.map((r) => (
         <div key={r.id || r.pad} className="fm-stplan-rij">
           <a className="fm-stplan-pdf" href={publiekeUrl(r.pad)} target="_blank" rel="noreferrer" title={`Plan van de ${wie} openen: ${r.meta?.naam || 'Plan'}`}><Icoon naam="document" maat={16} />{kop ? <span><b>Plan {wie}</b></span> : <span><b>Plan van de {wie}</b><small>{r.meta?.naam || 'Plan'}</small></span>}</a>

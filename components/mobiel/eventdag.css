@@ -24,7 +24,7 @@
 .ed-romp { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
 /* Kinderen van de romp nooit laten krimpen (anders worden dagstrook en chips platgedrukt bij een lange pagina). */
 .ed-romp > * { flex-shrink: 0; }
-.ed-datum { font-size: 13px; letter-spacing: .3px; color: var(--ed-zacht); text-transform: uppercase; }
+.ed-datum { font-size: 13px; letter-spacing: .3px; color: var(--ed-zacht); text-transform: none; }
 .ed-h1 { margin: -6px 0 0; font-size: 30px; font-weight: 500; letter-spacing: -.01em; line-height: 1.15; }
 .ed-h1.kl { font-size: 26px; }
 .ed-kaart { background: #fff; border-radius: var(--ed-hoek); padding: 14px 16px; }
@@ -157,7 +157,7 @@
 .ed-kies-lijst { position: absolute; left: 0; right: 0; top: calc(100% + 6px); max-height: 60vh; overflow-y: auto; background: #fff; border-radius: var(--ed-hoek); box-shadow: 0 12px 32px rgba(0, 0, 0, .18), 0 1px 3px rgba(0, 0, 0, .1); padding: 6px 0; }
 .ed-kies-zoek { display: flex; align-items: center; gap: 8px; height: 44px; margin: 4px 10px 6px; padding: 0 12px; background: var(--ed-grond); color: var(--ed-zacht); }
 .ed-kies-zoek input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 16px; color: var(--ed-tekst); }
-.ed-kies-kop { padding: 10px 14px 4px; font-size: 12px; letter-spacing: .3px; text-transform: uppercase; color: var(--ed-zacht); }
+.ed-kies-kop { padding: 10px 14px 4px; font-size: 12px; letter-spacing: .3px; text-transform: none; color: var(--ed-zacht); }
 .ed-kies-ev { display: flex; align-items: center; gap: 8px; padding: 8px 14px 2px; font-size: 14px; font-weight: 600; }
 .ed-kies-ev small { margin-left: auto; font-weight: 400; font-size: 13px; color: var(--ed-zacht); }
 .ed-kies-groep button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 14px 6px 32px; border: 0; background: none; text-align: left; color: var(--ed-tekst); }

@@ -54,6 +54,7 @@ import { waterBerekening, isDarm, isVerdeler, DARM_STUK, AFVOER } from './water'
 import { isContainerDeel } from './containerbouw';
 import { magModule } from './modules';
 import { PaneelKop, Kern, PaneelTabs } from './Paneel';
+import { Schakelaar, DraaiVeld, Knoppen } from './paneelstijl';
 
 const SOORT = { punt: 'Punt', lijn: 'Lijn', vlak: 'Vlak', rechthoek: 'Rechthoek', cirkel: 'Cirkel', tekst: 'Tekst', element: 'Element', veelhoek: 'Regelmatige veelhoek', ellips: 'Ellips', sector: 'Kijkhoek', notitie: 'Notitie met pijl' };
 
@@ -192,7 +193,7 @@ export default function Eigenschappen(props) {
   const BEHOUD_BIJ_SNELSTIJL = [...WEERGAVE, 'afronden', 'tekst_langs', 'tekstgrootte', 'tekst_rot', 'vet', 'cursief', 'achtergrond'];
   const pasSnelstijlToe = (x) => onWijzig({ stijl: { ...Object.fromEntries(Object.entries(item.stijl || {}).filter(([k]) => BEHOUD_BIJ_SNELSTIJL.includes(k))), ...x.stijl } });
   const renderStijl = () => (item.soort === 'element' && el ? (
-      <Blok titel="Opmaak · vast" open={false}>
+      <Blok titel="Opmaak" open={false} samen="Vast door het element">
         <div className="fm-sub">De opmaak van {el.naam} ligt vast in de bibliotheek.<Info>Zo ziet elk {el.tekenwijze === 'lijn' ? 'hek' : 'element'} er in elk plan hetzelfde uit. Aanpassen via Bibliotheek beheren.</Info></div>
         {eigenStijl && schrijven && <button className="fm-knop klein" style={{ alignSelf: 'flex-start' }} onClick={() => onWijzig({ stijl: Object.fromEntries(Object.entries(item.stijl || {}).filter(([k]) => [...WEERGAVE, 'afronden'].includes(k))) })}>Oude eigen opmaak weghalen</button>}
       </Blok>
@@ -467,13 +468,7 @@ export default function Eigenschappen(props) {
         const k = Number(p.kop_rot) || 0;
         const zet = (v) => onWijzig({ parameters: { ...p, kop_rot: ((Math.round(v) % 360) + 360) % 360 } });
         return (
-          <div className="fm-veld">{el.eigenschappen.kop_label || 'Draaiing scherm'} (los van de trailer)
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <button className="fm-knop klein" disabled={ro} onClick={() => zet(k - 15)} title="15° linksom">↺ 15°</button>
-              <Veld label="" eenheid="°" soort="number" waarde={k} uitgeschakeld={ro} onBewaar={(v) => zet(Number(v) || 0)} />
-              <button className="fm-knop klein" disabled={ro} onClick={() => zet(k + 15)} title="15° rechtsom">↻ 15°</button>
-            </div>
-          </div>
+          <DraaiVeld key="kop" label={`${el.eigenschappen.kop_label || 'Draaiing scherm'}, los van de trailer (°)`} waarde={k} uit={ro} onZet={(v) => zet(v)} />
         );
       })(),
       item.soort === 'element' && heeftFracties(el) && (() => {
@@ -527,7 +522,7 @@ export default function Eigenschappen(props) {
         const lm = li ? lintMeter(item, el) : 0;
         return (
           <div className="fm-veld" key="nadarlint">
-            <label className="fm-vink"><input type="checkbox" checked={!!li} disabled={ro} onChange={(e) => zet(e.target.checked ? { hekken: 2, meter: 5 } : undefined)} />Lint tussen de hekken</label>
+            <Schakelaar label="Lint tussen de hekken" aan={!!li} uit={ro} onWissel={(v) => zet(v ? { hekken: 2, meter: 5 } : undefined)} />
             {li && (
               <div className="fm-lintrij">
                 <span>om de</span>{getalVeld('hekken', Number(li.hekken) || 2, 1, 1, 56)}<span>hekken</span>{getalVeld('meter', Number(li.meter) || 5, 0.5, 0.5, 64)}<span>m lint</span>
@@ -547,37 +542,8 @@ export default function Eigenschappen(props) {
         return (
           <div className="fm-veld fm-tbveld">
             <span>Toebehoren<Info>Hele lijn: om de zoveel naden, aan één kant of beide. Een stuk: klik op de kaart het eerste en het laatste hek. Losse hekken: klik of sleep over de hekken. Bij een stuk of losse hekken bepaalt de kant waar je naast de lijn klikt (L en R staan erbij). Welke toebehoren er zijn, stel je in bij het element in de bibliotheek.</Info></span>
-            <div className="fm-tbchips">
+            <div className="fm-tblijst">
               {lijst.map((a) => {
-                const ti = t[a.k];
-                const aantal = a.soort === 'paal' ? Object.entries(tel).filter(([k]) => k.startsWith(`${a.k}@`)).reduce((x, [, n]) => x + n, 0) : (tel[a.k] ?? 0);
-                return (
-                  <button key={a.k} type="button" className={`fm-tbchip${ti.aan ? ' aan' : ''}${tbOpen === a.k ? ' open' : ''}`} disabled={ro && !ti.aan}
-                    title={ti.aan ? `${a.naam}: instellen` : `${a.naam} toevoegen`}
-                    onClick={() => {
-                      if (!ti.aan && !ro) {
-                        const metKant = ['schoor', 'driehoek', 'blok', 'paal'].includes(a.soort);
-                        const pk = metKant && !velden.toebehoren?.[a.k]?.kant ? parcoursKant(item, items, lagen) : null;
-                        zetT(a.k, { aan: true, ...(pk ? { kant: andereKant(pk) } : {}) });
-                        setTbOpen(a.k);
-                      } else setTbOpen(tbOpen === a.k ? null : a.k);
-                    }}>{a.naam}{ti.aan && <b>{aantal}</b>}</button>
-                );
-              })}
-              {vlagN > 0 && <button type="button" className={`fm-tbchip${vlagN ? ' aan' : ''}${tbOpen === '_vlag' ? ' open' : ''}`} disabled={ro && !vlagN} title="Gele vlag op de kop van een paal: begin, einde of een knooppunt" onClick={() => setTbOpen(tbOpen === '_vlag' ? null : '_vlag')}>Gele vlag (begin/einde){vlagN > 0 && <b>{vlagN}</b>}</button>}
-            </div>
-            {tbOpen === '_vlag' && (
-              <div className="fm-tbdetail">
-                <div className="fm-vinkrij">
-                  <label className="fm-vink"><input type="checkbox" disabled={ro} checked={!!p.vlagBegin} onChange={(e) => onWijzig({ parameters: { ...p, vlagBegin: e.target.checked || undefined } })} />Op het begin</label>
-                  <label className="fm-vink"><input type="checkbox" disabled={ro} checked={!!p.vlagEind} onChange={(e) => onWijzig({ parameters: { ...p, vlagEind: e.target.checked || undefined } })} />Op het einde</label>
-                </div>
-                <span className="fm-sub">Op een ander knooppunt: rechtsklik op dat punt van de lijn.{p.vlaggen?.length ? ` Nu ${p.vlaggen.length} op een knooppunt.` : ''}</span>
-                {p.vlaggen?.length > 0 && !ro && <button type="button" className="fm-knop klein" style={{ alignSelf: 'flex-start' }} onClick={() => onWijzig({ parameters: { ...p, vlaggen: undefined } })}>Vlaggen op knooppunten weghalen</button>}
-              </div>
-            )}
-            <div className="fm-toebehoren">
-              {lijst.filter((a) => a.k === tbOpen).map((a) => {
                 const ti = t[a.k]; const kies = ti.waar === 'gekozen'; const drie = a.soort === 'driehoek';
                 const penseel = doekPenseel?.tb === a.k;
                 const metKant = ['schoor', 'driehoek', 'blok', 'paal'].includes(a.soort);
@@ -585,17 +551,21 @@ export default function Eigenschappen(props) {
                 const nKeuze = (ti.plekken || []).length;
                 const keuze = !kies ? 'lijn' : penseel ? (doekPenseel.modus || 'hek') : (ti.keuze || 'hek');
                 const start = (modus) => onDoekPenseel({ itemId: item.id, tb: a.k, naam: a.naam, zet: { waar: 'gekozen' }, zijde: metKant, modus: modus === 'stuk' ? 'stuk' : 'hek' });
+                const aanUit = (aan) => {
+                  // Aanzetten: standaard aan de buitenkant (weg van het parcours) als dat te bepalen is.
+                  const pk = aan && metKant && !velden.toebehoren?.[a.k]?.kant ? parcoursKant(item, items, lagen) : null;
+                  zetT(a.k, { aan, ...(pk ? { kant: andereKant(pk) } : {}) }); if (!aan && penseel) onDoekPenseel(null);
+                  setTbOpen(aan ? a.k : null);
+                };
                 return (
                   <Fragment key={a.k}>
-                    <div className="fm-tb-kop">
-                      <label className="fm-vink"><input type="checkbox" checked={ti.aan} disabled={ro} onChange={(e) => {
-                        // Aanzetten: standaard aan de buitenkant (weg van het parcours) als dat te bepalen is.
-                        const pk = e.target.checked && metKant && !velden.toebehoren?.[a.k]?.kant ? parcoursKant(item, items, lagen) : null;
-                        zetT(a.k, { aan: e.target.checked, ...(pk ? { kant: andereKant(pk) } : {}) }); if (!e.target.checked && penseel) onDoekPenseel(null);
-                      }} />{a.naam}</label>
+                    <div className="fm-tbrij">
+                      <label className="fm-vink"><input type="checkbox" checked={ti.aan} disabled={ro} onChange={(e) => aanUit(e.target.checked)} />{a.naam}</label>
                       {ti.aan && <b>{aantal}</b>}
+                      {ti.aan && <button type="button" className={`fm-tbpijl${tbOpen === a.k ? ' open' : ''}`} aria-expanded={tbOpen === a.k} aria-label={`${a.naam} instellen`} onClick={() => setTbOpen(tbOpen === a.k ? null : a.k)} />}
                     </div>
-                    {ti.aan && (<>
+                    {ti.aan && tbOpen === a.k && (
+                      <div className="fm-tbdetail">
                       <div className="rij">
                         <span className="fm-segment" style={{ width: 'auto' }}>
                           {[['lijn', 'Hele lijn'], ['stuk', 'Een stuk'], ['hek', 'Losse hekken']].map(([k, n]) => (
@@ -618,10 +588,30 @@ export default function Eigenschappen(props) {
                       )}
                       {kies && penseel && <div className="fm-sub fm-tb-hint">{keuze === 'stuk' ? 'Klik op de kaart het eerste en het laatste hek van het stuk.' : 'Klik of sleep over de hekken.'}{metKant ? ' Waar je naast de lijn klikt, bepaalt de kant.' : ''} Nog eens over hetzelfde gaan haalt het weg.</div>}
                       {kies && !nKeuze && <div className="fm-sub fm-tb-hint">Nog niets gekozen: op deze lijn staat er niets tot je hekken aanduidt.</div>}
-                    </>)}
+                    </div>
+                    )}
                   </Fragment>
                 );
               })}
+              {/(nadar|dranghek)/i.test(`${el.naam} ${el.eigenschappen?.familie || ''}`) && !lijst.some((a) => /vlag/i.test(a.naam)) && (
+                <>
+                  <div className="fm-tbrij">
+                    <label className="fm-vink"><input type="checkbox" checked={vlagN > 0} disabled={ro} onChange={(e) => { onWijzig({ parameters: { ...p, vlagBegin: e.target.checked || undefined, vlagEind: e.target.checked ? p.vlagEind : undefined, vlaggen: e.target.checked ? p.vlaggen : undefined } }); setTbOpen(e.target.checked ? '_vlag' : null); }} />Gele vlag</label>
+                    {vlagN > 0 && <b>{vlagN}</b>}
+                    {vlagN > 0 && <button type="button" className={`fm-tbpijl${tbOpen === '_vlag' ? ' open' : ''}`} aria-expanded={tbOpen === '_vlag'} aria-label="Gele vlag instellen" onClick={() => setTbOpen(tbOpen === '_vlag' ? null : '_vlag')} />}
+                  </div>
+                  {vlagN > 0 && tbOpen === '_vlag' && (
+                    <div className="fm-tbdetail">
+                      <div className="fm-raster2">
+                        <label className="fm-vink"><input type="checkbox" disabled={ro} checked={!!p.vlagBegin} onChange={(e) => onWijzig({ parameters: { ...p, vlagBegin: e.target.checked || undefined } })} />Op het begin</label>
+                        <label className="fm-vink"><input type="checkbox" disabled={ro} checked={!!p.vlagEind} onChange={(e) => onWijzig({ parameters: { ...p, vlagEind: e.target.checked || undefined } })} />Op het einde</label>
+                      </div>
+                      <span className="fm-sub">{p.vlaggen?.length ? `${p.vlaggen.length} op een knooppunt` : 'Op een ander knooppunt'}<Info>Rechtsklik op een knooppunt van de lijn om er een vlag op te zetten of weg te halen.</Info></span>
+                      {p.vlaggen?.length > 0 && !ro && <button type="button" className="fm-knop" onClick={() => onWijzig({ parameters: { ...p, vlaggen: undefined } })}>Vlaggen op knooppunten weghalen</button>}
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           </div>
         );
@@ -664,33 +654,18 @@ export default function Eigenschappen(props) {
   // ---------- Nieuw paneel: familie, kop, kern, tabs ----------
   const familie = familieVan(item, el);
   const labelAan = [s.label === true && 'naam', !!s.maten && 'maatlijnen', !!s.opp && 'oppervlakte'].filter(Boolean);
-  const labelVinkjes = item.soort === 'tekst' || item.groep_id ? null : (tekening ? (
-    <details className="fm-meer"><summary>Label op de kaart · {labelAan.length ? labelAan.join(', ') : 'geen'}</summary>
-        {item.soort !== 'tekst' && !item.groep_id && (
-          <div className="fm-vinkrij">
-            <label className="fm-vink"><input type="checkbox" checked={s.label === true} disabled={ro} onChange={(e) => onStijl({ label: e.target.checked })} />Naam op de kaart</label>
-            {tekening?.teksten?.length > 0 && <label className="fm-vink"><input type="checkbox" checked={s.tekening_tekst !== false} disabled={ro} onChange={(e) => onStijl({ tekening_tekst: e.target.checked })} />Teksten in de tekening</label>}
-            {g.type !== 'Point' && <label className="fm-vink" title="Maatlijnen met de lengtes, zoals op een bouwplan (ook op de PDF)"><input type="checkbox" checked={!!s.maten} disabled={ro} onChange={(e) => onStijl({ maten: e.target.checked })} />Maatlijnen</label>}
-            {isVlak && <label className="fm-vink"><input type="checkbox" checked={!!s.opp} disabled={ro} onChange={(e) => onStijl({ opp: e.target.checked })} />Oppervlakte</label>}
-          </div>
-        )}
-    </details>
-  ) : (
-    <>
-        {item.soort !== 'tekst' && !item.groep_id && (
-          <div className="fm-vinkrij">
-            <label className="fm-vink"><input type="checkbox" checked={s.label === true} disabled={ro} onChange={(e) => onStijl({ label: e.target.checked })} />Naam op de kaart</label>
-            {tekening?.teksten?.length > 0 && <label className="fm-vink"><input type="checkbox" checked={s.tekening_tekst !== false} disabled={ro} onChange={(e) => onStijl({ tekening_tekst: e.target.checked })} />Teksten in de tekening</label>}
-            {g.type !== 'Point' && <label className="fm-vink" title="Maatlijnen met de lengtes, zoals op een bouwplan (ook op de PDF)"><input type="checkbox" checked={!!s.maten} disabled={ro} onChange={(e) => onStijl({ maten: e.target.checked })} />Maatlijnen</label>}
-            {isVlak && <label className="fm-vink"><input type="checkbox" checked={!!s.opp} disabled={ro} onChange={(e) => onStijl({ opp: e.target.checked })} />Oppervlakte</label>}
-          </div>
-        )}
-    </>
-  ));
+  const labelVinkjes = item.soort === 'tekst' || item.groep_id ? null : (
+    <Blok titel="Op de kaart" open={labelAan.length > 0} samen={labelAan.length ? labelAan.join(', ') : 'Niets extra'}>
+      <Schakelaar label="Naam tonen" aan={s.label === true} uit={ro} onWissel={(v) => onStijl({ label: v })} />
+      {tekening?.teksten?.length > 0 && <Schakelaar label="Teksten in de tekening" aan={s.tekening_tekst !== false} uit={ro} onWissel={(v) => onStijl({ tekening_tekst: v })} />}
+      {g.type !== 'Point' && <Schakelaar label="Maatlijnen" titel="Maatlijnen met de lengtes, zoals op een bouwplan (ook op de PDF)" aan={!!s.maten} uit={ro} onWissel={(v) => onStijl({ maten: v })} />}
+      {isVlak && <Schakelaar label="Oppervlakte" aan={!!s.opp} uit={ro} onWissel={(v) => onStijl({ opp: v })} />}
+    </Blok>
+  );
+  const mobBijJsx = !item.velden?.mob && item.element_id ? <MobBijSectie item={item} plan={plan} items={items} lagenMap={lagenMap} elementenMap={elementenMap} ro={ro} onWijzig={onWijzig} /> : null;
   const binnenplanJsx = (
     <>
         {item.velden?.mob && <MobSectie item={item} plan={plan} items={items} lagenMap={lagenMap} elementenMap={elementenMap} ro={ro} onWijzig={onWijzig} onPlan={onPlan} onKiesItem={onKiesItem} onActie={onActie} />}
-        {!item.velden?.mob && item.element_id && <MobBijSectie item={item} plan={plan} items={items} lagenMap={lagenMap} elementenMap={elementenMap} ro={ro} onWijzig={onWijzig} />}
         {!item.velden?.mob && binnenplan && magModule('binnen') && (binnenplan.open && !binnenplan.dek ? (
           <div className="fm-binnenknop">
             <button className="fm-knop klein zwart" onClick={binnenplan.open}>{binnenplan.aantal ? `Binnenplan openen · ${binnenplan.aantal} items` : 'Binnenplan maken'}</button>
@@ -735,6 +710,7 @@ export default function Eigenschappen(props) {
     return { groot: mt || null, klein: null };
   })();
   const bouwerBlokken = (
+    <>
     <div className="fm-sectie">
         {isTentCategorie(el?.categorie) && item.parameters?.midden && (() => {
           const vloeren = (elementen || []).filter((e) => e.eigenschappen?.vloer && ['vlonder', 'cassette', 'zwaarlastvloer'].includes(e.eigenschappen?.materiaal));
@@ -794,11 +770,6 @@ export default function Eigenschappen(props) {
         {isContainerDeel(el) && item.parameters?.midden && <ContainerBlok it={item} el={el} items={items} elementen={elementen} elementenMap={elementenMap} schrijven={schrijven} onActie={onActie} />}
         {isTentBouw(el) && item.parameters?.midden && <TentBlok it={item} el={el} doeken={alleDoeken} items={items} elementen={elementen} elementenMap={elementenMap} schrijven={schrijven} onZet={(tent) => onWijzig({ velden: { ...(item.velden || {}), tent } })} onVloer={(id) => onWijzig({ velden: { ...(item.velden || {}), vloer: id || null } })} onActie={onActie} />}
         {el && el.eigenschappen?.stelling3d && !isStellingBouw(item) && <Vaste3D item={item} el={el} />}
-        {heeftBouwer && (!ro || velden.renders?.length > 0) && (
-          <div className="fm-sectie fm-renderbouwer"><div className="fm-kop">3D-render{velden.renders?.length > 1 ? `s · ${velden.renders.length}` : ''}</div>
-            <RendersBewerken renders={velden.renders} ro={ro} onZet={(l) => zetVeld('renders', l)} />
-          </div>
-        )}
         {el && el.eigenschappen?.stelling && item.geometrie?.type === 'LineString' && <StellingBlok it={item} el={el} doeken={alleDoeken} schrijven={schrijven} items={items} elementenMap={elementenMap} dek={binnenplan?.open && magModule('binnen') ? binnenplan : null} onZet={(stelling, extra) => onWijzig({ velden: { ...(item.velden || {}), stelling, ...(extra || {}) } })} />}
         {el && el.tekenwijze === 'lijn' && /truss/i.test(el.categorie || '') && !isWand(el) && !el.eigenschappen?.stelling && item.geometrie?.type === 'LineString' && <TrussBlok it={item} el={el} doeken={trussDoeken} schrijven={schrijven} onZet={(truss, g) => onWijzig({ velden: { ...(item.velden || {}), truss }, ...(g ? { geometrie: g } : {}) })} />}
         {isWand(el) && item.geometrie?.type === 'LineString' && (() => {
@@ -807,6 +778,12 @@ export default function Eigenschappen(props) {
             totaalTelling={telAlleWanden(items || [], elementenMap)} />;
         })()}
     </div>
+    {heeftBouwer && (!ro || velden.renders?.length > 0) && (
+      <Blok titel="3D-render" open={false} teller={velden.renders?.length > 1 ? velden.renders.length : null} samen={velden.renders?.length ? `${velden.renders.length} gekoppeld` : 'Niet gekoppeld'}>
+        <RendersBewerken renders={velden.renders} ro={ro} onZet={(l) => zetVeld('renders', l)} />
+      </Blok>
+    )}
+    </>
   );
   // Eigen tabs per familie: panelen (branding), licht (stroom), camera (camerastelling).
   const panelenJsx = (isTotem(el) || trussDoek(el) || isFrame(el) || isDrape(el)) ? (
@@ -941,35 +918,30 @@ export default function Eigenschappen(props) {
             </div>
           );
         })()}
-        {el && (el.eigenschappen?.fotos?.length > 0 || el.eigenschappen?.omschrijving || el.eigenschappen?.link) && (
-          <details className="fm-meer"><summary>Fiche van het element</summary>
+      </div>
+    </>
+  );
+  const tekenJsx = isLijn && schrijven && !item.parameters?.route && item.soort !== 'notitie' ? (
+    <Blok titel="Tekenen" open={false} samen="Kopie, verder tekenen">
+      <Knoppen>
+        <button type="button" className="fm-knop" onClick={() => onMenu?.('evenwijdig')}>Evenwijdige kopie</button>
+        <button type="button" className="fm-knop" onClick={() => onMenu?.('verleng')}>Verder tekenen</button>
+      </Knoppen>
+    </Blok>
+  ) : null;
+  const ficheJsx = (<>{el && (el.eigenschappen?.fotos?.length > 0 || el.eigenschappen?.omschrijving || el.eigenschappen?.link) && (
+          <Blok titel="Fiche van het element" open={false} samen={el.leverancier || ''}>
             {el.eigenschappen?.fotos?.length > 0 && (
               <div className="fm-fotorij">{el.eigenschappen.fotos.slice(0, 6).map((pad) => <a key={pad} className="fm-foto" href={publiekeUrl(pad)} target="_blank" rel="noreferrer"><img src={publiekeUrl(pad)} alt="" /></a>)}</div>
             )}
             {el.eigenschappen?.omschrijving && <div style={{ fontSize: 12, whiteSpace: 'pre-wrap' }}>{el.eigenschappen.omschrijving}</div>}
             <div className="fm-sub">{[el.leverancier, el.eigenschappen?.gewicht_kg ? `${el.eigenschappen.gewicht_kg} kg` : '', el.eigenschappen?.opbouw_min ? `opbouw ${el.eigenschappen.opbouw_min} min` : '', el.eigenschappen?.mensen ? `${el.eigenschappen.mensen} mensen` : '', el.eigenschappen?.transport, el.eigenschappen?.contact].filter(Boolean).join(' · ')}</div>
             {el.eigenschappen?.link && <a className="fm-knop klein" href={el.eigenschappen.link} target="_blank" rel="noreferrer" style={{ alignSelf: 'flex-start' }}>Productfiche openen</a>}
-          </details>
-        )}
-      </div>
-    </>
-  );
+          </Blok>
+        )}</>);
   const matenEnOpstelling = (
     <>
-      {isLijn && schrijven && !item.parameters?.route && item.soort !== 'notitie' && (
-        <div className="fm-sectie fm-acties">
-          <div className="fm-vinkrij" style={{ gap: 4 }}>
-            <button type="button" className="fm-knop klein" onClick={() => onMenu?.('evenwijdig')}>Evenwijdige kopie…</button>
-            <button type="button" className="fm-knop klein" onClick={() => onMenu?.('verleng')}>Verder tekenen</button>
-          </div>
-        </div>
-      )}
-      {opstelling.length > 0 && (
-        <Blok titel={familie === 'hekken' ? 'Hek' : 'Opstelling'}>
-          {opstelling.map((x, i) => <Fragment key={i}>{x}</Fragment>)}
-        </Blok>
-      )}
-      <Blok titel={legTab ? 'Leggen' : g.type === 'Point' ? 'Plaats' : 'Maten'} open={legTab || !(item.soort === 'element' && el?.tekenwijze === 'lijn')}>
+      <Blok titel={legTab ? 'Leggen' : g.type === 'Point' ? 'Plaats' : 'Maten'} open>
         {isVoertuig(el) && (() => {
           const keuze = (elementen || []).filter((x) => x.actief !== false && isVoertuig(x)).sort((x, y) => (x.naam || '').localeCompare(y.naam || '', 'nl'));
           if (keuze.length < 2) return null;
@@ -999,16 +971,15 @@ export default function Eigenschappen(props) {
         )}
         {/* De maat staat al groot in de kop: hier enkel als ze daar niet staat. */}
         {matenTekst(m) && !parametrisch && !`${kern.groot || ''} ${kern.klein || ''}`.includes(matenTekst(m)) && <div style={{ fontSize: 13 }}>{matenTekst(m)}</div>}
-        {parametrisch && (
-          <div className="fm-raster3">
+        {parametrisch && (<>
+          <div className="fm-raster2">
             <Veld label="Breedte" eenheid="m" soort="number" waarde={geo.rond(p.breedte, 2)} uitgeschakeld={ro || !!el?.omtrek || !!p.parkeren}
               onBewaar={(v0) => { const v = snapB(v0); return v > 0 && onGeometrie(item.soort === 'rechthoek' ? geo.parametrischeVorm('rechthoek', { ...p, midden: p.midden || geo.middelpunt(g), breedte: v }) : geo.elementVeelhoek(p.midden || geo.middelpunt(g), v, p.diepte, p.rot || 0), { breedte: v }); }} />
             <Veld label="Diepte" eenheid="m" soort="number" waarde={geo.rond(p.diepte, 2)} uitgeschakeld={ro || !!el?.omtrek || !!p.parkeren}
               onBewaar={(v0) => { const v = snapD(v0); return v > 0 && onGeometrie(item.soort === 'rechthoek' ? geo.parametrischeVorm('rechthoek', { ...p, midden: p.midden || geo.middelpunt(g), diepte: v }) : geo.elementVeelhoek(p.midden || geo.middelpunt(g), p.breedte, v, p.rot || 0), { diepte: v }); }} />
-            <Veld label="Draaiing" eenheid="°" soort="number" waarde={geo.rond(p.rot || 0, 1)} uitgeschakeld={ro}
-              onBewaar={(v) => onGeometrie(item.soort === 'rechthoek' ? geo.parametrischeVorm('rechthoek', { ...p, midden: p.midden || geo.middelpunt(g), rot: ((v % 360) + 360) % 360 }) : geo.elementVeelhoek(p.midden || geo.middelpunt(g), p.breedte, p.diepte, ((v % 360) + 360) % 360, el?.omtrek), { rot: ((v % 360) + 360) % 360 })} />
           </div>
-        )}
+          <DraaiVeld waarde={p.rot || 0} uit={ro} onZet={(v) => onGeometrie(item.soort === 'rechthoek' ? geo.parametrischeVorm('rechthoek', { ...p, midden: p.midden || geo.middelpunt(g), rot: ((v % 360) + 360) % 360 }) : geo.elementVeelhoek(p.midden || geo.middelpunt(g), p.breedte, p.diepte, ((v % 360) + 360) % 360, el?.omtrek), { rot: ((v % 360) + 360) % 360 })} onRicht={ro ? null : (w) => onMenu?.('richten', w)} />
+        </>)}
         {isParkeervak(item) && (() => {
           // Parkeervak: het vlak gevuld met rijen neus aan neus; de maten volgen de richtmaat van de opstelling tot je ze zelf zet.
           const hoek = [90, 60, 45].includes(Number(p.hoek)) ? Number(p.hoek) : 90;
@@ -1291,8 +1262,7 @@ export default function Eigenschappen(props) {
               {!el.eigenschappen?.strak && el.eigenschappen?.materiaal !== 'beton' && (
                 <Veld label="Bochtstraal (0 = scherpe hoek)" eenheid="m" soort="number" waarde={bochtStraal(item, el)} uitgeschakeld={ro} onBewaar={(v) => zet({ bocht_r: Math.max(0, Number(v) || 0) })} />
               )}
-              <div style={{ fontSize: 12, fontWeight: 600 }}>{m.stuks} platen · pad {geo.getal(pm.W)} m breed · {geo.getal(m.lengte)} m lang{ton(m.stuks)}</div>
-              <div style={{ fontSize: 12, color: '#686D76' }}>{el.eigenschappen?.strak ? 'Vloer: panelen sluiten strak aan, hoeken haaks. Teken het pad met rechte hoeken (houd Shift voor 15°-stappen).' : (bochtStraal(item, el) > 0 ? 'Elke hoek wordt een ronde bocht: de platen liggen als een waaier, binnenkant over elkaar, buitenkant sluit aan. Grotere straal = ruimere bocht.' : 'Scherpe hoek: in een bocht lopen de platen iets door, zodat de buitenkant bedekt blijft.')}</div>
+              <div style={{ fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>{m.stuks} platen · pad {geo.getal(pm.W)} m breed · {geo.getal(m.lengte)} m lang{ton(m.stuks)}<Info>{el.eigenschappen?.strak ? 'Vloer: panelen sluiten strak aan, hoeken haaks. Teken het pad met rechte hoeken (houd Shift voor 15°-stappen).' : (bochtStraal(item, el) > 0 ? 'Elke hoek wordt een ronde bocht: de platen liggen als een waaier, binnenkant over elkaar, buitenkant sluit aan. Grotere straal = ruimere bocht.' : 'Scherpe hoek: in een bocht lopen de platen iets door, zodat de buitenkant bedekt blijft.')}</Info></div>
             </div>
           );
         })()}
@@ -1344,14 +1314,14 @@ export default function Eigenschappen(props) {
               <span className="fm-sub">Per vak afwijken: rechtsklik op een vak van de lijn.</span>
             </div>
           )}
-          {/* Gele vlag enkel op een paal (punt) of een lijn zonder toebehoren; op hekken is het een toebehoren. */}
-          {((g.type === 'Point' && (!el || /paal|post|vlag/i.test(`${el.naam} ${el.categorie || ''}`))) || isLijn) && !(item.soort === 'element' && el?.tekenwijze === 'lijn' && Number(el.eenheid_m) > 0 && isLijn && toebehorenVan(el).length > 0) && (
+          {/* Gele vlag enkel op een nadar (toebehoren van het hek) of een paal: een paal als punt, of een lijn met palen en net. */}
+          {((g.type === 'Point' && el && /paal|post|vlag/i.test(`${el.naam} ${el.categorie || ''}`)) || (isLijn && !!el?.eigenschappen?.paal_naam)) && (
             <div className="fm-veld"><span>Gele vlag<Info>Een gele vlag op de kop van een paal: op het begin of het einde van een lijn (hek, paal en net), of op een punt zoals een materiaalpost. Op een ander knooppunt van een lijn: rechtsklik op dat punt.</Info></span>
               {g.type === 'Point'
-                ? <label className="fm-vink"><input type="checkbox" disabled={ro} checked={!!p.vlag} onChange={(e) => onWijzig({ parameters: { ...p, vlag: e.target.checked || undefined } })} />Gele vlag erop</label>
-                : <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                ? <Schakelaar label="Gele vlag erop" aan={!!p.vlag} uit={ro} onWissel={(v) => onWijzig({ parameters: { ...p, vlag: v || undefined } })} />
+                : <div className="fm-raster2">
                   <label className="fm-vink"><input type="checkbox" disabled={ro} checked={!!p.vlagBegin} onChange={(e) => onWijzig({ parameters: { ...p, vlagBegin: e.target.checked || undefined } })} />Op het begin</label>
-                  {isLijn && <label className="fm-vink"><input type="checkbox" disabled={ro} checked={!!p.vlagEind} onChange={(e) => onWijzig({ parameters: { ...p, vlagEind: e.target.checked || undefined } })} />Op het einde</label>}
+                  <label className="fm-vink"><input type="checkbox" disabled={ro} checked={!!p.vlagEind} onChange={(e) => onWijzig({ parameters: { ...p, vlagEind: e.target.checked || undefined } })} />Op het einde</label>
                   {p.vlaggen?.length > 0 && <span className="fm-sub">+ {p.vlaggen.length} op een knooppunt{!ro && <> · <button type="button" className="fm-link" onClick={() => onWijzig({ parameters: { ...p, vlaggen: undefined } })}>weg</button></>}</span>}
                 </div>}
             </div>
@@ -1411,16 +1381,21 @@ export default function Eigenschappen(props) {
           );
         })()}
         {g.type === 'Point' && (
+          <details className="fm-meer"><summary>Coördinaten · {geo.rond(g.coordinates[1], 5)}, {geo.rond(g.coordinates[0], 5)}</summary>
           <div className="fm-raster2">
             <Veld label="Breedtegraad" soort="number" waarde={geo.rond(g.coordinates[1], 6)} uitgeschakeld={ro}
               onBewaar={(v) => onGeometrie({ type: 'Point', coordinates: [g.coordinates[0], v] }, { midden: [g.coordinates[0], v] })} />
             <Veld label="Lengtegraad" soort="number" waarde={geo.rond(g.coordinates[0], 6)} uitgeschakeld={ro}
               onBewaar={(v) => onGeometrie({ type: 'Point', coordinates: [v, g.coordinates[1]] }, { midden: [v, g.coordinates[1]] })} />
           </div>
+          </details>
         )}
       </Blok>
-
-
+      {opstelling.length > 0 && (
+        <Blok titel={familie === 'hekken' ? 'Hek' : 'Opstelling'}>
+          {opstelling.map((x, i) => <Fragment key={i}>{x}</Fragment>)}
+        </Blok>
+      )}
     </>
   );
   const meerBlokken = (
@@ -1453,7 +1428,7 @@ export default function Eigenschappen(props) {
         </Blok>
       )}
 
-      {familie !== 'stroom' && magModule('stroom') && <StroomSectie item={item} el={el} items={items} elementenMap={elementenMap} ro={ro} isLijn={isLijn} vast={vast}
+      {familie !== 'stroom' && magModule('stroom') && (stroomVan(item, el).rol || !['hekken', 'vloeren'].includes(familie)) && !(isLijn && !el) && <StroomSectie item={item} el={el} items={items} elementenMap={elementenMap} ro={ro} isLijn={isLijn} vast={vast}
         onZet={(patch) => onWijzig({ velden: { ...velden, stroom: { ...(velden.stroom || {}), ...patch } } })} onKabel={onKabel} />}
 
       {item.soort !== 'tekst' && magModule('veiligheid') && (
@@ -1567,6 +1542,8 @@ export default function Eigenschappen(props) {
     // volgt zijn element en laag, en heeft enkel "Label op de kaart" onder Instellen.
     const isBouwer0 = BOUWFAMILIES.includes(familie) && !!el;
     const metStijl = !tekening && !isBouwer0;
+    // Een element met vaste opmaak krijgt geen tabblad Stijl voor één dicht blok: dat blok staat onder Meer.
+    const stijlTab = metStijl && !(item.soort === 'element' && el);
     const isBouwer = BOUWFAMILIES.includes(familie) && !!el && (isTentBouw(el) || !!el.eigenschappen?.stelling || !!el.eigenschappen?.stelling3d || isWand(el) || (el.tekenwijze === 'lijn' && /truss/i.test(el.categorie || '')) || isTentCategorie(el.categorie));
     // Binnen: tenten, units en vrije vlakken; geen stellingen, truss of wanden.
     const metBinnen = magModule('binnen') && !!binnenplan && !!(binnenplan.ruimte || (binnenplan.open && (['units', 'vormen'].includes(familie) || (familie === 'tenten' && isTentBouw(el)))));
@@ -1576,7 +1553,7 @@ export default function Eigenschappen(props) {
     const standaard = isBouwer ? 'bouwer' : brandingJsx && (familie === 'branding' || panelenJsx) ? 'branding' : stroomTab ? 'stroom' : 'in';
     const tab = tabKeuze || standaard;
     // Geen tab voor één knop: de containerbouwer en het binnenplan staan onder Instellen.
-    const tabs = [isBouwer && { k: 'bouwer', naam: cameraJsx ? 'Camera' : 'Bouwer' }, stroomTab && { k: 'stroom', naam: lichtJsx ? 'Licht' : 'Stroom' }, { k: 'in', naam: legTab ? 'Leggen' : 'Instellen' }, brandingJsx && { k: 'branding', naam: 'Branding' }, metStijl && { k: 'stijl', naam: g.type === 'Point' && familie === 'vormen' ? 'Icoon' : 'Stijl' }, heeftModule('fiche') && item.plan_id && { k: 'planning', naam: 'Planning' }, { k: 'meer', naam: 'Meer' }];
+    const tabs = [isBouwer && { k: 'bouwer', naam: cameraJsx ? 'Camera' : 'Bouwer' }, stroomTab && { k: 'stroom', naam: lichtJsx ? 'Licht' : 'Stroom' }, { k: 'in', naam: legTab ? 'Leggen' : 'Instellen' }, brandingJsx && { k: 'branding', naam: 'Branding' }, stijlTab && { k: 'stijl', naam: g.type === 'Point' && familie === 'vormen' ? 'Icoon' : 'Stijl' }, heeftModule('fiche') && item.plan_id && { k: 'planning', naam: 'Planning' }, { k: 'meer', naam: 'Meer' }];
     return (
       <div className="fm-paneel2" data-familie={familie}>
         <PaneelKop std={plan?.instellingen?.leveranciers || null} item={item} el={el} elementen={elementen} lagen={lagen} fasen={fasen} items={items} elementenMap={elementenMap} schrijven={schrijven}
@@ -1589,11 +1566,11 @@ export default function Eigenschappen(props) {
         {tab === 'stroom' && lichtJsx}
         {tab === 'stroom' && <StroomSectie item={item} el={el} items={items} elementenMap={elementenMap} ro={ro} isLijn={isLijn} vast={vast} open
           onZet={(patch) => onWijzig({ velden: { ...velden, stroom: { ...(velden.stroom || {}), ...patch } } })} onKabel={onKabel} />}
-        {tab === 'in' && <>{!stroomTab && lichtJsx}{metBinnen ? <div className="fm-sectie">{binnenplanJsx}</div> : binnenplanJsx}{item.velden?.mob?.soort !== 'parking' && materiaalJsx}{instellenKop}{item.velden?.mob?.soort !== 'parking' && matenEnOpstelling}{!isBouwer && bouwerBlokken}{labelVinkjes && <div className="fm-sectie">{labelVinkjes}</div>}</>}
+        {tab === 'in' && <>{!stroomTab && lichtJsx}{metBinnen ? <div className="fm-sectie">{binnenplanJsx}</div> : binnenplanJsx}{item.velden?.mob?.soort !== 'parking' && materiaalJsx}{instellenKop}{item.velden?.mob?.soort !== 'parking' && matenEnOpstelling}{!isBouwer && bouwerBlokken}{labelVinkjes}{tekenJsx}{ficheJsx}{mobBijJsx}</>}
         {tab === 'binnen' && <div className="fm-sectie">{binnenplanJsx}</div>}
-        {tab === 'stijl' && metStijl && renderStijl()}
+        {tab === 'stijl' && stijlTab && renderStijl()}
         {tab === 'planning' && <PlanningBlok items={[item]} plan={plan} schrijven={schrijven} elementenMap={elementenMap} groepAantal={groepAantal} groepNaam={groepNaam} />}
-        {tab === 'meer' && <>{!metStijl && renderStijl()}{meerBlokken}</>}
+        {tab === 'meer' && <>{meerBlokken}{!stijlTab && renderStijl()}</>}
       </div>
     );
   }

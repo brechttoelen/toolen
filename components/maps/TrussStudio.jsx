@@ -1,4 +1,5 @@
 'use client';
+import Info from './info';
 import TerugKnop from './TerugKnop';
 
 // Trussbouwer (zelfde stijl als de wandbouwer): losse stukken H30V als bouwblokken.
@@ -758,11 +759,11 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
                 {m.fix && schrijven && <button type="button" className="fm-knop klein" style={{ marginTop: 4 }} onClick={() => herstel(m.fix)}>{m.fix.naam}</button>}
               </div>
             ))}
-            <div className="fm-sub" style={{ marginTop: 6 }}>Belasting volgens {TY.bron}: enkelvoudige overspanning, statisch, eigen gewicht inbegrepen. Indicatief: de leverancier of een rigger rekent na.</div>
+            <div className="fm-sub" style={{ marginTop: 6, display: "flex", alignItems: "center", gap: 4 }}>Belasting volgens {TY.bron}<Info>Belasting volgens {TY.bron}: enkelvoudige overspanning, statisch, eigen gewicht inbegrepen. Indicatief: de leverancier of een rigger rekent na.</Info></div>
           </div>
           {maatKader && schrijven && (
             <div className="fm-tr-maat">
-              <div className="fm-kop">Maat {gekozen.length ? 'van de selectie' : 'van de constructie'}</div>
+              <div className="fm-kop">Maat {gekozen.length ? 'van de selectie' : 'van de constructie'}<Info>Of sleep de blauwe bollen in de 3D. Maten per 0,5 m; de stukken worden opnieuw opgedeeld in te huren lengtes.</Info></div>
               {[['s', 'Lengte'], ['w', 'Breedte'], ['z', 'Hoogte']].map(([as, n]) => { const E = kaderMaat(maatKader, as); const plat = as === 'w' && E < 0.1; return (
                 <div key={as} className="fm-tr-maatrij"><span>{n}</span>
                   <button type="button" className="fm-knop klein" disabled={plat || E <= 0.5} onClick={() => pasMaat(as, E - 0.5)} aria-label={`${n} 0,5 m kleiner`}>−</button>
@@ -770,7 +771,7 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
                   <button type="button" className="fm-knop klein" disabled={plat} onClick={() => pasMaat(as, E + 0.5)} aria-label={`${n} 0,5 m groter`}>+</button><span className="fm-sub">m</span>
                 </div>
               ); })}
-              <div className="fm-sub">Of sleep de blauwe bollen in de 3D. Maten per 0,5 m; de stukken worden opnieuw opgedeeld in te huren lengtes.</div>
+              
             </div>
           )}
           {gekozen.length ? (

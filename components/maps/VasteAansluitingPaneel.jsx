@@ -3,6 +3,8 @@
 import UitgangenLijst from './UitgangenLijst';
 import { useEffect, useState } from 'react';
 import Info from './info';
+import Blok from './blok';
+import { Rij, Knoppen, Gevaar, Samenvatting, Schakelaar } from './paneelstijl';
 import { bevestig } from './dialoog';
 import { sb, BUCKET, publiekeUrl, foutTekst } from './db';
 import { SOORTEN, SOORT_NAAM, BEHEERDERS, kvaVan, gemeenteBij, bewaarVasteAansluiting, uitgangenTekst, WATER_SOORTEN } from './vasteAansluitingen';
@@ -62,28 +64,27 @@ export default function VasteAansluitingPaneel({ va, knoop = null, schrijven, pr
 
   return (
     <div className="fm-paneel-inhoud fm-va-paneel">
-      <div className="fm-sectie">
-        {knoop && (
-          <div className="fm-tellers">
-            <div className="fm-kpi"><small>Belasting</small><strong>{knoop.procent != null ? `${Math.round(knoop.procent)} %` : '–'}</strong><small>{knoop.belast ? `${knoop.belast.toFixed(1)} kW` : 'niets aangesloten'}{kva ? ` van ${kva} kVA` : ''}</small></div>
-            <div className="fm-kpi"><small>Aangesloten</small><strong>{knoop.kinderen?.length || 0}</strong><small>{knoop.kinderen?.length ? knoop.kinderen.map((k) => k.naam).join(', ').slice(0, 40) : 'kast of verbruiker: kies deze kast als voeding'}</small></div>
-          </div>
-        )}
-        {knoop && (knoop.fase?.L1 || knoop.fase?.L2 || knoop.fase?.L3) ? (
+      {knoop && <Samenvatting groot={knoop.procent != null ? `${Math.round(knoop.procent)} % belast` : 'Niets aangesloten'} klein={[knoop.belast ? `${knoop.belast.toFixed(1)} kW` : '', kva ? `van ${kva} kVA` : '', `${knoop.kinderen?.length || 0} aangesloten`].filter(Boolean).join(' · ')} />}
+      {knoop && (knoop.fase?.L1 || knoop.fase?.L2 || knoop.fase?.L3) ? (
+        <Blok titel="Fasen" vast>
           <div className="fm-fasen">
             {['L1', 'L2', 'L3'].map((f) => { const a = knoop.ampereFase?.[f] || 0; const max = v.max_ampere || 0; return (
-              <div key={f} className="fm-fase"><span>{f}</span><div className="balk"><div style={{ width: `${max ? Math.min(100, (a / max) * 100) : 0}%`, background: max && a > max ? '#B91C1C' : '#0E7490' }} /></div><span>{Math.round(a)} A</span></div>
+              <div key={f} className="fm-fase"><span>{f}</span><div className="balk"><div style={{ width: `${max ? Math.min(100, (a / max) * 100) : 0}%`, background: max && a > max ? '#B91C1C' : 'var(--fm-zwart)' }} /></div><b>{Math.round(a)} A</b></div>
             ); })}
           </div>
-        ) : null}
-        {bezetting && (
-          <div>
-            <div className="fm-kop">Uitgangen</div>
-            {bezetting.map((u) => <div key={u.type} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}><span>{u.aantal} × {u.type}</span><span style={{ color: u.vrij > 0 ? '#686D76' : '#B91C1C' }}>{u.vrij} vrij</span></div>)}
-          </div>
-        )}
-      </div>
-      <div className="fm-sectie">
+        </Blok>
+      ) : null}
+      {knoop?.kinderen?.length > 0 && (
+        <Blok titel="Hierop aangesloten" teller={knoop.kinderen.length}>
+          {knoop.kinderen.map((k) => <Rij key={k.id} label={k.naam} waarde={k.s?.kw ? `${k.s.kw} kW` : null} />)}
+        </Blok>
+      )}
+      {bezetting && (
+        <Blok titel="Uitgangen" open={false} samen={`${bezetting.reduce((t, u) => t + (u.vrij || 0), 0)} vrij`}>
+          {bezetting.map((u) => <Rij key={u.type} label={`${u.aantal} × ${u.type}`} waarde={`${u.vrij} vrij`} />)}
+        </Blok>
+      )}
+      <Blok titel="Kast" vast>
         <label className="fm-veld">Naam<input value={v.naam} disabled={ro} onChange={(e) => zet({ naam: e.target.value })} placeholder="bv. Kast Markt 1" autoFocus={!v.id} /></label>
         <div className="fm-raster2">
           <label className="fm-veld">Soort
@@ -98,15 +99,15 @@ export default function VasteAansluitingPaneel({ va, knoop = null, schrijven, pr
           <label className="fm-veld">Adres<input value={v.adres || ''} disabled={ro} onChange={(e) => zet({ adres: e.target.value })} /></label>
         </div>
         {WATER_SOORTEN.has(v.soort) ? <div className="fm-sub">Waterpunt: telt niet mee als stroombron.{v.soort === 'hydrant' ? ' Water via een standpijp, aan te vragen bij de waterbeheerder.' : ''}</div> : <>
-        <label className="fm-vink"><input type="checkbox" checked={!!v.water} disabled={ro} onChange={(e) => zet({ water: e.target.checked })} />Ook wateraansluiting in deze kast</label>
+        <Schakelaar label="Ook wateraansluiting in deze kast" aan={!!v.water} uit={ro} onWissel={(x) => zet({ water: x })} />
         <div className="fm-raster2">
           <label className="fm-veld">Hoofdzekering (A)<input inputMode="numeric" value={v.max_ampere ?? ''} disabled={ro} onChange={(e) => zet({ max_ampere: getalOf(e.target.value) })} placeholder="bv. 63" /></label>
           <label className="fm-veld"><span>Vermogen (kVA)<Info>Leeg = afgeleid uit de hoofdzekering (3 fasen, 400 V; 230 V als alle uitgangen op 3 × 230 V staan).</Info></span><input inputMode="numeric" value={v.kva ?? ''} disabled={ro} onChange={(e) => zet({ kva: getalOf(e.target.value) })} placeholder={kva ? `${kva} (afgeleid)` : ''} /></label>
         </div>
         <UitgangenLijst waarde={v.uitgangen} ro={ro} onZet={(l) => zet({ uitgangen: l })} />
         </>}
-      </div>
-      <div className="fm-sectie">
+      </Blok>
+      <Blok titel="Ter plaatse en register" open={!v.id} samen={[v.sleutel ? 'Sleutel' : '', v.ean ? 'EAN' : '', v.laatst_gecontroleerd ? `Gecontroleerd ${v.laatst_gecontroleerd}` : ''].filter(Boolean).join(' · ') || 'Niets ingevuld'}>
         <label className="fm-veld">Sleutel of code<input value={v.sleutel || ''} disabled={ro} onChange={(e) => zet({ sleutel: e.target.value })} placeholder="wie heeft de sleutel, code" /></label>
         <label className="fm-veld">Contact<input value={v.contact || ''} disabled={ro} onChange={(e) => zet({ contact: e.target.value })} placeholder="dienst, naam, telefoon" /></label>
         <div className="fm-raster2">
@@ -118,22 +119,16 @@ export default function VasteAansluitingPaneel({ va, knoop = null, schrijven, pr
           {v.foto && <a href={publiekeUrl(v.foto)} target="_blank" rel="noreferrer"><img src={publiekeUrl(v.foto)} alt="Foto van de aansluiting" width={56} height={56} style={{ objectFit: 'cover', display: 'block' }} /></a>}
           {!ro && <label className="fm-knop klein" style={{ cursor: 'pointer' }}>{v.foto ? 'Andere foto' : 'Foto opladen'}<input type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={(e) => uploadFoto(e.target.files?.[0])} /></label>}
         </div>
-      </div>
+      </Blok>
       {fout && <div className="fm-sectie"><div className="fm-melding fout">{fout}</div></div>}
-      <div className="fm-sectie">
-        {!ro && (
-          <div className="fm-raster2">
-            <button className="fm-knop zwart" disabled={!!bezig || (!veranderd && !!v.id)} onClick={bewaar}>{bezig || (v.id ? 'Bewaren' : 'Toevoegen aan register')}</button>
-            <button className="fm-knop" onClick={onSluit}>{v.id && !veranderd ? 'Sluiten' : 'Annuleren'}</button>
-          </div>
-        )}
-        {ro && <button className="fm-knop" onClick={onSluit}>Sluiten</button>}
-        <div style={{ display: 'flex', gap: 6 }}>
-          {onZoom && v.geometrie && <button className="fm-knop klein" onClick={() => onZoom(v)}>Op kaart</button>}
-          {!ro && v.id && <button className="fm-knop klein gevaar" disabled={!!bezig} onClick={deactiveer}>Uit register</button>}
-        </div>
-        <div className="fm-sub">{SOORT_NAAM[v.soort]}{v.gemeente ? ` · ${v.gemeente}` : ''}{uitgangenTekst(v) ? ` · ${uitgangenTekst(v)}` : ''} · geldt voor alle evenementen.</div>
+      <div className="fm-lpnieuw fm-va-acties">
+        {!ro && <button className="fm-knop zwart" disabled={!!bezig || (!veranderd && !!v.id)} onClick={bewaar}>{bezig || (v.id ? 'Bewaren' : 'Toevoegen aan register')}</button>}
+        <Knoppen>
+          <button className="fm-knop" onClick={onSluit}>{!ro && (!v.id || veranderd) ? 'Annuleren' : 'Sluiten'}</button>
+          {onZoom && v.geometrie && <button className="fm-knop" onClick={() => onZoom(v)}>Toon op kaart</button>}
+        </Knoppen>
       </div>
+      {!ro && v.id && <Gevaar uit={!!bezig} onKlik={deactiveer}>Uit het register halen</Gevaar>}
     </div>
   );
 }

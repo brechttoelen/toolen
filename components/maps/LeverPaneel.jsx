@@ -9,14 +9,12 @@ import { bevestig } from './dialoog';
 import { useLeveranciers } from './leveranciers';
 import { leverLijst, leverTitel, leverLabel, leverInhoud, leverExtra, inhoudTekst, perLeverancier, leverSamenvatting, wanneerTekst, ophaalTekst, wijzigLeverpunt, leveringenOp, nieuweLevering, plekVan, LEVER_KLEUR } from './leverpunten';
 import { startStraat, maakStraatFoto, sluitStraat, straatSteun, straatOpen } from './straatfoto';
+import Blok from './blok';
+import Info from './info';
+import { Rij, Knoppen, Gevaar, Samenvatting } from './paneelstijl';
 
-const G = '#5B6472'; const L = '#E4E7EC';
-const kop = { padding: '8px 12px', background: '#F1F3F6', fontSize: 11.5, fontWeight: 600, color: G };
-const veld = { height: 32, border: '1px solid #C4CAD4', padding: '0 8px', font: 'inherit', background: '#fff', width: '100%', boxSizing: 'border-box' };
-const knop = { height: 32, padding: '0 12px', border: '1px solid #C4CAD4', background: '#fff', font: 'inherit', fontWeight: 600, cursor: 'pointer' };
-const zwart = { ...knop, background: '#101828', color: '#fff', borderColor: '#101828' };
-const lab = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: G, minWidth: 0 };
-const vak = (lp, gekozen = false) => ({ width: 30, height: 30, flex: 'none', border: `2px solid ${LEVER_KLEUR}`, color: gekozen ? '#fff' : LEVER_KLEUR, background: gekozen ? '#101828' : '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 12 });
+// Opmaak: centrale paneelstijl (paneelstijl.jsx, maps.css). Enkel het nummervakje volgt de kleur van de kaart.
+const vak = (gekozen = false) => ({ borderColor: LEVER_KLEUR, color: gekozen ? '#fff' : LEVER_KLEUR, background: gekozen ? 'var(--fm-zwart)' : '#fff' });
 
 // Een foto verkleinen tot hoogstens 2000 px en als JPEG in de bucket zetten. Geeft het pad terug.
 export async function bewaarLeverFoto(planId, lpId, bron) {
@@ -35,8 +33,8 @@ export async function bewaarLeverFoto(planId, lpId, bron) {
 
 function Veld({ titel, waarde, onZet, schrijven, type = 'text', lijst = null, breed = false }) {
   return (
-    <label style={{ ...lab, gridColumn: breed ? '1 / -1' : undefined }}>{titel}
-      <input style={veld} type={type} list={lijst || undefined} disabled={!schrijven} defaultValue={waarde || ''} key={`${titel}${waarde || ''}`}
+    <label className="fm-veld" style={breed ? { gridColumn: '1 / -1' } : undefined}>{titel}
+      <input type={type} list={lijst || undefined} disabled={!schrijven} defaultValue={waarde || ''} key={`${titel}${waarde || ''}`}
         onBlur={(e) => { const v = e.target.value.trim(); if (v !== (waarde || '')) onZet(v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }} />
     </label>
   );
@@ -97,21 +95,19 @@ export default function LeverPaneel({ plan, items, elementenMap, lagenMap, schri
   if (!lp) {
     const groepen = perLeverancier(lijst);
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', color: '#101828', fontSize: 13 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 12, flexWrap: 'wrap' }}>
-          <b style={{ fontSize: 15 }}>Leverpunten</b><span style={{ color: G }}>{lijst.length ? leverSamenvatting(lijst) : ''}</span><span style={{ flex: 1 }} />
-          <button type="button" style={knop} disabled={!lijst.length || !!bezigPdf} onClick={() => onPdf?.(null)}>{bezigPdf && !bezigPdf.startsWith('@') ? bezigPdf : 'PDF Leverplan'}</button>
-        </div>
-        {!lijst.length && <div style={{ padding: '0 12px 12px', color: G }}>Nog geen leverpunten. Selecteer de elementen die samen geleverd worden, kies Leverpunt en klik op de kaart waar ze gelost worden.</div>}
+      <div className="fm-lijf fm-lever">
+        <Samenvatting groot={`${lijst.length} ${lijst.length === 1 ? 'leverpunt' : 'leverpunten'}`} klein={lijst.length ? leverSamenvatting(lijst) : null}>
+          <button type="button" className="fm-knop zwart" disabled={!lijst.length || !!bezigPdf} onClick={() => onPdf?.(null)}>{bezigPdf && !bezigPdf.startsWith('@') ? bezigPdf : 'PDF Leverplan'}</button>
+        </Samenvatting>
+        {!lijst.length && <Blok titel="Nog geen leverpunten" vast info="Selecteer de elementen die samen geleverd worden, kies Leverpunt en klik op de kaart waar ze gelost worden." />}
         {groepen.map((g) => (
-          <div key={g.naam} style={{ borderTop: `1px solid ${L}` }}>
-            <div style={{ ...kop, display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ flex: 1 }}>{g.naam}</span>{groepen.length > 1 && <button type="button" style={{ ...knop, height: 26, fontSize: 11.5 }} disabled={!!bezigPdf} onClick={() => onPdf?.(g.naam)}>PDF</button>}</div>
+          <Blok key={g.naam} titel={g.naam} teller={g.punten.length} vast rechts={groepen.length > 1 ? <button type="button" className="fm-knop klein" disabled={!!bezigPdf} onClick={() => onPdf?.(g.naam)}>PDF</button> : null}>
             {g.punten.map((p) => { const inh = leverInhoud(p, itemsMap, elementenMap, lagenMap); return (
-              <button type="button" key={p.id} onClick={() => { onKies(p.id); onToon?.(p); }} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 12px', background: '#fff', borderWidth: '1px 0 0', borderStyle: 'solid', borderColor: '#EEF0F3', width: '100%', textAlign: 'left', font: 'inherit', cursor: 'pointer' }}>
-                <span style={vak(p)}>{leverLabel(p)}</span>
-                <span style={{ minWidth: 0, flex: 1 }}><b style={{ display: 'block' }}>{p.naam || leverTitel(p)}</b><span style={{ color: G, fontSize: 12 }}>{[wanneerTekst(p), ophaalTekst(p) ? `ophalen ${ophaalTekst(p)}` : '', inh.length ? inhoudTekst(inh) : 'Nog niets gekoppeld'].filter(Boolean).join(' · ')}</span></span>
+              <button type="button" key={p.id} className="fm-lprij" onClick={() => { onKies(p.id); onToon?.(p); }}>
+                <span className="fm-lpnr" style={vak()}>{leverLabel(p)}</span>
+                <span className="tekst"><b>{p.naam || leverTitel(p)}</b><small>{[wanneerTekst(p), ophaalTekst(p) ? `ophalen ${ophaalTekst(p)}` : '', inh.length ? inhoudTekst(inh) : 'Nog niets gekoppeld'].filter(Boolean).join(' · ')}</small></span>
               </button>); })}
-          </div>
+          </Blok>
         ))}
       </div>
     );
@@ -122,94 +118,92 @@ export default function LeverPaneel({ plan, items, elementenMap, lagenMap, schri
   const nieuw = () => { const r = nieuweLevering(leverLijst(plan), lp, [], { leverancier: lp.leverancier || '' }); zetLijst(r.lijst); onKies(r.lp.id); };
   const zetOp = (id, patch) => zetLijst(wijzigLeverpunt(leverLijst(plan), id, patch));
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', color: '#101828', fontSize: 13 }}>
-      <div style={{ padding: 12, borderBottom: `1px solid ${L}`, display: 'flex', gap: 10, alignItems: 'center' }}>
-        <span style={vak(lp, true)}>{leverLabel(lp)}</span>
-        <div style={{ flex: 1, minWidth: 0 }}><b style={{ fontSize: 15, display: 'block' }}>{lp.naam || leverTitel(lp)}</b><span style={{ color: G }}>{opPlek.length} {opPlek.length === 1 ? 'levering' : 'leveringen'} op deze plek</span></div>
-        <button type="button" style={knop} onClick={() => onKies(null)}>Alle punten</button>
+    <div className="fm-lijf fm-lever">
+      <div className="fm-lpkop">
+        <span className="fm-lpnr groot" style={vak(true)}>{leverLabel(lp)}</span>
+        <div className="tekst"><b>{lp.naam || leverTitel(lp)}</b><small>{opPlek.length} {opPlek.length === 1 ? 'levering' : 'leveringen'} op deze plek</small></div>
+        <button type="button" className="fm-knop klein" onClick={() => onKies(null)}>Alle punten</button>
       </div>
       <datalist id="fm-lever-levs">{levs.map((l) => <option key={l.id} value={l.naam} />)}</datalist>
-      <div style={kop}>De plek</div>
-      <div style={{ padding: 12, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        <Veld titel="Waar lossen" breed waarde={lp.naam} schrijven={schrijven} onZet={(v) => zet({ naam: v })} />
-        <Veld titel="Contact ter plaatse" waarde={lp.contact} schrijven={schrijven} onZet={(v) => zet({ contact: v })} />
-        <Veld titel="Telefoon" type="tel" waarde={lp.tel} schrijven={schrijven} onZet={(v) => zet({ tel: v })} />
-        <Veld titel="Uitzetten door" breed waarde={lp.uitzetten} schrijven={schrijven} onZet={(v) => zet({ uitzetten: v })} />
-      </div>
-      <div style={{ padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {lp.foto
-          ? <img src={publiekeUrl(lp.foto)} alt={`Foto van ${leverTitel(lp)}`} style={{ width: '100%', maxHeight: 220, objectFit: 'contain', background: '#F1F3F6', border: `1px solid ${L}`, display: 'block' }} />
-          : <div style={{ height: 64, background: '#F1F3F6', border: `1px solid ${L}`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: G }}>Nog geen foto van de plek</div>}
-        {schrijven && (
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" style={zwart} disabled={!!bezig} onClick={openStraat}>Street View</button>
-            <button type="button" style={knop} disabled={!!bezig} onClick={() => bestand.current?.click()}>Foto opladen</button>
-            <button type="button" style={knop} disabled={!!bezig} onClick={plak}>Plakken</button>
-            {lp.foto && <button type="button" style={knop} disabled={!!bezig} onClick={() => openTeken(publiekeUrl(lp.foto))}>Aanduiden</button>}
-            {lp.foto && <button type="button" style={knop} disabled={!!bezig} onClick={async () => { if (await bevestig('De foto van dit leverpunt weghalen?', { ok: 'Weghalen', gevaar: true })) { const oud = lp.foto; zet({ foto: '' }); ruimFoto(oud); } }}>Weghalen</button>}
-            <input ref={bestand} type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) neemFoto(f); }} />
-          </div>
-        )}
-        {straat === 'balk' && <div style={{ color: G }}>Het balkje van Toolen zweeft bovenop. Open daar Street View, zet het beeld goed en kies Maak foto. Kies in de vraag van de browser het venster van Street View. Sluit dat venster daarna zelf.</div>}
-        {straat === 'venster' && (
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <span style={{ color: G, flex: '1 1 180px' }}>{steun.vast ? 'Street View staat open in een eigen venster. Zet het beeld goed en kom terug naar Toolen.' : 'Street View staat open in een eigen venster. Maak daar een schermafbeelding en kies hier Plakken.'}</span>
-            {steun.vast && <button type="button" style={zwart} disabled={!!bezig || !straatOpen()} onClick={fotoUitVenster}>Maak foto</button>}
-          </div>
-        )}
-        {bezig && <div style={{ color: G }}>{bezig}</div>}
-        {fout && <div role="alert" style={{ padding: '8px 10px', borderLeft: '3px solid #B42318', background: '#FEF3F2' }}>{fout}</div>}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" style={knop} onClick={() => onToon?.(lp)}>Toon op kaart</button>
-          {schrijven && <button type="button" style={knop} onClick={() => onVerplaats?.(lp.id)}>Verplaatsen</button>}
+      <Blok titel="De plek" vast>
+        <div className="fm-raster2">
+          <Veld titel="Waar lossen" breed waarde={lp.naam} schrijven={schrijven} onZet={(v) => zet({ naam: v })} />
+          <Veld titel="Contact ter plaatse" waarde={lp.contact} schrijven={schrijven} onZet={(v) => zet({ contact: v })} />
+          <Veld titel="Telefoon" type="tel" waarde={lp.tel} schrijven={schrijven} onZet={(v) => zet({ tel: v })} />
+          <Veld titel="Uitzetten door" breed waarde={lp.uitzetten} schrijven={schrijven} onZet={(v) => zet({ uitzetten: v })} />
         </div>
-      </div>
-      <div style={{ ...kop, display: 'flex' }}><span style={{ flex: 1 }}>Leveringen op deze plek</span><span>{opPlek.length}</span></div>
-      {opPlek.map((x, n) => {
+        {lp.foto
+          ? <img className="fm-lpfoto" src={publiekeUrl(lp.foto)} alt={`Foto van ${leverTitel(lp)}`} />
+          : <div className="fm-lpfoto leeg">Nog geen foto van de plek</div>}
+        {schrijven && (
+          <>
+            <button type="button" className="fm-knop zwart" disabled={!!bezig} onClick={openStraat}>Street View openen</button>
+            <Knoppen>
+              <button type="button" className="fm-knop" disabled={!!bezig} onClick={() => bestand.current?.click()}>Foto opladen</button>
+              <button type="button" className="fm-knop" disabled={!!bezig} onClick={plak}>Plakken</button>
+            </Knoppen>
+            {lp.foto && (
+              <Knoppen>
+                <button type="button" className="fm-knop" disabled={!!bezig} onClick={() => openTeken(publiekeUrl(lp.foto))}>Aanduiden</button>
+                <button type="button" className="fm-knop" disabled={!!bezig} onClick={async () => { if (await bevestig('De foto van dit leverpunt weghalen?', { ok: 'Weghalen', gevaar: true })) { const oud = lp.foto; zet({ foto: '' }); ruimFoto(oud); } }}>Foto weghalen</button>
+              </Knoppen>
+            )}
+            <input ref={bestand} type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) neemFoto(f); }} />
+          </>
+        )}
+        {straat === 'balk' && <div className="fm-sub">Open Street View in het zwevende balkje, zet het beeld goed en kies Maak foto.<Info>Kies in de vraag van de browser het venster van Street View. Sluit dat venster daarna zelf.</Info></div>}
+        {straat === 'venster' && (
+          <>
+            <div className="fm-sub">Street View staat open in een eigen venster.<Info>{steun.vast ? 'Zet het beeld goed en kom terug naar Toolen om de foto te maken.' : 'Maak daar een schermafbeelding en kies hier Plakken.'}</Info></div>
+            {steun.vast && <button type="button" className="fm-knop zwart" disabled={!!bezig || !straatOpen()} onClick={fotoUitVenster}>Maak foto</button>}
+          </>
+        )}
+        {bezig && <div className="fm-sub">{bezig}</div>}
+        {fout && <div role="alert" className="fm-melding fout">{fout}</div>}
+        <Knoppen>
+          <button type="button" className="fm-knop" onClick={() => onToon?.(lp)}>Toon op kaart</button>
+          {schrijven && <button type="button" className="fm-knop" onClick={() => onVerplaats?.(lp.id)}>Verplaatsen</button>}
+        </Knoppen>
+      </Blok>
+      {opPlek.map((x) => {
         const aan = x.id === lp.id; const inh = leverInhoud(x, itemsMap, elementenMap, lagenMap);
         return (
-          <div key={x.id} style={{ borderTop: `1px solid ${L}` }}>
-            <button type="button" aria-expanded={aan} onClick={() => onKies(x.id)} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 12px', background: aan ? '#F7F8FA' : '#fff', border: 0, width: '100%', textAlign: 'left', font: 'inherit', cursor: 'pointer', color: '#101828' }}>
-              <span style={{ width: 22, height: 22, flex: 'none', background: aan ? '#101828' : '#fff', color: aan ? '#fff' : '#101828', border: '2px solid #101828', boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 11 }}>{n + 1}</span>
-              <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block' }}>{wanneerTekst(x) ? `Leveren ${wanneerTekst(x)}` : 'Nog geen leverdag'}</b><span style={{ color: G, fontSize: 12 }}>{[ophaalTekst(x) ? `Ophalen ${ophaalTekst(x)}` : '', x.leverancier, inh.length ? inhoudTekst(inh) : 'nog niets gekoppeld'].filter(Boolean).join(' · ')}</span></span>
-            </button>
-            {aan && (
-              <div style={{ background: '#F7F8FA' }}>
-                <div style={{ padding: '4px 12px 12px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <Veld titel="Leverancier" waarde={x.leverancier} lijst="fm-lever-levs" schrijven={schrijven} onZet={(v) => zetOp(x.id, { leverancier: v })} />
-                  <Veld titel="Komt te staan" waarde={x.bestemming} schrijven={schrijven} onZet={(v) => zetOp(x.id, { bestemming: v })} />
-                  <Veld titel="Leveren op" type="date" waarde={x.dag} schrijven={schrijven} onZet={(v) => zetOp(x.id, { dag: v })} />
-                  <Veld titel="Kan tot en met" type="date" waarde={x.dag_tot} schrijven={schrijven} onZet={(v) => zetOp(x.id, { dag_tot: v })} />
-                  <Veld titel="Leveren van" type="time" waarde={x.uur} schrijven={schrijven} onZet={(v) => zetOp(x.id, { uur: v })} />
-                  <Veld titel="Tot" type="time" waarde={x.uur_tot} schrijven={schrijven} onZet={(v) => zetOp(x.id, { uur_tot: v })} />
-                  <Veld titel="Ophalen op" type="date" waarde={x.ophaal_dag} schrijven={schrijven} onZet={(v) => zetOp(x.id, { ophaal_dag: v })} />
-                  <Veld titel="Kan tot en met " type="date" waarde={x.ophaal_dag_tot} schrijven={schrijven} onZet={(v) => zetOp(x.id, { ophaal_dag_tot: v })} />
-                  <Veld titel="Ophalen van" type="time" waarde={x.ophaal_uur} schrijven={schrijven} onZet={(v) => zetOp(x.id, { ophaal_uur: v })} />
-                  <Veld titel="Tot " type="time" waarde={x.ophaal_uur_tot} schrijven={schrijven} onZet={(v) => zetOp(x.id, { ophaal_uur_tot: v })} />
-                  <label style={{ ...lab, gridColumn: '1 / -1' }}>Opmerking bij deze levering
-                    <textarea aria-label="Opmerking bij deze levering" style={{ ...veld, height: 64, padding: 8, resize: 'vertical' }} disabled={!schrijven} defaultValue={x.opmerking || ''} key={`${x.id}${x.opmerking || ''}`} onBlur={(e) => { const v = e.target.value.trim(); if (v !== (x.opmerking || '')) zetOp(x.id, { opmerking: v }); }} />
-                  </label>
-                </div>
-                {(x.plan_stand || x.levering_id || x.ophaling_id) && <div style={{ padding: '0 12px 10px', color: x.plan_stand ? '#B54708' : G, fontSize: 12 }}>{x.plan_stand || `In de planning: ${[x.levering_id ? 'levering' : '', x.ophaling_id ? 'ophaling' : ''].filter(Boolean).join(' en ')}.`}</div>}
-                {inh.map((r) => <div key={r.sleutel} role="button" tabIndex={0} onClick={() => onKiesItem?.(r.ids)} onKeyDown={(e) => { if (e.key === 'Enter') onKiesItem?.(r.ids); }} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 70px', gap: 8, padding: '8px 12px', borderTop: '1px solid #EEF0F3', cursor: 'pointer', background: '#fff' }}><span>{r.naam}{r.extra ? <span style={{ color: G }}> · {r.extra}</span> : null}</span><b style={{ textAlign: 'right' }}>{r.aantal || `${Math.round(r.meter)} m`}{r.los && schrijven ? <button type="button" aria-label={`${r.naam} weghalen`} title="Weghalen" onClick={(e) => { e.stopPropagation(); zetOp(x.id, { extra: leverExtra(x).filter((q) => q.id !== r.los) }); }} style={{ marginLeft: 8, border: 0, background: 'none', cursor: 'pointer', font: 'inherit', color: G, padding: 0 }}>×</button> : null}</b></div>)}
-                {schrijven && (
-                  <form key={`x${x.id}${leverExtra(x).length}`} onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const naam = String(f.get('naam') || '').trim(); if (!naam) return; zetOp(x.id, { extra: [...leverExtra(x), { id: Math.random().toString(36).slice(2, 10), naam, aantal: Math.max(1, Math.round(Number(f.get('aantal')) || 1)) }] }); }} style={{ display: 'grid', gridTemplateColumns: '56px minmax(0, 1fr) auto', gap: 8, padding: '8px 12px', borderTop: '1px solid #EEF0F3', alignItems: 'end', background: '#fff' }}>
-                    <label style={lab}>Aantal<input name="aantal" style={veld} inputMode="numeric" defaultValue="1" /></label>
-                    <label style={lab}>Niet op de kaart<input name="naam" style={veld} placeholder="bv. klapstoelen" /></label>
-                    <button type="submit" style={knop}>Toevoegen</button>
-                  </form>
-                )}
-                <div style={{ padding: 12, display: 'flex', gap: 8, flexWrap: 'wrap', borderTop: '1px solid #EEF0F3' }}>
-                  {schrijven && <button type="button" style={zwart} onClick={() => onItems?.(x.id)}>Items toevoegen</button>}
-                  <button type="button" style={knop} disabled={!!bezigPdf} onClick={() => onPdf?.(x.leverancier || '', x.id)}>{bezigPdf && !bezigPdf.startsWith('@') ? bezigPdf : 'PDF'}</button>
-                  {schrijven && <button type="button" style={{ ...knop, color: '#B42318' }} onClick={async () => { if (await bevestig(opPlek.length > 1 ? 'Deze levering verwijderen? De plek en de andere leveringen blijven staan, net als de elementen zelf.' : `${leverTitel(lp)} verwijderen? De elementen zelf blijven staan.`, { ok: 'Verwijderen', gevaar: true })) { const oud = opPlek.length > 1 ? '' : lp.foto; const rest = opPlek.find((q) => q.id !== x.id); zetLijst(leverLijst(plan).filter((l) => l.id !== x.id)); if (oud) ruimFoto(oud); onKies(rest ? rest.id : null); } }}>Verwijderen</button>}
-                </div>
-              </div>
+          <Blok key={x.id} titel={wanneerTekst(x) ? `Levering ${wanneerTekst(x)}` : 'Levering zonder dag'} open={aan} onWissel={(o) => { if (o) onKies(x.id); }}
+            samen={inh.length ? inhoudTekst(inh) : 'Nog niets gekoppeld'}>
+            <div className="fm-raster2">
+              <Veld titel="Leverancier" waarde={x.leverancier} lijst="fm-lever-levs" schrijven={schrijven} onZet={(v) => zetOp(x.id, { leverancier: v })} />
+              <Veld titel="Komt te staan" waarde={x.bestemming} schrijven={schrijven} onZet={(v) => zetOp(x.id, { bestemming: v })} />
+              <Veld titel="Leveren op" type="date" waarde={x.dag} schrijven={schrijven} onZet={(v) => zetOp(x.id, { dag: v })} />
+              <Veld titel="Kan tot en met" type="date" waarde={x.dag_tot} schrijven={schrijven} onZet={(v) => zetOp(x.id, { dag_tot: v })} />
+              <Veld titel="Leveren van" type="time" waarde={x.uur} schrijven={schrijven} onZet={(v) => zetOp(x.id, { uur: v })} />
+              <Veld titel="Tot" type="time" waarde={x.uur_tot} schrijven={schrijven} onZet={(v) => zetOp(x.id, { uur_tot: v })} />
+              <Veld titel="Ophalen op" type="date" waarde={x.ophaal_dag} schrijven={schrijven} onZet={(v) => zetOp(x.id, { ophaal_dag: v })} />
+              <Veld titel="Kan tot en met " type="date" waarde={x.ophaal_dag_tot} schrijven={schrijven} onZet={(v) => zetOp(x.id, { ophaal_dag_tot: v })} />
+              <Veld titel="Ophalen van" type="time" waarde={x.ophaal_uur} schrijven={schrijven} onZet={(v) => zetOp(x.id, { ophaal_uur: v })} />
+              <Veld titel="Tot " type="time" waarde={x.ophaal_uur_tot} schrijven={schrijven} onZet={(v) => zetOp(x.id, { ophaal_uur_tot: v })} />
+            </div>
+            <label className="fm-veld">Opmerking bij deze levering
+              <textarea aria-label="Opmerking bij deze levering" rows={3} disabled={!schrijven} defaultValue={x.opmerking || ''} key={`${x.id}${x.opmerking || ''}`} onBlur={(e) => { const v = e.target.value.trim(); if (v !== (x.opmerking || '')) zetOp(x.id, { opmerking: v }); }} />
+            </label>
+            {(x.plan_stand || x.levering_id || x.ophaling_id) && <div className="fm-sub" style={x.plan_stand ? { color: '#B54708' } : undefined}>{x.plan_stand || `In de planning: ${[x.levering_id ? 'levering' : '', x.ophaling_id ? 'ophaling' : ''].filter(Boolean).join(' en ')}.`}</div>}
+            {inh.map((r) => (
+              <Rij key={r.sleutel} label={r.naam} sub={r.extra && r.extra !== 'meegeleverd' ? r.extra : null} waarde={r.aantal || `${Math.round(r.meter)} m`} onKlik={r.ids?.length ? () => onKiesItem?.(r.ids) : null}
+                kind={r.los && schrijven ? <span role="button" tabIndex={0} className="fm-rijweg" aria-label={`${r.naam} weghalen`} title="Weghalen" onClick={(e) => { e.stopPropagation(); zetOp(x.id, { extra: leverExtra(x).filter((q) => q.id !== r.los) }); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); zetOp(x.id, { extra: leverExtra(x).filter((q) => q.id !== r.los) }); } }}>×</span> : null} />
+            ))}
+            {schrijven && (
+              <form key={`x${x.id}${leverExtra(x).length}`} className="fm-lpextra" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const naam = String(f.get('naam') || '').trim(); if (!naam) return; zetOp(x.id, { extra: [...leverExtra(x), { id: Math.random().toString(36).slice(2, 10), naam, aantal: Math.max(1, Math.round(Number(f.get('aantal')) || 1)) }] }); }}>
+                <label className="fm-veld">Aantal<input name="aantal" inputMode="numeric" defaultValue="1" /></label>
+                <label className="fm-veld">Niet op de kaart<input name="naam" placeholder="bv. klapstoelen" /></label>
+                <button type="submit" className="fm-knop">Toevoegen</button>
+              </form>
             )}
-          </div>
+            {schrijven && <button type="button" className="fm-knop zwart" onClick={() => onItems?.(x.id)}>Items toevoegen</button>}
+            <Knoppen><button type="button" className="fm-knop" disabled={!!bezigPdf} onClick={() => onPdf?.(x.leverancier || '', x.id)}>{bezigPdf && !bezigPdf.startsWith('@') ? bezigPdf : 'PDF van deze levering'}</button></Knoppen>
+            {schrijven && <Gevaar onKlik={async () => { if (await bevestig(opPlek.length > 1 ? 'Deze levering verwijderen? De plek en de andere leveringen blijven staan, net als de elementen zelf.' : `${leverTitel(lp)} verwijderen? De elementen zelf blijven staan.`, { ok: 'Verwijderen', gevaar: true })) { const oud = opPlek.length > 1 ? '' : lp.foto; const rest = opPlek.find((q) => q.id !== x.id); zetLijst(leverLijst(plan).filter((l) => l.id !== x.id)); if (oud) ruimFoto(oud); onKies(rest ? rest.id : null); } }}>{opPlek.length > 1 ? 'Levering verwijderen' : 'Leverpunt verwijderen'}</Gevaar>}
+          </Blok>
         );
       })}
-      {schrijven && <div style={{ padding: 12, borderTop: `1px solid ${L}` }}><button type="button" style={zwart} onClick={nieuw}>Levering toevoegen</button></div>}
+      {schrijven && <div className="fm-lpnieuw"><button type="button" className="fm-knop zwart" onClick={nieuw}>Levering toevoegen</button></div>}
       {teken && createPortal(<teken.Scherm bron={teken.bron} onSluit={() => setTeken(null)} onKlaar={async (blob) => { const doel = lpRef.current; if (!doel) return; const { pad } = await bewaarLeverFoto(plan.id, doel.id, blob); const oud = doel.foto; zetLijst(wijzigLeverpunt(leverLijst(plan), doel.id, { foto: pad })); if (oud && oud !== pad) ruimFoto(oud); setTeken(null); }} />, document.body)}
     </div>
   );

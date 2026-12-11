@@ -23,14 +23,8 @@ export default function FicheItemBlok({ item, schrijven }) {
     if (r.error) setFout(foutTekst(r.error));
   };
   return (
-    <Blok titel="Bestelling en leverancier" open={false} info="De bestelling waar dit item in zit, en de leverancier van dit item (overschrijft de bibliotheek). De planning staat in de tab Planning.">
+    <Blok titel="Bestelling" open={false} info="De bestelling waar dit item in zit. De leverancier kies je bovenaan, de planning staat in de tab Planning.">
       <BestelBlok planId={item.plan_id} items={[item]} />
-      <label className="fm-veld">Leverancier van dit item
-        <select value={levId} disabled={!schrijven} onChange={(e) => zetLev(e.target.value)}>
-          <option value="">Zoals de bibliotheek</option>
-          {lev.map((l) => <option key={l.id} value={l.id}>{l.naam}</option>)}
-        </select>
-      </label>
       {fout && <div className="t-melding fout">{fout}</div>}
     </Blok>
   );
