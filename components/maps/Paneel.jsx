@@ -105,11 +105,11 @@ export function FaseKiezer({ fasen, faseIds, uitgeschakeld, onWijzig }) {
 }
 
 // Het ⋯-menu: alles over dit item dat je zelden nodig hebt, op één plek. Dezelfde lijst als de rechtermuisknop.
-export function ItemMenu({ item, el, open, onSluit, onActie, inGroep = false, iso = false, anker = null }) {
+export function ItemMenu({ item, el, open, onSluit, onActie, inGroep = false, iso = false, anker = null, balk = false }) {
   const ref = useRef(null);
   // Vast op het scherm (niet in het scrollende paneel), rechts uitgelijnd onder de ⋯-knop.
   const stijl = anker ? { position: 'fixed', top: anker.bottom + 2, right: Math.max(8, window.innerWidth - anker.right), left: 'auto' } : undefined;
-  useEffect(() => { if (!open) return undefined; const weg = (e) => { if (!ref.current?.contains(e.target) && !e.target.closest?.('.fm-menuanker')) onSluit(); }; const esc = (e) => { if (e.key === 'Escape') onSluit(); }; document.addEventListener('mousedown', weg); document.addEventListener('keydown', esc); return () => { document.removeEventListener('mousedown', weg); document.removeEventListener('keydown', esc); }; }, [open, onSluit]);
+  useEffect(() => { if (!open) return undefined; const weg = (e) => { if (!ref.current?.contains(e.target) && !e.target.closest?.('.fm-menuanker, .fm-actiebalk')) onSluit(); }; const esc = (e) => { if (e.key === 'Escape') onSluit(); }; document.addEventListener('mousedown', weg); document.addEventListener('keydown', esc); return () => { document.removeEventListener('mousedown', weg); document.removeEventListener('keydown', esc); }; }, [open, onSluit]);
   if (!open) return null;
   const g = item.geometrie?.type;
   const lijn = g === 'LineString'; const punt = g === 'Point';
@@ -117,20 +117,27 @@ export function ItemMenu({ item, el, open, onSluit, onActie, inGroep = false, is
   const K = ({ a, arg, kort, kind, children }) => <button type="button" className={kind || ''} onClick={() => doe(a, arg)}>{children}{kort && <small>{kort}</small>}</button>;
   return (
     <div className="fm-menu fm-itemmenu" ref={ref} role="menu" style={stijl} onClick={(e) => e.stopPropagation()}>
-      <div className="fm-menukop">Dit item</div>
       <K a="zoom" kort="Z">Zoom naar item</K>
-      <K a="dupliceren" kort="Ctrl D">Dupliceren</K>
-      <K a="kopieer">Kopiëren (ook naar een ander plan)</K>
-      <K a="verbergen">Verbergen</K>
-      <K a="vastzetten">{item.vergrendeld ? 'Losmaken' : 'Vastzetten'}</K>
-      {!punt && <K a="spiegel-x">Spiegelen ↔</K>}
-      {!punt && <K a="spiegel-y">Spiegelen ↕</K>}
-      {g === 'Polygon' && <K a="uitlijnen-weg">Evenwijdig aan de weg draaien</K>}
-      {g === 'Polygon' && !(item.parameters?.breedte && item.parameters?.diepte) && <K a="punten-wissen">Punten wissen</K>}
-      <div className="fm-menukop">Volgorde</div>
-      <K a="voor">Naar voren</K>
-      <K a="achter">Naar achteren</K>
-      <div className="fm-menukop">Groep</div>
+      {!balk && <>
+        <K a="dupliceren" kort="Ctrl D">Dupliceren</K>
+        <K a="kopieer">Kopiëren</K>
+        <K a="verbergen">Verbergen</K>
+        <K a="vastzetten">{item.vergrendeld ? 'Losmaken' : 'Vastzetten'}</K>
+      </>}
+      {!punt && <>
+        <div className="fm-menukop">Vorm</div>
+        <K a="spiegel-x">Spiegelen ↔</K>
+        <K a="spiegel-y">Spiegelen ↕</K>
+        {g === 'Polygon' && <K a="uitlijnen-weg">Evenwijdig aan de weg draaien</K>}
+        {g === 'Polygon' && !(item.parameters?.breedte && item.parameters?.diepte) && <K a="punten-wissen">Punten wissen</K>}
+      </>}
+      {!balk && <>
+        <div className="fm-menukop">Volgorde</div>
+        <K a="voor">Naar voren</K>
+        <K a="achter">Naar achteren</K>
+      </>}
+      <div className="fm-menukop">Plaats</div>
+      {!item.velden?.binnen && <K a="leverpunt">Leverpunt…</K>}
       {inGroep ? <>
         {!iso && <K a="iso">Groep apart bewerken</K>}
         <K a="groep-naam">Groep een naam geven…</K>
@@ -148,8 +155,9 @@ export function ItemMenu({ item, el, open, onSluit, onActie, inGroep = false, is
         <K a="langs-weg" arg="bike">Langs de weg leggen<small>fiets</small></K>
       </>}
       <div className="fm-menukop">Bewaren</div>
-      {!el && <K a="bewaar-element">Bewaren als bibliotheek-element</K>}
+      <K a="kopieer">Kopiëren naar een ander plan</K>
       <K a="sjabloon">Bewaren als sjabloon</K>
+      {!el && <K a="bewaar-element">Bewaren als bibliotheek-element</K>}
       <hr />
       <K a="verwijderen" kort="Del" kind="gevaar">Verwijderen</K>
     </div>
@@ -307,9 +315,60 @@ function ElementKeuze({ item, el, elementen, uitgeschakeld, onWissel }) {
   return <div className="fm-kiesrij stil"><span className="l">Element</span><span className="w">{el.naam}</span></div>;
 }
 
+// Knoppenbalk onder de kop (ontwerp J1, variant B): vaste acties als icoon met de naam bij hover, daarna Meer.
+// Draaien en Volgorde openen een klein menu. Dezelfde namen als het Meer-menu en de rechtsklik.
+function BalkMenu({ open, onSluit, anker, children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const weg = (e) => { if (!ref.current?.contains(e.target) && !e.target.closest?.('.fm-actiebalk')) onSluit(); };
+    const esc = (e) => { if (e.key === 'Escape') onSluit(); };
+    document.addEventListener('mousedown', weg); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', weg); document.removeEventListener('keydown', esc); };
+  }, [open, onSluit]);
+  if (!open || !anker) return null;
+  return <div className="fm-menu fm-itemmenu" ref={ref} role="menu" style={{ position: 'fixed', top: anker.bottom + 2, left: Math.min(anker.left, window.innerWidth - 248) }} onClick={(e) => e.stopPropagation()}>{children}</div>;
+}
+export function ActieBalk({ item, el, onActie, inGroep = false, iso = false }) {
+  const [open, setOpen] = useState(null); const [anker, setAnker] = useState(null);
+  const g = item.geometrie?.type; const punt = g === 'Point';
+  const knop = (k, icoon, naam, actie, { pijl = false, aan = false } = {}) => (
+    <button type="button" className={`fm-bk${aan ? ' aan' : ''}${open === k ? ' open' : ''}`} data-tip={naam} aria-label={naam} aria-pressed={aan || undefined} aria-haspopup={pijl ? 'menu' : undefined} aria-expanded={pijl ? open === k : undefined}
+      onClick={(e) => { e.stopPropagation(); if (actie) { setOpen(null); onActie(actie); return; } setAnker(e.currentTarget.getBoundingClientRect()); setOpen((o) => (o === k ? null : k)); }}>
+      <Icoon naam={icoon} maat={16} />{pijl && <Icoon naam="pijlomlaag" maat={8} />}
+    </button>
+  );
+  const doe = (a, arg) => { setOpen(null); onActie(a, arg); };
+  const sluit = () => setOpen(null);
+  return (
+    <div className="fm-actiebalk" role="toolbar" aria-label="Acties">
+      {knop('dup', 'kopie', 'Dupliceren', 'dupliceren')}
+      {knop('kop', 'document', 'Kopiëren', 'kopieer')}
+      {knop('verb', 'oogdicht', 'Verbergen', 'verbergen')}
+      {knop('vast', item.vergrendeld ? 'slot' : 'slotopen', item.vergrendeld ? 'Losmaken' : 'Vastzetten', 'vastzetten', { aan: !!item.vergrendeld })}
+      {knop('draai', 'draairechts', 'Draaien', null, { pijl: true })}
+      {knop('volg', 'voor', 'Volgorde', null, { pijl: true })}
+      <span className="streep" aria-hidden="true" />
+      {knop('meer', 'meer', 'Meer', null)}
+      <BalkMenu open={open === 'draai'} anker={anker} onSluit={sluit}>
+        <button type="button" onClick={() => doe('draai', 90)}>Kwartslag rechtsom<small>R</small></button>
+        <button type="button" onClick={() => doe('draai', -90)}>Kwartslag linksom</button>
+        {!punt && <button type="button" onClick={() => doe('richten')}>Richten op een lijn…</button>}
+        {g === 'Polygon' && <button type="button" onClick={() => doe('uitlijnen-weg')}>Evenwijdig aan de weg draaien</button>}
+        {!punt && <><div className="fm-menukop">Spiegelen</div>
+          <button type="button" onClick={() => doe('spiegel-x')}>Spiegelen ↔</button>
+          <button type="button" onClick={() => doe('spiegel-y')}>Spiegelen ↕</button></>}
+      </BalkMenu>
+      <BalkMenu open={open === 'volg'} anker={anker} onSluit={sluit}>
+        <button type="button" onClick={() => doe('voor')}>Naar voren</button>
+        <button type="button" onClick={() => doe('achter')}>Naar achteren</button>
+      </BalkMenu>
+      <ItemMenu item={item} el={el} open={open === 'meer'} onSluit={sluit} onActie={onActie} inGroep={inGroep} iso={iso} anker={anker} balk />
+    </div>
+  );
+}
+
 export function PaneelKop({ std = null, item, el, elementen, lagen, fasen, items, elementenMap, schrijven, onWijzig, onWissel, onActie, groepNaam = '', groepAantal = 0, iso = false, slot = null }) {
-  const [menu, setMenu] = useState(false);
-  const [anker, setAnker] = useState(null);
   const ro = !schrijven;
   const velden = item.velden || {};
   const naamLabel = item.soort === 'tekst' || item.soort === 'notitie' ? 'Tekst' : 'Naam';
@@ -324,12 +383,6 @@ export function PaneelKop({ std = null, item, el, elementen, lagen, fasen, items
       <div className="fm-naamrij">
         <span className="l">{naamLabel}</span>
         <NaamVeld waarde={item.naam} placeholder={el?.naam || SOORT[item.soort] || ''} uitgeschakeld={ro} onBewaar={(v) => onWijzig({ naam: v })} />
-        {schrijven && (
-          <span className="fm-menuanker">
-            <button type="button" className="fm-ik" title="Meer" aria-haspopup="menu" aria-expanded={menu} data-menuknop onClick={(e) => { e.stopPropagation(); setAnker(e.currentTarget.getBoundingClientRect()); setMenu((m) => !m); }}>⋯</button>
-            <ItemMenu item={item} el={el} open={menu} onSluit={() => setMenu(false)} onActie={onActie} inGroep={!!item.groep_id} iso={iso} anker={anker} />
-          </span>
-        )}
       </div>
       <ElementKeuze item={item} el={el} elementen={elementen} uitgeschakeld={ro} onWissel={onWissel} />
       <LaagKiezer lagen={lagen} laagId={item.laag_id} uitgeschakeld={ro} onWijzig={(id) => onWijzig({ laag_id: id })} />
@@ -345,6 +398,7 @@ export function PaneelKop({ std = null, item, el, elementen, lagen, fasen, items
           </span>
         </div>
       )}
+      {schrijven && <ActieBalk item={item} el={el} onActie={onActie} inGroep={!!item.groep_id} iso={iso} />}
       {item.groep_id && !iso && schrijven && (
         <div className="fm-groepblok">
           <div className="kop">

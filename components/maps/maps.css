@@ -4227,3 +4227,14 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 /* Zonelijst in Mobiliteit: kleur als smalle lijn zoals in het rechterpaneel, geen gekleurd blokje. */
 .fm-mobzone > .kop .kleur { width: 3px; height: 16px; border-radius: 0; }
 .fm-mobzone > .kop .stand { color: var(--fm-zwart); }
+/* Knoppenbalk onder de kop (ontwerp J1, variant B): even brede iconknoppen, naam bij hover, Meer apart. */
+.fm-actiebalk { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) 9px minmax(0, 1fr); gap: 6px; padding: 10px 12px; background: #fff; border-top: 1px solid var(--fm-rand); border-bottom: 1px solid var(--fm-rand); }
+.fm-actiebalk .streep { width: 1px; background: var(--fm-rand); justify-self: center; }
+.fm-bk, .fm-ctxbalk button { position: relative; height: 34px; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 2px; border: 1px solid var(--fm-rand2); background: #fff; color: var(--fm-zwart); cursor: pointer; border-radius: 0; padding: 0; }
+.fm-bk:hover, .fm-ctxbalk button:hover, .fm-bk.open { border-color: var(--fm-zwart); background: #E8EDF5; }
+.fm-bk.aan, .fm-ctxbalk button.aan { background: #E8EDF5; border-color: var(--fm-zwart); }
+.fm-bk[data-tip]:hover::after, .fm-ctxbalk button[data-tip]:hover::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: #101828; color: #fff; font-size: 11px; font-weight: 500; line-height: 1; padding: 5px 7px; white-space: nowrap; z-index: 50; pointer-events: none; }
+.fm-actiebalk .fm-bk:last-of-type[data-tip]:hover::after { left: auto; right: 0; transform: none; }
+.fm-ctxbalk { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 6px 8px 8px; border-bottom: 1px solid var(--fm-rand); margin-bottom: 2px; }
+.fm-ctxbalk button { height: 32px; }
+.fm-bk.open[data-tip]:hover::after { display: none; }

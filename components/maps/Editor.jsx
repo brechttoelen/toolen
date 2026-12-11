@@ -66,7 +66,7 @@ import DraaiboekPaneel from './DraaiboekPaneel';
 import { controleer } from './controle';
 import Delen from './Delen';
 import PlanPaneel, { verschil } from './PlanPaneel';
-import { PaneelKop } from './Paneel';
+import { PaneelKop, ItemMenu } from './Paneel';
 import OnderleggerGrepen from './OnderleggerGrepen';
 import { zetOnderleggers, naarLokaal, pasAan, pasAanVast, planTransform, nieuweOnderlegger, dxfGeojson, laadDxf, pdfLijnen, bewaarVectorOnderlegger } from './onderlegger';
 import StroomPaneel from './StroomPaneel';
@@ -1658,6 +1658,7 @@ export default function Editor({ planId }) {
   const tipRef = useRef(null);
   const getypt = useRef('');
   const [ctxMenu, setCtxMenu] = useState(null); // { x, y, lngLat, id }
+  const [meerHier, setMeerHier] = useState(null); // Meer-menu geopend vanuit rechtsklik: { top, bottom, left, right } op het scherm
   const [verleng, setVerleng] = useState(null); // { id, kant: 'begin' | 'einde' | null }
   const [knipId, setKnipId] = useState(null);
   const [evenwijdigOpen, setEvenwijdigOpen] = useState(null); // id
@@ -5385,6 +5386,13 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
       case 'kopieer': kopieer(sel); break;
       case 'verbergen': wijzigItem(it.id, { verborgen: true }); try { tdRef.current?.deselectFeature(it.id); } catch {} setGeselecteerd(null); setTimeout(syncTd, 0); setMelding('Item verborgen. Terug zichtbaar maken via Lagen (oogje bij het item).'); break;
       case 'vastzetten': wijzigItem(it.id, { vergrendeld: !it.vergrendeld }); setTimeout(syncTd, 0); break;
+      case 'leverpunt': {
+        // Zelfde als bij rechtsklik: het leverpunt van dit item openen, of er een nieuw aanduiden op de kaart.
+        const lp = leverpuntVan(leverpunten, it.id);
+        if (lp) { const g = st.current.geselecteerd; if (g) { try { tdRef.current?.deselectFeature(g); } catch {} } setGeselecteerd(null); setExtra([]); setLever({ id: lp.id }); }
+        else { setLeverKies({ soort: 'nieuw', ids: sel }); setMelding(sel.length > 1 ? 'Klik waar ze gelost worden, of klik op een bestaand leverpunt.' : 'Klik waar het gelost wordt, of klik op een bestaand leverpunt.'); }
+        break;
+      }
       case 'iso': if (it.groep_id) { setIso(it.groep_id); setGeselecteerd(null); setExtra([]); } break;
       case 'groep-naam': if (it.groep_id) vraagGroepNaam(it.groep_id); break;
       case 'binnen-weg': {
@@ -6201,9 +6209,18 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                   if (it) {
                     const lijn = it.geometrie?.type === 'LineString';
                     return <>
+                      {schrijven && (
+                        <div className="fm-ctxbalk" role="toolbar" aria-label="Acties">
+                          <button type="button" data-tip="Dupliceren" aria-label="Dupliceren" onClick={() => dupliceer(it.id)}><Icoon naam="kopie" maat={16} /></button>
+                          <button type="button" data-tip="Kopiëren" aria-label="Kopiëren" onClick={() => kopieer([it.id])}><Icoon naam="document" maat={16} /></button>
+                          <button type="button" data-tip="Verbergen" aria-label="Verbergen" onClick={() => { wijzigItem(it.id, { verborgen: true }); try { tdRef.current?.deselectFeature(it.id); } catch {} setGeselecteerd(null); setTimeout(syncTd, 0); }}><Icoon naam="oogdicht" maat={16} /></button>
+                          <button type="button" data-tip={it.vergrendeld ? 'Losmaken' : 'Vastzetten'} aria-label={it.vergrendeld ? 'Losmaken' : 'Vastzetten'} className={it.vergrendeld ? 'aan' : ''} onClick={() => { wijzigItem(it.id, { vergrendeld: !it.vergrendeld }); setTimeout(syncTd, 0); }}><Icoon naam={it.vergrendeld ? 'slot' : 'slotopen'} maat={16} /></button>
+                          <button type="button" data-tip="Verwijderen" aria-label="Verwijderen" onClick={() => verwijderItems([it.id])}><Icoon naam="prullenbak" maat={16} /></button>
+                        </div>
+                      )}
                       <div className="fm-ctxkop">{it.naam || elementenMap.get(it.element_id)?.naam || it.soort}</div>
-                      {schrijven && !it.velden?.binnen && (() => { const lp = leverpuntVan(leverpunten, it.id); return <button onClick={() => { setCtxMenu(null); if (lp) { const g = st.current.geselecteerd; if (g) { try { tdRef.current?.deselectFeature(g); } catch {} } setGeselecteerd(null); setExtra([]); setLever({ id: lp.id }); } else { setLeverKies({ soort: 'nieuw', ids: [it.id] }); setMelding('Klik waar het gelost wordt, of klik op een bestaand leverpunt.'); } }}>{lp ? `${leverTitel(lp)} openen` : 'Leverpunt…'}</button>; })()}
-                      <div className="fm-menukop">Hier</div>
+                      <div className="fm-menukop">Hier, op deze plek</div>
+                      {schrijven && !it.velden?.binnen && (() => { const lp = leverpuntVan(leverpunten, it.id); return <button onClick={() => { setCtxMenu(null); if (lp) { const g = st.current.geselecteerd; if (g) { try { tdRef.current?.deselectFeature(g); } catch {} } setGeselecteerd(null); setExtra([]); setLever({ id: lp.id }); } else { setLeverKies({ soort: 'nieuw', ids: [it.id] }); setMelding('Klik waar het gelost wordt, of klik op een bestaand leverpunt.'); } }}>{lp ? `${leverTitel(lp)} openen` : 'Leverpunt hier…'}</button>; })()}
                       {lijn && <button onClick={() => knipLijn(it.id, ctxMenu.lngLat)}><Icoon naam="schaar" maat={14} />Hier knippen</button>}
                       {lijn && schrijven && !it.parameters?.openingen?.length && <button onClick={() => { setCtxMenu(null); knikLijn(it.id, ctxMenu.lngLat); }}><Icoon naam="verder" maat={14} />Hier een knooppunt toevoegen</button>}
                       {lijn && schrijven && <button onClick={() => { setCtxMenu(null); aftakking(it.id, ctxMenu.lngLat); }}><Icoon naam="verder" maat={14} />Hier aftakken (zelfde soort)</button>}
@@ -6224,18 +6241,12 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                       {it.geometrie?.type === 'Point' && <button onClick={() => { wijzigItem(it.id, { parameters: { ...(it.parameters || {}), vlag: !it.parameters?.vlag || undefined } }); setCtxMenu(null); }}><span style={{ display: 'inline-block', width: 14, height: 10, background: '#FACC15', clipPath: 'polygon(0 0,100% 50%,0 100%)', marginRight: 2 }} />{it.parameters?.vlag ? 'Gele vlag weg' : 'Gele vlag erop'}</button>}
                       <button title="Opent Google Street View in een nieuw tabblad" onClick={() => openStreetView(ctxMenu.lngLat, it.geometrie?.type === 'Point' && it.parameters?.richting != null ? it.parameters.richting : mapRef.current?.getBearing?.())}><Icoon naam="streetview" maat={14} />Street View hier</button>
                       <div className="fm-menukop">Dit item</div>
-                      <button onClick={() => dupliceer(it.id)}><Icoon naam="kopie" maat={14} />Dupliceren</button>
-                      <button onClick={() => kopieer([it.id])}>Kopiëren</button>
-                      <button onClick={() => wijzigItem(it.id, { vergrendeld: !it.vergrendeld })}><Icoon naam={it.vergrendeld ? 'slotopen' : 'slot'} maat={14} />{it.vergrendeld ? 'Ontgrendelen' : 'Vergrendelen'}</button>
-                      <button onClick={() => { wijzigItem(it.id, { verborgen: true }); try { tdRef.current?.deselectFeature(it.id); } catch {} setGeselecteerd(null); setTimeout(syncTd, 0); }}><Icoon naam="oogdicht" maat={14} />Verbergen</button>
-                      <div className="fm-menukop">Volgorde</div>
                       <button onClick={() => actie('voor')}><Icoon naam="voor" maat={14} />Naar voren</button>
                       <button onClick={() => actie('achter')}><Icoon naam="achter" maat={14} />Naar achteren</button>
                       {lijn && <div className="fm-menukop">Lijn</div>}
                       {lijn && <button onClick={() => setEvenwijdigOpen(it.id)}><Icoon naam="evenwijdig" maat={14} />Evenwijdige kopie…</button>}
                       {lijn && <button onClick={() => { setVerleng({ id: it.id, kant: null }); setGereedschap('verleng'); }}><Icoon naam="verder" maat={14} />Verder tekenen</button>}
-                      <hr />
-                      <button className="gevaar" onClick={() => verwijderItems([it.id])}><Icoon naam="prullenbak" maat={14} />Verwijderen</button>
+                      {schrijven && it.id === st.current.geselecteerd && <><hr /><button onClick={() => setMeerHier({ top: ctxMenu.y, bottom: ctxMenu.y + (mapRef.current?.getContainer().getBoundingClientRect().top || 0), left: ctxMenu.x, right: ctxMenu.x + 240 + (mapRef.current?.getContainer().getBoundingClientRect().left || 0) })}><Icoon naam="meer" maat={14} />Meer acties…</button></>}
                     </>;
                   }
                   return <>
@@ -6252,6 +6263,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               </div>
             </div>
           )}
+          {meerHier && item && <ItemMenu item={item} el={elementenMap.get(item.element_id)} open onSluit={() => setMeerHier(null)} onActie={(a2, arg2) => paneelActie(a2, arg2)} inGroep={!!item.groep_id} iso={!!iso} anker={meerHier} />}
           {evenwijdigOpen && (() => {
             const it = items.find((x) => x.id === evenwijdigOpen);
             if (!it) return null;
