@@ -41,7 +41,8 @@ export function useMobiliteit(data, items, elementenMap, lagenMap) {
       const r = mobBerekening({ plan: data.plan, items, lagenMap, elementenMap });
       // Per dag: de politie wil de status van elke parking en zone per dag zien.
       const perDag = (r.inst.dagen || []).map((d) => ({ ...d, r: mobBerekening({ plan: data.plan, items, lagenMap, elementenMap, dag: d.id }) }));
-      return Object.assign(Object.create(r), { perDag });
+      // Samengevoegde doelgroepen (bv. Bezoekers): in de link de delen tonen of enkel het totaal (optie van de link).
+      return Object.assign(Object.create(r), { perDag, samenDeel: data.link.opties.mob_samen_deel !== false });
     } catch (e) { console.warn('mobiliteit', e); return null; }
   }, [data, items, elementenMap, lagenMap]);
 }
@@ -247,14 +248,22 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
     <div className="voorwie" data-open={voorWieOpen ? '1' : '0'}>
       {balk(`Voor wie${dagNaam ? ` op ${dagNaam}` : ''}`, voorWieOpen, () => setVoorWieOpen((o) => !o))}
       {voorWieOpen && <div className={`vk${metVerwacht ? '' : ' kort'}`}><span /> {metVerwacht && <span className="r">Verwacht</span>}<span className="r">Beschikbaar</span>{metVerwacht && <span className="r">Over</span>}</div>}
-      {voorWieOpen && r.perDoelgroep.map((x) => { const over = x.verwacht > 0 ? x.plaatsen - x.verwacht : null; return (
+      {voorWieOpen && r.perDoelgroep.map((x) => { const over = x.verwacht > 0 ? x.plaatsen - x.verwacht : null; return [
         <div key={x.naam} className={`vr${metVerwacht ? '' : ' kort'}`}>
           <span><b>{x.naam}</b><small> {x.n} {x.n === 1 ? 'Parking' : 'Parkings'}</small></span>
           {metVerwacht && <span className="r">{x.verwacht > 0 ? g0(x.verwacht) : ''}</span>}
           <span className="r"><b>{g0(x.plaatsen)}</b></span>
           {metVerwacht && <span className={`r${over != null && over < 0 ? ' tekort' : ''}`}>{over == null ? '' : over < 0 ? `${g0(-over)} te weinig` : g0(over)}</span>}
-        </div>
-      ); })}
+        </div>,
+        ...(x.leden && rAlle.samenDeel ? x.leden.map((y) => (
+          <div key={`${x.naam}/${y.naam}`} className={`vr deel${metVerwacht ? '' : ' kort'}`}>
+            <span style={{ paddingLeft: 16 }}>{y.naam}<small> {y.n} {y.n === 1 ? 'Parking' : 'Parkings'}</small></span>
+            {metVerwacht && <span className="r" />}
+            <span className="r">{g0(y.plaatsen)}</span>
+            {metVerwacht && <span className="r" />}
+          </div>
+        )) : []),
+      ]; })}
     </div>
   ) : null;
 

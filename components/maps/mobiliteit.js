@@ -362,7 +362,7 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
     perDoelgroep: (() => { const m = new Map(); for (const p of parkings) { if (teltAls(p) !== 'wagens' || p.dicht) continue; const k = (p.mob.doelgroep || '').trim() || 'Zonder doelgroep'; const x = m.get(k) || { naam: k, plaatsen: 0, n: 0 }; x.plaatsen += p.plaatsen; x.n += 1; m.set(k, x); }
       // Verwacht aantal voertuigen per doelgroep op deze dag (ingevuld in de fiche): staat naast wat er beschikbaar is.
       for (const [k, n] of Object.entries((dagId && inst.verwacht?.[dagId]) || {})) { if (!(Number(n) > 0)) continue; const x = m.get(k) || { naam: k, plaatsen: 0, n: 0 }; x.verwacht = Number(n); m.set(k, x); }
-      return [...m.values()].sort((a, b) => b.plaatsen - a.plaatsen); })(),
+      return samenvoegen([...m.values()], inst.doelgroepSamen); })(),
     // Wat daarvan alleen een schatting uit de oppervlakte is (parkings zonder opgegeven of geteld aantal).
     plaatsenGeschat: parkings.filter((p) => teltAls(p) === 'wagens').reduce((t, p) => t + (p.samen != null ? 0 : p.delen.reduce((u, x) => u + (x.bron === 'geschat' ? x.plaatsen : 0), 0)), 0),
     parkingsGeschat: parkings.filter((p) => teltAls(p) === 'wagens' && p.samen == null && p.delen.some((x) => x.bron === 'geschat')).length,
@@ -491,4 +491,23 @@ export function mobKeuzeItems(r, keuze) {
     if (srt && srt !== 'parking' && uit[srt] === false) set.delete(it.id);
   }
   return [...set];
+}
+
+// Doelgroepen samenvoegen (bv. Publiek + VIP = Bezoekers): de groep telt de delen op, de delen staan erin (leden).
+// De parkings houden hun eigen doelgroep; dit is enkel een optelling voor het overzicht, de deellink en de PDF.
+export function samenvoegen(rijen, samen = []) {
+  const per = new Map(rijen.map((x) => [x.naam.trim().toLowerCase(), x]));
+  const gebruikt = new Set(); const uit = [];
+  for (const g of Array.isArray(samen) ? samen : []) {
+    const leden = (g.leden || []).map((n) => per.get(String(n).trim().toLowerCase())).filter((x) => x && !gebruikt.has(x.naam));
+    if (!g.naam || !leden.length) continue;
+    leden.forEach((x) => gebruikt.add(x.naam));
+    // Verwacht kan op de groep zelf ingevuld zijn (fiche › Mobiliteit › Voor wie); anders de som van de delen.
+    const eigen = per.get(String(g.naam).trim().toLowerCase());
+    if (eigen && !eigen.plaatsen) gebruikt.add(eigen.naam);
+    const verwacht = eigen?.verwacht && !eigen.plaatsen ? eigen.verwacht : leden.reduce((t, x) => t + (x.verwacht || 0), 0);
+    uit.push({ naam: g.naam, id: g.id, plaatsen: leden.reduce((t, x) => t + x.plaatsen, 0), n: leden.reduce((t, x) => t + x.n, 0), ...(verwacht ? { verwacht } : {}), leden: [...leden].sort((a, b) => b.plaatsen - a.plaatsen) });
+  }
+  for (const x of rijen) if (!gebruikt.has(x.naam)) uit.push(x);
+  return uit.sort((a, b) => b.plaatsen - a.plaatsen);
 }

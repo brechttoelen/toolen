@@ -4261,3 +4261,8 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 .fm-planwp .fm-blok > summary .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fm-planwp-rij { flex-wrap: wrap; row-gap: 0; }
 .fm-planwp-rij .s { order: 3; flex-basis: 100%; max-width: none; }
+/* Doelgroepen samenvoegen (L1) */
+.fm-mob-samenknop { margin-left: auto; height: 24px; font-size: 11px; letter-spacing: 0; }
+.fm-mob-samen { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: #F5F8FF; border-bottom: 1px solid var(--fm-rand); }
+.fm-mob-samengroep .fm-mobkaart-rij.deel { padding-left: 24px; color: #344054; }
+.fm-mob-samengroep .fm-mobkaart-rij .fm-x { border: 0; background: none; color: var(--fm-grijs); cursor: pointer; font-size: 14px; padding: 0 0 0 6px; }

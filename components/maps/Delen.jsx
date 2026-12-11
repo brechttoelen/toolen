@@ -652,7 +652,7 @@ export default function Delen({
                   <>
                     <b className="fm-dl-h">Mobiliteit instellen</b>
                     <span className="fm-dl-k">Tonen</span>
-                    {toggles([[!!link.opties?.mob_contact, 'Contactgegevens van parkingeigenaars', () => zetOptie('mob_contact', !link.opties?.mob_contact)], [!!link.opties?.opmerkingen, 'Opmerkingen lezen en plaatsen', () => zetOptie('opmerkingen', !link.opties?.opmerkingen)]])}
+                    {toggles([[!!link.opties?.mob_contact, 'Contactgegevens van parkingeigenaars', () => zetOptie('mob_contact', !link.opties?.mob_contact)], ...((plan?.instellingen?.mobiliteit?.doelgroepSamen || []).length ? [[link.opties?.mob_samen_deel !== false, 'Opsplitsing van samengevoegde doelgroepen (bv. Publiek en VIP onder Bezoekers)', () => zetOptie('mob_samen_deel', link.opties?.mob_samen_deel === false)]] : []), [!!link.opties?.opmerkingen, 'Opmerkingen lezen en plaatsen', () => zetOptie('opmerkingen', !link.opties?.opmerkingen)]])}
                     {(() => {
                       // Wat in deze link zit: alles, of een keuze van zones en parkings. Wat er niet in zit, wordt niet meegestuurd.
                       const k = d.mob_keuze || null; const keuze = !!k; const r = keuze ? mobR() : null;

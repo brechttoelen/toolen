@@ -4,7 +4,7 @@
 // plaatsen, parkings, shuttles met hun capaciteit en fietsstallingen. Verkeer en Wegwijzers hebben hun eigen paneel.
 import Blok from './blok';
 import Info from './info';
-import { DagKnoppen, Knoppen } from './paneelstijl';
+import { DagKnoppen, Knoppen, Chips } from './paneelstijl';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { ModusKeuze } from './SignalisatiePaneel';
 import { mobBerekening, mobVan, groepenUitLagen, KLEUREN, M2_PER_PLAATS, MARGE_M, TELT, teltAls, mobTypes, DAG_FUNCTIE, heeftDagFunctie, loopTekst, LOOP_NAAM } from './mobiliteit';
@@ -112,8 +112,8 @@ function DagTabs({ planId, dag, perDag, cijfer }) {
 // De kaart van één parking (zoals in het ontwerp): zone, plaatsen op de gekozen dag, delen, per dag, aanrijroute,
 // shuttle en materiaal. Alles om te lezen; instellen gebeurt onder "Aanpassen".
 // Een blok op de kaart: kop met telling, inhoud eronder. Met `klap` is het in te klappen (lange lijsten staan dicht).
-function Regel({ titel, tel = null, klap = false, open = true, children }) {
-  const kop = <><span>{titel}</span>{tel != null && <small>{tel}</small>}</>;
+function Regel({ titel, tel = null, klap = false, open = true, rechts = null, children }) {
+  const kop = <><span>{titel}</span>{tel != null && <small>{tel}</small>}{rechts}</>;
   if (klap) return <details className="fm-mobkaart-blok" open={open}><summary className="titel">{kop}</summary><div className="inhoud">{children}</div></details>;
   return <div className="fm-mobkaart-blok"><div className="titel">{kop}</div><div className="inhoud">{children}</div></div>;
 }
@@ -682,6 +682,7 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
   const perDag = usePerDag(plan, items, lagenMap, elementenMap);
   const r = (perDag.find((d) => d.id === (dag || null)) || perDag[0]).r;
   const [open, setOpenRuw] = useState(false);
+  const [samen, setSamen] = useState(null); // doelgroepen samenvoegen: { naam, leden }
   const setOpen = (v) => { setOpenRuw(v); onInstel?.(v && zone ? zone : null); };
   if (!r) return null;
   const g = zone ? r.groepen.find((x) => x.id === zone) : null;
@@ -712,8 +713,28 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
             <DagTabs planId={plan.id} dag={r.dag} perDag={perDag} cijfer={(rr) => rr.plaatsen - rr.plaatsenGeschat} />
             </div>
             {r.nodig != null && <div className="fm-sub" style={{ color: zeker < r.nodig ? '#B91C1C' : '#15803D' }}>{zeker < r.nodig ? `${g0(r.nodig - zeker)} te weinig (nodig ${g0(r.nodig)})` : `nodig ${g0(r.nodig)}`}</div>}
-            <Regel titel="Per doelgroep">
-              {r.perDoelgroep.map((x) => <div key={x.naam} className="fm-mobkaart-rij"><span>{x.naam}<small className="afrit"> · {x.n} parking{x.n === 1 ? '' : 's'}</small></span><b>{g0(x.plaatsen)}</b></div>)}
+            <Regel titel="Per doelgroep" rechts={!ro && !samen && r.perDoelgroep.length > 1 ? <button type="button" className="fm-knop klein fm-mob-samenknop" onClick={() => setSamen({ naam: 'Bezoekers', leden: [] })}>Samenvoegen</button> : null}>
+              {samen && (() => {
+                const alle = r.perDoelgroep.flatMap((x) => (x.leden ? x.leden : [x])).filter((x) => x.naam !== 'Zonder doelgroep');
+                const som = alle.filter((x) => samen.leden.includes(x.naam)).reduce((t, x) => t + x.plaatsen, 0);
+                const ok = samen.naam.trim() && samen.leden.length > 1;
+                return (
+                  <div className="fm-mob-samen">
+                    <label className="fm-veld">Naam<input value={samen.naam} onChange={(e) => setSamen({ ...samen, naam: e.target.value })} autoFocus /></label>
+                    <div className="fm-veld">Welke doelgroepen
+                      <Chips label="Doelgroepen" opties={alle.map((x) => ({ k: x.naam, naam: x.naam, aan: samen.leden.includes(x.naam) }))} onWissel={(k, aan) => setSamen({ ...samen, leden: aan ? [...samen.leden, k] : samen.leden.filter((y) => y !== k) })} />
+                    </div>
+                    <button type="button" className="fm-knop zwart" disabled={!ok} onClick={() => { const rest = (inst.doelgroepSamen || []).map((g) => ({ ...g, leden: (g.leden || []).filter((n) => !samen.leden.includes(n)) })).filter((g) => g.leden.length > 1); zetInst({ doelgroepSamen: [...rest, { id: nieuwId(), naam: samen.naam.trim(), leden: samen.leden }] }); setSamen(null); }}>{ok ? `Samenvoegen · ${g0(som)} plaatsen` : 'Kies minstens twee doelgroepen'}</button>
+                    <button type="button" className="fm-knop" onClick={() => setSamen(null)}>Annuleren</button>
+                  </div>
+                );
+              })()}
+              {r.perDoelgroep.map((x) => (x.leden ? (
+                <div key={x.naam} className="fm-mob-samengroep">
+                  <div className="fm-mobkaart-rij"><span><b>{x.naam}</b><small className="afrit"> · {x.leden.map((y) => y.naam).join(' + ')} · {x.n} parking{x.n === 1 ? '' : 's'}</small></span><b>{g0(x.plaatsen)}</b>{!ro && <button type="button" className="fm-x" title="Samenvoeging opheffen" aria-label={`${x.naam} opheffen`} onClick={() => zetInst({ doelgroepSamen: (inst.doelgroepSamen || []).filter((g) => g.id !== x.id && g.naam !== x.naam) })}>×</button>}</div>
+                  {x.leden.map((y) => <div key={y.naam} className="fm-mobkaart-rij deel"><span>{y.naam}<small className="afrit"> · {y.n} parking{y.n === 1 ? '' : 's'}</small></span><span>{g0(y.plaatsen)}</span></div>)}
+                </div>
+              ) : <div key={x.naam} className="fm-mobkaart-rij"><span>{x.naam}<small className="afrit"> · {x.n} parking{x.n === 1 ? '' : 's'}</small></span><b>{g0(x.plaatsen)}</b></div>))}
               {!r.perDoelgroep.length && <div className="leeg">Nog geen open parkings{opDag}.</div>}
               {r.andere.map((x) => <div key={x.k} className="fm-mobkaart-rij"><span>{x.naam}<small className="afrit"> · niet in het totaal</small></span><b>{g0(x.plaatsen)}</b></div>)}
             </Regel>
