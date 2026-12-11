@@ -4277,3 +4277,7 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 
 /* Een item aanwijzen voor een paneel: vangt de klik op boven de kaart */
 .fm-kieslaag { position: absolute; inset: 0; z-index: 5; cursor: crosshair; background: transparent; }
+
+/* Export zonder percentage: een balk die heen en weer loopt */
+.fm-exportlade-balk.los i { width: 35%; animation: fm-lade-los 1.2s ease-in-out infinite alternate; }
+@keyframes fm-lade-los { from { margin-left: 0; } to { margin-left: 65%; } }

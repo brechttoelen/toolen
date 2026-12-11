@@ -222,10 +222,18 @@ export function rittenUitPlanning({ plan, leveringen = [], items = [], leveranci
   const ophalingen = vrij.filter((l) => l.soort === 'ophaling');
   let nr = lijst.reduce((m, l) => Math.max(m, Number(l.nr) || 0), 0);
   const uit = [];
-  for (const l of vrij.filter((x) => x.soort !== 'ophaling').sort((a, b) => iso(a).localeCompare(iso(b)))) {
-    const ids = (l.item_ids || []).filter((id) => im.has(id)); const punt = midden(ids); if (!punt) continue;
-    const o = ophalingen.find((x) => (x.item_ids || []).some((id) => ids.includes(id)));
-    uit.push({ id: `pl:${l.id}`, nr: ++nr, punt, naam: l.naam || '', leverancier, bestemming: OP_PLEK, opPlek: true, dag: iso(l), uur: uur(l.uur_van), uur_tot: uur(l.uur_tot), ophaal_dag: iso(o), ophaal_uur: uur(o?.uur_van), items: ids, extra: [], levering_id: l.id, ophaling_id: o?.id || null });
+  // Eén rit per dag en uur: leveringen op hetzelfde moment komen samen op één blad, met al hun plekken.
+  const perMoment = new Map();
+  for (const l of vrij.filter((x) => x.soort !== 'ophaling').sort((a, b) => iso(a).localeCompare(iso(b)) || uur(a.uur_van).localeCompare(uur(b.uur_van)))) {
+    const ids = (l.item_ids || []).filter((id) => im.has(id)); if (!ids.length) continue;
+    const k = `${iso(l)}|${uur(l.uur_van)}`;
+    const g = perMoment.get(k) || { l, ids: [], namen: [] }; g.ids.push(...ids); if (l.naam && !g.namen.includes(l.naam)) g.namen.push(l.naam); perMoment.set(k, g);
+  }
+  for (const { l, ids, namen } of perMoment.values()) {
+    const punt = midden(ids); if (!punt) continue;
+    const os = ophalingen.filter((x) => (x.item_ids || []).some((id) => ids.includes(id))).sort((a, b) => iso(a).localeCompare(iso(b)));
+    const o = os[os.length - 1] || null;
+    uit.push({ id: `pl:${l.id}`, nr: ++nr, punt, naam: namen.join(' · '), leverancier, bestemming: OP_PLEK, opPlek: true, dag: iso(l), uur: uur(l.uur_van), uur_tot: uur(l.uur_tot), ophaal_dag: iso(o), ophaal_uur: uur(o?.uur_van), items: [...new Set(ids)], extra: [], levering_id: l.id, ophaling_id: o?.id || null });
   }
   return uit;
 }

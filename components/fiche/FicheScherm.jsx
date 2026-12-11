@@ -25,6 +25,7 @@ import { SkeletFiche } from '../Skelet';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icoon } from '../maps/iconen';
 import Delen from '../maps/Delen';
+import ExportVoortgang from '../maps/ExportVoortgang';
 
 const TAB_GELDIG = (t) => ALLE_TABS.some(([k]) => k === t);
 // Tabs die samen onder één hoofdtab staan, met een tweede rij eronder. Met maar één lid blijft het een gewone tab.
@@ -70,6 +71,7 @@ export default function FicheScherm({ planId }) {
   return (
     <div className="pf">
       <AppDialogen />
+      <ExportVoortgang />
       <div className={`pf-kop ${actief !== 'overzicht' ? 'compact' : ''}`}>
         <div className="pf-kruimel"><a href="/maps">Overzicht</a><span>/</span><span>{event?.naam || plan.editie_naam || 'Zonder event'}</span></div>
         <div className="pf-kopregel">

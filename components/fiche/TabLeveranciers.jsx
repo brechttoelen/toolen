@@ -12,6 +12,7 @@ import { useUrlStaat, zetUrl } from '../urlStaat';
 import { opId, euro, getal, getalTekst } from './data';
 import { uurKort, leesUur, volgorde } from './dagen';
 import { rittenUitPlanning } from './materiaal';
+import { metExportLade } from './exportLade';
 import { STATUS_LEV, EENHEDEN, materiaalVan, leveranciersOpKaart, betrokken, matTekst, itemsVanLevering, somVan,
   bestelRijen, samenvatting, stand, momentKort, momentCel, momentNaam, dagVerschil, locatieTekst, namenTekst, regelsVan, maakEcht, zetMoment, zetVast, splitsPerLocatie } from './bestelling';
 import { maakXlsx, bewaarBestand } from '../maps/tabelExport';
@@ -192,11 +193,11 @@ export default function TabLeveranciers({ f }) {
     if (lev) await voegLevToe(lev.id);
   };
   useExportVraag({ excel: () => exportAlles() });
-  const exportAlles = async () => {
+  const exportAlles = () => metExportLade('Excel leveranciers', async () => {
     const overzicht = { naam: 'Overzicht', rijen: [['Leverancier', 'Wat', 'Status', 'Regels', 'Besteld', 'Geplaatst', 'Eerste levering', 'Laatste ophaling', 'Opvolgen', ...(fin ? ['Offerte', 'Factuur', 'Verschil'] : [])],
       ...rijen.map((r) => [r.lev.naam, r.x.wat || '', STATUS_LEV.find((s) => s[0] === r.x.status)?.[1] || '', r.s.regels, r.s.telbaar ? r.s.besteld : '', r.s.telbaar ? r.s.geplaatst : '', momentCel(f.plan, r.s.eerste), momentCel(f.plan, r.s.laatste), r.s.punten.map((p) => p.t).join('; '), ...(fin ? [r.offT ?? '', r.facT ?? '', r.verschil ?? ''] : [])])] };
     bewaarBestand(await maakXlsx([overzicht, ...tellingAlle(f, rijen), ...rijen.map((r) => excelBlad(f, r.lev, r.x))]), `leveranciers ${f.plan.naam}.xlsx`);
-  };
+  }).catch(() => {});
 
   const zonderLev = useMemo(() => zonderLeverancier(f), [f.items, f.elementen, f.lagen]); // eslint-disable-line react-hooks/exhaustive-deps
   const naarBestelling = (naam) => { const r = rijen.find((x) => x.lev.naam.toLowerCase() === String(naam).toLowerCase()); if (r) { if (r.x.id) zetUrl({ weergave: null, zonder: null, lev: r.x.id }); else { setWeergave('lijst'); openLijn(r); } } };
@@ -212,7 +213,7 @@ export default function TabLeveranciers({ f }) {
     return (
       <div className="pf-romp">
         <Bestelling f={f} sl={gekozen.x} lev={gekozen.lev} s={gekozen.s} suggesties={suggesties} terug={() => setOpen(null)}
-          onExcel={async () => bewaarBestand(await maakXlsx([excelBlad(f, gekozen.lev, gekozen.x), ...tellingBladen(f, gekozen.lev, gekozen.x), waarBlad(f, gekozen.lev)]), `${gekozen.lev.naam} ${f.plan.naam}.xlsx`)} />
+          onExcel={() => metExportLade(`Excel ${gekozen.lev.naam}`, async () => bewaarBestand(await maakXlsx([excelBlad(f, gekozen.lev, gekozen.x), ...tellingBladen(f, gekozen.lev, gekozen.x), waarBlad(f, gekozen.lev)]), `${gekozen.lev.naam} ${f.plan.naam}.xlsx`)).catch(() => {})} />
       </div>
     );
   }
@@ -363,9 +364,9 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
   const heeftLeverpunten = leverLijst(f.plan).some((l) => String(l.leverancier || '').trim().toLowerCase() === lev.naam.trim().toLowerCase());
   const pdfBasis = () => ({ plan: f.plan, items: (f.items || []).filter((i) => !i.vast), lagen: f.lagen || [], elementenMap: new Map(metTekeningen(f.elementen || []).map((e) => [e.id, e])), bestelregels: (f.d.bestelregels || []).filter((r) => r.site_leverancier_id === sl.id), leveringen: f.d.leveringen || [],
     ritten: rittenUitPlanning({ plan: f.plan, leveringen: (f.d.leveringen || []).filter((l) => l.site_leverancier_id === sl.id), items: (f.items || []).filter((i) => !i.vast && !i.verborgen), leverancier: lev.naam }) });
-  const leverplanDoc = async () => { try { const m = await import('../maps/leverPdf'); await m.leverplanPdf({ ...pdfBasis(), leverancier: leverLijst(f.plan).find((l) => String(l.leverancier || '').trim().toLowerCase() === lev.naam.trim().toLowerCase())?.leverancier || lev.naam }); } catch (e) { f.meld?.(`Het leverplan kon niet gemaakt worden: ${e?.message || e}`); } };
+  const leverplanDoc = async () => { try { await metExportLade(`Leverplan ${lev.naam}`, async (voortgang) => { const m = await import('../maps/leverPdf'); await m.leverplanPdf({ ...pdfBasis(), voortgang, leverancier: leverLijst(f.plan).find((l) => String(l.leverancier || '').trim().toLowerCase() === lev.naam.trim().toLowerCase())?.leverancier || lev.naam }); }); } catch (e) { f.meld?.(`Het leverplan kon niet gemaakt worden: ${e?.message || e}`); } };
   const dossierDoc = async () => {
-    try { const m = await import('../maps/dossierPdf'); const basis = pdfBasis(); const g = await m.dossierGegevens(basis); await m.dossierPdf({ ...basis, partij: lev.naam, delen: {}, beheerders: /^(stad|gemeente)\b/i.test(lev.naam) ? g.beheerders.filter((x) => x === 'stad') : [], gegevens: g }); }
+    try { await metExportLade(`Dossier ${lev.naam}`, async (voortgang) => { const m = await import('../maps/dossierPdf'); const basis = pdfBasis(); voortgang('Gegevens verzamelen…'); const g = await m.dossierGegevens(basis); await m.dossierPdf({ ...basis, partij: lev.naam, delen: {}, beheerders: /^(stad|gemeente)\b/i.test(lev.naam) ? g.beheerders.filter((x) => x === 'stad') : [], gegevens: g, voortgang }); }); }
     catch (e) { f.meld?.(`Het dossier kon niet gemaakt worden: ${e?.message || e}`); }
   };
   const lvMap = opId(f.d.leveringen);
@@ -486,13 +487,13 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
     const std = f.plan?.instellingen?.leveranciers || null;
     return materiaalRegels({ plan: f.plan, leverancier: lev.naam, items: (f.items || []).filter((i) => !i.vast), elementenMap, lagenMap: new Map((f.lagen || []).map((l) => [l.id, l])), herkomst: (i) => herkomstVan(i, elementenMap.get(i.element_id), std), bestelregels: (f.d.bestelregels || []).filter((r) => r.site_leverancier_id === sl.id), leveringen: f.d.leveringen || [] });
   };
-  const lijstExcel = async () => {
+  const lijstExcel = () => metExportLade(`Excel ${lev.naam}`, async () => {
     const { lijstRijen } = await import('./lijstPdf');
     const rijen = lijstRijen(await lijstRegels());
     const kop = ['Omschrijving', 'Aantal', 'Eenheid', 'Levering', 'Uur', 'Ophaling', 'Uur', 'Locatie', 'Opmerking'];
     const lijst = { naam: 'Lijst', rijen: [kop, ...rijen.map((r) => [r.wat, r.n, r.eenheid === 'm' ? 'm' : 'st', r.levering, r.leveringUur || '', r.ophaling, r.ophalingUur || '', r.locatie, r.opmerking])] };
     bewaarBestand(await maakXlsx([lijst, waarBlad(f, lev)]), `${lev.naam} ${f.plan.naam}.xlsx`);
-  };
+  }).catch(() => {});
   const deelAdres = sl.deel_token && typeof window !== 'undefined' ? `${window.location.origin}/d/l/${sl.deel_token}` : '';
   const deel = () => metBezig(async () => {
     let token = sl.deel_token;
@@ -559,7 +560,7 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
           <Documenten opties={[
             ['Excel', 'De lijst: omschrijving, aantal, levering, ophaling, locatie en opmerking, en per item waar het staat', lijstExcel],
             ...(weergave === 'klassiek' ? [['Bestelregels', 'Excel: de bestelregels zoals vroeger (aantal, wat, groep, locatie)', onExcel]] : []),
-            ...(heeftLeverpunten ? [['Leverplan', 'PDF: per levering een blad met kaartje van het leverpunt, foto en lijst', leverplanDoc]] : []),
+            ...(heeftLeverpunten || (f.d.leveringen || []).some((l) => l.site_leverancier_id === sl?.id) ? [['Leverplan', 'PDF: per levering een blad met kaartje van het leverpunt, foto en lijst', leverplanDoc]] : []),
             ['Dossier', 'PDF: materialen en reserveringen, leverplan, en de stroomkasten en waterpunten die je van hen gebruikt', dossierDoc],
             ...(s ? [[sl.deel_token ? 'Deellink kopiëren' : 'Deellink maken', 'De leverfiche online, zonder login: de lijst zoals ze laatst in de fiche stond', deel]] : []),
           ]} bezig={bezig} naam={lev.naam} />

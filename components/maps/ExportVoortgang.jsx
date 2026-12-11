@@ -31,12 +31,12 @@ export default function ExportVoortgang() {
         <div key={x.k} className={`fm-exportlade-rij${x.fout ? ' fout' : x.klaar ? ' klaar' : ''}`}>
           <div className="fm-exportlade-kop">
             <strong>{x.naam || 'PDF'}</strong>
-            <span>{x.fout ? 'Mislukt' : x.klaar ? 'Klaar' : `${x.pct || 0} %`}</span>
+            <span>{x.fout ? 'Mislukt' : x.klaar ? 'Klaar' : x.pct == null ? 'Bezig' : `${x.pct} %`}</span>
             {(x.klaar || x.fout) && <button type="button" aria-label="Sluiten" onClick={() => weg(x.k)}>×</button>}
           </div>
-          {!x.klaar && !x.fout && <div className="fm-exportlade-balk"><i style={{ width: `${Math.max(3, x.pct || 0)}%` }} /></div>}
+          {!x.klaar && !x.fout && <div className={`fm-exportlade-balk${x.pct == null ? ' los' : ''}`}><i style={x.pct == null ? undefined : { width: `${Math.max(3, x.pct || 0)}%` }} /></div>}
           <div className="fm-exportlade-tekst">
-            {x.fout ? x.fout : x.klaar ? (x.meldingen?.length ? x.meldingen.join(' ') : 'De PDF staat in je downloads.') : x.tekst}
+            {x.fout ? x.fout : x.klaar ? (x.meldingen?.length ? x.meldingen.join(' ') : (x.naam || '').startsWith('Excel') ? 'Het bestand staat in je downloads.' : 'De PDF staat in je downloads.') : x.tekst}
           </div>
           {!x.klaar && !x.fout && exportVensters.get(x.k) && <button type="button" className="fm-exportlade-link" onClick={() => { try { exportVensters.get(x.k).focus(); } catch {} }}>Tabblad tonen</button>}
         </div>

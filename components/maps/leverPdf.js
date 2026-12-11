@@ -13,7 +13,7 @@ import { naarGeojson, kaartLagen, zorgVoorPatronen, herkomstVan } from './stijl'
 import { publiekeUrl } from './db';
 import { materiaalRegels } from '../fiche/materiaal';
 import { tekenLijst } from '../fiche/lijstPdf';
-import { leverLijst, leverLabel, leverInhoud, plekkenVan, perLeverancier, wanneerTekst, ophaalTekst, leverKader, leverGeojson, LEVER_KLEUR, mapsUrl, isOpPlek } from './leverpunten';
+import { leverLijst, leverLabel, leverInhoud, plekkenVan, perLeverancier, wanneerTekst, ophaalTekst, leverKader, leverGeojson, LEVER_KLEUR, mapsUrl } from './leverpunten';
 
 const W = 210; const H = 297; const M = 14; const B = W - 2 * M; const PX = 7;
 const GRIJS = [91, 100, 114]; const LIJN = [208, 213, 221]; const ZWART = [16, 24, 40]; const ORANJE = [180, 83, 9];
@@ -80,13 +80,6 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
   if (enkel) { const lp = alle.find((l) => l.id === enkel); groepen = groepen.map((g) => ({ ...g, punten: g.punten.filter((p) => p.id === enkel) })).filter((g) => g.punten.length); if (!lp) throw new Error('dit leverpunt bestaat niet meer'); }
   else if (leverancier) groepen = groepen.filter((g) => g.naam === leverancier);
   if (!groepen.length) throw new Error('geen leverpunten voor deze leverancier');
-  // Een rit op de plek met meerdere plekken: één blad per plek, met het kaartje, de QR en de coördinaten van die plek.
-  const middenVan = (g) => { const xs = []; const ys = []; const loop = (c) => { if (typeof c[0] === 'number') { xs.push(c[0]); ys.push(c[1]); } else c.forEach(loop); }; try { loop(g.coordinates); } catch { return null; } return xs.length ? [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2] : null; };
-  groepen = groepen.map((g) => ({ ...g, punten: g.punten.flatMap((lp) => {
-    const ids = (lp.items || []).filter((id) => itemsMap.get(id) && !itemsMap.get(id).verborgen);
-    if (!isOpPlek(lp) || ids.length < 2) return [lp];
-    return ids.map((id, k) => { const it = itemsMap.get(id); return { ...lp, items: [id], ...(k ? { extra: [] } : {}), punt: (it.geometrie && middenVan(it.geometrie)) || lp.punt, naam: it.naam || lp.naam }; });
-  }) }));
 
   const doc = bestaand || new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
   const tekst = (t, x, y, { maat = 9, vet = false, kleur = ZWART, rechts = false, breed = null } = {}) => {
