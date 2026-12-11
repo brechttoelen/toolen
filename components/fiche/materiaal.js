@@ -7,7 +7,7 @@
 // Groeperen (op soort, leverpunt, levermoment) verandert enkel hoe dezelfde regels getoond worden.
 // De functies hieronder zijn puur: ze geven de nieuwe lijst leverpunten en reserveringen terug, plus welke
 // leveringen gewijzigd zijn (die moeten opnieuw naar de planning) en welke verdwenen zijn.
-import { leverLijst, leverInhoud, leverExtra, plekVan, nieuweLevering, maakLeverpunt, koppel, ontkoppel, wijzigLeverpunt } from '../maps/leverpunten';
+import { OP_PLEK, leverLijst, leverInhoud, leverExtra, plekVan, nieuweLevering, maakLeverpunt, koppel, ontkoppel, wijzigLeverpunt } from '../maps/leverpunten';
 import { reserveringenVan, verdeel, nieuwReserveringId } from './reserveringen';
 import { datumVan, isoDag } from './dagen';
 
@@ -206,4 +206,26 @@ export function naarNieuwLeverpunt(staat, punt, velden, regels) {
     st = { ...st, lijst: u.lijst, res: u.res }; (u.geraakt || []).forEach((g) => geraakt.add(g)); weg.push(...(u.weg || []));
   }
   return { lijst: st.lijst, res: st.res, geraakt: [...geraakt].filter((id) => st.lijst.some((l) => l.id === id)), weg, lp };
+}
+
+// Leveringen uit de planning zonder leverpunt (op de plek: rijplaten, tenten) als ritten voor het leverplan en het
+// dossier: zelfde vorm als een leverpunt (opPlek), met dag, uur en ophaling uit de planning. Elke rit krijgt daar
+// zijn eigen blad (en één blad per plek).
+export function rittenUitPlanning({ plan, leveringen = [], items = [], leverancier = '' }) {
+  const lijst = leverLijst(plan);
+  const bezet = new Set(lijst.flatMap((l) => [l.levering_id, l.ophaling_id]).filter(Boolean));
+  const iso = (l) => { const d = l ? datumVan(plan, l.anker, l.dag) : null; return d ? isoDag(d) : ''; };
+  const uur = (t) => String(t || '').slice(0, 5);
+  const im = new Map(items.map((i) => [i.id, i]));
+  const midden = (ids) => { const xs = []; const ys = []; const loop = (c) => { if (typeof c[0] === 'number') { xs.push(c[0]); ys.push(c[1]); } else c.forEach(loop); }; for (const id of ids) { const g = im.get(id)?.geometrie; if (g) try { loop(g.coordinates); } catch { /* */ } } return xs.length ? [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2] : null; };
+  const vrij = leveringen.filter((l) => !bezet.has(l.id) && (l.item_ids || []).some((id) => im.has(id)));
+  const ophalingen = vrij.filter((l) => l.soort === 'ophaling');
+  let nr = lijst.reduce((m, l) => Math.max(m, Number(l.nr) || 0), 0);
+  const uit = [];
+  for (const l of vrij.filter((x) => x.soort !== 'ophaling').sort((a, b) => iso(a).localeCompare(iso(b)))) {
+    const ids = (l.item_ids || []).filter((id) => im.has(id)); const punt = midden(ids); if (!punt) continue;
+    const o = ophalingen.find((x) => (x.item_ids || []).some((id) => ids.includes(id)));
+    uit.push({ id: `pl:${l.id}`, nr: ++nr, punt, naam: l.naam || '', leverancier, bestemming: OP_PLEK, opPlek: true, dag: iso(l), uur: uur(l.uur_van), uur_tot: uur(l.uur_tot), ophaal_dag: iso(o), ophaal_uur: uur(o?.uur_van), items: ids, extra: [], levering_id: l.id, ophaling_id: o?.id || null });
+  }
+  return uit;
 }

@@ -35,3 +35,20 @@ describe('planning overnemen', () => {
     expect(regelsVoor(d, [items[0]]).map(momentSleutel).sort()).toEqual(['lev:L1', 'taak:t1:d1']);
   });
 });
+
+import { rittenUitPlanning } from '../components/fiche/materiaal';
+describe('dossier: ritten op de plek uit de planning', () => {
+  it('een rit per levering zonder leverpunt, met de ophaling van dezelfde plekken', () => {
+    const p = { ...plan, instellingen: { leverpunten: [{ id: 'x', nr: 3, punt: [0, 0], levering_id: 'BEZET' }] } };
+    const leveringen = [
+      { id: 'L1', soort: 'levering', anker: 'start', dag: -3, uur_van: '08:00:00', naam: 'Zone A', item_ids: ['a', 'b'] },
+      { id: 'O1', soort: 'ophaling', anker: 'einde', dag: 2, uur_van: '07:00:00', item_ids: ['a', 'b'] },
+      { id: 'BEZET', soort: 'levering', anker: 'start', dag: -1, item_ids: ['c'] },
+    ];
+    const r = rittenUitPlanning({ plan: p, leveringen, items, leverancier: 'D-plates' });
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ nr: 4, naam: 'Zone A', opPlek: true, uur: '08:00', ophaal_uur: '07:00', items: ['a', 'b'], levering_id: 'L1', ophaling_id: 'O1' });
+    expect(r[0].dag).toMatch(/^2027-01-2/);
+    expect(r[0].punt).toEqual([3, 51]);
+  });
+});

@@ -11,6 +11,7 @@ import Toewijzen, { zonderLeverancier } from './Toewijzen';
 import { useUrlStaat, zetUrl } from '../urlStaat';
 import { opId, euro, getal, getalTekst } from './data';
 import { uurKort, leesUur, volgorde } from './dagen';
+import { rittenUitPlanning } from './materiaal';
 import { STATUS_LEV, EENHEDEN, materiaalVan, leveranciersOpKaart, betrokken, matTekst, itemsVanLevering, somVan,
   bestelRijen, samenvatting, stand, momentKort, momentCel, momentNaam, dagVerschil, locatieTekst, namenTekst, regelsVan, maakEcht, zetMoment, zetVast, splitsPerLocatie } from './bestelling';
 import { maakXlsx, bewaarBestand } from '../maps/tabelExport';
@@ -360,7 +361,8 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
   const [kaartRij, setKaartRij] = useState(null);   // rij waaronder de luchtfoto openstaat
   // Leverplan en dossier: dezelfde PDF's als in Delen → Exporteren, meteen voor deze leverancier.
   const heeftLeverpunten = leverLijst(f.plan).some((l) => String(l.leverancier || '').trim().toLowerCase() === lev.naam.trim().toLowerCase());
-  const pdfBasis = () => ({ plan: f.plan, items: (f.items || []).filter((i) => !i.vast), lagen: f.lagen || [], elementenMap: new Map(metTekeningen(f.elementen || []).map((e) => [e.id, e])), bestelregels: (f.d.bestelregels || []).filter((r) => r.site_leverancier_id === sl.id), leveringen: f.d.leveringen || [] });
+  const pdfBasis = () => ({ plan: f.plan, items: (f.items || []).filter((i) => !i.vast), lagen: f.lagen || [], elementenMap: new Map(metTekeningen(f.elementen || []).map((e) => [e.id, e])), bestelregels: (f.d.bestelregels || []).filter((r) => r.site_leverancier_id === sl.id), leveringen: f.d.leveringen || [],
+    ritten: rittenUitPlanning({ plan: f.plan, leveringen: (f.d.leveringen || []).filter((l) => l.site_leverancier_id === sl.id), items: (f.items || []).filter((i) => !i.vast && !i.verborgen), leverancier: lev.naam }) });
   const leverplanDoc = async () => { try { const m = await import('../maps/leverPdf'); await m.leverplanPdf({ ...pdfBasis(), leverancier: leverLijst(f.plan).find((l) => String(l.leverancier || '').trim().toLowerCase() === lev.naam.trim().toLowerCase())?.leverancier || lev.naam }); } catch (e) { f.meld?.(`Het leverplan kon niet gemaakt worden: ${e?.message || e}`); } };
   const dossierDoc = async () => {
     try { const m = await import('../maps/dossierPdf'); const basis = pdfBasis(); const g = await m.dossierGegevens(basis); await m.dossierPdf({ ...basis, partij: lev.naam, delen: {}, beheerders: /^(stad|gemeente)\b/i.test(lev.naam) ? g.beheerders.filter((x) => x === 'stad') : [], gegevens: g }); }

@@ -70,8 +70,9 @@ async function fotoData(pad) {
 }
 
 // leverancier: naam (of null voor alle); enkel: id van één leverpunt (dan alleen dat blad).
-export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new Map(), leverancier = null, enkel = null, voortgang = () => {}, bewaren = true, doc: bestaand = null, zonderOverzicht = false, bestelregels = [], leveringen = [] }) {
-  const alle = leverLijst(plan);
+export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new Map(), leverancier = null, enkel = null, voortgang = () => {}, bewaren = true, doc: bestaand = null, zonderOverzicht = false, bestelregels = [], leveringen = [], ritten = [] }) {
+  // ritten: leveringen uit de planning zonder leverpunt (op de plek), in de vorm van een leverpunt.
+  const alle = [...leverLijst(plan), ...ritten];
   if (!alle.length) throw new Error('er zijn nog geen leverpunten');
   const lagenMap = new Map(lagen.map((l) => [l.id, l]));
   const itemsMap = new Map(items.map((i) => [i.id, i]));

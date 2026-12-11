@@ -50,7 +50,7 @@ export async function dossierGegevens({ plan, items, lagen = [], elementenMap = 
 }
 export const beheerderNaam = (b) => BEHEER_NAAM[b] || b;
 
-export async function dossierPdf({ plan, items, lagen = [], elementenMap = new Map(), partij, delen = {}, beheerders = [], gegevens = null, voortgang = () => {}, bestelregels = [], leveringen = [] }) {
+export async function dossierPdf({ plan, items, lagen = [], elementenMap = new Map(), partij, delen = {}, beheerders = [], gegevens = null, voortgang = () => {}, bestelregels = [], leveringen = [], ritten = [] }) {
   const naam = String(partij || '').trim(); if (!naam) throw new Error('kies voor wie het dossier is');
   voortgang('Gegevens ophalen…');
   const g = gegevens || await dossierGegevens({ plan, items, lagen, elementenMap });
@@ -60,7 +60,7 @@ export async function dossierPdf({ plan, items, lagen = [], elementenMap = new M
   const std = plan?.instellingen?.leveranciers || null;
   const soorten = soortenOverzicht({ plan, leverancier: naam, items, elementenMap, lagenMap: g.lagenMap, herkomst: (i) => herkomstVan(i, elementenMap.get(i.element_id), std) });
   const regels = materiaalRegels({ plan, leverancier: naam, items: items.filter((i) => !i.vast), elementenMap, lagenMap: g.lagenMap, herkomst: (i) => herkomstVan(i, elementenMap.get(i.element_id), std), bestelregels, leveringen });
-  const punten = leverLijst(plan).filter((l) => klein(l.leverancier) === klein(naam)).sort((a, b) => (a.nr || 0) - (b.nr || 0));
+  const punten = [...leverLijst(plan).filter((l) => klein(l.leverancier) === klein(naam)), ...ritten].sort((a, b) => (a.nr || 0) - (b.nr || 0));
   if (!soorten.length && !regels.length && !punten.length && !stroom.length && !water.length) throw new Error(`er staat niets van ${naam} in dit plan`);
 
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
@@ -140,7 +140,7 @@ export async function dossierPdf({ plan, items, lagen = [], elementenMap = new M
 
     if (delen.leverplan !== false && punten.length) {
       if (eerste) blad(`Dossier ${naam}`, [plan.naam, plan.editie_naam, plan.locatie].filter(Boolean).join(' · '));
-      await leverplanPdf({ plan, items, lagen, elementenMap, leverancier: naam, doc, bewaren: false, zonderOverzicht: true, voortgang: (t) => voortgang(`Leverplan · ${t}`) });
+      await leverplanPdf({ plan, items, lagen, elementenMap, leverancier: naam, ritten, doc, bewaren: false, zonderOverzicht: true, voortgang: (t) => voortgang(`Leverplan · ${t}`) });
       eerste = false;
     }
 

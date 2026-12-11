@@ -10,6 +10,8 @@ import { herkomstVan } from '../maps/stijl';
 import { publiekeUrl } from '../maps/db';
 import { leverLijst, leverLabel, leverTitel, plekkenVan, plekVan, wijzigLeverpunt, wanneerTekst, ophaalTekst, LEVER_KLEUR } from '../maps/leverpunten';
 import NieuwLeverpunt from './NieuwLeverpunt';
+import OpenRegel from './OpenRegel';
+import { Icoon } from '../maps/iconen';
 import { leverNaarPlanning } from '../maps/leverPlanning';
 import { materiaalRegels, verplaats, zetRegel, wisRegel, nieuweRegel, naarNieuwLeverpunt } from './materiaal';
 import { lijstRijen } from './lijstPdf';
@@ -41,6 +43,7 @@ export default function BestelLijst({ f, lev, sl = null }) {
   const [split, setSplit] = useState(null); // { id, n, plek, dag, ophaal }
   const [nieuw, setNieuw] = useState(null); // { wat, aantal, plek, dag, ophaal, opmerking }
   const [bezig, setBezig] = useState(false);
+  const [uit, setUit] = useState(null); // id van de regel die openstaat (plekken, kaartje, inplannen)
   const [nieuwLp, setNieuwLp] = useState(null); // id van de regel waaronder het vak Nieuw leverpunt openstaat
 
   const b = useMemo(() => {
@@ -127,9 +130,13 @@ export default function BestelLijst({ f, lev, sl = null }) {
     return (
       <div key={r.id}>
         <div style={{ display: 'grid', gridTemplateColumns: KOL, gap: 8, padding: '7px 14px', borderTop: '1px solid #EEF0F3', alignItems: 'center', background: open ? '#F5F8FF' : undefined, boxShadow: open ? 'inset 3px 0 0 #101828' : undefined }}>
-          <div style={{ minWidth: 0 }}>
+          <div style={{ minWidth: 0, display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+            {vrij && r.kaart && (r.ids || []).length > 0 && <button type="button" aria-expanded={uit === r.id} aria-label={`${r.wat}: plekken tonen`} onClick={() => setUit(uit === r.id ? null : r.id)}
+              style={{ border: 0, background: 'none', padding: '2px 0 0', cursor: 'pointer', color: '#101828', flex: 'none', display: 'inline-flex', transform: `rotate(${uit === r.id ? -90 : 180}deg)` }}><Icoon naam="chevronlinks" maat={16} /></button>}
+          <div style={{ minWidth: 0, flex: 1 }}>
             <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.wat}>{r.wat}</span>
-            <span style={{ color: r.res ? LET : G, fontSize: 12 }}>{r.bestel ? ['Uit de bestelling', r.locatie].filter(Boolean).join(' · ') : r.res ? `Reservering van ${r.gereserveerd.toLocaleString('nl-BE')}${r.verdeeld ? `, ${r.verdeeld.toLocaleString('nl-BE')} al over leverpunten verdeeld` : ''}` : r.kaart ? `Op de kaart${r.moment ? ` · ${r.moment}` : r.lagen.length ? ` · ${r.lagen.join(', ')}` : ''}` : 'Niet op de kaart'}</span>
+            <span style={{ color: r.res ? LET : G, fontSize: 12 }}>{r.bestel ? ['Uit de bestelling', r.locatie].filter(Boolean).join(' · ') : r.res ? `Reservering van ${r.gereserveerd.toLocaleString('nl-BE')}${r.verdeeld ? `, ${r.verdeeld.toLocaleString('nl-BE')} al over leverpunten verdeeld` : ''}` : r.kaart ? `Op de kaart${r.moment ? ` · ${r.moment}` : `${vrij && (r.ids || []).length > 1 ? ` · ${r.ids.length} plekken` : ''}${r.lagen.length ? ` · ${r.lagen.join(', ')}` : ''}`}` : 'Niet op de kaart'}</span>
+          </div>
           </div>
           {r.kaart ? <span style={{ ...veld, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', fontWeight: 700, background: '#F7F8FA' }} title="Volgt de kaart">{r.aantal.toLocaleString('nl-BE')}{r.eenheid === 'm' ? ' m' : ''}</span>
             : <Vak label={`Aantal ${r.wat}`} rechts waarde={String(r.aantal)} uit={!s || bezig} onZet={(v) => zet(r, { aantal: Math.max(0, Math.round(Number(v.replace(',', '.')) || 0)) })} />}
@@ -147,6 +154,7 @@ export default function BestelLijst({ f, lev, sl = null }) {
             {s && !r.kaart && <button type="button" aria-label={`${r.wat} weghalen`} title="Weghalen" disabled={bezig} onClick={() => wis(r)} style={{ ...link, color: G, fontWeight: 400 }}>×</button>}
           </span>
         </div>
+        {uit === r.id && <OpenRegel f={f} lev={lev} sl={sl} r={r} elementenMap={b.elementenMap} lagenMap={b.lagenMap} />}
         {splitOpen && (
           <div style={{ display: 'grid', gridTemplateColumns: '90px minmax(0, 1.4fr) 150px 150px auto', gap: 10, padding: '10px 14px 12px', alignItems: 'end', background: '#F5F8FF', borderTop: '1px solid #EEF0F3' }}>
             <label style={lab}>Aantal<input style={{ ...veld, textAlign: 'right' }} inputMode="numeric" value={split.n} autoFocus onChange={(e) => setSplit({ ...split, n: e.target.value })} /></label>
