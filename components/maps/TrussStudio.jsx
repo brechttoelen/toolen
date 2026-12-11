@@ -1,4 +1,6 @@
 'use client';
+import Blok from './blok';
+import { Rij } from './paneelstijl';
 import Info from './info';
 import TerugKnop from './TerugKnop';
 
@@ -804,7 +806,7 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
           {schrijven && stukken.length > 0 && (
             <button className={`fm-knop klein${tekenD ? ' zwart' : ''}`} title="Druk op het frame waar het doek moet komen en sleep een rechthoek; hij kleeft aan de randen van de truss" onClick={() => { setTekenD((x) => !x); setTrek(null); setPlaats(null); setSpook(null); }}>{tekenD ? 'Doek tekenen · aan' : 'Doek tekenen'}</button>
           )}
-          {tekenD && <span className="fm-sub">Druk op het frame en sleep een rechthoek waar het doek moet komen. Het kleeft aan de randen van de truss. Esc = stoppen.</span>}
+          {tekenD && <span className="fm-sub">Sleep een rechthoek op het frame<Info>Druk op het frame en sleep een rechthoek waar het doek moet komen. Het kleeft aan de randen van de truss. Esc = stoppen.</Info></span>}
           {schrijven && (() => {
             // Doek op één of meer liggende stukken op één lijn (Shift + klik = de hele bovenligger kiezen).
             const lig = gekozen.filter((x) => !x.op); if (!lig.length || lig.length !== gekozen.length) return null;
@@ -844,7 +846,7 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
                       {veld('Hoogte', dk.z1 - dk.z0, (v) => zet({ z0: dk.z1 - Math.max(0.1, v) }))}
                       {veld('Van links', dk.s0 - links, (v) => { const b = dk.s1 - dk.s0; zet({ s0: links + v, s1: links + v + b }); })}
                       {veld('Van onder', dk.z0 - vloer, (v) => { const h = dk.z1 - dk.z0; zet({ z0: vloer + Math.max(0, v), z1: vloer + Math.max(0, v) + h }); })}
-                      <span className="fm-sub">Van links = vanaf de buitenkant van het frame, van onder = vanaf de vloer.</span>
+                      <span className="fm-sub">Maten in m<Info>Van links = vanaf de buitenkant van het frame, van onder = vanaf de vloer.</Info></span>
                     </>
                   );
                 })() : (<>
@@ -865,22 +867,22 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
                   </div>
                 )}
                 {schrijven && <div className="fm-ws-acties"><button className="fm-knop klein" onClick={() => zet({ voor: dk[doekKant], achter: dk[doekKant] })} disabled={!dk[doekKant]}>Op beide kanten</button><button className="fm-knop klein" style={{ color: '#B4123A' }} onClick={() => { zetDoeken(doekLijst.filter((d) => d.id !== dk.id)); setSelDoek(null); }}>Doek weg</button></div>}
-                {!ontwerpen.length && <span className="fm-sub">Nog geen truss-doeken: voeg ze toe in de werkruimte Branding (drager truss).</span>}
+                {!ontwerpen.length && <span className="fm-sub">Nog geen truss-doeken<Info>Voeg ze toe in de werkruimte Branding (drager truss).</Info></span>}
               </>
             );
           })()}
           <span style={{ flex: 1 }} />
-          <div className="fm-kop">Plannen van de leverancier</div>
-          <StellingPlannen planId={it.plan_id} itemId={it.id} schrijven={schrijven} soort="trussplan" wie="trussleverancier" compact />
-          <div className="fm-kop">Stuklijst</div>
-          <div className="fm-ws-lijst">
-            {Object.entries(telling.stukken).sort((a, b) => Number(b[0]) - Number(a[0])).map(([L, n]) => <div key={L}><span>Truss {getal(L)} m</span><b>{n}</b></div>)}
-            {Object.entries(telling.hoeken).sort().map(([n, k]) => <div key={n}><span>{n} ({Math.round(TY.B * 100)} cm)</span><b>{k}</b></div>)}
-            {telling.voet > 0 && <div><span>Baseplate</span><b>{telling.voet}</b></div>}
-            {doekLijst.length > 0 && <div><span>Doeken</span><b>{doekLijst.length}</b></div>}
+          <Blok titel="Plannen van de leverancier" open={false}>
+            <StellingPlannen planId={it.plan_id} itemId={it.id} schrijven={schrijven} soort="trussplan" wie="trussleverancier" compact />
+          </Blok>
+          <Blok titel="Stuklijst" open={false} teller={Object.keys(telling.stukken).length + Object.keys(telling.hoeken).length || null} samen={stukken.length ? `${telling.kg} kg` : 'Nog niets'}>
+            {Object.entries(telling.stukken).sort((a, b) => Number(b[0]) - Number(a[0])).map(([L, n]) => <Rij key={L} label={`Truss ${getal(L)} m`} waarde={n} />)}
+            {Object.entries(telling.hoeken).sort().map(([n, k]) => <Rij key={n} label={n} sub={`${Math.round(TY.B * 100)} cm`} waarde={k} />)}
+            {telling.voet > 0 && <Rij label="Baseplate" waarde={telling.voet} />}
+            {doekLijst.length > 0 && <Rij label="Doeken" waarde={doekLijst.length} />}
             {!stukken.length && <span className="fm-sub">Nog niets gebouwd.</span>}
-            {stukken.length > 0 && <div><span>Gewicht (± incl. blokken en baseplates)</span><b>{telling.kg} kg</b></div>}
-          </div>
+            {stukken.length > 0 && <Rij label="Gewicht" sub="± met blokken en baseplates" waarde={`${telling.kg} kg`} />}
+          </Blok>
         </aside>
       </div>
     </div>,

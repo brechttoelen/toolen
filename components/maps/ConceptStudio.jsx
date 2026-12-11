@@ -5,6 +5,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
+import Blok from './blok';
+import Info from './info';
+import { Rij, Knoppen, Gevaar, Schakelaar, Samenvatting } from './paneelstijl';
 import TerugKnop from './TerugKnop';
 import { useBouwerSchild, schildProps } from './bouwerschild';
 import { webglKan } from './StellingStudio';
@@ -404,10 +407,12 @@ export default function ConceptStudio({ midden, items, elementen, elementenMap, 
           </div>
           {tab === 'truss' ? (
             <div>
-              <div className="fm-sub" style={{ margin: '4px 0 8px' }}>Kies de maat en sleep een vorm op het plan; doeken en details zet je in de trussbouwer.</div>
-              <label className="fm-sub" style={{ display: 'block' }}>Breedte <input type="number" min="1" max="20" step="0.5" value={trussMaat.W} onChange={(e) => setTrussMaat({ ...trussMaat, W: Number(e.target.value) || 6 })} style={{ width: 60 }} /> m</label>
-              <label className="fm-sub" style={{ display: 'block' }}>Hoogte <input type="number" min="1" max="10" step="0.5" value={trussMaat.H} onChange={(e) => setTrussMaat({ ...trussMaat, H: Number(e.target.value) || 4 })} style={{ width: 60 }} /> m</label>
-              <label className="fm-sub" style={{ display: 'block', margin: '4px 0 8px' }}><input type="checkbox" checked={trussMaat.zwart} onChange={(e) => setTrussMaat({ ...trussMaat, zwart: e.target.checked })} /> Zwart gelakt</label>
+              <div className="fm-raster2" style={{ marginBottom: 6 }}>
+                <label className="fm-veld">Breedte (m)<input type="number" min="1" max="20" step="0.5" value={trussMaat.W} onChange={(e) => setTrussMaat({ ...trussMaat, W: Number(e.target.value) || 6 })} /></label>
+                <label className="fm-veld">Hoogte (m)<input type="number" min="1" max="10" step="0.5" value={trussMaat.H} onChange={(e) => setTrussMaat({ ...trussMaat, H: Number(e.target.value) || 4 })} /></label>
+              </div>
+              <Schakelaar label="Zwart gelakt" aan={trussMaat.zwart} onWissel={(aan) => setTrussMaat({ ...trussMaat, zwart: aan })} />
+              <div className="fm-sub" style={{ margin: '4px 0 8px' }}>Sleep een vorm op het plan<Info>Doeken en details zet je in de trussbouwer.</Info></div>
               <div className="fm-cb-lijst">
                 {[['portaal', 'Portaal', 'twee torens met een ligger'], ['kubus', 'Kubus', 'vier poten, liggers boven en onder'], ['toren', 'Toren', 'één toren']].map(([k, n, u]) => (
                   <button key={k} type="button" draggable={schrijven} className="fm-cb-kaart" title={`${n}: ${u} · sleep op het plan`} onDragStart={(ev) => { lijstSleep.current = { truss: k }; ev.dataTransfer.setData('text/fm-concept', k); ev.dataTransfer.effectAllowed = 'copy'; }}>
@@ -429,34 +434,29 @@ export default function ConceptStudio({ midden, items, elementen, elementenMap, 
         <aside className="fm-ws-rechts">
           {gekozen ? (
             <>
-              <div className="fm-cb-gekozen"><div><b>{gekozen.it.naam || gekozen.el?.naam || 'Item'}</b><span className="fm-sub">{SOORT_NAAM[gekozen.soort]}{gekozen.v ? ` · verdieping ${gekozen.v}` : ''}{gekozen.it.groep_id && leden(gekozen).length > 1 ? ` · groep van ${leden(gekozen).length}` : ''}{gekozen.inZone ? '' : ' · buiten de zone'}</span></div></div>
-              {gekozen.inZone && <label className="fm-check" style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '6px 0' }}><input type="checkbox" checked={!uitgezet.has(gekozen.id)} onChange={(e) => setUitgezet((u) => { const n = new Set(u); if (e.target.checked) n.delete(gekozen.id); else n.add(gekozen.id); return n; })} /> Tonen in 3D</label>}
-              {schrijven && <>
-                <div className="fm-cb-zijden" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
-                  <button type="button" className="fm-knop klein" onClick={() => draaiMet(-15)}>−15°</button>
-                  <button type="button" className="fm-knop klein" onClick={() => draaiMet(90)}>90°</button>
-                  <button type="button" className="fm-knop klein" onClick={() => draaiMet(15)}>+15°</button>
-                </div>
-                {plaat && <div style={{ margin: '8px 0' }}>
-                  <div className="fm-kop">Vloer leggen</div>
-                  <label className="fm-sub" style={{ display: 'block' }}>Lengte <input type="number" min={plaat[0]} step={plaat[0]} value={Math.round(gekozen.L * 100) / 100} onChange={(e) => zetMaat(Number(e.target.value) || plaat[0], gekozen.B)} style={{ width: 70 }} /> m</label>
-                  <label className="fm-sub" style={{ display: 'block' }}>Breedte <input type="number" min={plaat[1]} step={plaat[1]} value={Math.round(gekozen.B * 100) / 100} onChange={(e) => zetMaat(gekozen.L, Number(e.target.value) || plaat[1])} style={{ width: 70 }} /> m</label>
-                  <div className="fm-sub">{Math.round(gekozen.L / plaat[0])} × {Math.round(gekozen.B / plaat[1])} = {Math.round(gekozen.L / plaat[0]) * Math.round(gekozen.B / plaat[1])} platen van {plaat[0].toLocaleString('nl-BE')} × {plaat[1].toLocaleString('nl-BE')} m · {(gekozen.L * gekozen.B).toLocaleString('nl-BE', { maximumFractionDigits: 1 })} m²</div>
-                </div>}
-                {['unit', 'tent', 'truss', 'wand'].includes(gekozen.soort) && <button type="button" className="fm-knop zwart" style={{ width: '100%', margin: '8px 0' }} onClick={() => onBewerk(gekozen.id)}>
-                  {gekozen.soort === 'unit' ? 'Stapelen, trappen, branding: containerbouwer' : gekozen.soort === 'tent' ? 'Wanden, doeken, vloer: tentbouwer' : gekozen.soort === 'wand' ? 'Frames en doeken: wandbouwer' : 'Stukken en doeken: trussbouwer'}
-                </button>}
-                <button type="button" className="fm-knop klein" style={{ width: '100%' }} onClick={() => { onWeg([gekozen.id]); setSel(null); }}>Weghalen</button>
-              </>}
-              <p className="fm-sub" style={{ marginTop: 10 }}>Het item staat gewoon op het plan. Verschuif met slepen (op het plan of in de 3D) of met de pijltjes.</p>
+              <Samenvatting groot={gekozen.it.naam || gekozen.el?.naam || 'Item'} klein={[SOORT_NAAM[gekozen.soort], gekozen.v ? `verdieping ${gekozen.v}` : '', gekozen.it.groep_id && leden(gekozen).length > 1 ? `groep van ${leden(gekozen).length}` : '', gekozen.inZone ? '' : 'buiten de zone'].filter(Boolean).join(' · ')} />
+              <Blok titel="Item" vast info="Het item staat gewoon op het plan. Verschuif met slepen (op het plan of in de 3D) of met de pijltjes.">
+                {gekozen.inZone && <Schakelaar label="Tonen in 3D" aan={!uitgezet.has(gekozen.id)} onWissel={(aan) => setUitgezet((u) => { const n = new Set(u); if (aan) n.delete(gekozen.id); else n.add(gekozen.id); return n; })} />}
+                {schrijven && <div className="fm-veld">Draaien<Knoppen><button type="button" className="fm-knop" onClick={() => draaiMet(-15)}>−15°</button><button type="button" className="fm-knop" onClick={() => draaiMet(90)}>90°</button><button type="button" className="fm-knop" onClick={() => draaiMet(15)}>+15°</button></Knoppen></div>}
+              </Blok>
+              {schrijven && plaat && (
+                <Blok titel="Vloer leggen" vast>
+                  <div className="fm-raster2">
+                    <label className="fm-veld">Lengte (m)<input type="number" min={plaat[0]} step={plaat[0]} value={Math.round(gekozen.L * 100) / 100} onChange={(e) => zetMaat(Number(e.target.value) || plaat[0], gekozen.B)} /></label>
+                    <label className="fm-veld">Breedte (m)<input type="number" min={plaat[1]} step={plaat[1]} value={Math.round(gekozen.B * 100) / 100} onChange={(e) => zetMaat(gekozen.L, Number(e.target.value) || plaat[1])} /></label>
+                  </div>
+                  <Rij label={`${Math.round(gekozen.L / plaat[0]) * Math.round(gekozen.B / plaat[1])} platen`} sub={`${plaat[0].toLocaleString('nl-BE')} × ${plaat[1].toLocaleString('nl-BE')} m`} waarde={`${(gekozen.L * gekozen.B).toLocaleString('nl-BE', { maximumFractionDigits: 1 })} m²`} />
+                </Blok>
+              )}
+              {schrijven && ['unit', 'tent', 'truss', 'wand'].includes(gekozen.soort) && <button type="button" className="fm-knop zwart" onClick={() => onBewerk(gekozen.id)}>
+                {gekozen.soort === 'unit' ? 'Containerbouwer' : gekozen.soort === 'tent' ? 'Tentbouwer' : gekozen.soort === 'wand' ? 'Wandbouwer' : 'Trussbouwer'}
+              </button>}
+              {schrijven && <Gevaar onKlik={() => { onWeg([gekozen.id]); setSel(null); }}>Weghalen</Gevaar>}
             </>
           ) : (
-            <div className="fm-sub">
-              <p><b>Conceptbouwer</b></p>
-              <p>Het blauwe kader op het plan is de zone die je in 3D ziet. Sleep de hoeken om ze groter of kleiner te maken; wat erbuiten staat, is op het plan vaag en zit niet in de 3D.</p>
-              <p>Sleep tenten, vloer, truss en containers uit de lijst op het plan of in de 3D.</p>
-              <p>Klik een item aan om het te draaien, te verbergen in 3D, weg te halen of verder in te stellen in zijn eigen bouwer.</p>
-            </div>
+            <Blok titel="Conceptbouwer" vast info="Het blauwe kader op het plan is de zone die je in 3D ziet. Sleep de hoeken om ze groter of kleiner te maken; wat erbuiten staat, is op het plan vaag en zit niet in de 3D. Klik een item aan om het te draaien, te verbergen in 3D, weg te halen of verder in te stellen in zijn eigen bouwer.">
+              <span className="fm-sub">Sleep tenten, vloer, truss en containers uit de lijst op het plan of in de 3D.</span>
+            </Blok>
           )}
         </aside>
       </div>

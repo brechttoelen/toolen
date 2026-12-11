@@ -1,4 +1,7 @@
 'use client';
+import Info from './info';
+import Blok from './blok';
+import { Rij, Chips, Schakelaar } from './paneelstijl';
 import TerugKnop from './TerugKnop';
 
 // Tentbouwer: de vorm van een tent in 3D. Sleep een wand op een zijde (of klik), kies het dak per travee.
@@ -786,7 +789,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
             <div className="fm-sb-rij">Masten <div className="fm-segment">{[1, 2, 3, 4, 5, 6].map((n) => <button key={n} disabled={!schrijven} className={stretchMasten(m, t).length === n ? 'aan' : ''} onClick={() => zet({ ...t, mastN: n, mastHs: [] })}>{n}</button>)}</div></div>
             <label className="fm-veld">Masthoogte (m)<input type="number" step="0.1" min="2.5" max="10" disabled={!schrijven} value={t.mastH ?? m.nok} onChange={(e) => zet({ ...t, mastH: Number(e.target.value) > 0 ? Number(e.target.value) : undefined, mastHs: [] })} /></label>
             {stretchMasten(m, t).length > 1 && <div className="fm-tb-terras">{stretchMasten(m, t).map((ms, k) => <label key={k}>Mast {k + 1}<input type="number" step="0.1" min="2.5" max="10" disabled={!schrijven} value={t.mastHs?.[k] ?? ms.h} onChange={(e) => zetMastH(k, e.target.value)} /></label>)}</div>}
-            <div className="fm-sub">Rand per zijde: hoogte van de randpalen (m), of het doek tot op de grond.</div>
+            <div className="fm-sub">Rand per zijde<Info>Rand per zijde: hoogte van de randpalen (m), of het doek tot op de grond.</Info></div>
             <div className="fm-tb-terras">{[['L', 'Links'], ['R', 'Rechts'], ['V', 'Voor'], ['A', 'Achter']].map(([z, n]) => (
               <label key={z}>{n}<input type="number" step="0.1" min="1" max="5" disabled={!schrijven || !!t.grond?.[z]} value={t.rand?.[z] ?? RAND_H} onChange={(e) => zet({ ...t, rand: { ...(t.rand || {}), [z]: Number(e.target.value) > 0 ? Number(e.target.value) : undefined } })} />
                 <span className="fm-tb-grond"><input type="checkbox" disabled={!schrijven} checked={!!t.grond?.[z]} onChange={(e) => zet({ ...t, grond: { ...(t.grond || {}), [z]: e.target.checked || undefined } })} />grond</span></label>
@@ -874,20 +877,18 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
           </div>
         </div>
         <aside className="fm-ws-rechts">
-          {scherm !== 'nakijken' && <>
-          <div className="fm-kop">Bovenaanzicht</div>
+          {scherm !== 'nakijken' && <Blok titel="Bovenaanzicht" vast info={buren.length > 0 ? `Gekoppeld op het plan aan ${buren.map((b) => b.it.naam || b.el?.naam).join(', ')}.${vrij ? ' De doeken sluiten op elkaar aan en worden samen getoond.' : ' De gedeelde zijden zijn open met een regengoot; zet er een wand op voor een tussenwand.'}` : null}>
           <TentSchema m={m} t={t} gekozen={gekozen} onKies={klik} onDrop={drop} open={open} onInter={m.n > 1 && m.type !== 'vouw' ? zetInter : null} />
-          {buren.length > 0 && <div className="fm-sub fm-tb-koppel">Gekoppeld op het plan aan {buren.map((b) => b.it.naam || b.el?.naam).join(', ')}.{vrij ? ' De doeken sluiten op elkaar aan en worden samen getoond.' : ' De gedeelde zijden zijn open met een regengoot; zet er een wand op voor een tussenwand.'}</div>}
-          </>}
-          {scherm === 'bouwen' && m.n > 1 && m.type !== 'vouw' && !vrij && <>
-            <div className="fm-kop" style={{ marginTop: 6 }}>Intergevels</div>
-            <div className="fm-tb-inter">{Array.from({ length: m.n - 1 }, (_, k) => <label key={k} className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={!!t.inter?.[k + 1]} onChange={() => zetInter(k + 1)} />Na {m.type === 'pagode' ? 'pagode' : 'travee'} {k + 1}</label>)}</div>
+          {buren.length > 0 && <span className="fm-sub">Gekoppeld aan {buren.map((b) => b.it.naam || b.el?.naam).join(', ')}</span>}
+          </Blok>}
+          {scherm === 'bouwen' && m.n > 1 && m.type !== 'vouw' && !vrij && <Blok titel="Intergevels" vast teller={Object.values(t.inter || {}).filter(Boolean).length || null}>
+            <Chips label="Intergevels" uit={!schrijven} opties={Array.from({ length: m.n - 1 }, (_, k) => ({ k: k + 1, naam: `Na ${m.type === 'pagode' ? 'pagode' : 'travee'} ${k + 1}`, aan: !!t.inter?.[k + 1] }))} onWissel={(k) => zetInter(k)} />
             {(m.type === 'kader' || m.type === 'boog') && Object.keys(t.inter || {}).filter((sp) => t.inter[sp]).map((sp) => (
               <label key={sp} className="fm-veld">Doek over intergevel na travee {sp} (ook de spits)
                 <DoekKnop doeken={ontwerpen} waarde={t.gevelDoek?.[`I-${sp}`] || null} planId={it.plan_id} schrijven={schrijven} titel="Doek over de tussengevel" geenLabel="Geen doek" onKies={(id) => zet({ ...t, gevelDoek: { ...(t.gevelDoek || {}), [`I-${sp}`]: id || undefined } })} />
               </label>
             ))}
-          </>}
+          </Blok>}
           {scherm !== 'nakijken' && gekozen && gw && (
             <div className="fm-sb-inst">
               <strong style={{ textTransform: 'capitalize' }}>{segNaam(gekozen, m)}</strong>
@@ -902,7 +903,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
                   </div>
                 );
               })()}
-              {!gekozen.startsWith('I-') && !vrij && <label className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={!!t.frames && gekozen in t.frames} onChange={() => zetFrame(gekozen, null)} />Signing frame boven de dakrand</label>}
+              {!gekozen.startsWith('I-') && !vrij && <Schakelaar label="Signing frame boven de dakrand" uit={!schrijven} aan={!!t.frames && gekozen in t.frames} onWissel={() => zetFrame(gekozen, null)} />}
               {t.frames && gekozen in t.frames && (() => {
                 const r = runVan(runs, gekozen); if (!r) return null; const { links, rechts } = runBuren(runs, r); const bm = bannerMaat(r.len); const nt = new Set(r.delen.map((d) => d.k)).size;
                 return <>
@@ -930,17 +931,14 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
               {modulair && m.n > 1 && schrijven && <button type="button" className="fm-knop klein" onClick={() => zet({ ...t, dak: t.dakPer?.[gekozenDak] || t.dak, dakPer: {} })}>Dit dak voor alle traveeën</button>}
             </div>
           )}
-          {scherm === 'bouwen' && modulair && m.n > 1 && <>
-            <div className="fm-kop" style={{ marginTop: 12 }}>Dak per travee</div>
+          {scherm === 'bouwen' && modulair && m.n > 1 && <Blok titel="Dak per travee" open={false} teller={m.n}>
             {Array.from({ length: m.n }, (_, i) => (
               <div key={i} className="fm-sb-rij fm-tb-travee"><span>Travee {i + 1}</span><select disabled={!schrijven} value={t.dakPer?.[i] || t.dak || 'wit'} onChange={(e) => zetDak(i, e.target.value)}>{DAKEN.map((d) => <option key={d.k} value={d.k}>{d.naam}</option>)}</select></div>
             ))}
-          </>}
-          {scherm === 'nakijken' && <>
-          <div className="fm-kop">Materiaalstaat</div>
-          <table className="fm-tabel"><tbody>{[...telling, ...Object.values((t.stukken || []).reduce((acc, x) => { const e = elementen.find((q) => q.id === x.el); const n = e?.naam || 'Vloerstuk'; acc[n] = { naam: n, aantal: (acc[n]?.aantal || 0) + 1 }; return acc; }, {}))].map((x) => <tr key={x.naam}><td>{x.naam}</td><td className="getal">{x.aantal}</td></tr>)}</tbody></table>
-          <div className="fm-sub" style={{ marginTop: 8 }}>Een schatting om mee te plannen. De tentbouwer bepaalt de constructie, de verankering en de ballast.</div>
-          </>}
+          </Blok>}
+          {scherm === 'nakijken' && <Blok titel="Materiaalstaat" vast info="Een schatting om mee te plannen. De tentbouwer bepaalt de constructie, de verankering en de ballast.">
+          <>{[...telling, ...Object.values((t.stukken || []).reduce((acc, x) => { const e = elementen.find((q) => q.id === x.el); const n = e?.naam || 'Vloerstuk'; acc[n] = { naam: n, aantal: (acc[n]?.aantal || 0) + 1 }; return acc; }, {}))].map((x) => <Rij key={x.naam} label={x.naam} waarde={x.aantal} />)}</>
+          </Blok>}
         </aside>
       </div>
     </div>,

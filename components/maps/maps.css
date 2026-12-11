@@ -4211,3 +4211,7 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 .fm .fm-dagknoppen button.aan::before { position: absolute; top: 4px; right: 4px; }
 .fm .fm-dagknoppen button b { font-weight: inherit; }
 .fm .fm-dagknoppen button.aan b { font-weight: 700; }
+/* Uitleg die enkel achter een i staat. */
+.fm-sub.fm-ialleen { display: flex; justify-content: flex-start; min-height: 0; }
+.fm-sub:has(> .fm-info), .fm-sub:has(> button.fm-info) { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.fm-lijf > .fm-sectie.fm-sub { flex-direction: row; justify-content: flex-start; text-align: left; align-items: center; }

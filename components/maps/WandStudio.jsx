@@ -1,5 +1,8 @@
 'use client';
 import TerugKnop from './TerugKnop';
+import Blok from './blok';
+import Info from './info';
+import { Rij, Knoppen, Gevaar, Samenvatting } from './paneelstijl';
 
 // B-matrix wandbouwer: losse frames als bouwblokken (zoals de configurator van B-matrix).
 // Kies een frame uit de bibliotheek en zet het in beeld: aan het uiteinde van een frame trek je
@@ -479,18 +482,17 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
           {gekozen.length ? (
             <>
               <div className="fm-ws-rkop"><strong>{f ? `Frame ${f.i + 1}` : `${gekozen.length} frames`}</strong><button className="fm-sluit" aria-label="Selectie opheffen" onClick={() => setSel([])}>×</button></div>
-              {f && <div className="fm-sub">{I.profiel} · {mm(f.b)} × {mm(f.h)}{f.b > f.h ? ' · plat' : ''}{f.z0 > 0.01 ? ` · op ${mm(f.z0)} mm` : ''}</div>}
+              {f && <Samenvatting groot={`${mm(f.b)} × ${mm(f.h)} mm`} klein={[I.profiel, f.b > f.h ? 'plat' : '', f.z0 > 0.01 ? `op ${mm(f.z0)} mm` : ''].filter(Boolean).join(' · ')} />}
               {schrijven && (
-                <div className="fm-ws-acties">
+                <Blok titel="Bewerken" vast><Knoppen>
                   <button className="fm-knop klein" title="90° draaien (R)" onClick={() => wijzigSel((l) => draaiGroep(l, 90))}>↻ 90°</button>
                   <button className="fm-knop klein" title="De andere kant op (Shift + R)" onClick={() => wijzigSel((l) => draaiGroep(l, -90))}>↺ 90°</button>
                   {f && <button className="fm-knop klein" title="Rechtop of plat leggen" onClick={() => wijzigSel((l) => l.map(kantelFr))}>{f.b > f.h ? 'Rechtop' : 'Plat leggen'}</button>}
                   <button className="fm-knop klein" title="Kopie plaatsen (Ctrl + D)" onClick={kopieer}>Kopiëren</button>
                   {metDoekNu.length > 0 && <button className="fm-knop klein" title="Doek van deze kant halen (Delete)" onClick={doekWeg}>Doek weg</button>}
-                  <button className="fm-knop klein" style={{ color: '#B4123A' }} title={metDoekNu.length ? 'Frame wissen' : 'Wissen (Delete)'} onClick={frameWeg}>Frame weg</button>
-                </div>
+                </Knoppen></Blok>
               )}
-              <div className="fm-kop">Doek</div>
+              <Blok titel="Doek" vast>
               <div className="fm-segment fm-ws-tabs" role="group" aria-label="Kant">
                 {[['voor', 'Voorkant'], ['achter', 'Achterkant']].map(([k, n]) => <button key={k} className={kant === k ? 'aan' : ''} onClick={() => { setKant(k); naarKant(k); }}>{n}</button>)}
               </div>
@@ -530,21 +532,22 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
                   })()}
                 </>
               )}
+              </Blok>
+              {schrijven && <Gevaar onKlik={frameWeg}>{gekozen.length > 1 ? `${gekozen.length} frames weghalen` : 'Frame weghalen'}</Gevaar>}
             </>
           ) : (
             <>
               <div className="fm-ws-rkop"><strong>{plaats ? 'Plaatsen' : 'Wand'}</strong></div>
-              <div className="fm-sub">{plaats ? (plaats.groep.length > 1 ? `${plaats.groep.length} frames plaatsen. Klik in beeld; Enter of Esc stopt.` : `Frame ${mm(plaats.groep[0].b)} × ${mm(plaats.groep[0].h)}: klik in beeld om te plaatsen. R = draaien, Enter of Esc = stoppen.`) : 'Klik een frame in beeld (Shift + klik = meer, Ctrl + A = alles), of kies een frame in de bibliotheek.'}</div>
+              <div className="fm-sub">{plaats ? (plaats.groep.length > 1 ? `${plaats.groep.length} frames plaatsen` : `Frame ${mm(plaats.groep[0].b)} × ${mm(plaats.groep[0].h)} plaatsen`) : 'Kies een frame'}<Info>{plaats ? 'Klik in beeld om te plaatsen. R = draaien, Enter of Esc = stoppen.' : 'Klik een frame in beeld (Shift + klik = meer, Ctrl + A = alles), of kies een frame in de bibliotheek.'}</Info></div>
             </>
           )}
           <span style={{ flex: 1 }} />
-          <div className="fm-kop">Voorraad</div>
-          <div className="fm-wand-voorraad">
+          <Blok titel="Voorraad" vast info={totaalTelling ? 'Nodig in dit plan tegenover wat in voorraad is.' : 'Nodig tegenover wat in voorraad is.'}>
             {sleutels.map((k) => {
-              const [b, hh] = k.split('x').map(Number); const n = voorraad[k] || 0; const max = I.voorraad[k];
-              return <span key={k} className={`fm-wand-chip${max != null && n > max ? ' te' : ''}${!n ? ' leeg' : ''}`} title={max != null ? `${n} nodig${totaalTelling ? ' in dit plan' : ''}, ${max} in voorraad` : `${n} nodig`}>{mm(b)}×{mm(hh)} <b>{n}{max != null ? `/${max}` : ''}</b></span>;
+              const [b, hh] = k.split('x').map(Number); const n = voorraad[k] || 0; const max = I.voorraad[k]; const te = max != null && n > max;
+              return <Rij key={k} label={`${mm(b)} × ${mm(hh)}`} sub={te ? `${n - max} te weinig` : null} waarde={<span className={te ? 'fm-waarsch' : !n ? 'fm-sub' : ''}>{n}{max != null ? ` / ${max}` : ''}</span>} />;
             })}
-          </div>
+          </Blok>
         </aside>
       </div>
     </div>,

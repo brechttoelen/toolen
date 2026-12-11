@@ -1,6 +1,9 @@
 'use client';
 
 // Containerbouwer: units naast, achter en op elkaar, schakelunits en buitentrappen. Elke unit blijft een item op het plan.
+import Blok from './blok';
+import { Rij, Schakelaar, DraaiVeld } from './paneelstijl';
+import Info from './info';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
@@ -223,7 +226,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
             {!g.trap && elNieuw && !isTrapEl(elNieuw) && <div className="fm-cb-zijden">
               {ZIJDEN.map(([z, n]) => { const p = plekNaastG(g, elNieuw, z); const te = z === 'O' && g.v + 2 > stapelMax(g.el); return <button key={z} type="button" className="fm-knop klein" title={`${kortNaam(elNieuw)} ${n.toLowerCase()}`} disabled={!p || !vrij(p) || te} onClick={() => plaats(elNieuw, p)}>{n}</button>; })}
             </div>}
-            {vrijBoven && <label className="fm-check" style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '6px 0' }}><input type="checkbox" checked={terras} onChange={(e) => onActie('unit-terras', { _it: g.it.id, aan: e.target.checked })} /> Dakterras met balustrade</label>}
+            {vrijBoven && <Schakelaar label="Dakterras met balustrade" aan={terras} onWissel={(aan) => onActie('unit-terras', { _it: g.it.id, aan })} />}
             {bovenste && trap && <div className="fm-cb-zijden">
               {[['V', 'Voor'], ['A', 'Achter'], ['L', 'Kop links'], ['R', 'Kop rechts']].map(([z, n]) => <button key={z} type="button" className={`fm-knop klein${trapZijde === z ? ' zwart' : ''}`} onClick={() => setTrapZijde(z)}>Trap {n.toLowerCase()}</button>)}
               {(trapZijde === 'L' || trapZijde === 'R' ? [['V', 'bordes voor'], ['A', 'bordes achter']] : [['L', 'links'], ['R', 'rechts']]).map(([k, n]) => { const p = plekTrap(g, trap, trapZijde, k); return <button key={k} type="button" className="fm-knop klein" disabled={!vrij(p)} onClick={() => plaats(trap, p, p.q || 0)}>{trapZijde === 'L' || trapZijde === 'R' ? `Plaatsen, ${n}` : `Trap ${n}`}</button>; })}
@@ -250,7 +253,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
                       <option value="vullen">Vullen</option><option value="passend">Passend</option><option value="herhalen">Herhalen</option>
                     </select>
                   </label>}
-                  {!doeken.length && <div className="fm-sub">Nog geen doeken in de bibliotheek: laad een ontwerp op bij Doeken (zoals voor truss en B-matrix).</div>}
+                  {!doeken.length && <div className="fm-sub">Nog geen doeken<Info>Laad een ontwerp op bij Doeken in de bibliotheek, zoals voor truss en B-matrix.</Info></div>}
                 </details>
               );
             })()}
@@ -303,23 +306,21 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
                 setMelding('Zo draaien kan niet: de unit zou over een andere unit komen.');
               };
               return (
-                <div className="fm-cb-hoek">
-                  <span className="fm-sub">Hoek</span>
-                  <button type="button" className="fm-knop klein" title="5° linksom" onClick={() => zet(r0 - 5)}>−5°</button>
-                  <input key={`${g.it.id}${r0}`} type="number" step="1" defaultValue={Math.round(r0 * 10) / 10} aria-label="Hoek in graden" onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={(e) => { const v = Number(String(e.target.value).replace(',', '.')); if (Number.isFinite(v) && Math.abs(v - r0) > 0.05) zet(v); }} />
-                  <button type="button" className="fm-knop klein" title="5° rechtsom" onClick={() => zet(r0 + 5)}>+5°</button>
-                </div>
+                <DraaiVeld label="Hoek (°)" waarde={r0} onZet={zet} />
               );
             })()}
-            {g.vrij && <div className="fm-sub">Staat onder een vrije hoek: geen schakelen of stapelen tegen de andere units; slepen verschuift hem vrij.</div>}
+            {g.vrij && <div className="fm-sub">Vrije hoek<Info>Geen schakelen of stapelen tegen de andere units; slepen verschuift hem vrij.</Info></div>}
           </>}
-          <div className="fm-kop" style={{ marginTop: 10 }}>Nakijken</div>
-          {meldingen.length ? meldingen.map((m, k) => <button key={k} type="button" className={`fm-melding ${m.soort === 'fout' ? 'fout' : ''}`} style={{ textAlign: 'left', border: 0, cursor: 'pointer', width: '100%', marginBottom: 6 }} onClick={() => setSel(m.ids[0])}>{m.tekst}</button>) : <div className="fm-melding ok">In orde.</div>}
-          <div className="fm-kop" style={{ marginTop: 10 }}>Stuklijst</div>
-          {telling.map((r) => <div key={r.naam} className="fm-tr-feit" title={r.naam}><span>{kortNaam({ naam: r.naam })}</span><b>{r.aantal}</b></div>)}
-          {kw > 0 && <div className="fm-tr-feit"><span>Stroom</span><b>± {getal(kw)} kW · {telling.reduce((a, r) => a + r.aans, 0)} aansluitingen</b></div>}
-          <div className="fm-kop" style={{ marginTop: 10 }}>Plannen van de leverancier</div>
-          <StellingPlannen planId={it.plan_id} itemId={it.id} schrijven={schrijven} compact soort="containerplan" wie="unitleverancier" />
+          <Blok titel="Nakijken" vast teller={meldingen.length || null}>
+            {meldingen.length ? meldingen.map((m, k) => <button key={k} type="button" className={`fm-melding ${m.soort === 'fout' ? 'fout' : ''}`} style={{ textAlign: 'left', border: 0, cursor: 'pointer', width: '100%' }} onClick={() => setSel(m.ids[0])}>{m.tekst}</button>) : <div className="fm-melding ok">In orde.</div>}
+          </Blok>
+          <Blok titel="Stuklijst" open={false} teller={telling.length || null} samen={`${telling.reduce((a, r) => a + r.aantal, 0)} stuks`}>
+            {telling.map((r) => <Rij key={r.naam} label={kortNaam({ naam: r.naam })} waarde={r.aantal} />)}
+            {kw > 0 && <Rij label="Stroom" waarde={`± ${getal(kw)} kW · ${telling.reduce((a, r) => a + r.aans, 0)} aansluitingen`} />}
+          </Blok>
+          <Blok titel="Plannen van de leverancier" open={false}>
+            <StellingPlannen planId={it.plan_id} itemId={it.id} schrijven={schrijven} compact soort="containerplan" wie="unitleverancier" />
+          </Blok>
         </aside>
       </div>
     </div>,

@@ -1,6 +1,8 @@
 'use client';
 
 import Info from './info';
+import Blok from './blok';
+import { Rij, KiesRij } from './paneelstijl';
 import { useMemo } from 'react';
 import { berekenStroom, schemaIndeling, knoopTekst, kabellijstCsv, stukkenTekst, isKabelgoot, isRolstoelGoot } from './stroom';
 import { getal } from './geo';
@@ -144,17 +146,16 @@ export default function StroomPaneel({ plan, items, lagen, fasen, elementenMap, 
   const losLijst = verbruikers.filter((k) => !k.s.voeding || !r.knopen.has(k.s.voeding));
   const los = losLijst.length;
   const vastSectie = (
-    <div className="fm-sectie">
-      <div className="fm-kop" style={{ display: 'flex', alignItems: 'center' }}><span style={{ flex: 1 }}>Vaste aansluitingen · {vast.length}</span><Info>Stroomkasten van steden, Fluvius of privé, over alle evenementen heen. Dit plan rekent enkel met de kasten op of vlak bij zijn eigen terrein (en wat je er al op aansloot).</Info></div>
+    <Blok titel="Vaste aansluitingen" teller={vast.length || null} info="Stroomkasten van steden, Fluvius of privé, over alle evenementen heen. Dit plan rekent enkel met de kasten op of vlak bij zijn eigen terrein (en wat je er al op aansloot).">
       <VasteAansluitingenLijst lijst={vast} inBeeld={inBeeld} gekozen={gekozenVa} onKies={(v) => onKiesVa?.(v)} onNieuw={schrijven && onNieuweVa ? onNieuweVa : null} compact />
-    </div>
+    </Blok>
   );
   const totaalKw = verbruikers.reduce((t, k) => t + (Number(k.s.kw) || 0), 0);
   const kabelM = r.kabelLijst.reduce((t, c) => t + c.meter, 0);
   const fouten = r.meldingen.filter((m) => m.soort === 'fout').length;
 
   return (
-    <div>
+    <div className="fm-lijf">
       <div className="fm-sectie">
         <div className="fm-tellers">
           <div className="fm-kpi"><small>Bronnen</small><strong>{r.bronnen.filter((b) => b.kinderen.length || !b.s.vast).length}</strong>{vast.length > 0 && <small>{inBeeld ? [...inBeeld].length : vast.length} vast in beeld</small>}</div>
@@ -162,16 +163,15 @@ export default function StroomPaneel({ plan, items, lagen, fasen, elementenMap, 
           <div className="fm-kpi"><small>Vermogen</small><strong>{getal(totaalKw * gelijktijdigheid, 0)} kW</strong><small>{Math.round(gelijktijdigheid * 100)} % tegelijk</small></div>
           <div className="fm-kpi"><small>Kabels</small><strong>{kabelM} m</strong>{fouten > 0 && <small style={{ color: '#B91C1C' }}>{fouten} fout{fouten > 1 ? 'en' : ''}</small>}</div>
         </div>
-        <details className="fm-meer"><summary>Instellingen</summary>
-          <label className="fm-veld">Gelijktijdigheid · {Math.round(gelijktijdigheid * 100)} %
-            <input type="range" min="0.4" max="1" step="0.05" value={gelijktijdigheid} disabled={!schrijven} onChange={(e) => zet({ gelijktijdigheid: Number(e.target.value) })} style={{ padding: 0, border: 0, height: 22 }} />
-          </label>
-          <div className="fm-sub">Lagen waar kabels niet zomaar over mogen ({routeLagen.length})</div>
-          {lagen.map((l) => (
-            <label key={l.id} className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={routeLagen.includes(l.id)} onChange={() => zet({ routeLagen: routeLagen.includes(l.id) ? routeLagen.filter((x) => x !== l.id) : [...routeLagen, l.id] })} />{l.naam}</label>
-          ))}
-        </details>
       </div>
+      <Blok titel="Instellingen" open={false} samen={`${Math.round(gelijktijdigheid * 100)} % tegelijk`}>
+        <label className="fm-veld">Gelijktijdigheid · {Math.round(gelijktijdigheid * 100)} %
+          <input type="range" min="0.4" max="1" step="0.05" value={gelijktijdigheid} disabled={!schrijven} onChange={(e) => zet({ gelijktijdigheid: Number(e.target.value) })} style={{ padding: 0, border: 0, height: 22 }} />
+        </label>
+        <div className="fm-veld">Lagen waar kabels niet zomaar over mogen · {routeLagen.length}
+          <div className="fm-kieslijst los">{lagen.map((l) => <KiesRij key={l.id} label={l.naam} uit={!schrijven} aan={routeLagen.includes(l.id)} onWissel={() => zet({ routeLagen: routeLagen.includes(l.id) ? routeLagen.filter((x) => x !== l.id) : [...routeLagen, l.id] })} />)}</div>
+        </div>
+      </Blok>
       {leeg || !r.knopen.size || [...r.knopen.values()].every((k) => k.s.vast) ? (
         <>
           <div className="fm-sectie">
@@ -182,15 +182,13 @@ export default function StroomPaneel({ plan, items, lagen, fasen, elementenMap, 
       ) : (
         <>
           {r.meldingen.length > 0 && (
-            <div className="fm-sectie">
-              <div className="fm-kop">Meldingen · {r.meldingen.length}</div>
+            <Blok titel="Meldingen" vast teller={r.meldingen.length}>
               {r.meldingen.map((m, i) => (
                 <button key={i} className={`fm-meldrij ${m.soort || 'let'}`} onClick={() => onKiesItem(m.id)}>{m.tekst}</button>
               ))}
-            </div>
+            </Blok>
           )}
-          <div className="fm-sectie">
-            <div className="fm-kop" style={{ display: 'flex', alignItems: 'center' }}><span style={{ flex: 1 }}>Net · {r.bronnen.filter((b) => b.kinderen.length || !b.s.vast).length} bronnen</span><Info>Bron → kast → verbruiker, met de belasting. Klik om op de kaart te selecteren. Vaste aansluitingen zonder verbruiker staan niet in de boom.</Info></div>
+          <Blok titel="Net" teller={r.bronnen.filter((b) => b.kinderen.length || !b.s.vast).length} info="Bron → kast → verbruiker, met de belasting. Klik om op de kaart te selecteren. Vaste aansluitingen zonder verbruiker staan niet in de boom.">
             <Netwerk bronnen={r.bronnen.filter((b) => b.kinderen.length || !b.s.vast)} geselecteerd={geselecteerd} onKies={kies} />
             {!r.bronnen.length && <div className="fm-sub">Geen bron. Zet een generator op de kaart of kies een vaste aansluiting.</div>}
             {los > 0 && (
@@ -199,18 +197,15 @@ export default function StroomPaneel({ plan, items, lagen, fasen, elementenMap, 
                 {losLijst.map((k) => <button key={k.id} onClick={() => kies(k.item.id)}>{k.naam}</button>)}
               </div>
             )}
-          </div>
+          </Blok>
           {vastSectie}
-          <div className="fm-sectie">
-            <details className="fm-meer" open={rijen.length <= 12}><summary>Eendraadschema · {rijen.length}</summary>
+          <Blok titel="Eendraadschema" open={rijen.length <= 12} teller={rijen.length || null}>
               {rijen.length ? <Schema rijen={rijen} /> : <div className="fm-sub">Verbind kasten en verbruikers met een bron.</div>}
-              {rijen.length > 0 && <button className="fm-knop klein" style={{ alignSelf: 'flex-start' }} onClick={() => schemaPdf(plan, r)}>Als PDF</button>}
-            </details>
-          </div>
-          {(r.kabelLijst.length > 0 || r.brandstof.length > 0) && (
-            <div className="fm-sectie">
-              {r.kabelLijst.length > 0 && <div className="fm-kop" style={{ display: 'flex', alignItems: 'center' }}><span style={{ flex: 1 }}>Kabels (met 10 % marge)</span><Info>Elke kabel wordt een combinatie van de standaardlengtes uit de bibliotheek ({r.kabelLijst.filter((c) => c.standaardLengtes).map((c) => `${c.type}: ${c.standaardLengtes.join('/')} m`).join(' · ') || 'mono 5/10/20/50 m, 32 A tot Powerlock 5/10/25/50 m'}): zo weinig mogelijk stukken, daarna zo weinig mogelijk overlengte. Dezelfde lengtes als op de stuklijst.</Info></div>}
-              {r.kabelLijst.map((c) => <div key={c.type} style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between', gap: 8 }}><span>{c.type}{c.aders > 1 && <span className="fm-sub"> · {c.aders} enkeladers per verbinding</span>}<br /><span className="fm-sub">{stukkenTekst(c.lengtes)}</span></span><span style={{ whiteSpace: 'nowrap' }}>{c.stuks} st. · {c.meter} m</span></div>)}
+              {rijen.length > 0 && <button className="fm-knop" onClick={() => schemaPdf(plan, r)}>Als PDF</button>}
+          </Blok>
+          {r.kabelLijst.length > 0 && (
+            <Blok titel="Kabels" info="Met 10 % marge. Elke kabel wordt een combinatie van de standaardlengtes uit de bibliotheek ({r.kabelLijst.filter((c) => c.standaardLengtes).map((c) => `${c.type}: ${c.standaardLengtes.join('/')} m`).join(' · ') || 'mono 5/10/20/50 m, 32 A tot Powerlock 5/10/25/50 m'}): zo weinig mogelijk stukken, daarna zo weinig mogelijk overlengte. Dezelfde lengtes als op de stuklijst." samen={`${kabelM} m`}>
+              {r.kabelLijst.map((c) => <Rij key={c.type} label={c.type} sub={[c.aders > 1 ? `${c.aders} enkeladers per verbinding` : '', stukkenTekst(c.lengtes)].filter(Boolean).join(' · ')} waarde={`${c.stuks} st. · ${c.meter} m`} />)}
               {(r.kabelbruggen > 0 || r.kruispunten?.length > 0) && (() => {
                 const gedekt = (r.kruispunten || []).filter((k) => k.gedekt).length;
                 const open = (r.kruispunten || []).filter((k) => !k.gedekt);
@@ -227,10 +222,13 @@ export default function StroomPaneel({ plan, items, lagen, fasen, elementenMap, 
                   </div>
                 );
               })()}
-              {r.kabels.length > 0 && <button className="fm-knop klein" style={{ alignSelf: 'flex-start' }} onClick={csv}>Kabellijst CSV</button>}
-              {r.brandstof.length > 0 && <div className="fm-kop" style={{ marginTop: 6 }}>Brandstof</div>}
-              {r.brandstof.map((b) => <div key={b.fase} style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between' }}><span>{b.fase} ({getal(b.uren, 0)} u)</span><span>{getal(b.liter, 0)} l</span></div>)}
-            </div>
+              {r.kabels.length > 0 && <button className="fm-knop" onClick={csv}>Kabellijst CSV</button>}
+            </Blok>
+          )}
+          {r.brandstof.length > 0 && (
+            <Blok titel="Brandstof" open={false} samen={`${getal(r.brandstof.reduce((t, b) => t + b.liter, 0), 0)} l`}>
+              {r.brandstof.map((b) => <Rij key={b.fase} label={b.fase} sub={`${getal(b.uren, 0)} u`} waarde={`${getal(b.liter, 0)} l`} />)}
+            </Blok>
           )}
           <div className="fm-sectie fm-sub">Planningshulp, geen keuring.<Info>Spanningsval, beveiliging en keuring blijven bij de elektricien of Intermetal.</Info></div>
         </>
