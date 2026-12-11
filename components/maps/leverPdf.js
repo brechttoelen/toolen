@@ -6,13 +6,14 @@
 import * as maplibregl from 'maplibre-gl';
 import './kaartwerker';
 import { jsPDF } from 'jspdf';
+import QRCode from 'qrcode';
 import './pdfNaam';
 import { basisStijl, registreerProtocollen, kiesFotoVl } from './ondergronden';
 import { naarGeojson, kaartLagen, zorgVoorPatronen, herkomstVan } from './stijl';
 import { publiekeUrl } from './db';
 import { materiaalRegels } from '../fiche/materiaal';
 import { tekenLijst } from '../fiche/lijstPdf';
-import { leverLijst, leverLabel, leverInhoud, plekkenVan, perLeverancier, wanneerTekst, ophaalTekst, leverKader, leverGeojson, LEVER_KLEUR } from './leverpunten';
+import { leverLijst, leverLabel, leverInhoud, plekkenVan, perLeverancier, wanneerTekst, ophaalTekst, leverKader, leverGeojson, LEVER_KLEUR, mapsUrl } from './leverpunten';
 
 const W = 210; const H = 297; const M = 14; const B = W - 2 * M; const PX = 7;
 const GRIJS = [91, 100, 114]; const LIJN = [208, 213, 221]; const ZWART = [16, 24, 40]; const ORANJE = [180, 83, 9];
@@ -169,9 +170,24 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
         { const [x, y] = km.punt(p.punt, M, ky); const mx = Math.max(M + 5, Math.min(M + B - 5, x)); const my = Math.max(ky + 5, Math.min(ky + kh - 5, y)); merkMidden(p, mx, my, true, 8); doc.setFillColor(255, 255, 255); const t = 'Lossen hier'; doc.setFont('helvetica', 'bold'); doc.setFontSize(8); const tw = doc.getTextWidth(t) + 3; const tx = mx + 5.5 + tw > M + B ? mx - 5.5 - tw : mx + 5.5; doc.rect(tx, my - 2.8, tw, 5.6, 'F'); tekst(t, tx + 1.5, my + 1.1, { maat: 8, vet: true }); }
         y = ky + kh + 6;
         const foto = p.foto ? await fotoData(p.foto) : null;
+        // Locatie: QR-code en knop naar Google Maps op de coördinaten van het leverpunt, rechts naast de foto.
+        const url = mapsUrl(p.punt);
+        const QW = 56; const QX = M + B - QW;
+        const locatie = async (ly) => {
+          if (!url) return;
+          tekst('Locatie leverpunt', QX, ly + 3, { maat: 8, vet: true, kleur: GRIJS });
+          try { const qr = await QRCode.toDataURL(url, { margin: 0, width: 320 }); doc.addImage(qr, 'PNG', QX, ly + 6, 30, 30); doc.link(QX, ly + 6, 30, 30, { url }); } catch { /* zonder QR */ }
+          tekst(`${p.punt[1].toFixed(6).replace('.', ',')}  ${p.punt[0].toFixed(6).replace('.', ',')}`, QX + 32, ly + 10, { maat: 7.5, kleur: GRIJS });
+          tekst('Scan of klik', QX + 32, ly + 14.5, { maat: 7.5, kleur: GRIJS });
+          doc.setFillColor(...ZWART); doc.rect(QX, ly + 39, QW, 9, 'F');
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(255, 255, 255); doc.text('Open in Google Maps', QX + QW / 2, ly + 44.6, { align: 'center' });
+          doc.link(QX, ly + 39, QW, 9, { url });
+        };
+        if (url && !foto) { if (H - 14 - y < 50) nieuwBlad(); await locatie(y); }
         if (foto) {
-          const fw = 110; let fh = Math.min(70, H - 14 - y - 6);
-          if (fh < 40) { nieuwBlad(); fh = 70; }
+          const fw = Math.min(110, B - QW - 8); let fh = Math.min(70, H - 14 - y - 6);
+          if (fh < 50) { nieuwBlad(); fh = 70; }
+          await locatie(y);
           const sch = Math.min(fw / foto.w, fh / foto.h); const w = foto.w * sch; const h = foto.h * sch;
           tekst('Foto van de plek', M, y + 3, { maat: 8, vet: true, kleur: GRIJS }); y += 5.5;
           doc.addImage(foto.data, 'JPEG', M, y, w, h); kader(M, y, w, h);

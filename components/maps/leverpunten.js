@@ -176,3 +176,6 @@ export function leverKader(lp, itemsMap) {
 
 export const routeUrl = (lp) => `https://www.google.com/maps/dir/?api=1&destination=${lp.punt[1].toFixed(6)},${lp.punt[0].toFixed(6)}`;
 export const streetViewUrl = (lp) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lp.punt[1].toFixed(6)},${lp.punt[0].toFixed(6)}`;
+
+// Google Maps op de exacte plek van het leverpunt (punt = [lengte, breedte]).
+export const mapsUrl = (punt) => (Array.isArray(punt) && Number.isFinite(punt[0]) && Number.isFinite(punt[1]) ? `https://www.google.com/maps/search/?api=1&query=${punt[1].toFixed(6)},${punt[0].toFixed(6)}` : null);
