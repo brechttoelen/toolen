@@ -15,7 +15,7 @@ import { isMobItem, geldtOp } from './mobiliteit';
 
 export const WR_SLEUTEL = 'fm-werkruimte';
 // Module uit het pakket die een werkruimte nodig heeft (Plan heeft er geen nodig).
-export const WR_MODULE = { sign: 'signalisatie', stroom: 'stroom', veiligheid: 'veiligheid', branding: 'branding' };
+export const WR_MODULE = { sign: 'signalisatie', stroom: 'stroom', veiligheid: 'veiligheid', branding: 'branding', planning: 'fiche' };
 
 // Gereedschap van een werkruimte. Soorten:
 //   { id }                       bestaand gereedschap uit gereedschap.js (selecteer, route, meten, vast …)
@@ -216,6 +216,12 @@ export const WERKRUIMTES = [
     ],
     exports: [],
   },
+  {
+    // Planning (ontwerp K1): wat op de kaart nog niet gepland is, per leverancier en stap; inplannen voor een groep.
+    id: 'planning', accent: '#15803D', icoon: 'kalender', naam: 'Planning', kleur: '#15803D', toets: '8', tab: 'planning',
+    tools: [{ id: 'selecteer' }, { id: 'meten', naam: 'Meten' }],
+    exports: [],
+  },
 ];
 export const werkruimteOp = (id) => WERKRUIMTES.find((w) => w.id === id) || WERKRUIMTES[0];
 
@@ -224,7 +230,7 @@ export function laatsteWerkruimte() { try { const v = localStorage.getItem(WR_SL
 
 // Welke items horen bij een werkruimte (de rest wordt gedimd, blijft wel selecteerbaar).
 export function relevanteItems(wrId, { plan, items, lagenMap, elementenMap, modus = null, dag = null }) {
-  if (wrId === 'plan') return null;
+  if (wrId === 'plan' || wrId === 'planning') return null;
   const laagNaam = (it) => (lagenMap.get(it.laag_id)?.naam || '').toLowerCase();
   const el = (it) => (it.element_id ? elementenMap.get(it.element_id) : null);
   const set = new Set();

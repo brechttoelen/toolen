@@ -70,6 +70,8 @@ import { PaneelKop, ItemMenu } from './Paneel';
 import OnderleggerGrepen from './OnderleggerGrepen';
 import { zetOnderleggers, naarLokaal, pasAan, pasAanVast, planTransform, nieuweOnderlegger, dxfGeojson, laadDxf, pdfLijnen, bewaarVectorOnderlegger } from './onderlegger';
 import StroomPaneel from './StroomPaneel';
+import PlanningWerkplek from './PlanningWerkplek';
+import PlanningBlok from '../fiche/PlanningBlok';
 import MobiliteitPaneel, { useMobDag, MobZoneKaart } from './MobiliteitPaneel';
 import { mobBerekening, parkingFocus, zoneFocus, mobOmschrijving } from './mobiliteit';
 import { wisselVoertuig } from './voertuigWissel';
@@ -256,6 +258,7 @@ export default function Editor({ planId }) {
   useEffect(() => { if (gereedschap !== 'vlak') setVakGat(null); }, [gereedschap]);
   const [doekPenseel, setDoekPenseel] = useState(null); // { itemId, doekId } om hekken op de kaart aan te klikken
   const [herkomstFilter, setHerkomstFilter] = useState(null); // enkel items van deze leverancier scherp (Lijsten › Stuklijst)
+  const [planGroep, setPlanGroep] = useState(null); // werkplek Planning: { label, ids, lev } van de gekozen groep
   const [focusLijst, setFocusLijst] = useState(null); // { ids: Set, label }: enkel deze items scherp (Toon op de kaart vanuit Leveranciers › Toewijzen)
   // Wie levert wat regel je in de fiche: Leveranciers › Toewijzen (vervangt het vroegere materiaalscherm).
   // Planning uit de fiche op de kaart: filter "niet gepland" en items aanduiden voor een taak (?taak=<id> vanuit de fiche).
@@ -5058,6 +5061,7 @@ export default function Editor({ planId }) {
     setWerkruimte(id); onthoudWerkruimte(id);
     setAlleTools(false); setToonAlles(false); setVolScherm(false); setWrUitklap(null); setWrLijst(null);
     setSignZet(false); setGereedschap('selecteer'); setBrandPenseel(null);
+    if (werkruimte === 'planning' || id === 'planning') { setPlanGroep(null); setFocusLijst(null); }
     setTab(id === 'plan' ? (LIJST_IDS.includes(tabVoorWr.current) || PANELEN.some(([k]) => k === tabVoorWr.current) || tabVoorWr.current === 'bibliotheek' ? tabVoorWr.current : null) : w.tab);
     const c = geldigeClaim(st.current.plan?.instellingen?.claims?.[id]);
     if (c && c.uid !== profiel?.id) setMelding(`${c.naam} doet ${w.naam} sinds ${new Date(c.sinds).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' })}. Bewerken mag; spreek af wie wat doet.`);
@@ -5984,6 +5988,10 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               {tab === 'stroom' && heeftModule('stroom') && (
                 <StroomPaneel plan={plan} items={items} lagen={lagen} fasen={fasen} elementenMap={elementenMap} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} onKabelgoten={legKabelgoten} vast={vastHier} inBeeld={vastInBeeld} gekozenVa={vastSel?.id || null} onKiesVa={kiesVa} onNieuweVa={() => { setGereedschap('vast'); setMelding('Klik op de kaart waar de vaste aansluiting staat.'); }} geselecteerd={geselecteerd} />
               )}
+              {tab === 'planning' && werkruimte === 'planning' && (
+                <PlanningWerkplek planning={planningD} items={items} elementenMap={elementenMap} std={levStd} gekozen={planGroep}
+                  onKies={(g) => { setPlanGroep(g); setFocusLijst(g ? { ids: new Set(g.ids), label: g.label } : null); if (g) { setGeselecteerd(null); setExtra([]); } }} />
+              )}
               {tab === 'water' && <WaterOverzicht plan={plan} items={items} vast={vastHier} elementenMap={elementenMap} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} />}
               {tab === 'branding' && (
                 <BrandingPaneel plan={plan} items={items} doeken={doeken} elementenMap={elementenMap} schrijven={schrijven} beheerder={profiel?.role === 'admin'}
@@ -6647,6 +6655,15 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 </span>
               )}
               <div className="fm-sub">R draait 15° · Esc stopt met plaatsen</div>
+            </div>
+          </aside>
+        )}
+        {werkruimte === 'planning' && planGroep && !item && !veelSel && (
+          <aside className="fm-eigenschappen">
+            <div className="fm-paneelkop"><span className="fm-paneelnaam">Inplannen</span><button className="fm-sluit" aria-label="Sluiten" onClick={() => { setPlanGroep(null); setFocusLijst(null); }}>×</button></div>
+            <div className="fm-kern"><div className="groot">{planGroep.ids.length} {planGroep.label.split(' · ')[0]}</div><div className="klein">{planGroep.lev}</div></div>
+            <div className="fm-lijf">
+              <PlanningBlok items={items.filter((x) => planGroep.ids.includes(x.id))} plan={plan} schrijven={schrijven} elementenMap={elementenMap} />
             </div>
           </aside>
         )}

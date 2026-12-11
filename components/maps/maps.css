@@ -4246,3 +4246,15 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 /* Geen lichtblauwe tekst in de studio's: uitleg en labels grijs. */
 .fm-ws-rechts .fm-sub, .fm-ws-rechts .fm-sb-kaart .fm-sub, .fm-ws-rechts .fm-veld, .fm-ws-rechts label { color: var(--fm-grijs); }
 .fm-ws-rechts .fm-sb-kaart label.fm-schakel, .fm-ws-rechts .fm-schakel .tekst, .fm-ws-rechts .fm-vink { color: var(--fm-zwart); }
+/* Werkplek Planning (K1) */
+.fm-planwp { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+.fm-planwp > .fm-segment { display: flex; width: 100%; }
+.fm-planwp > .fm-segment > button { flex: 1 1 0; min-width: 0; padding: 0 2px; font-size: 11px; }
+.fm-planwp-rij { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 6px 4px; border: 0; border-top: 1px solid #EEF0F3; background: none; font: inherit; font-size: 12px; color: var(--fm-zwart); text-align: left; cursor: pointer; }
+.fm-planwp-rij:first-child { border-top: 0; }
+.fm-planwp-rij:hover { background: var(--fm-lijf); }
+.fm-planwp-rij.aan { background: #E8EDF5; font-weight: 600; }
+.fm-planwp-rij.alles .l { font-weight: 600; }
+.fm-planwp-rij .l { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-planwp-rij .s { color: var(--fm-grijs); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; font-weight: 400; }
+.fm-planwp-rij b { min-width: 30px; text-align: right; font-variant-numeric: tabular-nums; }
