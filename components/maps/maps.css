@@ -4266,3 +4266,11 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 .fm-mob-samen { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: #F5F8FF; border-bottom: 1px solid var(--fm-rand); }
 .fm-mob-samengroep .fm-mobkaart-rij.deel { padding-left: 24px; color: #344054; }
 .fm-mob-samengroep .fm-mobkaart-rij .fm-x { border: 0; background: none; color: var(--fm-grijs); cursor: pointer; font-size: 14px; padding: 0 0 0 6px; }
+.fm-mob-samengroep > .fm-mobkaart-rij { padding: 8px 12px; display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--fm-rand); }
+.fm-mob-samengroep > .fm-mobkaart-rij > span:first-child { flex: 1; min-width: 0; }
+.fm-mob-samengroep > .fm-mobkaart-rij.deel { padding-left: 26px; }
+.fm-mob-samengroep > .fm-mobkaart-rij.deel > span:last-child { font-variant-numeric: tabular-nums; }
+.fm-mob-samengroep > .fm-mobkaart-rij.deel { justify-content: flex-start; }
+.fm-mob-samengroep > .fm-mobkaart-rij.deel > span:first-child { flex: 1 1 auto; }
+.fm-mob-samengroep > .fm-mobkaart-rij.deel > span:last-child { margin-left: auto; text-align: right; }
+.fm-mob-samengroep:has(.fm-x) > .fm-mobkaart-rij.deel { padding-right: 32px; }
