@@ -356,11 +356,12 @@ export default function TabPlanning({ f, planId, naar }) {
         const kaart = ni ? leverInhoud({ items: levItemIds(l) }, new Map((f.items || []).map((i) => [i.id, i])), new Map((f.elementen || []).map((e) => [e.id, e])), new Map((f.lagen || []).map((x) => [x.id, x])))
           .map((r, k) => ({ id: `kaart${k}`, wat: r.naam, aantal: r.aantal || (r.meter ? Math.round(r.meter) : null), eenheid: r.aantal ? 'st' : 'm' })) : [];
         const eigen = [...kaart, ...rs];
-        const lijst = eigen.length ? eigen : alle; if (!lijst.length) return null;
+        // Enkel wat aan dit moment hangt; is er nog niets gekoppeld, dan zeggen we dat (niet de hele bestelling tonen).
+        if (!eigen.length) return alle.length ? <div className="pf-levlijst"><b>{l.soort === 'ophaling' ? 'Wat ze ophalen' : 'Wat ze leveren'}</b><span className="pf-stil pf-klein">Nog niets aan dit moment gekoppeld.</span></div> : null;
+        const lijst = eigen;
         return (
           <div className="pf-levlijst">
-            <b>{eigen.length ? (l.soort === 'ophaling' ? 'Wat ze ophalen' : 'Wat ze leveren') : `Bestelling bij ${l.lev?.naam || 'deze leverancier'}`}</b>
-            {!eigen.length && <span className="pf-stil pf-klein">Nog niets aan dit moment gekoppeld; dit is alles wat er bij hen besteld is.</span>}
+            <b>{l.soort === 'ophaling' ? 'Wat ze ophalen' : 'Wat ze leveren'}</b>
             <ul>{lijst.map((x) => <li key={x.id}><span className="n">{aantalTekst(x) ? `${aantalTekst(x)} ×` : '–'}</span><span>{x.wat}{x.opmerking ? <small> · {x.opmerking}</small> : null}</span></li>)}</ul>
           </div>
         );
