@@ -4258,3 +4258,6 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 .fm-planwp-rij .l { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fm-planwp-rij .s { color: var(--fm-grijs); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; font-weight: 400; }
 .fm-planwp-rij b { min-width: 30px; text-align: right; font-variant-numeric: tabular-nums; }
+.fm-planwp .fm-blok > summary .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-planwp-rij { flex-wrap: wrap; row-gap: 0; }
+.fm-planwp-rij .s { order: 3; flex-basis: 100%; max-width: none; }

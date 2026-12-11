@@ -61,9 +61,12 @@ export default function PlanningWerkplek({ planning, items, elementenMap, std = 
   return (
     <div className="fm-lijf fm-planwp">
       <Samenvatting groot={`${totaal.toLocaleString('nl-BE')} ${totaal === 1 ? 'item' : 'items'}`} klein={`nog niet volledig gepland · ${groepen.length} ${groepen.length === 1 ? 'leverancier' : 'leveranciers'} · ${Math.max(0, gepland).toLocaleString('nl-BE')} gepland`} />
-      <div className="fm-segment" role="group" aria-label="Stap">
-        {[['alles', 'Alles'], ...STAPPEN].map(([k, n]) => <button key={k} type="button" className={stap === k ? 'aan' : ''} onClick={() => setStap(k)}>{n}</button>)}
-      </div>
+      <label className="fm-veld">Stap
+        <select value={stap} onChange={(e) => setStap(e.target.value)} aria-label="Stap">
+          <option value="alles">Alles wat nog ontbreekt</option>
+          {STAPPEN.map(([k, n]) => <option key={k} value={k}>Zonder {n.toLowerCase()}</option>)}
+        </select>
+      </label>
       <ZoekVeld waarde={zoek} onChange={setZoek} label="Zoek leverancier of materiaal" />
       {!groepen.length && <div className="fm-sub" style={{ padding: '8px 4px' }}>Alles is gepland{stap !== 'alles' ? ` voor ${STAPPEN.find(([k]) => k === stap)?.[1].toLowerCase()}` : ''}.</div>}
       {groepen.map((g) => {
@@ -72,7 +75,7 @@ export default function PlanningWerkplek({ planning, items, elementenMap, std = 
         return (
           <Blok key={g.lev} titel={g.lev} teller={ids.length} open={open.has(g.lev) || !!zoek} onWissel={() => wissel(g.lev)}
             info={g.lev === ZONDER ? 'Kies eerst wie levert (rechts in het item, of in de fiche bij Leveranciers › Toewijzen); daarna kan je ze inplannen.' : null}
-            samen={stapTekst(g.stappen)}>
+            >
             <button type="button" className={`fm-planwp-rij alles${aan ? ' aan' : ''}`} onClick={() => kies(g.lev, ids, g.lev)}>
               <span className="l">Alles van {g.lev}</span><span className="s">{stapTekst(g.stappen)}</span><b>{ids.length}</b>
             </button>

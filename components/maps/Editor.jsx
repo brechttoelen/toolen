@@ -5990,7 +5990,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               )}
               {tab === 'planning' && werkruimte === 'planning' && (
                 <PlanningWerkplek planning={planningD} items={items} elementenMap={elementenMap} std={levStd} gekozen={planGroep}
-                  onKies={(g) => { setPlanGroep(g); setFocusLijst(g ? { ids: new Set(g.ids), label: g.label } : null); if (g) { setGeselecteerd(null); setExtra([]); } }} />
+                  onKies={(g) => { setPlanGroep(g); setFocusLijst(g ? { ids: new Set(g.ids), label: g.label, planning: true } : null); if (g) { setGeselecteerd(null); setExtra([]); const set = new Set(g.ids); const k = geo.kader(items.filter((i) => set.has(i.id) && i.geometrie).map((i) => i.geometrie)); if (k && mapRef.current) mapRef.current.fitBounds(k, { padding: 80, maxZoom: 19, duration: 500 }); } }} />
               )}
               {tab === 'water' && <WaterOverzicht plan={plan} items={items} vast={vastHier} elementenMap={elementenMap} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} />}
               {tab === 'branding' && (
@@ -6153,9 +6153,9 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           {focusLijst && !focusLijst.zweef && !iso && (
             // Vanuit Leveranciers › Toewijzen: bovenaan, met de weg terug.
             <div className="fm-focusbalk" role="status">
-              <button className="terug" onClick={naarToewijzen}>‹ Terug naar toewijzen</button>
+              {!focusLijst.planning && <button className="terug" onClick={naarToewijzen}>‹ Terug naar toewijzen</button>}
               <span className="tekst">Enkel <b>{focusLijst.label}</b> · {hkFocus?.size || 0} items</span>
-              <button className="weg" onClick={() => setFocusLijst(null)} title="Alles weer tonen">Alles tonen</button>
+              <button className="weg" onClick={() => { setFocusLijst(null); if (focusLijst.planning) setPlanGroep(null); }} title="Alles weer tonen">Alles tonen</button>
             </div>
           )}
           {taakDoel && (
