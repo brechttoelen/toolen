@@ -4238,3 +4238,11 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 .fm-ctxbalk { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 6px 8px 8px; border-bottom: 1px solid var(--fm-rand); margin-bottom: 2px; }
 .fm-ctxbalk button { height: 32px; }
 .fm-bk.open[data-tip]:hover::after { display: none; }
+/* Stellingbouwer rechts: label links, veld vult de rest; knoppen in een rij even breed. */
+.fm-ws-rechts .fm-sb-rij { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.fm-ws-rechts .fm-sb-rij > input:not([type="checkbox"]):not([type="radio"]), .fm-ws-rechts .fm-sb-rij > select { flex: 1 1 auto; width: auto !important; min-width: 0; height: 30px; }
+.fm-ws-rechts .fm-sb-chips:has(> .fm-knop) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.fm-ws-rechts .fm-sb-chips > .fm-knop { width: 100%; }
+/* Geen lichtblauwe tekst in de studio's: uitleg en labels grijs. */
+.fm-ws-rechts .fm-sub, .fm-ws-rechts .fm-sb-kaart .fm-sub, .fm-ws-rechts .fm-veld, .fm-ws-rechts label { color: var(--fm-grijs); }
+.fm-ws-rechts .fm-sb-kaart label.fm-schakel, .fm-ws-rechts .fm-schakel .tekst, .fm-ws-rechts .fm-vink { color: var(--fm-zwart); }
