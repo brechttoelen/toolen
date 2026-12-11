@@ -15,6 +15,7 @@ import { useTodos } from './Todos';
 import { Icoon } from '../maps/iconen';
 import { useUrlStaat } from '../urlStaat';
 import RijKaart from './RijKaart';
+import { leverInhoud } from '../maps/leverpunten';
 import { bevestig } from '../maps/dialoog';
 import { herkomstVan } from '../maps/stijl';
 import { wieVan, teamVan, uitvoerdersVan } from './team';
@@ -351,11 +352,15 @@ export default function TabPlanning({ f, planId, naar }) {
       {(() => {
         // Wat de leverancier op dit moment brengt of ophaalt: de bestelregels van dit moment; anders de hele bestelling als houvast.
         const alle = (f.d.bestelregels || []).filter((x) => x.site_leverancier_id === l.site_leverancier_id && x.wat);
-        const lijst = rs.length ? rs : alle; if (!lijst.length) return null;
+        // De elementen op de kaart van dit moment (bv. de tenten) horen er ook bij, per soort met hun aantal.
+        const kaart = ni ? leverInhoud({ items: levItemIds(l) }, new Map((f.items || []).map((i) => [i.id, i])), new Map((f.elementen || []).map((e) => [e.id, e])), new Map((f.lagen || []).map((x) => [x.id, x])))
+          .map((r, k) => ({ id: `kaart${k}`, wat: r.naam, aantal: r.aantal || (r.meter ? Math.round(r.meter) : null), eenheid: r.aantal ? 'st' : 'm' })) : [];
+        const eigen = [...kaart, ...rs];
+        const lijst = eigen.length ? eigen : alle; if (!lijst.length) return null;
         return (
           <div className="pf-levlijst">
-            <b>{rs.length ? (l.soort === 'ophaling' ? 'Wat ze ophalen' : 'Wat ze leveren') : `Bestelling bij ${l.lev?.naam || 'deze leverancier'}`}</b>
-            {!rs.length && <span className="pf-stil pf-klein">Nog niets aan dit moment gekoppeld; dit is alles wat er bij hen besteld is.</span>}
+            <b>{eigen.length ? (l.soort === 'ophaling' ? 'Wat ze ophalen' : 'Wat ze leveren') : `Bestelling bij ${l.lev?.naam || 'deze leverancier'}`}</b>
+            {!eigen.length && <span className="pf-stil pf-klein">Nog niets aan dit moment gekoppeld; dit is alles wat er bij hen besteld is.</span>}
             <ul>{lijst.map((x) => <li key={x.id}><span className="n">{aantalTekst(x) ? `${aantalTekst(x)} ×` : '–'}</span><span>{x.wat}{x.opmerking ? <small> · {x.opmerking}</small> : null}</span></li>)}</ul>
           </div>
         );

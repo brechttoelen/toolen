@@ -7,7 +7,7 @@
 import { maps } from './db';
 import { vanDatum, wedstrijd } from '../fiche/dagen';
 import { planningVerouderd } from '../fiche/itemPlanning';
-import { leverTitel, leverExtra } from './leverpunten';
+import { leverExtra } from './leverpunten';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const planSig = (lp) => JSON.stringify([String(lp.leverancier || '').trim().toLowerCase(), lp.dag || '', lp.uur || '', lp.uur_tot || '', lp.dag_tot || '', lp.ophaal_dag || '', lp.ophaal_uur || '', lp.ophaal_uur_tot || '', lp.ophaal_dag_tot || '', lp.naam || '', [...(lp.items || [])].sort(), leverExtra(lp).map((x) => `${x.aantal} ${x.naam}`)]);
@@ -26,7 +26,8 @@ export async function leverNaarPlanning(plan, lp, itemIds = null) {
   if (sl.error) throw sl.error;
   if (!sl.data) { sl = await maps().from('site_leveranciers').insert({ plan_id: plan.id, leverancier_id: levId }).select('id').single(); if (sl.error) throw sl.error; }
   const items = (lp.items || []).filter((id) => UUID.test(id) && (!itemIds || itemIds.has(id)));
-  const titel = [leverTitel(lp), lp.naam].filter(Boolean).join(' · ');
+  // In de planning heet het naar wie levert: Levering Stad Oostende, Ophaling Stad Oostende. Waar staat in Waar.
+  const titelVan = (soort) => `${soort === 'ophaling' ? 'Ophaling' : 'Levering'} ${naam}`;
   const metDag = !!wedstrijd(plan);
   // Rijen die al van een (ander) leverpunt zijn.
   const bezet = new Set((Array.isArray(plan.instellingen?.leverpunten) ? plan.instellingen.leverpunten : []).flatMap((l) => [l.levering_id, l.ophaling_id]).filter(Boolean));
@@ -34,13 +35,13 @@ export async function leverNaarPlanning(plan, lp, itemIds = null) {
   for (const [soort, dag, uur, sleutel, uurTot, dagTot] of [['levering', lp.dag, lp.uur, 'levering_id', lp.uur_tot, lp.dag_tot], ['ophaling', lp.ophaal_dag, lp.ophaal_uur, 'ophaling_id', lp.ophaal_uur_tot, lp.ophaal_dag_tot]]) {
     if (!dag || !metDag) continue; // zonder dag blijft een eerdere rij staan zoals ze is
     const dk = vanDatum(plan, dag);
-    const rij = { site_leverancier_id: sl.data.id, soort, anker: dk.anker, dag: dk.dag, uur_van: uur || null, uur_tot: uurTot || null, item_ids: items, wat: null, naam: titel, leverpunt_tekst: lp.naam || null, dagen: dagen(dag, dagTot), vrije_dag: dagen(dag, dagTot) > 1 };
+    const rij = { site_leverancier_id: sl.data.id, soort, anker: dk.anker, dag: dk.dag, uur_van: uur || null, uur_tot: uurTot || null, item_ids: items, wat: null, naam: titelVan(soort), leverpunt_tekst: lp.naam || null, dagen: dagen(dag, dagTot), vrije_dag: dagen(dag, dagTot) > 1 };
     let id = lp[sleutel] || null;
     if (id) { const r = await maps().from('leveringen').update(rij).eq('id', id).select('id'); if (r.error) throw r.error; if (!r.data?.length) id = null; }
     if (!id) {
       // Twee schermen (of twee beurten kort na elkaar) mogen niet elk een rij maken: bestaat er al net zo'n rij die
       // bij geen enkel leverpunt hoort, dan is dat de onze.
-      const b = await maps().from('leveringen').select('id').eq('site_leverancier_id', sl.data.id).eq('soort', soort).eq('naam', titel).eq('anker', dk.anker).eq('dag', dk.dag).order('created_at');
+      const b = await maps().from('leveringen').select('id').eq('site_leverancier_id', sl.data.id).eq('soort', soort).eq('naam', titelVan(soort)).eq('anker', dk.anker).eq('dag', dk.dag).order('created_at');
       if (b.error) throw b.error;
       id = (b.data || []).map((x) => x.id).find((x) => !bezet.has(x)) || null;
       if (id) { const r = await maps().from('leveringen').update(rij).eq('id', id); if (r.error) throw r.error; }
