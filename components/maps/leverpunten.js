@@ -43,7 +43,35 @@ export function voegPlekkenSamen(lijst) {
   return anders ? uit : lijst;
 }
 export const leverLabel = (lp) => `L${lp?.nr ?? ''}`;
-export const leverTitel = (lp) => `Leverpunt ${lp?.nr ?? ''}`.trim();
+// Leveren op de plek zelf (rijplaten, een tent): geen afzetpunt, ze leggen het waar het getekend staat. Zo'n levering
+// is een rit van één leverancier op één moment, met één of meer plekken (de items).
+export const OP_PLEK = 'Leveren en plaatsen op deze plek';
+export const isOpPlek = (lp) => !!lp && (lp.opPlek === true || lp.bestemming === OP_PLEK);
+export const leverTitel = (lp) => (isOpPlek(lp) ? `Levering ${String(lp.leverancier || '').trim()}`.trim() : `Leverpunt ${lp?.nr ?? ''}`.trim());
+const klein = (t) => String(t || '').trim().toLowerCase();
+// De ritten op de plek van een leverancier, vroegste eerst.
+export const rittenOpPlek = (lijst, leverancier) => lijst.filter((l) => isOpPlek(l) && klein(l.leverancier) === klein(leverancier))
+  .sort((a, b) => String(a.dag || '9').localeCompare(String(b.dag || '9')) || String(a.uur || '').localeCompare(String(b.uur || '')));
+// Ritten op de plek die op hetzelfde moment rijden (zelfde leverancier, dag en uur van levering en ophaling): die horen samen.
+const ritSleutel = (l) => JSON.stringify([klein(l.leverancier), l.dag || '', l.uur || '', l.ophaal_dag || '', l.ophaal_uur || '']);
+export function samenTeVoegen(lijst) {
+  const g = new Map();
+  for (const l of lijst) { if (!isOpPlek(l) || !klein(l.leverancier) || (!l.dag && !l.ophaal_dag)) continue; const k = ritSleutel(l); g.set(k, [...(g.get(k) || []), l]); }
+  return [...g.values()].filter((x) => x.length > 1);
+}
+// Voeg ritten samen tot de eerste: alle plekken (items) en losse regels komen erin, de andere verdwijnen.
+// weg = de verdwenen ritten, zodat hun regels in de planning mee samengevoegd kunnen worden.
+export function voegRittenSamen(lijst, ids, middenVan = null) {
+  const groep = lijst.filter((l) => ids.includes(l.id)); if (groep.length < 2) return { lijst, doel: groep[0] || null, weg: [] };
+  const [doel, ...rest] = groep; const weg = new Set(rest.map((l) => l.id));
+  const items = [...new Set(groep.flatMap((l) => l.items || []))];
+  const extra = groep.flatMap((l) => (Array.isArray(l.extra) ? l.extra : []));
+  const punt = (middenVan && middenVan(items)) || doel.punt;
+  const nieuw = { ...doel, opPlek: true, items, extra, punt };
+  // Had de eerste nog geen regel in de planning, dan neemt ze die van een andere over.
+  for (const k of ['levering_id', 'ophaling_id']) if (!nieuw[k]) { const w = rest.find((x) => x[k]); if (w) nieuw[k] = w[k]; }
+  return { lijst: lijst.filter((l) => !weg.has(l.id)).map((l) => (l.id === doel.id ? nieuw : l)), doel: nieuw, weg: rest };
+}
 // Losse regels bij een leverpunt: [{ id, naam, aantal, regel_id }] in lp.extra. regel_id is de vrije regel in de bestelling
 // van de leverancier (fiche), zodat het meegeleverde ook in zijn bestelling en leverfiche staat.
 export const leverExtra = (lp) => (Array.isArray(lp?.extra) ? lp.extra.filter((x) => x && x.id && String(x.naam || '').trim()).map((x) => ({ id: String(x.id), naam: String(x.naam).trim(), aantal: Math.max(1, Math.round(Number(x.aantal) || 1)), ...(x.regel_id ? { regel_id: x.regel_id } : {}), ...(String(x.opmerking || '').trim() ? { opmerking: String(x.opmerking).trim() } : {}) })) : []);

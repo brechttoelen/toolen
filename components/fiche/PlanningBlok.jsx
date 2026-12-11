@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { maps, foutTekst } from '../maps/db';
 import { herkomstVan } from '../maps/stijl';
 import { uitSleutel, sleutel as dagSleutel, leesUur, dagNaam, canoniek, datumVan, vanDatum, isoDag } from './dagen';
-import { leverLijst, leverpuntVan, leverLabel, leverTitel, leverExtra, plekkenVan, plekVan, leveringenOp, wanneerTekst as leverWanneer, ophaalTekst as leverOphaal } from '../maps/leverpunten';
+import { leverLijst, leverpuntVan, leverLabel, leverTitel, leverExtra, plekkenVan, plekVan, leveringenOp, wanneerTekst as leverWanneer, ophaalTekst as leverOphaal, isOpPlek, rittenOpPlek, samenTeVoegen } from '../maps/leverpunten';
 import { dagVerschil } from './bestelling';
 import { DagKiezer } from './gedeeld';
 import { usePlanning, planningVerouderd, regelsVoor, wanneerTekst, taakSoort, leveringInTaak, alleMomenten, momentSleutel, SOORT_NAAM, STANDAARD_DAG } from './itemPlanning';
@@ -119,6 +119,13 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
   const start = (soort) => { setKeten(null); setMelding(''); setV({ titel: `${SOORT_NAAM[soort]} ${wat}`, k: STANDAARD_DAG[soort], uur: '', tot: '', levId: levKeuze[0]?.l.id || '', bij: '', lp: '' }); setOpen(open === soort ? null : soort); };
   const bewaar = async () => {
     const isLev = open === 'levering' || open === 'ophaling';
+    if (isLev && v.lp === 'plek' && v.rit) {
+      // Op de plek, bij een rit die die leverancier al heeft: zelfde moment, één plek erbij.
+      const rit = lpLijst.find((l) => l.id === v.rit); if (!rit) throw new Error('Die levering bestaat niet meer.');
+      leverActie({ actie: 'koppel', id: rit.id, ids: items.map((i) => i.id), velden: {} });
+      setMelding(`Toegevoegd aan ${leverTitel(rit)}${leverWanneer(rit) ? ` · ${leverWanneer(rit)}` : ''}.`);
+      setOpen(null); setTimeout(() => planningVerouderd(planId), 3500); return;
+    }
     if (isLev && v.lp) {
       // Via een leverpunt: de elementen komen bij dat punt, dag en uur staan op het punt; de planning volgt vanzelf.
       const dk = uitSleutel(v.k); const u = leesUur(v.uur); if (v.uur && !u) throw new Error('Uur niet herkend, bv. 08:00');
@@ -414,7 +421,9 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
     </div>
   ); };
   const isLevOpen = open === 'levering' || open === 'ophaling';
+  const levNaamNu = () => (levKeuze.find((x) => x.l.id === v.levId) || levKeuze[0])?.l.naam || '';
   const kiesLp = (id) => {
+    if (id === 'plek') { const r = rittenOpPlek(lpLijst, levNaamNu()); setV({ ...v, lp: 'plek', bij: '', eigen: false, rit: r[0]?.id || '' }); return; }
     const l = lpLijst.find((x) => x.id === id); const dag = l ? (open === 'ophaling' ? l.ophaal_dag : l.dag) : ''; const uur = l ? (open === 'ophaling' ? l.ophaal_uur : l.uur) : '';
     const x = dag ? vanDatum(p, dag) : null;
     const dt = l ? (open === 'ophaling' ? l.ophaal_dag_tot : l.dag_tot) : ''; const y = dt ? vanDatum(p, dt) : null;
@@ -427,13 +436,13 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
     <div className="fm-planform">
       {isLevOpen
         ? (levKeuze.length > 1
-          ? <label className="fm-planlab">Leverancier<select value={v.levId || levKeuze[0].l.id} onChange={(e) => setV({ ...v, levId: e.target.value, bij: '' })}>{levKeuze.map((x) => <option key={x.l.id} value={x.l.id}>{x.l.naam} · {x.a} items</option>)}</select></label>
+          ? <label className="fm-planlab">Leverancier<select value={v.levId || levKeuze[0].l.id} onChange={(e) => setV({ ...v, levId: e.target.value, bij: '', rit: '' })}>{levKeuze.map((x) => <option key={x.l.id} value={x.l.id}>{x.l.naam} · {x.a} items</option>)}</select></label>
           : <b className="fm-plantitel">{SOORT_NAAM[open]} van {levKeuze[0].l.naam}</b>)
         : <label className="fm-planlab">Titel<input value={v.titel} onChange={(e) => setV({ ...v, titel: e.target.value })} /></label>}
       {isLevOpen && (
         <div className="fm-planlab">{open === 'ophaling' ? 'Waar ophalen' : 'Waar lossen'}
           <div role="radiogroup" aria-label={open === 'ophaling' ? 'Waar ophalen' : 'Waar lossen'} className="fm-planlplijst">
-            {plekkenVan(lpLijst).map((pl) => { const gekozenHier = lpLijst.some((l) => l.id === v.lp && plekVan(l) === pl.id); const eerste = pl.leveringen.find((l) => l.id === lpVanItems?.id) || pl.leveringen[0]; return (
+            {plekkenVan(lpLijst.filter((l) => !isOpPlek(l))).map((pl) => { const gekozenHier = lpLijst.some((l) => l.id === v.lp && plekVan(l) === pl.id); const eerste = pl.leveringen.find((l) => l.id === lpVanItems?.id) || pl.leveringen[0]; return (
               <label key={pl.id} className="fm-planlpkeuze"><input type="radio" name="fm-plan-lp" checked={gekozenHier} onChange={() => kiesLp(eerste.id)} /><span><b>{leverLabel(eerste)} · {pl.naam || leverTitel(eerste)}</b><span>{[pl.leveringen.length > 1 ? `${pl.leveringen.length} leveringen` : [eerste.leverancier, (open === 'ophaling' ? leverOphaal(eerste) : leverWanneer(eerste))].filter(Boolean).join(' · '), plekVan(lpVanItems) === pl.id ? 'hoort hier al bij' : ''].filter(Boolean).join(' · ')}</span></span></label>
             ); })}
             {open === 'levering' && lpKeuze('plek', 'Op de plek zelf', 'Leveren en plaatsen waar het element staat')}
@@ -442,7 +451,17 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
           </div>
         </div>
       )}
-      {isLevOpen && (v.lp === 'plek' || v.lp === 'nieuw') && (<>
+      {isLevOpen && v.lp === 'plek' && rittenOpPlek(lpLijst, levNaamNu()).length > 0 && (
+        <div className="fm-planlab">Moment
+          <div role="radiogroup" aria-label="Welk moment" className="fm-planlplijst">
+            {rittenOpPlek(lpLijst, levNaamNu()).map((r) => { const n = (r.items || []).length; return (
+              <label key={r.id} className="fm-planlpkeuze"><input type="radio" name="fm-plan-rit" checked={v.rit === r.id} onChange={() => setV({ ...v, rit: r.id })} /><span><b>Bij {leverTitel(r)}{leverWanneer(r) ? ` · ${leverWanneer(r)}` : ''}</b><span>{n} {n === 1 ? 'plek' : 'plekken'}{r.naam ? ` · ${r.naam}` : ''}</span></span></label>
+            ); })}
+            <label className="fm-planlpkeuze"><input type="radio" name="fm-plan-rit" checked={!v.rit} onChange={() => setV({ ...v, rit: '' })} /><span><b>Nieuw moment</b><span>Een aparte rit van {levNaamNu() || 'de leverancier'}</span></span></label>
+          </div>
+        </div>
+      )}
+      {isLevOpen && ((v.lp === 'plek' && !v.rit) || v.lp === 'nieuw') && (<>
         <label className="fm-planlab">Waar lossen<input value={v.lpNaam || ''} onChange={(e) => setV({ ...v, lpNaam: e.target.value })} placeholder="bv. Stuiverstraat, parking" /></label>
         <div className="fm-plandag" style={{ gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' }}>
           <label className="fm-planlab">Contact ter plaatse<input value={v.lpContact || ''} onChange={(e) => setV({ ...v, lpContact: e.target.value })} /></label>
@@ -470,7 +489,7 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
           </label>
         );
       })()}
-      {!(isLevOpen && v.bij && !v.lp) && <>
+      {!(isLevOpen && v.bij && !v.lp) && !(isLevOpen && v.lp === 'plek' && v.rit) && <>
         {dagUur(v.k, v.uur, (k) => setV({ ...v, k, tot: schuifTot(v.k, k, v.tot) }), (uur) => setV({ ...v, uur }))}
         {isLevOpen && v.lp && <label className="fm-planlab">Uur tot<input value={v.uurTot || ''} onChange={(e) => setV({ ...v, uurTot: e.target.value })} placeholder="10:00" aria-label="Uur tot" /></label>}
         {isLevOpen && kanTotVeld(v.k, v.tot, (tot) => setV({ ...v, tot }), open)}
@@ -480,6 +499,23 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
     </div>
   );
   const stappen = KETEN.map((s) => ({ s, rijen: regels.filter((r) => stapVan(r) === s) }));
+  // Ritten die op hetzelfde moment rijden (zelfde leverancier, dag en uur): voorstellen om samen te voegen.
+  const mijnIds = new Set(items.map((i) => i.id));
+  const ritGroep = samenTeVoegen(lpLijst).find((g) => g.some((l) => (l.items || []).some((id) => mijnIds.has(id)))) || null;
+  const bezetLp = new Set(lpLijst.flatMap((l) => [l.levering_id, l.ophaling_id]).filter(Boolean));
+  const rijTwee = (() => {
+    for (const r of regels) {
+      const l = r.leveringId && !bezetLp.has(r.leveringId) ? (d?.leveringen || []).find((x) => x.id === r.leveringId) : null; if (!l) continue;
+      const tw = (d.leveringen || []).filter((x) => x.id !== l.id && !bezetLp.has(x.id) && x.site_leverancier_id === l.site_leverancier_id && x.soort === l.soort && x.anker === l.anker && x.dag === l.dag && String(x.uur_van || '').slice(0, 5) === String(l.uur_van || '').slice(0, 5));
+      if (tw.length) return { l, tw };
+    }
+    return null;
+  })();
+  const samenTekst = (n, soort, lev, wanneer) => `${lev || 'Deze leverancier'} heeft ${n} ${soort === 'ophaling' ? 'ophalingen' : 'leveringen'} op ${wanneer}`;
+  const voegRijenSamen = async () => {
+    for (const x of rijTwee.tw) fout(await maps().rpc('leveringen_samenvoegen', { p_doel: rijTwee.l.id, p_bron: x.id }));
+    setMelding(`${rijTwee.tw.length + 1} regels samengevoegd tot één rit.`); planningVerouderd(planId);
+  };
   const andere = regels.filter((r) => stapVan(r) === 'ander');
   const gepland = stappen.filter((x) => x.rijen.length).length;
   return (
@@ -503,6 +539,14 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
           </div>
         </div>
       ); })}
+      {schrijven && ritGroep && (
+        <div className="fm-plansamen"><span>{samenTekst(ritGroep.length, 'levering', ritGroep[0].leverancier, leverWanneer(ritGroep[0]) || leverOphaal(ritGroep[0]))}</span>
+          <button className="fm-knop klein" disabled={bezig} onClick={() => { leverActie({ actie: 'samenvoegen', ids: ritGroep.map((l) => l.id) }); setTimeout(() => planningVerouderd(planId), 3500); }}>Samenvoegen</button></div>
+      )}
+      {schrijven && !ritGroep && rijTwee && (
+        <div className="fm-plansamen"><span>{samenTekst(rijTwee.tw.length + 1, rijTwee.l.soort, d.levNaam?.get(rijTwee.l.site_leverancier_id), `${dagNaam(p, rijTwee.l.anker, rijTwee.l.dag)}${rijTwee.l.uur_van ? ` ${String(rijTwee.l.uur_van).slice(0, 5)}` : ''}`)}</span>
+          <button className="fm-knop klein" disabled={bezig} onClick={eenKeer(voegRijenSamen)}>Samenvoegen</button></div>
+      )}
       {schrijven && <>
         <div className="fm-planknoppen">
           <button className={`fm-knop klein breed${open === 'keten' ? ' zwart' : ''}`} aria-expanded={open === 'keten'} onClick={startKeten}>Alles in één keer plannen</button>

@@ -4,7 +4,7 @@ import { containerHoofd } from './containerbouw';
 import WaterOverzicht from './WaterOverzicht';
 import LeverPaneel from './LeverPaneel';
 import { leverNaarPlanning, moetNaarPlanning } from './leverPlanning';
-import { leverLijst, leverpuntVan, koppel, ontkoppel, maakLeverpunt, nieuweLevering, voegPlekkenSamen, leveringenOp, wijzigLeverpunt, leverGeojson, leverKader, leverancierVoorstel, leverSamenvatting, leverTitel, LEVER_KLEUR } from './leverpunten';
+import { leverLijst, leverpuntVan, koppel, ontkoppel, maakLeverpunt, nieuweLevering, voegPlekkenSamen, leveringenOp, wijzigLeverpunt, leverGeojson, leverKader, leverancierVoorstel, leverSamenvatting, leverTitel, LEVER_KLEUR, isOpPlek, OP_PLEK, voegRittenSamen } from './leverpunten';
 import { isVoertuig } from './parkeren';
 import dynamic from 'next/dynamic';
 import { heeftModule, nietInPakket } from './merk';
@@ -4084,7 +4084,21 @@ export default function Editor({ planId }) {
       const los = () => { const g = s0.geselecteerd; if (g) { try { tdRef.current?.deselectFeature(g); } catch {} } setGeselecteerd(null); setExtra([]); };
       if (a.actie === 'open') { los(); setVastSel(null); setLever({ id: a.id }); return; }
       if (!s0.schrijven) return;
-      if (a.actie === 'koppel') zetLeverpunten((l) => wijzigLeverpunt(koppel(l, a.id, a.ids || []), a.id, a.velden || {}));
+      // Het midden van een rit op de plek volgt de plekken (voor de kaart en het leverdossier).
+      const midden = (ids) => { const im = new Map(s0.items.map((i) => [i.id, i])); const kd = geo.kader(ids.map((id) => im.get(id)?.geometrie).filter(Boolean)); return kd ? [(kd[0] + kd[2]) / 2, (kd[1] + kd[3]) / 2] : null; };
+      if (a.actie === 'koppel') zetLeverpunten((l) => { const n = koppel(l, a.id, a.ids || []); const doel = n.find((x) => x.id === a.id); const m = isOpPlek(doel) ? midden(doel.items || []) : null; return wijzigLeverpunt(n, a.id, { ...(m ? { punt: m } : {}), ...(a.velden || {}) }); });
+      else if (a.actie === 'samenvoegen') {
+        // Ritten op de plek op hetzelfde moment: één rit, en hun regels in de planning ook samen.
+        const r = voegRittenSamen(leverLijst(s0.plan), a.ids || [], midden); if (!r.weg.length) return;
+        zetLeverpunten(() => r.lijst);
+        (async () => {
+          for (const w of r.weg) for (const k of ['levering_id', 'ophaling_id']) {
+            if (!w[k] || w[k] === r.doel[k]) continue;
+            if (r.doel[k]) { const x = await maps().rpc('leveringen_samenvoegen', { p_doel: r.doel[k], p_bron: w[k] }); if (x.error) setMelding(`Samenvoegen in de planning lukte niet: ${x.error.message}`); }
+          }
+          setMelding(`${r.weg.length + 1} leveringen samengevoegd tot één rit.`);
+        })();
+      }
       else if (a.actie === 'kopie') {
         // Zelfde plek, ander moment: een nieuwe levering op dat leverpunt.
         const lijst = leverLijst(s0.plan); const bron = lijst.find((l) => l.id === a.id); if (!bron) return;
@@ -4096,7 +4110,7 @@ export default function Editor({ planId }) {
       else if (a.actie === 'nieuw') { setLeverKies({ soort: 'nieuw', ids: a.ids || [], velden: a.velden || {}, blijf: !!a.blijf }); setMelding('Klik waar het gelost wordt, of klik op een bestaand leverpunt.'); }
       else if (a.actie === 'plek') {
         const im = new Map(s0.items.map((i) => [i.id, i])); const kd = geo.kader((a.ids || []).map((id) => im.get(id)?.geometrie).filter(Boolean)); if (!kd) return;
-        const r = maakLeverpunt(leverLijst(s0.plan), [(kd[0] + kd[2]) / 2, (kd[1] + kd[3]) / 2], a.ids, { bestemming: 'Leveren en plaatsen op deze plek', leverancier: leverancierVoorstel(a.ids, im, new Map(s0.elementen.map((x) => [x.id, x])), s0.plan?.instellingen?.leveranciers || null), ...(a.velden || {}) });
+        const r = maakLeverpunt(leverLijst(s0.plan), [(kd[0] + kd[2]) / 2, (kd[1] + kd[3]) / 2], a.ids, { bestemming: OP_PLEK, opPlek: true, leverancier: leverancierVoorstel(a.ids, im, new Map(s0.elementen.map((x) => [x.id, x])), s0.plan?.instellingen?.leveranciers || null), ...(a.velden || {}) });
         zetLeverpunten(() => r.lijst);
       }
     };
@@ -6106,7 +6120,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               <span><b>{leverKies.soort === 'nieuw' ? `Leverpunt voor ${leverKies.ids.length} ${leverKies.ids.length === 1 ? 'element' : 'elementen'}` : leverTitel(leverpunten.find((l) => l.id === leverKies.lpId))}</b> · {leverKies.soort === 'nieuw' ? 'klik waar ze gelost worden, op een bestaand leverpunt, of kies Op de plek zelf' : leverKies.soort === 'verplaats' ? 'klik op de nieuwe plek' : 'klik de elementen aan die hier geleverd worden'}{leverKies.soort !== 'items' ? ' · Esc stopt' : ''}</span>
               {leverKies.soort === 'nieuw' && <button className="fm-knop klein zwart" title="Het leverpunt komt op het element zelf: leveren en plaatsen op die plek" onClick={() => {
                 const k = leverKies; const kd = geo.kader(k.ids.map((id) => itemsMap.get(id)?.geometrie).filter(Boolean)); if (!kd) return;
-                const r = maakLeverpunt(leverLijst(st.current.plan), [(kd[0] + kd[2]) / 2, (kd[1] + kd[3]) / 2], k.ids, { bestemming: 'Leveren en plaatsen op deze plek', leverancier: leverancierVoorstel(k.ids, itemsMap, elementenMap, levStd) });
+                const r = maakLeverpunt(leverLijst(st.current.plan), [(kd[0] + kd[2]) / 2, (kd[1] + kd[3]) / 2], k.ids, { bestemming: OP_PLEK, opPlek: true, leverancier: leverancierVoorstel(k.ids, itemsMap, elementenMap, levStd) });
                 zetLeverpunten(() => r.lijst); setLeverKies(null);
                 const g = st.current.geselecteerd; if (g) { try { tdRef.current?.deselectFeature(g); } catch {} } setGeselecteerd(null); setExtra([]); setLever({ id: r.lp.id });
               }}>Op de plek zelf</button>}

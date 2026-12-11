@@ -1260,3 +1260,6 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .fm-planover-lijst .niet { display: block; padding: 10px; color: #5B6472; font-size: 12.5px; }
 .fm-planover .fm-planlpkeuze.aan { background: #F5F7FA; }
 .fm-planover .fm-planlpkeuze span span { display: block; color: #5B6472; font-size: 11.5px; }
+
+/* Ritten op hetzelfde moment: voorstel om samen te voegen */
+.fm-plansamen { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid #E4E7EC; background: #fff; font-size: 12.5px; color: #101828; }
