@@ -100,6 +100,24 @@ export function regelsVoor(d, items) {
   }
   return uit.sort((a, b) => (a.anker == null ? 1 : b.anker == null ? -1 : volg(d.plan, a, b)));
 }
+// Alle momenten in de planning (leveringen, ophalingen en taken met een dag), om een item bij een bestaand
+// moment te zetten: "Planning overnemen". sleutel = 'lev:<id>' of 'taak:<id>:<dagId>'.
+export function alleMomenten(d) {
+  if (!d || d.fout) return [];
+  const uit = [];
+  for (const t of d.taken || []) {
+    if (t.voorbereiding) continue;
+    const n = (d.koppelingen || []).filter((k) => k.taak_id === t.id).length;
+    for (const dg of (d.dagen || []).filter((x) => x.taak_id === t.id)) uit.push({ sleutel: `taak:${t.id}:${dg.id}`, soort: taakSoort(t), titel: t.titel, anker: dg.anker, dag: dg.dag, uur: uurKort(dg.uur_van), taakId: t.id, dagId: dg.id, n });
+  }
+  for (const l of d.leveringen || []) {
+    const wat = l.soort === 'ophaling' ? 'Ophaling' : 'Levering';
+    const lev = d.levNaam?.get(l.site_leverancier_id) || '';
+    uit.push({ sleutel: `lev:${l.id}`, soort: l.soort === 'ophaling' ? 'ophaling' : 'levering', titel: l.naam || `${wat} ${lev}`.trim(), anker: l.anker, dag: l.dag, uur: uurKort(l.uur_van), leveringId: l.id, n: (l.item_ids || []).length + (l.laag_ids || []).length });
+  }
+  return uit.filter((r) => r.anker != null).sort((a, b) => volg(d.plan, a, b));
+}
+export const momentSleutel = (r) => (r.leveringId ? `lev:${r.leveringId}` : r.dagId ? `taak:${r.taakId}:${r.dagId}` : null);
 export const wanneerTekst = (plan, r) => (r.anker == null ? 'voorbereiding, nog geen dag' : `${dagNaam(plan || {}, r.anker, r.dag)}${r.kanTot ? ` (kan t/m ${dagNaam(plan || {}, r.kanTot.anker, r.kanTot.dag)})` : ''}${r.uur ? ` · ${r.uur}${r.uurTot ? `–${r.uurTot}` : ''}` : r.uurTot ? ` · tot ${r.uurTot}` : ''}${r.met?.length ? ` · met ${r.met.join(', ')}` : ''}`);
 
 // Korte tekst per item voor popup en leverlijst: { plaatsen, weghalen, levering, ophaling } (eerste moment van elke soort).

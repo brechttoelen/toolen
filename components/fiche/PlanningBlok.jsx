@@ -10,7 +10,8 @@ import { uitSleutel, sleutel as dagSleutel, leesUur, dagNaam, canoniek, datumVan
 import { leverLijst, leverpuntVan, leverLabel, leverTitel, leverExtra, plekkenVan, plekVan, leveringenOp, wanneerTekst as leverWanneer, ophaalTekst as leverOphaal } from '../maps/leverpunten';
 import { dagVerschil } from './bestelling';
 import { DagKiezer } from './gedeeld';
-import { usePlanning, planningVerouderd, regelsVoor, wanneerTekst, taakSoort, leveringInTaak, SOORT_NAAM, STANDAARD_DAG } from './itemPlanning';
+import { usePlanning, planningVerouderd, regelsVoor, wanneerTekst, taakSoort, leveringInTaak, alleMomenten, momentSleutel, SOORT_NAAM, STANDAARD_DAG } from './itemPlanning';
+import { ZoekVeld, zoekPast } from '../ZoekVeld';
 import './fiche.css';
 
 const KETEN = ['levering', 'plaatsen', 'weghalen', 'ophaling'];
@@ -30,9 +31,10 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
   const [heleGroep, setHeleGroep] = useState(true);
   const [bezig, setBezig] = useState(false);
   const [melding, setMelding] = useState('');
+  const [over, setOver] = useState(null); // Planning overnemen: { zoek, gekozen: Set, van: naam of '' , kiest: bool }
   const idsSleutel = items.map((x) => x.id).join(',');
   useEffect(() => { maps().from('leveranciers').select('id, naam').order('naam').then((r) => setLevs(r.data || [])); }, []);
-  useEffect(() => { setOpen(null); setMelding(''); setKeten(null); setBewerk(null); }, [idsSleutel]);
+  useEffect(() => { setOpen(null); setMelding(''); setKeten(null); setBewerk(null); setOver(null); }, [idsSleutel]);
 
   const p = d?.plan?.wedstrijd_van ? d.plan : plan || d?.plan || {};
   const regels = useMemo(() => regelsVoor(d, items), [d, idsSleutel]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -246,6 +248,70 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
     setMelding(`${n} ${n === 1 ? 'regel' : 'regels'} in de planning gezet voor ${naam}.`); setOpen(null); setKeten(null);
   };
 
+  // ---------- Planning overnemen: deze items bij bestaande momenten zetten ----------
+  // Geen kopie: ze komen in dezelfde levering, ophaling of taak, dus verschuift het moment, dan schuift alles mee.
+  const startOver = () => { setOpen(null); setBewerk(null); setMelding(''); setOver(over ? null : { zoek: '', gekozen: new Set(), van: '' }); };
+  const kiesOpKaart = () => {
+    const detail = { niet: items.map((i) => i.id), terug: (it) => {
+        if (!it) { setOver((o) => (o ? { ...o, kiest: false } : o)); return; }
+        const al = new Set(regelsVoor(d, items).filter((r) => r.n >= items.length).map(momentSleutel));
+        const hun = regelsVoor(d, [it]).map(momentSleutel).filter((k) => k && !al.has(k));
+        setOver((o) => (o ? { ...o, kiest: false, van: it.naam || 'item', gekozen: new Set(hun), zoek: '' } : o));
+      } };
+    setOver((o) => ({ ...o, kiest: true }));
+    try { window.dispatchEvent(new CustomEvent('fm-kies-item', { detail })); } catch { /* geen venster */ }
+    if (!detail.ontvangen) { setOver((o) => ({ ...o, kiest: false })); setMelding('Kiezen op de kaart kan enkel in de kaart.'); }
+  };
+  const bewaarOver = async () => {
+    const keuze = alleMomenten(d).filter((r) => over.gekozen.has(r.sleutel));
+    if (!keuze.length) throw new Error('Vink minstens één moment aan.');
+    const ids = items.map((i) => i.id); const lps = new Set(); let n = 0;
+    for (const r of keuze) {
+      if (r.leveringId) {
+        const lp = lpLijst.find((l) => l.levering_id === r.leveringId || l.ophaling_id === r.leveringId);
+        if (lp) { if (!lps.has(lp.id)) { lps.add(lp.id); leverActie({ actie: 'koppel', id: lp.id, ids, velden: {} }); } n++; continue; }
+        const l = fout(await maps().from('leveringen').select('item_ids').eq('id', r.leveringId).single()).data;
+        fout(await maps().from('leveringen').update({ item_ids: [...new Set([...(l.item_ids || []), ...ids])] }).eq('id', r.leveringId)); n++;
+      } else {
+        const al = fout(await maps().from('taak_koppelingen').select('item_id, groep_id').eq('taak_id', r.taakId));
+        const rijen = koppelRijen(r.taakId, new Set((al.data || []).map((x) => x.item_id || `g:${x.groep_id}`)));
+        if (rijen.length) fout(await maps().from('taak_koppelingen').insert(rijen)); n++;
+      }
+    }
+    setMelding(`${items.length === 1 ? 'Dit item zit' : `Deze ${items.length} items zitten`} nu in ${n === 1 ? 'dat moment' : `die ${n} momenten`}${over.van ? `, net als ${over.van}` : ''}.`);
+    setOver(null); if (lps.size) setTimeout(() => planningVerouderd(planId), 3500);
+  };
+  const overForm = () => {
+    const mijn = new Set(regels.filter((r) => r.n >= items.length).map(momentSleutel).filter(Boolean));
+    const lijst = alleMomenten(d).filter((r) => !mijn.has(r.sleutel));
+    const getoond = over.van ? lijst.filter((r) => over.gekozen.has(r.sleutel)) : lijst.filter((r) => zoekPast(`${r.titel} ${dagNaam(p, r.anker, r.dag)}`, over.zoek));
+    const wissel = (k) => setOver((o) => { const g = new Set(o.gekozen); if (g.has(k)) g.delete(k); else g.add(k); return { ...o, gekozen: g }; });
+    return (
+      <div className="fm-planform fm-planover">
+        {over.kiest
+          ? <div className="fm-planover-kies"><b>Klik op de kaart een item</b><button className="fm-knop klein" onClick={() => { window.dispatchEvent(new CustomEvent('fm-kies-item', { detail: { stop: true } })); setOver({ ...over, kiest: false }); }}>Annuleren</button></div>
+          : over.van
+            ? <div className="fm-planover-kies"><span>Van <b>{over.van}</b></span><button className="fm-planpen" onClick={() => setOver({ ...over, van: '', gekozen: new Set() })}>Andere kiezen</button></div>
+            : <>
+              <ZoekVeld waarde={over.zoek} onChange={(z) => setOver({ ...over, zoek: z })} label="Zoek levering of taak" autoFocus={false} />
+              <button className="fm-knop klein breed" onClick={kiesOpKaart}>Kies op de kaart</button>
+            </>}
+        {!over.kiest && (
+          <div className="fm-planover-lijst">
+            {getoond.map((r) => (
+              <label key={r.sleutel} className={`fm-planlpkeuze${over.gekozen.has(r.sleutel) ? ' aan' : ''}`}>
+                <input type="checkbox" checked={over.gekozen.has(r.sleutel)} onChange={() => wissel(r.sleutel)} />
+                <span><b>{r.titel}</b><span>{[dagNaam(p, r.anker, r.dag), r.uur, `${r.n} ${r.n === 1 ? 'item' : 'items'}`].filter(Boolean).join(' · ')}</span></span>
+              </label>
+            ))}
+            {!getoond.length && <span className="niet">{over.van ? `${over.van} heeft nog geen planning waar dit item niet al in zit.` : lijst.length ? 'Niets gevonden.' : 'Er is nog niets gepland.'}</span>}
+          </div>
+        )}
+        {!over.kiest && knoppen(bewaarOver, over.gekozen.size ? `Overnemen · ${over.gekozen.size} ${over.gekozen.size === 1 ? 'moment' : 'momenten'}` : 'Overnemen', () => setOver(null))}
+      </div>
+    );
+  };
+
   if (!planId) return null;
   const andereTaken = (d?.taken || []).filter((t) => !t.voorbereiding && !regels.some((r) => r.taakId === t.id)).sort((a, b) => a.titel.localeCompare(b.titel, 'nl'));
   // Dag en uur naast elkaar, met de weekdag en het D-label eronder.
@@ -418,7 +484,8 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
   const gepland = stappen.filter((x) => x.rijen.length).length;
   return (
     <div className="fm-sectie fm-planblok">
-      <div className="fm-mat-lab" style={{ display: 'flex' }}><span style={{ flex: 1 }}>Planning{items.length > 1 ? ` van ${items.length} items` : ''}</span>{d && !d.fout && <span>{gepland} van 4 gepland</span>}</div>
+      <div className="fm-mat-lab" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ flex: 1 }}>Planning{items.length > 1 ? ` van ${items.length} items` : ''}</span>{d && !d.fout && <span>{gepland} van 4 gepland</span>}{schrijven && d && !d.fout && <button className={`fm-knop klein fm-planover-knop${over ? ' zwart' : ''}`} aria-expanded={!!over} onClick={startOver}>Overnemen</button>}</div>
+      {over && overForm()}
       {schrijven && een && een.groep_id && groepAantal > 1 && <label className="fm-vink"><input type="checkbox" checked={heleGroep} onChange={() => setHeleGroep(!heleGroep)} />Voor de hele groep ({groepAantal} items)</label>}
       {stappen.map(({ s, rijen }, n) => { const kanLev = (s !== 'levering' && s !== 'ophaling') || levKeuze.length > 0; return (
         <div key={s} className={`fm-planstaprij${rijen.length ? '' : ' leeg'}`}>

@@ -181,6 +181,7 @@ export default function terraDrawStart(ctx) {
       setTimeout(() => naAfwerken(id, ctx), 0);
     });
     td.on('select', (id) => {
+      if (st.current.kiesRef?.current) return; // een item aanwijzen voor een paneel: de selectie blijft
       const nid = String(id);
       const vorige = laatsteSelectie.current;
       if (shiftRef.current && vorige && vorige !== nid && st.current.items.some((x) => x.id === vorige)) {
@@ -259,7 +260,7 @@ export default function terraDrawStart(ctx) {
         try { m0.getCanvas().dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, button: e.button, buttons: 0 })); } catch {}
       }, true); }
       if (m0 && !m0._fmTdUp) { m0._fmTdUp = true; const op = () => { m0._fmTdKnoop = false; if (m0._fmGreepWeg) setTimeout(() => { m0._fmGreepWeg = false; for (const l of GREEP_STIL) if (m0.getLayer(l)) m0.setLayoutProperty(l, 'visibility', 'visible'); }, 150); setTimeout(() => { if (m0._fmTdVb) { m0._fmTdVb = false; m0._fmVoorbeeldWeg?.(); } }, 120); }; window.addEventListener('mouseup', op); window.addEventListener('touchend', op); } }
-    td.on('deselect', () => { if (sleepVoorbeeldRef.v) { sleepVoorbeeldRef.v = false; voorbeeldRef?.current?.(null); } if (st.current.doekPenseel || st.current.brandPenseel || st.current.stilDeselect) return; setGeselecteerd(null); if (!shiftRef.current) setExtra([]); });
+    td.on('deselect', () => { if (st.current.kiesRef?.current) return; if (sleepVoorbeeldRef.v) { sleepVoorbeeldRef.v = false; voorbeeldRef?.current?.(null); } if (st.current.doekPenseel || st.current.brandPenseel || st.current.stilDeselect) return; setGeselecteerd(null); if (!shiftRef.current) setExtra([]); });
 
     syncTd();
     td.setMode(TD_MODUS[st.current.gereedschap] || 'static');

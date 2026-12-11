@@ -31,7 +31,26 @@ export function materiaalRegels({ plan, leverancier, items, elementenMap = new M
     for (const r of leverInhoud({ ...lp, items: ids, extra: vanMij ? lp.extra : [] }, itemsMap, elementenMap, lagenMap)) neem(lp, r);
   }
   const zonder = items.filter((i) => !i.vast && !i.verborgen && i.geometrie && !i.velden?.binnen && !inPunt.has(i.id) && klein(herkomst(i)) === lev).map((i) => i.id);
-  for (const r of leverInhoud({ items: zonder }, itemsMap, elementenMap, lagenMap)) neem(null, r);
+  // Zonder leverpunt maar wel ingepland (een levering of ophaling in de planning): per moment een eigen regel, met
+  // de dag uit de planning. Wat nergens in zit, blijft één regel "nog niet vast".
+  const dagVanM = (m) => { if (!m) return ''; const d = datumVan(plan, m.anker, m.dag); return d ? isoDag(d) : ''; };
+  const eerste = (id, soort) => leveringen.filter((l) => (l.soort === 'ophaling') === (soort === 'ophaling') && (l.item_ids || []).includes(id))
+    .sort((x, y) => (dagVanM(x) || '9').localeCompare(dagVanM(y) || '9'))[0] || null;
+  const perMoment = new Map();
+  for (const id of zonder) {
+    const l = eerste(id, 'levering'); const o = eerste(id, 'ophaling');
+    const k = `${l?.id || ''}|${o?.id || ''}`;
+    if (!perMoment.has(k)) perMoment.set(k, { l, o, ids: [] });
+    perMoment.get(k).ids.push(id);
+  }
+  for (const [k, g] of perMoment) {
+    for (const r of leverInhoud({ items: g.ids }, itemsMap, elementenMap, lagenMap)) {
+      neem(null, r);
+      if (k === '|') continue;
+      const x = uit[uit.length - 1];
+      Object.assign(x, { id: `kaart|${k}|${r.sleutel}`, dag: dagVanM(g.l), ophaal: dagVanM(g.o), uur: g.l?.uur_van || '', ophaalUur: g.o?.uur_van || '', moment: g.l?.naam || g.o?.naam || '', gepland: true });
+    }
+  }
   // Reserveringen: zolang een soort niet over leverpunten verdeeld is, blijft de reservering de regel (dat ziet de
   // leverancier). Wat al op de kaart staat zonder leverpunt is geen eigen regel; het telt als geplaatst. Enkel wat in een
   // leverpunt zit (getekend of meegeleverd) gaat van de reservering af.
