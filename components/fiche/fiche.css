@@ -1227,3 +1227,26 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .fm-planlpkeuze span { display: flex; flex-direction: column; min-width: 0; }
 .fm-planlpkeuze span b { font-weight: 600; }
 .fm-planlpkeuze span span { color: #5B6472; font-size: 12px; }
+/* Nieuw leverpunt vanuit de leverfiche (ontwerp I1): velden links, kaart rechts; smal: kaart eronder. */
+.pf-nieuwlp { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-areas: 'velden kaart' 'knoppen kaart'; grid-template-rows: auto 1fr; column-gap: 18px; row-gap: 10px; padding: 14px 16px 16px 18px; background: #F5F8FF; border-top: 1px solid #EEF0F3; box-shadow: inset 3px 0 0 #101828; }
+.pf-nieuwlp .knoppen { grid-area: knoppen; display: flex; flex-direction: column; gap: 8px; align-self: start; }
+.pf-nieuwlp .velden { grid-area: velden; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pf-nieuwlp .titel { font-size: 15px; font-weight: 600; }
+.pf-nieuwlp .twee { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.pf-nlveld { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #5B6472; min-width: 0; }
+.pf-nlveld input { height: 30px; border: 1px solid #C4CAD4; padding: 0 8px; font: inherit; font-size: 13px; color: #101828; background: #fff; width: 100%; box-sizing: border-box; min-width: 0; border-radius: 0; }
+.pf-nlveld .lijst { display: flex; flex-direction: column; border: 1px solid #E4E7EC; border-bottom: 0; }
+.pf-nlveld .lijst button { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 6px 10px; border: 0; border-bottom: 1px solid #E4E7EC; background: #fff; font: inherit; font-size: 13px; color: #101828; text-align: left; cursor: pointer; }
+.pf-nlveld .lijst button.aan { background: #F2F4F7; font-weight: 600; }
+.pf-nlveld .lijst .l { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-nlveld .lijst .n { font-variant-numeric: tabular-nums; }
+.pf-nlveld .lijst .v { width: 14px; height: 14px; display: inline-flex; color: #022056; }
+.pf-nieuwlp .maak { height: 36px; width: 100%; border: 0; background: #101828; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.pf-nieuwlp .maak:disabled { opacity: .45; cursor: default; }
+.pf-nieuwlp .annuleer { height: 30px; width: 100%; border: 1px solid #C4CAD4; background: #fff; font: inherit; cursor: pointer; }
+.pf-nieuwlp .kaart { grid-area: kaart; position: relative; min-height: 400px; background: #1b2430; border: 1px solid #E4E7EC; overflow: hidden; }
+.pf-nieuwlp .kaart .hint { position: absolute; left: 10px; top: 10px; z-index: 3; background: #fff; padding: 5px 8px; font-size: 12px; box-shadow: 0 1px 3px rgba(16,24,40,.15); pointer-events: none; }
+.pf-nieuwlp .kaart .stand { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 13px; z-index: 2; }
+.pf-lpmerk { width: 24px; height: 24px; border: 2px solid #B45309; background: #fff; color: #B45309; font-weight: 700; font-size: 10.5px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.pf-lpmerk.nieuw { width: 28px; height: 28px; background: #101828; color: #fff; cursor: grab; font-size: 11.5px; }
+@media (max-width: 820px) { .pf-nieuwlp { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'velden' 'kaart' 'knoppen'; grid-template-rows: auto; } .pf-nieuwlp .kaart { min-height: 280px; } }

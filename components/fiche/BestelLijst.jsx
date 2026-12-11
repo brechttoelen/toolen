@@ -9,8 +9,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { herkomstVan } from '../maps/stijl';
 import { publiekeUrl } from '../maps/db';
 import { leverLijst, leverLabel, leverTitel, plekkenVan, plekVan, wijzigLeverpunt, wanneerTekst, ophaalTekst, LEVER_KLEUR } from '../maps/leverpunten';
+import NieuwLeverpunt from './NieuwLeverpunt';
 import { leverNaarPlanning } from '../maps/leverPlanning';
-import { materiaalRegels, verplaats, zetRegel, wisRegel, nieuweRegel } from './materiaal';
+import { materiaalRegels, verplaats, zetRegel, wisRegel, nieuweRegel, naarNieuwLeverpunt } from './materiaal';
 import { lijstRijen } from './lijstPdf';
 
 const G = '#5B6472'; const L = '#E4E7EC'; const LET = '#B54708';
@@ -40,6 +41,7 @@ export default function BestelLijst({ f, lev, sl = null }) {
   const [split, setSplit] = useState(null); // { id, n, plek, dag, ophaal }
   const [nieuw, setNieuw] = useState(null); // { wat, aantal, plek, dag, ophaal, opmerking }
   const [bezig, setBezig] = useState(false);
+  const [nieuwLp, setNieuwLp] = useState(null); // id van de regel waaronder het vak Nieuw leverpunt openstaat
 
   const b = useMemo(() => {
     const elementenMap = new Map((f.elementen || []).map((e) => [e.id, e]));
@@ -94,8 +96,17 @@ export default function BestelLijst({ f, lev, sl = null }) {
     return bewaar(zetRegel(staat(), r, patch));
   };
   const naarPlek = async (r, plek) => {
+    if (plek === '__nieuw') { setSplit(null); setNieuwLp(r.id); return; }
     if (r.bestel) { if (!plek) return; await bewaar(nieuweRegel(staat(), { wat: r.wat, aantal: r.aantal, plek, dag: r.dag, ophaal: r.ophaal, opmerking: r.opmerking })); await f.wis('bestelregels', r.bestel.id); return; }
     bewaar(verplaats(staat(), r, { plek: plek || null, dag: r.dag, ophaal: r.ophaal }));
+  };
+  // Nieuw leverpunt vanuit de lijst: punt maken met de velden, daarna de gekozen regels erheen (zoals het menu Leverpunt).
+  const kandidatenVan = (r) => [r, ...regels.filter((x) => x.id !== r.id && !x.lp && !x.bestel && (x.dag || '') === (r.dag || ''))];
+  const maakNieuw = async ({ punt, velden, regels: rs }) => {
+    const st = naarNieuwLeverpunt(staat(), punt, velden, rs);
+    await bewaar(st);
+    for (const x of rs) if (x.bestel) await f.wis('bestelregels', x.bestel.id);
+    setNieuwLp(null);
   };
   const wis = (r) => (r.bestel ? f.wis('bestelregels', r.bestel.id) : bewaar(wisRegel(staat(), r)));
   const doeSplit = () => {
@@ -112,7 +123,7 @@ export default function BestelLijst({ f, lev, sl = null }) {
   const opDag = (a, c) => String(a.dag || '9999').localeCompare(String(c.dag || '9999')) || (a.lp?.nr || 999) - (c.lp?.nr || 999);
 
   const rij = (r) => {
-    const open = split?.id === r.id; const vrij = !r.lp;
+    const splitOpen = split?.id === r.id; const open = splitOpen || nieuwLp === r.id; const vrij = !r.lp;
     return (
       <div key={r.id}>
         <div style={{ display: 'grid', gridTemplateColumns: KOL, gap: 8, padding: '7px 14px', borderTop: '1px solid #EEF0F3', alignItems: 'center', background: open ? '#F5F8FF' : undefined, boxShadow: open ? 'inset 3px 0 0 #101828' : undefined }}>
@@ -124,18 +135,19 @@ export default function BestelLijst({ f, lev, sl = null }) {
             : <Vak label={`Aantal ${r.wat}`} rechts waarde={String(r.aantal)} uit={!s || bezig} onZet={(v) => zet(r, { aantal: Math.max(0, Math.round(Number(v.replace(',', '.')) || 0)) })} />}
           <select aria-label={`Leverpunt ${r.wat}`} disabled={!s || bezig} value={r.lp ? plekVan(r.lp) : ''} onChange={(e) => naarPlek(r, e.target.value)}
             style={{ ...veld, ...(vrij ? { borderColor: '#F0B429', background: '#FFFAEB', color: LET, fontWeight: 600 } : {}) }}>
-            <option value="">Nog niet vast</option>
+            <option value="">{nieuwLp === r.id ? 'Nieuw leverpunt' : 'Nog niet vast'}</option>
             {plekken.map((p) => <option key={p.id} value={p.id}>{plekNaam(p)}</option>)}
+            {vrij && <option value="__nieuw">+ Nieuw leverpunt</option>}
           </select>
           <Vak label={`Levering ${r.wat}`} type="date" waarde={r.dag} uit={!s || bezig || (r.kaart && !r.lp) || !!r.bestel} onZet={(v) => { const x = vanTot(r.dag, r.ophaal, 'van', v); zet(r, { dag: x.van || '', ...(x.tot !== (r.ophaal || null) ? { ophaal: x.tot || '' } : {}) }); }} />
           <Vak label={`Ophaling ${r.wat}`} type="date" min={minVoor(r.dag)} waarde={r.ophaal} uit={!s || bezig || (r.kaart && !r.lp) || !!r.bestel} onZet={(v) => { const x = vanTot(r.dag, r.ophaal, 'tot', v); zet(r, { ophaal: x.tot || '', ...(x.van !== (r.dag || null) ? { dag: x.van || '' } : {}) }); }} />
           <Vak label={`Opmerking ${r.wat}`} waarde={r.opmerking} placeholder="Opmerking" uit={!s || bezig || (r.kaart && !r.lp)} onZet={(v) => zet(r, { opmerking: v })} />
           <span style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', alignItems: 'center' }}>
-            {s && !r.kaart && !r.bestel && <button type="button" style={link} onClick={() => setSplit(open ? null : { id: r.id, n: String(Math.max(1, Math.floor(r.aantal / 2))), plek: '', dag: r.dag, ophaal: r.ophaal })}>Splitsen</button>}
+            {s && !r.kaart && !r.bestel && <button type="button" style={link} onClick={() => { setNieuwLp(null); setSplit(splitOpen ? null : { id: r.id, n: String(Math.max(1, Math.floor(r.aantal / 2))), plek: '', dag: r.dag, ophaal: r.ophaal }); }}>Splitsen</button>}
             {s && !r.kaart && <button type="button" aria-label={`${r.wat} weghalen`} title="Weghalen" disabled={bezig} onClick={() => wis(r)} style={{ ...link, color: G, fontWeight: 400 }}>×</button>}
           </span>
         </div>
-        {open && (
+        {splitOpen && (
           <div style={{ display: 'grid', gridTemplateColumns: '90px minmax(0, 1.4fr) 150px 150px auto', gap: 10, padding: '10px 14px 12px', alignItems: 'end', background: '#F5F8FF', borderTop: '1px solid #EEF0F3' }}>
             <label style={lab}>Aantal<input style={{ ...veld, textAlign: 'right' }} inputMode="numeric" value={split.n} autoFocus onChange={(e) => setSplit({ ...split, n: e.target.value })} /></label>
             <label style={lab}>Naar leverpunt<select style={veld} value={split.plek} onChange={(e) => setSplit({ ...split, plek: e.target.value })}><option value="">Nog niet vast</option>{plekken.map((p) => <option key={p.id} value={p.id}>{plekNaam(p)}</option>)}</select></label>
@@ -144,6 +156,10 @@ export default function BestelLijst({ f, lev, sl = null }) {
             <span style={{ display: 'flex', gap: 8 }}><button type="button" style={zwart} disabled={bezig} onClick={doeSplit}>Splitsen</button><button type="button" style={knop} onClick={() => setSplit(null)}>Annuleren</button></span>
             <span style={{ gridColumn: '1 / -1', color: G }}>{(() => { const n = Math.round(Number(split.n) || 0); const p = plekken.find((x) => x.id === split.plek); return n > 0 && n <= r.aantal ? `Daarna: ${n.toLocaleString('nl-BE')} naar ${p ? leverLabel(p) : 'nog niet vast'}, ${(r.aantal - n).toLocaleString('nl-BE')} blijven ${r.lp ? `bij ${leverLabel(r.lp)}` : 'nog niet vast'}.` : `Kies een aantal van 1 tot ${r.aantal.toLocaleString('nl-BE')}.`; })()}</span>
           </div>
+        )}
+        {nieuwLp === r.id && (
+          <NieuwLeverpunt plan={f.plan} items={f.items || []} lagen={f.lagen || []} elementen={f.elementen || []} regel={r} kandidaten={kandidatenVan(r)}
+            nr={alle.reduce((m, l) => Math.max(m, Number(l.nr) || 0), 0) + 1} bestaand={plekken} bezig={bezig} onMaak={maakNieuw} onAnnuleer={() => setNieuwLp(null)} />
         )}
       </div>
     );

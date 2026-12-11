@@ -12,7 +12,7 @@ const punten = (g, uit = []) => { const loop = (c) => { if (typeof c?.[0] === 'n
 const midden = (g) => { const p = punten(g); if (!p.length) return null; return [p.reduce((a, c) => a + c[0], 0) / p.length, p.reduce((a, c) => a + c[1], 0) / p.length]; };
 const fc = (items) => ({ type: 'FeatureCollection', features: items.filter((i) => i.geometrie?.type).map((i) => ({ type: 'Feature', id: i.id, properties: { id: i.id }, geometry: i.geometrie })) });
 
-async function maakKaart(plan) {
+export async function maakKaart(plan) {
   const [mod, og, stijl] = await Promise.all([import('maplibre-gl'), import('../maps/ondergronden'), import('../maps/stijl')]);
   const maplibregl = mod.default?.Map ? mod.default : mod;
   og.registreerProtocollen();

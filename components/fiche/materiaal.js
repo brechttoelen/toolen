@@ -7,7 +7,7 @@
 // Groeperen (op soort, leverpunt, levermoment) verandert enkel hoe dezelfde regels getoond worden.
 // De functies hieronder zijn puur: ze geven de nieuwe lijst leverpunten en reserveringen terug, plus welke
 // leveringen gewijzigd zijn (die moeten opnieuw naar de planning) en welke verdwenen zijn.
-import { leverLijst, leverInhoud, leverExtra, plekVan, nieuweLevering, koppel, ontkoppel, wijzigLeverpunt } from '../maps/leverpunten';
+import { leverLijst, leverInhoud, leverExtra, plekVan, nieuweLevering, maakLeverpunt, koppel, ontkoppel, wijzigLeverpunt } from '../maps/leverpunten';
 import { reserveringenVan, verdeel, nieuwReserveringId } from './reserveringen';
 import { datumVan, isoDag } from './dagen';
 
@@ -172,4 +172,19 @@ export function nieuweRegel(staat, { wat, aantal, plek = null, dag = '', ophaal 
   if (!d.lp) return { lijst: staat.lijst, res: staat.res, geraakt: [], weg: [] };
   const lijst = d.lijst.map((l) => (l.id === d.lp.id ? { ...l, extra: [...leverExtra(l), { id: nid(), naam, aantal: n, ...(opmerking ? { opmerking } : {}) }] } : l));
   return { lijst, res: staat.res, geraakt: [d.lp.id], weg: [] };
+}
+
+// Nieuw leverpunt vanuit de leverfiche: een punt met de velden van het vak, en de gekozen regels erheen
+// (zoals het menu Leverpunt doet). Geeft { lijst, res, geraakt, weg } voor bewaren.
+export function naarNieuwLeverpunt(staat, punt, velden, regels) {
+  const { lijst, lp } = maakLeverpunt(staat.lijst, punt, [], { naam: String(velden.naam || '').trim(), leverancier: staat.leverancier, dag: velden.dag || '', uur: velden.uur || '', ophaal_dag: velden.ophaal || '', ophaal_uur: velden.ophaal_uur || '', contact: String(velden.contact || '').trim(), tel: String(velden.tel || '').trim() });
+  let st = { ...staat, lijst };
+  const geraakt = new Set([lp.id]); const weg = [];
+  for (const x of regels) {
+    const u = x.bestel
+      ? nieuweRegel(st, { wat: x.wat, aantal: x.aantal, plek: plekVan(lp), dag: velden.dag || '', ophaal: velden.ophaal || '', opmerking: x.opmerking })
+      : verplaats(st, x, { plek: plekVan(lp), dag: velden.dag || '', ophaal: velden.ophaal || '' });
+    st = { ...st, lijst: u.lijst, res: u.res }; (u.geraakt || []).forEach((g) => geraakt.add(g)); weg.push(...(u.weg || []));
+  }
+  return { lijst: st.lijst, res: st.res, geraakt: [...geraakt].filter((id) => st.lijst.some((l) => l.id === id)), weg, lp };
 }
