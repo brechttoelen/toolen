@@ -2,6 +2,7 @@
 
 // Water: per waterpunt wat eraan hangt, aanvraag en debiet, wat je moet nakijken, de stuklijst en de afvoer.
 // Dezelfde weergave in de werkplek Water (smal paneel) en in het tabblad Water van de fiche (breed).
+import { vanTot, minVoor } from './vanTot';
 import { useMemo } from 'react';
 import { waterBerekening, isWaterpunt, AANVRAAG, AFVOER, DARM_STUK } from './water';
 import { SOORT_NAAM } from './vasteAansluitingen';
@@ -63,9 +64,9 @@ export default function WaterOverzicht({ plan, items, vast = [], elementenMap, s
             <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: G }}>Beschikbaar in m³ per uur
               <input style={veld} inputMode="decimal" disabled={!schrijven} defaultValue={p.debiet || ''} key={`${p.va.id}${p.debiet}`} onBlur={(e) => { const v = Number(String(e.target.value).replace(',', '.')); const n = Number.isFinite(v) && v > 0 ? v : null; if ((p.debiet || null) !== n) zetPunt(p.va.id, { debiet: n }); }} /></label>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: G }}>In gebruik van
-              <input style={veld} type="date" disabled={!schrijven} defaultValue={p.van || ''} key={`v${p.va.id}${p.van}`} onBlur={(e) => { if ((p.van || '') !== e.target.value) zetPunt(p.va.id, { van: e.target.value || null }); }} /></label>
+              <input style={veld} type="date" disabled={!schrijven} defaultValue={p.van || ''} key={`v${p.va.id}${p.van}`} onBlur={(e) => { if ((p.van || '') !== e.target.value) zetPunt(p.va.id, vanTot(p.van, p.tot, 'van', e.target.value, { vul: true })); }} /></label>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: G }}>Tot en met
-              <input style={veld} type="date" disabled={!schrijven} defaultValue={p.tot || ''} key={`t${p.va.id}${p.tot}`} onBlur={(e) => { if ((p.tot || '') !== e.target.value) zetPunt(p.va.id, { tot: e.target.value || null }); }} /></label>
+              <input style={veld} type="date" disabled={!schrijven} min={minVoor(p.van)} defaultValue={p.tot || ''} key={`t${p.va.id}${p.tot}`} onBlur={(e) => { if ((p.tot || '') !== e.target.value) zetPunt(p.va.id, vanTot(p.van, p.tot, 'tot', e.target.value, { vul: true })); }} /></label>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: G, gridColumn: '1 / -1', maxWidth: breed ? 450 : undefined }}>Opmerking voor de beheerder
               <input style={veld} disabled={!schrijven} defaultValue={p.opmerking || ''} key={`o${p.va.id}${p.opmerking}`} onBlur={(e) => { const v = e.target.value.trim(); if ((p.opmerking || '') !== v) zetPunt(p.va.id, { opmerking: v || null }); }} /></label>
           </div>

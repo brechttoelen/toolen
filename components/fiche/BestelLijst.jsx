@@ -4,6 +4,7 @@
 // niet vast), levering, ophaling en opmerking. Groeperen op soort, leverpunt of levermoment toont dezelfde rijen anders;
 // in elke groepering pas je dezelfde velden aan. Splitsen zet een deel van een regel naar een ander leverpunt of
 // moment. Een klik op een L-vak opent de plek (waar lossen, contact, uitzetten, foto).
+import { vanTot, minVoor } from '../maps/vanTot';
 import { useEffect, useMemo, useState } from 'react';
 import { herkomstVan } from '../maps/stijl';
 import { publiekeUrl } from '../maps/db';
@@ -25,8 +26,8 @@ const dagTekst = (d) => { if (!d) return ''; const x = new Date(`${d}T12:00:00`)
 const GROEP_SLEUTEL = 'pf-lijst-groep';
 
 // Een veld dat bewaart bij het verlaten (of Enter).
-function Vak({ waarde, onZet, type = 'text', uit = false, placeholder = '', label, rechts = false, stijl = {} }) {
-  return <input aria-label={label} type={type} disabled={uit} placeholder={placeholder} defaultValue={waarde ?? ''} key={`${label}${waarde ?? ''}`} style={{ ...veld, ...(rechts ? { textAlign: 'right', fontWeight: 700 } : {}), ...stijl }}
+function Vak({ waarde, onZet, type = 'text', uit = false, placeholder = '', label, rechts = false, stijl = {}, min }) {
+  return <input aria-label={label} type={type} min={min} disabled={uit} placeholder={placeholder} defaultValue={waarde ?? ''} key={`${label}${waarde ?? ''}`} style={{ ...veld, ...(rechts ? { textAlign: 'right', fontWeight: 700 } : {}), ...stijl }}
     onBlur={(e) => { const v = e.target.value.trim(); if (v !== String(waarde ?? '')) onZet(v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }} />;
 }
 
@@ -126,8 +127,8 @@ export default function BestelLijst({ f, lev, sl = null }) {
             <option value="">Nog niet vast</option>
             {plekken.map((p) => <option key={p.id} value={p.id}>{plekNaam(p)}</option>)}
           </select>
-          <Vak label={`Levering ${r.wat}`} type="date" waarde={r.dag} uit={!s || bezig || (r.kaart && !r.lp) || !!r.bestel} onZet={(v) => zet(r, { dag: v })} />
-          <Vak label={`Ophaling ${r.wat}`} type="date" waarde={r.ophaal} uit={!s || bezig || (r.kaart && !r.lp) || !!r.bestel} onZet={(v) => zet(r, { ophaal: v })} />
+          <Vak label={`Levering ${r.wat}`} type="date" waarde={r.dag} uit={!s || bezig || (r.kaart && !r.lp) || !!r.bestel} onZet={(v) => { const x = vanTot(r.dag, r.ophaal, 'van', v); zet(r, { dag: x.van || '', ...(x.tot !== (r.ophaal || null) ? { ophaal: x.tot || '' } : {}) }); }} />
+          <Vak label={`Ophaling ${r.wat}`} type="date" min={minVoor(r.dag)} waarde={r.ophaal} uit={!s || bezig || (r.kaart && !r.lp) || !!r.bestel} onZet={(v) => { const x = vanTot(r.dag, r.ophaal, 'tot', v); zet(r, { ophaal: x.tot || '', ...(x.van !== (r.dag || null) ? { dag: x.van || '' } : {}) }); }} />
           <Vak label={`Opmerking ${r.wat}`} waarde={r.opmerking} placeholder="Opmerking" uit={!s || bezig || (r.kaart && !r.lp)} onZet={(v) => zet(r, { opmerking: v })} />
           <span style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', alignItems: 'center' }}>
             {s && !r.kaart && !r.bestel && <button type="button" style={link} onClick={() => setSplit(open ? null : { id: r.id, n: String(Math.max(1, Math.floor(r.aantal / 2))), plek: '', dag: r.dag, ophaal: r.ophaal })}>Splitsen</button>}

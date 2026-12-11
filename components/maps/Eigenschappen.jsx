@@ -1,5 +1,6 @@
 'use client';
 
+import { vanTot, minVoor } from './vanTot';
 import { PARKEERWIJZEN, HOEKEN, isVoertuig, stukMaat, rijMaat, isParkeerlijn, lijnStukken, isParkeervak, vakStukken, vakRichtmaat, VAK_HOEKEN } from './parkeren';
 import MateriaalHierBlok from './MateriaalHierBlok';
 import { kanMateriaalHier } from './materiaalHier';
@@ -54,7 +55,7 @@ import { waterBerekening, isDarm, isVerdeler, DARM_STUK, AFVOER } from './water'
 import { isContainerDeel } from './containerbouw';
 import { magModule } from './modules';
 import { PaneelKop, Kern, PaneelTabs } from './Paneel';
-import { Schakelaar, DraaiVeld, Knoppen } from './paneelstijl';
+import { Schakelaar, DraaiVeld, Knoppen, Chips, KiesRij } from './paneelstijl';
 
 const SOORT = { punt: 'Punt', lijn: 'Lijn', vlak: 'Vlak', rechthoek: 'Rechthoek', cirkel: 'Cirkel', tekst: 'Tekst', element: 'Element', veelhoek: 'Regelmatige veelhoek', ellips: 'Ellips', sector: 'Kijkhoek', notitie: 'Notitie met pijl' };
 
@@ -396,9 +397,7 @@ export default function Eigenschappen(props) {
         const wissel = (id) => zetVeld('trappen', aan.includes(id) ? aan.filter((x) => x !== id) : [...aan, id]);
         return (
           <div className="fm-veld" key="trappen">Trappen · {aan.length}
-            <div className="fm-vinkrij">
-              {tk.trappen.plaatsen.map((pl) => <label key={pl.id} className="fm-vink"><input type="checkbox" checked={aan.includes(pl.id)} disabled={ro} onChange={() => wissel(pl.id)} />{pl.naam}</label>)}
-            </div>
+            <Chips label="Trappen" opties={tk.trappen.plaatsen.map((pl) => ({ k: pl.id, naam: pl.naam, aan: aan.includes(pl.id) }))} uit={ro} onWissel={(k) => wissel(k)} />
           </div>
         );
       })(),
@@ -542,7 +541,7 @@ export default function Eigenschappen(props) {
         return (
           <div className="fm-veld fm-tbveld">
             <span>Toebehoren<Info>Hele lijn: om de zoveel naden, aan één kant of beide. Een stuk: klik op de kaart het eerste en het laatste hek. Losse hekken: klik of sleep over de hekken. Bij een stuk of losse hekken bepaalt de kant waar je naast de lijn klikt (L en R staan erbij). Welke toebehoren er zijn, stel je in bij het element in de bibliotheek.</Info></span>
-            <div className="fm-tblijst">
+            <div className="fm-kieslijst">
               {lijst.map((a) => {
                 const ti = t[a.k]; const kies = ti.waar === 'gekozen'; const drie = a.soort === 'driehoek';
                 const penseel = doekPenseel?.tb === a.k;
@@ -559,13 +558,7 @@ export default function Eigenschappen(props) {
                 };
                 return (
                   <Fragment key={a.k}>
-                    <div className="fm-tbrij">
-                      <label className="fm-vink"><input type="checkbox" checked={ti.aan} disabled={ro} onChange={(e) => aanUit(e.target.checked)} />{a.naam}</label>
-                      {ti.aan && <b>{aantal}</b>}
-                      {ti.aan && <button type="button" className={`fm-tbpijl${tbOpen === a.k ? ' open' : ''}`} aria-expanded={tbOpen === a.k} aria-label={`${a.naam} instellen`} onClick={() => setTbOpen(tbOpen === a.k ? null : a.k)} />}
-                    </div>
-                    {ti.aan && tbOpen === a.k && (
-                      <div className="fm-tbdetail">
+                    <KiesRij label={a.naam} aan={ti.aan} aantal={ti.aan ? aantal : null} uit={ro} onWissel={aanUit} open={tbOpen === a.k} onOpen={(o) => setTbOpen(o ? a.k : null)}>
                       <div className="rij">
                         <span className="fm-segment" style={{ width: 'auto' }}>
                           {[['lijn', 'Hele lijn'], ['stuk', 'Een stuk'], ['hek', 'Losse hekken']].map(([k, n]) => (
@@ -588,28 +581,18 @@ export default function Eigenschappen(props) {
                       )}
                       {kies && penseel && <div className="fm-sub fm-tb-hint">{keuze === 'stuk' ? 'Klik op de kaart het eerste en het laatste hek van het stuk.' : 'Klik of sleep over de hekken.'}{metKant ? ' Waar je naast de lijn klikt, bepaalt de kant.' : ''} Nog eens over hetzelfde gaan haalt het weg.</div>}
                       {kies && !nKeuze && <div className="fm-sub fm-tb-hint">Nog niets gekozen: op deze lijn staat er niets tot je hekken aanduidt.</div>}
-                    </div>
-                    )}
+                    </KiesRij>
                   </Fragment>
                 );
               })}
               {/(nadar|dranghek)/i.test(`${el.naam} ${el.eigenschappen?.familie || ''}`) && !lijst.some((a) => /vlag/i.test(a.naam)) && (
                 <>
-                  <div className="fm-tbrij">
-                    <label className="fm-vink"><input type="checkbox" checked={vlagN > 0} disabled={ro} onChange={(e) => { onWijzig({ parameters: { ...p, vlagBegin: e.target.checked || undefined, vlagEind: e.target.checked ? p.vlagEind : undefined, vlaggen: e.target.checked ? p.vlaggen : undefined } }); setTbOpen(e.target.checked ? '_vlag' : null); }} />Gele vlag</label>
-                    {vlagN > 0 && <b>{vlagN}</b>}
-                    {vlagN > 0 && <button type="button" className={`fm-tbpijl${tbOpen === '_vlag' ? ' open' : ''}`} aria-expanded={tbOpen === '_vlag'} aria-label="Gele vlag instellen" onClick={() => setTbOpen(tbOpen === '_vlag' ? null : '_vlag')} />}
-                  </div>
-                  {vlagN > 0 && tbOpen === '_vlag' && (
-                    <div className="fm-tbdetail">
-                      <div className="fm-raster2">
-                        <label className="fm-vink"><input type="checkbox" disabled={ro} checked={!!p.vlagBegin} onChange={(e) => onWijzig({ parameters: { ...p, vlagBegin: e.target.checked || undefined } })} />Op het begin</label>
-                        <label className="fm-vink"><input type="checkbox" disabled={ro} checked={!!p.vlagEind} onChange={(e) => onWijzig({ parameters: { ...p, vlagEind: e.target.checked || undefined } })} />Op het einde</label>
-                      </div>
-                      <span className="fm-sub">{p.vlaggen?.length ? `${p.vlaggen.length} op een knooppunt` : 'Op een ander knooppunt'}<Info>Rechtsklik op een knooppunt van de lijn om er een vlag op te zetten of weg te halen.</Info></span>
-                      {p.vlaggen?.length > 0 && !ro && <button type="button" className="fm-knop" onClick={() => onWijzig({ parameters: { ...p, vlaggen: undefined } })}>Vlaggen op knooppunten weghalen</button>}
-                    </div>
-                  )}
+                  <KiesRij label="Gele vlag" aan={vlagN > 0} aantal={vlagN || null} uit={ro} open={tbOpen === '_vlag'} onOpen={(o) => setTbOpen(o ? '_vlag' : null)}
+                    onWissel={(aan) => { onWijzig({ parameters: { ...p, vlagBegin: aan || undefined, vlagEind: aan ? p.vlagEind : undefined, vlaggen: aan ? p.vlaggen : undefined } }); setTbOpen(aan ? '_vlag' : null); }}>
+                    <Chips label="Waar" opties={[{ k: 'vlagBegin', naam: 'Op het begin', aan: !!p.vlagBegin }, { k: 'vlagEind', naam: 'Op het einde', aan: !!p.vlagEind }]} uit={ro} onWissel={(k, aan) => onWijzig({ parameters: { ...p, [k]: aan || undefined } })} />
+                    <span className="fm-sub">{p.vlaggen?.length ? `${p.vlaggen.length} op een knooppunt` : 'Op een ander knooppunt'}<Info>Rechtsklik op een knooppunt van de lijn om er een vlag op te zetten of weg te halen.</Info></span>
+                    {p.vlaggen?.length > 0 && !ro && <button type="button" className="fm-knop" onClick={() => onWijzig({ parameters: { ...p, vlaggen: undefined } })}>Vlaggen op knooppunten weghalen</button>}
+                  </KiesRij>
                 </>
               )}
             </div>
@@ -1319,11 +1302,10 @@ export default function Eigenschappen(props) {
             <div className="fm-veld"><span>Gele vlag<Info>Een gele vlag op de kop van een paal: op het begin of het einde van een lijn (hek, paal en net), of op een punt zoals een materiaalpost. Op een ander knooppunt van een lijn: rechtsklik op dat punt.</Info></span>
               {g.type === 'Point'
                 ? <Schakelaar label="Gele vlag erop" aan={!!p.vlag} uit={ro} onWissel={(v) => onWijzig({ parameters: { ...p, vlag: v || undefined } })} />
-                : <div className="fm-raster2">
-                  <label className="fm-vink"><input type="checkbox" disabled={ro} checked={!!p.vlagBegin} onChange={(e) => onWijzig({ parameters: { ...p, vlagBegin: e.target.checked || undefined } })} />Op het begin</label>
-                  <label className="fm-vink"><input type="checkbox" disabled={ro} checked={!!p.vlagEind} onChange={(e) => onWijzig({ parameters: { ...p, vlagEind: e.target.checked || undefined } })} />Op het einde</label>
+                : <>
+                  <Chips label="Waar" opties={[{ k: 'vlagBegin', naam: 'Op het begin', aan: !!p.vlagBegin }, { k: 'vlagEind', naam: 'Op het einde', aan: !!p.vlagEind }]} uit={ro} onWissel={(k, aan) => onWijzig({ parameters: { ...p, [k]: aan || undefined } })} />
                   {p.vlaggen?.length > 0 && <span className="fm-sub">+ {p.vlaggen.length} op een knooppunt{!ro && <> · <button type="button" className="fm-link" onClick={() => onWijzig({ parameters: { ...p, vlaggen: undefined } })}>weg</button></>}</span>}
-                </div>}
+                </>}
             </div>
           )}
           {isLijn && !p.koordAlles && p.koord?.length > 0 && (
@@ -1474,8 +1456,8 @@ export default function Eigenschappen(props) {
                 <>
                   <Veld label="Straat" waarde={velden.afsluiting.straat || ''} onBewaar={(v) => zetVeld('afsluiting', { ...velden.afsluiting, straat: v || null })} uitgeschakeld={ro} />
                   <div className="fm-raster2">
-                    <label className="fm-veld">Van<input type="datetime-local" disabled={ro} value={velden.afsluiting.van || ''} onChange={(e) => zetVeld('afsluiting', { ...velden.afsluiting, van: e.target.value || null })} /></label>
-                    <label className="fm-veld">Tot<input type="datetime-local" disabled={ro} value={velden.afsluiting.tot || ''} onChange={(e) => zetVeld('afsluiting', { ...velden.afsluiting, tot: e.target.value || null })} /></label>
+                    <label className="fm-veld">Van<input type="datetime-local" disabled={ro} value={velden.afsluiting.van || ''} onChange={(e) => zetVeld('afsluiting', { ...velden.afsluiting, ...vanTot(velden.afsluiting.van, velden.afsluiting.tot, 'van', e.target.value, { vul: true }) })} /></label>
+                    <label className="fm-veld">Tot<input type="datetime-local" disabled={ro} min={minVoor(velden.afsluiting.van, 'dt')} value={velden.afsluiting.tot || ''} onChange={(e) => zetVeld('afsluiting', { ...velden.afsluiting, ...vanTot(velden.afsluiting.van, velden.afsluiting.tot, 'tot', e.target.value, { vul: true }) })} /></label>
                   </div>
                 </>
               )}

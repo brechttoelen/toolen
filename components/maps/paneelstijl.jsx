@@ -151,3 +151,33 @@ export function DraaiVeld({ label = 'Draaiing (°)', waarde, uit = false, onZet,
     </div>
   );
 }
+
+// Chips: een korte lijst opties waarvan er meerdere aan kunnen (bv. begin en einde, fasen). Aan = donker.
+export function Chips({ opties, uit = false, onWissel, label }) {
+  return (
+    <div className="fm-chips" role="group" aria-label={label}>
+      {opties.map((o) => (
+        <button key={o.k} type="button" aria-pressed={!!o.aan} className={`fm-chipknop${o.aan ? ' aan' : ''}${o.deels ? ' deels' : ''}`} disabled={uit} title={o.titel} onClick={() => onWissel(o.k, !o.aan)}>
+          {o.naam}{o.aantal != null && o.aantal !== '' && <b>{o.aantal}</b>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// Selecteerbare lijstregel: de hele regel klikt aan of uit (vinkteken links). Met kinderen klapt een eigen menu open.
+export function KiesRij({ label, sub = null, aan, aantal = null, uit = false, onWissel, open = false, onOpen = null, children = null }) {
+  return (
+    <>
+      <div className={`fm-kiesregel${aan ? ' aan' : ''}`}>
+        <button type="button" role="checkbox" aria-checked={!!aan} className="kies" disabled={uit} onClick={() => onWissel(!aan)}>
+          <span className="l">{label}{sub != null && sub !== '' && <small> · {sub}</small>}</span>
+          {aantal != null && aantal !== '' && <b className="w">{aantal}</b>}
+          <span className="vink" aria-hidden="true">{aan && <svg width="14" height="14" viewBox="0 0 12 12"><path d="M2.3 6.2 L5 8.8 L9.7 3.4" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>}</span>
+        </button>
+        {aan && onOpen && <button type="button" className={`fm-tbpijl${open ? ' open' : ''}`} aria-expanded={open} aria-label={`${label} instellen`} onClick={() => onOpen(!open)} />}
+      </div>
+      {aan && open && children && <div className="fm-kiesdetail">{children}</div>}
+    </>
+  );
+}

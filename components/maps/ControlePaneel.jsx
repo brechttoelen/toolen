@@ -1,5 +1,6 @@
 'use client';
 
+import { KiesRij } from './paneelstijl';
 import Blok from './blok';
 import { AttestenOverzicht, attestStatus } from './attesten';
 import { heeftModule } from './merk';
@@ -111,11 +112,11 @@ export default function ControlePaneel({ plan, lagen, items, elementenMap, lagen
         </div>
         <details className="fm-meer" open={inst.hulpdienstLagen.length > 0}>
           <summary>Lagen met hulpdienstenroutes · {inst.hulpdienstLagen.length}</summary>
-          {lagen.map((l) => <label key={l.id} className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={inst.hulpdienstLagen.includes(l.id)} onChange={() => zet({ hulpdienstLagen: inst.hulpdienstLagen.includes(l.id) ? inst.hulpdienstLagen.filter((x) => x !== l.id) : [...inst.hulpdienstLagen, l.id] })} />{l.naam}</label>)}
+          <div className="fm-kieslijst los">{lagen.map((l) => <KiesRij key={l.id} label={l.naam} uit={!schrijven} aan={inst.hulpdienstLagen.includes(l.id)} onWissel={() => zet({ hulpdienstLagen: inst.hulpdienstLagen.includes(l.id) ? inst.hulpdienstLagen.filter((x) => x !== l.id) : [...inst.hulpdienstLagen, l.id] })} />)}</div>
         </details>
         <details className="fm-meer" open={inst.routeLagen.length > 0}>
           <summary>Lagen met routes voor voertuigen · {inst.routeLagen.length}</summary>
-          {lagen.map((l) => <label key={l.id} className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={inst.routeLagen.includes(l.id)} onChange={() => zet({ routeLagen: inst.routeLagen.includes(l.id) ? inst.routeLagen.filter((x) => x !== l.id) : [...inst.routeLagen, l.id] })} />{l.naam}</label>)}
+          <div className="fm-kieslijst los">{lagen.map((l) => <KiesRij key={l.id} label={l.naam} uit={!schrijven} aan={inst.routeLagen.includes(l.id)} onWissel={() => zet({ routeLagen: inst.routeLagen.includes(l.id) ? inst.routeLagen.filter((x) => x !== l.id) : [...inst.routeLagen, l.id] })} />)}</div>
         </details>
       </Blok>
       )}

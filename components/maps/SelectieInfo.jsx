@@ -14,7 +14,7 @@ import { BestelBlok } from '../fiche/KaartBestellingen';
 import { heeftModule } from './merk';
 import Blok from './blok';
 import Info from './info';
-import { Rij, Knoppen, Gevaar, Schakelaar, Samenvatting } from './paneelstijl';
+import { Rij, Knoppen, Gevaar, Schakelaar, Samenvatting, Chips } from './paneelstijl';
 
 const SOORT = { punt: 'Punt', lijn: 'Lijn', vlak: 'Vlak', rechthoek: 'Rechthoek', cirkel: 'Cirkel', tekst: 'Tekst', notitie: 'Notitie', veelhoek: 'Veelhoek', ellips: 'Ellips', sector: 'Kijkhoek', afstand: 'Maatlijn' };
 const g1 = (v) => (Math.round(v * 10) / 10).toLocaleString('nl-BE');
@@ -153,13 +153,9 @@ export default function SelectieInfo({ sel, lagen, lagenMap, fasen, elementenMap
               </label>
             )}
             {fasen.length > 0 && (
-              <div className="fm-veld">Fasen<Info>Geen vinkje: in alle fasen.</Info>
-                <div className="fm-raster2">
-                  {fasen.map((f) => { const st = faseStaat(f.id); return (
-                    <label key={f.id} className="fm-vink"><input type="checkbox" checked={st === 'alle'} ref={(el) => { if (el) el.indeterminate = st === 'deels'; }}
-                      onChange={() => zet((x) => { if (x.vergrendeld) return null; const l = x.fase_ids || []; const nl = st === 'alle' ? l.filter((y) => y !== f.id) : [...new Set([...l, f.id])]; return { fase_ids: nl.length ? nl : null }; })} />{f.naam}</label>
-                  ); })}
-                </div>
+              <div className="fm-veld">Fasen<Info>Niets aangeduid: in alle fasen.</Info>
+                <Chips label="Fasen" opties={fasen.map((f) => { const st = faseStaat(f.id); return { k: f.id, naam: f.naam, aan: st === 'alle', deels: st === 'deels' }; })}
+                  onWissel={(id, aan) => zet((x) => { if (x.vergrendeld) return null; const l = x.fase_ids || []; const nl = aan ? [...new Set([...l, id])] : l.filter((y) => y !== id); return { fase_ids: nl.length ? nl : null }; })} />
               </div>
             )}
             <Schakelaar label="Vergrendeld" sub={slot > 0 && slot < sel.length ? `${slot} van ${sel.length}` : null} aan={slot === sel.length} onWissel={(v) => zet(() => ({ vergrendeld: v }))} />

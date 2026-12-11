@@ -2,6 +2,7 @@
 
 // Verkeer (Signalisatie-werkruimte, modus Verkeer): borden zetten, parkeerverbod,
 // afsluiting en omleiding tekenen, lijst per soort, stuklijst en export.
+import { vanTot, minVoor } from './vanTot';
 import { useState } from 'react';
 import Info from './info';
 import { osrmManoeuvres, knikken, routeLijn } from './signVoorstel';
@@ -110,8 +111,8 @@ export default function VerkeerPaneel({ plan, items, schrijven, geselecteerd, ze
           <details className="fm-meer"><summary>Standaard datum en uur · E1 om de {inst.interval} m</summary>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '4px 8px 0' }}>
               <div className="fm-raster2">
-                <label className="fm-veld">Van<input type="datetime-local" value={inst.van} onChange={(e) => zetInst({ van: e.target.value })} /></label>
-                <label className="fm-veld">Tot<input type="datetime-local" value={inst.tot} onChange={(e) => zetInst({ tot: e.target.value })} /></label>
+                <label className="fm-veld">Van<input type="datetime-local" value={inst.van || ""} onChange={(e) => zetInst(vanTot(inst.van, inst.tot, 'van', e.target.value, { vul: true }))} /></label>
+                <label className="fm-veld">Tot<input type="datetime-local" value={inst.tot || ""} min={minVoor(inst.van, 'dt')} onChange={(e) => zetInst(vanTot(inst.van, inst.tot, 'tot', e.target.value, { vul: true }))} /></label>
               </div>
               {periodeTekst(inst.van, inst.tot) && <div className="fm-sub">Onderbord: {periodeTekst(inst.van, inst.tot)}</div>}
               <label className="fm-veld">E1 om de … m (parkeerverbod)<input type="number" min="5" max="100" step="5" value={inst.interval} onChange={(e) => zetInst({ interval: Number(e.target.value) || 15 })} /></label>
@@ -232,8 +233,8 @@ export function VerkeerDetail({ plan, items, item, schrijven, onWijzigItem, onKi
       </label>
       {v.onderbord === 'periode' && (
         <div className="fm-raster2">
-          <label className="fm-veld">Van<input type="datetime-local" value={v.van || ''} disabled={uit} onChange={(e) => zet({ van: e.target.value })} /></label>
-          <label className="fm-veld">Tot<input type="datetime-local" value={v.tot || ''} disabled={uit} onChange={(e) => zet({ tot: e.target.value })} /></label>
+          <label className="fm-veld">Van<input type="datetime-local" value={v.van || ''} disabled={uit} onChange={(e) => zet(vanTot(v.van, v.tot, 'van', e.target.value, { vul: true }))} /></label>
+          <label className="fm-veld">Tot<input type="datetime-local" value={v.tot || ''} min={minVoor(v.van, 'dt')} disabled={uit} onChange={(e) => zet(vanTot(v.van, v.tot, 'tot', e.target.value, { vul: true }))} /></label>
         </div>
       )}
       {v.onderbord === 'tekst' && <label className="fm-veld">Tekst<textarea rows={2} defaultValue={v.onderbord_tekst || ''} key={`ot${item.id}`} disabled={uit} onBlur={(e) => zet({ onderbord_tekst: e.target.value })} /></label>}

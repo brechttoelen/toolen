@@ -1,6 +1,7 @@
 'use client';
 
 // Overzicht, Notities en Info van de fiche.
+import { vanTot } from '../maps/vanTot';
 import { useEffect, useState } from 'react';
 import { opId, euro } from './data';
 import { Bewaarveld, Chips } from './gedeeld';
@@ -167,7 +168,7 @@ export function TabInfo({ f }) {
           <div className="pf-kaartkop"><h2>Wedstrijd</h2></div>
           <div className="pf-velden">
             <label><span className="t-label">Eerste wedstrijddag</span><input className="t-veld" type="date" value={plan.wedstrijd_van || ''} disabled={!s} onChange={(e) => f.planWijzig({ wedstrijd_van: e.target.value || null, ...(!plan.wedstrijd_tot || plan.wedstrijd_tot < e.target.value ? { wedstrijd_tot: e.target.value || null } : {}) })} /></label>
-            <label><span className="t-label">Laatste wedstrijddag</span><input className="t-veld" type="date" value={plan.wedstrijd_tot || ''} min={plan.wedstrijd_van || undefined} disabled={!s} onChange={(e) => f.planWijzig({ wedstrijd_tot: e.target.value || null })} /></label>
+            <label><span className="t-label">Laatste wedstrijddag</span><input className="t-veld" type="date" value={plan.wedstrijd_tot || ''} min={plan.wedstrijd_van || undefined} disabled={!s} onChange={(e) => { const r = vanTot(plan.wedstrijd_van, plan.wedstrijd_tot, 'tot', e.target.value); f.planWijzig({ wedstrijd_van: r.van, wedstrijd_tot: r.tot }); }} /></label>
           </div>
           <span className="pf-stil pf-klein">Taken staan tegenover de wedstrijddag. Verzet je de datum, dan schuift alles mee.{event?.datum && !plan.wedstrijd_van ? ` Het event staat op ${datumTekst(new Date(`${event.datum}T12:00:00`), true)}.` : ''}</span>
           {s && event?.datum && plan.wedstrijd_van !== event.datum && <button className="pf-link" style={{ alignSelf: 'flex-start' }} onClick={() => f.planWijzig({ wedstrijd_van: event.datum, wedstrijd_tot: event.einddatum || event.datum })}>Datum van het event overnemen</button>}

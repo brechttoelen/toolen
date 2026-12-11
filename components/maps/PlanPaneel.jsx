@@ -1,5 +1,6 @@
 'use client';
 
+import { vanTot } from './vanTot';
 import Blok from './blok';
 import { bevestig, vraagTekst } from './dialoog';
 import { useEffect, useRef, useState } from 'react';
@@ -148,8 +149,8 @@ export default function PlanPaneel({
             </div>
             {schrijven && (
               <div className="fm-raster2">
-                <label className="fm-veld" style={{ fontSize: 11 }}>Van<input type="datetime-local" value={f.van ? f.van.slice(0, 16) : ''} onChange={(e) => wijzigFase(f, { van: e.target.value ? new Date(e.target.value).toISOString() : null })} /></label>
-                <label className="fm-veld" style={{ fontSize: 11 }}>Tot<input type="datetime-local" value={f.tot ? f.tot.slice(0, 16) : ''} onChange={(e) => wijzigFase(f, { tot: e.target.value ? new Date(e.target.value).toISOString() : null })} /></label>
+                <label className="fm-veld" style={{ fontSize: 11 }}>Van<input type="datetime-local" value={f.van ? f.van.slice(0, 16) : ''} onChange={(e) => { const r = vanTot(f.van ? f.van.slice(0, 16) : '', f.tot ? f.tot.slice(0, 16) : '', 'van', e.target.value, { vul: true }); wijzigFase(f, { van: r.van ? new Date(r.van).toISOString() : null, tot: r.tot ? new Date(r.tot).toISOString() : null }); }} /></label>
+                <label className="fm-veld" style={{ fontSize: 11 }}>Tot<input type="datetime-local" value={f.tot ? f.tot.slice(0, 16) : ''} min={f.van ? f.van.slice(0, 16) : undefined} onChange={(e) => { const r = vanTot(f.van ? f.van.slice(0, 16) : '', f.tot ? f.tot.slice(0, 16) : '', 'tot', e.target.value, { vul: true }); wijzigFase(f, { van: r.van ? new Date(r.van).toISOString() : null, tot: r.tot ? new Date(r.tot).toISOString() : null }); }} /></label>
               </div>
             )}
           </div>

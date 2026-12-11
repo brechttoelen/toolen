@@ -1,4 +1,5 @@
 'use client';
+import { vanTot, minVoor } from './vanTot';
 import TerugKnop from './TerugKnop';
 
 // Binnenplan als eigen scherm: het grondplan en de zalen liggen vast als achtergrond (in de
@@ -1610,9 +1611,9 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
             </div>
             {!f.fase_id && (f.van || f.tot) && (
               <div className="fm-bs-datums">
-                <input type="date" aria-label="Van" disabled={!schrijven} value={f.van || ''} onChange={(e) => wijzig(f.id, { van: e.target.value || null })} />
+                <input type="date" aria-label="Van" disabled={!schrijven} value={f.van || ''} onChange={(e) => wijzig(f.id, vanTot(f.van, f.tot, 'van', e.target.value, { vul: true }))} />
                 <span className="fm-sub">tot</span>
-                <input type="date" aria-label="Tot" disabled={!schrijven} value={f.tot || ''} onChange={(e) => wijzig(f.id, { tot: e.target.value || null })} />
+                <input type="date" aria-label="Tot" disabled={!schrijven} min={minVoor(f.van)} value={f.tot || ''} onChange={(e) => wijzig(f.id, vanTot(f.van, f.tot, 'tot', e.target.value, { vul: true }))} />
               </div>
             )}
             {schrijven && <div className="fm-bs-kleuren">{KLEUREN_F.map((k) => <button key={k} aria-label={`Kleur ${k}`} className={(f.kleur || '#2563EB') === k ? 'aan' : ''} style={{ background: k }} onClick={() => wijzig(f.id, { kleur: k })} />)}</div>}

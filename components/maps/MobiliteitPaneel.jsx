@@ -576,7 +576,7 @@ export function MobSectie({ item, plan, items, lagenMap, elementenMap, ro, onWij
     const s = r.shuttles.find((x) => x.it.id === item.id);
     return (
       <div className="fm-sectie fm-mobsel">
-        {s?.perUur ? <div className="fm-mobgroot"><b>{g0(s.perUur)}</b><span>personen per uur{s?.interval ? ` · om de ${g0(s.interval, 1)} min een bus` : ''}</span></div> : <div className="fm-mobgroot"><b>Personen per uur</b><span>Vul de rittijd en het aantal bussen in</span></div>}
+        {s?.perUur ? <div className="fm-mobgroot"><b>{g0(s.perUur)}</b><span>personen per uur{s?.interval ? ` · om de ${g0(s.interval, 1)} min een bus` : ''}</span></div> : <div className="fm-mobgroot"><b className="leeg">Personen per uur</b><span>Vul de rittijd en het aantal bussen in</span></div>}
         <div className="fm-raster3">
           <label className="fm-veld">Rit (min)<GetalVeld waarde={m.rittijd} breed={56} uit={ro} onBewaar={(v) => zet({ rittijd: v })} /></label>
           <label className="fm-veld">Bussen<GetalVeld waarde={m.bussen} breed={56} uit={ro} onBewaar={(v) => zet({ bussen: v })} /></label>

@@ -10,6 +10,7 @@ import { useLeveranciers } from './leveranciers';
 import { leverLijst, leverTitel, leverLabel, leverInhoud, leverExtra, inhoudTekst, perLeverancier, leverSamenvatting, wanneerTekst, ophaalTekst, wijzigLeverpunt, leveringenOp, nieuweLevering, plekVan, LEVER_KLEUR } from './leverpunten';
 import { startStraat, maakStraatFoto, sluitStraat, straatSteun, straatOpen } from './straatfoto';
 import Blok from './blok';
+import { vanTot, minVoor } from './vanTot';
 import Info from './info';
 import { Rij, Knoppen, Gevaar, Samenvatting } from './paneelstijl';
 
@@ -31,10 +32,10 @@ export async function bewaarLeverFoto(planId, lpId, bron) {
   return { pad, blob };
 }
 
-function Veld({ titel, waarde, onZet, schrijven, type = 'text', lijst = null, breed = false }) {
+function Veld({ titel, waarde, onZet, schrijven, type = 'text', lijst = null, breed = false, min }) {
   return (
     <label className="fm-veld" style={breed ? { gridColumn: '1 / -1' } : undefined}>{titel}
-      <input type={type} list={lijst || undefined} disabled={!schrijven} defaultValue={waarde || ''} key={`${titel}${waarde || ''}`}
+      <input type={type} list={lijst || undefined} min={min} disabled={!schrijven} defaultValue={waarde || ''} key={`${titel}${waarde || ''}`}
         onBlur={(e) => { const v = e.target.value.trim(); if (v !== (waarde || '')) onZet(v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }} />
     </label>
   );
@@ -117,6 +118,12 @@ export default function LeverPaneel({ plan, items, elementenMap, lagenMap, schri
   const opPlek = leveringenOp(lijst, lp).sort((a, b) => String(a.dag || '9999').localeCompare(String(b.dag || '9999')) || String(a.uur || '').localeCompare(String(b.uur || '')));
   const nieuw = () => { const r = nieuweLevering(leverLijst(plan), lp, [], { leverancier: lp.leverancier || '' }); zetLijst(r.lijst); onKies(r.lp.id); };
   const zetOp = (id, patch) => zetLijst(wijzigLeverpunt(leverLijst(plan), id, patch));
+  // Datums per paar: van komt nooit na tot (en omgekeerd), de andere kant schuift mee.
+  const zetDag = (x, veld, waarde) => {
+    const paar = veld.startsWith('ophaal') ? ['ophaal_dag', 'ophaal_dag_tot'] : ['dag', 'dag_tot'];
+    const r = vanTot(x[paar[0]], x[paar[1]], veld === paar[0] ? 'van' : 'tot', waarde);
+    zetOp(x.id, { [paar[0]]: r.van || '', [paar[1]]: r.tot || '' });
+  };
   return (
     <div className="fm-lijf fm-lever">
       <div className="fm-lpkop">
@@ -173,12 +180,12 @@ export default function LeverPaneel({ plan, items, elementenMap, lagenMap, schri
             <div className="fm-raster2">
               <Veld titel="Leverancier" waarde={x.leverancier} lijst="fm-lever-levs" schrijven={schrijven} onZet={(v) => zetOp(x.id, { leverancier: v })} />
               <Veld titel="Komt te staan" waarde={x.bestemming} schrijven={schrijven} onZet={(v) => zetOp(x.id, { bestemming: v })} />
-              <Veld titel="Leveren op" type="date" waarde={x.dag} schrijven={schrijven} onZet={(v) => zetOp(x.id, { dag: v })} />
-              <Veld titel="Kan tot en met" type="date" waarde={x.dag_tot} schrijven={schrijven} onZet={(v) => zetOp(x.id, { dag_tot: v })} />
+              <Veld titel="Leveren op" type="date" waarde={x.dag} schrijven={schrijven} onZet={(v) => zetDag(x, 'dag', v)} />
+              <Veld titel="Kan tot en met" type="date" waarde={x.dag_tot} schrijven={schrijven} onZet={(v) => zetDag(x, 'dag_tot', v)} min={minVoor(x.dag)} />
               <Veld titel="Leveren van" type="time" waarde={x.uur} schrijven={schrijven} onZet={(v) => zetOp(x.id, { uur: v })} />
               <Veld titel="Tot" type="time" waarde={x.uur_tot} schrijven={schrijven} onZet={(v) => zetOp(x.id, { uur_tot: v })} />
-              <Veld titel="Ophalen op" type="date" waarde={x.ophaal_dag} schrijven={schrijven} onZet={(v) => zetOp(x.id, { ophaal_dag: v })} />
-              <Veld titel="Kan tot en met " type="date" waarde={x.ophaal_dag_tot} schrijven={schrijven} onZet={(v) => zetOp(x.id, { ophaal_dag_tot: v })} />
+              <Veld titel="Ophalen op" type="date" waarde={x.ophaal_dag} schrijven={schrijven} onZet={(v) => zetDag(x, 'ophaal_dag', v)} min={minVoor(x.dag)} />
+              <Veld titel="Kan tot en met " type="date" waarde={x.ophaal_dag_tot} schrijven={schrijven} onZet={(v) => zetDag(x, 'ophaal_dag_tot', v)} min={minVoor(x.ophaal_dag || x.dag)} />
               <Veld titel="Ophalen van" type="time" waarde={x.ophaal_uur} schrijven={schrijven} onZet={(v) => zetOp(x.id, { ophaal_uur: v })} />
               <Veld titel="Tot " type="time" waarde={x.ophaal_uur_tot} schrijven={schrijven} onZet={(v) => zetOp(x.id, { ophaal_uur_tot: v })} />
             </div>
