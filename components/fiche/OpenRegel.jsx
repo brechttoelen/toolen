@@ -53,10 +53,20 @@ export default function OpenRegel({ f, lev, sl, r, elementenMap, lagenMap }) {
     k.stijl.zorgVoorPatronen(k.map, vormen.features, labels.features);
     k.map.getSource('fm-vormen').setData(vormen); k.map.getSource('fm-labels').setData(labels);
     k.map.getSource('pf-alle').setData({ type: 'FeatureCollection', features: items.filter((i) => !kies.has(i.id) && i.geometrie?.type).map((i) => ({ type: 'Feature', properties: {}, geometry: i.geometrie })) });
+    k.map.resize();
     const p = []; const loop = (c) => { if (typeof c?.[0] === 'number') p.push(c); else for (const x of c || []) loop(x); };
     for (const i of items) loop(i.geometrie?.coordinates);
-    if (p.length) { const b = p.reduce((a, c) => [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[2], c[0]), Math.max(a[3], c[1])], [Infinity, Infinity, -Infinity, -Infinity]); k.map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, maxZoom: 19, duration: 0 }); }
+    if (p.length && !kRef.current.gepast) { const b = p.reduce((a, c) => [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[2], c[0]), Math.max(a[3], c[1])], [Infinity, Infinity, -Infinity, -Infinity]); k.map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, maxZoom: 19, duration: 0 }); kRef.current.gepast = true; }
   }, [kiesSleutel, klaar]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Met de muis op een plek: een ring rond die plek op het kaartje.
+  const [wijs, setWijs] = useState(null);
+  useEffect(() => {
+    const k = kRef.current; if (!k || !klaar) return;
+    const i = items.find((x) => x.id === wijs);
+    const p = []; const loop = (c) => { if (typeof c?.[0] === 'number') p.push(c); else for (const x of c || []) loop(x); }; loop(i?.geometrie?.coordinates);
+    const c = p.length ? [(Math.min(...p.map((x) => x[0])) + Math.max(...p.map((x) => x[0]))) / 2, (Math.min(...p.map((x) => x[1])) + Math.max(...p.map((x) => x[1]))) / 2] : null;
+    k.map.getSource('pf-plek').setData({ type: 'FeatureCollection', features: c ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: c } }] : [] });
+  }, [wijs, klaar]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const wissel = (id) => setKies((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const gekozen = items.filter((i) => kies.has(i.id));
@@ -120,7 +130,7 @@ export default function OpenRegel({ f, lev, sl, r, elementenMap, lagenMap }) {
             <button type="button" style={{ border: 0, background: 'none', font: 'inherit', fontWeight: 600, color: N, cursor: 'pointer', padding: 0 }} onClick={() => setKies(gekozen.length === items.length ? new Set() : new Set(items.map((i) => i.id)))}>{gekozen.length === items.length ? 'Geen' : 'Alles'}</button>
           </div>
           {rijen.map(({ i, n, laag }) => (
-            <label key={i.id} style={{ display: 'grid', gridTemplateColumns: '18px minmax(0, 1fr) 56px', gap: 8, alignItems: 'center', padding: '7px 12px', borderTop: `1px solid ${L}`, background: kies.has(i.id) ? '#F5F7FA' : '#fff', cursor: 'pointer' }}>
+            <label key={i.id} onMouseEnter={() => setWijs(i.id)} onMouseLeave={() => setWijs(null)} style={{ display: 'grid', gridTemplateColumns: '18px minmax(0, 1fr) 56px', gap: 8, alignItems: 'center', padding: '7px 12px', borderTop: `1px solid ${L}`, background: kies.has(i.id) ? '#F5F7FA' : '#fff', cursor: 'pointer' }}>
               <input type="checkbox" checked={kies.has(i.id)} onChange={() => wissel(i.id)} style={{ margin: 0, width: 15, height: 15, accentColor: N }} />
               <span style={{ minWidth: 0 }}><span style={{ display: 'block', fontWeight: kies.has(i.id) ? 600 : 500 }}>{i.naam || elementenMap.get(i.element_id)?.naam || 'Zonder naam'}</span>{laag && <span style={{ display: 'block', fontSize: 11.5, color: G }}>{laag}</span>}</span>
               <b style={{ textAlign: 'right' }}>{n.toLocaleString('nl-BE')}</b>
@@ -144,7 +154,7 @@ export default function OpenRegel({ f, lev, sl, r, elementenMap, lagenMap }) {
           </div>
         )}
       </div>
-      <div ref={gast} style={{ position: 'relative', minHeight: 320, border: '1px solid #C4CAD4', background: '#EEF0F3' }} />
+      <div style={{ position: 'relative' }}><div ref={gast} style={{ position: 'sticky', top: 60, height: 420, border: '1px solid #C4CAD4', background: '#EEF0F3', overflow: 'hidden' }} /></div>
     </div>
   );
 }
