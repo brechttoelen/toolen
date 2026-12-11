@@ -205,8 +205,9 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
     const samenDag = samen != null && dagId && Number(v.mob.dagen?.[dagId]?.plaatsen) > 0 ? Number(v.mob.dagen[dagId].plaatsen) : null;
     const p = { it: v.it, mob: v.mob, naam: v.naam, groep: groepId, delen, opp: som('opp'), geteld: som('geteld'), geschat: som('geschat'), zelf: meer ? samen : v.zelf, samen, dicht,
       plaatsen: samen != null ? (dicht ? 0 : samenDag ?? samen) : som('plaatsen'), standaard: samen ?? som('standaard'), bron: meer ? (dicht ? 'dicht' : samen != null ? `${delen.length} delen, opgegeven` : `${delen.length} delen`) : v.bron, pos: v.pos, materiaal: [] };
-    // Alle namen van de delen (bv. Northlaan & Nieuwpoortsesteenweg), voor de deellink.
-    const namen = [...new Set(delen.map((x) => String(x.it.naam || '').trim()).filter(Boolean))];
+    // Alle namen van de delen (bv. Northlaan & Nieuwpoortsesteenweg), voor de deellink; op een dag enkel de delen die open zijn.
+    const openDelen = delen.filter((x) => !x.dicht);
+    const namen = [...new Set((openDelen.length ? openDelen : delen).map((x) => String(x.it.naam || '').trim()).filter(Boolean))];
     p.namen = namen.length > 1 ? namen.join(' & ') : p.naam;
     for (const x of delen) parkingVan.set(x.it.id, p);
     parkings.push(p);
@@ -357,6 +358,8 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
   for (const p of parkings) p.ingang = ingangVan(p.mob.ingang) || ingangVan(groepen.find((g) => g.id === p.groep)?.ingang);
   const fietsen = rekken.reduce((t, r) => t + r.fietsen, 0) + stallingen.filter((s) => s.zelf != null).reduce((t, s) => t + Math.max(0, s.zelf - s.geteld), 0);
   return {
+    // Voertuigen met hun middelpunten (voor de deellink: wagens in een zone die die dag niet actief is, verbergen).
+    voertuigen: voertuigen.map((w) => ({ id: w.it.id, ms: w.pk?.ms || [] })),
     inst, dag: dagId, marge, eventzones, ingangen, groepen, parkings, parkingVan, bijVan, nabijVan, items: zichtbaar, materiaalLos: lijst(los), materiaalTotaal: lijst(totaal), zonderGroep, shuttles, looproutes, alleShuttles, haltes, routes, zones, rekken, stallingen, bussenGetekend: bussenGetekend.length, zitStd,
     // Het totaal telt alleen parkeerplaatsen voor wagens; fietsen, bussen en campers staan er apart naast.
     plaatsen: parkings.filter((p) => teltAls(p) === 'wagens').reduce((t, p) => t + p.plaatsen, 0),

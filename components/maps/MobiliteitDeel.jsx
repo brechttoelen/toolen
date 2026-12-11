@@ -8,6 +8,7 @@ import * as maplibregl from 'maplibre-gl';
 import './kaartwerker';
 import { mobBerekening, mobVan, teltAls, isTbc, geldtOp, zoneFocus, parkingFocus, loopTekst, mobSoort, MOB_SOORTEN } from './mobiliteit';
 import { kader as bbox } from './geo';
+import * as turf from '@turf/turf';
 import { Icoon } from './iconen';
 
 const g0 = (x, d = 0) => Number(x || 0).toLocaleString('nl-BE', { maximumFractionDigits: d });
@@ -125,9 +126,21 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
       else if (m.soort === 'ingang' && focus && !focus.has(it.id)) set.add(it.id); // bij een gekoppelde ingang alleen die
     }
     for (const q of r.parkings) {
-      if (past(q) && !uit.has('parking')) continue;
+      if (past(q) && !uit.has('parking')) {
+        // Open parking, maar een deel is die dag dicht: dat deel en de wagens erin niet tonen.
+        if (dag) for (const d of q.delen) if (d.dicht && q.delen.length > 1) { set.add(d.it.id); for (const w of d.wagenIds || []) set.add(w); }
+        continue;
+      }
       for (const d of q.delen) { set.add(d.it.id); for (const w of d.wagenIds || []) set.add(w); }
       for (const x of q.materiaal) for (const id of x.ids) set.add(id);
+    }
+    // Wagens die in een zone getekend staan die die dag niet actief is (geen open parking): ook weg.
+    if (dag) {
+      const dood = (r.items || []).filter((it) => { const m = mobVan(it); return m?.soort === 'zone' && m.groep && !inLijst.has(m.groep) && it.geometrie?.type === 'Polygon'; });
+      if (dood.length) {
+        const vlakken = dood.map((it) => { try { return turf.polygon(it.geometrie.coordinates); } catch { return null; } }).filter(Boolean);
+        for (const w of r.voertuigen || []) if (!set.has(w.id) && w.ms.some((m) => m && vlakken.some((v) => turf.booleanPointInPolygon(m, v)))) set.add(w.id);
+      }
     }
     // Soorten die uit staan: zoals een laag die je verbergt.
     if (uit.size) for (const it of r.items || []) { const c = mobSoort(it); if (c && c !== 'parking' && uit.has(c)) set.add(it.id); }
