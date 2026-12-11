@@ -246,12 +246,12 @@ function parkingVelden({ item, r, ro, zet, zetContact, neemOver, onWijzig, zoneK
           <label className="fm-veld">Plaatsen van dit vlak<GetalVeld waarde={m.plaatsen} placeholder={ik ? String(ik.geteld || ik.geschat) : ''} uit={ro} onBewaar={(v) => zet({ plaatsen: v })} /></label>
           <label className="fm-veld">m² per plaats<GetalVeld waarde={m.m2_per_plaats} placeholder={String(M2_PER_PLAATS)} uit={ro} onBewaar={(v) => zet({ m2_per_plaats: v })} /></label>
         </div>
-        {ik && <div className="fm-sub">{g0(ik.opp)} m² · geschat {g0(ik.geschat)} plaatsen{ik.geteld ? ` · ${g0(ik.geteld)} wagens getekend` : ''}. Leeg laten = geteld of geschat.</div>}
+        {ik && <div className="fm-sub">{g0(ik.opp)} m² · geschat {g0(ik.geschat)} plaatsen{ik.geteld ? ` · ${g0(ik.geteld)} wagens getekend` : ''}<Info>Leeg laten = geteld of geschat.</Info></div>}
       </>
     ),
     dagen: dagen.length > 0 ? (
       <>
-        <div className="fm-veld">Per dag: open, uren en plaatsen (leeg = standaard)
+        <div className="fm-veld"><span>Per dag<Info>Open, uren en plaatsen per dag. Leeg = standaard.</Info></span>
           {dagen.map((d) => { const dd = m.dagen?.[d.id] || {}; const openD = dd.open !== false; return (
             <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1 }}><input type="checkbox" checked={openD} disabled={ro} onChange={(e) => zetDag(d.id, { open: e.target.checked ? true : false })} />{d.naam}</label>

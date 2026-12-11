@@ -4215,3 +4215,15 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 .fm-sub.fm-ialleen { display: flex; justify-content: flex-start; min-height: 0; }
 .fm-sub:has(> .fm-info), .fm-sub:has(> button.fm-info) { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .fm-lijf > .fm-sectie.fm-sub { flex-direction: row; justify-content: flex-start; text-align: left; align-items: center; }
+/* Mobiliteitskaarten (parking, zone) in een itempaneel: geen kaart rond de kaarten. */
+:is(.fm-eigenschappen, .fm-lijf) .fm-sectie:has(> .fm-sectie > .fm-mobkaart) { background: transparent !important; border: 0 !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; }
+:is(.fm-eigenschappen, .fm-lijf) .fm-sectie:has(> .fm-sectie > .fm-mobkaart) > :not(.fm-sectie) { margin-left: 8px; margin-right: 8px; }
+.fm-veld > span:has(> .fm-info) { display: flex; align-items: center; gap: 4px; }
+/* Meldingen: geen gekleurde bolletjes, een lijn links; rechte hoeken. */
+.fm-meldrij { border-radius: 0; box-shadow: inset 3px 0 0 #D97706; padding-left: 12px; }
+.fm-meldrij::before { display: none; }
+.fm-meldrij.fout { box-shadow: inset 3px 0 0 #DC2626; }
+.fm-meldrij.tip { box-shadow: inset 3px 0 0 #2563EB; }
+/* Zonelijst in Mobiliteit: kleur als smalle lijn zoals in het rechterpaneel, geen gekleurd blokje. */
+.fm-mobzone > .kop .kleur { width: 3px; height: 16px; border-radius: 0; }
+.fm-mobzone > .kop .stand { color: var(--fm-zwart); }

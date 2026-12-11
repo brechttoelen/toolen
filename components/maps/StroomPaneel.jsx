@@ -182,7 +182,7 @@ export default function StroomPaneel({ plan, items, lagen, fasen, elementenMap, 
       ) : (
         <>
           {r.meldingen.length > 0 && (
-            <Blok titel="Meldingen" vast teller={r.meldingen.length}>
+            <Blok titel="Meldingen" open={r.meldingen.length <= 8} teller={r.meldingen.length} samen={fouten ? `${fouten} fout${fouten > 1 ? 'en' : ''}` : null}>
               {r.meldingen.map((m, i) => (
                 <button key={i} className={`fm-meldrij ${m.soort || 'let'}`} onClick={() => onKiesItem(m.id)}>{m.tekst}</button>
               ))}

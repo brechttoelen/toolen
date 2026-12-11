@@ -139,6 +139,18 @@ export function PlanAlgemeen({ plan, items, schrijven, onPlan, elementenMap }) {
   );
 }
 
+// Binnenplan maken: enkel voor wat je binnengaat of inricht (gebouw of vrije vorm, tent, pagode, podium, mobiele
+// structuur, TV-compound, units, eventbox, stelling). Niet voor voertuigen, schermen, toiletten, generatoren, kasten,
+// meubilair, vloeren of afval. Heeft een item al een binnenplan, dan blijft Openen altijd staan.
+export function magBinnenplan(item, el) {
+  if (!item || item.velden?.mob) return false;
+  if (item.soort !== 'element' || !el) return true;
+  if (isTentBouw(el) || el.eigenschappen?.stelling) return true;
+  const t = `${el.categorie || ''} ${el.eigenschappen?.familie || ''} ${el.naam || ''}`.toLowerCase();
+  if (/toilet|sanitair|afval|rolcontainer|afzetcontainer|catering|frituur|generator|verdeelkast|led-trailer|scherm|vervoer|wagen|bus\b|meubilair|tafel|vlag|rijplaat|vloer(?!en)|hek/.test(t)) return false;
+  return /tent|pagode|booghal|podium|mobiele structu|compound|kleedk|omkleed|eventbox|units en containers|kantoorunit|binnenruimte|gebouw|\bhal\b|studio/.test(t);
+}
+
 export default function Eigenschappen(props) {
   const { item, groepNaam = '', onGroepNaam = () => {}, groepAantal = 0, binnenplan = null, plan, lagen, fasen, elementen, doeken: alleDoeken = [], doekPenseel = null, onDoekPenseel = () => {}, elementenMap, lagenMap, items, schrijven,
     onWijzig, onStijl, onGeometrie, onDupliceer, onVerwijder, onRaster, onLangsLijn, onUitsparing = null, onUittekenen = null, onAlsElement, onPlan, onZoom, onKabel, onActie, gekopieerdeStijl, plannen, fotos, uitgebreid = true, snelstijlen = [], vast = [], onMenu = null, iso = false, onKiesItem = null } = props;
@@ -649,7 +661,7 @@ export default function Eigenschappen(props) {
   const binnenplanJsx = (
     <>
         {item.velden?.mob && <MobSectie item={item} plan={plan} items={items} lagenMap={lagenMap} elementenMap={elementenMap} ro={ro} onWijzig={onWijzig} onPlan={onPlan} onKiesItem={onKiesItem} onActie={onActie} />}
-        {!item.velden?.mob && binnenplan && magModule('binnen') && (binnenplan.open && !binnenplan.dek ? (
+        {!item.velden?.mob && binnenplan && magModule('binnen') && (binnenplan.open && !binnenplan.dek && (binnenplan.aantal > 0 || velden.binnenplan || magBinnenplan(item, el)) ? (
           <div className="fm-binnenknop">
             <button className="fm-knop klein zwart" onClick={binnenplan.open}>{binnenplan.aantal ? `Binnenplan openen · ${binnenplan.aantal} items` : 'Binnenplan maken'}</button>
             <Info>Een binnenplan per verdieping, met een grondplan (PDF of foto) als onderlegger om over te tekenen. Wat je erin zet, telt mee in de stuklijst maar staat niet op de gewone kaart.</Info>
@@ -1077,7 +1089,7 @@ export default function Eigenschappen(props) {
               </div>
               {voertuig && (
                 <div className="fm-opstelling">
-                  <span className="fm-sub">Parkeren{n === 1 ? ' · kies hoe ze naast elkaar komen, en zet er met + wagens bij' : ''}</span>
+                  <span className="fm-sub">Parkeren{n === 1 && <Info>Kies hoe ze naast elkaar komen, en zet er met + wagens bij.</Info>}</span>
                   <div className="fm-segment" role="group" aria-label="Parkeren">
                     {PARKEERWIJZEN.map(([k, t]) => <button key={k} type="button" disabled={ro} className={op === k ? 'aan' : ''} aria-pressed={op === k} onClick={() => zetRij({ op2: k })}>{t}</button>)}
                   </div>
@@ -1572,7 +1584,7 @@ function TwinVeld({ item, st, items, elementenMap, ro, onZet, naam }) {
   const som = (Number(st.kva) || 0) + (Number(partner?.s.kva) || 0);
   return (
     <>
-      <div className="fm-raster2">
+      <div className={partner ? 'fm-raster2' : ''}>
         <label className="fm-veld">Twin met
           <select value={partner ? st.twin : ''} disabled={ro} onChange={(e) => onZet({ twin: e.target.value || null })}>
             <option value="">Geen</option>
