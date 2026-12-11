@@ -238,6 +238,7 @@ export async function maakEcht(f, rij, extra = {}) {
 const zelfdeUur = (a, b) => uurKort(a) === uurKort(b);
 // Levering of ophaling van regels instellen: zoekt het moment van die leverancier of maakt het,
 // en ruimt een moment op dat daarna nergens meer voor dient. m = { anker, dag, uur_van, uur_tot } of null.
+const BEZIG = new Map(); // moment dat net gemaakt wordt → belofte van de nieuwe rij
 export async function zetMoment(f, sl, regels, soort, m) {
   const veld = soort === 'ophaling' ? 'ophaling_id' : 'levering_id';
   let id = null;
@@ -247,7 +248,15 @@ export async function zetMoment(f, sl, regels, soort, m) {
     const werk = !!m.werk; const dagen = Math.max(1, Number(m.dagen) || 1);
     const bestaand = (f.d.leveringen || []).find((l) => l.site_leverancier_id === sl.id && l.soort === soort && !!l.werk === werk && (Number(l.dagen) || 1) === dagen && !!l.vrije_dag === (!!m.vrije_dag && dagen > 1) && zelfdeUur(l.uur_van, m.uur_van) && zelfdeUur(l.uur_tot, m.uur_tot)
       && (() => { const x = canoniek(f.plan, l.anker, l.dag); return x.anker === c.anker && x.dag === c.dag; })());
-    const lev = bestaand || await f.voegToe('leveringen', { site_leverancier_id: sl.id, soort, anker: c.anker, dag: c.dag, uur_van: m.uur_van || null, uur_tot: m.uur_tot || null, werk, dagen, vrije_dag: !!m.vrije_dag && dagen > 1 });
+    // Snel na elkaar (drie regels kort na elkaar op dezelfde dag gezet) mag er maar één moment bijkomen: wie hetzelfde
+    // moment vraagt terwijl het nog gemaakt wordt, wacht op dat ene in plaats van een tweede te maken.
+    const sleutel = JSON.stringify([sl.id, soort, c.anker, c.dag, uurKort(m.uur_van), werk, dagen, !!m.vrije_dag && dagen > 1]);
+    let lev = bestaand || (BEZIG.get(sleutel) && await BEZIG.get(sleutel));
+    if (!lev) {
+      const p = f.voegToe('leveringen', { site_leverancier_id: sl.id, soort, anker: c.anker, dag: c.dag, uur_van: m.uur_van || null, uur_tot: m.uur_tot || null, werk, dagen, vrije_dag: !!m.vrije_dag && dagen > 1 });
+      BEZIG.set(sleutel, p);
+      try { lev = await p; } finally { setTimeout(() => { if (BEZIG.get(sleutel) === p) BEZIG.delete(sleutel); }, 4000); }
+    }
     if (!lev) return false;
     id = lev.id;
   }
