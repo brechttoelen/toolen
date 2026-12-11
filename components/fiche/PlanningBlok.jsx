@@ -484,7 +484,7 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
   const gepland = stappen.filter((x) => x.rijen.length).length;
   return (
     <div className="fm-sectie fm-planblok">
-      <div className="fm-mat-lab" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ flex: 1 }}>Planning{items.length > 1 ? ` van ${items.length} items` : ''}</span>{d && !d.fout && <span>{gepland} van 4 gepland</span>}{schrijven && d && !d.fout && <button className={`fm-knop klein fm-planover-knop${over ? ' zwart' : ''}`} aria-expanded={!!over} onClick={startOver}>Overnemen</button>}</div>
+      <div className="fm-mat-lab" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ flex: 1 }}>Planning{items.length > 1 ? ` van ${items.length} items` : ''}</span>{d && !d.fout && <span>{gepland} van 4 gepland</span>}{schrijven && d && !d.fout && <button className="fm-knop klein fm-planover-knop" aria-expanded={!!over} onClick={startOver}>{over ? 'Sluiten' : 'Overnemen'}</button>}</div>
       {over && overForm()}
       {schrijven && een && een.groep_id && groepAantal > 1 && <label className="fm-vink"><input type="checkbox" checked={heleGroep} onChange={() => setHeleGroep(!heleGroep)} />Voor de hele groep ({groepAantal} items)</label>}
       {stappen.map(({ s, rijen }, n) => { const kanLev = (s !== 'levering' && s !== 'ophaling') || levKeuze.length > 0; return (

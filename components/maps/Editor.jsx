@@ -402,8 +402,7 @@ export default function Editor({ planId }) {
 
   // Altijd verse waarden in kaart- en Terra Draw-handlers.
   const st = useRef({});
-  const kiesRefVast = useRef(false);
-  st.current = { kiesRef: kiesRefVast, mijnWp, binnen, doekPenseel, brandPenseel, vasthouden, items, lagen, elementen, gereedschap, gekozenElement, elementRot, elementAantal, lijnStuks, plaatLeg, voertuigLeg, vakGat, setVakGat, plaatsFractie, actieveLaag, actieveFase, geselecteerd, schrijven, plan, fasen, snap, kalibratie, signZet, extra, plekItems, iso, vast, vastSel, vastMeer, werkruimte };
+  st.current = { mijnWp, binnen, doekPenseel, brandPenseel, vasthouden, items, lagen, elementen, gereedschap, gekozenElement, elementRot, elementAantal, lijnStuks, plaatLeg, voertuigLeg, vakGat, setVakGat, plaatsFractie, actieveLaag, actieveFase, geselecteerd, schrijven, plan, fasen, snap, kalibratie, signZet, extra, plekItems, iso, vast, vastSel, vastMeer, werkruimte };
 
   const lagenMap = useMemo(() => new Map(lagen.map((l) => [l.id, l])), [lagen]);
   const [doeken, setDoeken] = useState([]);
@@ -4103,9 +4102,8 @@ export default function Editor({ planId }) {
     };
     window.addEventListener('fm-lever', h); return () => window.removeEventListener('fm-lever', h);
   }, [zetLeverpunten]);
-  // Een item op de kaart aanwijzen voor een paneel (Planning overnemen): de volgende klik kiest een item en geeft
-  // het terug; de selectie blijft zoals ze was. Esc of een nieuw verzoek stopt.
-  const kiesRef = kiesRefVast;
+  // Een item op de kaart aanwijzen voor een paneel (Planning overnemen). Een doorzichtige laag over de kaart vangt
+  // de klik op, zodat de kaart zelf niets doet: de selectie en het open paneel blijven. Esc of een nieuw verzoek stopt.
   useEffect(() => {
     let stop = null;
     const h = (e) => {
@@ -4113,44 +4111,47 @@ export default function Editor({ planId }) {
       if (stop) stop(null);
       if (a.stop) return;
       const map = mapRef.current; if (!map) { a.terug?.(null); return; }
-      const canvas = map.getCanvas(); const cursor = canvas.style.cursor; canvas.style.cursor = 'crosshair';
-      const vorig = { g: st.current.geselecteerd, x: st.current.extra || [] };
       const niet = new Set(a.niet || []);
-      kiesRef.current = true;
+      const laag = document.createElement('div');
+      laag.className = 'fm-kieslaag';
+      laag.title = 'Klik een item';
+      map.getContainer().appendChild(laag);
       setMelding('Klik het item waarvan je de planning overneemt. Esc stopt.');
       const einde = (it) => {
-        map.off('click', klik); window.removeEventListener('keydown', esc, true); canvas.style.cursor = cursor; stop = null;
+        laag.remove(); window.removeEventListener('keydown', esc, true); stop = null;
         setMelding(it ? `Gekozen: ${it.naam || 'item'}.` : '');
-        setTimeout(() => {
-          kiesRef.current = false;
-          if (it && it.id !== vorig.g) { try { tdRef.current?.deselectFeature(it.id); } catch { /* */ } }
-          if (vorig.g) { try { tdRef.current?.selectFeature(vorig.g); } catch { /* */ } setGeselecteerd(vorig.g); setExtra(vorig.x); }
-        }, 120);
         a.terug?.(it);
       };
       stop = einde;
       const esc = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); einde(null); } };
-      const klik = (ev) => {
-        const c = [ev.lngLat.lng, ev.lngLat.lat]; const pt = ev.point;
-        let beste = null;
+      // Scrollen zoomt nog altijd de kaart.
+      laag.addEventListener('wheel', (ev) => { ev.preventDefault(); const r = laag.getBoundingClientRect(); const z = map.getZoom() - Math.sign(ev.deltaY) * 0.5; map.easeTo({ zoom: z, around: map.unproject([ev.clientX - r.left, ev.clientY - r.top]), duration: 150 }); }, { passive: false });
+      laag.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const r = laag.getBoundingClientRect(); const pt = { x: ev.clientX - r.left, y: ev.clientY - r.top };
+        const ll = map.unproject([pt.x, pt.y]); const c = [ll.lng, ll.lat];
+        const mpp = 156543.03 * Math.cos((ll.lat * Math.PI) / 180) / 2 ** map.getZoom();
+        let lijn = null; let vlak = null;
         for (const x of st.current.items) {
           if (niet.has(x.id) || x.verborgen || !x.geometrie) continue;
           const g = x.geometrie;
           try {
             if (g.type === 'Polygon' || g.type === 'MultiPolygon') {
-              if (turf.booleanPointInPolygon(c, g)) { const s2 = turf.area(g); if (!beste || beste.px > 0 || s2 < beste.a) beste = { it: x, a: s2, px: 0 }; }
+              if (turf.booleanPointInPolygon(c, g)) { const opp = turf.area(g); if (!vlak || opp < vlak.a) vlak = { it: x, a: opp }; }
             } else {
-              const lijn = g.type === 'Point' ? null : g;
-              const q = lijn ? turf.nearestPointOnLine(lijn, c).geometry.coordinates : g.coordinates;
+              const q = g.type === 'Point' ? g.coordinates : turf.nearestPointOnLine(g, c).geometry.coordinates;
               const pp = map.project(q); const px = Math.hypot(pp.x - pt.x, pp.y - pt.y);
-              if (px <= 10 && (!beste || px < beste.px)) beste = { it: x, a: 0, px };
+              // Een rijpad of hek met breedte: tot een paar meter van de lijn telt ook.
+              const half = ((Number(x.parameters?.breedte) || 6) / 2) / mpp;
+              if (px <= Math.max(10, half) && (!lijn || px < lijn.px)) lijn = { it: x, px };
             }
           } catch { /* geen geldige vorm */ }
         }
+        const beste = lijn || vlak;
         if (!beste) { setMelding('Geen item op die plek. Klik op een item, of Esc.'); return; }
         einde(beste.it);
-      };
-      setTimeout(() => { map.on('click', klik); window.addEventListener('keydown', esc, true); }, 0);
+      });
+      window.addEventListener('keydown', esc, true);
     };
     window.addEventListener('fm-kies-item', h);
     return () => { window.removeEventListener('fm-kies-item', h); if (stop) stop(null); };

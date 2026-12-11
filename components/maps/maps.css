@@ -4274,3 +4274,6 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 .fm-mob-samengroep > .fm-mobkaart-rij.deel > span:first-child { flex: 1 1 auto; }
 .fm-mob-samengroep > .fm-mobkaart-rij.deel > span:last-child { margin-left: auto; text-align: right; }
 .fm-mob-samengroep:has(.fm-x) > .fm-mobkaart-rij.deel { padding-right: 32px; }
+
+/* Een item aanwijzen voor een paneel: vangt de klik op boven de kaart */
+.fm-kieslaag { position: absolute; inset: 0; z-index: 5; cursor: crosshair; background: transparent; }
