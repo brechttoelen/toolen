@@ -4147,7 +4147,14 @@ export default function Editor({ planId }) {
             }
           } catch { /* geen geldige vorm */ }
         }
-        const beste = lijn || vlak;
+        // Wat bovenaan getekend staat op die plek gaat voor (zo kies je het rijpad en niet de zone eronder).
+        const lg = ['fm-punt', 'fm-lijn', 'fm-vloer', 'fm-patroon', 'fm-vulling'].filter((l) => map.getLayer(l));
+        let boven = null;
+        try {
+          const ids = map.queryRenderedFeatures([[pt.x - 3, pt.y - 3], [pt.x + 3, pt.y + 3]], { layers: lg }).map((f) => f.properties?.id).filter((id) => id && !niet.has(id));
+          if (ids.length) boven = st.current.items.find((x) => x.id === ids[0]) || null;
+        } catch { /* kaart nog niet klaar */ }
+        const beste = boven ? { it: boven } : lijn || vlak;
         if (!beste) { setMelding('Geen item op die plek. Klik op een item, of Esc.'); return; }
         einde(beste.it);
       });
