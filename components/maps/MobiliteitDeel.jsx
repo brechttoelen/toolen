@@ -160,7 +160,8 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
     n.parking = p ? 1 : (g ? [g] : groepen).reduce((t, x) => t + x.parkings.filter(past).length, 0);
     return n;
   }, [r, focus, dag, groepen, p, g]); // eslint-disable-line react-hooks/exhaustive-deps
-  const soortenHier = MOB_SOORTEN.filter(([k]) => soortTel[k] > 0);
+  // Soorten die hier voorkomen, plus wat je eerder uitzette (ook als het in deze zone niet voorkomt), zodat je het altijd terug aan kan zetten.
+  const soortenHier = MOB_SOORTEN.filter(([k]) => soortTel[k] > 0 || uit.has(k));
   const enkel = (k) => setUit((o) => { const andere = soortenHier.map(([x]) => x).filter((x) => x !== k); const alEnkel = andere.every((x) => o.has(x)) && !o.has(k); return new Set(alEnkel ? [] : andere); });
   const wissel = (k) => setUit((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   useEffect(() => {
@@ -282,7 +283,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
 
   // Wat zie je: de soorten aan en uit, voor de gekozen zone of voor alles.
   const actief = soortenHier.filter(([k]) => !uit.has(k));
-  const soortenBlok = soortenHier.length > 1 ? (gsm ? (
+  const soortenBlok = soortenHier.length > 1 || uit.size > 0 ? (gsm ? (
     <div role="group" aria-label="Wat zie je" style={{ display: 'flex', gap: 8, padding: '8px 12px', overflowX: 'auto', borderBottom: '1px solid #E4E7EC', background: '#fff' }}>
       {[['', 'Alles'], ...soortenHier].map(([k, n]) => { const aan = k ? actief.length === 1 && actief[0][0] === k : uit.size === 0; return <button key={k || 'alles'} type="button" aria-pressed={aan} onClick={() => (k ? enkel(k) : setUit(new Set()))} style={{ height: 34, padding: '0 12px', flex: 'none', whiteSpace: 'nowrap', font: 'inherit', fontWeight: 600, border: `1px solid ${aan ? '#101828' : '#C4CAD4'}`, background: aan ? '#101828' : '#fff', color: aan ? '#fff' : '#101828', borderRadius: 0 }}>{n.split(' en ')[0]}</button>; })}
     </div>
