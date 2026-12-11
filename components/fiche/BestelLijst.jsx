@@ -173,9 +173,9 @@ export default function BestelLijst({ f, lev, sl = null }) {
   // Op de plek geleverd (rijplaten, tenten): geen leverpunt, wel een moment in de planning. Per rit een blok.
   const ritten = () => {
     const m = new Map(); for (const r of getoond.filter((x) => !x.lp && x.gepland)) { if (!m.has(r.rit)) m.set(r.rit, []); m.get(r.rit).push(r); }
-    return [...m.values()].map((rs) => ({ dag: rs[0].dag || '', el: blok(`r${rs[0].rit}`, kopSimpel(rs[0].dag ? `Leveren ${dagTekst(rs[0].dag)}` : 'Nog geen leverdag', ['Op de plek', rs[0].moment, rs[0].ophaal ? `ophalen ${dagTekst(rs[0].ophaal)}` : ''].filter(Boolean).join(' · '), rs.reduce((t, x) => t + x.aantal, 0).toLocaleString('nl-BE')), rs) }));
+    return [...m.values()].map((rs) => ({ dag: rs[0].dag || '', el: blok(`r${rs[0].rit}`, kopSimpel(rs[0].dag ? `Leveren ${dagTekst(rs[0].dag)}` : 'Nog geen leverdag', ['Op de plek', rs[0].moment, rs[0].ophaal && rs.every((x) => x.ophaal === rs[0].ophaal) ? `ophalen ${dagTekst(rs[0].ophaal)}` : ''].filter(Boolean).join(' · '), rs.reduce((t, x) => t + x.aantal, 0).toLocaleString('nl-BE')), rs) }));
   };
-  const opPlekBlok = () => { const rs = getoond.filter((r) => !r.lp && r.gepland); return rs.length ? blok('opplek', kopSimpel('Op de plek', 'Ze leggen het waar het op de kaart staat; dag en uur komen uit de planning', null), [...rs].sort(opDag)) : null; };
+  const opPlekBlok = () => { const rs = getoond.filter((r) => !r.lp && r.gepland); return rs.length ? blok('opplek', kopSimpel('Op de plek', null, null), [...rs].sort(opDag)) : null; };
   const vrijBlok = (rijen) => (rijen.length ? blok('vrij', kopSimpel('Nog niet vast', 'Gereserveerd of op de kaart, nog zonder leverpunt', null), rijen, { geel: true }) : null);
 
   let groepen;
