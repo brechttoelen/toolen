@@ -437,7 +437,7 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
           </div>
           {tab === 'frames' ? (
             <>
-              <div className="fm-sub">{plaats ? 'Klik om te plaatsen · R = draaien · Enter of Esc = stoppen' : 'Kies een frame en zet het neer. Bij het uiteinde van een frame bepaalt de muis de richting: rechtdoor of een hoek.'}</div>
+              <div className="fm-sub">{plaats ? 'Klik om te plaatsen' : 'Kies een frame en zet het neer'}<Info>{plaats ? 'R = draaien · Enter of Esc = stoppen.' : 'Bij het uiteinde van een frame bepaalt de muis de richting: rechtdoor of een hoek.'}</Info></div>
               <div className="fm-ws-bib">
                 {bib.map((x) => {
                   const aan = plaats?.groep.length === 1 && plaats.groep[0].vid === '__n0' && plaats.groep[0].b === x.b && plaats.groep[0].h === x.h;

@@ -1,5 +1,6 @@
 'use client';
 
+import Info from './info';
 import { useMemo, useState } from 'react';
 import { SOORT_NAAM, uitgangenTekst, KLEUR } from './vasteAansluitingen';
 
@@ -29,13 +30,13 @@ export default function VasteAansluitingenLijst({ lijst, inBeeld = null, gekozen
             {gemeenten.map((g) => <option key={g} value={g}>{g} ({lijst.filter((v) => v.gemeente === g).length})</option>)}
           </select>
         )}
-        <input value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Zoek" aria-label="Zoek een aansluiting" style={{ flex: '1 1 0', width: 0, height: 28, minWidth: 0 }} />
+        <input value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Zoek" aria-label="Zoek een aansluiting" className="fm-in" style={{ flex: '1 1 0', width: 0, height: 30, minWidth: 0, border: '1px solid var(--fm-rand2)', padding: '0 8px', background: '#fff' }} />
       </div>
       {inBeeld && beeld.length > 0 && <div className="fm-lijstkop">In beeld · {beeld.length}</div>}
       {beeld.map(rij)}
       {inBeeld && beeld.length > 0 && rest.length > 0 && <div className="fm-lijstkop">Elders · {rest.length}</div>}
       {rest.slice(0, compact ? 30 : 500).map(rij)}
-      {!zicht.length && <div className="fm-sub">{lijst.length ? 'Niets gevonden.' : 'Nog geen vaste aansluitingen. Zet er een op de kaart met het gereedschap "Vaste aansluiting".'}</div>}
+      {!zicht.length && <div className="fm-sub">{lijst.length ? 'Niets gevonden.' : <>Nog geen vaste aansluitingen<Info>Zet er een op de kaart met het gereedschap &quot;Vaste aansluiting&quot;.</Info></>}</div>}
       {onNieuw && <button className="fm-knop klein" style={{ alignSelf: 'flex-start' }} onClick={onNieuw}>+ Vaste aansluiting op de kaart</button>}
     </div>
   );

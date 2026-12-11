@@ -1076,7 +1076,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                 </button>
               ))}
             </div>
-            <div className="fm-sub">{stand === 'teken' ? `${GEREEDSCHAP.find((g) => g.k === tool)?.uitleg || ''}. Klik of sleep over het raster; Esc = klaar.` : 'Kies een blok: je komt in de tekenstand. Slepen op het raster kan ook.'}</div>
+            <div className="fm-sub">{stand === 'teken' ? GEREEDSCHAP.find((g) => g.k === tool)?.naam || 'Tekenen' : 'Kies een blok'}<Info>{stand === 'teken' ? `${GEREEDSCHAP.find((g) => g.k === tool)?.uitleg || ''}. Klik of sleep over het raster; Esc = klaar.` : 'Je komt in de tekenstand. Slepen op het raster kan ook.'}</Info></div>
             <label className="fm-vink" title="Een blok komt in alle rijen dwars op de loop van de brug"><input type="checkbox" checked={breedte} onChange={(e) => setBreedte(e.target.checked)} />Over de hele breedte</label>
             {(SOORTEN.some((s) => s.k === tool) || tool === 'vtrap') && (
               <div className="fm-sb-inst">
@@ -1258,7 +1258,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                     {schrijven && <button type="button" className="fm-x" title="Punt weghalen" onClick={(e) => { e.stopPropagation(); zetGrondPunt(k, null); }}>×</button>}
                   </div>
                 ); })}
-                {f && hs.length > 0 && <div className="fm-sub" style={{ marginTop: 8 }}>Onder de stelling: grond van {getal(Math.min(...hs), 2)} tot {getal(Math.max(...hs), 2)} m ({getal(Math.max(...hs) - Math.min(...hs), 2)} m verschil). De voetspindels vangen tot 0,25 m op; meer = langere staanders of kalvoeten (zie de stuklijst).</div>}
+                {f && hs.length > 0 && <div className="fm-sub" style={{ marginTop: 8 }}>Grond {getal(Math.min(...hs), 2)} tot {getal(Math.max(...hs), 2)} m · {getal(Math.max(...hs) - Math.min(...hs), 2)} m verschil<Info>De voetspindels vangen tot 0,25 m op; meer = langere staanders of kalvoeten (zie de stuklijst).</Info></div>}
                 {schrijven && P.length > 0 && <div className="fm-sb-knoppen"><button type="button" className="fm-knop klein" onClick={() => { zet({ ...st, grondPunten: undefined }); setSelGrond(null); }}>Alle punten weg</button></div>}
               </div>
             );
@@ -1360,7 +1360,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                     <button type="button" className="fm-knop klein" disabled={!schrijven || !vloerHoogtes(kv).length} onClick={() => { const op = vloerHoogtes(kv).filter((x) => !vl.includes(x)); if (op.length) zetVl([...vl, op[Math.floor(op.length / 2)]]); }}>+ Vloer</button></div>
                   {vl.length > 0 && <label className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={kv.vloerLeuning !== false} onChange={(e) => zetKies({ vloerLeuning: e.target.checked ? undefined : false })} />Leuning rond de vloeren</label>}
                   {vl.length > 0 && echt.length !== vl.length && <div className="fm-melding">Een vloer ligt op liggers in de rozetten van de toren, minstens 0,3 m boven de grond en 1 m onder de top.</div>}
-                  <div className="fm-sub">Toren zonder dek: liggers om de 2 m en schoren aan de buitenkant, tot de gekozen hoogte.{echt.length ? ` Liggers in de rozet op ${echt.map((z) => getal(z, 2)).join(', ')} m, loopvlak op ${echt.map((z) => getal(vloerLoop(kv, st, z), 2)).join(', ')} m.` : ''}</div>
+                  <div className="fm-sub">Toren zonder dek<Info>Liggers om de 2 m en schoren aan de buitenkant, tot de gekozen hoogte.{echt.length ? ` Liggers in de rozet op ${echt.map((z) => getal(z, 2)).join(', ')} m, loopvlak op ${echt.map((z) => getal(vloerLoop(kv, st, z), 2)).join(', ')} m.` : ''}</Info></div>
                 </>); })()}
                 {(kv.soort === 'vloer' || kv.soort === 'bordes') && <div className="fm-sb-rij">Vorm <div className="fm-segment">{[[null, '▢', 'Recht'], [2, '◣', 'Schuin: hoek rechtsboven weg'], [3, '◢', 'Schuin: hoek linksboven weg'], [0, '◥', 'Schuin: hoek linksonder weg'], [1, '◤', 'Schuin: hoek rechtsonder weg']].map(([q, t, uitleg]) => <button key={String(q)} type="button" title={uitleg} disabled={!schrijven} className={(schuinVan(kv) ?? null) === q ? 'aan' : ''} onClick={() => zetKies({ schuin: q == null ? undefined : q })}>{t}</button>)}</div></div>}
                 {schuinVan(kv) != null && <div className="fm-sub">Afgeschuind vak: een driehoek met een schuine rand<Info>Op die rand kan een leuning en een doek, zoals op de andere randen.</Info></div>}
@@ -1464,7 +1464,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                       {t && <>
                         <div className="fm-sb-rij">Breedte <input type="number" step="0.01" min="0.5" max="2.07" disabled={!schrijven} value={t.breed ?? 1.04} onChange={(e) => pas({ breed: Math.max(0.5, Math.min(2.07, Number(e.target.value) || 1.04)) })} style={{ width: 64 }} /> m</div>
                         <div className="fm-sb-rij">Plaats <div className="fm-segment">{[['begin', 'Begin'], ['midden', 'Midden'], ['eind', 'Einde']].map(([k, n]) => <button key={k} type="button" disabled={!schrijven} className={(t.pos || 'begin') === k ? 'aan' : ''} onClick={() => pas({ pos: k })}>{n}</button>)}</div></div>
-                        {ta && <div className="fm-sub">Gigant {ta.module.naam.toLowerCase()} m{ta.teHoog ? ` · let op: het dek ligt ${getal(ta.stijg, 2)} m hoog, hoger dan de trap overbrugt` : ''}. De leuning laat een opening aan de trap.</div>}
+                        {ta && <div className="fm-sub">Gigant {ta.module.naam.toLowerCase()} m<Info>De leuning laat een opening aan de trap.</Info></div>}{ta?.teHoog && <div className="fm-waarsch">Het dek ligt {getal(ta.stijg, 2)} m hoog, hoger dan de trap overbrugt.</div>}
                       </>}
                     </div>
                   );
@@ -1505,7 +1505,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
             return (
               <div className="fm-sb-insp">
                 <div className="fm-ws-rkop"><strong>{selKeys.length > 1 ? `${selKeys.length} liggers` : `Ligger op ${getal(z, 2)} m`}</strong><button className="fm-sluit" aria-label="Selectie wissen" title="Selectie wissen (Esc)" onClick={() => setSel(null)}>×</button></div>
-                <div className="fm-sub">{dekL ? 'Bovenste ligger: draagt het dek (of sluit de toren af). Hij gaat mee als je het vak hoger of lager sleept.' : vast ? 'Hoort bij de tussenvloer (drager of leuning): verplaats of haal de vloer weg.' : 'Sleep de ligger in 3D omhoog of omlaag: hij klikt vast op de rozetten. Delete = weghalen. Dubbelklik in een leeg wandvak = een ligger erbij.'}</div>
+                <div className="fm-sub">{dekL ? 'Bovenste ligger' : vast ? 'Hoort bij de tussenvloer' : 'Sleep de ligger in 3D'}<Info>{dekL ? 'Draagt het dek (of sluit de toren af). Hij gaat mee als je het vak hoger of lager sleept.' : vast ? 'Drager of leuning van de tussenvloer: verplaats of haal de vloer weg.' : 'Omhoog of omlaag: hij klikt vast op de rozetten. Delete = weghalen. Dubbelklik in een leeg wandvak = een ligger erbij.'}</Info></div>
                 <div className="fm-sb-chips">
                   {!vast && schrijven && <button type="button" className="fm-knop klein gevaar" onClick={onderdeelWeg}>Weghalen (Delete)</button>}
                   {r && <button type="button" className="fm-knop klein" onClick={() => setSel({ soort: 'rand', keys: [rs] })}>Hele wand</button>}
@@ -1567,7 +1567,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
             return (
               <div className="fm-sb-insp">
                 <div className="fm-ws-rkop"><strong>{kant === 'hoog' ? 'Hoge' : 'Lage'} kant van de helling · {getal(Number(kant === 'hoog' ? x?.h : x?.laag) || 0, 2)} m</strong><button className="fm-sluit" aria-label="Selectie wissen" title="Selectie wissen (Esc)" onClick={() => setSel(null)}>×</button></div>
-                <div className="fm-sub">Sleep het bolletje in 3D omhoog of omlaag (per 0,5 m).{x && afwijking(x, hellingLengte(st, vk, x)) ? ` ${afwijking(x, hellingLengte(st, vk, x))}.` : ''}</div>
+                <div className="fm-sub">Sleep het bolletje in 3D<Info>Omhoog of omlaag, per 0,5 m.</Info></div>{x && afwijking(x, hellingLengte(st, vk, x)) && <div className="fm-waarsch">{afwijking(x, hellingLengte(st, vk, x))}.</div>}
                 <button type="button" className="fm-knop klein" onClick={() => setSel({ soort: 'vak', keys: [vk] })}>Hellingvak</button>
               </div>
             );
@@ -1586,7 +1586,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
           {tabT === 'selectie' && sel?.soort === 'camera' && camPlek && (
             <div className="fm-sb-insp">
               <div className="fm-ws-rkop"><strong>Camera op het dek</strong><button className="fm-sluit" aria-label="Selectie wissen" title="Selectie wissen (Esc)" onClick={() => setSel(null)}>×</button></div>
-              <div className="fm-sub">Vak {camPlek.s} · dek op {getal(camPlek.h, 2)} m · camera op {getal(camPlek.h + CAMERA_OOG, 2)} m. Sleep de camera over het raster; de greep aan de kijkhoek draait ze.</div>
+              <div className="fm-sub">Vak {camPlek.s} · dek op {getal(camPlek.h, 2)} m · camera op {getal(camPlek.h + CAMERA_OOG, 2)} m<Info>Sleep de camera over het raster; de greep aan de kijkhoek draait ze.</Info></div>
               <div className="fm-sb-kaart">
                 <div className="fm-kop">Camera</div>
                 <label className="fm-veld">Type camera (lens)<input list="fm-sb-lenzen" disabled={!schrijven} value={tv.lens || ''} placeholder="bv. 86x" onChange={(e) => zetTv({ lens: e.target.value.trim() })} /></label>

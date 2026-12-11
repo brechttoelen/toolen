@@ -727,7 +727,7 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
             <button className="fm-knop klein" disabled={!schrijven} title="Vier poten, liggers boven en onder" onClick={() => nieuweVorm(kubus(maatP.W, maatP.H, basisR, lengtes, TY.B))}>Kubus</button>
             <button className="fm-knop klein" disabled={!schrijven} title="Een toren" onClick={() => nieuweVorm(toren(maatP.H, basisR, lengtes, TY.B))}>Toren</button>
           </div>
-          <div className="fm-sub">{plaats ? 'Klik om te plaatsen · S = legger of staander · R = draaien · Enter of Esc = stoppen' : 'Kies Legger of Staander en een lengte. Wijs langs een uiteinde in de richting die je wil: verder, een hoek, omhoog of omlaag. Hoekblokken en baseplates komen er vanzelf bij.'}</div>
+          <div className="fm-sub">{plaats ? 'Klik om te plaatsen' : 'Kies Legger of Staander en een lengte'}<Info>{plaats ? 'S = legger of staander · R = draaien · Enter of Esc = stoppen.' : 'Wijs langs een uiteinde in de richting die je wil: verder, een hoek, omhoog of omlaag. Hoekblokken en baseplates komen er vanzelf bij.'}</Info></div>
         </aside>
         <div className="fm-ws-zicht">
           {beeld && drieP && <div style={{ position: 'absolute', inset: 0, zIndex: 5, background: '#EEF1F4' }}><DrieGL prims={drieP} /></div>}
@@ -800,7 +800,7 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
           ) : (
             <>
               <div className="fm-ws-rkop"><strong>{plaats ? 'Plaatsen' : 'Truss'}</strong></div>
-              <div className="fm-sub">{plaats ? `${plaats.groep.length > 1 ? `${plaats.groep.length} stukken` : `Stuk ${getal(plaats.groep[0].L)} m`}: klik in beeld. R = draaien, Enter of Esc = stoppen.` : 'Klik een stuk in beeld (Shift + klik = meer, Ctrl + A = alles), of kies links een stuk of vorm.'}</div>
+              <div className="fm-sub">{plaats ? `${plaats.groep.length > 1 ? `${plaats.groep.length} stukken` : `Stuk ${getal(plaats.groep[0].L)} m`} plaatsen` : 'Kies een stuk'}<Info>{plaats ? 'Klik in beeld. R = draaien, Enter of Esc = stoppen.' : 'Klik een stuk in beeld (Shift + klik = meer, Ctrl + A = alles), of kies links een stuk of vorm.'}</Info></div>
             </>
           )}
           {schrijven && stukken.length > 0 && (
