@@ -18,7 +18,7 @@ const HOUT = new Set(['#A47148', '#8B5E34', '#7A4E2D']);
 export function zonLaag(w, c, r) {
   if (!w.zon) return; w.zon.position.set(c.x + r * 1.5, r * 1.25, c.z + r * 1.1); w.zon.target.position.copy(c); const sh = w.zon.shadow.camera; sh.left = -r * 2; sh.right = r * 2; sh.top = r * 2; sh.bottom = -r * 2; sh.far = r * 8; sh.updateProjectionMatrix();
   // Buitenbeeld: de grond vervaagt naar de horizon en onder het object ligt een zachte contactschaduw.
-  if (w.scene.fog) { w.scene.fog.near = r * 5; w.scene.fog.far = r * 26; }
+  if (w.scene.fog) { w.scene.fog.near = r * 5; w.scene.fog.far = r * 24; if (w.grond) w.grond.scale.set(r * 60, r * 60, 1); } // de grond loopt door tot voorbij de horizon
   if (w.contact) { w.contact.position.set(c.x, 0.006, c.z); w.contact.scale.set(r * 3.2, r * 3.2, 1); }
 }
 // Kleine, herhaalbare texturen uit een canvas (geen bestanden): korrel voor de grond, verloop voor de lucht, vlek voor de contactschaduw.

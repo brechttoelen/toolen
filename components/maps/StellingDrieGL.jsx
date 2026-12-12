@@ -358,7 +358,7 @@ export function omkader(T, w, g) {
   const box = new T.Box3().setFromObject(g); if (box.isEmpty()) box.set(new T.Vector3(0, 0, -6), new T.Vector3(8, 2, 0));
   const c = box.getCenter(new T.Vector3()); const r = Math.max(4, box.getSize(new T.Vector3()).length() / 2);
   w.grond.scale.set(r * 4, r * 4, 1); w.grond.position.set(c.x, 0, c.z);
-  if (w.scene?.fog) { w.scene.fog.near = r * 5; w.scene.fog.far = r * 26; }
+  if (w.scene?.fog) { w.scene.fog.near = r * 5; w.scene.fog.far = r * 24; w.grond.scale.set(r * 60, r * 60, 1); }
   if (w.contact) { w.contact.position.set(c.x, 0.006, c.z); w.contact.scale.set(r * 3.2, r * 3.2, 1); }
   w.zon.position.set(c.x + r * 0.8, r * 2.2, c.z + r * 1.1); w.zon.target.position.copy(c);
   const sh = w.zon.shadow.camera; sh.left = -r * 1.4; sh.right = r * 1.4; sh.top = r * 1.4; sh.bottom = -r * 1.4; sh.near = 0.5; sh.far = r * 6; sh.updateProjectionMatrix();

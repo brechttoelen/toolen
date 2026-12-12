@@ -108,7 +108,7 @@ export const DAKEN = [
   { k: 'gestreept', naam: 'Gestreept', kleur: '#FFFFFF', dekking: 0.97, streep: '#DC2626' },
 ];
 export const dakSoort = (k) => DAKEN.find((d) => d.k === k) || DAKEN[0];
-export const ALU = { naturel: '#9CA3AF', wit: '#E5E7EB', zwart: '#374151' };
+export const ALU = { naturel: '#9CA3AF', wit: '#E5E7EB', zwart: '#24282E' }; // zwart: gepoederlakt zoals bij Altiro
 
 // Welke tent is het element? Uit de familie of de naam.
 export function tentTypeVan(el) {
