@@ -22,3 +22,12 @@ describe('wandPrims', () => {
     const b = uit.find((p) => p.k === 'beeld'); expect(b.plaats.raam).toEqual([0, 0, 1, 2]); expect(b.plaats.wijze).toBe('vullen');
   });
 });
+
+describe('omkadering', () => {
+  it('een wand die niet op de oorsprong staat wordt strak omkaderd (balken tellen op hun eigen plek mee)', async () => {
+    const T = await import('three'); const { primsGroep } = await import('../components/maps/TentDrieGL');
+    const uit = []; wandPrims(uit, { fr: [frame(5), frame(6)], o: [0, 0] }, doek, {});
+    const { groep } = primsGroep(T, uit, () => {}); const box = new T.Box3().setFromObject(groep);
+    expect(box.min.x).toBeGreaterThan(4.9); expect(box.max.x).toBeLessThan(7.1); expect(box.min.y).toBeGreaterThanOrEqual(0);
+  });
+});

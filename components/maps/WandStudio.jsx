@@ -516,16 +516,16 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
           )}
         </aside>
         <div className="fm-ws-zicht">
-          {drieAan && drieP && <div style={{ position: 'absolute', inset: 0, zIndex: 5, background: '#EEF1F4' }}>{tab === 'doeken' ? <DrieGL prims={drieP} kies={kies3D} drop={drop3D} gekozen={gekozen3D} hoek={hoek} kantel={kantel} tip="klik = frame kiezen · Shift = meer · doek erop slepen" /> : <DrieGL prims={drieP} />}</div>}
+          {drieAan && drieP && <div style={{ position: 'absolute', inset: 0, zIndex: 5, background: '#EEF1F4' }}>{tab === 'doeken' ? <DrieGL prims={drieP} kies={kies3D} drop={drop3D} gekozen={gekozen3D} markOp={0.16} hoek={hoek} kantel={kantel} tip={tip || 'klik = frame kiezen · Shift = meer · doek erop slepen'} /> : <DrieGL prims={drieP} hoek={hoek} kantel={kantel} />}</div>}
           <Zicht blokken={blokken} el={el} elementenMap={elementenMap} hoek={hoek} kantel={kantel} sel={sel} spook={spook} zoom={zoom} vast={!!spook}
             onKlik={onKlik} onSleepFrame={onSleepFrame} onDraai={(a, b) => { setHoek(a); setKantel(b); }} onZoom={(k) => setZoom((z) => Math.max(0.2, Math.min(8, z * k)))} passTik={passTik}
             onDoek={(i, k, id) => { if (schrijven) { metDoek([i], k, id); setSel([i]); setKant(k); } }} />
-          <div className="fm-ws-hoeken" role="group" aria-label="Kijkhoek">
+          <div className="fm-ws-hoeken" role="group" aria-label="Kijkhoek" style={drieAan && drieP ? { zIndex: 6 } : undefined}>
             <button onClick={() => { setHoek(35); setKantel(24); }}>3D</button>
             <button onClick={() => { setHoek(0); setKantel(75); }}>Boven</button>
             <button onClick={() => { setHoek(0); setKantel(8); }}>Voor</button>
             <button onClick={() => { setHoek(180); setKantel(8); }}>Achter</button>
-            <button onClick={() => { setZoom(1); setPassTik((x) => x + 1); }} title="Alles in beeld">Passend</button>
+            {!(drieAan && drieP) && <button onClick={() => { setZoom(1); setPassTik((x) => x + 1); }} title="Alles in beeld">Passend</button>}
           </div>
           <div className="fm-ws-tip fm-sub">{tip || 'Slepen = draaien · rechts slepen of twee vingers = verschuiven · scrollen = zoomen · Shift + klik = meer frames · Ctrl + A = alles'}</div>
         </div>

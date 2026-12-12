@@ -189,7 +189,8 @@ function bouw(T, prims, laad) {
       let zij = new T.Vector3().crossVectors(dir, Y); if (zij.lengthSq() < 1e-6) zij = new T.Vector3(1, 0, 0); zij.normalize();
       const op = new T.Vector3().crossVectors(zij, dir).normalize();
       const m = new T.Mesh(doos, mat(p.kl || '#6B7280', p.op ?? 1, { metaal: p.mat !== 'hout' && p.mat !== 'mat', hout: p.mat === 'hout' }));
-      m.matrixAutoUpdate = false; const M = new T.Matrix4().makeBasis(zij, dir, op); M.scale(new T.Vector3(p.d?.[0] || 0.05, L, p.d?.[1] || p.d?.[0] || 0.05)); M.setPosition(a.clone().add(b).multiplyScalar(0.5)); m.matrix.copy(M);
+      // Als plaats, draaiing en schaal (niet als losse matrix): zo kloppen ook de omkadering van het beeld en de oplichting bij kiezen.
+      m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(zij, dir, op)); m.scale.set(p.d?.[0] || 0.05, L, p.d?.[1] || p.d?.[0] || 0.05); m.position.copy(a).add(b).multiplyScalar(0.5);
       m.castShadow = true; m.receiveShadow = true; groep.add(m);
       if (!leeg(p.data)) { m.userData.data = p.data; doelen.push(m); }
     } else if (p.k === 'doos') {
@@ -264,7 +265,7 @@ export function tentFoto(prims, sleutel, { b = 640, h = 360, hoek = 32, kantel =
 // sleepVrij(fase, data, grond, hit) = een stuk met data.sleep vrij verslepen over de grond (containerbouwer):
 //   fase 'beweeg' | 'los'; grond = [x, y] in meters (zelfde assen als de prims); hit = data onder de muis (zonder het versleepte stuk).
 // dropVrij(fase, grond, hit) = iets uit het palet over de grond slepen ('over') of loslaten ('los'). bevries = standpunt niet aanpassen.
-export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter = null, gekozen = null, hoek = 32, kantel = 24, onOver = null, sleepVrij = null, dropVrij = null, bevries = false, tip = '' }) {
+export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter = null, gekozen = null, hoek = 32, kantel = 24, onOver = null, sleepVrij = null, dropVrij = null, bevries = false, tip = '', markOp = 0.4 }) {
   const stand = useRef([hoek, kantel]); // de gevraagde kijkhoek, ook voor de knop Passend
   const ref = useRef(null); const api = useRef(null); const [klaar, setKlaar] = useState(false); const [fout, setFout] = useState('');
   useEffect(() => {
@@ -383,9 +384,9 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
     const a = api.current; if (!klaar || !a) return;
     if (a.mark) { a.scene.remove(a.mark); a.mark = null; }
     const lijst = Array.isArray(gekozen) ? a.doelen.filter((m) => gekozen.some((g) => zelfde(m.userData.data, g))) : gekozen ? a.doelen.filter((m) => zelfde(m.userData.data, gekozen)) : [];
-    if (lijst.length) { a.mark = gloed(a.T, lijst, '#2563EB', 0.4); a.scene.add(a.mark); }
+    if (lijst.length) { a.mark = gloed(a.T, lijst, '#2563EB', markOp); a.scene.add(a.mark); }
     a.teken();
-  }, [klaar, prims, gekozen]);
+  }, [klaar, prims, gekozen, markOp]);
   const zoom = (f) => { const a = api.current; if (!a) return; const d = a.cam.position.clone().sub(a.ctl.target).multiplyScalar(f); a.cam.position.copy(a.ctl.target).add(d); a.ctl.update(); a.teken(); };
   return (
     <div ref={ref} className="fm-wz fm-wz-gl" data-klaar={klaar ? '1' : '0'}
