@@ -383,6 +383,7 @@ export default function Editor({ planId }) {
   // Werkruimte: Plan (alles) of een lens op dezelfde data (Signalisatie, Stroom, Veiligheid).
   const [werkruimte, setWerkruimte] = useState('plan');
   const [alleTools, setAlleTools] = useState(false);
+  useEffect(() => { setBalkTip(null); }, [werkruimte, alleTools, tab]); // de uitleg naast de balk hoort bij de knop waar je op stond
   const [toonAlles, setToonAlles] = useState(false);
   const [signModus, setSignModus] = useState('parkeren');
   const [wrUitklap, setWrUitklap] = useState(null); // { id, y, lijst } keuzelijstje van bibliotheek-elementen
