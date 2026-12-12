@@ -66,3 +66,26 @@ export function EenheidKeuze() {
   const e = useEenheid();
   return <div className="fm-bw-eenheid"><b>Maten in</b><div className="fm-segment" role="group" aria-label="Maten in">{[['m', 'Meter'], ['mm', 'Millimeter']].map(([k, n]) => <button key={k} type="button" className={e === k ? 'aan' : ''} onClick={() => zetEenheid(k)}>{n}</button>)}</div></div>;
 }
+
+// Een getalveld dat in meter bewaart, tonen en invullen in de gekozen eenheid.
+// In mm worden waarde, stap, min en max ×1000 getoond; onChange krijgt opnieuw meters, zodat de bestaande code niets merkt.
+export function inEenheid(eenheid, p) {
+  if (eenheid !== 'mm') return p;
+  const k = (x) => (x === '' || x == null || Number.isNaN(Number(x)) ? x : Math.round(Number(x) * 1000));
+  const uit = { ...p };
+  for (const naam of ['step', 'min', 'max', 'value', 'defaultValue']) if (naam in p) uit[naam] = k(p[naam]);
+  if (typeof p.placeholder === 'string' && p.placeholder !== '' && !Number.isNaN(Number(p.placeholder.replace(',', '.')))) uit.placeholder = String(k(p.placeholder.replace(',', '.')));
+  for (const naam of ['onChange', 'onBlur']) if (typeof p[naam] === 'function') uit[naam] = (e) => { const ruw = e?.target?.value; const m = ruw === '' || ruw == null ? ruw : String(Number(String(ruw).replace(',', '.')) / 1000); return p[naam]({ type: e?.type, target: { value: m }, currentTarget: e?.currentTarget, preventDefault: () => e?.preventDefault?.(), stopPropagation: () => e?.stopPropagation?.() }); };
+  return uit;
+}
+
+// Getalveld voor een maat: bewaart in meter, toont en vraagt in de eenheid van de bouwer.
+// Zelfde eigenschappen als <input type="number">. Tijdens het typen blijft staan wat je typt, ook als de bouwer de waarde begrenst.
+export function Maatveld(p) {
+  const eenheid = useEenheid(); const [concept, setConcept] = useState(null);
+  const q = inEenheid(eenheid, p);
+  if (!('value' in p)) return <input key={eenheid} type="number" {...q} />;
+  return <input type="number" {...q} value={concept ?? q.value} onChange={(e) => { setConcept(e.target.value); q.onChange?.(e); }} onBlur={(e) => { setConcept(null); q.onBlur?.(e); }} />;
+}
+// De eenheid als tekst achter of in een label: m of mm.
+export function Eenheid() { return useEenheid(); }

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import TerugKnop from './TerugKnop';
-import { Documenten, Meer, EenheidKeuze, useEenheid, maat } from './bouwerkop';
+import { Documenten, Meer, EenheidKeuze, useEenheid, maat, Maatveld, Eenheid } from './bouwerkop';
 import { zetKlembord, klembord } from './klembord';
 import { useBouwerSchild, schildProps } from './bouwerschild';
 import { DoekKnop, DoekTegels } from './doekkiezer';
@@ -281,7 +281,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
               {['x', 'y', 'z'].flatMap((a) => R[a].map((L, n) => (
                 <div key={`${a}${n}`} className="fm-tr-maatrij"><span>{ASNAAM[a]}{R[a].length > 1 ? ` ${n + 1}` : ''}</span>
                   <button type="button" className="fm-knop klein" disabled={!schrijven || L <= 0.5} onClick={() => bewaar(zetMaat(R, a, n, L - 0.5))} aria-label="0,5 m minder">−</button>
-                  <input key={`${a}${n}${L}`} type="number" step="0.5" min="0.5" disabled={!schrijven} defaultValue={L} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={(e) => { const v = Number(String(e.target.value).replace(',', '.')); if (v >= 0.5 && Math.abs(v - L) > 0.01) bewaar(zetMaat(R, a, n, v)); }} />
+                  <Maatveld key={`${a}${n}${L}`} step="0.5" min="0.5" disabled={!schrijven} defaultValue={L} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={(e) => { const v = Number(String(e.target.value).replace(',', '.')); if (v >= 0.5 && Math.abs(v - L) > 0.01) bewaar(zetMaat(R, a, n, v)); }} />
                   <button type="button" className="fm-knop klein" disabled={!schrijven} onClick={() => bewaar(zetMaat(R, a, n, L + 0.5))} aria-label="0,5 m meer">+</button><span className="fm-sub">m</span>
                 </div>
               )))}
@@ -325,7 +325,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
                   </div>
                 )}
                 <label className="fm-vink"><input type="checkbox" checked={!dk.h} disabled={!schrijven} onChange={(e) => zet({ h: e.target.checked ? null : Math.round((dkNu ? dkNu.z1 - dkNu.z0 : 1) * 100) / 100 })} />Tot de ligger eronder of de vloer</label>
-                {!!dk.h && <label className="fm-ws-maat"><span>Hoogte</span> <input key={dk.h} type="number" min="0.2" step="0.1" defaultValue={dk.h} disabled={!schrijven} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={(e) => { const v = Number(String(e.target.value).replace(',', '.')); if (v >= 0.2) zet({ h: Math.round(v * 100) / 100 }); }} /> m</label>}
+                {!!dk.h && <label className="fm-ws-maat"><span>Hoogte</span> <Maatveld key={dk.h} min="0.2" step="0.1" defaultValue={dk.h} disabled={!schrijven} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={(e) => { const v = Number(String(e.target.value).replace(',', '.')); if (v >= 0.2) zet({ h: Math.round(v * 100) / 100 }); }} /> <Eenheid /></label>}
                 <div className="fm-segment fm-ws-tabs" role="group" aria-label="Kant">
                   {[['voor', 'Voorkant'], ['achter', 'Achterkant']].map(([k, n]) => <button key={k} className={doekKant === k ? 'aan' : ''} onClick={() => setDoekKant(k)}>{n}</button>)}
                 </div>

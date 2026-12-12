@@ -3,7 +3,7 @@ import Info from './info';
 import Blok from './blok';
 import { Rij, Chips, Schakelaar, KiesRij } from './paneelstijl';
 import TerugKnop from './TerugKnop';
-import { Documenten, Meer, EenheidKeuze, useEenheid, maat } from './bouwerkop';
+import { Documenten, Meer, EenheidKeuze, useEenheid, maat, Maatveld, Eenheid } from './bouwerkop';
 import { zetKlembord, klembord } from './klembord';
 
 // Tentbouwer: de vorm van een tent in 3D. Sleep een wand op een zijde (of klik), kies het dak per travee.
@@ -919,21 +919,21 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
           {!modulair && <div className="fm-sub">{TENTTYPES.find((x) => x.k === m.type)?.naam}: {TENTTYPES.find((x) => x.k === m.type)?.uitleg.toLowerCase()}{m.type === 'pagode' && m.n > 1 ? ` · ${m.n} gekoppeld` : ''}.</div>}
           {m.type === 'stretch' && <div className="fm-sb-inst">
             <div className="fm-sb-rij">Masten <div className="fm-segment">{[1, 2, 3, 4, 5, 6].map((n) => <button key={n} disabled={!schrijven} className={stretchMasten(m, t).length === n ? 'aan' : ''} onClick={() => zet({ ...t, mastN: n, mastHs: [] })}>{n}</button>)}</div></div>
-            <label className="fm-veld">Masthoogte (m)<input type="number" step="0.1" min="2.5" max="10" disabled={!schrijven} value={t.mastH ?? m.nok} onChange={(e) => zet({ ...t, mastH: Number(e.target.value) > 0 ? Number(e.target.value) : undefined, mastHs: [] })} /></label>
-            {stretchMasten(m, t).length > 1 && <div className="fm-tb-terras">{stretchMasten(m, t).map((ms, k) => <label key={k}>Mast {k + 1}<input type="number" step="0.1" min="2.5" max="10" disabled={!schrijven} value={t.mastHs?.[k] ?? ms.h} onChange={(e) => zetMastH(k, e.target.value)} /></label>)}</div>}
-            <div className="fm-sub">Rand per zijde<Info>Rand per zijde: hoogte van de randpalen (m), of het doek tot op de grond.</Info></div>
+            <label className="fm-veld">Masthoogte (<Eenheid />)<Maatveld step="0.1" min="2.5" max="10" disabled={!schrijven} value={t.mastH ?? m.nok} onChange={(e) => zet({ ...t, mastH: Number(e.target.value) > 0 ? Number(e.target.value) : undefined, mastHs: [] })} /></label>
+            {stretchMasten(<Eenheid />, t).length > 1 && <div className="fm-tb-terras">{stretchMasten(<Eenheid />, t).map((ms, k) => <label key={k}>Mast {k + 1}<Maatveld step="0.1" min="2.5" max="10" disabled={!schrijven} value={t.mastHs?.[k] ?? ms.h} onChange={(e) => zetMastH(k, e.target.value)} /></label>)}</div>}
+            <div className="fm-sub">Rand per zijde<Info>Rand per zijde: hoogte van de randpalen (<Eenheid />), of het doek tot op de grond.</Info></div>
             <div className="fm-tb-terras">{[['L', 'Links'], ['R', 'Rechts'], ['V', 'Voor'], ['A', 'Achter']].map(([z, n]) => (
-              <label key={z}>{n}<input type="number" step="0.1" min="1" max="5" disabled={!schrijven || !!t.grond?.[z]} value={t.rand?.[z] ?? RAND_H} onChange={(e) => zet({ ...t, rand: { ...(t.rand || {}), [z]: Number(e.target.value) > 0 ? Number(e.target.value) : undefined } })} />
+              <label key={z}>{n}<Maatveld step="0.1" min="1" max="5" disabled={!schrijven || !!t.grond?.[z]} value={t.rand?.[z] ?? RAND_H} onChange={(e) => zet({ ...t, rand: { ...(t.rand || {}), [z]: Number(e.target.value) > 0 ? Number(e.target.value) : undefined } })} />
                 <span className="fm-tb-grond"><input type="checkbox" disabled={!schrijven} checked={!!t.grond?.[z]} onChange={(e) => zet({ ...t, grond: { ...(t.grond || {}), [z]: e.target.checked || undefined } })} />grond</span></label>
             ))}</div>
             <div className="fm-sb-rij">Wandelement <div className="fm-segment">{[2, 3].map((w) => <button key={w} disabled={!schrijven} className={(Number(t.wandMaat) === 2 ? 2 : 3) === w ? 'aan' : ''} onClick={() => zet({ ...t, wandMaat: w })}>{w} m</button>)}</div></div>
-            <label className="fm-veld">Wanden vanaf de rand (m, 0 = aan de rand)<input type="number" step="0.25" min="0" max="3" disabled={!schrijven} value={t.wandAfstand ?? 1} onChange={(e) => zet({ ...t, wandAfstand: Math.max(0, Number(e.target.value) || 0) })} /></label>
+            <label className="fm-veld">Wanden vanaf de rand (<Eenheid />, 0 = aan de rand)<Maatveld step="0.25" min="0" max="3" disabled={!schrijven} value={t.wandAfstand ?? 1} onChange={(e) => zet({ ...t, wandAfstand: Math.max(0, Number(e.target.value) || 0) })} /></label>
           </div>}
           {m.type === 'sail' && <div className="fm-sb-inst">
             <div className="fm-sb-rij">Pieken <div className="fm-segment">{[1, 2, 3, 4].map((n) => <button key={n} disabled={!schrijven} className={sailPieken(m, t).length === n ? 'aan' : ''} onClick={() => zet({ ...t, pieken: n })}>{n}</button>)}</div></div>
-            <label className="fm-veld">Nokhoogte (m)<input type="number" step="0.1" min="3" max="12" disabled={!schrijven} value={t.nokH ?? m.nok} onChange={(e) => zet({ ...t, nokH: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })} /></label>
+            <label className="fm-veld">Nokhoogte (<Eenheid />)<Maatveld step="0.1" min="3" max="12" disabled={!schrijven} value={t.nokH ?? m.nok} onChange={(e) => zet({ ...t, nokH: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })} /></label>
           </div>}
-          {m.type !== 'stretch' && <label className="fm-veld">Zijwandhoogte (m)<input type="number" step="0.1" min="2" max="8" disabled={!schrijven} value={t.zijH ?? m.zijH} onChange={(e) => zet({ ...t, zijH: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })} /></label>}
+          {m.type !== 'stretch' && <label className="fm-veld">Zijwandhoogte (<Eenheid />)<Maatveld step="0.1" min="2" max="8" disabled={!schrijven} value={t.zijH ?? m.zijH} onChange={(e) => zet({ ...t, zijH: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })} /></label>}
           {modulair && <div className="fm-veld">Spitszeil boven de zijwand
             {[['V', 'Voor'], ['A', 'Achter']].map(([z, zn]) => (
               <div key={z} className="fm-sb-rij" style={{ flexWrap: 'wrap' }}><span style={{ width: 46 }}>{zn}</span><div className="fm-segment">{[['dicht', 'Dicht'], ['transparant', 'Transparant'], ['open', 'Open']].map(([k, n]) => <button key={k} disabled={!schrijven} title={k === 'open' ? 'Spitszeil eruit: open tussen zijwand en dak' : undefined} className={(t.gevelZ?.[z] || t.gevel || 'dicht') === k ? 'aan' : ''} onClick={() => { const gz = { V: t.gevelZ?.V || t.gevel || 'dicht', A: t.gevelZ?.A || t.gevel || 'dicht', [z]: k }; zet({ ...t, gevel: undefined, gevelZ: gz }); }}>{n}</button>)}</div>
@@ -953,12 +953,12 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
             </>;
           })()}
           <label className="fm-veld">Kleur vloer<select disabled={!schrijven} value={t.vloerKleur || ''} onChange={(e) => zet({ ...t, vloerKleur: e.target.value || undefined })}><option value="">Zoals de vloer zelf</option><option value="donker">Donker (antraciet)</option><option value="grijs">Grijs</option><option value="hout">Licht hout</option></select></label>
-          <label className="fm-veld">Verhoogde vloer (m, 0 = op de grond)<input type="number" step="0.05" min="0" max="2" disabled={!schrijven} value={t.vloerH ?? 0} onChange={(e) => zet({ ...t, vloerH: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })} /></label>
-          <div className="fm-sub">Terras: diepte per zijde (m). Leuning en trap komen er vanzelf bij.</div>
-          <div className="fm-tb-terras">{[['V', 'Voor'], ['A', 'Achter'], ['L', 'Links'], ['R', 'Rechts']].map(([z, n]) => <label key={z}>{n}<input type="number" step="0.5" min="0" max="10" disabled={!schrijven} value={t.terras?.[z] ?? 0} onChange={(e) => zetTerras(z, e.target.value)} /></label>)}</div>
-          <label className="fm-veld">Hoogte terras (m)<input type="number" step="0.05" min="0" max="2" disabled={!schrijven} value={t.terrasH ?? (Number(t.vloerH) > 0 ? t.vloerH : TERRAS_H)} onChange={(e) => zet({ ...t, terrasH: Number(e.target.value) >= 0 ? Number(e.target.value) : undefined })} /></label>
+          <label className="fm-veld">Verhoogde vloer (<Eenheid />, 0 = op de grond)<Maatveld step="0.05" min="0" max="2" disabled={!schrijven} value={t.vloerH ?? 0} onChange={(e) => zet({ ...t, vloerH: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })} /></label>
+          <div className="fm-sub">Terras: diepte per zijde (<Eenheid />). Leuning en trap komen er vanzelf bij.</div>
+          <div className="fm-tb-terras">{[['V', 'Voor'], ['A', 'Achter'], ['L', 'Links'], ['R', 'Rechts']].map(([z, n]) => <label key={z}>{n}<Maatveld step="0.5" min="0" max="10" disabled={!schrijven} value={t.terras?.[z] ?? 0} onChange={(e) => zetTerras(z, e.target.value)} /></label>)}</div>
+          <label className="fm-veld">Hoogte terras (<Eenheid />)<Maatveld step="0.05" min="0" max="2" disabled={!schrijven} value={t.terrasH ?? (Number(t.vloerH) > 0 ? t.vloerH : TERRAS_H)} onChange={(e) => zet({ ...t, terrasH: Number(e.target.value) >= 0 ? Number(e.target.value) : undefined })} /></label>
           {onActie && schrijven && <button type="button" className="fm-knop klein" disabled={!t.terrasVloer || !Object.values(t.terras || {}).some((d) => Number(d) > 0)} title={t.terrasVloer ? 'Het terras als echte vloer (vlonders …) op het plan: telt mee in de stuklijst' : 'Kies eerst de vloer van het terras'} onClick={() => { for (const [z, d] of Object.entries(t.terras || {})) if (Number(d) > 0) onActie('tent-terras', { zijde: z, diepte: Number(d), el: t.terrasVloer }); }}>Terras op het plan zetten</button>}
-          {modulair && <div className="fm-sb-rij">Luifel voor <input type="number" step="0.5" min="0" max="5" disabled={!schrijven} value={t.luifel?.V ?? 0} onChange={(e) => zet({ ...t, luifel: { ...(t.luifel || {}), V: Math.max(0, Number(e.target.value) || 0) } })} style={{ width: 52 }} /> achter <input type="number" step="0.5" min="0" max="5" disabled={!schrijven} value={t.luifel?.A ?? 0} onChange={(e) => zet({ ...t, luifel: { ...(t.luifel || {}), A: Math.max(0, Number(e.target.value) || 0) } })} style={{ width: 52 }} /> m</div>}
+          {modulair && <div className="fm-sb-rij">Luifel voor <Maatveld step="0.5" min="0" max="5" disabled={!schrijven} value={t.luifel?.V ?? 0} onChange={(e) => zet({ ...t, luifel: { ...(t.luifel || {}), V: Math.max(0, Number(e.target.value) || 0) } })} style={{ width: 52 }} /> achter <Maatveld step="0.5" min="0" max="5" disabled={!schrijven} value={t.luifel?.A ?? 0} onChange={(e) => zet({ ...t, luifel: { ...(t.luifel || {}), A: Math.max(0, Number(e.target.value) || 0) } })} style={{ width: 52 }} /> <Eenheid /></div>}
           </>}
           {scherm === 'branding' && <>
             <div className="fm-kop">Branding</div>

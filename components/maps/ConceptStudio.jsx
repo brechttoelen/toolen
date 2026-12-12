@@ -9,7 +9,7 @@ import Blok from './blok';
 import Info from './info';
 import { Rij, Knoppen, Gevaar, Schakelaar, Samenvatting } from './paneelstijl';
 import TerugKnop from './TerugKnop';
-import { Documenten, Meer } from './bouwerkop';
+import { Documenten, Meer, EenheidKeuze, Maatveld, Eenheid } from './bouwerkop';
 import { zetKlembord, klembord } from './klembord';
 import { useBouwerSchild, schildProps } from './bouwerschild';
 import { webglKan } from './StellingStudio';
@@ -430,7 +430,7 @@ export default function ConceptStudio({ midden, items, elementen, elementenMap, 
         </div>
         <span style={{ flex: 1 }} />
         <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en aanzichten van de zone', bezig: pdfBezig, uit: !gl || !in3D.length, onKlik: maakPdf }]} />
-        <Meer toetsen={[['Pijltjes', '10 cm verschuiven (Shift = 1 m)'], ['Alt + slepen', 'Vrij verschuiven'], ['Ctrl + slepen', 'Kopie neerzetten'], ['Ctrl + C / V', 'Kopiëren en plakken op de plek van de muis'], ['Ctrl + D', 'Kopie ernaast, met dezelfde instellingen'], ['Delete', 'Weghalen'], ['Esc', 'Sluiten']]} />
+        <Meer toetsen={[['Pijltjes', '10 cm verschuiven (Shift = 1 m)'], ['Alt + slepen', 'Vrij verschuiven'], ['Ctrl + slepen', 'Kopie neerzetten'], ['Ctrl + C / V', 'Kopiëren en plakken op de plek van de muis'], ['Ctrl + D', 'Kopie ernaast, met dezelfde instellingen'], ['Delete', 'Weghalen'], ['Esc', 'Sluiten']]}><EenheidKeuze /></Meer>
       </div>
       <div className="fm-ws-lijf">
         <aside className="fm-ws-doeken fm-cb-links">
@@ -440,8 +440,8 @@ export default function ConceptStudio({ midden, items, elementen, elementenMap, 
           {tab === 'truss' ? (
             <div>
               <div className="fm-raster2" style={{ marginBottom: 6 }}>
-                <label className="fm-veld">Breedte (m)<input type="number" min="1" max="20" step="0.5" value={trussMaat.W} onChange={(e) => setTrussMaat({ ...trussMaat, W: Number(e.target.value) || 6 })} /></label>
-                <label className="fm-veld">Hoogte (m)<input type="number" min="1" max="10" step="0.5" value={trussMaat.H} onChange={(e) => setTrussMaat({ ...trussMaat, H: Number(e.target.value) || 4 })} /></label>
+                <label className="fm-veld">Breedte (<Eenheid />)<Maatveld min="1" max="20" step="0.5" value={trussMaat.W} onChange={(e) => setTrussMaat({ ...trussMaat, W: Number(e.target.value) || 6 })} /></label>
+                <label className="fm-veld">Hoogte (<Eenheid />)<Maatveld min="1" max="10" step="0.5" value={trussMaat.H} onChange={(e) => setTrussMaat({ ...trussMaat, H: Number(e.target.value) || 4 })} /></label>
               </div>
               <Schakelaar label="Zwart gelakt" aan={trussMaat.zwart} onWissel={(aan) => setTrussMaat({ ...trussMaat, zwart: aan })} />
               <div className="fm-sub" style={{ margin: '4px 0 8px' }}>Sleep een vorm op het plan<Info>Doeken en details zet je in de trussbouwer.</Info></div>
@@ -481,8 +481,8 @@ export default function ConceptStudio({ midden, items, elementen, elementenMap, 
               {schrijven && plaat && (
                 <Blok titel="Vloer leggen" vast>
                   <div className="fm-raster2">
-                    <label className="fm-veld">Lengte (m)<input type="number" min={plaat[0]} step={plaat[0]} value={Math.round(gekozen.L * 100) / 100} onChange={(e) => zetMaat(Number(e.target.value) || plaat[0], gekozen.B)} /></label>
-                    <label className="fm-veld">Breedte (m)<input type="number" min={plaat[1]} step={plaat[1]} value={Math.round(gekozen.B * 100) / 100} onChange={(e) => zetMaat(gekozen.L, Number(e.target.value) || plaat[1])} /></label>
+                    <label className="fm-veld">Lengte (<Eenheid />)<Maatveld min={plaat[0]} step={plaat[0]} value={Math.round(gekozen.L * 100) / 100} onChange={(e) => zetMaat(Number(e.target.value) || plaat[0], gekozen.B)} /></label>
+                    <label className="fm-veld">Breedte (<Eenheid />)<Maatveld min={plaat[1]} step={plaat[1]} value={Math.round(gekozen.B * 100) / 100} onChange={(e) => zetMaat(gekozen.L, Number(e.target.value) || plaat[1])} /></label>
                   </div>
                   <Rij label={`${Math.round(gekozen.L / plaat[0]) * Math.round(gekozen.B / plaat[1])} platen`} sub={`${plaat[0].toLocaleString('nl-BE')} × ${plaat[1].toLocaleString('nl-BE')} m`} waarde={`${(gekozen.L * gekozen.B).toLocaleString('nl-BE', { maximumFractionDigits: 1 })} m²`} />
                 </Blok>

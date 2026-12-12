@@ -2,7 +2,7 @@
 import Info from './info';
 import Blok from './blok';
 import TerugKnop from './TerugKnop';
-import { Documenten, Meer, EenheidKeuze, useEenheid, maat } from './bouwerkop';
+import { Documenten, Meer, EenheidKeuze, useEenheid, maat, Maatveld, Eenheid } from './bouwerkop';
 import { zetKlembord, klembord } from './klembord';
 
 // Stellingbouwer: een stellingconstructie (brug, podium, camerastelling, tribune) uit vakken van 2,07 m.
@@ -1026,7 +1026,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
               {sStart === 'rennersbrug' && (<>
                 <label>Breedte <select value={brug.breed} onChange={(e) => setBrug((b) => ({ ...b, breed: Number(e.target.value) }))}><option value={0.5}>1,04 m (half vak)</option><option value={1}>2,07 m (1 vak)</option><option value={1.5}>3,11 m (2,07 + 1,04)</option><option value={2}>4,14 m (2 vakken)</option><option value={2.5}>5,18 m (2,07 + 1,04 + 2,07)</option><option value={3}>6,22 m (3 vakken)</option></select></label>
                 <label>Doorgang <input type="number" min="1" max="10" value={brug.doorgang} onChange={(e) => setBrug((b) => ({ ...b, doorgang: Number(e.target.value) || 1 }))} /> vakken</label>
-                <label>Vrije hoogte min. <input type="number" step="0.05" min="1.5" max="9" value={brug.hoogte} onChange={(e) => setBrug((b) => ({ ...b, hoogte: Number(e.target.value) || 2.81 }))} /> m</label>
+                <label>Vrije hoogte min. <Maatveld step="0.05" min="1.5" max="9" value={brug.hoogte} onChange={(e) => setBrug((b) => ({ ...b, hoogte: Number(e.target.value) || 2.81 }))} /> <Eenheid /></label>
                 <label>Overspanning <select value={brug.ligger || ''} onChange={(e) => setBrug((b) => ({ ...b, ligger: e.target.value || null }))}>{LIGGERS.map((x) => <option key={x.k} value={x.k}>Vrij, {x.naam.toLowerCase()}</option>)}<option value="">Met staanders in de doorgang</option></select></label>
                 <label>Op <select value={brug.op} onChange={(e) => setBrug((b) => ({ ...b, op: Number(e.target.value) }))}>{HELLINGEN.map((x) => <option key={x.stap} value={x.stap}>{HELLING_NAAM[x.stap]} {x.naam} ({x.uitleg})</option>)}</select></label>
                 <label>Af <select value={brug.af} onChange={(e) => setBrug((b) => ({ ...b, af: Number(e.target.value) }))}>{HELLINGEN.map((x) => <option key={x.stap} value={x.stap}>{HELLING_NAAM[x.stap]} {x.naam} ({x.uitleg})</option>)}</select></label>
@@ -1035,9 +1035,9 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
               {sStart === 'voetgangers' && (<>
                 <label>Breedte <select value={vg.breed} onChange={(e) => setVg((b) => ({ ...b, breed: Number(e.target.value) }))}>{[1, 2, 3].map((n) => <option key={n} value={n}>{getal(n * VAK, 2)} m ({n} {n === 1 ? 'vak' : 'vakken'})</option>)}</select></label>
                 <label>Doorgang <input type="number" min="1" max="10" value={vg.doorgang} onChange={(e) => setVg((b) => ({ ...b, doorgang: Number(e.target.value) || 1 }))} /> vakken</label>
-                <label>Vrije hoogte min. <input type="number" step="0.05" min="1.5" max="9" value={vg.hoogte} onChange={(e) => setVg((b) => ({ ...b, hoogte: Number(e.target.value) || 2.75 }))} /> m</label>
+                <label>Vrije hoogte min. <Maatveld step="0.05" min="1.5" max="9" value={vg.hoogte} onChange={(e) => setVg((b) => ({ ...b, hoogte: Number(e.target.value) || 2.75 }))} /> <Eenheid /></label>
                 <label>Overspanning <select value={vg.ligger} onChange={(e) => setVg((b) => ({ ...b, ligger: e.target.value }))}>{LIGGERS.map((x) => <option key={x.k} value={x.k}>{x.naam}</option>)}</select></label>
-                <label>Portaal boven het dek <input type="number" step="0.1" min="0" max="5" value={vg.portaal} onChange={(e) => setVg((b) => ({ ...b, portaal: Number(e.target.value) || 0 }))} /> m</label>
+                <label>Portaal boven het dek <Maatveld step="0.1" min="0" max="5" value={vg.portaal} onChange={(e) => setVg((b) => ({ ...b, portaal: Number(e.target.value) || 0 }))} /> <Eenheid /></label>
               </>)}
               {sStart === 'camera' && (<>
                 <label>Maat <select value={`${cam.breed}x${cam.diep}`} onChange={(e) => { const [b, d] = e.target.value.split('x').map(Number); setCam((c) => ({ ...c, breed: b, diep: d })); }}><option value="1x1">2,07 × 2,07 m</option><option value="0.5x1">1,04 × 2,07 m (half)</option><option value="1x0.5">2,07 × 1,04 m (half)</option></select></label>
@@ -1049,18 +1049,18 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
               </>)}
               {sStart === 'platform' && (<>
                 <label>Vakken <input type="number" min="1" max="20" value={plat.nx} onChange={(e) => setPlat((c) => ({ ...c, nx: Number(e.target.value) || 1 }))} style={{ width: 48 }} /> × <input type="number" min="1" max="20" value={plat.ny} onChange={(e) => setPlat((c) => ({ ...c, ny: Number(e.target.value) || 1 }))} style={{ width: 48 }} /></label>
-                <label>Hoogte dek <input type="number" step="0.05" min="0.1" max="6" value={plat.hoogte} onChange={(e) => setPlat((c) => ({ ...c, hoogte: Number(e.target.value) || 0.5 }))} /> m</label>
+                <label>Hoogte dek <Maatveld step="0.05" min="0.1" max="6" value={plat.hoogte} onChange={(e) => setPlat((c) => ({ ...c, hoogte: Number(e.target.value) || 0.5 }))} /> <Eenheid /></label>
                 <label className="fm-vink"><input type="checkbox" checked={plat.leuning} onChange={(e) => setPlat((c) => ({ ...c, leuning: e.target.checked }))} />Leuning rondom</label>
               </>)}
               {sStart === 'tribune' && (<>
                 <label>Rijen <input type="number" min="1" max="20" value={trib.rijen} onChange={(e) => setTrib((c) => ({ ...c, rijen: Number(e.target.value) || 1 }))} /></label>
                 <label>Breedte <input type="number" min="1" max="20" value={trib.breed} onChange={(e) => setTrib((c) => ({ ...c, breed: Number(e.target.value) || 1 }))} /> vakken</label>
-                <label>Eerste trede <input type="number" step="0.05" min="0.2" max="3" value={trib.start} onChange={(e) => setTrib((c) => ({ ...c, start: Number(e.target.value) || 0.5 }))} /> m</label>
+                <label>Eerste trede <Maatveld step="0.05" min="0.2" max="3" value={trib.start} onChange={(e) => setTrib((c) => ({ ...c, start: Number(e.target.value) || 0.5 }))} /> <Eenheid /></label>
               </>)}
               {sStart === 'toren' && (<>
                 <label>Vakken <input type="number" min="1" max="10" value={tor.nx} onChange={(e) => setTor((c) => ({ ...c, nx: Number(e.target.value) || 1 }))} style={{ width: 48 }} /> × <input type="number" min="1" max="10" value={tor.ny} onChange={(e) => setTor((c) => ({ ...c, ny: Number(e.target.value) || 1 }))} style={{ width: 48 }} /></label>
                 <label>Diepte <select value={tor.half ? 'half' : 'vol'} onChange={(e) => setTor((c) => ({ ...c, half: e.target.value === 'half' }))}><option value="vol">2,07 m</option><option value="half">1,04 m (half vak)</option></select></label>
-                <label>Hoogte <input type="number" step="0.5" min="1" max="20" value={tor.hoogte} onChange={(e) => setTor((c) => ({ ...c, hoogte: Number(e.target.value) || 6 }))} /> m</label>
+                <label>Hoogte <Maatveld step="0.5" min="1" max="20" value={tor.hoogte} onChange={(e) => setTor((c) => ({ ...c, hoogte: Number(e.target.value) || 6 }))} /> <Eenheid /></label>
                 <label className="fm-vink"><input type="checkbox" checked={tor.ballast} onChange={(e) => setTor((c) => ({ ...c, ballast: e.target.checked }))} />Ballast onderin</label>
               </>)}
               <button className="fm-knop klein zwart" disabled={!schrijven} onClick={() => {
@@ -1101,18 +1101,18 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                   </div>
                 )}
                 {tool === 'trap' && <div className="fm-veld">Stijging per vak<div className="fm-segment">{[0.5, 1, 1.5, 2].map((x) => <button key={x} type="button" className={Number(trapStap) === x ? 'aan' : ''} onClick={() => setTrapStap(x)}>{getal(x)} m</button>)}</div></div>}
-                {(tool === 'helling' || tool === 'trap' || tool === 'vtrap') && <label className="fm-veld">Beginhoogte zonder buurvak (m)<input type="number" step="0.05" min="0" value={van} onChange={(e) => setVan(e.target.value)} onBlur={() => setVan(opCm(van))} /></label>}
-                {!['helling', 'trap', 'vtrap'].includes(tool) && <label className="fm-veld">Hoogte dek zonder buurvak (m)<input type="number" step="0.01" min="0" value={h} onChange={(e) => setH(e.target.value)} onBlur={() => setH(opCm(h))} /></label>}
+                {(tool === 'helling' || tool === 'trap' || tool === 'vtrap') && <label className="fm-veld">Beginhoogte zonder buurvak (<Eenheid />)<Maatveld step="0.05" min="0" value={van} onChange={(e) => setVan(e.target.value)} onBlur={() => setVan(opCm(van))} /></label>}
+                {!['helling', 'trap', 'vtrap'].includes(tool) && <label className="fm-veld">Hoogte dek zonder buurvak (<Eenheid />)<Maatveld step="0.01" min="0" value={h} onChange={(e) => setH(e.target.value)} onBlur={() => setH(opCm(h))} /></label>}
                 {!['helling', 'trap', 'vtrap'].includes(tool) && <div className="fm-segment">{[0.5, 1, 1.5, 2, 2.5, 3].map((x) => <button key={x} type="button" className={Number(h) === x ? 'aan' : ''} onClick={() => setH(x)}>{getal(x)}</button>)}</div>}
                 {(tool === 'helling' || tool === 'trap' || tool === 'vtrap') && <div className="fm-sb-rij">Oplopend <div className="fm-segment">{pijl.map((p, k) => <button key={k} type="button" className={r === k ? 'aan' : ''} title="Richting zonder buurvak (R)" onClick={() => setR(k)}>{p}</button>)}</div></div>}
-                <label className="fm-veld">Grond onder de vakken (m)<input type="number" step="0.05" min="0" value={grondP} onChange={(e) => setGrondP(e.target.value)} onBlur={() => setGrondP(opCm(grondP))} /></label>
+                <label className="fm-veld">Grond onder de vakken (<Eenheid />)<Maatveld step="0.05" min="0" value={grondP} onChange={(e) => setGrondP(e.target.value)} onBlur={() => setGrondP(opCm(grondP))} /></label>
                 <label className="fm-vink"><input type="checkbox" checked={doorgang} onChange={(e) => setDoorgang(e.target.checked)} />Doorgang eronder</label>
                 {doorgang && <label className="fm-vink"><input type="checkbox" checked={vrijO} onChange={(e) => setVrijO(e.target.checked)} />Vrije overspanning (geen staanders)</label>}
               </div>
             )}
             {tool === 'overspanning' && (
               <div className="fm-sb-inst">
-                <label className="fm-veld">Vrije hoogte onder de overspanning (m)<input type="number" step="0.05" min="1.5" max="9" value={ovH} onChange={(e) => setOvH(e.target.value)} /></label>
+                <label className="fm-veld">Vrije hoogte onder de overspanning (<Eenheid />)<Maatveld step="0.05" min="1.5" max="9" value={ovH} onChange={(e) => setOvH(e.target.value)} /></label>
                 <label className="fm-veld">Ligger<select value={ovLigger || ''} onChange={(e) => setOvLigger(e.target.value || null)}>{LIGGERS.map((x) => <option key={x.k} value={x.k}>Vrij, {x.naam.toLowerCase()}</option>)}<option value="">Met staanders in de doorgang</option></select></label>
                 <div className="fm-sub">Dek op {getal(brugDek(ovH, ovLigger || null))} m (rozet), {Math.round(brugDek(ovH, ovLigger || null) / (Number(st.hellingStap) || 0.5))} hellingvakken per kant ({HELLING_NAAM[Number(st.hellingStap) || 0.5].toLowerCase()}).</div>
                 {!st.auto && <button type="button" className="fm-knop klein" disabled={!schrijven} onClick={() => zet({ ...st, auto: true })}>Hellingen vanzelf aanzetten</button>}
@@ -1263,7 +1263,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                 {P.map((q) => { const k = `${q.i},${q.j}`; return (
                   <div key={k} className={`fm-sb-grondrij${selGrond === k ? ' aan' : ''}`} onClick={() => setSelGrond(k)} role="button" tabIndex={0}>
                     <span>Hoek {k}</span>
-                    <input type="number" step="0.05" min="0" disabled={!schrijven} aria-label={`Hoogte hoek ${k}`} defaultValue={q.h} key={`${k}-${q.h}`} onFocus={() => setSelGrond(k)} onBlur={(e) => { const w = Number(e.target.value); if (Number.isFinite(w) && Math.abs(w - q.h) > 0.001) zetGrondPunt(k, w); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /> m
+                    <Maatveld step="0.05" min="0" disabled={!schrijven} aria-label={`Hoogte hoek ${k}`} defaultValue={q.h} key={`${k}-${q.h}`} onFocus={() => setSelGrond(k)} onBlur={(e) => { const w = Number(e.target.value); if (Number.isFinite(w) && Math.abs(w - q.h) > 0.001) zetGrondPunt(k, w); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /> <Eenheid />
                     {schrijven && <button type="button" className="fm-x" title="Punt weghalen" onClick={(e) => { e.stopPropagation(); zetGrondPunt(k, null); }}>×</button>}
                   </div>
                 ); })}
@@ -1285,7 +1285,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                 <div className="fm-sb-rij">Helling <div className="fm-segment">{HELLINGEN.map((x) => <button key={x.stap} type="button" disabled={!schrijven} title={`${x.naam} · ${x.uitleg}`} className={(Number(st.hellingStap) || 0.5) === x.stap ? 'aan' : ''} onClick={() => zet({ ...st, hellingStap: x.stap })}>{HELLING_NAAM[x.stap]} {x.naam}</button>)}</div></div>
                 <label className="fm-veld">Leuning standaard<select disabled={!schrijven} value={st.leuningStandaard || 'buis'} onChange={(e) => zet({ ...st, leuningStandaard: e.target.value })}><option value="stelling">Stellingleuning 1,30 m (rennersbrug)</option><option value="buis">Buisleuning 1 m</option><option value="net">Spijlenhekje</option></select></label>
                 <label className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={!st.geenLadder} onChange={(e) => zet({ ...st, geenLadder: e.target.checked ? undefined : true })} />Ladder vanzelf vanaf 2 m (zonder trap)</label>
-                <div className="fm-sb-rij">Leuning vanaf <input type="number" step="0.05" min="0" disabled={!schrijven} value={st.leuningVanaf ?? 0.5} onChange={(e) => zet({ ...st, leuningVanaf: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })} style={{ width: 64 }} /> m dek</div>
+                <div className="fm-sb-rij">Leuning vanaf <Maatveld step="0.05" min="0" disabled={!schrijven} value={st.leuningVanaf ?? 0.5} onChange={(e) => zet({ ...st, leuningVanaf: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })} style={{ width: 64 }} /> <Eenheid /> dek</div>
               </Blok>
               {dek && (
                 <Blok titel="Op het dek" vast>
@@ -1312,14 +1312,14 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                 </>)}
               </Blok>
               <Blok titel="Platen aan de uiteinden" vast>
-                <div className="fm-sb-rij">Aanloop helling <input type="number" step="0.05" min="0" disabled={!schrijven} value={st.aanloop ?? AANLOOP} onChange={(e) => zet({ ...st, aanloop: Math.max(0, Number(e.target.value) || 0) })} style={{ width: 64 }} /> m</div>
-                <div className="fm-sb-rij">Uitloop rennerstrap <input type="number" step="0.05" min="0" disabled={!schrijven} value={st.uitloop ?? 0} onChange={(e) => zet({ ...st, uitloop: Math.max(0, Number(e.target.value) || 0) })} style={{ width: 64 }} /> m</div>
+                <div className="fm-sb-rij">Aanloop helling <Maatveld step="0.05" min="0" disabled={!schrijven} value={st.aanloop ?? AANLOOP} onChange={(e) => zet({ ...st, aanloop: Math.max(0, Number(e.target.value) || 0) })} style={{ width: 64 }} /> <Eenheid /></div>
+                <div className="fm-sb-rij">Uitloop rennerstrap <Maatveld step="0.05" min="0" disabled={!schrijven} value={st.uitloop ?? 0} onChange={(e) => zet({ ...st, uitloop: Math.max(0, Number(e.target.value) || 0) })} style={{ width: 64 }} /> <Eenheid /></div>
               </Blok>
               <Blok titel="Delen met knik" vast>
                 {deelLijst.length > 1 && <div className="fm-sb-chips">{deelLijst.map((d) => <button key={d.id} type="button" className={`fm-knop klein${actief === d.id ? ' zwart' : ''}`} onClick={() => { setActief(d.id); setSel(null); }}>{d.naam}{d.aan ? ` · ${getal(d.aan.hoek, 0)}°` : ''}</button>)}</div>}
                 {schrijven && actief !== '0' && (<>
                   <div className="fm-sb-rij">Knikhoek <input type="number" step="1" value={st.aan?.hoek ?? 0} onChange={(e) => zetAll({ ...stAll, delen: stAll.delen.map((d) => (d.id === actief ? { ...d, aan: { ...d.aan, hoek: Number(e.target.value) || 0 } } : d)) })} style={{ width: 56 }} />° <span className="fm-sub">negatief = naar rechts</span></div>
-                  <div className="fm-sb-rij">Passtuk <input type="number" step="0.05" title="Lengte van het passtuk tussen de delen (m)" value={st.aan?.schuif?.[0] ?? 0} onChange={(e) => zetAll({ ...stAll, delen: stAll.delen.map((d) => (d.id === actief ? { ...d, aan: { ...d.aan, schuif: [Number(e.target.value) || 0, d.aan?.schuif?.[1] || 0] } } : d)) })} style={{ width: 56 }} /> m · opzij <input type="number" step="0.05" title="Verschuiving opzij (m)" value={st.aan?.schuif?.[1] ?? 0} onChange={(e) => zetAll({ ...stAll, delen: stAll.delen.map((d) => (d.id === actief ? { ...d, aan: { ...d.aan, schuif: [d.aan?.schuif?.[0] || 0, Number(e.target.value) || 0] } } : d)) })} style={{ width: 56 }} /> m</div>
+                  <div className="fm-sb-rij">Passtuk <Maatveld step="0.05" title="Lengte van het passtuk tussen de delen (<Eenheid />)" value={st.aan?.schuif?.[0] ?? 0} onChange={(e) => zetAll({ ...stAll, delen: stAll.delen.map((d) => (d.id === actief ? { ...d, aan: { ...d.aan, schuif: [Number(e.target.value) || 0, d.aan?.schuif?.[1] || 0] } } : d)) })} style={{ width: 56 }} /> <Eenheid /> · opzij <Maatveld step="0.05" title="Verschuiving opzij (<Eenheid />)" value={st.aan?.schuif?.[1] ?? 0} onChange={(e) => zetAll({ ...stAll, delen: stAll.delen.map((d) => (d.id === actief ? { ...d, aan: { ...d.aan, schuif: [d.aan?.schuif?.[0] || 0, Number(e.target.value) || 0] } } : d)) })} style={{ width: 56 }} /> <Eenheid /></div>
                   <button type="button" className="fm-knop klein gevaar" onClick={() => { if (!window.confirm('Dit deel weghalen?')) return; const weg = new Set([actief]); let meer = true; while (meer) { meer = false; for (const d of stAll.delen) if (!weg.has(d.id) && weg.has(d.aan?.deel)) { weg.add(d.id); meer = true; } } zetAll({ ...stAll, delen: stAll.delen.filter((d) => !weg.has(d.id)) }); setActief('0'); setSel(null); }}>Dit deel weghalen</button>
                 </>)}
                 {schrijven && <div className="fm-sb-rij">Nieuw deel onder <input type="number" step="1" value={knikHoek} onChange={(e) => setKnikHoek(e.target.value)} style={{ width: 56 }} />° <button type="button" className="fm-knop klein" disabled={!Object.keys(st.vakken || {}).length} title="Een nieuw deel dat aansluit op het einde (rechts op het raster) van dit deel, onder een hoek. Negatief = naar rechts." onClick={nieuwDeel}>+ Deel</button></div>}
@@ -1351,9 +1351,9 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                 {afwijking(kv, hellingLengte(st, selKeys[0], kv)) && <div className="fm-melding fout">{afwijking(kv, hellingLengte(st, selKeys[0], kv))}</div>}
               </Blok>
               <Blok titel="Hoogte" vast>
-                {(kv.soort === 'helling' || kv.soort === 'trap') && <div className="fm-sb-rij">Van <input type="number" step="0.05" min="0" disabled={!schrijven} value={kv.laag ?? 0} onChange={(e) => { const l = opCm(e.target.value); zetKies((x) => (x.soort === 'helling' ? { laag: l, h: opCm(l + hellingStapVan(x)) } : { laag: l })); }} style={{ width: 64 }} /> m{kv.soort === 'helling' ? <span className="fm-sub">tot {getal(kv.h, 2)} m</span> : null}</div>}
+                {(kv.soort === 'helling' || kv.soort === 'trap') && <div className="fm-sb-rij">Van <Maatveld step="0.05" min="0" disabled={!schrijven} value={kv.laag ?? 0} onChange={(e) => { const l = opCm(e.target.value); zetKies((x) => (x.soort === 'helling' ? { laag: l, h: opCm(l + hellingStapVan(x)) } : { laag: l })); }} style={{ width: 64 }} /> <Eenheid />{kv.soort === 'helling' ? <span className="fm-sub">tot {getal(kv.h, 2)} m</span> : null}</div>}
                 {kv.soort === 'helling' && <div className="fm-sb-rij">Helling <div className="fm-segment">{HELLINGEN.map((x) => <button key={x.stap} type="button" disabled={!schrijven} title={`${x.naam} · ${x.uitleg}`} className={Math.abs(Math.abs(kv.h - (kv.laag || 0)) - x.stap) < 0.02 ? 'aan' : ''} onClick={() => zetKies((y) => ({ h: opCm((Number(y.laag) || 0) + x.stap) }))}>{HELLING_NAAM[x.stap]} {x.naam}</button>)}</div></div>}
-                {kv.soort !== 'helling' && <div className="fm-sb-rij">{kv.soort === 'trap' ? 'Tot' : kv.soort === 'toren' ? 'Hoogte' : 'Dek op'} <input type="number" step="0.05" min="0" disabled={!schrijven || !!trapModule(kv)} value={kv.h} onChange={(e) => zetKies({ h: opCm(e.target.value) })} style={{ width: 64 }} /> m{kv.soort !== 'trap' && <div className="fm-segment">{(kv.soort === 'toren' ? [2, 4, 6, 8, 10] : [0.5, 1, 1.5, 2, 3]).map((x) => <button key={x} type="button" disabled={!schrijven} className={Math.abs(Number(kv.h) - x) < 0.005 ? 'aan' : ''} onClick={() => zetKies({ h: x })}>{getal(x)}</button>)}</div>}</div>}
+                {kv.soort !== 'helling' && <div className="fm-sb-rij">{kv.soort === 'trap' ? 'Tot' : kv.soort === 'toren' ? 'Hoogte' : 'Dek op'} <Maatveld step="0.05" min="0" disabled={!schrijven || !!trapModule(kv)} value={kv.h} onChange={(e) => zetKies({ h: opCm(e.target.value) })} style={{ width: 64 }} /> <Eenheid />{kv.soort !== 'trap' && <div className="fm-segment">{(kv.soort === 'toren' ? [2, 4, 6, 8, 10] : [0.5, 1, 1.5, 2, 3]).map((x) => <button key={x} type="button" disabled={!schrijven} className={Math.abs(Number(kv.h) - x) < 0.005 ? 'aan' : ''} onClick={() => zetKies({ h: x })}>{getal(x)}</button>)}</div>}</div>}
                 {(kv.soort === 'helling' || kv.soort === 'trap' || kv.soort === 'trapblok') && <div className="fm-sb-rij">Oplopend <div className="fm-segment">{pijl.map((p, k) => <button key={k} type="button" disabled={!schrijven} className={(Number(kv.r) || 0) === k ? 'aan' : ''} title="Richting (R)" onClick={() => zetKies({ r: k })}>{p}</button>)}</div></div>}
                 {kv.soort === 'toren' && <label className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={kv.ballast !== false} onChange={(e) => zetKies({ ballast: e.target.checked ? undefined : false })} />Ballast onderin (Stelconplaat)</label>}
                 {kv.soort === 'toren' && (() => { const vl = Array.isArray(kv.vloeren) ? [...new Set(kv.vloeren.map((z) => vloerRozet(kv, z)))] : []; const echt = tussenVloeren(kv); const zetVl = (n) => zetKies({ vloeren: n.length ? n : undefined }); return (<>
@@ -1385,7 +1385,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
               {kv.soort === 'toren' && <div className="fm-sub">Een doek bovenop de toren: stap 2 Branding, zijde Boven.</div>}
               <Blok titel="Maat van kolom en rij" vast>
                 {(() => { const [ki, kj] = uitSleutel(selKeys[0]); return [['x', ki, 'Kolom', Mst.bx(ki)], ['y', kj, 'Rij', Mst.by(kj)]].map(([as, idx, t, w]) => (
-                  <div key={as} className="fm-sb-rij">{t} <input type="number" step="0.01" min="0.3" disabled={!schrijven} value={Math.round(w * 1000) / 1000} onChange={(e) => zetMaat(as, idx, Number(e.target.value))} style={{ width: 64 }} /> m
+                  <div key={as} className="fm-sb-rij">{t} <Maatveld step="0.01" min="0.3" disabled={!schrijven} value={Math.round(w * 1000) / 1000} onChange={(e) => zetMaat(as, idx, Number(e.target.value))} style={{ width: 64 }} /> <Eenheid />
                     <div className="fm-segment">{[[VAK, '2,07'], [HALF, '1,04']].map(([m, l]) => <button key={l} type="button" disabled={!schrijven} className={Math.abs(w - m) < 0.001 ? 'aan' : ''} onClick={() => zetMaat(as, idx, m)}>{l}</button>)}</div>
                   </div>
                 )); })()}
@@ -1394,18 +1394,18 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                 <summary>Grond, platen, portaal</summary>
                 <div className="fm-sb-kaart">
                   {st.grondPunten?.length ? <><div className="fm-sub">De grond volgt de gemeten punten (stand Grond, toets G).</div>
-                    <label className="fm-veld" title="Aan de voet van een keermuur: dit vak ligt vlak op dit peil, de sprong naar het buurvak wordt een muur in plaats van een talud. Leeg = de gemeten punten volgen.">Vlak peil (voet van een muur)<input type="number" step="0.05" min="0" disabled={!schrijven} value={kv.grondVlak ?? ''} placeholder="volgt de punten" onChange={(e) => zetKies({ grondVlak: e.target.value === '' ? undefined : Number(e.target.value) })} /></label></> : <>
-                  <div className="fm-sb-rij">Grond onder het vak <input type="number" step="0.05" min="0" disabled={!schrijven} value={kv.grond ?? 0} onChange={(e) => zetKies({ grond: Number(e.target.value) > 0 ? opCm(e.target.value) : undefined })} style={{ width: 64 }} /> m</div>
-                  <div className="fm-sb-rij">Grond helt <input type="number" step="0.05" min="0" disabled={!schrijven} value={kv.grondS?.d ?? 0} onChange={(e) => zetKies({ grondS: Number(e.target.value) > 0 ? { d: Math.round(Number(e.target.value) * 100) / 100, r: kv.grondS?.r ?? 0 } : undefined })} style={{ width: 56 }} /> m <div className="fm-segment">{pijl.map((p, k) => <button key={k} type="button" disabled={!schrijven || !kv.grondS} className={(kv.grondS?.r ?? 0) === k ? 'aan' : ''} title="Richting waarin de grond stijgt" onClick={() => zetKies({ grondS: { d: kv.grondS?.d || 0.5, r: k } })}>{p}</button>)}</div></div>
+                    <label className="fm-veld" title="Aan de voet van een keermuur: dit vak ligt vlak op dit peil, de sprong naar het buurvak wordt een muur in plaats van een talud. Leeg = de gemeten punten volgen.">Vlak peil (voet van een muur)<Maatveld step="0.05" min="0" disabled={!schrijven} value={kv.grondVlak ?? ''} placeholder="volgt de punten" onChange={(e) => zetKies({ grondVlak: e.target.value === '' ? undefined : Number(e.target.value) })} /></label></> : <>
+                  <div className="fm-sb-rij">Grond onder het vak <Maatveld step="0.05" min="0" disabled={!schrijven} value={kv.grond ?? 0} onChange={(e) => zetKies({ grond: Number(e.target.value) > 0 ? opCm(e.target.value) : undefined })} style={{ width: 64 }} /> <Eenheid /></div>
+                  <div className="fm-sb-rij">Grond helt <Maatveld step="0.05" min="0" disabled={!schrijven} value={kv.grondS?.d ?? 0} onChange={(e) => zetKies({ grondS: Number(e.target.value) > 0 ? { d: Math.round(Number(e.target.value) * 100) / 100, r: kv.grondS?.r ?? 0 } : undefined })} style={{ width: 56 }} /> <Eenheid /> <div className="fm-segment">{pijl.map((p, k) => <button key={k} type="button" disabled={!schrijven || !kv.grondS} className={(kv.grondS?.r ?? 0) === k ? 'aan' : ''} title="Richting waarin de grond stijgt" onClick={() => zetKies({ grondS: { d: kv.grondS?.d || 0.5, r: k } })}>{p}</button>)}</div></div>
                   </>}
                   <div className="fm-sb-rij">Platen <div className="fm-segment">{[{ k: '', naam: 'Standaard' }, ...PLATEN].map((p) => <button key={p.k} type="button" disabled={!schrijven} className={(kv.plaat || '') === p.k ? 'aan' : ''} onClick={() => zetKies({ plaat: p.k || undefined })}>{p.naam}</button>)}</div></div>
                   {isMetaal(kv, st) && kv.soort === 'vloer' && <div className="fm-sub">Stalen vloer: de delen hangen in de rozet op {getal(kv.h - DEK_ROZET, 2)} m, het loopvlak ligt op {getal(kv.h - DEK_ROZET + METAAL_OP, 2)} m.</div>}
-                  {kv.soort !== 'toren' && <div className="fm-sb-rij">Portaal boven het dek <input type="number" step="0.1" min="0" disabled={!schrijven} value={kv.portaal ?? 0} onChange={(e) => zetKies({ portaal: Number(e.target.value) > 0 ? Math.round(Number(e.target.value) * 100) / 100 : undefined })} style={{ width: 56 }} /> m</div>}
+                  {kv.soort !== 'toren' && <div className="fm-sb-rij">Portaal boven het dek <Maatveld step="0.1" min="0" disabled={!schrijven} value={kv.portaal ?? 0} onChange={(e) => zetKies({ portaal: Number(e.target.value) > 0 ? Math.round(Number(e.target.value) * 100) / 100 : undefined })} style={{ width: 56 }} /> <Eenheid /></div>}
                   {Object.values(st.vakken || {}).some((v) => Number(v.portaal) > 0) && <>
                     <div className="fm-sb-rij">Dak boven het portaal <div className="fm-segment">{[['', 'Plat'], ['boog', 'Gebogen']].map(([k, n]) => <button key={k || 'plat'} type="button" disabled={!schrijven} className={(st.dak?.vorm || '') === k ? 'aan' : ''} onClick={() => zet({ ...st, dak: k ? { vorm: 'boog', as: st.dak?.as || 'x', pijl: st.dak?.pijl || 0.8 } : undefined })}>{n}</button>)}</div></div>
                     {st.dak?.vorm === 'boog' && <>
                       <div className="fm-sb-rij" title="Richting waarin de bogen overspannen. De staanders staan enkel aan de uiteinden van de bogen.">Bogen over <div className="fm-segment">{[['x', 'De lengte (langs de lijn)'], ['y', 'De diepte']].map(([k, n]) => <button key={k} type="button" disabled={!schrijven} className={(st.dak.as || 'x') === k ? 'aan' : ''} onClick={() => zet({ ...st, dak: { ...st.dak, as: k } })}>{n}</button>)}</div></div>
-                      <div className="fm-sb-rij" title="Hoe hoog de top van de boog boven de staanders uitkomt">Pijl (top boven de rand) <input type="number" step="0.05" min="0.1" max="4" disabled={!schrijven} value={st.dak.pijl ?? 0.8} onChange={(e) => zet({ ...st, dak: { ...st.dak, pijl: Math.max(0.1, Math.round(Number(e.target.value) * 100) / 100) } })} style={{ width: 56 }} /> m</div>
+                      <div className="fm-sb-rij" title="Hoe hoog de top van de boog boven de staanders uitkomt">Pijl (top boven de rand) <Maatveld step="0.05" min="0.1" max="4" disabled={!schrijven} value={st.dak.pijl ?? 0.8} onChange={(e) => zet({ ...st, dak: { ...st.dak, pijl: Math.max(0.1, Math.round(Number(e.target.value) * 100) / 100) } })} style={{ width: 56 }} /> <Eenheid /></div>
                     </>}
                   </>}
                 </div>
@@ -1441,7 +1441,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                   return (
                     <Blok titel="Zeil tot het dak" vast>
                       <div className="fm-segment"><button type="button" disabled={!schrijven} className={!wd ? 'aan' : ''} onClick={uitz}>Geen</button><button type="button" disabled={!schrijven} className={wd ? 'aan' : ''} onClick={() => { if (!wd) aan(); }}>Zeil</button></div>
-                      {wd && <div className="fm-sb-rij" title="Waar een trap aan de rand hangt, blijft een opening over de breedte van de trap">Opening aan de trap <input type="number" step="0.1" min="1.8" max="4" disabled={!schrijven} value={wd.openH ?? 2.5} onChange={(e) => zet({ ...st, doeken: doekLijst.map((d) => (d.id === wd.id ? { ...d, openH: Math.max(1.8, Number(e.target.value) || 2.5) } : d)) })} style={{ width: 56 }} /> m hoog</div>}
+                      {wd && <div className="fm-sb-rij" title="Waar een trap aan de rand hangt, blijft een opening over de breedte van de trap">Opening aan de trap <Maatveld step="0.1" min="1.8" max="4" disabled={!schrijven} value={wd.openH ?? 2.5} onChange={(e) => zet({ ...st, doeken: doekLijst.map((d) => (d.id === wd.id ? { ...d, openH: Math.max(1.8, Number(e.target.value) || 2.5) } : d)) })} style={{ width: 56 }} /> <Eenheid /> hoog</div>}
                       <div className="fm-sub fm-ialleen"><Info>Van het dek tot het dak; onder een gebogen dak volgt het zeil de boog. Kies "Hele zijde" om een volledige wand te zetten.</Info></div>
                     </Blok>
                   );
@@ -1458,7 +1458,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                         <button type="button" disabled={!schrijven} className={t ? 'aan' : ''} onClick={() => { if (!t) zetT([...lijstT, { id: Math.random().toString(36).slice(2, 9), rand: r0.s, breed: 1.04, pos: 'begin' }]); }}>Smalle trap</button>
                       </div>
                       {t && <>
-                        <div className="fm-sb-rij">Breedte <input type="number" step="0.01" min="0.5" max="2.07" disabled={!schrijven} value={t.breed ?? 1.04} onChange={(e) => pas({ breed: Math.max(0.5, Math.min(2.07, Number(e.target.value) || 1.04)) })} style={{ width: 64 }} /> m</div>
+                        <div className="fm-sb-rij">Breedte <Maatveld step="0.01" min="0.5" max="2.07" disabled={!schrijven} value={t.breed ?? 1.04} onChange={(e) => pas({ breed: Math.max(0.5, Math.min(2.07, Number(e.target.value) || 1.04)) })} style={{ width: 64 }} /> <Eenheid /></div>
                         <div className="fm-sb-rij">Plaats <div className="fm-segment">{[['begin', 'Begin'], ['midden', 'Midden'], ['eind', 'Einde']].map(([k, n]) => <button key={k} type="button" disabled={!schrijven} className={(t.pos || 'begin') === k ? 'aan' : ''} onClick={() => pas({ pos: k })}>{n}</button>)}</div></div>
                         {ta && <div className="fm-sub">Gigant {ta.module.naam.toLowerCase()} m<Info>De leuning laat een opening aan de trap.</Info></div>}{ta?.teHoog && <div className="fm-waarsch">Het dek ligt {getal(ta.stijg, 2)} m hoog, hoger dan de trap overbrugt.</div>}
                       </>}
@@ -1489,7 +1489,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                   );
                 })()}
                 {doekLijst.some((d) => (d.randen || []).some((x) => selKeys.includes(x))) && <div className="fm-sub">Op deze rand hangt een doek: aanpassen in stap 2 Branding.</div>}
-                {aanloop && <Blok titel="Aanloop" vast><div className="fm-sb-rij">Aanloopplaat <input type="number" step="0.05" min="0" disabled={!schrijven} value={st.aanloop ?? AANLOOP} onChange={(e) => zet({ ...st, aanloop: Math.max(0, Number(e.target.value) || 0) })} style={{ width: 64 }} /> m <span className="fm-sub">(0 = geen)</span></div></Blok>}
+                {aanloop && <Blok titel="Aanloop" vast><div className="fm-sb-rij">Aanloopplaat <Maatveld step="0.05" min="0" disabled={!schrijven} value={st.aanloop ?? AANLOOP} onChange={(e) => zet({ ...st, aanloop: Math.max(0, Number(e.target.value) || 0) })} style={{ width: 64 }} /> <Eenheid /> <span className="fm-sub">(0 = geen)</span></div></Blok>}
               </div>
             );
           })()}
@@ -1623,8 +1623,8 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
               {af.doorgangen.map((d, n) => (
                 <div key={`${d.richt}${d.i0}`} className={`fm-sb-kaart${d.fout ? ' fout' : ''}`}>
                   <div className="fm-sb-rij"><button type="button" className="fm-sb-dg-naam" title="Kies de vakken van deze doorgang" onClick={() => kies({ soort: 'vak', keys: d.vakken.map((x) => x.s) })}>Doorgang {n + 1}</button><span className="fm-sub">kolom {d.i0 + 1}{d.i1 > d.i0 ? `–${d.i1 + 1}` : ''} · {d.vrij ? 'vrije overspanning' : 'met staanders'}</span></div>
-                  <div className="fm-sb-rij">Breedte <input type="number" step="0.01" min="0" disabled={!schrijven} aria-label="Vrije breedte" value={d.vakken.find((x) => x.vrijB)?.vrijB ?? ''} placeholder={getal(d.bMax, 2)} onChange={(e) => zetDoorgang(d, { vrijB: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })} style={{ width: 64 }} /> m <span className="fm-sub">max. {getal(d.bMax, 2)}</span></div>
-                  <div className="fm-sb-rij">Vrije hoogte <input type="number" step="0.01" min="0" disabled={!schrijven} aria-label="Vrije hoogte" value={d.vakken.find((x) => x.vrijH)?.vrijH ?? ''} placeholder={getal(d.H, 2)} onChange={(e) => zetDoorgang(d, { vrijH: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })} style={{ width: 64 }} /> m <span className="fm-sub">max. {getal(d.hMax, 2)}</span></div>
+                  <div className="fm-sb-rij">Breedte <Maatveld step="0.01" min="0" disabled={!schrijven} aria-label="Vrije breedte" value={d.vakken.find((x) => x.vrijB)?.vrijB ?? ''} placeholder={getal(d.bMax, 2)} onChange={(e) => zetDoorgang(d, { vrijB: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })} style={{ width: 64 }} /> <Eenheid /> <span className="fm-sub">max. {getal(d.bMax, 2)}</span></div>
+                  <div className="fm-sb-rij">Vrije hoogte <Maatveld step="0.01" min="0" disabled={!schrijven} aria-label="Vrije hoogte" value={d.vakken.find((x) => x.vrijH)?.vrijH ?? ''} placeholder={getal(d.H, 2)} onChange={(e) => zetDoorgang(d, { vrijH: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })} style={{ width: 64 }} /> <Eenheid /> <span className="fm-sub">max. {getal(d.hMax, 2)}</span></div>
                   <label className="fm-veld">Waarvoor<select disabled={!schrijven} value={d.functie || ''} onChange={(e) => zetDoorgang(d, { vrijF: e.target.value || undefined })}><option value="">Niet ingevuld</option>{DOORGANG_FUNCTIES.map((f) => <option key={f.k} value={f.k}>{f.naam}</option>)}</select></label>
                   {d.vrij && <div className="fm-sb-chips">{LIGGERS.map((x) => <button key={x.k} type="button" disabled={!schrijven} title={x.uitleg} className={`fm-knop klein${liggerSoort(d.vakken[0]?.ligger || '') === x.k ? ' zwart' : ''}`} onClick={() => zetDoorgang(d, { ligger: x.k })}>{x.naam}</button>)}</div>}
                   {d.fout ? <div className="fm-melding fout">{d.fout}</div> : <div className="fm-sub">Boven de vrije hoogte blijft de stelling staan{d.vrij ? '; een ligger overspant de doorgang' : ''}.</div>}
