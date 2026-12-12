@@ -211,7 +211,8 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
         kenmerken: [['Soort', TY.naam], ['Gewicht', `± ${telling.kg} kg`], ['Stukken', stukken.length], ['Truss', `${getal(metr)} m`], ['Hoogte', `${getal(totH)} m`], ['Hoekstukken', telling.hoek], ['Baseplates', telling.voet], ['Doeken', doekenNu.length], ...(el?.leverancier ? [['Leverancier', el.leverancier]] : [])] });
     } catch (e) { window.alert(`De PDF lukte niet: ${e?.message || e}`); } finally { setPdfBezig(false); }
   };
-  const veld = (label, k, min = 0.5, stap = 0.5) => <label>{label} <input type="number" min={min} step={stap} value={maatP[k]} onChange={(e) => setMaatP((m) => ({ ...m, [k]: Math.max(min, Number(e.target.value) || min) }))} />{stap === 1 ? '' : ' m'}</label>;
+  // Maatvelden volgen de keuze meter of millimeter (menu Meer); het aantal vakken blijft een aantal.
+  const veld = (label, k, min = 0.5, stap = 0.5) => { const f = stap !== 1 && eenheid === 'mm' ? 1000 : 1; return <label>{label} <input type="number" min={min * f} step={stap * f} value={Math.round(maatP[k] * f * 1000) / 1000} onChange={(e) => setMaatP((m) => ({ ...m, [k]: Math.max(min, (Number(e.target.value) || min * f) / f) }))} />{stap === 1 ? '' : ` ${eenheid}`}</label>; };
   const buiten = [M.X[M.X.length - 1] + B, M.Y[M.Y.length - 1] + B];
 
   useBouwerSchild();
