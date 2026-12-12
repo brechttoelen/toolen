@@ -781,6 +781,18 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
     zet({ ...t, wanden, doeken: dk, panelen: pan }); meld('Geplakt'); return true;
   };
 
+  const [doekPdfBezig, setDoekPdfBezig] = useState(false);
+  const doekZijden = Object.entries(t.doeken || {}).filter(([k, id]) => id && t.wanden?.[k] === 'doek');
+  const maakDoekPdf = async () => {
+    if (doekPdfBezig) return; setDoekPdfBezig(true);
+    try {
+      const [{ doekenPdfVlak }, drie] = await Promise.all([import('./doekenPdf'), import('./TentDrieGL')]);
+      const { prims } = tentTeken({ it, el, tent: t, groep, items, doekMap, vloer });
+      const lijst = doekZijden.map(([k, id]) => { const sg = segs.find((x) => x.key === k); if (!sg?.a || !sg?.b) return null;
+        return { L: Math.hypot(sg.b[0] - sg.a[0], sg.b[1] - sg.a[1]), H: m.zijH, soort: 'Zijwand', kant: segNaam(k, m), ontwerp: doekMap.get(id)?.naam || '', midden: null, n: null }; }).filter(Boolean);
+      await doekenPdfVlak({ doeken: lijst, titel: String(it.velden?.naam || it.naam || el?.naam || 'Tent'), sub: [el?.naam, el?.leverancier].filter(Boolean).join(' · '), maakGroep: (T) => drie.tentGroep(T, prims), voet: 'Maten in mm: breedte van het segment en hoogte van de zijwand. De tentbouwer bevestigt de juiste maat en afwerking van het doek.' });
+    } catch (e) { window.alert(`De PDF lukte niet: ${e?.message || e}`); } finally { setDoekPdfBezig(false); }
+  };
   const [pdfBezig, setPdfBezig] = useState(false);
   const maakPdf = async () => {
     if (pdfBezig) return; setPdfBezig(true);
@@ -829,7 +841,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
         {scherm === 'bouwen' && <div className="fm-segment">{[['3d', '3D'], ['boven', 'Boven'], ['vloer', 'Grondplan']].map(([k, n]) => <button key={k} type="button" className={zicht === k ? 'aan' : ''} title={k === 'vloer' ? 'Terras, podium of rijplaten met losse elementen leggen: slepen en plaatsen' : k === 'boven' ? 'Bovenaanzicht: wanden kiezen of er iets op slepen, intergevels plaatsen en verslepen' : undefined} onClick={() => setZicht(k)}>{n}</button>)}</div>}
         {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" aria-label="Ongedaan" onClick={terug}>↶</button>}
         {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}>↷</button>}
-        <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en de vier aanzichten met maten', bezig: pdfBezig, onKlik: maakPdf }]} />
+        <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en de vier aanzichten met maten', bezig: pdfBezig, onKlik: maakPdf }, { naam: 'Doeken voor de drukker', sub: 'Bedrukte zijwanden met maten in mm', bezig: doekPdfBezig, uit: !doekZijden.length, onKlik: maakDoekPdf }]} />
         <Meer toetsen={[['1 · 2 · 3', 'Bouwen · Branding · Nakijken'], ['V', 'Kiezen'], ['Ctrl + C / V', 'Opmaak van wand of paneel overnemen'], ['Delete', 'Wand of dakvlak terug naar standaard'], ['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Shift + Z', 'Opnieuw'], ['Esc', 'Selectie opheffen of sluiten']]} />
       </div>
       <div className="fm-ws-lijf">

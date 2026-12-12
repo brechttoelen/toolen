@@ -393,6 +393,19 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
     setSel((s0) => (meer ? (s0.includes(k.i) ? s0.filter((x) => x !== k.i) : [...s0, k.i]) : groep && !(s0.length === groep.length && groep.every((x) => s0.includes(x))) ? groep : [k.i]));
   };
   const kantelFr = (x) => ({ ...x, b: x.h, h: x.b });
+  const [doekPdfBezig, setDoekPdfBezig] = useState(false);
+  const maakDoekPdf = async () => {
+    if (doekPdfBezig) return; setDoekPdfBezig(true);
+    try {
+      const [{ doekenPdfVlak }, drie, { wandPrims }] = await Promise.all([import('./doekenPdf'), import('./TentDrieGL'), import('./ConceptStudio')]);
+      const fr = wandStukken(wandPunten(it), it, el); const dm = new Map(doeken.map((d) => [d.id, d]));
+      const pr = []; wandPrims(pr, { fr, o: [0, 0] }, dm, {});
+      const lijst = [];
+      fr.forEach((f, k) => { for (const [kz, sg] of [['voor', 1], ['achter', -1]]) { if (!f[kz]) continue; const n = [Math.sin(f.r) * sg, -Math.cos(f.r) * sg]; const z0 = f.z0 || 0; const h = f.h || 2.5;
+        lijst.push({ L: Math.hypot(f.e[0] - f.a[0], f.e[1] - f.a[1]), H: h, soort: `Frame ${k + 1}`, kant: kz === 'achter' ? 'achterkant' : 'voorkant', ontwerp: dm.get(f[kz])?.naam || '', midden: [(f.a[0] + f.e[0]) / 2 + n[0] * 0.05, (f.a[1] + f.e[1]) / 2 + n[1] * 0.05, z0 + h / 2], n }); } });
+      await doekenPdfVlak({ doeken: lijst, titel: String(it.velden?.naam || it.naam || el?.naam || 'Wand'), sub: [el?.naam, el?.leverancier].filter(Boolean).join(' · '), maakGroep: (T) => drie.tentGroep(T, pr), voet: 'Maten in mm per frame: de buitenmaat van het frame. Loopt één ontwerp over meerdere frames, dan staat elk frame apart. Afwerking spreek je af met de drukker.' });
+    } catch (e) { window.alert(`De PDF lukte niet: ${e?.message || e}`); } finally { setDoekPdfBezig(false); }
+  };
   const [pdfBezig, setPdfBezig] = useState(false);
   const maakPdf = async () => {
     if (pdfBezig) return; setPdfBezig(true);
@@ -443,7 +456,7 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
         <span style={{ flex: 1 }} />
         {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" aria-label="Ongedaan" onClick={terug}>↶</button>}
         {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}>↷</button>}
-        <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en de vier aanzichten met maten', bezig: pdfBezig, uit: !blokken.length, onKlik: maakPdf }]} />
+        <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en de vier aanzichten met maten', bezig: pdfBezig, uit: !blokken.length, onKlik: maakPdf }, { naam: 'Doeken voor de drukker', sub: 'Elk frame met doek, maten in mm', bezig: doekPdfBezig, uit: !blokken.some((x) => x.voor || x.achter), onKlik: maakDoekPdf }]} />
         <Meer toetsen={[['Shift + klik', 'Meer frames kiezen'], ['Ctrl + A', 'Alles kiezen'], ['Ctrl + D', 'Kopie plaatsen'], ['R', '90° draaien'], ['Delete', 'Doek weg, daarna het frame'], ['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Shift + Z', 'Opnieuw'], ['Esc', 'Selectie opheffen of sluiten']]} />
         {schrijven && blokken.length > 0 && <button className="fm-knop klein" onClick={() => { if (window.confirm('Alle frames weghalen?')) { bewaar([]); setSel([]); } }}>Alles leeg</button>}
       </div>

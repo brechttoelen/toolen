@@ -70,7 +70,7 @@ function bol(doc, x, y, nr, r = 3.4) {
 }
 
 // Het blad zelf. beelden: [{ img (data-URL of null), plek: (doek) => [u, v] in 0..1 of null, titel }].
-export async function doekenBlad({ lijst, titel, sub = '', link = '', beelden = [] }) {
+export async function doekenBlad({ lijst, titel, sub = '', link = '', beelden = [], voet = null }) {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3', compress: true });
   const W = 420; const H = 297; const M = 10;
 
@@ -193,7 +193,7 @@ export async function doekenBlad({ lijst, titel, sub = '', link = '', beelden = 
 
   // ---- Voet ----
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(132, 146, 168);
-  doc.text('Maten in mm: breedte van staander tot staander (systeemmaat 2072 / 1036), hoogte tussen de liggers. Dit is de zichtbare maat; afwerking (zoom, ringen, overlap) spreek je af met de drukker.', M, H - 7);
+  doc.text(voet || 'Maten in mm: breedte van staander tot staander (systeemmaat 2072 / 1036), hoogte tussen de liggers. Dit is de zichtbare maat; afwerking (zoom, ringen, overlap) spreek je af met de drukker.', M, H - 7);
   doc.text('Toolen Maps', W - M, H - 7, { align: 'right' });
   return doc;
 }
@@ -228,5 +228,41 @@ export async function doekenPdf({ st, doekMap = new Map(), titel, sub = '', link
     const doc = await doekenBlad({ lijst, titel, sub, link, beelden });
     w3.scene.traverse((o) => { o.geometry?.dispose?.(); });
     doc.save(bestand || `doeken ${String(titel).replace(/[^\w\- ]+/g, '').trim() || 'stelling'}.pdf`);
+  } finally { rend.dispose(); }
+}
+
+// Doekenblad voor de andere bouwers (truss, wand, tent): rechthoekige doeken.
+//   doeken: [{ L, H (m), soort, kant, ontwerp, midden: [x, y, z] | null, n: [nx, ny] | null }]
+//   maakGroep(T): de 3D-groep (zelfde assen als de bouwer: z omhoog). midden zet het nummer op het beeld.
+export async function doekenPdfVlak({ doeken = [], maakGroep, titel, sub = '', voet = 'Maten in mm: de zichtbare maat van het doek. Afwerking (zoom, ringen, overlap) spreek je af met de drukker.', bestand }) {
+  const lijst = doeken.filter((d) => d.L > 0.05 && d.H > 0.05).map((d, i) => ({ nr: i + 1, v: {}, bron: d, soort: d.soort || 'Doek', kant: d.kant || '', ontwerp: d.ontwerp || '',
+    plat: { pts: [[0, 0], [d.L, 0], [d.L, d.H], [0, d.H]], L: d.L, H: d.H, punten: [{ s: 0, onder: 0, boven: d.H }, { s: d.L, onder: 0, boven: d.H }], opp: d.L * d.H, schuin: false } }));
+  if (!lijst.length) throw new Error('Er hangen nog geen doeken.');
+  const T = await import('three');
+  const { wereld, omkader, standpunt } = await import('./StellingDrieGL');
+  const { sfeer, zonLaag } = await import('./TentDrieGL');
+  const rend = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); rend.setPixelRatio(1); rend.outputColorSpace = T.SRGBColorSpace; rend.shadowMap.enabled = true; rend.shadowMap.type = T.PCFSoftShadowMap;
+  try {
+    const groep = await maakGroep(T);
+    const w3 = wereld(T); for (const o of w3.scene.children.filter((x) => x.name === 'raster')) w3.scene.remove(o);
+    await sfeer(T, rend, w3); w3.scene.add(groep); const { c, r } = omkader(T, w3, groep); zonLaag(w3, c, r);
+    // Beelden laden (doeken met een ontwerp) voor we de foto nemen.
+    await new Promise((ok) => setTimeout(ok, 900));
+    const { bw, bh } = BEELD; const px = 1500; const py = Math.round((px * bh) / bw);
+    const zichten = [[35, 24], [215, 24]];
+    const kijk = zichten.map(([hoek]) => { const t = (hoek * Math.PI) / 180; return [Math.sin(t), -Math.cos(t)]; });
+    const beste = new Map(lijst.map((x) => { const n = x.bron.n; if (!n) return [x.nr, 0]; const d = kijk.map((k) => n[0] * k[0] + n[1] * k[1]); return [x.nr, d[1] > d[0] ? 1 : 0]; }));
+    const beelden = zichten.map(([hoek, kantel], zi) => {
+      const cam = new T.PerspectiveCamera(30, bw / bh, 0.1, 2000); standpunt(cam, c, r, hoek, kantel, 0.6); cam.updateMatrixWorld();
+      rend.setSize(px, py, false); rend.render(w3.scene, cam);
+      return { img: rend.domElement.toDataURL('image/jpeg', 0.9), titel: zi === 0 ? 'Aanzicht 1' : 'Aanzicht 2 (andere kant)', plek: (x) => {
+        const m = x.bron.midden; if (!m || beste.get(x.nr) !== zi) return null;
+        const v = new T.Vector3(m[0], m[2], -m[1]).project(cam);
+        return v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1 ? null : [(v.x + 1) / 2, (1 - v.y) / 2];
+      } };
+    });
+    const doc = await doekenBlad({ lijst, titel, sub, beelden, voet });
+    w3.scene.traverse((o) => { o.geometry?.dispose?.(); });
+    doc.save(bestand || `doeken ${String(titel).replace(/[^\w\- ]+/g, '').trim() || 'bouwer'}.pdf`);
   } finally { rend.dispose(); }
 }

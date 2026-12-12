@@ -17,7 +17,7 @@ import { PLAATSINGEN, STARTEN } from './doekbeeld';
 import { wandPunten } from './WandStudio';
 import { webglKan } from './StellingStudio';
 import { StellingPlannen } from './stellingplannen';
-import { Zicht, zetTrussType, trussPrims } from './TrussStudio';
+import { Zicht, zetTrussType, trussPrims, doekVlak } from './TrussStudio';
 import { anker, naarTrussOpslag, trussTelling, trussAnalyse, trussTypeVoor, trussTypeVan, TRUSS_TYPES, TRUSS_LENGTES, TRUSS_B, maxOverspanning } from './trussbouw';
 import { AS, sleutel, uitSleutel, isRaster, leegRaster, rasterMaten, rasterStukken, rasterDoeken, puntVan, asTussen, asBuiten, voegLijn, ruimOp, haalWeg, zetMaat, vormToren, vormLigger, vormPortaal, vormWand, vormKubus } from './trussraster';
 const DrieGL = dynamic(() => import('./TentDrieGL'), { ssr: false, loading: () => <div className="fm-wz fm-sub" style={{ display: 'grid', placeItems: 'center' }}>3D laden…</div> });
@@ -188,6 +188,18 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
   const naarStap = (k) => { setScherm(k); setSel([]); setTip(''); setBeeld(k === 'nakijken' && gl); if (k !== 'branding') setSelDoek(null); };
   const ontwNaam = (id) => (id ? ontwerpen.find((o) => o.id === id)?.naam || 'Ontwerp' : 'Wit canvas');
   const nieuwDoek = (vak) => ({ id: nieuwId(), vak, wijze: 'in', voor: null, achter: null });
+  const [doekPdfBezig, setDoekPdfBezig] = useState(false);
+  const maakDoekPdf = async () => {
+    if (doekPdfBezig) return; setDoekPdfBezig(true);
+    try {
+      const [{ doekenPdfVlak }, { tentGroep }] = await Promise.all([import('./doekenPdf'), import('./TentDrieGL')]);
+      const prims = trussPrims(stukken, doekenNu, doekMap, zwart);
+      const lijst = doekenNu.map((d) => { const v = doekVlak(d, stukken); if (!v) return null; const sm = (v.s0 + v.s1) / 2; const af = v.off || 0;
+        return { L: v.s1 - v.s0, H: v.z1 - v.z0, soort: d.wijze === 'op' ? 'Doek op de truss' : 'Doek in de truss', kant: d.voor && d.achter ? 'tweezijdig' : d.achter ? 'achterkant' : 'voorkant', ontwerp: [d.voor, d.achter].filter(Boolean).map((id) => doekMap.get(id)?.naam).filter(Boolean).join(' / '),
+          midden: [v.o[0] + v.u[0] * sm + v.n[0] * af, v.o[1] + v.u[1] * sm + v.n[1] * af, (v.z0 + v.z1) / 2], n: v.n }; }).filter(Boolean);
+      await doekenPdfVlak({ doeken: lijst, titel: String(it.velden?.naam || it.naam || el?.naam || 'Truss'), sub: [el?.naam, el?.leverancier].filter(Boolean).join(' · '), maakGroep: (T) => tentGroep(T, prims) });
+    } catch (e) { window.alert(`De PDF lukte niet: ${e?.message || e}`); } finally { setDoekPdfBezig(false); }
+  };
   const maakPdf = async () => {
     if (pdfBezig) return; setPdfBezig(true);
     try {
@@ -214,7 +226,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
         <span style={{ flex: 1 }} />
         {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" aria-label="Ongedaan" onClick={terug}>↶</button>}
         {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}>↷</button>}
-        <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en de vier aanzichten met maten', bezig: pdfBezig, uit: !stukken.length, onKlik: maakPdf }]} />
+        <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en de vier aanzichten met maten', bezig: pdfBezig, uit: !stukken.length, onKlik: maakPdf }, { naam: 'Doeken voor de drukker', sub: 'Genummerde doeken met maten in mm', bezig: doekPdfBezig, uit: !doekenNu.length, onKlik: maakDoekPdf }]} />
         <Meer toetsen={[['Ctrl + A', 'Alles kiezen'], ['Shift + klik', 'Doek over de hele lijn'], ['Ctrl + C / V', 'Opmaak van een doek overnemen'], ['Delete', 'Doek of stuk weghalen'], ['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Shift + Z', 'Opnieuw'], ['Esc', 'Selectie opheffen of sluiten']]} />
       </div>
       <div className="fm-ws-lijf">
