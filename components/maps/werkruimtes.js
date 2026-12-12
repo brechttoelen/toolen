@@ -39,7 +39,8 @@ const elVeilig = (soort) => (el) => veiligheidVan(el) === soort;
 // TV: camerastelling-sjablonen (stelling met camera), losse camera's, kranen en crane-dekken, compound.
 export const elCameraStelling = (el) => !!el.eigenschappen?.stelling && !!el.eigenschappen?.stelling3d?.camera;
 export const elTvCamera = (el) => !elCameraStelling(el) && !el.eigenschappen?.kraan && (el.eigenschappen?.subgroep === "Camera's" || !!el.eigenschappen?.tvcamera);
-export const elKraan = (el) => !!el.eigenschappen?.kraan || /crane|kraan|jib/i.test(`${el.naam} ${el.eigenschappen?.familie || ''}`) && el.categorie !== 'Veiligheid' && el.tekenwijze !== 'sjabloon';
+// Op naam telt alleen wat bij TV of stellingbouw hoort (crane-dek): een spoelbak met '1 kraan' of een brandkraan is geen camerakraan.
+export const elKraan = (el) => !!el.eigenschappen?.kraan || (/crane|kraan|jib/i.test(`${el.naam} ${el.eigenschappen?.familie || ''}`) && ['TV-compound', 'Stellingbouw'].includes(el.categorie) && el.tekenwijze !== 'sjabloon');
 export const elCompound = (el) => el.categorie === 'TV-compound' && !elTvCamera(el) && !isKabelcam(el) && !el.eigenschappen?.kraan;
 
 // Mobiliteit: de knop Tekenen opent een paneel (zoals Tekenen in het plan) met wat je in dit onderdeel tekent en
