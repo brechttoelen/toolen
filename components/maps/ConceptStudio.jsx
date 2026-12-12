@@ -397,7 +397,7 @@ export default function ConceptStudio({ midden, items, elementen, elementenMap, 
         <strong>Conceptbouwer</strong>
         <span className="fm-sub">{Object.keys(TEL_NAAM).filter((k) => telling[k]).map((k) => `${telling[k]} ${TEL_NAAM[k]}`).join(' · ') || 'Zone nog leeg'}</span>
         <div className="fm-segment" role="group" aria-label="Weergave">
-          {[['plan', 'Plan'], ['beide', 'Plan + 3D'], ['3d', '3D']].map(([k, n]) => <button key={k} type="button" className={zicht === k ? 'aan' : ''} disabled={k !== 'plan' && !gl} onClick={() => setZicht(k)}>{n}</button>)}
+          {[['3d', '3D'], ['plan', 'Boven'], ['beide', 'Naast elkaar']].map(([k, n]) => <button key={k} type="button" className={zicht === k ? 'aan' : ''} disabled={k !== 'plan' && !gl} onClick={() => setZicht(k)}>{n}</button>)}
         </div>
       </div>
       <div className="fm-ws-lijf">

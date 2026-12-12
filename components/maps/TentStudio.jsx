@@ -3,6 +3,7 @@ import Info from './info';
 import Blok from './blok';
 import { Rij, Chips, Schakelaar, KiesRij } from './paneelstijl';
 import TerugKnop from './TerugKnop';
+import { zetKlembord, klembord } from './klembord';
 
 // Tentbouwer: de vorm van een tent in 3D. Sleep een wand op een zijde (of klik), kies het dak per travee.
 // Kadertent en booghal per travee, pagodes gekoppeld in een rij, vouwtent als losse module.
@@ -749,6 +750,27 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
     else if (k.dak != null && scherm === 'bouwen') { setGekozen(null); setGekozenPan(null); setGekozenDak(k.dak); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Kopiëren en plakken van de opmaak van een wand of paneel (Ctrl + C / Ctrl + V), ook naar een gekoppelde tent.
+  const [melding, setMelding] = useState(''); const meldT = useRef(null);
+  const meld = (x) => { setMelding(x); clearTimeout(meldT.current); meldT.current = setTimeout(() => setMelding(''), 2600); };
+  useEffect(() => () => clearTimeout(meldT.current), []);
+  const kopieerOpmaak = () => {
+    if (!gekozen) return false;
+    const pk = gekozenPan != null ? t.panelen?.[gekozen]?.[gekozenPan] : null;
+    if (pk) { zetKlembord({ soort: 'tent-paneel', wand: pk }); meld(`Paneel gekopieerd: ${wandSoort(pk).naam}`); return true; }
+    const w = t.wanden?.[gekozen] || null; zetKlembord({ soort: 'tent-wand', wand: w, doek: t.doeken?.[gekozen] || null, panelen: t.panelen?.[gekozen] ? { ...t.panelen[gekozen] } : null });
+    meld(`Wand gekopieerd${w ? `: ${wandSoort(w).naam}` : ''}`); return true;
+  };
+  const plakOpmaak = () => {
+    const k = klembord('tent-'); if (!k || !schrijven || !gekozen) return false;
+    if (k.soort === 'tent-paneel') { if (gekozenPan != null && perPaneel(k.wand)) zetPaneel(gekozen, gekozenPan, k.wand); else zetWand(gekozen, k.wand, null, true); meld('Geplakt'); return true; }
+    const wanden = { ...(t.wanden || {}) }; const dk = { ...(t.doeken || {}) }; const pan = { ...(t.panelen || {}) };
+    if (k.wand) wanden[gekozen] = k.wand; else delete wanden[gekozen];
+    if (k.doek) dk[gekozen] = k.doek; else delete dk[gekozen];
+    if (k.panelen) pan[gekozen] = { ...k.panelen }; else delete pan[gekozen];
+    zet({ ...t, wanden, doeken: dk, panelen: pan }); meld('Geplakt'); return true;
+  };
+
   const [pdfBezig, setPdfBezig] = useState(false);
   const maakPdf = async () => {
     if (pdfBezig) return; setPdfBezig(true);
@@ -767,6 +789,8 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
       if (e.target?.tagName === 'INPUT' || e.target?.tagName === 'SELECT') return;
       if (e.key === 'Escape') { e.stopPropagation(); if (gekozen || gekozenDak != null) { setGekozen(null); setGekozenDak(null); } else if (wand) setWand(null); else onSluit(); return; }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) opnieuw(); else terug(); return; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && !String(window.getSelection?.() || '')) { if (kopieerOpmaak()) e.preventDefault(); return; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') { if (plakOpmaak()) e.preventDefault(); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (['1', '2', '3'].includes(e.key)) { setScherm(['bouwen', 'branding', 'nakijken'][Number(e.key) - 1]); return; }
       if (e.key.toLowerCase() === 'v') { setWand(null); return; }
@@ -919,6 +943,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
               </div>
             )}
             <TentDrie it={it} el={el} tent={t} groep={groep} items={items} doekMap={doekMap} vloer={vloer} gekozen={gekozen} gekozenPan={gekozenPan} kies={klik} dakKies={scherm === 'bouwen' ? (i) => { setGekozen(null); setGekozenPan(null); setGekozenDak(i); } : () => setGekozen(null)} zicht={KIJK_T[kijk]} gekozenDak={gekozenDak} sleepInter={schrijven && m.n > 1 && modulair ? verplaatsInter : null} drop={schrijven ? drop : undefined} kiesLid={kiesLid ? (k, d) => kiesLid(groep?.[k]?.it?.id, { scherm, wand, bereik, ontwerp, klik: d || null }) : null} />
+            {melding && <div className="fm-bw-melding" role="status">{melding}</div>}
             {zicht === '3d' && <div className="fm-ws-hoeken" role="group" aria-label="Aanzicht">{[['vrij', '3D'], ['boven', 'Boven'], ['V', 'Voor'], ['A', 'Achter'], ['L', 'Links'], ['R', 'Rechts']].map(([k, n]) => <button key={k} type="button" className={kijk === k ? 'aan' : ''} onClick={() => (k === 'boven' && scherm === 'bouwen' ? setZicht('boven') : setKijk(k))}>{n}</button>)}</div>}
           </div>
         </div>

@@ -4308,3 +4308,6 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 .fm-ws-hoeken { z-index: 4; border-radius: 0; border-color: var(--fm-rand, #C9CED6); }
 .fm-ws-hoeken button.aan { background: var(--fm-zwart, #101828); color: #fff; }
 .fm-ws-hoeken button { font-weight: 600; }
+
+/* Korte melding in het beeld van een bouwer (gekopieerd, geplakt) */
+.fm-bw-melding { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 6; background: var(--fm-zwart, #101828); color: #fff; padding: 7px 12px; font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; }

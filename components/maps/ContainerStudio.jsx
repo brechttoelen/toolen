@@ -184,7 +184,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
         <div className="fm-segment fm-sb-stappen" role="tablist" aria-label="Stap">
           {[['bouwen', '1 Bouwen'], ['branding', '2 Branding'], ['nakijken', '3 Nakijken']].map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={stap === k} className={stap === k ? 'aan' : ''} onClick={() => { setStap0(k); setZicht(k === 'nakijken' && gl ? '3d' : 'plan'); }}>{n}{k === 'nakijken' && meldingen.length > 0 && <i className="fm-badge">{meldingen.length}</i>}</button>)}
         </div>
-        <div className="fm-segment" role="group" aria-label="Weergave"><button type="button" className={zicht === 'plan' ? 'aan' : ''} onClick={() => setZicht('plan')}>Boven</button><button type="button" className={zicht === '3d' ? 'aan' : ''} disabled={!gl} title="3D om te bekijken" onClick={() => setZicht('3d')}>3D</button></div>
+        <div className="fm-segment" role="group" aria-label="Weergave"><button type="button" className={zicht === '3d' ? 'aan' : ''} disabled={!gl} title="3D om te bekijken" onClick={() => setZicht('3d')}>3D</button><button type="button" className={zicht === 'plan' ? 'aan' : ''} onClick={() => setZicht('plan')}>Boven</button></div>
         <span style={{ flex: 1 }} />
         <button className="fm-knop klein" disabled={!gl} onClick={maakPdf}>PDF</button>
       </div>
