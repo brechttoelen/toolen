@@ -232,7 +232,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
             </>
           ) : (
             prims ? <>
-              <DrieGL prims={prims} kies={(d) => { if (d?.unit) setSel(d.unit); }} hoek={KIJK_C[kijk][0]} kantel={KIJK_C[kijk][1]} />
+              <DrieGL prims={prims} gekozen={sel ? { unit: sel } : null} kies={(d) => { if (d?.unit) setSel(d.unit); }} hoek={KIJK_C[kijk][0]} kantel={KIJK_C[kijk][1]} />
               <div className="fm-ws-hoeken" role="group" aria-label="Aanzicht">{[['vrij', '3D'], ['boven', 'Boven'], ['voor', 'Voor'], ['achter', 'Achter'], ['links', 'Links'], ['rechts', 'Rechts']].map(([k, n]) => <button key={k} type="button" className={kijk === k ? 'aan' : ''} onClick={() => (k === 'boven' ? setZicht('plan') : setKijk(k))}>{n}</button>)}</div>
             </> : <div className="fm-sub" style={{ padding: 20 }}>3D is niet beschikbaar in deze browser.</div>
           )}
