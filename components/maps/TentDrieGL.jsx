@@ -80,11 +80,11 @@ function reliefVan(T) {
   const maak = (teken) => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256; const g = cv.getContext('2d'); g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256); teken(g); const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t; };
   const zeil = maak((g) => {
     // Zachte plooien: grote, vage vlekken die over de rand doorlopen (naadloos herhalen).
-    for (let i = 0; i < 26; i++) { const x = rnd() * 256; const y = rnd() * 256; const r = 30 + rnd() * 60; const l = rnd() > 0.5 ? 255 : 0; for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) { const v = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); v.addColorStop(0, `rgba(${l},${l},${l},0.10)`); v.addColorStop(1, `rgba(${l},${l},${l},0)`); g.fillStyle = v; g.fillRect(x + dx - r, y + dy - r, 2 * r, 2 * r); } }
+    for (let i = 0; i < 26; i++) { const x = rnd() * 256; const y = rnd() * 256; const r = 30 + rnd() * 60; const l = rnd() > 0.5 ? 255 : 0; for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) { const v = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); v.addColorStop(0, `rgba(${l},${l},${l},0.30)`); v.addColorStop(1, `rgba(${l},${l},${l},0)`); g.fillStyle = v; g.fillRect(x + dx - r, y + dy - r, 2 * r, 2 * r); } }
     // Fijn weefsel.
     g.globalAlpha = 0.05; g.fillStyle = '#000'; for (let i = 0; i < 256; i += 4) { g.fillRect(i, 0, 1, 256); g.fillRect(0, i, 256, 1); } g.globalAlpha = 1;
   });
-  zeil.repeat.set(0.45, 0.45);
+  zeil.repeat.set(0.3, 0.3);
   const hout = maak((g) => {
     // Nerf: lange, onregelmatige strepen in de v-richting.
     for (let i = 0; i < 220; i++) { const x = rnd() * 256; const l = rnd() > 0.5 ? 255 : 0; g.fillStyle = `rgba(${l},${l},${l},${0.05 + rnd() * 0.12})`; g.fillRect(x, 0, 0.6 + rnd() * 2.2, 256); }
@@ -110,9 +110,9 @@ function bouw(T, prims, laad) {
       let m;
       if (extra.alu) m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.32, metalness: 0.85, envMapIntensity: 0.85, clearcoat: 0.25, clearcoatRoughness: 0.35 });
       else if (extra.metaal) m = new T.MeshStandardMaterial({ ...basis, roughness: 0.45, metalness: 0.55, envMapIntensity: 0.55 }); // staal en verzinkt: niet uitgebleekt door de heldere lucht
-      else if (isHout) m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.78, envMapIntensity: 0.3, sheen: 0.25, sheenRoughness: 0.7, sheenColor: new T.Color('#F3E3C3'), ...(rl ? { bumpMap: rl.hout, bumpScale: 1.4 } : {}) });
+      else if (isHout) m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.78, envMapIntensity: 0.3, sheen: 0.25, sheenRoughness: 0.7, sheenColor: new T.Color('#F3E3C3'), ...(rl ? { bumpMap: rl.hout, bumpScale: 3 } : {}) });
       else if (op < 0.5) m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.06, envMapIntensity: 1.7, clearcoat: 1, clearcoatRoughness: 0.04, specularIntensity: 1 });
-      else m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.58, envMapIntensity: 0.5, sheen: 0.45, sheenRoughness: 0.55, sheenColor: new T.Color('#ffffff'), clearcoat: 0.12, clearcoatRoughness: 0.6, ...(rl && op >= 0.9 ? { bumpMap: rl.zeil, bumpScale: 0.9 } : {}) });
+      else m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.58, envMapIntensity: 0.5, sheen: 0.45, sheenRoughness: 0.55, sheenColor: new T.Color('#ffffff'), clearcoat: 0.12, clearcoatRoughness: 0.6, ...(rl && op >= 0.9 ? { bumpMap: rl.zeil, bumpScale: 4 } : {}) });
       mats.set(k, m);
     }
     return mats.get(k);
