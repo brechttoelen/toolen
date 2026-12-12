@@ -424,7 +424,7 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
       <div className="fm-ws-kop">
         <TerugKnop onClick={onSluit} />
         <strong title={el.naam}>Wandbouwer · {it?.naam || el.naam}</strong>
-        <span className="fm-sub">{blokken.length} frames · {(totH / 1000).toLocaleString('nl-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m hoog{isVrij(it) ? '' : ' · gevuld volgens de getekende lijn'}</span>
+        <span className="fm-sub">{blokken.length} frames · {Number(totH).toLocaleString('nl-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m hoog{isVrij(it) ? '' : ' · gevuld volgens de getekende lijn'}</span>
         <div className="fm-segment fm-sb-stappen" role="tablist" aria-label="Stap">
           {[['frames', '1 Bouwen'], ['doeken', '2 Branding'], ['nakijken', '3 Nakijken']].map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'aan' : ''} onClick={() => setTab(k)}>{n}{k === 'nakijken' && tekort > 0 && <i className="fm-badge">{tekort}</i>}</button>)}
         </div>
