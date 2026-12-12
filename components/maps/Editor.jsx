@@ -208,8 +208,6 @@ async function metOudeElementen(lijst, items) {
   return r.error || !r.data ? lijst || [] : [...(lijst || []), ...r.data];
 }
 
-// Lange woorden in de linkerbalk breken op een zinvolle plek (zacht afbreekstreepje), in plaats van afgekapt te worden.
-const BALK_BREEK = { Generatorplek: 'Generator\u00ADplek', Verzamelplaats: 'Verzamel\u00ADplaats', Camerastelling: 'Camera\u00ADstelling', Stekkerdoos: 'Stekker\u00ADdoos', Parkeerverbod: 'Parkeer\u00ADverbod', Verwarming: 'Verwar\u00ADming' };
 
 export default function Editor({ planId }) {
   const kaartRef = useRef(null);
@@ -310,6 +308,9 @@ export default function Editor({ planId }) {
   const [laatsteTool, setLaatsteTool] = useState({ selectie: 'selecteer', tekenen: 'lijn', element: 'element', meten: 'meten' });
   const [menu, setMenu] = useState(null);
   useSluitBuiten(!!menu, () => setMenu(null));
+  // Naam en uitleg naast een knop van de linkerbalk (de balk toont alleen iconen).
+  const [balkTip, setBalkTip] = useState(null);
+  const tipVan = (naam, uitleg) => { const aan = (e) => setBalkTip({ naam, uitleg: uitleg || '', y: e.currentTarget.getBoundingClientRect().top }); const uit = () => setBalkTip(null); return { onMouseEnter: aan, onMouseLeave: uit, onFocus: aan, onBlur: uit }; };
   useSluitBuiten(!!uitklap, () => setUitklap(null));
   const [volScherm, setVolScherm] = useState(false);
   // De meldingstekst onderaan de kaart verandert tijdens slepen en tekenen tientallen keren per seconde; die staat
@@ -5813,7 +5814,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
       </header>
 
       <div className="fm-romp">
-        <nav className="fm-gereedschap" aria-label="Gereedschap" style={{ position: 'relative', '--wr-balk': wr.id === 'plan' ? 'var(--t-navy, #022056)' : (wr.accent || 'var(--t-navy, #022056)') }}>
+        <nav className="fm-gereedschap" aria-label="Gereedschap" style={{ position: 'relative', '--wr-balk': wr.id === 'plan' ? 'var(--t-navy, #022056)' : (wr.accent || 'var(--t-navy, #022056)'), '--wr-accent': wr.accent || '#108AED' }}>
           {werkruimte !== 'plan' && !alleTools && wrTools && (
             <>
               {wrTools.map((t0) => {
@@ -5822,18 +5823,22 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 if (t.id === 'selecteer') t.naam = 'Selectie'; // zelfde naam als in Plan
                 const aan = wrToolActief(t);
                 const uit = !schrijven && !['selecteer', 'meten'].includes(t.id);
+                const tip = t.menu ? {} : tipVan(t.naam, t.uitleg || UITLEG[t.id]);
                 return (
-                  <button key={t.id} data-menuknop className={aan ? 'aan' : ''} disabled={uit} title={t.menu ? `${t.naam}: ${t.menu.map((x) => x.naam).join(', ')}` : t.uitleg || t.naam}
-                    onMouseEnter={t.menu ? (e) => { const y = e.currentTarget.getBoundingClientRect().top; clearTimeout(zweefTimer.current); zweefTimer.current = setTimeout(() => setWrUitklap({ id: t.id, y }), 90); } : undefined}
-                    onMouseLeave={t.menu ? () => { clearTimeout(zweefTimer.current); zweefTimer.current = setTimeout(() => setWrUitklap(null), 260); } : undefined}
-                    onClick={(e) => { e.stopPropagation(); clearTimeout(zweefTimer.current); const y = e.currentTarget.getBoundingClientRect().top; if (t.menu) { if (t.klikMenu) setWrUitklap((u) => (u?.id === t.id ? null : { id: t.id, y })); else kiesWrTool(t.menu.find((x) => wrToolActief(x)) || t.menu[0], y); return; } kiesWrTool(t, y); }}>
-                    <Icoon naam={t.icoon || 'punt'} maat={22} /><span>{BALK_BREEK[t.naam] || t.naam}</span>
+                  <Fragment key={t.id}>
+                  {t.scheiding && <hr />}
+                  <button data-menuknop className={aan ? 'aan' : ''} disabled={uit} aria-label={t.naam} {...tip}
+                    onMouseEnter={t.menu ? (e) => { const y = e.currentTarget.getBoundingClientRect().top; clearTimeout(zweefTimer.current); zweefTimer.current = setTimeout(() => setWrUitklap({ id: t.id, y }), 90); } : tip.onMouseEnter}
+                    onMouseLeave={t.menu ? () => { clearTimeout(zweefTimer.current); zweefTimer.current = setTimeout(() => setWrUitklap(null), 260); } : tip.onMouseLeave}
+                    onClick={(e) => { e.stopPropagation(); setBalkTip(null); clearTimeout(zweefTimer.current); const y = e.currentTarget.getBoundingClientRect().top; if (t.menu) { if (t.klikMenu) setWrUitklap((u) => (u?.id === t.id ? null : { id: t.id, y })); else kiesWrTool(t.menu.find((x) => wrToolActief(x)) || t.menu[0], y); return; } kiesWrTool(t, y); }}>
+                    <Icoon naam={t.icoon || 'punt'} maat={20} /><span>{t.naam}</span>
                     {((t.element && elementen.filter(t.element).length > 1) || t.menu?.length > 1) && <i className="pijltje" />}
                   </button>
+                  </Fragment>
                 );
               })}
               <hr />
-              <button className="paneelknop" title="Alle gereedschap en panelen tonen" onClick={() => setAlleTools(true)}><Icoon naam="alletools" maat={22} /><span>Alle tools</span></button>
+              <button className="paneelknop" aria-label="Alle tools" {...tipVan('Alle tools', 'Alle gereedschap en panelen van Plan')} onClick={() => { setBalkTip(null); setAlleTools(true); }}><Icoon naam="alletools" maat={20} /><span>Alle tools</span></button>
             </>
           )}
           {(werkruimte === 'plan' || alleTools) && <>
@@ -5844,13 +5849,15 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             const t = gTool(toonId);
             const meer = gr.tools.length > 1 && !gr.paneel;
             const uit = !schrijven && !['selectie', 'meten'].includes(gr.id);
+            const tipG = meer ? {} : tipVan(gr.label, gr.id === 'tekenen' ? 'Lijnen, vormen, punten en tekst' : gr.id === 'element' ? 'Element uit de bibliotheek' : UITLEG[toonId]);
             return (
-              <button key={gr.id} data-menuknop className={actief || (gr.paneel && tab === gr.id) ? 'aan' : ''} disabled={uit}
-                title={meer ? `${gr.label}: ${gr.tools.map((x) => gTool(x).naam).join(', ')}` : t.naam}
-                onMouseEnter={meer ? (e) => zweefOpen(gr.id, e.currentTarget.getBoundingClientRect().top) : undefined}
-                onMouseLeave={meer ? zweefDicht : undefined}
+              <Fragment key={gr.id}>
+              {gr.id === 'tekenen' && <hr />}
+              <button data-menuknop className={actief || (gr.paneel && tab === gr.id) ? 'aan' : ''} disabled={uit} aria-label={gr.label} {...tipG}
+                onMouseEnter={meer ? (e) => zweefOpen(gr.id, e.currentTarget.getBoundingClientRect().top) : tipG.onMouseEnter}
+                onMouseLeave={meer ? zweefDicht : tipG.onMouseLeave}
                 onClick={(e) => {
-                  e.stopPropagation(); clearTimeout(zweefTimer.current);
+                  e.stopPropagation(); clearTimeout(zweefTimer.current); setBalkTip(null);
                   if (gr.paneel) { setUitklap(null); setVolScherm(false); if (tab === gr.id) { setTab(null); return; } if (!actief) kiesTool(toonId); setTab(gr.id); return; }
                   // Nogmaals op Element: bibliotheek dicht en terug naar Selectie.
                   if (actief && gr.id === 'element') { setTab(null); kiesTool('selecteer'); return; }
@@ -5859,22 +5866,23 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                   if (!actief) kiesTool(toonId);
                   else if (meer) { setUitklapY(e.currentTarget.getBoundingClientRect().top); setUitklap(uitklap === gr.id ? null : gr.id); }
                 }}>
-                <Icoon naam={gr.icoon || t.icoon} maat={22} /><span>{gr.label}</span>
+                <Icoon naam={gr.icoon || t.icoon} maat={20} /><span>{gr.label}</span>
                 {meer && <i className="pijltje" />}
               </button>
+              </Fragment>
             );
           })}
           {schrijven && (
-            <button data-menuknop className={gereedschap === 'bouwer' || tab === 'bouwers' ? 'aan' : ''} title="Bouwers: binnenplan, tent, B-matrix wand, truss, stelling of een element op maat tekenen"
-              onClick={(e) => { e.stopPropagation(); setUitklap(null); setVolScherm(false); if (gereedschap === 'element') setGereedschap('selecteer'); setTab(tab === 'bouwers' ? null : 'bouwers'); }}>
-              <Icoon naam="bouwers" maat={22} /><span>Bouwers</span>
+            <button data-menuknop className={gereedschap === 'bouwer' || tab === 'bouwers' ? 'aan' : ''} aria-label="Bouwers" {...tipVan('Bouwers', 'Binnenplan, tent, wand, truss, stelling of een element op maat')}
+              onClick={(e) => { e.stopPropagation(); setBalkTip(null); setUitklap(null); setVolScherm(false); if (gereedschap === 'element') setGereedschap('selecteer'); setTab(tab === 'bouwers' ? null : 'bouwers'); }}>
+              <Icoon naam="bouwers" maat={20} /><span>Bouwers</span>
             </button>
           )}
           {schrijven && (
-            <button className={vasthouden ? 'paneelknop aan' : 'paneelknop'} aria-pressed={vasthouden} title={vasthouden ? 'Herhalen staat aan: je kunt meerdere items na elkaar tekenen of plaatsen. Klik om na elk item terug te gaan naar Selectie.' : 'Wil je meerdere items na elkaar tekenen of plaatsen (bv. 10 tenten)? Zet Herhalen aan.'}
+            <><hr /><button className={vasthouden ? 'paneelknop aan' : 'paneelknop'} aria-pressed={vasthouden} aria-label="Herhaal" {...tipVan(vasthouden ? 'Herhaal staat aan' : 'Herhaal', vasthouden ? 'Klik om na elk item terug te gaan naar Selectie' : 'Meerdere items na elkaar tekenen of plaatsen')}
               onClick={() => setVasthouden((v) => !v)}>
-              <Icoon naam="herhaal" maat={22} /><span>{vasthouden ? 'Herhaal aan' : 'Herhaal'}</span>
-            </button>
+              <Icoon naam="herhaal" maat={20} /><span>{vasthouden ? 'Herhaal aan' : 'Herhaal'}</span>
+            </button></>
           )}
           <hr />
           {[...PANELEN.slice(0, 2), ...(heeftModule('fiche') && !binnen ? [['bestellingen', 'Bestel', 'bestel']] : []), ...(uitgebreid || tab === 'draaiboek' ? [['draaiboek', 'Draaiboek', 'draaiboek']] : []), ...PANELEN.slice(2)]
@@ -5883,20 +5891,21 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             // Materiaal opent Leveranciers › Toewijzen in de fiche (geen zijpaneel).
             const aan = id === 'materiaal' ? false : tab === id;
             return (
-              <button key={id} className={`paneelknop${aan && !volScherm ? ' aan' : ''}`} title={PANEELTIP[id]} aria-label={label} aria-pressed={aan}
-                onClick={() => { if (id === 'materiaal') { naarToewijzen(); return; } setVolScherm(false); if (aan) setTab(null); else setTab(id); }}>
-                <Icoon naam={ic} maat={22} /><span>{label}</span>
+              <button key={id} className={`paneelknop${aan && !volScherm ? ' aan' : ''}`} aria-label={label} aria-pressed={aan} {...tipVan(label, PANEELTIP[id])}
+                onClick={() => { setBalkTip(null); if (id === 'materiaal') { naarToewijzen(); return; } setVolScherm(false); if (aan) setTab(null); else setTab(id); }}>
+                <Icoon naam={ic} maat={20} /><span>{label}</span>
                 {id === 'controle' && controleFouten > 0 && <i className="fm-badge">{controleFouten}</i>}
               </button>
             );
           })}
-          {werkruimte !== 'plan' && <button className="paneelknop" title={`Terug naar het gereedschap van ${wr.naam}`} onClick={() => setAlleTools(false)}><Icoon naam="terug" maat={22} /><span>{wr.naam}</span></button>}
+          {werkruimte !== 'plan' && <button className="paneelknop" aria-label={`Terug naar ${wr.naam}`} {...tipVan(`Terug naar ${wr.naam}`, 'Het gereedschap van deze werkplek')} onClick={() => { setBalkTip(null); setAlleTools(false); }}><Icoon naam="terug" maat={20} /><span>{wr.naam}</span></button>}
           </>}
-          <button className={`paneelknop fm-instelknop${planOpen ? ' aan' : ''}`} title="Instellingen van het plan: gegevens, fasen, regels en versies" aria-pressed={planOpen}
+          <button className={`paneelknop fm-instelknop${planOpen ? ' aan' : ''}`} aria-label="Instellingen" {...tipVan('Instellingen', 'Gegevens, fasen, regels en versies van het plan')} aria-pressed={planOpen}
             onClick={() => (planOpen ? zetPlanZicht(false) : toonPlan(null))}>
-            <Icoon naam="instellingen" maat={22} /><span>Instellingen</span>
+            <Icoon naam="instellingen" maat={20} /><span>Instellingen</span>
           </button>
         </nav>
+        {balkTip && !uitklap && !wrUitklap && <div className="fm-balktip" role="tooltip" style={{ top: balkTip.y }}><b>{balkTip.naam}</b>{balkTip.uitleg && <span>{balkTip.uitleg}</span>}</div>}
         {wrUitklap && (() => { const mt = wrTools?.find((x) => x.id === wrUitklap.id); if (!mt?.menu) return null; return (
             <div className="fm-uitklap" style={{ top: wrUitklap.y }} onClick={(e) => e.stopPropagation()} onMouseEnter={zweefBlijf} onMouseLeave={() => { clearTimeout(zweefTimer.current); zweefTimer.current = setTimeout(() => setWrUitklap(null), 260); }}>
               {mt.menu.map((x) => <Fragment key={x.id}>{x.actie === 'bibliotheek' && <hr />}<button disabled={!schrijven} className={wrToolActief(x) ? 'aan' : ''} title={x.kort || x.naam} onClick={() => kiesWrTool(x, wrUitklap.y)}>{x.kleur ? <span style={{ width: 12, height: 12, borderRadius: 3, background: x.kleur, flex: 'none', margin: '0 2px' }} /> : <Icoon naam={x.icoon} maat={16} />}{x.naam}</button></Fragment>)}
@@ -6799,7 +6808,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
       </div>
 
       <footer className="fm-statusbalk">
-        {werkruimte !== 'plan' && <div className="vak fm-wr-cijfers" style={{ borderLeft: 0 }}><strong>{wr.naam}</strong><span>{cijfers}</span></div>}
+        {werkruimte !== 'plan' && <div className="vak fm-wr-cijfers" style={{ borderLeft: 0 }}><strong>{wr.naam}</strong>{String(cijfers || '').split(' · ').filter(Boolean).map((c, i) => <span key={i} className="cijfer">{c}</span>)}</div>}
         <div className="uitleg"><strong>{typeof signZet === 'string' ? `Bord ${signZet}` : signZet ? 'Bordpunt' : (gTool(gereedschap)?.naam || (gereedschap === 'bouwer' ? 'Bouwer plaatsen' : ''))}</strong><span className="fm-sub" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{typeof signZet === 'string' ? 'Klik op de kaart, aan de kant van de weg waar het bord staat' : signZet ? wrTool('bordpunt')?.uitleg : (wrTools?.find((t) => gereedschap === t.id || (t.element && gereedschap === 'element' && gekozenElement && t.element(gekozenElement)))?.uitleg) || UITLEG[gereedschap]}</span></div>
         <div className="vak" ref={posRef} />
         <button className={`fm-optiesknop${uitgebreid ? ' aan' : ''}`} aria-pressed={uitgebreid} title="Eenvoudig toont enkel wat je meestal nodig hebt. Alle opties toont ook de zeldzame." onClick={() => setUitgebreid(!uitgebreid)}>{uitgebreid ? 'Alle opties' : 'Eenvoudig'}</button>
