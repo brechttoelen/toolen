@@ -4322,3 +4322,6 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 .fm-ws .fm-gevel-rijen { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 42px 42px 24px; gap: 4px; }
 .fm-ws .fm-gevel-rijen select, .fm-ws .fm-gevel-rijen input { min-width: 0; width: 100%; padding-left: 4px; padding-right: 4px; }
 .fm-ws .fm-gevel { padding: 0; border: 0; margin-top: 8px; }
+.fm-ws .fm-gevel-rijen { grid-template-columns: 38px minmax(0, 1fr) 40px 40px 22px; }
+.fm-ws .fm-gevel-rijen select { padding-right: 14px !important; background-position: calc(100% - 3px) 50% !important; font-size: 12px; }
+.fm-ws .fm-gevel-rijen .fm-knop { width: 22px; }
