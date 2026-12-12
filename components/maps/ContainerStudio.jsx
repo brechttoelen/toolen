@@ -5,7 +5,7 @@ import Blok from './blok';
 import { Rij, Schakelaar, DraaiVeld } from './paneelstijl';
 import Info from './info';
 import { DoekTegels } from './doekkiezer';
-import { Documenten, Meer } from './bouwerkop';
+import { Documenten, Meer, EenheidKeuze, useEenheid, maat } from './bouwerkop';
 import { zetKlembord, klembord } from './klembord';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -50,7 +50,7 @@ export function UnitDuim({ el, w = 76, h = 52 }) {
   );
 }
 const kortNaam = (e) => { const c = /\(([^)]*\d[^)]*)\)\s*$/.exec(e?.naam || ''); return c ? c[1].replace(/^Warsco /, '') : e?.naam; };
-const maatTekst = (e) => `${getal(Number(e.breedte_m) < Number(e.diepte_m) ? e.diepte_m : e.breedte_m)} × ${getal(Math.min(Number(e.breedte_m), Number(e.diepte_m)))} m`;
+const maatTekst = (e, eenheid = 'm') => `${maat(Number(e.breedte_m) < Number(e.diepte_m) ? e.diepte_m : e.breedte_m, eenheid, true)} × ${maat(Math.min(Number(e.breedte_m), Number(e.diepte_m)), eenheid)}`;
 
 const KIJK_C = { vrij: [32, 24], voor: [0, 6], achter: [180, 6], links: [-90, 6], rechts: [90, 6] };
 export default function ContainerStudio({ it, el, items = [], elementen = [], elementenMap = new Map(), schrijven, onActie, onSluit }) {
@@ -64,6 +64,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
   const [gevelSel, setGevelSel] = useState(null); // gekozen deur of raam van de gekozen unit
   useEffect(() => { setGevelSel(null); }, [sel]);
   const [zicht, setZicht] = useState('plan'); // plan (2D, bouwen) of 3d (bekijken)
+  const eenheid = useEenheid();
   const [ontw, setOntw] = useState(''); // Branding zoals de stelling: ontwerp kiezen, daarna een wand klikken in 3D
   const [kijk, setKijk] = useState('vrij'); // kijkhoek in 3D, zelfde knoppen als de andere bouwers
   const [stap, setStap0] = useState('bouwen'); // Bouwen, Branding, Nakijken: zoals de andere bouwers
@@ -100,10 +101,10 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
     if (x) { setExtra((l) => (l.includes(x.id) ? l : [...l, x.id])); }
   }, [groep, wacht, items]);
   const midden = (p) => A.naarGeo([p.x0 + p.L / 2, p.y0 + p.B / 2]);
-  const plaats = (e2, p, q = 0) => {
-    if (p?.schuin) { setWacht({ midden: p.schuin.midden, v: p.v }); onActie('unit-plaats', { el: e2.id, midden: p.schuin.midden, breedte: Number(e2.breedte_m), diepte: Number(e2.diepte_m), rot: p.schuin.rot, verdieping: p.v }); return; }
+  const plaats = (e2, p, q = 0, mee = null) => {
+    if (p?.schuin) { setWacht({ midden: p.schuin.midden, v: p.v }); onActie('unit-plaats', { el: e2.id, midden: p.schuin.midden, breedte: Number(e2.breedte_m), diepte: Number(e2.diepte_m), rot: p.schuin.rot, verdieping: p.v, mee }); return; }
     if (!A || !e2 || !p) return; if (!isTrapEl(e2)) setWacht(p);
-    onActie('unit-plaats', { el: e2.id, midden: midden(p), breedte: Number(e2.breedte_m), diepte: Number(e2.diepte_m), rot: (A.rot + q) % 360, verdieping: p.v });
+    onActie('unit-plaats', { el: e2.id, midden: midden(p), breedte: Number(e2.breedte_m), diepte: Number(e2.diepte_m), rot: (A.rot + q) % 360, verdieping: p.v, mee });
   };
   const vrij = (p) => {
     // Naast een schuine unit: de echte omtrek (iets kleiner) mag geen andere unit overlappen.
@@ -146,6 +147,14 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
       // Deuren en ramen van de gekozen unit kopiëren en op een andere unit plakken (Ctrl + C / Ctrl + V).
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && !String(window.getSelection?.() || '')) { const gk = groep.find((x) => x.it.id === sel); if (gk && !gk.trap && !gk.auto) { e.preventDefault(); zetKlembord({ soort: 'unit-gevel', gevel: gevelVan(gk).map((x) => ({ ...x })) }); setOkMeld('Deuren en ramen gekopieerd'); } return; }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') { const gk = groep.find((x) => x.it.id === sel); const k = klembord('unit-gevel'); if (k && schrijven && gk && !gk.trap && !gk.auto) { e.preventDefault(); onActie('unit-gevel', { _it: gk.it.id, gevel: k.gevel.map((x) => ({ ...x })) }); setGevelSel(null); setOkMeld('Geplakt'); } return; }
+      // Ctrl + D: een kopie van de gekozen unit ernaast (eerste vrije kant: rechts, links, achter, voor), met dezelfde deuren, ramen en branding.
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+        const gk = groep.find((x) => x.it.id === sel); if (!gk || gk.trap || gk.auto || !schrijven) return; e.preventDefault();
+        const kant = ['R', 'L', 'A', 'V'].map((z) => plekNaastG(gk, gk.el, z)).find((p) => p && vrij(p));
+        if (!kant) { setOkMeld('Geen vrije kant naast deze unit'); return; }
+        const mee = {}; if (gk.it.velden?.gevel) mee.gevel = gk.it.velden.gevel; if (gk.it.velden?.branding) mee.branding = gk.it.velden.branding;
+        plaats(gk.el, kant, 0, Object.keys(mee).length ? mee : null); setOkMeld('Kopie ernaast gezet'); return;
+      }
       if ((e.key === 'r' || e.key === 'R') && schrijven) {
         e.preventDefault();
         const s0 = sleepRef.current; if (s0) { setSleep(met({ ...s0, q: (s0.q + 90) % 360 }, s0.grond, s0.hit)); return; }
@@ -206,7 +215,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
         <div className="fm-segment" role="group" aria-label="Weergave"><button type="button" className={zicht === '3d' ? 'aan' : ''} disabled={!gl} title="3D: bekijken en units uit de lijst erin slepen" onClick={() => setZicht('3d')}>3D</button><button type="button" className={zicht === 'plan' ? 'aan' : ''} onClick={() => setZicht('plan')}>Boven</button></div>
         <span style={{ flex: 1 }} />
         <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en aanzichten', uit: !gl, onKlik: maakPdf }]} />
-        <Meer toetsen={[['R', 'Kwartslag draaien'], ['Alt + slepen', 'Vrij verschuiven'], ['Ctrl + C / V', 'Deuren en ramen overnemen'], ['Delete', 'Deur, raam of unit weghalen'], ['Esc', 'Selectie opheffen of sluiten']]} />
+        <Meer toetsen={[['R', 'Kwartslag draaien'], ['Alt + slepen', 'Vrij verschuiven'], ['Ctrl + C / V', 'Deuren en ramen overnemen'], ['Ctrl + D', 'Kopie van de unit ernaast'], ['Delete', 'Deur, raam of unit weghalen'], ['Esc', 'Selectie opheffen of sluiten']]}><EenheidKeuze /></Meer>
       </div>
       <div className="fm-ws-lijf">
         <aside className="fm-ws-doeken fm-cb-links">
@@ -223,7 +232,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
                     onClick={() => setNieuw(e.id)} onDragStart={(ev) => { lijstSleep.current = e; setNieuw(e.id); ev.dataTransfer.setData('text/fm-unit', e.id); ev.dataTransfer.effectAllowed = 'copy'; }} onDragEnd={() => { lijstSleep.current = null; setSleep(null); }}>
                     <UnitDuim el={e} />
                     <b>{kortNaam(e)}</b>
-                    <small>{isTrapEl(e) ? 'Trap' : maatTekst(e)}</small>
+                    <small>{isTrapEl(e) ? 'Trap' : maatTekst(e, eenheid)}</small>
                   </button>
                 ))}
               </div>
@@ -273,7 +282,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
                     {br.kleur && <button type="button" className="fm-knop klein" onClick={() => zet({ kleur: null })}>Standaard</button>}
                   </label>
                   {[['V', 'Voor', g.Lu], ['A', 'Achter', g.Lu], ['L', 'Links', g.Bu], ['R', 'Rechts', g.Bu]].map(([z, n, m]) => (
-                    <label key={z} className="fm-veld">{n} · {getal(m)} m
+                    <label key={z} className="fm-veld">{n} · {maat(m, eenheid)}
                       <select value={br[z] || ''} onChange={(e) => zet({ [z]: e.target.value || null })}>
                         <option value="">Geen doek</option>
                         {doeken.map((d) => <option key={d.id} value={d.id}>{d.naam}</option>)}

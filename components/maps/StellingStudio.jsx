@@ -2,7 +2,7 @@
 import Info from './info';
 import Blok from './blok';
 import TerugKnop from './TerugKnop';
-import { Documenten, Meer } from './bouwerkop';
+import { Documenten, Meer, EenheidKeuze, useEenheid, maat } from './bouwerkop';
 import { zetKlembord, klembord } from './klembord';
 
 // Stellingbouwer: een stellingconstructie (brug, podium, camerastelling, tribune) uit vakken van 2,07 m.
@@ -360,6 +360,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
   useEffect(() => { setWeergave(scherm === 'bouwen' ? 'boven' : scherm === 'branding' ? '3d' : 'zij'); setSel(null); setSelDoek(null); }, [scherm]); // eslint-disable-line react-hooks/exhaustive-deps
   const [doekUit, setDoekUit] = useState(false); // oogje: doeken verbergen om de constructie te zien
   const [tab, setTab] = useState('selectie'); // 'selectie' | 'doorgangen' | 'stuklijst'
+  const eenheid = useEenheid();
   const [okMeld, setOkMeld] = useState(''); useEffect(() => { if (!okMeld) return undefined; const tm = setTimeout(() => setOkMeld(''), 2600); return () => clearTimeout(tm); }, [okMeld]);
   const [sel, setSel] = useState(null); // { soort: 'vak' | 'rand' | 'hoek', keys: [] } in het actieve deel
   // De twee groepen links: starten open als de stelling nog leeg is, de blokken altijd (inklappen kan).
@@ -998,7 +999,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
       <div className="fm-ws-kop">
         <TerugKnop onClick={onSluit} />
         <strong title={`Stellingbouwer · ${it?.naam || el?.naam || ''}`}>Stellingbouwer · {it?.naam || el?.naam}</strong>
-        <span className="fm-sub">{af.lijst.length} vakken · {getal(af.lijst.reduce((a, v) => a + Mst.bx(v.i) * Mst.by(v.j), 0), 1)} m² · tot {getal(Math.max(0, ...af.lijst.map((v) => v.h)))} m hoog</span>
+        <span className="fm-sub">{af.lijst.length} vakken · {getal(af.lijst.reduce((a, v) => a + Mst.bx(v.i) * Mst.by(v.j), 0), 1)} m² · tot {maat(Math.max(0, ...af.lijst.map((v) => v.h)), eenheid)} hoog</span>
         <div className="fm-segment fm-sb-stappen" role="tablist" aria-label="Stap">
           {[['bouwen', '1 Bouwen'], ['branding', '2 Branding'], ['nakijken', '3 Nakijken']].map(([k, t]) => <button key={k} type="button" role="tab" aria-selected={scherm === k} className={scherm === k ? 'aan' : ''} onClick={() => setScherm(k)}>{t}</button>)}
         </div>
@@ -1011,7 +1012,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
         {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" aria-label="Ongedaan" onClick={terug}>↶</button>}
         {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}>↷</button>}
         <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en de vier aanzichten met maten', bezig: pdfBezig, uit: K.leeg, onKlik: maakPdf }, { naam: 'Doeken voor de drukker', sub: 'Genummerde doeken met maten in mm', bezig: doekPdfBezig, uit: K.leeg, onKlik: maakDoekPdf }]} />
-        <Meer toetsen={[['Shift + klik', 'Meer vakken kiezen'], ['Ctrl + C / V', 'Vak kopiëren en op de gekozen vakken plakken'], ['G', 'Grond'], ['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Shift + Z', 'Opnieuw'], ['Esc', 'Selectie opheffen of sluiten']]} />
+        <Meer toetsen={[['Shift + klik', 'Meer vakken kiezen'], ['Ctrl + C / V', 'Vak kopiëren en op de gekozen vakken plakken'], ['G', 'Grond'], ['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Shift + Z', 'Opnieuw'], ['Esc', 'Selectie opheffen of sluiten']]}><EenheidKeuze /></Meer>
       </div>
       <div className="fm-ws-lijf">
         {/* ---------- Links: starten en tekenen ---------- */}
@@ -1151,7 +1152,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
             {scherm === 'bouwen' && <span className="fm-segment" role="group" aria-label="Indeling">{[['3d', '3D'], ['raster', 'Boven'], ['naast', 'Naast elkaar']].map(([k, t]) => <button key={k} type="button" className={indeling === k ? 'aan' : ''} onClick={() => setIndeling(k)}>{t}</button>)}</span>}
             {scherm !== 'bouwen' && (stAll.doeken?.length > 0 || (stAll.delen || []).some((d) => d.doeken?.length)) && <button type="button" className={`fm-knop klein fm-sb-oog${doekUit ? ' uit' : ''}`} title={doekUit ? 'Doeken tonen' : 'Doeken verbergen (de constructie zien)'} aria-pressed={!doekUit} onClick={() => setDoekUit((x) => !x)}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />{doekUit && <path d="M3 3l18 18" />}</svg>Doeken</button>}
             {autoMelding && st.auto && <span className="fm-sub" style={{ color: '#166534' }}>{autoMelding}</span>}
-            {!K.leeg && <span className="fm-sub">{getal(mmTotaal, 2)} × {getal(Mst.y(K.j1) - Mst.y(K.j0), 2)} m</span>}
+            {!K.leeg && <span className="fm-sub">{maat(mmTotaal, eenheid, true)} × {maat(Mst.y(K.j1) - Mst.y(K.j0), eenheid)}</span>}
           </div>
           {stand === 'teken' && <div className="fm-sb-banner"><span>Tekenen: <b>{GEREEDSCHAP.find((g) => g.k === tool)?.naam}</b> · klik of sleep over het raster · rechtsklik = weghalen</span><button type="button" onClick={() => setStand('kies')}>Klaar (Esc)</button></div>}
           <div className="fm-sb-zicht">
@@ -1375,7 +1376,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
                 {kv.doorgang && <label className="fm-vink"><input type="checkbox" disabled={!schrijven} checked={!!kv.vrij} onChange={(e) => zetKies({ vrij: e.target.checked || undefined })} />Vrije overspanning (geen staanders)</label>}
                 {kv.vrij && <div className="fm-sb-chips">{LIGGERS.map((x) => <button key={x.k} type="button" disabled={!schrijven} title={x.uitleg} className={`fm-knop klein${liggerSoort(kv.ligger || '') === x.k ? ' zwart' : ''}`} onClick={() => zetKies({ ligger: x.k })}>{x.naam}</button>)}</div>}
                 {kv.doorgang && (() => { const d = af.dgVan(...uitSleutel(selKeys[0])); if (!d) return null; return (<>
-                  <div className="fm-sub"><strong>Doorgang {getal(d.B, 2)} × {getal(d.H, 2)} m</strong> · vrije maten en functie bij Nakijken</div>
+                  <div className="fm-sub"><strong>Doorgang {maat(d.B, eenheid, true)} × {maat(d.H, eenheid)}</strong> · vrije maten en functie bij Nakijken</div>
                   <div className="fm-sb-rij">Je gaat erdoor <div className="fm-segment" role="group" aria-label="Richting van de doorgang">{[['y', '↕ op en neer'], ['x', '↔ links-rechts']].map(([k, t]) => <button key={k} type="button" disabled={!schrijven} title={k === 'y' ? 'In het raster van boven naar onder (dwars op de kolommen)' : 'In het raster van links naar rechts (dwars op de rijen), bv. de andere arm van een hoekbrug'} className={(d.richt || 'y') === k ? 'aan' : ''} onClick={() => { const v = { ...st.vakken }; const zelfde = (x) => x.doorgang && (x.dgRicht || 'y') === (d.richt || 'y'); const sleutels = d.vakken.map((x) => x.s); for (const s2 of sleutels) if (v[s2] && zelfde(v[s2])) v[s2] = { ...v[s2], dgRicht: k === 'y' ? undefined : 'x' }; zet({ ...st, vakken: v }); }}>{t}</button>)}</div></div>
                   <label className="fm-veld">Waarvoor<select disabled={!schrijven} value={d.functie || ''} onChange={(e) => zetDoorgang(d, { vrijF: e.target.value || undefined })}><option value="">Niet ingevuld</option>{DOORGANG_FUNCTIES.map((f) => <option key={f.k} value={f.k}>{f.naam}</option>)}</select></label>
                   {d.fout ? <div className="fm-melding fout">{d.fout}</div> : null}

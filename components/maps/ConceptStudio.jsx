@@ -10,6 +10,7 @@ import Info from './info';
 import { Rij, Knoppen, Gevaar, Schakelaar, Samenvatting } from './paneelstijl';
 import TerugKnop from './TerugKnop';
 import { Documenten, Meer } from './bouwerkop';
+import { zetKlembord, klembord } from './klembord';
 import { useBouwerSchild, schildProps } from './bouwerschild';
 import { webglKan } from './StellingStudio';
 import { isUnitEl, isAutoEl, isContainerDeel, unitGroep, containerPrims } from './containerbouw';
@@ -116,6 +117,7 @@ export default function ConceptStudio({ midden, items, elementen, elementenMap, 
   const [zone, setZone] = useState({ x0: -15, y0: -10, x1: 15, y1: 10 }); // de zone die je in 3D ziet (meter rond het klikpunt)
   const [uitgezet, setUitgezet] = useState(() => new Set()); // items in de zone die je niet in 3D wil zien
   const [zicht, setZicht] = useState('beide');
+  const muisW = useRef(null); // plek van de muis in het plan (meter), voor plakken
   const [stap, setStap] = useState('bouwen'); // Bouwen · Nakijken, zoals de andere bouwers
   const [pdfBezig, setPdfBezig] = useState(false);
   const [tab, setTab] = useState('tent');
@@ -304,10 +306,17 @@ export default function ConceptStudio({ midden, items, elementen, elementenMap, 
   // Kleine verschuivingen met de pijltjes (ook als je naar de 3D kijkt): 10 cm, Shift = 1 m; Delete = weghalen.
   useEffect(() => {
     const toets = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && schrijven && !/input|textarea|select/i.test(e.target?.tagName || '')) {
+        const bron = klembord('concept-item') ? objMap.get(klembord('concept-item').id) : null; if (!bron || isLijn(bron) || !bron.el) return; e.preventDefault();
+        const st2 = (bron.L || 1) + 0.5; const p = muisW.current || [bron.mid[0] + Math.cos(bron.hoek) * st2, bron.mid[1] + Math.sin(bron.hoek) * st2];
+        onPlaats(bron.el, naarGeo(p), Math.round(-((bron.hoek * 180) / Math.PI) * 10) / 10, bron.it); return;
+      }
       if (!gekozen || !schrijven || /input|textarea|select/i.test(e.target?.tagName || '')) return;
       const st = e.shiftKey ? 1 : 0.1; const d = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, st], ArrowDown: [0, -st] }[e.key];
       if (d) { e.preventDefault(); verzet(leden(gekozen).map((x) => x.id), d); }
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); onWeg([gekozen.id]); setSel(null); }
+      // Ctrl + C / Ctrl + V: het gekozen item kopiëren en op de plek van de muis in het plan plakken (zonder muis in het plan: ernaast).
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && !isLijn(gekozen) && gekozen.el && !String(window.getSelection?.() || '')) { e.preventDefault(); zetKlembord({ soort: 'concept-item', id: gekozen.id }); setMelding(''); return; }
       // Ctrl + D: nog een van hetzelfde element ernaast (zelfde draaiing), in de richting van zijn breedte.
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && !isLijn(gekozen) && gekozen.el) { e.preventDefault(); const st2 = (gekozen.L || 1) + 0.5; onPlaats(gekozen.el, naarGeo([gekozen.mid[0] + Math.cos(gekozen.hoek) * st2, gekozen.mid[1] + Math.sin(gekozen.hoek) * st2]), Math.round(-((gekozen.hoek * 180) / Math.PI) * 10) / 10, gekozen.it); }
     };
@@ -356,7 +365,7 @@ export default function ConceptStudio({ midden, items, elementen, elementenMap, 
   const zoneRing = [[zone.x0, zone.y0], [zone.x1, zone.y0], [zone.x1, zone.y1], [zone.x0, zone.y1]];
   const plan2D = (
     <div className="fm-ws-zicht" style={{ position: 'relative', minWidth: 0 }} onDragOver={(e) => { if (schrijven) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); plaatsOp(naarW(e)); }}>
-      <svg ref={svgRef} className="fm-cb-plan" width={maat.w} height={maat.h} onPointerDown={achtergrond} style={{ touchAction: 'none' }}>
+      <svg ref={svgRef} className="fm-cb-plan" width={maat.w} height={maat.h} onPointerDown={achtergrond} onPointerMove={(e) => { muisW.current = naarW(e); }} onPointerLeave={() => { muisW.current = null; }} style={{ touchAction: 'none' }}>
         <path d={pad(zoneRing)} fill="#fff" stroke="#2563EB" strokeWidth={1.5} strokeDasharray="8 5" pointerEvents="none" />
         {[...objs].sort((a, b) => LAAG[a.soort] - LAAG[b.soort] || a.v - b.v).map((o) => {
           const f = nu(o); const r = o.ring.map(f); const aan = o.id === sel; const mee = o.inZone && !uitgezet.has(o.id);
@@ -418,7 +427,7 @@ export default function ConceptStudio({ midden, items, elementen, elementenMap, 
         </div>
         <span style={{ flex: 1 }} />
         <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en aanzichten van de zone', bezig: pdfBezig, uit: !gl || !in3D.length, onKlik: maakPdf }]} />
-        <Meer toetsen={[['Pijltjes', '10 cm verschuiven (Shift = 1 m)'], ['Alt + slepen', 'Vrij verschuiven'], ['Ctrl + D', 'Kopie ernaast, met dezelfde instellingen'], ['Delete', 'Weghalen'], ['Esc', 'Sluiten']]} />
+        <Meer toetsen={[['Pijltjes', '10 cm verschuiven (Shift = 1 m)'], ['Alt + slepen', 'Vrij verschuiven'], ['Ctrl + C / V', 'Kopiëren en plakken op de plek van de muis'], ['Ctrl + D', 'Kopie ernaast, met dezelfde instellingen'], ['Delete', 'Weghalen'], ['Esc', 'Sluiten']]} />
       </div>
       <div className="fm-ws-lijf">
         <aside className="fm-ws-doeken fm-cb-links">

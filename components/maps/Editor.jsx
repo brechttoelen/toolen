@@ -3682,7 +3682,7 @@ export default function Editor({ planId }) {
         const e2 = st.current.elementen.find((x) => x.id === arg?.el); if (!e2 || !arg?.midden) break;
         // Alle units van de opstelling vormen één groep op het plan (samen verschuiven en draaien).
         const gid = it.groep_id || nieuwId(); if (!it.groep_id) wijzigItem(it.id, { groep_id: gid });
-        const nieuw = maakItem({ laag_id: it.laag_id, groep_id: gid, soort: 'element', element_id: e2.id, geometrie: geo.elementVeelhoek(arg.midden, arg.breedte, arg.diepte, arg.rot), parameters: { midden: arg.midden, breedte: arg.breedte, diepte: arg.diepte, rot: arg.rot }, velden: arg.verdieping ? { verdieping: arg.verdieping } : {} });
+        const nieuw = maakItem({ laag_id: it.laag_id, groep_id: gid, soort: 'element', element_id: e2.id, geometrie: geo.elementVeelhoek(arg.midden, arg.breedte, arg.diepte, arg.rot), parameters: { midden: arg.midden, breedte: arg.breedte, diepte: arg.diepte, rot: arg.rot }, velden: { ...(arg.mee && typeof arg.mee === 'object' ? JSON.parse(JSON.stringify(arg.mee)) : {}), ...(arg.verdieping ? { verdieping: arg.verdieping } : {}) } }); // mee = deuren, ramen en branding van de unit waarvan dit een kopie is
         tdRef.current?.addFeatures([tdFeature(nieuw)]);
         break;
       }
