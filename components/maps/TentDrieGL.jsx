@@ -31,6 +31,7 @@ export function buitenBeeld(T, w) {
     // Fijne korrel zoals asfalt of verdichte steenslag, zodat de grond geen egaal vlak is.
     const korrel = doekje(T, 256, 256, (g, b, h) => { g.fillStyle = '#C4C8CD'; g.fillRect(0, 0, b, h); let z = 7; const rnd = () => { z = (z * 16807) % 2147483647; return z / 2147483647; }; for (let i = 0; i < 9000; i++) { const l = 176 + Math.floor(rnd() * 44); g.fillStyle = `rgba(${l},${l + 2},${l + 5},${0.25 + rnd() * 0.35})`; g.fillRect(rnd() * b, rnd() * h, 1 + rnd() * 1.6, 1 + rnd() * 1.6); } });
     korrel.wrapS = korrel.wrapT = T.RepeatWrapping; korrel.repeat.set(1, 1); korrel.anisotropy = 4;
+    w.grond.material.polygonOffset = true; w.grond.material.polygonOffsetFactor = 4; w.grond.material.polygonOffsetUnits = 16; /* de grond wint nooit van een vloer of terras dat er vlak op ligt */
     w.grond.material.map = korrel; w.grond.material.color.set('#ffffff'); w.grond.material.roughness = 0.96; w.grond.material.envMapIntensity = 0.55; /* iets minder lucht op de grond: neutraal grijs, geen blauwe zweem */ w.grond.material.needsUpdate = true;
     // De grond wordt per bouwer geschaald: het korrelpatroon herhaalt om de 3 m.
     w.grond.onBeforeRender = () => { korrel.repeat.set(Math.max(1, w.grond.scale.x / 3), Math.max(1, w.grond.scale.y / 3)); };
@@ -269,14 +270,17 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
         const T = await import('three'); const { OrbitControls } = await import('three/examples/jsm/controls/OrbitControls.js');
         if (weg || !ref.current) return;
         const el = ref.current; const w = el.clientWidth || 600; const h = el.clientHeight || 400;
-        rend = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); rend.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); rend.setSize(w, h);
+        // Gsm en tablet: lichter beeld (kleinere schaduwkaart, geen nabewerking), anders laadt het soms maar half.
+        const licht = (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) || Math.min(window.innerWidth, window.innerHeight) < 700;
+        rend = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); rend.setPixelRatio(Math.min(licht ? 1.5 : 2, window.devicePixelRatio || 1)); rend.setSize(w, h);
         rend.shadowMap.enabled = true; rend.shadowMap.type = T.PCFSoftShadowMap; rend.outputColorSpace = T.SRGBColorSpace;
         el.appendChild(rend.domElement); rend.domElement.style.display = 'block';
         const wr = wereld(T); await sfeer(T, rend, wr, { buiten: true }); if (weg) return; const cam = new T.PerspectiveCamera(32, w / h, 0.1, 2000);
+        if (licht && wr.zon) { wr.zon.shadow.mapSize.set(2048, 2048); wr.zon.shadow.map?.dispose?.(); wr.zon.shadow.map = null; }
         ctl = new OrbitControls(cam, rend.domElement); ctl.enableDamping = true; ctl.dampingFactor = 0.12; ctl.maxPolarAngle = Math.PI / 2 - 0.03; ctl.screenSpacePanning = true;
         // Schaduw in hoeken en naden (omgevingsocclusie) als nabewerking. Lukt dat niet op dit toestel, dan blijft het gewone beeld.
         let nabew = null;
-        try {
+        if (!licht) try {
           const [{ EffectComposer }, { RenderPass }, { GTAOPass }, { OutputPass }] = await Promise.all([import('three/examples/jsm/postprocessing/EffectComposer.js'), import('three/examples/jsm/postprocessing/RenderPass.js'), import('three/examples/jsm/postprocessing/GTAOPass.js'), import('three/examples/jsm/postprocessing/OutputPass.js')]);
           if (weg) return;
           const pr = rend.getPixelRatio(); const doel = new T.WebGLRenderTarget(Math.round(w * pr), Math.round(h * pr), { type: T.HalfFloatType, samples: 4 });

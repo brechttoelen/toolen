@@ -222,7 +222,12 @@ export function tentTeken({ it, el, tent, groep = null, items = null, doekMap = 
     // Vloer (verhoogd: met zijkant, zichtbaar door transparante wanden).
     if (g.vl || vh > 0) {
       const vkl = VLOERKLEUR[t.vloerKleur] || (typeof g.vl === 'object' && g.vl ? stukKleur(g.vl) : '#C9A26B');
-      const z = Math.max(0.06, vh); vlak((m.type === 'sail' ? sailOmtrek(m).slice(0, -1) : [[0, 0], [m.L, 0], [m.L, m.B], [0, m.B]]).map(([x, y]) => [x, y, z]), vkl, '#8A6A45', geen, -0.5);
+      const z = Math.max(0.06, vh);
+      // Vloercassettes ook in de tent zichtbaar: de vloer als tegels op maat van het vloerelement (lange zijde in de lengte van de tent).
+      const cL = typeof g.vl === 'object' && g.vl ? Math.max(Number(g.vl.breedte_m) || 0, Number(g.vl.diepte_m) || 0) : 0; const cB = typeof g.vl === 'object' && g.vl ? Math.min(Number(g.vl.breedte_m) || 0, Number(g.vl.diepte_m) || 0) : 0;
+      const tegels = m.type !== 'sail' && cL >= 0.3 && cB >= 0.3 && Math.ceil(m.L / cL) * Math.ceil(m.B / cB) <= 2500;
+      if (tegels) { for (let x = 0; x < m.L - 0.01; x += cL) for (let y = 0; y < m.B - 0.01; y += cB) { const x1 = Math.min(m.L, x + cL); const y1 = Math.min(m.B, y + cB); vlak([[x, y, z], [x1, y, z], [x1, y1, z], [x, y1, z]], vkl, '#8A6A45', geen, -0.5); } }
+      else vlak((m.type === 'sail' ? sailOmtrek(m).slice(0, -1) : [[0, 0], [m.L, 0], [m.L, m.B], [0, m.B]]).map(([x, y]) => [x, y, z]), vkl, '#8A6A45', geen, -0.5);
       if (vh > 0.1) { const e = 0.06; const c = [[e, e], [m.L - e, e], [m.L - e, m.B - e], [e, m.B - e]]; for (let k = 0; k < 4; k++) { const p = c[k]; const q = c[(k + 1) % 4]; vlak([[...p, 0], [...q, 0], [...q, z], [...p, z]], '#A9844F', '#8A6A45', geen, 0.3); } }
     }
 
