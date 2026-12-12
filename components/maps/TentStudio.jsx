@@ -85,8 +85,8 @@ function TentDrie1(props) {
     return <TentFotoBeeld prims={prims} sleutel={sleutel} terugval={<TentDrieSvg {...props} />} />;
   }
   const m = tentMaten({ ...it, velden: { ...(it?.velden || {}), tent: tent || it?.velden?.tent || {} } }, el);
-  const kiesGl = (d) => { if (!d) { kies?.(null); return; } if (d.lid != null && kiesLid) { kiesLid(Number(d.lid)); return; } if (d.seg && kies) { kies(d.seg, d.pan != null ? Number(d.pan) : null); return; } if (d.dak != null && dakKies) { dakKies(Number(d.dak)); return; } kies?.(null); };
-  const label = !over ? null : over.inter != null ? `Intergevel naar spant ${Math.max(1, Math.min(m.n - 1, Math.round(over.inter / m.travee)))}` : over.frame && over.seg ? `Banner op het signing frame (${segNaam(over.seg, m)})` : over.seg ? `Op ${segNaam(over.seg, m)}${over.pan != null ? ` · paneel ${Number(over.pan) + 1}` : ''}` : over.dak != null ? `Dak travee ${Number(over.dak) + 1}` : null;
+  const kiesGl = (d) => { if (!d) { kies?.(null); return; } if (d.lid != null && kiesLid) { kiesLid(Number(d.lid), { seg: d.seg || null, pan: d.pan != null ? Number(d.pan) : null, dak: d.dak != null ? Number(d.dak) : null }); return; } if (d.seg && kies) { kies(d.seg, d.pan != null ? Number(d.pan) : null); return; } if (d.dak != null && dakKies) { dakKies(Number(d.dak)); return; } kies?.(null); };
+  const label = !over || over.lid != null ? null : over.inter != null ? `Intergevel naar spant ${Math.max(1, Math.min(m.n - 1, Math.round(over.inter / m.travee)))}` : over.frame && over.seg ? `Banner op het signing frame (${segNaam(over.seg, m)})` : over.seg ? `Op ${segNaam(over.seg, m)}${over.pan != null ? ` · paneel ${Number(over.pan) + 1}` : ''}` : over.dak != null ? `Dak travee ${Number(over.dak) + 1}` : null;
   const kz = gekozenDak != null ? { dak: String(gekozenDak) } : gekozen ? { seg: gekozen, pan: gekozenPan != null ? String(gekozenPan) : null } : null;
   return (
     <div style={{ position: 'absolute', inset: 0 }}>
@@ -164,7 +164,7 @@ export function tentTeken({ it, el, tent, groep = null, items = null, doekMap = 
   // Stretchtent en sailcloth tent: doek als vlakkennet, met masten, palen en spanbanden.
   const vrijeTent = (g) => {
     const { m, t, hoofd } = g; const dk = dakSoort(t.doek || t.dak || (m.type === 'sail' ? 'zeildoek' : 'wit'));
-    const dakD = hoofd ? { 'data-dak': 0, style: { cursor: dakKies ? 'pointer' : undefined } } : geen;
+    const dakD = hoofd || kiesLid ? { 'data-dak': 0, style: { cursor: dakKies ? 'pointer' : undefined } } : geen;
     const hout = '#A47148'; const staal = '#6B7280';
     if (m.type === 'stretch') {
       const Z = (x, y) => doekHoogte(m, t, x, y);
@@ -236,7 +236,7 @@ export function tentTeken({ it, el, tent, groep = null, items = null, doekMap = 
       const vrij = m.type === 'stretch'; const NB = vrij ? 6 : 0;
       const tops = vrij ? Array.from({ length: NB + 1 }, (_, k) => { const p = P(k / NB, 0); return [p[0], p[1], Math.max(1.8, doekHoogte(m, t, p[0], p[1]) - 0.05)]; }) : null;
       const zh = vrij ? Math.min(...tops.map((q) => q[2])) : m.zijH; bias = vrij ? -0.8 : 0;
-      const data = hoofd ? { 'data-seg': sg.key, style: { cursor: kies || drop ? 'pointer' : undefined } } : geen;
+      const data = hoofd || kiesLid ? { 'data-seg': sg.key, style: { cursor: kies || drop ? 'pointer' : undefined } } : geen;
       const top = (sg.zijde === 'V' || sg.zijde === 'A' || sg.zijde === 'I') && (m.type === 'kader' || m.type === 'boog');
       // Gevelvlak boven de zijwand: dicht (dakzeil) of transparant; een intergevel loopt door tot het dak.
       const gv = sg.zijde === 'I' ? 'dicht' : (t.gevelZ?.[sg.zijde] || t.gevel || 'dicht');
@@ -253,7 +253,7 @@ export function tentTeken({ it, el, tent, groep = null, items = null, doekMap = 
       const heelDoek = w.doek && panelen.length === 1 || (w.doek && panelen.every((x) => x.w.doek));
       for (const pn of panelen) {
         const pw = pn.w; const F = (u) => pn.f0 + (pn.f1 - pn.f0) * u; const Q = (u, z) => P(F(u), z); const pl = len * (pn.f1 - pn.f0);
-        const pd = hoofd ? { 'data-seg': sg.key, 'data-pan': pn.i, style: { cursor: kies || drop ? 'pointer' : undefined } } : geen;
+        const pd = hoofd || kiesLid ? { 'data-seg': sg.key, 'data-pan': pn.i, style: { cursor: kies || drop ? 'pointer' : undefined } } : geen;
         const paan = aan && (gekozenPan == null || gekozenPan === pn.i);
         if (pw.rol) { lijn(Q(0, zh - 0.15), Q(1, zh - 0.15), '#E5E7EB', (mini ? 3 : 7) * lw, -0.01); lijn(Q(0, zh - 0.15), Q(1, zh - 0.15), '#9CA3AF', 0.8, -0.011); }
         if (pw.k === 'open' || pw.rol) {
@@ -275,7 +275,9 @@ export function tentTeken({ it, el, tent, groep = null, items = null, doekMap = 
         const D = (u, z, e = 0.012) => { const q = Q(u, z); return [q[0] + nx * e, q[1] + ny * e, z]; };
         const strip = (u0, z0, u1, z1, kleur, op = 1, e = 0.012) => vlak([D(u0, z0, e), D(u1, z0, e), D(u1, z1, e), D(u0, z1, e)], kleur, 'vul', { fillOpacity: op, ...geen }, 0.005);
         const bu = (m0) => m0 / Math.max(0.05, pl); // meter → fractie van het paneel
-        const HOUTK = ['#8A7F72', '#7E7366', '#958A7C', '#766B5F'];
+        // Steigerhout zoals op de plannen van de tentbouwer (Altiro): warme, licht verschillende planken met een donkere
+        // naad, zwarte profielen en ramen met een zwart roedenraster; deuren in lichter hout met kruisverband.
+        const HOUTK = ['#B5A06B', '#A8935F', '#BFAB77', '#9B8755']; const DEURK = ['#DDD0A6', '#D2C497', '#E3D7AF', '#CDBE8F']; const HZW = '#2A2622'; const HREGEL = '#C9BB8C';
         // Georgische ramen (PVC met vensterstrook): helder raam met witte roeden in elk vak van 1 m.
         if (pw.strook) { const z0 = 1.0; const z1 = Math.min(2.0, zh - 0.3); strip(0.08, z0, 0.92, z1, '#C9DCEB', 0.55, 0.008); for (const u of [0.08, 0.5 - bu(0.012), 0.92 - bu(0.025)]) strip(u, z0, u + bu(0.025), z1, '#F8FAFC'); for (const z of [z0, (z0 + z1) / 2, z1 - 0.025]) strip(0.08, z, 0.92, z + 0.025, '#F8FAFC'); }
         // Glaswand: aluminium kader met een onderregel en een tussenregel.
@@ -288,32 +290,35 @@ export function tentTeken({ it, el, tent, groep = null, items = null, doekMap = 
           strip(1 - bu(0.04), 0, 1, zh, alu);
         }
         // Steigerhout dicht: staande planken van ± 20 cm, in licht verschillende tinten.
-        if (pw.hout && !pw.raster && !pw.deur && !mini) { const nb = Math.max(2, Math.round(pl / 0.2)); for (let k2 = 0; k2 < nb; k2++) strip(k2 / nb + bu(0.006), 0.02, (k2 + 1) / nb - bu(0.006), zh - 0.02, HOUTK[(k2 * 7 + sg.i * 3) % 4]); strip(0, zh - 0.12, 1, zh - 0.02, '#5E554B'); }
+        if (pw.hout && !pw.raster && !pw.deur && !mini) { strip(0, 0, 1, zh, '#3A3324', 1, 0.008); const nb = Math.max(2, Math.round(pl / 0.2)); for (let k2 = 0; k2 < nb; k2++) strip(k2 / nb + bu(0.008), 0.04, (k2 + 1) / nb - bu(0.008), zh - 0.08, HOUTK[(k2 * 7 + sg.i * 3 + pn.i * 5) % 4]); strip(0, zh - 0.08, 1, zh, HZW, 1, 0.016); strip(0, 0, 1, 0.04, HZW, 1, 0.016); }
         // Steigerhout met glas: houten onderpaneel, glas in een houten kader met een tussenregel.
         if (pw.raster && !mini) {
-          const zo = 0.55; const zt = zh - 0.22; const r = bu(0.07);
-          const nb = Math.max(2, Math.round(pl / 0.2)); for (let k2 = 0; k2 < nb; k2++) strip(k2 / nb + bu(0.006), 0.02, (k2 + 1) / nb - bu(0.006), zo, HOUTK[(k2 * 5 + sg.i) % 4]);
-          for (const [z0, z1] of [[zo, zo + 0.07], [zt - 0.07, zt], [(zo + zt) * 0.62, (zo + zt) * 0.62 + 0.06]]) strip(0, z0, 1, z1, '#5E554B');
-          for (const u of [0, 1 - r]) strip(u, zo, u + r, zh, '#5E554B'); strip(0, zt, 1, zh - 0.02, '#7E7366');
+          const zo = 0.75; const zt = zh - 0.1; const r = bu(0.05);
+          strip(0, 0, 1, zo, '#3A3324', 1, 0.008);
+          const nb = Math.max(2, Math.round(pl / 0.2)); for (let k2 = 0; k2 < nb; k2++) strip(k2 / nb + bu(0.008), 0.04, (k2 + 1) / nb - bu(0.008), zo, HOUTK[(k2 * 5 + sg.i + pn.i * 3) % 4]);
+          // Zwart kader met roeden: 2 ruiten breed, 3 hoog.
+          for (const z of [zo, zo + (zt - zo) / 3, zo + (2 * (zt - zo)) / 3, zt]) strip(0, z - 0.02, 1, z + 0.03, HZW, 1, 0.016);
+          for (const u of [0, 0.5 - r / 2, 1 - r]) strip(u, zo, u + r, zt, HZW, 1, 0.016);
+          strip(0, zt, 1, zh, HZW, 1, 0.016); strip(0, 0, 1, 0.04, HZW, 1, 0.016);
         }
         if (pw.vakken && !pw.hout) for (const z of [0.6, zh - 0.45]) strip(0, z, 1, z + 0.02, '#CBD5E1');
         if (pw.rits) { strip(0.5 - bu(0.012), 0, 0.5 + bu(0.012), zh - 0.05, '#4B5563'); strip(0.5 - bu(0.04), zh - 0.25, 0.5 + bu(0.04), zh - 0.2, '#374151'); }
         if (pw.deur) {
           // Deur: 0,9 m (enkel) of 1,8 m (dubbel) in zijn paneel(en), duidelijk getekend met kader en klinken.
           const db = Math.min(pl - 0.08, pn.n === 2 ? 1.8 : 0.9); const f0 = 0.5 - db / pl / 2; const f1 = 0.5 + db / pl / 2; const dh = Math.min(vh + 2.1, zh - 0.1);
-          vlak([D(f0, vh, 0.01), D(f1, vh, 0.01), D(f1, dh, 0.01), D(f0, dh, 0.01)], pw.glas ? '#B9D3E6' : pw.hout ? '#7E7366' : '#EEF0F2', pw.hout ? '#3F2615' : '#4B5563', { fillOpacity: pw.glas ? 0.45 : 1, strokeWidth: 1.8 * lw, ...pd }, 0.006);
-          const vl = pn.n === 2 ? [[f0, 0.5], [0.5, f1]] : [[f0, f1]]; const kd = bu(0.06); const kk = pw.hout ? '#4F3F30' : alu;
+          vlak([D(f0, vh, 0.01), D(f1, vh, 0.01), D(f1, dh, 0.01), D(f0, dh, 0.01)], pw.glas ? '#B9D3E6' : pw.hout ? '#CFC193' : '#EEF0F2', pw.hout ? '#2A2622' : '#4B5563', { fillOpacity: pw.glas ? 0.45 : 1, strokeWidth: 1.8 * lw, ...pd }, 0.006);
+          const vl = pn.n === 2 ? [[f0, 0.5], [0.5, f1]] : [[f0, f1]]; const kd = bu(0.06); const kk = pw.hout ? '#2A2622' : alu;
           if (!mini) {
             // Kader rond de deur en rond elk deurblad; paniekbalk op 1 m.
             strip(f0 - kd, vh, f0, dh + 0.06, kk, 1, 0.016); strip(f1, vh, f1 + kd, dh + 0.06, kk, 1, 0.016); strip(f0 - kd, dh, f1 + kd, dh + 0.06, kk, 1, 0.016);
             for (const [u0, u1] of vl) {
               if (pw.hout) {
                 // Steigerhouten deur: staande planken met regels en een kruis (zoals bij een wood tent).
-                const nb = Math.max(3, Math.round((u1 - u0) * pl / 0.15)); for (let k2 = 0; k2 < nb; k2++) strip(u0 + ((u1 - u0) * k2) / nb + bu(0.005), vh + 0.02, u0 + ((u1 - u0) * (k2 + 1)) / nb - bu(0.005), dh - 0.02, HOUTK[k2 % 4], 1, 0.014);
+                const nb = Math.max(3, Math.round((u1 - u0) * pl / 0.15)); for (let k2 = 0; k2 < nb; k2++) strip(u0 + ((u1 - u0) * k2) / nb + bu(0.005), vh + 0.02, u0 + ((u1 - u0) * (k2 + 1)) / nb - bu(0.005), dh - 0.02, DEURK[k2 % 4], 1, 0.014);
                 const zm = (vh + dh) / 2;
-                for (const z of [vh + 0.18, zm - 0.06, dh - 0.3]) strip(u0, z, u1, z + 0.12, '#5E554B', 1, 0.02);
+                for (const z of [vh + 0.18, zm - 0.06, dh - 0.3]) strip(u0, z, u1, z + 0.12, HREGEL, 1, 0.02);
                 for (const [p0, p1] of [[[u0, vh + 0.3], [u1, zm - 0.06]], [[u1, vh + 0.3], [u0, zm - 0.06]], [[u0, zm + 0.06], [u1, dh - 0.3]], [[u1, zm + 0.06], [u0, dh - 0.3]]]) {
-                  const w0 = bu(0.05); vlak([D(p0[0] - w0, p0[1], 0.022), D(p0[0] + w0, p0[1], 0.022), D(p1[0] + w0, p1[1], 0.022), D(p1[0] - w0, p1[1], 0.022)], '#5E554B', 'vul', geen, 0.006);
+                  const w0 = bu(0.05); vlak([D(p0[0] - w0, p0[1], 0.022), D(p0[0] + w0, p0[1], 0.022), D(p1[0] + w0, p1[1], 0.022), D(p1[0] - w0, p1[1], 0.022)], HREGEL, 'vul', geen, 0.006);
                 }
                 const links = pn.n === 2 && u0 === f0; strip(links || pn.n === 1 ? u1 - bu(0.14) : u0 + bu(0.04), vh + 1.0, links || pn.n === 1 ? u1 - bu(0.04) : u0 + bu(0.14), vh + 1.04, '#1F2937', 1, 0.03);
               } else {
@@ -374,7 +379,7 @@ export function tentTeken({ it, el, tent, groep = null, items = null, doekMap = 
     else {
     // Dak
     // Dakvlakken op hun dichtste punt sorteren: lange vlakken vallen anders weg achter gevels en palen bij het draaien.
-    const dakVlak = (pts, i, dk, extra = {}) => vlak(pts, dk.kleur, '#9CA3AF', { fillOpacity: dk.dekking, ...(hoofd ? { 'data-dak': i, style: { cursor: dakKies ? 'pointer' : undefined } } : geen), ...extra }, 'min');
+    const dakVlak = (pts, i, dk, extra = {}) => vlak(pts, dk.kleur, '#9CA3AF', { fillOpacity: dk.dekking, ...(hoofd || kiesLid ? { 'data-dak': i, style: { cursor: dakKies ? 'pointer' : undefined } } : geen), ...extra }, 'min');
     for (let i = 0; i < m.n; i++) {
       const x0 = i * m.travee; const x1 = (i + 1) * m.travee; const dk = dakSoort(t.dakPer?.[i] || t.dak);
       const banden = dk.streep && !mini ? 4 : 1;
@@ -408,7 +413,7 @@ export function tentTeken({ it, el, tent, groep = null, items = null, doekMap = 
           const p = c[k]; const q = c[(k + 1) % 4]; const kl = dk.streep && k % 2 ? { ...dk, kleur: dk.streep } : dk;
           for (let b = 0; b < nb; b++) { const f0 = b / nb; const f1 = (b + 1) / nb; const pts = b === nb - 1 ? [L2(p, f0), L2(q, f0), tp] : [L2(p, f0), L2(q, f0), L2(q, f1), L2(p, f1)];
             // Vouwtent: één doek per zijde, zonder lijnen tussen de stroken.
-            if (m.type === 'vouw') vlak(pts, kl.kleur, 'vul', { fillOpacity: kl.dekking, ...(hoofd ? { 'data-dak': i, style: { cursor: dakKies ? 'pointer' : undefined } } : geen) }, 'min'); else dakVlak(pts, i, kl); }
+            if (m.type === 'vouw') vlak(pts, kl.kleur, 'vul', { fillOpacity: kl.dekking, ...(hoofd || kiesLid ? { 'data-dak': i, style: { cursor: dakKies ? 'pointer' : undefined } } : geen) }, 'min'); else dakVlak(pts, i, kl); }
         }
         for (let k = 0; k < 4; k++) {
           const p = c[k]; const q = c[(k + 1) % 4];
@@ -516,7 +521,7 @@ function TentDrie0({ it, el, tent, groep = null, items = null, doekMap = new Map
   const los = (e) => {
     const g = sleep.current; vingers.current.delete(e.pointerId);
     // Een klik (zonder slepen) op een wand of dak = kiezen.
-    if (g && g.knijp == null && g.ver < 4 && vingers.current.size === 0) { if (g.klik.lid != null && kiesLid) kiesLid(Number(g.klik.lid)); else if (g.klik.seg && kies) kies(g.klik.seg, g.klik.pan); else if (g.klik.dak != null && dakKies) dakKies(Number(g.klik.dak)); else if (kies) kies(null); }
+    if (g && g.knijp == null && g.ver < 4 && vingers.current.size === 0) { if (g.klik.lid != null && kiesLid) kiesLid(Number(g.klik.lid), { seg: g.klik.seg || null, pan: g.klik.pan ?? null, dak: g.klik.dak != null ? Number(g.klik.dak) : null }); else if (g.klik.seg && kies) kies(g.klik.seg, g.klik.pan); else if (g.klik.dak != null && dakKies) dakKies(Number(g.klik.dak)); else if (kies) kies(null); }
     if (vingers.current.size === 0) sleep.current = null; else if (vingers.current.size === 1) { const [p] = [...vingers.current.values()]; const b = ref.current.getBoundingClientRect(); sleep.current = { x: p[0] + b.left, y: p[1] + b.top, st: stand, sc: schuif, pan: false, klik: {}, ver: 99 }; }
   };
   const wiel = (e) => { if (!interactief) return; const [px, py] = lokaal(e); zoomOm(e.ctrlKey ? Math.exp(-e.deltaY * 0.01) : e.deltaY < 0 ? 1.15 : 1 / 1.15, px, py); };
@@ -525,7 +530,7 @@ function TentDrie0({ it, el, tent, groep = null, items = null, doekMap = new Map
     <div ref={ref} className={`fm-wz${mini ? ' mini' : ''}`} style={interactief ? { touchAction: 'none' } : undefined} onPointerDown={neer} onPointerMove={beweeg} onPointerUp={los} onPointerCancel={los} onWheel={wiel} onContextMenu={(e) => e.preventDefault()}
       onDragOver={drop ? (e) => { e.preventDefault(); const o = onder(e); setOver(o.seg ? `${o.frame ? 'frame' : 'seg'}:${o.seg}${o.pan != null ? `:${o.pan}` : ''}` : o.dak != null ? `dak:${o.dak}` : null); } : undefined}
       onDragLeave={drop ? () => setOver(null) : undefined}
-      onDrop={drop ? (e) => { e.preventDefault(); setOver(null); const o = onder(e); drop(o, e.dataTransfer.getData('text/fm-tent')); } : undefined}>
+      onDrop={drop ? (e) => { e.preventDefault(); setOver(null); const o = onder(e); const dd = e.dataTransfer.getData('text/fm-tent'); if (o.lid != null && kiesLid) kiesLid(Number(o.lid), { seg: o.seg, pan: o.pan, dak: o.dak != null ? Number(o.dak) : null, drop: dd }); else drop(o, dd); } : undefined}>
       {interactief && (
         <div className="fm-wz-zoom" onPointerDown={(e) => e.stopPropagation()}>
           <button type="button" aria-label="Inzoomen" onClick={() => zoomOm(1.4, maat.w / 2, maat.h / 2)}>+</button>
@@ -596,29 +601,32 @@ export default function TentStudio(props) {
   const it2 = lid ? (items || []).find((x) => x.id === lid) : null; const el2 = it2 ? elMap.get(it2.element_id) : null;
   const groep2 = useMemo(() => (it2 && el2 ? tentGroep(it2, el2, items || [], elMap) : null), [it2, el2, items, elMap]);
   const ledenLijst = (groep || []).map((g) => ({ id: g.it.id, naam: g.it.naam || g.el?.naam || 'Tent' }));
-  const kiesLid = (id) => setLid(!id || id === it.id ? null : id);
+  // Gekoppelde tenten zijn één geheel: klik op een wand van een andere tent maakt die tent actief en voert de klik
+  // meteen uit, met dezelfde stap en hetzelfde gekozen wandtype.
+  const [start, setStart] = useState(null);
+  const kiesLid = (id, mee = null) => { setStart(mee); setLid(!id || id === it.id ? null : id); };
   if (lid && it2 && el2) {
     return <TentStudioLid key={lid} {...props} it={it2} el={el2} groep={groep2} vloer={it2.velden?.vloer ? elMap.get(it2.velden.vloer) || true : false} onVloer={onActie ? (id) => onActie('tent-vloer', { _it: lid, vloer: id }) : null}
       onZet={(tent) => onActie?.('tent-lid', { _it: lid, tent })} onActie={onActie ? (s, a) => onActie(s, { _it: lid, ...(a || {}) }) : null}
-      leden={ledenLijst} actiefLid={lid} kiesLid={kiesLid} zicht={zicht} setZicht={setZicht} />;
+      leden={ledenLijst} actiefLid={lid} kiesLid={kiesLid} zicht={zicht} setZicht={setZicht} start={start} />;
   }
-  return <TentStudioLid key="hoofd" {...props} onZet={onZet} vloer={vloer} onVloer={onVloer} leden={ledenLijst} actiefLid={it.id} kiesLid={kiesLid} zicht={zicht} setZicht={setZicht} />;
+  return <TentStudioLid key="hoofd" {...props} onZet={onZet} vloer={vloer} onVloer={onVloer} leden={ledenLijst} actiefLid={it.id} kiesLid={kiesLid} zicht={zicht} setZicht={setZicht} start={start} />;
 }
 
-function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = [], vloer = false, groep = null, items = null, elementen = [], onVloer = null, onActie = null, leden = [], actiefLid = null, kiesLid = null, zicht = '3d', setZicht = () => {} }) {
+function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = [], vloer = false, groep = null, items = null, elementen = [], onVloer = null, onActie = null, leden = [], actiefLid = null, kiesLid = null, zicht = '3d', setZicht = () => {}, start = null }) {
   const [t, setT] = useState(it.velden?.tent || {});
   const terugL = useRef([]); const vooruitL = useRef([]);
   const zet = (n) => { terugL.current.push(t); vooruitL.current = []; setT(n); onZet?.(n); };
   const terug = () => { const p = terugL.current.pop(); if (!p) return; vooruitL.current.push(t); setT(p); onZet?.(p); };
   const opnieuw = () => { const p = vooruitL.current.pop(); if (!p) return; terugL.current.push(t); setT(p); onZet?.(p); };
   const m = tentMaten({ ...it, velden: { ...(it.velden || {}), tent: t } }, el);
-  const [wand, setWand] = useState(null); /* null = kiezen */ const [bereik, setBereik] = useState('paneel'); const heleZijde = bereik === 'zijde'; const [gekozenPan, setGekozenPan] = useState(null); const [ontwerp, setOntwerp] = useState('');
+  const [wand, setWand] = useState(start?.wand ?? null); /* null = kiezen */ const [bereik, setBereik] = useState(start?.bereik || 'paneel'); const heleZijde = bereik === 'zijde'; const [gekozenPan, setGekozenPan] = useState(null); const [ontwerp, setOntwerp] = useState(start?.ontwerp || '');
   const [gekozen, setGekozen0] = useState(null);
   // Gekozen dakvlak (travee); een wand kiezen wist het dak en omgekeerd.
   const [gekozenDak, setGekozenDak] = useState(null);
   // Stappen zoals de stellingbouwer: Bouwen, Branding, Nakijken.
-  const [scherm, setScherm0] = useState('bouwen'); const [kijk, setKijk] = useState('vrij');
-  const [startWeg, setStartWeg] = useState(() => Object.keys(it.velden?.tent || {}).length > 0);
+  const [scherm, setScherm0] = useState(start?.scherm || 'bouwen'); const [kijk, setKijk] = useState('vrij');
+  const [startWeg, setStartWeg] = useState(() => !!start || Object.keys(it.velden?.tent || {}).length > 0);
   const setGekozen = (k) => { setGekozen0(k); if (k != null) setGekozenDak(null); };
   const [kiesStuk, setKiesStuk] = useState(null); const [hNieuw, setHNieuw] = useState(0);
   const [tentKies, setTentKies] = useState(null); const [tentLengte, setTentLengte] = useState(10); const [dwars, setDwars] = useState(false);
@@ -702,6 +710,15 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
     else if (data.startsWith('dak:') && o.seg) zet({ ...t, dak: data.slice(4), dakPer: {} });
   };
   const klik = (key, pan = null) => { if (!key) { setGekozen(null); setGekozenPan(null); return; } if (schrijven && wand === 'frame') zetFrame(key, null); else if (schrijven && wand) zetWandOfPaneel(key, pan, wand === 'doek' ? 'doek' : wand, wand === 'doek' ? ontwerp || null : null); else { setGekozen(key); setGekozenPan(pan); } };
+
+  // Kwam je hier door op een wand of dak van deze tent te klikken (of er iets op te slepen) terwijl een gekoppelde
+  // tent actief was: voer die klik nu uit.
+  useEffect(() => {
+    const k = start?.klik; if (!k) return;
+    if (k.drop != null) drop({ seg: k.seg, pan: k.pan, dak: k.dak }, k.drop);
+    else if (k.seg) klik(k.seg, k.pan ?? null);
+    else if (k.dak != null && scherm === 'bouwen') { setGekozen(null); setGekozenPan(null); setGekozenDak(k.dak); }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [pdfBezig, setPdfBezig] = useState(false);
   const maakPdf = async () => {
@@ -873,7 +890,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
                 </div>
               </div>
             )}
-            <TentDrie it={it} el={el} tent={t} groep={groep} items={items} doekMap={doekMap} vloer={vloer} gekozen={gekozen} gekozenPan={gekozenPan} kies={klik} dakKies={scherm === 'bouwen' ? (i) => { setGekozen(null); setGekozenPan(null); setGekozenDak(i); } : () => setGekozen(null)} zicht={scherm === 'nakijken' ? KIJK_T[kijk] : null} gekozenDak={gekozenDak} sleepInter={schrijven && m.n > 1 && modulair ? verplaatsInter : null} drop={schrijven ? drop : undefined} kiesLid={kiesLid ? (k) => kiesLid(groep?.[k]?.it?.id) : null} />
+            <TentDrie it={it} el={el} tent={t} groep={groep} items={items} doekMap={doekMap} vloer={vloer} gekozen={gekozen} gekozenPan={gekozenPan} kies={klik} dakKies={scherm === 'bouwen' ? (i) => { setGekozen(null); setGekozenPan(null); setGekozenDak(i); } : () => setGekozen(null)} zicht={scherm === 'nakijken' ? KIJK_T[kijk] : null} gekozenDak={gekozenDak} sleepInter={schrijven && m.n > 1 && modulair ? verplaatsInter : null} drop={schrijven ? drop : undefined} kiesLid={kiesLid ? (k, d) => kiesLid(groep?.[k]?.it?.id, { scherm, wand, bereik, ontwerp, klik: d || null }) : null} />
           </div>
         </div>
         <aside className="fm-ws-rechts">
