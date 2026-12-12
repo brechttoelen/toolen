@@ -250,15 +250,15 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
                     {br.kleur && <button type="button" className="fm-knop klein" onClick={() => zet({ kleur: null })}>Standaard</button>}
                   </label>
                   {[['V', 'Voor', g.Lu], ['A', 'Achter', g.Lu], ['L', 'Links', g.Bu], ['R', 'Rechts', g.Bu]].map(([z, n, m]) => (
-                    <label key={z} className="fm-sub" style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '4px 0' }}><span style={{ width: 92 }}>{n} · {getal(m)} m</span>
-                      <select className="fm-in" style={{ flex: 1, minWidth: 0 }} value={br[z] || ''} onChange={(e) => zet({ [z]: e.target.value || null })}>
+                    <label key={z} className="fm-veld">{n} · {getal(m)} m
+                      <select value={br[z] || ''} onChange={(e) => zet({ [z]: e.target.value || null })}>
                         <option value="">Geen doek</option>
                         {doeken.map((d) => <option key={d.id} value={d.id}>{d.naam}</option>)}
                       </select>
                     </label>
                   ))}
-                  {['V', 'A', 'L', 'R'].some((z) => br[z]) && <label className="fm-sub" style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '4px 0' }}><span style={{ width: 72 }}>Plaatsing</span>
-                    <select className="fm-in" style={{ flex: 1 }} value={br.plaatsing || 'vullen'} onChange={(e) => zet({ plaatsing: e.target.value === 'vullen' ? null : e.target.value })}>
+                  {['V', 'A', 'L', 'R'].some((z) => br[z]) && <label className="fm-veld">Plaatsing
+                    <select value={br.plaatsing || 'vullen'} onChange={(e) => zet({ plaatsing: e.target.value === 'vullen' ? null : e.target.value })}>
                       <option value="vullen">Vullen</option><option value="passend">Passend</option><option value="herhalen">Herhalen</option>
                     </select>
                   </label>}
