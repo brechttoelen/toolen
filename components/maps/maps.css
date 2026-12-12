@@ -4329,7 +4329,7 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 /* Kopmenu van de bouwers: Documenten en Meer */
 .fm-bw-kopmenu { position: relative; display: inline-flex; }
 .fm-bw-kopmenu > .fm-knop { display: inline-flex; align-items: center; gap: 6px; }
-.fm-bw-kopmenu > .fm-knop.aan { background: var(--fm-zwart, #101828); color: #fff; border-color: var(--fm-zwart, #101828); }
+.fm.fm-ws .fm-bw-kopmenu > .fm-knop.aan, .fm.fm-ws .fm-bw-kopmenu > .fm-knop.aan:hover { background: #101828 !important; color: #fff !important; border-color: #101828 !important; }
 .fm-bw-kopmenu .fm-menu { border-radius: 0; }
 .fm-bw-kopmenu .fm-menu .fm-bw-doc { min-height: 44px; padding: 6px 12px; width: 100%; white-space: normal; }
 .fm-bw-kopmenu .fm-menu .fm-bw-doc > span { display: flex; flex-direction: column; gap: 2px; text-align: left; }
