@@ -6379,9 +6379,11 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           {overgang && <div className={`fm-overgang ${overgang}`} aria-hidden="true" />}
           {concept && (
             <ConceptStudio midden={concept.midden} items={items} elementen={elementen} elementenMap={elementenMap} schrijven={schrijven} onSluit={() => setConcept(null)}
-              onPlaats={(el, p, rot) => {
-                const tent = isTentBouw(el); const n = tent && el.eigenschappen?.module ? 3 : 1; const b = (Number(el.breedte_m) || 3) * n; const d = Number(el.diepte_m) || 3;
-                const it = maakItem({ laag_id: laagVoorElement(el), soort: 'element', element_id: el.id, geometrie: geo.elementVeelhoek(p, b, d, rot, n > 1 ? null : el.omtrek), parameters: { midden: p, breedte: b, diepte: d, rot } });
+              onPlaats={(el, p, rot, van = null) => {
+                // van = het item waarvan dit een kopie is (Ctrl + D): zelfde maat en dezelfde bouwerinstellingen (tent, deuren en ramen, branding, verdieping).
+                const tent = isTentBouw(el); const n = tent && el.eigenschappen?.module ? 3 : 1; const b = Number(van?.parameters?.breedte) || (Number(el.breedte_m) || 3) * n; const d = Number(van?.parameters?.diepte) || Number(el.diepte_m) || 3;
+                const mee = {}; for (const k of ['tent', 'gevel', 'branding', 'verdieping']) if (van?.velden?.[k] != null) mee[k] = JSON.parse(JSON.stringify(van.velden[k]));
+                const it = maakItem({ laag_id: van?.laag_id ?? laagVoorElement(el), soort: 'element', element_id: el.id, geometrie: geo.elementVeelhoek(p, b, d, rot, van || n > 1 ? null : el.omtrek), parameters: { midden: p, breedte: b, diepte: d, rot }, ...(Object.keys(mee).length ? { velden: mee } : {}) });
                 tdRef.current?.addFeatures([tdFeature(it)]);
               }}
               onPlaatsTruss={(el, stukken, o) => {

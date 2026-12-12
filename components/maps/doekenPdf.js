@@ -236,7 +236,10 @@ export async function doekenPdf({ st, doekMap = new Map(), titel, sub = '', link
 //   maakGroep(T): de 3D-groep (zelfde assen als de bouwer: z omhoog). midden zet het nummer op het beeld.
 export async function doekenPdfVlak({ doeken = [], maakGroep, titel, sub = '', voet = 'Maten in mm: de zichtbare maat van het doek. Afwerking (zoom, ringen, overlap) spreek je af met de drukker.', bestand }) {
   const lijst = doeken.filter((d) => d.L > 0.05 && d.H > 0.05).map((d, i) => ({ nr: i + 1, v: {}, bron: d, soort: d.soort || 'Doek', kant: d.kant || '', ontwerp: d.ontwerp || '',
-    plat: { pts: [[0, 0], [d.L, 0], [d.L, d.H], [0, d.H]], L: d.L, H: d.H, punten: [{ s: 0, onder: 0, boven: d.H }, { s: d.L, onder: 0, boven: d.H }], opp: d.L * d.H, schuin: false } }));
+    // top: [[s, hoogte], …] = een bovenrand die niet vlak is (bv. een puntgevel); anders een rechthoek.
+    plat: d.top?.length > 1
+      ? { pts: [[0, 0], [d.L, 0], ...[...d.top].reverse()], L: d.L, H: d.H, punten: d.top.map(([s2, h]) => ({ s: s2, onder: 0, boven: h })), opp: d.top.slice(1).reduce((a, q, k) => a + ((q[1] + d.top[k][1]) / 2) * (q[0] - d.top[k][0]), 0), schuin: true }
+      : { pts: [[0, 0], [d.L, 0], [d.L, d.H], [0, d.H]], L: d.L, H: d.H, punten: [{ s: 0, onder: 0, boven: d.H }, { s: d.L, onder: 0, boven: d.H }], opp: d.L * d.H, schuin: false } }));
   if (!lijst.length) throw new Error('Er hangen nog geen doeken.');
   const T = await import('three');
   const { wereld, omkader, standpunt } = await import('./StellingDrieGL');
