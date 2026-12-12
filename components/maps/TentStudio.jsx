@@ -928,9 +928,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
           {scherm === 'nakijken' && <>
             <div className="fm-kop">Nakijken</div>
             {meldingen.length ? meldingen.map((x, k) => <div key={k} className={`fm-melding ${x.soort === 'fout' ? 'fout' : 'let-op'}`} style={{ marginBottom: 6 }}>{x.tekst}</div>) : <div className="fm-melding ok">Niets op te merken.</div>}
-            <div className="fm-kop" style={{ marginTop: 12 }}>Afdrukken</div>
-            <button type="button" className="fm-knop vol" disabled={pdfBezig} onClick={maakPdf}>{pdfBezig ? 'PDF maken…' : 'PDF met 3D, grondplan en aanzichten'}</button>
-            <div className="fm-kop" style={{ marginTop: 12 }}>Plannen van de tentbouwer</div>
+            <div style={{ height: 12 }} />
             <StellingPlannen planId={it.plan_id} itemId={it.id} schrijven={schrijven} soort="tentplan" wie="tentbouwer" compact />
           </>}
         </aside>
