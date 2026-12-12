@@ -1,6 +1,7 @@
 'use client';
 import Info from './info';
 import TerugKnop from './TerugKnop';
+import { Documenten, Meer } from './bouwerkop';
 
 // Stellingbouwer: een stellingconstructie (brug, podium, camerastelling, tribune) uit vakken van 2,07 m.
 // Twee standen: Kiezen (klik een vak, rand of hoek in het boven-, zij- of 3D-aanzicht; rechts de inspector met
@@ -1000,10 +1001,10 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
           <button type="button" className={stand === 'grond' ? 'aan' : ''} title="Grond: gemeten hoogtes op het raster (G)" onClick={() => { setStand('grond'); setSel(null); if (indeling === '3d') setIndeling('naast'); }}>Grond</button>
         </div>}
         <span style={{ flex: 1 }} />
-        <button className="fm-knop klein" disabled={pdfBezig || K.leeg} title="Eén PDF met de 3D-weergave, het grondplan en de vier aanzichten met maatlijnen" onClick={maakPdf}>{pdfBezig ? 'PDF maken…' : 'PDF'}</button>
-        <button className="fm-knop klein" disabled={doekPdfBezig || K.leeg} title="Eén blad voor de drukker: de stelling in 3D met genummerde doeken, de link en de maten per doek in mm" onClick={maakDoekPdf}>{doekPdfBezig ? 'PDF maken…' : 'Doeken-PDF'}</button>
         {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" aria-label="Ongedaan" onClick={terug}>↶</button>}
         {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}>↷</button>}
+        <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en de vier aanzichten met maten', bezig: pdfBezig, uit: K.leeg, onKlik: maakPdf }, { naam: 'Doeken voor de drukker', sub: 'Genummerde doeken met maten in mm', bezig: doekPdfBezig, uit: K.leeg, onKlik: maakDoekPdf }]} />
+        <Meer toetsen={[['Shift + klik', 'Meer vakken kiezen'], ['G', 'Grond'], ['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Shift + Z', 'Opnieuw'], ['Esc', 'Selectie opheffen of sluiten']]} />
       </div>
       <div className="fm-ws-lijf">
         {/* ---------- Links: starten en tekenen ---------- */}

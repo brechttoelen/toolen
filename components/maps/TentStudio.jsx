@@ -3,6 +3,7 @@ import Info from './info';
 import Blok from './blok';
 import { Rij, Chips, Schakelaar, KiesRij } from './paneelstijl';
 import TerugKnop from './TerugKnop';
+import { Documenten, Meer } from './bouwerkop';
 import { zetKlembord, klembord } from './klembord';
 
 // Tentbouwer: de vorm van een tent in 3D. Sleep een wand op een zijde (of klik), kies het dak per travee.
@@ -819,9 +820,10 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
         </div>
         <span style={{ flex: 1 }} />
         {scherm === 'bouwen' && <div className="fm-segment">{[['3d', '3D'], ['boven', 'Boven'], ['vloer', 'Grondplan']].map(([k, n]) => <button key={k} type="button" className={zicht === k ? 'aan' : ''} title={k === 'vloer' ? 'Terras, podium of rijplaten met losse elementen leggen: slepen en plaatsen' : k === 'boven' ? 'Bovenaanzicht: wanden kiezen of er iets op slepen, intergevels plaatsen en verslepen' : undefined} onClick={() => setZicht(k)}>{n}</button>)}</div>}
-        <button className="fm-knop klein" disabled={pdfBezig} title="Eén PDF met de 3D-weergave, het grondplan en de vier aanzichten met maatlijnen" onClick={maakPdf}>{pdfBezig ? 'PDF maken…' : 'PDF'}</button>
-        {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Terug (Ctrl + Z)" onClick={terug}>↶</button>}
-        {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" onClick={opnieuw}>↷</button>}
+        {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" aria-label="Ongedaan" onClick={terug}>↶</button>}
+        {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}>↷</button>}
+        <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en de vier aanzichten met maten', bezig: pdfBezig, onKlik: maakPdf }]} />
+        <Meer toetsen={[['1 · 2 · 3', 'Bouwen · Branding · Nakijken'], ['V', 'Kiezen'], ['Ctrl + C / V', 'Opmaak van wand of paneel overnemen'], ['Delete', 'Wand of dakvlak terug naar standaard'], ['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Shift + Z', 'Opnieuw'], ['Esc', 'Selectie opheffen of sluiten']]} />
       </div>
       <div className="fm-ws-lijf">
         <aside className="fm-ws-doeken fm-sb-palet">

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import TerugKnop from './TerugKnop';
+import { Documenten, Meer } from './bouwerkop';
 import { zetKlembord, klembord } from './klembord';
 import { useBouwerSchild, schildProps } from './bouwerschild';
 import { DoekKnop, DoekTegels } from './doekkiezer';
@@ -211,9 +212,10 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
           {[['bouwen', '1 Bouwen'], ['branding', '2 Branding'], ['nakijken', '3 Nakijken']].map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={scherm === k} className={scherm === k ? 'aan' : ''} onClick={() => naarStap(k)}>{n}{k === 'nakijken' && meldingen.length > 0 && <i className="fm-badge">{meldingen.length}</i>}</button>)}
         </div>
         <span style={{ flex: 1 }} />
-        <button className="fm-knop klein" disabled={pdfBezig || !stukken.length} title="Eén PDF met de 3D-weergave, het grondplan en de vier aanzichten met maatlijnen" onClick={maakPdf}>{pdfBezig ? 'PDF maken…' : 'PDF'}</button>
-        {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Terug (Ctrl + Z)" aria-label="Terug" onClick={terug}>↶</button>}
+        {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" aria-label="Ongedaan" onClick={terug}>↶</button>}
         {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}>↷</button>}
+        <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en de vier aanzichten met maten', bezig: pdfBezig, uit: !stukken.length, onKlik: maakPdf }]} />
+        <Meer toetsen={[['Ctrl + A', 'Alles kiezen'], ['Shift + klik', 'Doek over de hele lijn'], ['Ctrl + C / V', 'Opmaak van een doek overnemen'], ['Delete', 'Doek of stuk weghalen'], ['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Shift + Z', 'Opnieuw'], ['Esc', 'Selectie opheffen of sluiten']]} />
       </div>
       <div className="fm-ws-lijf">
         <aside className="fm-ws-doeken">

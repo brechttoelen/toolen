@@ -1,5 +1,6 @@
 'use client';
 import TerugKnop from './TerugKnop';
+import { Documenten, Meer } from './bouwerkop';
 import Blok from './blok';
 import Info from './info';
 import { Rij, Knoppen, Gevaar, Samenvatting, KiesRij } from './paneelstijl';
@@ -429,8 +430,9 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
           {[['frames', '1 Bouwen'], ['doeken', '2 Branding'], ['nakijken', '3 Nakijken']].map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'aan' : ''} onClick={() => setTab(k)}>{n}{k === 'nakijken' && tekort > 0 && <i className="fm-badge">{tekort}</i>}</button>)}
         </div>
         <span style={{ flex: 1 }} />
-        {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Terug (Ctrl + Z)" aria-label="Terug" onClick={terug}>↶</button>}
+        {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" aria-label="Ongedaan" onClick={terug}>↶</button>}
         {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}>↷</button>}
+        <Meer toetsen={[['Shift + klik', 'Meer frames kiezen'], ['Ctrl + A', 'Alles kiezen'], ['Ctrl + D', 'Kopie plaatsen'], ['R', '90° draaien'], ['Delete', 'Doek weg, daarna het frame'], ['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Shift + Z', 'Opnieuw'], ['Esc', 'Selectie opheffen of sluiten']]} />
         {schrijven && blokken.length > 0 && <button className="fm-knop klein" onClick={() => { if (window.confirm('Alle frames weghalen?')) { bewaar([]); setSel([]); } }}>Alles leeg</button>}
       </div>
       <div className="fm-ws-lijf">

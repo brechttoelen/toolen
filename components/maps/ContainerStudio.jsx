@@ -4,6 +4,7 @@
 import Blok from './blok';
 import { Rij, Schakelaar, DraaiVeld } from './paneelstijl';
 import Info from './info';
+import { Documenten, Meer } from './bouwerkop';
 import { zetKlembord, klembord } from './klembord';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -191,7 +192,8 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
         </div>
         <div className="fm-segment" role="group" aria-label="Weergave"><button type="button" className={zicht === '3d' ? 'aan' : ''} disabled={!gl} title="3D om te bekijken" onClick={() => setZicht('3d')}>3D</button><button type="button" className={zicht === 'plan' ? 'aan' : ''} onClick={() => setZicht('plan')}>Boven</button></div>
         <span style={{ flex: 1 }} />
-        <button className="fm-knop klein" disabled={!gl} onClick={maakPdf}>PDF</button>
+        <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en aanzichten', uit: !gl, onKlik: maakPdf }]} />
+        <Meer toetsen={[['R', 'Kwartslag draaien'], ['Alt + slepen', 'Vrij verschuiven'], ['Ctrl + C / V', 'Deuren en ramen overnemen'], ['Delete', 'Deur, raam of unit weghalen'], ['Esc', 'Selectie opheffen of sluiten']]} />
       </div>
       <div className="fm-ws-lijf">
         <aside className="fm-ws-doeken fm-cb-links">

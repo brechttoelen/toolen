@@ -9,6 +9,7 @@ import Blok from './blok';
 import Info from './info';
 import { Rij, Knoppen, Gevaar, Schakelaar, Samenvatting } from './paneelstijl';
 import TerugKnop from './TerugKnop';
+import { Documenten, Meer } from './bouwerkop';
 import { useBouwerSchild, schildProps } from './bouwerschild';
 import { webglKan } from './StellingStudio';
 import { isUnitEl, isAutoEl, isContainerDeel, unitGroep, containerPrims } from './containerbouw';
@@ -115,6 +116,8 @@ export default function ConceptStudio({ midden, items, elementen, elementenMap, 
   const [zone, setZone] = useState({ x0: -15, y0: -10, x1: 15, y1: 10 }); // de zone die je in 3D ziet (meter rond het klikpunt)
   const [uitgezet, setUitgezet] = useState(() => new Set()); // items in de zone die je niet in 3D wil zien
   const [zicht, setZicht] = useState('beide');
+  const [stap, setStap] = useState('bouwen'); // Bouwen · Nakijken, zoals de andere bouwers
+  const [pdfBezig, setPdfBezig] = useState(false);
   const [tab, setTab] = useState('tent');
   const [sel, setSel] = useState(null);
   const [zoek, setZoek] = useState('');
@@ -392,15 +395,30 @@ export default function ConceptStudio({ midden, items, elementen, elementenMap, 
   const plaat = gekozen?.soort === 'vloer' ? [Math.max(0.1, Number(gekozen.el.breedte_m) || 1), Math.max(0.1, Number(gekozen.el.diepte_m) || 1)] : null;
   const zetMaat = (b, d) => onZet(gekozen.id, { midden: naarGeo(gekozen.mid), rot: -((gekozen.hoek * 180) / Math.PI), breedte: Math.max(plaat[0], b), diepte: Math.max(plaat[1], d) });
 
+  const maakPdf = async () => {
+    if (pdfBezig) return; setPdfBezig(true);
+    try {
+      const [{ bouwerPdf }, drie] = await Promise.all([import('./bouwerPdf'), import('./TentDrieGL')]);
+      await bouwerPdf({ soort: 'concept', titel: 'Concept', maakGroep: (T) => drie.tentGroep(T, prims),
+        kenmerken: Object.keys(TEL_NAAM).filter((k) => telling[k]).map((k) => [TEL_NAAM[k].charAt(0).toUpperCase() + TEL_NAAM[k].slice(1), telling[k]]) });
+    } catch (e) { setMelding(`De PDF lukte niet: ${e?.message || e}`); } finally { setPdfBezig(false); }
+  };
+
   return createPortal(
     <div className="fm fm-ws" role="dialog" aria-label="Conceptbouwer" {...schildProps}>
       <div className="fm-ws-kop">
         <TerugKnop onClick={onSluit} />
         <strong>Conceptbouwer</strong>
+        <div className="fm-segment fm-sb-stappen" role="tablist" aria-label="Stap">
+          {[['bouwen', '1 Bouwen'], ['nakijken', '2 Nakijken']].map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={stap === k} className={stap === k ? 'aan' : ''} onClick={() => setStap(k)}>{n}</button>)}
+        </div>
         <span className="fm-sub">{Object.keys(TEL_NAAM).filter((k) => telling[k]).map((k) => `${telling[k]} ${TEL_NAAM[k]}`).join(' · ') || 'Zone nog leeg'}</span>
         <div className="fm-segment" role="group" aria-label="Weergave">
           {[['3d', '3D'], ['plan', 'Boven'], ['beide', 'Naast elkaar']].map(([k, n]) => <button key={k} type="button" className={zicht === k ? 'aan' : ''} disabled={k !== 'plan' && !gl} onClick={() => setZicht(k)}>{n}</button>)}
         </div>
+        <span style={{ flex: 1 }} />
+        <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en aanzichten van de zone', bezig: pdfBezig, uit: !gl || !in3D.length, onKlik: maakPdf }]} />
+        <Meer toetsen={[['Pijltjes', '10 cm verschuiven (Shift = 1 m)'], ['Alt + slepen', 'Vrij verschuiven'], ['Ctrl + D', 'Nog een ernaast'], ['Delete', 'Weghalen'], ['Esc', 'Sluiten']]} />
       </div>
       <div className="fm-ws-lijf">
         <aside className="fm-ws-doeken fm-cb-links">
@@ -434,6 +452,13 @@ export default function ConceptStudio({ midden, items, elementen, elementenMap, 
         </aside>
         {zicht === 'plan' ? plan2D : zicht === '3d' ? drie : <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', flex: 1, minWidth: 0, gap: 1, background: '#E5E7EB' }}>{plan2D}{drie}</div>}
         <aside className="fm-ws-rechts">
+          {stap === 'nakijken' && (
+            <Blok titel="In deze zone" vast teller={in3D.length || null}>
+              {Object.keys(TEL_NAAM).filter((k) => telling[k]).map((k) => <Rij key={k} label={TEL_NAAM[k].charAt(0).toUpperCase() + TEL_NAAM[k].slice(1)} waarde={telling[k]} />)}
+              {!in3D.length && <div className="fm-sub">Zone nog leeg</div>}
+              <Knoppen><button type="button" className="fm-knop" disabled={pdfBezig || !gl || !in3D.length} onClick={maakPdf}>{pdfBezig ? 'PDF maken…' : 'PDF met 3D en aanzichten'}</button></Knoppen>
+            </Blok>
+          )}
           {gekozen ? (
             <>
               <Samenvatting groot={gekozen.it.naam || gekozen.el?.naam || 'Item'} klein={[SOORT_NAAM[gekozen.soort], gekozen.v ? `verdieping ${gekozen.v}` : '', gekozen.it.groep_id && leden(gekozen).length > 1 ? `groep van ${leden(gekozen).length}` : '', gekozen.inZone ? '' : 'buiten de zone'].filter(Boolean).join(' · ')} />
