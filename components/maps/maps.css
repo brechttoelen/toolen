@@ -4421,7 +4421,8 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 :is(.fm-eigenschappen, .fm-ws-rechts, .fm-lijf) :is(.fm-blok, .fm-sectie, .fm-mobkaart-blok):not(:is(.fm-blok, .fm-sectie, .fm-mobkaart-blok, .fm-paneelkop2, .fm-menu, .fm-appdialoog) *) { border: 0; }
 .fm-kpi { border: 0; background: var(--fm-lijf, #F2F4F7); padding: 8px 10px; gap: 3px; align-items: flex-start; }
 .fm-kpi small { font-size: 12px; }
-.fm-kpi strong { font-size: 20px; font-weight: 600; line-height: 1.1; }
+.fm-kpi strong { font-size: 18px; font-weight: 600; line-height: 1.1; white-space: nowrap; }
+.fm-kpi { padding: 8px; min-width: 0; }
 /* Eén soort label voor fout, waarschuwing en in orde. */
 .fm-label { display: inline-block; align-self: flex-start; padding: 3px 6px; font-size: 12px !important; font-weight: 500; line-height: 1.1; background: #F1F5F9; color: #334155 !important; white-space: nowrap; }
 .fm-label.fout { background: #FEE2E2; color: #991B1B !important; }
