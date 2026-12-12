@@ -29,8 +29,8 @@ export function TentBlok({ it, el, schrijven, onZet, onVloer, onActie, doeken = 
   const items3d = useMemo(() => [...tenten, ...binnen], [sleutel2]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="fm-truss-blok fm-sectie">
-      <button type="button" className="fm-wand-mini" onClick={() => setOpen(true)} title="Tentbouwer openen"><TentDrie it={it} el={el} groep={groep} items={items3d} doekMap={doekMap} vloer={!!it.velden?.vloer} mini /></button>
-      <button className="fm-knop zwart" onClick={() => setOpen(true)}>{schrijven ? (gebouwd ? 'Tent aanpassen in 3D' : 'Tent bouwen in 3D (wanden, dak, deuren)') : 'Tent bekijken'}</button>
+      <button type="button" className="fm-wand-mini" onClick={() => setOpen(true)} title="Openen in tentbouwer"><TentDrie it={it} el={el} groep={groep} items={items3d} doekMap={doekMap} vloer={!!it.velden?.vloer} mini /></button>
+      <button className="fm-knop zwart" onClick={() => setOpen(true)}>{schrijven ? 'Openen in tentbouwer' : 'Bekijken in tentbouwer'}</button>
       <button className="fm-knop" onClick={() => setKijk(true)}>⤢ In 3D bekijken</button>
       {kijk && <Groot3D it={it} el={el} schrijven={schrijven} items={items} elementenMap={new Map([...elementenMap, ...doekMap])} onSluit={() => setKijk(false)} />}
       <span className="fm-sub">{f2(m.B)} × {f2(m.L)} m · zijwand {f2(m.zijH)} m · nok {f2(m.nok)} m · {tentTelling(it, el).filter((x) => x.naam.startsWith('Wand')).reduce((a, x) => a + x.aantal, 0)} wandsegmenten{buren ? ` · gekoppeld aan ${buren} ${buren === 1 ? 'tent' : 'tenten'}` : ''}</span>

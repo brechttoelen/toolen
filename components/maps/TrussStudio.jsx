@@ -689,7 +689,7 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
     <div className="fm fm-ws" role="dialog" aria-label="Trussbouwer" {...schildProps}>
       <div className="fm-ws-kop">
         <TerugKnop onClick={onSluit} />
-        <strong>Trussbouwer · {el.naam}</strong>
+        <strong title={el.naam}>Trussbouwer · {it?.naam || el.naam}</strong>
         <span className="fm-sub">{stukken.length} stukken · {getal(metr)} m truss · {getal(totH)} m hoog</span>
         {gl && <div className="fm-segment" role="group" aria-label="Weergave"><button type="button" className={!beeld ? 'aan' : ''} onClick={() => setBeeld(false)}>Bouwen</button><button type="button" className={beeld ? 'aan' : ''} title="Echte 3D met licht en schaduw (bekijken)" onClick={() => setBeeld(true)}>3D-beeld</button></div>}
         <span style={{ flex: 1 }} />

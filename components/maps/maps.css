@@ -4285,3 +4285,21 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 /* Tentbouwer: aanzicht Boven (groot bovenaanzicht met wanden, spanten en gekoppelde tenten) */
 .fm-tb-boven { flex: 1 1 auto; min-height: 320px; display: flex; align-items: center; justify-content: center; background: #EEF0F3; overflow: hidden; }
 .fm-tb-schema.groot { margin: 0; touch-action: none; }
+
+/* ---------- Bouwerkader (ontwerp P0): één uiterlijk voor alle bouwers ---------- */
+/* Rechte hoeken overal in een bouwer; enkel de pil-schakelaar, keuzerondjes en tellers blijven rond. */
+.fm-ws button, .fm-ws input, .fm-ws select, .fm-ws textarea, .fm-ws label, .fm-ws details, .fm-ws summary, .fm-ws .fm-segment, .fm-ws .fm-knop, .fm-ws .fm-melding, .fm-ws .fm-sectie, .fm-ws .fm-sb-kaart, .fm-ws .fm-cb-kaart,
+.fm-ws-rechts > *, .fm-ws-rechts > * > *, .fm-ws-doeken > *, .fm-ws-doeken > * > *, .fm-ws [class*="-kaart"], .fm-ws [class*="-staal"], .fm-ws [class*="-keuze"], .fm-ws [class*="-drie"], .fm-ws [class*="-zoom"] button { border-radius: 0 !important; }
+.fm-ws .fm-schakel .pil { border-radius: 999px !important; } .fm-ws .fm-schakel .bol { border-radius: 50% !important; }
+.fm-ws input[type="radio"] { border-radius: 50% !important; } .fm-ws .fm-badge { border-radius: 8px !important; }
+/* Kop op één regel: titel kort af als het niet past, feiten krimpen eerst. */
+.fm-ws-kop { flex-wrap: nowrap; min-height: 50px; box-sizing: border-box; }
+.fm-ws-kop > strong { font-size: 14px; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fm-ws-kop > .fm-sub { flex: 0 10 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fm-ws-kop > .fm-segment, .fm-ws-kop > .fm-knop, .fm-ws-kop > button { flex: none; }
+/* Paneel rechts en palet links: centrale paneelstijl. Losse knoppen en velden over de volle breedte. */
+.fm-ws-rechts { width: 296px; background: var(--fm-lijf, #F2F4F7); }
+.fm-ws-rechts .fm-knop:not(.klein), .fm-ws-doeken > .fm-knop { width: 100%; box-sizing: border-box; justify-content: center; }
+.fm-ws-rechts .fm-sb-kaart, .fm-ws-rechts .fm-sectie { background: #fff; border: 1px solid var(--fm-rand, #E4E7EC); }
+/* Het kleine 3D-venster toont geen meldingsband. */
+.fm-sb-drie.klein .fm-sb-drie-melding { display: none; }

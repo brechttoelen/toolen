@@ -178,7 +178,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
     <div className="fm fm-ws" role="dialog" aria-label="Containerbouwer" {...schildProps}>
       <div className="fm-ws-kop">
         <TerugKnop onClick={onSluit} />
-        <strong>Containerbouwer</strong>
+        <strong>Containerbouwer{it?.naam ? ` · ${it.naam}` : ''}</strong>
         <span className="fm-sub">{groep.filter((x) => !x.trap && !x.auto).length === 1 ? '1 unit' : `${groep.filter((x) => !x.trap && !x.auto).length} units`} · {hoog} hoog · ± {getal(kw)} kW</span>
         <div className="fm-segment" role="group" aria-label="Weergave"><button type="button" className={zicht === 'plan' ? 'aan' : ''} onClick={() => setZicht('plan')}>Plan</button><button type="button" className={zicht === '3d' ? 'aan' : ''} disabled={!gl} title="3D om te bekijken" onClick={() => setZicht('3d')}>3D</button></div>
         <span style={{ flex: 1 }} />
@@ -336,7 +336,7 @@ export function ContainerBlok({ it, el, items, elementen, elementenMap, schrijve
   const n = groep.filter((x) => !x.trap && !x.auto).length;
   return (
     <div className="fm-truss-blok fm-sectie">
-      <button className="fm-knop zwart" onClick={() => setOpen(true)}>{schrijven ? 'Containerbouwer' : 'Opstelling bekijken'}</button>
+      <button className="fm-knop zwart" onClick={() => setOpen(true)}>{schrijven ? 'Openen in containerbouwer' : 'Bekijken in containerbouwer'}</button>
       <span className="fm-sub">{n} {n === 1 ? 'unit' : 'units'} · {Math.max(0, ...groep.map((x) => x.v)) + 1} hoog</span>
       {open && <ContainerStudio it={it} el={el} items={items} elementen={elementen} elementenMap={elementenMap} schrijven={schrijven} onActie={onActie} onSluit={() => setOpen(false)} />}
     </div>

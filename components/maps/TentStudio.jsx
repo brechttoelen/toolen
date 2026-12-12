@@ -924,7 +924,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
           {leden.length > 1 && <Blok titel="Dit geheel" vast teller={leden.length} info="Gekoppelde tenten zijn één geheel: klik in beeld op een wand of dak van eender welke tent, of kies de tent hier.">
             {leden.map((l) => <KiesRij key={l.id} label={l.naam} aan={actiefLid === l.id} onWissel={() => kiesLid?.(l.id, { scherm, wand, bereik, ontwerp, klik: null })} />)}
           </Blok>}
-          {scherm !== 'nakijken' && <Blok titel="Bovenaanzicht" vast info={buren.length > 0 ? `Gekoppeld op het plan aan ${buren.map((b) => b.it.naam || b.el?.naam).join(', ')}.${vrij ? ' De doeken sluiten op elkaar aan en worden samen getoond.' : ' De gedeelde zijden zijn open met een regengoot; zet er een wand op voor een tussenwand.'}` : null}>
+          {scherm !== 'nakijken' && zicht !== 'boven' && <Blok titel="Bovenaanzicht" vast info={buren.length > 0 ? `Gekoppeld op het plan aan ${buren.map((b) => b.it.naam || b.el?.naam).join(', ')}.${vrij ? ' De doeken sluiten op elkaar aan en worden samen getoond.' : ' De gedeelde zijden zijn open met een regengoot; zet er een wand op voor een tussenwand.'}` : null}>
           <TentSchema m={m} t={t} gekozen={gekozen} onKies={klik} onDrop={drop} open={open} onInter={m.n > 1 && m.type !== 'vouw' ? zetInter : null} />
           {buren.length > 0 && <span className="fm-sub">Gekoppeld aan {buren.map((b) => b.it.naam || b.el?.naam).join(', ')}</span>}
           </Blok>}

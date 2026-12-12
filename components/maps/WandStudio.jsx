@@ -422,7 +422,7 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
     <div className="fm fm-ws" role="dialog" aria-label="Wandbouwer" {...schildProps} onContextMenu={(e) => { if (plaats) { e.preventDefault(); stopPlaatsen(); } }}>
       <div className="fm-ws-kop">
         <TerugKnop onClick={onSluit} />
-        <strong>Wandbouwer · {el.naam}</strong>
+        <strong title={el.naam}>Wandbouwer · {it?.naam || el.naam}</strong>
         <span className="fm-sub">{blokken.length} frames · {mm(totH)} mm hoog{isVrij(it) ? '' : ' · gevuld volgens de getekende lijn'}</span>
         <span style={{ flex: 1 }} />
         {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Terug (Ctrl + Z)" aria-label="Terug" onClick={terug}>↶</button>}

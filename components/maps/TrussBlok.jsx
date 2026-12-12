@@ -88,7 +88,7 @@ export function TrussBlok({ it, el, schrijven, onZet, doeken = [] }) {
     <div className="fm-truss-blok fm-sectie">
       <TrussVorm it={it} el={el} schrijven={schrijven} zet={zet} onVrij={() => setOpen(true)} />
       {gebouwd && <button type="button" className="fm-wand-mini" onClick={() => setOpen(true)} title="Trussbouwer openen"><TrussZicht it={it} el={el} doeken={doeken} /></button>}
-      <button className="fm-knop zwart" onClick={() => setOpen(true)}>{gebouwd ? (schrijven ? 'Openen in trussbouwer' : 'Truss bekijken') : 'Vrij bouwen in 3D'}</button>
+      <button className="fm-knop zwart" onClick={() => setOpen(true)}>{schrijven ? 'Openen in trussbouwer' : 'Bekijken in trussbouwer'}</button>
       {gebouwd && <button className="fm-knop" onClick={() => setKijk(true)}>⤢ In 3D bekijken</button>}
       {kijk && <Groot3D it={it} el={el} elementenMap={new Map(doeken.map((d) => [d.id, d]))} onSluit={() => setKijk(false)} />}
       {gebouwd && !it.velden.truss.vorm && <span className="fm-sub">{it.velden.truss.stukken.length} stukken: de getekende lijn is enkel nog het ankerpunt.</span>}

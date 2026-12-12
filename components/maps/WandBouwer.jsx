@@ -28,7 +28,7 @@ export default function WandBouwer({ it, el, lengtes, doeken = [], schrijven, on
         <WandZicht it={it} el={el} elementenMap={em} mini />
       </button>
       <div className="fm-sub">{frames.length} frames · {getal(lengte)} m · {mm(totH)} mm hoog · {metDoek ? `${metDoek} met doek` : 'nog geen doeken'}</div>
-      <button className="fm-knop zwart" onClick={() => setOpen(true)}>{schrijven ? 'Wand bouwen en branden' : 'Wand bekijken'}</button>
+      <button className="fm-knop zwart" onClick={() => setOpen(true)}>{schrijven ? 'Openen in wandbouwer' : 'Bekijken in wandbouwer'}</button>
       {heeft3d(it, el) && <button className="fm-knop" onClick={() => setKijk(true)}>⤢ In 3D bekijken</button>}
       {kijk && <Groot3D it={it} el={el} elementenMap={em} onSluit={() => setKijk(false)} />}
       {sleutels.length > 0 && (
