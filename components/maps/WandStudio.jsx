@@ -1,6 +1,6 @@
 'use client';
 import TerugKnop from './TerugKnop';
-import { Documenten, Meer } from './bouwerkop';
+import { Documenten, Meer, EenheidKeuze, useEenheid, maat } from './bouwerkop';
 import dynamic from 'next/dynamic';
 import { webglKan } from './StellingStudio';
 import Blok from './blok';
@@ -417,6 +417,7 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
       await doekenPdfVlak({ doeken: lijst, titel: String(it.velden?.naam || it.naam || el?.naam || 'Wand'), sub: [el?.naam, el?.leverancier].filter(Boolean).join(' · '), maakGroep: (T) => drie.tentGroep(T, pr), voet: 'Maten in mm per frame: de buitenmaat van het frame. Loopt één ontwerp over meerdere frames, dan staat elk frame apart. Afwerking spreek je af met de drukker.' });
     } catch (e) { window.alert(`De PDF lukte niet: ${e?.message || e}`); } finally { setDoekPdfBezig(false); }
   };
+  const eenheid = useEenheid(); // meter of millimeter, gedeeld met de andere bouwers (framenamen blijven in mm)
   const [pdfBezig, setPdfBezig] = useState(false);
   const maakPdf = async () => {
     if (pdfBezig) return; setPdfBezig(true);
@@ -460,7 +461,7 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
       <div className="fm-ws-kop">
         <TerugKnop onClick={onSluit} />
         <strong title={el.naam}>Wandbouwer · {it?.naam || el.naam}</strong>
-        <span className="fm-sub">{blokken.length} frames · {Number(totH).toLocaleString('nl-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m hoog{isVrij(it) ? '' : ' · gevuld volgens de getekende lijn'}</span>
+        <span className="fm-sub">{blokken.length} frames · {maat(totH, eenheid)} hoog{isVrij(it) ? '' : ' · gevuld volgens de getekende lijn'}</span>
         <div className="fm-segment fm-sb-stappen" role="tablist" aria-label="Stap">
           {[['frames', '1 Bouwen'], ['doeken', '2 Branding'], ['nakijken', '3 Nakijken']].map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'aan' : ''} onClick={() => setTab(k)}>{n}{k === 'nakijken' && tekort > 0 && <i className="fm-badge">{tekort}</i>}</button>)}
         </div>
@@ -468,7 +469,7 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
         {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" aria-label="Ongedaan" onClick={terug}>↶</button>}
         {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}>↷</button>}
         <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en de vier aanzichten met maten', bezig: pdfBezig, uit: !blokken.length, onKlik: maakPdf }, { naam: 'Doeken voor de drukker', sub: 'Elk frame met doek, maten in mm', bezig: doekPdfBezig, uit: !blokken.some((x) => x.voor || x.achter), onKlik: maakDoekPdf }]} />
-        <Meer toetsen={[['Shift + klik', 'Meer frames kiezen'], ['Ctrl + A', 'Alles kiezen'], ['Ctrl + D', 'Kopie plaatsen'], ['R', '90° draaien'], ['Delete', 'Doek weg, daarna het frame'], ['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Shift + Z', 'Opnieuw'], ['Esc', 'Selectie opheffen of sluiten']]} />
+        <Meer toetsen={[['Shift + klik', 'Meer frames kiezen'], ['Ctrl + A', 'Alles kiezen'], ['Ctrl + D', 'Kopie plaatsen'], ['R', '90° draaien'], ['Delete', 'Doek weg, daarna het frame'], ['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Shift + Z', 'Opnieuw'], ['Esc', 'Selectie opheffen of sluiten']]}><EenheidKeuze /></Meer>
         {schrijven && blokken.length > 0 && <button className="fm-knop klein" onClick={() => { if (window.confirm('Alle frames weghalen?')) { bewaar([]); setSel([]); } }}>Alles leeg</button>}
       </div>
       <div className="fm-ws-lijf">
@@ -526,7 +527,7 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
           {gekozen.length ? (
             <>
               <div className="fm-ws-rkop"><strong>{f ? `Frame ${f.i + 1}` : `${gekozen.length} frames`}</strong><button className="fm-sluit" aria-label="Selectie opheffen" onClick={() => setSel([])}>×</button></div>
-              {f && <Samenvatting groot={`${mm(f.b)} × ${mm(f.h)} mm`} klein={[I.profiel, f.b > f.h ? 'plat' : '', f.z0 > 0.01 ? `op ${mm(f.z0)} mm` : ''].filter(Boolean).join(' · ')} />}
+              {f && <Samenvatting groot={`${maat(f.b, eenheid, true)} × ${maat(f.h, eenheid)}`} klein={[I.profiel, f.b > f.h ? 'plat' : '', f.z0 > 0.01 ? `op ${maat(f.z0, eenheid)}` : ''].filter(Boolean).join(' · ')} />}
               {schrijven && (
                 <Blok titel="Bewerken" vast><Knoppen>
                   <button className="fm-knop klein" title="90° draaien (R)" onClick={() => wijzigSel((l) => draaiGroep(l, 90))}>↻ 90°</button>
@@ -570,7 +571,7 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
                           <button className={!een ? 'aan' : ''} title="Elk frame een eigen doek" onClick={() => een && overSel(false)}>Per frame</button>
                           <button className={een ? 'aan' : ''} title="Eén groot doek over alle gekozen frames" onClick={() => !een && overSel(true)}>Eén doek</button>
                         </div>
-                        {een && o?.b && <div className="fm-sub">Doek van {mm(o.b)} × {mm(o.h)} mm over {gekozen.length} frames</div>}
+                        {een && o?.b && <div className="fm-sub">Doek van {maat(o.b, eenheid, true)} × {maat(o.h, eenheid)} over {gekozen.length} frames</div>}
                       </>
                     );
                   })()}

@@ -3,7 +3,7 @@ import Info from './info';
 import Blok from './blok';
 import { Rij, Chips, Schakelaar, KiesRij } from './paneelstijl';
 import TerugKnop from './TerugKnop';
-import { Documenten, Meer } from './bouwerkop';
+import { Documenten, Meer, EenheidKeuze, useEenheid, maat } from './bouwerkop';
 import { zetKlembord, klembord } from './klembord';
 
 // Tentbouwer: de vorm van een tent in 3D. Sleep een wand op een zijde (of klik), kies het dak per travee.
@@ -107,6 +107,8 @@ export function TentDuim({ el, maat = 40, terugval = null }) {
   return <TentFotoBeeld prims={prims} sleutel={`duim|${el.id}|${el.updated_at || ''}`} maat={maat} terugval={terugval} />;
 }
 // De tent als lijst van tekenstukken: SVG-lagen (2D-weergave) en dezelfde stukken in wereldcoördinaten (3D).
+// Kleur van de tentvloer in het beeld (los van het vloerelement): donker zoals bij Altiro, grijs of licht hout.
+const VLOERKLEUR = { donker: '#3B3F45', grijs: '#9AA0A6', hout: '#D2B48C' };
 export function tentTeken({ it, el, tent, groep = null, items = null, doekMap = new Map(), vloer = false, mini = false, kies, dakKies, drop, gekozen = null, gekozenPan = null, kiesLid = null }, { stand = [32, 24], zoom = 1, schuif = [0, 0], maat = { w: 600, h: 400 }, clipPre = 'tg', over = null } = {}) {
   const t0 = tent || it?.velden?.tent || {};
   // De groep: deze tent (met de tent uit de bouwer) en de tenten die er op het plan aan gekoppeld zijn.
@@ -219,7 +221,7 @@ export function tentTeken({ it, el, tent, groep = null, items = null, doekMap = 
     const lf = t.luifel || {}; const lV = Number(lf.V) || 0; const lA = Number(lf.A) || 0;
     // Vloer (verhoogd: met zijkant, zichtbaar door transparante wanden).
     if (g.vl || vh > 0) {
-      const vkl = typeof g.vl === 'object' && g.vl ? stukKleur(g.vl) : '#C9A26B';
+      const vkl = VLOERKLEUR[t.vloerKleur] || (typeof g.vl === 'object' && g.vl ? stukKleur(g.vl) : '#C9A26B');
       const z = Math.max(0.06, vh); vlak((m.type === 'sail' ? sailOmtrek(m).slice(0, -1) : [[0, 0], [m.L, 0], [m.L, m.B], [0, m.B]]).map(([x, y]) => [x, y, z]), vkl, '#8A6A45', geen, -0.5);
       if (vh > 0.1) { const e = 0.06; const c = [[e, e], [m.L - e, e], [m.L - e, m.B - e], [e, m.B - e]]; for (let k = 0; k < 4; k++) { const p = c[k]; const q = c[(k + 1) % 4]; vlak([[...p, 0], [...q, 0], [...q, z], [...p, z]], '#A9844F', '#8A6A45', geen, 0.3); } }
     }
@@ -763,6 +765,8 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
   // Kopiëren en plakken van de opmaak van een wand of paneel (Ctrl + C / Ctrl + V), ook naar een gekoppelde tent.
   // Branding werkt zoals in de stellingbouwer: in die stap staat het doek meteen klaar, je kiest een ontwerp en klikt een zijde.
   useEffect(() => { if (scherm === 'branding' && schrijven) setWand((w) => w || 'doek'); }, [scherm]); // eslint-disable-line react-hooks/exhaustive-deps
+  const eenheid = useEenheid();
+  const [drieWeg, setDrieWeg] = useState(false); // het kleine 3D-venster in Boven en Grondplan kan weg als het in de weg zit
   const [melding, setMelding] = useState(''); const meldT = useRef(null);
   const meld = (x) => { setMelding(x); clearTimeout(meldT.current); meldT.current = setTimeout(() => setMelding(''), 2600); };
   useEffect(() => () => clearTimeout(meldT.current), []);
@@ -795,6 +799,8 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
         return { L: Math.hypot(sg.b[0] - sg.a[0], sg.b[1] - sg.a[1]), H: m.zijH, soort: 'Zijwand', kant: segNaam(k, m), ontwerp: doekMap.get(id)?.naam || '', midden: null, n: null }; }).filter(Boolean);
       // Doek over een hele gevel: bij een kadertent de puntgevel (zijwand tot nok), anders de rechthoek tot de nok.
       for (const [z, id] of doekGevels) lijst.push({ L: m.B, H: m.nok, top: m.type === 'kader' ? [[0, m.zijH], [m.B / 2, m.nok], [m.B, m.zijH]] : null, soort: z === 'V' ? 'Voorgevel' : z === 'A' ? 'Achtergevel' : 'Tussengevel', kant: m.type === 'kader' ? 'hele gevel' : 'hele gevel, rechthoek tot de nok', ontwerp: doekMap.get(id)?.naam || '', midden: null, n: null });
+      // Signing frames: één banner per doorlopend kader (ook over de gekoppelde tent heen), met de bestelmaat van de banner.
+      try { for (const r of frameRuns(frameLeden({ ...it, velden: { ...(it.velden || {}), tent: t } }, el, groep))) { const bm = bannerMaat(r.len); if (bm.l > 0.05) lijst.push({ L: bm.l, H: bm.h, soort: 'Signing frame', kant: r.delen?.length > 1 ? `${r.delen.length} segmenten doorlopend` : 'boven de dakrand', ontwerp: doekMap.get(r.doek)?.naam || '', midden: null, n: null }); } } catch { /* zonder frames */ }
       await doekenPdfVlak({ doeken: lijst, titel: String(it.velden?.naam || it.naam || el?.naam || 'Tent'), sub: [el?.naam, el?.leverancier].filter(Boolean).join(' · '), maakGroep: (T) => drie.tentGroep(T, prims), voet: 'Maten in mm: breedte van het segment en hoogte van de zijwand. De tentbouwer bevestigt de juiste maat en afwerking van het doek.' });
     } catch (e) { window.alert(`De PDF lukte niet: ${e?.message || e}`); } finally { setDoekPdfBezig(false); }
   };
@@ -838,7 +844,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
       <div className="fm-ws-kop">
         <TerugKnop onClick={onSluit} />
         <strong title={el?.naam || ''}>Tentbouwer · {it.naam || el?.naam}</strong>
-        <span className="fm-sub">{getal(m.B)} × {getal(m.L)} m · {getal(m.L * m.B, 1)} m² · zijwand {getal(m.zijH)} m · nok {getal(m.nok)} m</span>
+        <span className="fm-sub">{maat(m.B, eenheid, true)} × {maat(m.L, eenheid)} · {getal(m.L * m.B, 1)} m² · zijwand {maat(m.zijH, eenheid)} · nok {maat(m.nok, eenheid)}</span>
         <div className="fm-segment fm-sb-stappen" role="tablist" aria-label="Stap">
           {[['bouwen', '1 Bouwen'], ['branding', '2 Branding'], ['nakijken', '3 Nakijken']].map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={scherm === k} className={scherm === k ? 'aan' : ''} title={`${n.slice(2)} (toets ${n[0]})`} onClick={() => setScherm(k)}>{n}{k === 'nakijken' && meldingen.length > 0 && <i className="fm-badge">{meldingen.length}</i>}</button>)}
         </div>
@@ -846,8 +852,8 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
         {scherm === 'bouwen' && <div className="fm-segment">{[['3d', '3D'], ['boven', 'Boven'], ['vloer', 'Grondplan']].map(([k, n]) => <button key={k} type="button" className={zicht === k ? 'aan' : ''} title={k === 'vloer' ? 'Terras, podium of rijplaten met losse elementen leggen: slepen en plaatsen' : k === 'boven' ? 'Bovenaanzicht: wanden kiezen of er iets op slepen, intergevels plaatsen en verslepen' : undefined} onClick={() => setZicht(k)}>{n}</button>)}</div>}
         {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" aria-label="Ongedaan" onClick={terug}>↶</button>}
         {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}>↷</button>}
-        <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en de vier aanzichten met maten', bezig: pdfBezig, onKlik: maakPdf }, { naam: 'Doeken voor de drukker', sub: 'Bedrukte zijwanden en geveldoeken, maten in mm', bezig: doekPdfBezig, uit: !doekZijden.length && !doekGevels.length, onKlik: maakDoekPdf }]} />
-        <Meer toetsen={[['1 · 2 · 3', 'Bouwen · Branding · Nakijken'], ['V', 'Kiezen'], ['Ctrl + C / V', 'Opmaak van wand of paneel overnemen'], ['Delete', 'Wand of dakvlak terug naar standaard'], ['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Shift + Z', 'Opnieuw'], ['Esc', 'Selectie opheffen of sluiten']]} />
+        <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en de vier aanzichten met maten', bezig: pdfBezig, onKlik: maakPdf }, { naam: 'Doeken voor de drukker', sub: 'Zijwanden, geveldoeken en signing frames, maten in mm', bezig: doekPdfBezig, uit: !doekZijden.length && !doekGevels.length && !Object.keys(t.frames || {}).length, onKlik: maakDoekPdf }]} />
+        <Meer toetsen={[['1 · 2 · 3', 'Bouwen · Branding · Nakijken'], ['V', 'Kiezen'], ['Ctrl + C / V', 'Opmaak van wand of paneel overnemen'], ['Delete', 'Wand of dakvlak terug naar standaard'], ['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Shift + Z', 'Opnieuw'], ['Esc', 'Selectie opheffen of sluiten']]}><EenheidKeuze /></Meer>
       </div>
       <div className="fm-ws-lijf">
         <aside className="fm-ws-doeken fm-sb-palet">
@@ -917,6 +923,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
               {onActie && <label className="fm-veld">Vloer van het terras<select disabled={!schrijven} value={t.terrasVloer || ''} onChange={(e) => zet({ ...t, terrasVloer: e.target.value || undefined })}><option value="">Enkel in 3D</option>{vloeren.map((e) => <option key={e.id} value={e.id}>{e.naam}</option>)}</select></label>}
             </>;
           })()}
+          <label className="fm-veld">Kleur vloer<select disabled={!schrijven} value={t.vloerKleur || ''} onChange={(e) => zet({ ...t, vloerKleur: e.target.value || undefined })}><option value="">Zoals de vloer zelf</option><option value="donker">Donker (antraciet)</option><option value="grijs">Grijs</option><option value="hout">Licht hout</option></select></label>
           <label className="fm-veld">Verhoogde vloer (m, 0 = op de grond)<input type="number" step="0.05" min="0" max="2" disabled={!schrijven} value={t.vloerH ?? 0} onChange={(e) => zet({ ...t, vloerH: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })} /></label>
           <div className="fm-sub">Terras: diepte per zijde (m). Leuning en trap komen er vanzelf bij.</div>
           <div className="fm-tb-terras">{[['V', 'Voor'], ['A', 'Achter'], ['L', 'Links'], ['R', 'Rechts']].map(([z, n]) => <label key={z}>{n}<input type="number" step="0.5" min="0" max="10" disabled={!schrijven} value={t.terras?.[z] ?? 0} onChange={(e) => zetTerras(z, e.target.value)} /></label>)}</div>
@@ -956,7 +963,8 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
             onZet={(l) => zet({ ...t, stukken: l.length ? l : undefined })} />}
           {zicht === 'boven' && <BovenVak>{(maat) => <TentSchema groot={maat} m={m} t={t} gekozen={gekozen} onKies={klik} onDrop={drop} open={open} onInter={schrijven && m.n > 1 && m.type !== 'vouw' ? zetInter : null}
             onSleepInter={schrijven && m.n > 1 && modulair ? verplaatsInter : null} buren={(groep || []).slice(1).map((g) => [[0, 0], [g.m.L, 0], [g.m.L, g.m.B], [0, g.m.B]].map(g.T))} onBuur={kiesLid ? (k) => kiesLid(groep?.[k + 1]?.it?.id, { scherm, wand, bereik, ontwerp, klik: null }) : null} />}</BovenVak>}
-          <div className={`fm-sb-drie fm-tb-drie${zicht === 'vloer' || zicht === 'boven' ? ' klein' : ''}`}>
+          {(zicht === 'vloer' || zicht === 'boven') && <button type="button" className="fm-knop klein fm-tb-drieknop" aria-pressed={!drieWeg} onClick={() => setDrieWeg((x) => !x)}>{drieWeg ? '3D tonen' : '3D verbergen'}</button>}
+          <div className={`fm-sb-drie fm-tb-drie${zicht === 'vloer' || zicht === 'boven' ? ' klein' : ''}`} style={(zicht === 'vloer' || zicht === 'boven') && drieWeg ? { display: 'none' } : undefined}>
             <span className="fm-sb-drie-melding">{MELDING_TENT}</span>
             {scherm === 'bouwen' && schrijven && !startWeg && (
               <div className="fm-sb-startscherm">

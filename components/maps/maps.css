@@ -4354,3 +4354,14 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 .fm-ws details.fm-sb-start > :not(summary), .fm-ws details.fm-sb-teken > :not(summary) { margin-left: 14px; margin-right: 14px; }
 .fm-ws details.fm-sb-start[open], .fm-ws details.fm-sb-teken[open] { padding-bottom: 12px; }
 .fm-ws details.fm-sb-meer[open] > .fm-sb-kaart { border-left: 0; border-right: 0; border-bottom: 0; }
+
+/* Tentbouwer: knop om het kleine 3D-venster in Boven en Grondplan te verbergen */
+.fm-ws .fm-tb-drieknop { position: absolute; right: 12px; bottom: 188px; z-index: 4; width: auto; }
+.fm-ws .fm-tb-drieknop[aria-pressed="false"] { bottom: 12px; }
+.fm-ws .fm-sb-drie.fm-tb-drie.klein { width: 220px; height: 144px; }
+.fm-ws .fm-tb-drieknop[aria-pressed="true"] { bottom: 162px; }
+
+/* Keuze meter of millimeter in het menu Meer */
+.fm-bw-eenheid { padding: 10px 12px 4px; display: grid; gap: 6px; font-size: 12px; }
+.fm-bw-eenheid .fm-segment { display: grid; grid-template-columns: 1fr 1fr; }
+.fm-bw-eenheid .fm-segment button { width: 100%; }

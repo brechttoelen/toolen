@@ -2,7 +2,7 @@
 
 // Kopknoppen die elke bouwer deelt: Documenten (alle PDF's op één plek) en Meer (sneltoetsen).
 // Zo staan dezelfde dingen in elke bouwer op dezelfde plek, met dezelfde woorden.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 function KopMenu({ titel, breed = 250, children }) {
   const [open, setOpen] = useState(false); const ref = useRef(null);
@@ -49,4 +49,20 @@ export function Meer({ toetsen = [], children = null }) {
       )}
     </KopMenu>
   );
+}
+
+// ---- Maten in meter of millimeter: één keuze voor alle bouwers, bewaard in de browser ----
+const EENHEID_SLEUTEL = 'fm-bouwer-eenheid'; const luisteraars = new Set();
+const leesEenheid = () => { try { return window.localStorage.getItem(EENHEID_SLEUTEL) === 'mm' ? 'mm' : 'm'; } catch { return 'm'; } };
+export const zetEenheid = (e) => { try { window.localStorage.setItem(EENHEID_SLEUTEL, e === 'mm' ? 'mm' : 'm'); } catch { /* geen opslag: geldt tot je de pagina sluit */ } for (const f of luisteraars) f(); };
+export function useEenheid() { return useSyncExternalStore((f) => { luisteraars.add(f); return () => luisteraars.delete(f); }, leesEenheid, () => 'm'); }
+// maat(1.036, 'm') → "1,04 m" · maat(1.036, 'mm') → "1036 mm". los = zonder de eenheid erachter.
+export function maat(v, eenheid = 'm', los = false) {
+  const n = Number(v) || 0;
+  const t = eenheid === 'mm' ? Math.round(n * 1000).toLocaleString('nl-BE', { useGrouping: false }) : n.toLocaleString('nl-BE', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  return los ? t : `${t} ${eenheid}`;
+}
+export function EenheidKeuze() {
+  const e = useEenheid();
+  return <div className="fm-bw-eenheid"><b>Maten in</b><div className="fm-segment" role="group" aria-label="Maten in">{[['m', 'Meter'], ['mm', 'Millimeter']].map(([k, n]) => <button key={k} type="button" className={e === k ? 'aan' : ''} onClick={() => zetEenheid(k)}>{n}</button>)}</div></div>;
 }

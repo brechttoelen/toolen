@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import TerugKnop from './TerugKnop';
-import { Documenten, Meer } from './bouwerkop';
+import { Documenten, Meer, EenheidKeuze, useEenheid, maat } from './bouwerkop';
 import { zetKlembord, klembord } from './klembord';
 import { useBouwerSchild, schildProps } from './bouwerschild';
 import { DoekKnop, DoekTegels } from './doekkiezer';
@@ -188,6 +188,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
   const naarStap = (k) => { setScherm(k); setSel([]); setTip(''); setBeeld(k === 'nakijken' && gl); if (k !== 'branding') setSelDoek(null); };
   const ontwNaam = (id) => (id ? ontwerpen.find((o) => o.id === id)?.naam || 'Ontwerp' : 'Wit canvas');
   const nieuwDoek = (vak) => ({ id: nieuwId(), vak, wijze: 'in', voor: null, achter: null });
+  const eenheid = useEenheid();
   const [doekPdfBezig, setDoekPdfBezig] = useState(false);
   const maakDoekPdf = async () => {
     if (doekPdfBezig) return; setDoekPdfBezig(true);
@@ -219,7 +220,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
       <div className="fm-ws-kop">
         <TerugKnop onClick={onSluit} />
         <strong title={el.naam}>Trussbouwer · {it?.naam || el.naam}</strong>
-        <span className="fm-sub">{stukken.length ? `${getal(buiten[0])} × ${getal(Math.max(B, buiten[1]))} × ${getal(totH)} m · ${getal(metr)} m truss` : 'Nog leeg'}</span>
+        <span className="fm-sub">{stukken.length ? `${maat(buiten[0], eenheid, true)} × ${maat(Math.max(B, buiten[1]), eenheid, true)} × ${maat(totH, eenheid)} · ${getal(metr)} m truss` : 'Nog leeg'}</span>
         <div className="fm-segment fm-sb-stappen" role="tablist" aria-label="Stap">
           {[['bouwen', '1 Bouwen'], ['branding', '2 Branding'], ['nakijken', '3 Nakijken']].map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={scherm === k} className={scherm === k ? 'aan' : ''} onClick={() => naarStap(k)}>{n}{k === 'nakijken' && meldingen.length > 0 && <i className="fm-badge">{meldingen.length}</i>}</button>)}
         </div>
@@ -227,7 +228,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
         {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" aria-label="Ongedaan" onClick={terug}>↶</button>}
         {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}>↷</button>}
         <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en de vier aanzichten met maten', bezig: pdfBezig, uit: !stukken.length, onKlik: maakPdf }, { naam: 'Doeken voor de drukker', sub: 'Genummerde doeken met maten in mm', bezig: doekPdfBezig, uit: !doekenNu.length, onKlik: maakDoekPdf }]} />
-        <Meer toetsen={[['Ctrl + A', 'Alles kiezen'], ['Shift + klik', 'Doek over de hele lijn'], ['Ctrl + C / V', 'Opmaak van een doek overnemen'], ['Delete', 'Doek of stuk weghalen'], ['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Shift + Z', 'Opnieuw'], ['Esc', 'Selectie opheffen of sluiten']]} />
+        <Meer toetsen={[['Ctrl + A', 'Alles kiezen'], ['Shift + klik', 'Doek over de hele lijn'], ['Ctrl + C / V', 'Opmaak van een doek overnemen'], ['Delete', 'Doek of stuk weghalen'], ['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Shift + Z', 'Opnieuw'], ['Esc', 'Selectie opheffen of sluiten']]}><EenheidKeuze /></Meer>
       </div>
       <div className="fm-ws-lijf">
         <aside className="fm-ws-doeken">
