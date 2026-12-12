@@ -165,6 +165,10 @@ const PADEN = {
   "route": "<path d=\"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0\" /><path d=\"M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4\" /><path d=\"M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5\" />", // route
   "notitie": "<path d=\"M13 20l7 -7\" /><path d=\"M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7\" />", // note
   "concept": "<path d=\"M6 17.6l-2 -1.1v-2.5\" /><path d=\"M4 10v-2.5l2 -1.1\" /><path d=\"M10 4.1l2 -1.1l2 1.1\" /><path d=\"M18 6.4l2 1.1v2.5\" /><path d=\"M20 14v2.5l-2 1.12\" /><path d=\"M14 19.9l-2 1.1l-2 -1.1\" /><path d=\"M12 12l2 -1.1\" /><path d=\"M18 8.6l2 -1.1\" /><path d=\"M12 12l0 2.5\" /><path d=\"M12 18.5l0 2.5\" /><path d=\"M12 12l-2 -1.12\" /><path d=\"M6 8.6l-2 -1.1\" />", // cube-3d-sphere
+  "chevronrechts": "<path d=\"M9 6l6 6l-6 6\" />", // chevron-right
+  "sluit": "<path d=\"M18 6l-12 12\" /><path d=\"M6 6l12 12\" />", // x
+  "hulp": "<path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\" /><path d=\"M12 17l0 .01\" /><path d=\"M12 13.5a1.5 1.5 0 0 1 1 -1.5a2.6 2.6 0 1 0 -3 -4\" />", // help
+  "min": "<path d=\"M5 12l14 0\" />", // minus
   // Bouwers en tenttypes: eigen tekeningen naar het echte materiaal (12-12-2026).
   "bouw-unit": "<path d=\"M3 6h18v13h-18z\" /><path d=\"M3 8.5h18\" /><path d=\"M6 19v-7.5h4v7.5\" /><path d=\"M13 11.5h5.5v4h-5.5z\" /><path d=\"M5 19v2\" /><path d=\"M19 19v2\" />",
   "bouw-wand": "<path d=\"M3 4h18v14h-18z\" /><path d=\"M9 4v14\" /><path d=\"M15 4v14\" /><path d=\"M3 14.5l4 -4l3.5 3.5l3 -2.5l7.5 5\" /><path d=\"M17.5 7.5v.01\" /><path d=\"M5 18v2.5\" /><path d=\"M19 18v2.5\" /><path d=\"M3 20.5h4\" /><path d=\"M17 20.5h4\" />",

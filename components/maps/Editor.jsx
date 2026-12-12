@@ -5707,12 +5707,12 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           const i = dagOpties.findIndex((x) => x.k === standDag);
           return (
             <div className={`fm-standkeuze ${standDag ? 'aan' : ''}`} role="group" aria-label="Stand op een dag">
-              <button className="fm-knop" disabled={!standDag || i <= 0} onClick={() => setStandDag(dagOpties[i - 1].k)} aria-label="Vorige dag" title="Vorige dag">‹</button>
+              <button className="fm-knop" disabled={!standDag || i <= 0} onClick={() => setStandDag(dagOpties[i - 1].k)} aria-label="Vorige dag" title="Vorige dag"><Icoon naam="chevronlinks" maat={16} /></button>
               <select value={standDag || ''} onChange={(e) => setStandDag(e.target.value || null)} aria-label="Wat staat er op" title="Toon wat er op een dag staat, volgens de planning">
                 <option value="">Alle dagen</option>
                 {['opbouw', 'wedstrijd', 'afbraak'].map((fz) => { const l = dagOpties.filter((x) => x.fase === fz); return l.length ? <optgroup key={fz} label={FASE_NAAM[fz]}>{l.map((x) => <option key={x.k} value={x.k}>{x.naam}{x.plus || x.min ? `   +${x.plus}  −${x.min}` : ''}</option>)}</optgroup> : null; })}
               </select>
-              <button className="fm-knop" disabled={i >= dagOpties.length - 1} onClick={() => setStandDag(dagOpties[i + 1].k)} aria-label="Volgende dag" title="Volgende dag">›</button>
+              <button className="fm-knop" disabled={i >= dagOpties.length - 1} onClick={() => setStandDag(dagOpties[i + 1].k)} aria-label="Volgende dag" title="Volgende dag"><Icoon naam="chevronrechts" maat={16} /></button>
             </div>
           );
         })()}
@@ -5745,11 +5745,11 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                     return (
                       <div className="fm-veld">Luchtfoto Vlaanderen
                         <div className="fm-fotojaar">
-                          <button type="button" className="fm-knop klein" disabled={i <= 0} aria-label="Vorige opname" onClick={() => kies(keys[i - 1])}>‹</button>
+                          <button type="button" className="fm-knop klein" disabled={i <= 0} aria-label="Vorige opname" onClick={() => kies(keys[i - 1])}><Icoon naam="chevronlinks" maat={16} /></button>
                           <select aria-label="Luchtfoto Vlaanderen" value={nu} onChange={(e) => kies(e.target.value)}>
                             {['Winter', 'Zomer'].map((gr) => <optgroup key={gr} label={gr}>{Object.entries(FOTO_VL).filter(([, v]) => v.groep === gr).map(([k, v]) => <option key={k} value={k}>{v.naam}</option>)}</optgroup>)}
                           </select>
-                          <button type="button" className="fm-knop klein" disabled={i >= keys.length - 1} aria-label="Volgende opname" onClick={() => kies(keys[i + 1])}>›</button>
+                          <button type="button" className="fm-knop klein" disabled={i >= keys.length - 1} aria-label="Volgende opname" onClick={() => kies(keys[i + 1])}><Icoon naam="chevronrechts" maat={16} /></button>
                         </div>
                         <span className="fm-sub">Schaduw ophelderen</span>
                         <div className="fm-segment">{SCHADUW.map(([k, n]) => <button key={k} type="button" className={sch === k ? 'aan' : ''} onClick={() => zetInst({ schaduw: k || undefined })}>{n}</button>)}</div>
@@ -6194,7 +6194,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             return (
               <div className="fm-isobalk fm-binnenbalk" role="toolbar" aria-label="Binnenplan">
                 <button onClick={sluitBinnen} title="Terug naar het hele plan">Plan</button>
-                <span aria-hidden="true">›</span>
+                <span aria-hidden="true" style={{ display: 'flex' }}><Icoon naam="chevronrechts" maat={14} /></span>
                 <strong>{host.naam || hel?.naam || 'Gebouw'}</strong>
                 <span className="fm-segment" style={{ width: 'auto' }}>
                   {vs.map((v) => <button key={v.id} className={binnen.verd === v.id ? 'aan' : ''} title="Dubbelklik om de naam te wijzigen" onClick={() => setBinnen({ host: host.id, verd: v.id })} onDoubleClick={async () => { if (!schrijven) return; const t = await vraagTekst('Naam van de verdieping', v.naam); if (t) zetVs(vs.map((x) => (x.id === v.id ? { ...x, naam: t } : x))); }}>{v.naam}{n(v.id) ? ` · ${n(v.id)}` : ''}</button>)}
@@ -6220,7 +6220,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             return (
               <div className="fm-isobalk" role="toolbar" aria-label="Groep bewerken">
                 <button onClick={() => setIso(null)} title="Terug naar het hele plan">Plan</button>
-                <span aria-hidden="true">›</span>
+                <span aria-hidden="true" style={{ display: 'flex' }}><Icoon naam="chevronrechts" maat={14} /></span>
                 <input value={naam} placeholder="Naam van de groep" disabled={!schrijven} onChange={(e) => wijzigPlan({ instellingen: { ...(plan.instellingen || {}), groepen: { ...groepen, [iso]: { ...(groepen[iso] || {}), naam: e.target.value } } } })} aria-label="Naam van de groep" />
                 <span className="fm-sub">{items.filter((x) => x.groep_id === iso).length} items · nieuw getekende items horen bij de groep</span>
                 <button className="zwart" onClick={() => setIso(null)}>Klaar</button>
@@ -6469,7 +6469,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             <div className="fm-metingen-chip fm-klembord-chip">
               <span>{klembord.n} gekopieerd{klembord.van && klembord.van !== plan.naam ? ` uit ${klembord.van}` : ''}</span>
               <button onClick={() => plakRef.current?.()} title="Plakken waar je muis was, of in het midden (Ctrl V)">Plakken</button>
-              <button onClick={() => { setKlembord(null); try { localStorage.removeItem('fm-klembord'); } catch {} }} aria-label="Klembord leegmaken">×</button>
+              <button onClick={() => { setKlembord(null); try { localStorage.removeItem('fm-klembord'); } catch {} }} aria-label="Klembord leegmaken"><Icoon naam="sluit" maat={14} /></button>
             </div>
           )}
           {metingen.length > 0 && (
@@ -6813,7 +6813,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
         <div className="uitleg"><strong>{typeof signZet === 'string' ? `Bord ${signZet}` : signZet ? 'Bordpunt' : (gTool(gereedschap)?.naam || (gereedschap === 'bouwer' ? 'Bouwer plaatsen' : ''))}</strong><span className="fm-sub" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{typeof signZet === 'string' ? 'Klik op de kaart, aan de kant van de weg waar het bord staat' : signZet ? wrTool('bordpunt')?.uitleg : (wrTools?.find((t) => gereedschap === t.id || (t.element && gereedschap === 'element' && gekozenElement && t.element(gekozenElement)))?.uitleg) || UITLEG[gereedschap]}</span></div>
         <div className="vak" ref={posRef} />
         <button className={`fm-optiesknop${uitgebreid ? ' aan' : ''}`} aria-pressed={uitgebreid} title="Eenvoudig toont enkel wat je meestal nodig hebt. Alle opties toont ook de zeldzame." onClick={() => setUitgebreid(!uitgebreid)}>{uitgebreid ? 'Alle opties' : 'Eenvoudig'}</button>
-        <button data-menuknop onClick={(e) => { e.stopPropagation(); setMenu(menu === 'hulp' ? null : 'hulp'); }} title="Hulp en sneltoetsen">?</button>
+        <button data-menuknop onClick={(e) => { e.stopPropagation(); setMenu(menu === 'hulp' ? null : 'hulp'); }} title="Hulp en sneltoetsen" aria-label="Hulp en sneltoetsen"><Icoon naam="hulp" maat={16} /></button>
         {menu === 'hulp' && <HulpMenu />}
         <button data-menuknop className={snapAan ? 'aan' : ''} onClick={(e) => { e.stopPropagation(); setMenu(menu === 'snap' ? null : 'snap'); }}>Snappen · {snapAan}</button>
         {menu === 'snap' && (

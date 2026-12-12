@@ -4406,3 +4406,10 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 .fm-statusbalk .fm-wr-cijfers strong { display: flex; align-items: center; padding: 0 12px; }
 .fm-statusbalk .fm-wr-cijfers .cijfer { display: flex; align-items: center; padding: 0 12px; border-left: 1px solid #E2E8F0; color: #0F172A; white-space: nowrap; }
 .fm-statusbalk button { font-size: 12px; }
+/* Sluitknoppen: het kruisje is een icoon uit de bibliotheek (Tabler x) in plaats van het letterteken ×. */
+.fm-sluit:not(:has(svg)) { font-size: 0 !important; display: inline-flex; align-items: center; justify-content: center; }
+.fm-sluit:not(:has(svg))::before { content: ''; width: 16px; height: 16px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'%3E%3Cpath d='M18 6l-12 12'/%3E%3Cpath d='M6 6l12 12'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'%3E%3Cpath d='M18 6l-12 12'/%3E%3Cpath d='M6 6l12 12'/%3E%3C/svg%3E") center / contain no-repeat; }
+.fm-topbalk .fm-knop:has(> svg:only-child), .fm-fotojaar .fm-knop { display: inline-flex; align-items: center; justify-content: center; }
+.fm-statusbalk button { display: inline-flex; align-items: center; }
