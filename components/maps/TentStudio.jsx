@@ -664,6 +664,13 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
   const doekMap = useMemo(() => new Map(ontwerpen.map((d) => [d.id, d])), [ontwerpen]);
   const open = groep?.[0]?.open || new Set();
   const telling = useMemo(() => tentTelling({ ...it, velden: { ...(it.velden || {}), tent: t } }, el, open, groep), [it, el, t, open, groep]);
+  // Materiaalstaat van het geheel: deze tent plus de gekoppelde tenten (een doorlopend signing frame telt enkel bij deze tent).
+  const [staatGeheel, setStaatGeheel] = useState(true);
+  const tellingGeheel = useMemo(() => {
+    const som = new Map(telling.map((x) => [x.naam, x.aantal]));
+    for (const g of (groep || []).slice(1)) for (const x of tentTelling(g.it, g.el, g.open || new Set(), null)) som.set(x.naam, (som.get(x.naam) || 0) + x.aantal);
+    return [...som.entries()].map(([naam, aantal]) => ({ naam, aantal }));
+  }, [telling, groep]);
   const segs = tentSegmenten(m, t);
   const meldingen = useMemo(() => [...tentMeldingen(m, t, segs, standaardWand(m)), ...groepMeldingen(m, groep)], [t, m.L, m.B, m.n, m.type, groep]); // eslint-disable-line react-hooks/exhaustive-deps
   const setScherm = (k) => { setScherm0(k); if (k !== 'bouwen') setZicht('3d'); if (k === 'branding') setWand((w) => (w === 'doek' || w === 'frame' ? w : 'doek')); else if (k === 'bouwen') setWand((w) => (w === 'doek' || w === 'frame' ? null : w)); };
@@ -1029,7 +1036,8 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
             ))}
           </Blok>}
           {scherm === 'nakijken' && <Blok titel="Materiaalstaat" vast info="Een schatting om mee te plannen. De tentbouwer bepaalt de constructie, de verankering en de ballast.">
-          <>{[...telling, ...Object.values((t.stukken || []).reduce((acc, x) => { const e = elementen.find((q) => q.id === x.el); const n = e?.naam || 'Vloerstuk'; acc[n] = { naam: n, aantal: (acc[n]?.aantal || 0) + 1 }; return acc; }, {}))].map((x) => <Rij key={x.naam} label={x.naam} waarde={x.aantal} />)}</>
+          {leden.length > 1 && <div className="fm-segment" role="group" aria-label="Materiaalstaat van">{[[true, 'Het geheel'], [false, 'Deze tent']].map(([k, n]) => <button key={n} type="button" className={staatGeheel === k ? 'aan' : ''} onClick={() => setStaatGeheel(k)}>{n}</button>)}</div>}
+          <>{[...(leden.length > 1 && staatGeheel ? tellingGeheel : telling), ...Object.values((t.stukken || []).reduce((acc, x) => { const e = elementen.find((q) => q.id === x.el); const n = e?.naam || 'Vloerstuk'; acc[n] = { naam: n, aantal: (acc[n]?.aantal || 0) + 1 }; return acc; }, {}))].map((x) => <Rij key={x.naam} label={x.naam} waarde={x.aantal} />)}</>
           </Blok>}
         </aside>
       </div>

@@ -393,6 +393,17 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
     setSel((s0) => (meer ? (s0.includes(k.i) ? s0.filter((x) => x !== k.i) : [...s0, k.i]) : groep && !(s0.length === groep.length && groep.every((x) => s0.includes(x))) ? groep : [k.i]));
   };
   const kantelFr = (x) => ({ ...x, b: x.h, h: x.b });
+  const [pdfBezig, setPdfBezig] = useState(false);
+  const maakPdf = async () => {
+    if (pdfBezig) return; setPdfBezig(true);
+    try {
+      const [{ bouwerPdf }, drie, { wandPrims }] = await Promise.all([import('./bouwerPdf'), import('./TentDrieGL'), import('./ConceptStudio')]);
+      const fr = wandStukken(wandPunten(it), it, el); if (!fr.length) throw new Error('Er staan nog geen frames.');
+      const pr = []; wandPrims(pr, { fr, o: [0, 0] }, new Map(doeken.map((d) => [d.id, d])), {});
+      await bouwerPdf({ soort: 'wand', titel: String(it.velden?.naam || it.naam || el?.naam || 'Wand'), sub: [el?.naam, el?.leverancier].filter(Boolean).join(' · '), maakGroep: (T) => drie.tentGroep(T, pr),
+        hoogtes: [Math.round(Math.max(0, ...fr.map((f) => (f.z0 || 0) + (f.h || 0))) * 100) / 100], kenmerken: [['Frames', fr.length], ['Doeken', fr.reduce((a, f) => a + (f.voor ? 1 : 0) + (f.achter ? 1 : 0), 0)], ...(el?.leverancier ? [['Leverancier', el.leverancier]] : [])] });
+    } catch (e) { window.alert(`De PDF lukte niet: ${e?.message || e}`); } finally { setPdfBezig(false); }
+  };
   const wijzigSel = (fn) => { if (!gekozen.length) return; const m = new Map(fn(gekozen).map((x) => [x.vid, x])); bewaar(blokken.map((x) => m.get(x.vid) || x)); };
   // Wissen: eerst het doek op de gekozen kant, pas daarna het frame zelf.
   const metDoekNu = gekozen.filter((x) => x[kant]);
@@ -432,6 +443,7 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
         <span style={{ flex: 1 }} />
         {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" aria-label="Ongedaan" onClick={terug}>↶</button>}
         {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}>↷</button>}
+        <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en de vier aanzichten met maten', bezig: pdfBezig, uit: !blokken.length, onKlik: maakPdf }]} />
         <Meer toetsen={[['Shift + klik', 'Meer frames kiezen'], ['Ctrl + A', 'Alles kiezen'], ['Ctrl + D', 'Kopie plaatsen'], ['R', '90° draaien'], ['Delete', 'Doek weg, daarna het frame'], ['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Shift + Z', 'Opnieuw'], ['Esc', 'Selectie opheffen of sluiten']]} />
         {schrijven && blokken.length > 0 && <button className="fm-knop klein" onClick={() => { if (window.confirm('Alle frames weghalen?')) { bewaar([]); setSel([]); } }}>Alles leeg</button>}
       </div>

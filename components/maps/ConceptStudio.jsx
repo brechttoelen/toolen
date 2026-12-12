@@ -92,7 +92,7 @@ function vloerPrims(uit, o, kleur, data) {
   for (const [x0, y0, x1, y1] of fijn) uit.push({ k: 'lijn', a: W(x0, y0, z), b: W(x1, y1, z), kl: tint(kleur, mat === 'vlonder' ? 0.72 : 0.82), w: 1, data: {} });
 }
 // B-matrix wand: elk frame als paneel met het doek van de voor- en achterkant.
-function wandPrims(uit, o, doekMap, data) {
+export function wandPrims(uit, o, doekMap, data) {
   for (const f of o.fr) {
     const a = [f.a[0] + o.o[0], f.a[1] + o.o[1]]; const e = [f.e[0] + o.o[0], f.e[1] + o.o[1]]; const n = [Math.sin(f.r), -Math.cos(f.r)]; const z0 = f.z0 || 0; const z1 = z0 + (f.h || 2.5);
     uit.push({ k: 'balk', a: [a[0], a[1], z0], b: [a[0], a[1], z1], d: [0.05, 0.05], kl: '#9CA3AF', data }); uit.push({ k: 'balk', a: [e[0], e[1], z0], b: [e[0], e[1], z1], d: [0.05, 0.05], kl: '#9CA3AF', data });

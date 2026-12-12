@@ -51,6 +51,7 @@ export function UnitDuim({ el, w = 76, h = 52 }) {
 const kortNaam = (e) => { const c = /\(([^)]*\d[^)]*)\)\s*$/.exec(e?.naam || ''); return c ? c[1].replace(/^Warsco /, '') : e?.naam; };
 const maatTekst = (e) => `${getal(Number(e.breedte_m) < Number(e.diepte_m) ? e.diepte_m : e.breedte_m)} × ${getal(Math.min(Number(e.breedte_m), Number(e.diepte_m)))} m`;
 
+const KIJK_C = { vrij: [32, 24], voor: [0, 6], achter: [180, 6], links: [-90, 6], rechts: [90, 6] };
 export default function ContainerStudio({ it, el, items = [], elementen = [], elementenMap = new Map(), schrijven, onActie, onSluit }) {
   useBouwerSchild();
   const [gl, setGl] = useState(false); useEffect(() => { setGl(webglKan()); }, []);
@@ -62,6 +63,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
   const [gevelSel, setGevelSel] = useState(null); // gekozen deur of raam van de gekozen unit
   useEffect(() => { setGevelSel(null); }, [sel]);
   const [zicht, setZicht] = useState('plan'); // plan (2D, bouwen) of 3d (bekijken)
+  const [kijk, setKijk] = useState('vrij'); // kijkhoek in 3D, zelfde knoppen als de andere bouwers
   const [stap, setStap0] = useState('bouwen'); // Bouwen, Branding, Nakijken: zoals de andere bouwers
   const [verd, setVerd] = useState(0);
   const [okMeld, setOkMeld] = useState(''); useEffect(() => { if (!okMeld) return undefined; const t = setTimeout(() => setOkMeld(''), 2600); return () => clearTimeout(t); }, [okMeld]);
@@ -229,7 +231,10 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
               {schrijven && <div className="fm-ws-tip fm-sub" style={{ top: 'auto', bottom: 12 }}>Sleep een unit uit de lijst op het plan · slepen = verschuiven (Alt = vrij) · bolletje = draaien · Ctrl + C / V = deuren en ramen overnemen · scrollen = zoomen</div>}
             </>
           ) : (
-            prims ? <DrieGL prims={prims} kies={(d) => { if (d?.unit) setSel(d.unit); }} /> : <div className="fm-sub" style={{ padding: 20 }}>3D is niet beschikbaar in deze browser.</div>
+            prims ? <>
+              <DrieGL prims={prims} kies={(d) => { if (d?.unit) setSel(d.unit); }} hoek={KIJK_C[kijk][0]} kantel={KIJK_C[kijk][1]} />
+              <div className="fm-ws-hoeken" role="group" aria-label="Aanzicht">{[['vrij', '3D'], ['boven', 'Boven'], ['voor', 'Voor'], ['achter', 'Achter'], ['links', 'Links'], ['rechts', 'Rechts']].map(([k, n]) => <button key={k} type="button" className={kijk === k ? 'aan' : ''} onClick={() => (k === 'boven' ? setZicht('plan') : setKijk(k))}>{n}</button>)}</div>
+            </> : <div className="fm-sub" style={{ padding: 20 }}>3D is niet beschikbaar in deze browser.</div>
           )}
         </div>
         <aside className="fm-ws-rechts">
