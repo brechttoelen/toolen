@@ -111,6 +111,15 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
     return !groep.some((o) => o.v === p.v && Math.min(o.x1, p.x0 + p.L) - Math.max(o.x0, p.x0) > 0.1 && Math.min(o.y1, p.y0 + p.B) - Math.max(o.y0, p.y0) > 0.1);
   };
   // Naast of op een schuine unit: in het eigen kader van die unit, met dezelfde hoek.
+  // Een unit uit de lijst in het 3D-beeld slepen: ze kleeft tegen een unit of komt op een dak (zelfde regels als de knoppen Links, Rechts, Erop).
+  const sleepIn3D = (fase, grond, hit) => {
+    const e2 = lijstSleep.current; if (!e2) return;
+    if (fase === 'weg' || !grond) { setSleep(null); return; }
+    const s1 = met({ el: e2, q: sleepRef.current?.el === e2 ? sleepRef.current.q || 0 : 0 }, grond, hit);
+    if (fase === 'over') { setSleep(s1); return; }
+    setSleep(null);
+    if (s1.p?.ok && vrij(s1.p)) plaats(e2, s1.p, s1.q); else setOkMeld(groep.length ? 'Sleep de unit tegen een andere unit of op een dak' : 'Zet de eerste unit in Boven');
+  };
   const plekNaastG = (g2, e2, z) => {
     if (!g2.vrij) return plekNaast(g2, e2, z);
     const p = plekNaast({ x0: 0, y0: 0, x1: g2.Lu, y1: g2.Bu, v: g2.v }, e2, z); if (!p) return null;
@@ -194,7 +203,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
         <div className="fm-segment fm-sb-stappen" role="tablist" aria-label="Stap">
           {[['bouwen', '1 Bouwen'], ['branding', '2 Branding'], ['nakijken', '3 Nakijken']].map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={stap === k} className={stap === k ? 'aan' : ''} onClick={() => { setStap0(k); setZicht(k !== 'bouwen' && gl ? '3d' : 'plan'); }}>{n}{k === 'nakijken' && meldingen.length > 0 && <i className="fm-badge">{meldingen.length}</i>}</button>)}
         </div>
-        <div className="fm-segment" role="group" aria-label="Weergave"><button type="button" className={zicht === '3d' ? 'aan' : ''} disabled={!gl} title="3D om te bekijken" onClick={() => setZicht('3d')}>3D</button><button type="button" className={zicht === 'plan' ? 'aan' : ''} onClick={() => setZicht('plan')}>Boven</button></div>
+        <div className="fm-segment" role="group" aria-label="Weergave"><button type="button" className={zicht === '3d' ? 'aan' : ''} disabled={!gl} title="3D: bekijken en units uit de lijst erin slepen" onClick={() => setZicht('3d')}>3D</button><button type="button" className={zicht === 'plan' ? 'aan' : ''} onClick={() => setZicht('plan')}>Boven</button></div>
         <span style={{ flex: 1 }} />
         <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en aanzichten', uit: !gl, onKlik: maakPdf }]} />
         <Meer toetsen={[['R', 'Kwartslag draaien'], ['Alt + slepen', 'Vrij verschuiven'], ['Ctrl + C / V', 'Deuren en ramen overnemen'], ['Delete', 'Deur, raam of unit weghalen'], ['Esc', 'Selectie opheffen of sluiten']]} />
@@ -238,7 +247,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
             </>
           ) : (
             prims ? <>
-              <DrieGL prims={prims} gekozen={sel ? { unit: sel } : null} kies={(d) => { if (!d?.unit) return; setSel(d.unit); if (stap === 'branding' && schrijven && d.zijde) { const gk = groep.find((x) => x.it.id === d.unit); if (gk && !gk.trap && !gk.auto) { const br0 = gk.it.velden?.branding || {}; if (ontw && br0[d.zijde] !== ontw) { onActie('unit-branding', { _it: d.unit, branding: { ...br0, [d.zijde]: ontw } }); setOkMeld('Doek gezet'); } } } }} hoek={KIJK_C[kijk][0]} kantel={KIJK_C[kijk][1]} />
+              <DrieGL prims={prims} gekozen={sel ? { unit: sel } : null} bevries={!!sleep} dropVrij={schrijven && stap === 'bouwen' ? sleepIn3D : null} tip={schrijven && stap === 'bouwen' ? 'unit uit de lijst slepen = tegen een unit of op een dak zetten' : stap === 'branding' ? 'ontwerp kiezen, wand klikken = doek' : ''} kies={(d) => { if (!d?.unit) return; setSel(d.unit); if (stap === 'branding' && schrijven && d.zijde) { const gk = groep.find((x) => x.it.id === d.unit); if (gk && !gk.trap && !gk.auto) { const br0 = gk.it.velden?.branding || {}; if (ontw && br0[d.zijde] !== ontw) { onActie('unit-branding', { _it: d.unit, branding: { ...br0, [d.zijde]: ontw } }); setOkMeld('Doek gezet'); } } } }} hoek={KIJK_C[kijk][0]} kantel={KIJK_C[kijk][1]} />
               {okMeld && <div className="fm-bw-melding" role="status">{okMeld}</div>}
               <div className="fm-ws-hoeken" role="group" aria-label="Aanzicht">{[['vrij', '3D'], ['boven', 'Boven'], ['voor', 'Voor'], ['achter', 'Achter'], ['links', 'Links'], ['rechts', 'Rechts']].map(([k, n]) => <button key={k} type="button" className={kijk === k ? 'aan' : ''} onClick={() => (k === 'boven' ? setZicht('plan') : setKijk(k))}>{n}</button>)}</div>
             </> : <div className="fm-sub" style={{ padding: 20 }}>3D is niet beschikbaar in deze browser.</div>
