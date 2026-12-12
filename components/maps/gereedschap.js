@@ -18,7 +18,7 @@ export const GEREEDSCHAP = [
   { id: 'ellips', naam: 'Ellips', toets: 'O', icoon: 'ellips' },
   { id: 'sector', naam: 'Kijkhoek (camera, speaker)', toets: 'K', icoon: 'sector' },
   { id: 'tekst', naam: 'Tekst', toets: 'T', icoon: 'tekst' },
-  { id: 'notitie', naam: 'Notitie met pijl', toets: '', icoon: 'tekst' },
+  { id: 'notitie', naam: 'Notitie met pijl', toets: '', icoon: 'notitie' },
   { id: 'binnenlocatie', naam: 'Binnenlocatie', toets: '', icoon: 'gebouw' },
   { id: 'element', naam: 'Element uit de bibliotheek', toets: 'E', icoon: 'element' },
   null,

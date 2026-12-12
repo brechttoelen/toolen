@@ -208,6 +208,9 @@ async function metOudeElementen(lijst, items) {
   return r.error || !r.data ? lijst || [] : [...(lijst || []), ...r.data];
 }
 
+// Lange woorden in de linkerbalk breken op een zinvolle plek (zacht afbreekstreepje), in plaats van afgekapt te worden.
+const BALK_BREEK = { Generatorplek: 'Generator\u00ADplek', Verzamelplaats: 'Verzamel\u00ADplaats', Camerastelling: 'Camera\u00ADstelling', Stekkerdoos: 'Stekker\u00ADdoos', Parkeerverbod: 'Parkeer\u00ADverbod', Verwarming: 'Verwar\u00ADming' };
+
 export default function Editor({ planId }) {
   const kaartRef = useRef(null);
   const mapRef = useRef(null);
@@ -5824,7 +5827,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                     onMouseEnter={t.menu ? (e) => { const y = e.currentTarget.getBoundingClientRect().top; clearTimeout(zweefTimer.current); zweefTimer.current = setTimeout(() => setWrUitklap({ id: t.id, y }), 90); } : undefined}
                     onMouseLeave={t.menu ? () => { clearTimeout(zweefTimer.current); zweefTimer.current = setTimeout(() => setWrUitklap(null), 260); } : undefined}
                     onClick={(e) => { e.stopPropagation(); clearTimeout(zweefTimer.current); const y = e.currentTarget.getBoundingClientRect().top; if (t.menu) { if (t.klikMenu) setWrUitklap((u) => (u?.id === t.id ? null : { id: t.id, y })); else kiesWrTool(t.menu.find((x) => wrToolActief(x)) || t.menu[0], y); return; } kiesWrTool(t, y); }}>
-                    <Icoon naam={t.icoon || 'punt'} maat={22} /><span>{t.naam}</span>
+                    <Icoon naam={t.icoon || 'punt'} maat={22} /><span>{BALK_BREEK[t.naam] || t.naam}</span>
                     {((t.element && elementen.filter(t.element).length > 1) || t.menu?.length > 1) && <i className="pijltje" />}
                   </button>
                 );
@@ -5968,7 +5971,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 <div className="fm-teken">
                   <section>
                     <h3>Concept in 3D</h3>
-                    {bouwRij('concept', 'bouw-unit', 'Conceptbouwer', 'Klik op de kaart; tenten, vloer, truss en containers samen plaatsen in 2D en 3D', () => kiesBouwer({ soort: 'concept' }))}
+                    {bouwRij('concept', 'concept', 'Conceptbouwer', 'Klik op de kaart; tenten, vloer, truss en containers samen plaatsen in 2D en 3D', () => kiesBouwer({ soort: 'concept' }))}
                   </section>
                   <section>
                     <h3>Gebouwen en tenten</h3>
@@ -5992,7 +5995,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                   )}
                   <section>
                     <h3>Op maat</h3>
-                    {bouwRij('teken', 'vrijehand', 'Element tekenen', 'Eigen vorm in het tekenscherm, komt als groep op de kaart', () => kiesBouwer({ soort: 'teken' }))}
+                    {bouwRij('teken', 'bouw-cad', 'Element tekenen', 'Eigen vorm in het tekenscherm, komt als groep op de kaart', () => kiesBouwer({ soort: 'teken' }))}
                   </section>
                   {schrijven && (
                     <section>
