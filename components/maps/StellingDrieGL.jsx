@@ -358,6 +358,8 @@ export function omkader(T, w, g) {
   const box = new T.Box3().setFromObject(g); if (box.isEmpty()) box.set(new T.Vector3(0, 0, -6), new T.Vector3(8, 2, 0));
   const c = box.getCenter(new T.Vector3()); const r = Math.max(4, box.getSize(new T.Vector3()).length() / 2);
   w.grond.scale.set(r * 4, r * 4, 1); w.grond.position.set(c.x, 0, c.z);
+  if (w.scene?.fog) { w.scene.fog.near = r * 5; w.scene.fog.far = r * 26; }
+  if (w.contact) { w.contact.position.set(c.x, 0.006, c.z); w.contact.scale.set(r * 3.2, r * 3.2, 1); }
   w.zon.position.set(c.x + r * 0.8, r * 2.2, c.z + r * 1.1); w.zon.target.position.copy(c);
   const sh = w.zon.shadow.camera; sh.left = -r * 1.4; sh.right = r * 1.4; sh.top = r * 1.4; sh.bottom = -r * 1.4; sh.near = 0.5; sh.far = r * 6; sh.updateProjectionMatrix();
   return { c, r };
@@ -449,7 +451,10 @@ export default function StellingDrieGL({ st, doekMap = new Map(), hoek = 35, kan
         let raf = 0; const teken = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (ctl.update()) teken(); rend.render(scene, cam); }); };
         ctl.addEventListener('change', teken);
         ro = new ResizeObserver(() => { const W = el.clientWidth || 600; const H = el.clientHeight || 400; const oud = cam.aspect; rend.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); if (Math.abs(Math.log(cam.aspect / oud)) > 0.15) api.current?.thuis?.(); teken(); }); ro.observe(el);
-        api.current = { T, scene, cam, ctl, zon, grond, teken, groep: null, rend }; el.__fm3d = api.current;
+        // Zelfde buitenbeeld als de andere bouwers: lucht, horizon, korrelige grond, contactschaduw en zachtere schaduw.
+        const buiten = { scene, zon, grond };
+        try { const { buitenBeeld } = await import('./TentDrieGL'); if (weg) return; buitenBeeld(T, buiten); zon.shadow.mapSize.set(4096, 4096); zon.shadow.radius = 3.5; } catch { /* het gewone beeld */ }
+        api.current = { T, scene, cam, ctl, zon, grond, contact: buiten.contact, teken, groep: null, rend }; el.__fm3d = api.current;
         setKlaar(true);
       } catch (e) { setFout(String(e?.message || e)); }
     })();

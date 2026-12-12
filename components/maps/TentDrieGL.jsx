@@ -15,16 +15,45 @@ const HOUT = new Set(['#A47148', '#8B5E34', '#7A4E2D']);
 // Licht en omgeving voor een echtere weergave: zachte omgevingsreflecties (voor aluminium en PVC), filmische
 // tooncurve, warm zonlicht en dezelfde lichtgrijze grond met raster als de andere bouwers. rend = de renderer die de omgevingskaart maakt.
 // Lagere zon dan bij de stelling: meer licht-donker op het doek, zodat de vorm van het dak leest.
-export function zonLaag(w, c, r) { if (!w.zon) return; w.zon.position.set(c.x + r * 1.5, r * 1.25, c.z + r * 1.1); w.zon.target.position.copy(c); const sh = w.zon.shadow.camera; sh.left = -r * 2; sh.right = r * 2; sh.top = r * 2; sh.bottom = -r * 2; sh.far = r * 8; sh.updateProjectionMatrix(); }
-export async function sfeer(T, rend, w, { grond = '#C9CDD2' } = {}) {
+export function zonLaag(w, c, r) {
+  if (!w.zon) return; w.zon.position.set(c.x + r * 1.5, r * 1.25, c.z + r * 1.1); w.zon.target.position.copy(c); const sh = w.zon.shadow.camera; sh.left = -r * 2; sh.right = r * 2; sh.top = r * 2; sh.bottom = -r * 2; sh.far = r * 8; sh.updateProjectionMatrix();
+  // Buitenbeeld: de grond vervaagt naar de horizon en onder het object ligt een zachte contactschaduw.
+  if (w.scene.fog) { w.scene.fog.near = r * 5; w.scene.fog.far = r * 26; }
+  if (w.contact) { w.contact.position.set(c.x, 0.006, c.z); w.contact.scale.set(r * 3.2, r * 3.2, 1); }
+}
+// Kleine, herhaalbare texturen uit een canvas (geen bestanden): korrel voor de grond, verloop voor de lucht, vlek voor de contactschaduw.
+function doekje(T, b, h, teken) { const cv = document.createElement('canvas'); cv.width = b; cv.height = h; teken(cv.getContext('2d'), b, h); const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; return t; }
+export function buitenBeeld(T, w) {
+  const HORIZON = '#E8EDF2';
+  w.scene.background = doekje(T, 4, 256, (g, b, h) => { const v = g.createLinearGradient(0, 0, 0, h); v.addColorStop(0, '#A9C6E4'); v.addColorStop(0.45, '#D3E2F0'); v.addColorStop(0.62, HORIZON); v.addColorStop(1, HORIZON); g.fillStyle = v; g.fillRect(0, 0, b, h); });
+  w.scene.fog = new T.Fog(HORIZON, 60, 400);
+  if (w.grond?.material) {
+    // Fijne korrel zoals asfalt of verdichte steenslag, zodat de grond geen egaal vlak is.
+    const korrel = doekje(T, 256, 256, (g, b, h) => { g.fillStyle = '#C4C8CD'; g.fillRect(0, 0, b, h); let z = 7; const rnd = () => { z = (z * 16807) % 2147483647; return z / 2147483647; }; for (let i = 0; i < 9000; i++) { const l = 176 + Math.floor(rnd() * 44); g.fillStyle = `rgba(${l},${l + 2},${l + 5},${0.25 + rnd() * 0.35})`; g.fillRect(rnd() * b, rnd() * h, 1 + rnd() * 1.6, 1 + rnd() * 1.6); } });
+    korrel.wrapS = korrel.wrapT = T.RepeatWrapping; korrel.repeat.set(1, 1); korrel.anisotropy = 4;
+    w.grond.material.map = korrel; w.grond.material.color.set('#ffffff'); w.grond.material.roughness = 0.96; w.grond.material.needsUpdate = true;
+    // De grond wordt per bouwer geschaald: het korrelpatroon herhaalt om de 3 m.
+    w.grond.onBeforeRender = () => { korrel.repeat.set(Math.max(1, w.grond.scale.x / 3), Math.max(1, w.grond.scale.y / 3)); };
+  }
+  const vlek = doekje(T, 128, 128, (g, b, h) => { const v = g.createRadialGradient(b / 2, h / 2, 0, b / 2, h / 2, b / 2); v.addColorStop(0, 'rgba(20,24,32,0.34)'); v.addColorStop(0.45, 'rgba(20,24,32,0.16)'); v.addColorStop(1, 'rgba(20,24,32,0)'); g.fillStyle = v; g.fillRect(0, 0, b, h); });
+  const contact = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: vlek, transparent: true, depthWrite: false, toneMapped: false })); contact.rotation.x = -Math.PI / 2; contact.renderOrder = -1; contact.name = 'contact'; w.scene.add(contact); w.contact = contact;
+  for (const o of w.scene.children) if (o.name === 'raster' && o.material) o.material.opacity *= 0.7; // het raster blijft, maar stiller
+}
+export async function sfeer(T, rend, w, { grond = '#C9CDD2', buiten = false } = {}) {
   try {
     const { RoomEnvironment } = await import('three/examples/jsm/environments/RoomEnvironment.js');
-    const pm = new T.PMREMGenerator(rend); w.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; w.scene.environmentIntensity = 0.45; pm.dispose();
+    const pm = new T.PMREMGenerator(rend); w.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; w.scene.environmentIntensity = buiten ? 0.6 : 0.45; pm.dispose();
   } catch { /* zonder omgevingskaart: gewoon licht */ }
   rend.toneMapping = T.ACESFilmicToneMapping; rend.toneMappingExposure = 0.92;
   w.scene.background = new T.Color('#E9EEF3');
   w.scene.traverse((o) => { if (o.isHemisphereLight) { o.intensity = 0.7; o.groundColor?.set('#8B9096'); } if (o.isDirectionalLight) { o.intensity = 2.6; o.color.set('#FFF4E2'); } });
   if (w.grond?.material) { w.grond.material.color.set(grond); w.grond.material.roughness = 1; }
+  if (buiten) {
+    // Fotorealistischer: koel hemellicht tegenover warm zonlicht, zachtere en scherper getekende schaduw, lucht, horizon en korrelige grond.
+    w.scene.traverse((o) => { if (o.isHemisphereLight) { o.color.set('#DCE9F8'); o.groundColor?.set('#9A958C'); o.intensity = 0.85; } if (o.isDirectionalLight) { o.intensity = 2.9; o.color.set('#FFF1DC'); o.shadow.mapSize.set(4096, 4096); o.shadow.radius = 3.5; o.shadow.bias = -0.0005; o.shadow.normalBias = 0.03; } });
+    rend.toneMappingExposure = 0.98;
+    try { buitenBeeld(T, w); } catch { /* zonder canvas: het gewone beeld */ }
+  }
 }
 const PX = 0.016; // lijndikte (px in de 2D-tekening) → straal in meter
 const leeg = (d) => !d || !Object.keys(d).length;
@@ -162,7 +191,7 @@ export function tentFoto(prims, sleutel, { b = 640, h = 360, hoek = 32, kantel =
     const T = await import('three');
     if (!rend0) { rend0 = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); rend0.shadowMap.enabled = true; rend0.shadowMap.type = T.PCFSoftShadowMap; rend0.outputColorSpace = T.SRGBColorSpace; }
     rend0.setPixelRatio(2); rend0.setSize(b, h, false);
-    const w = wereld(T); await sfeer(T, rend0, w); const laders = []; const tl = new T.TextureLoader(); tl.setCrossOrigin('anonymous');
+    const w = wereld(T); await sfeer(T, rend0, w, { buiten: true }); const laders = []; const tl = new T.TextureLoader(); tl.setCrossOrigin('anonymous');
     const { groep } = bouw(T, prims, (href, zet) => laders.push(new Promise((ok) => tl.load(href, (tx) => { tx.colorSpace = T.SRGBColorSpace; zet(tx); ok(); }, undefined, ok))));
     w.scene.add(groep); await Promise.race([Promise.all(laders), new Promise((r) => setTimeout(r, 4000))]);
     const { c, r } = omkader(T, w, groep); zonLaag(w, c, r); const cam = new T.PerspectiveCamera(32, b / h, 0.1, 2000); standpunt(cam, c, r, hoek, kantel, 0.62);
@@ -191,7 +220,7 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
         rend = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); rend.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); rend.setSize(w, h);
         rend.shadowMap.enabled = true; rend.shadowMap.type = T.PCFSoftShadowMap; rend.outputColorSpace = T.SRGBColorSpace;
         el.appendChild(rend.domElement); rend.domElement.style.display = 'block';
-        const wr = wereld(T); await sfeer(T, rend, wr); if (weg) return; const cam = new T.PerspectiveCamera(32, w / h, 0.1, 2000);
+        const wr = wereld(T); await sfeer(T, rend, wr, { buiten: true }); if (weg) return; const cam = new T.PerspectiveCamera(32, w / h, 0.1, 2000);
         ctl = new OrbitControls(cam, rend.domElement); ctl.enableDamping = true; ctl.dampingFactor = 0.12; ctl.maxPolarAngle = Math.PI / 2 - 0.03; ctl.screenSpacePanning = true;
         let raf = 0; const teken = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (ctl.update()) teken(); rend.render(wr.scene, cam); }); };
         ctl.addEventListener('change', teken);
