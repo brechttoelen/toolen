@@ -314,7 +314,7 @@ export default function Eigenschappen(props) {
             {s.vulpatroon === 'trap' && (
               <div className="fm-raster2">
                 <div className="fm-veld">Looprichting
-                  <Segment waarden={[['x', '→'], ['-x', '←'], ['y', '↑'], ['-y', '↓']]} waarde={s.trap_richting || 'x'} uitgeschakeld={ro} onKies={(k) => onStijl({ trap_richting: k })} />
+                  <Segment waarden={[['x', <Icoon naam="pijlrechts" maat={14} />], ['-x', <Icoon naam="pijllinks" maat={14} />], ['y', <Icoon naam="pijlomhoog" maat={14} />], ['-y', <Icoon naam="pijlomlaag" maat={14} />]]} waarde={s.trap_richting || 'x'} uitgeschakeld={ro} onKies={(k) => onStijl({ trap_richting: k })} />
                 </div>
                 <Veld label="Trede" eenheid="m" soort="number" waarde={s.trede || 0.3} uitgeschakeld={ro} onBewaar={(v) => v >= 0.1 && onStijl({ trede: v })} />
               </div>
@@ -366,7 +366,7 @@ export default function Eigenschappen(props) {
         };
         const stap = (k, min, max, label, sub) => (
           <div className="fm-veld">{label}
-            <div className="fm-stapper"><button disabled={ro || cfg[k] <= min} onClick={() => zet({ [k]: cfg[k] - 1 })}>−</button><span>{cfg[k]}</span><button disabled={ro || cfg[k] >= max} onClick={() => zet({ [k]: cfg[k] + 1 })}>+</button></div>
+            <div className="fm-stapper"><button disabled={ro || cfg[k] <= min} onClick={() => zet({ [k]: cfg[k] - 1 })}><Icoon naam="min" maat={14} /></button><span>{cfg[k]}</span><button disabled={ro || cfg[k] >= max} onClick={() => zet({ [k]: cfg[k] + 1 })}><Icoon naam="plus" maat={14} /></button></div>
             <span className="fm-sub">{sub}</span>
           </div>
         );
@@ -451,7 +451,7 @@ export default function Eigenschappen(props) {
         return (
           <div className="fm-veld">{el.eigenschappen.stapel_label || 'Boven elkaar'}
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <div className="fm-stapper"><button disabled={ro || rj <= 1} onClick={() => zet(rj - 1)}>−</button><span>{rj}</span><button disabled={ro} onClick={() => zet(rj + 1)}>+</button></div>
+              <div className="fm-stapper"><button disabled={ro || rj <= 1} onClick={() => zet(rj - 1)}><Icoon naam="min" maat={14} /></button><span>{rj}</span><button disabled={ro} onClick={() => zet(rj + 1)}><Icoon naam="plus" maat={14} /></button></div>
               <span className="fm-sub">{m.stuks != null ? `${m.stuks} ${el.eigenschappen.stapel_eenheid || 'stuks'} in totaal` : ''}</span>
             </div>
           </div>
@@ -887,11 +887,11 @@ export default function Eigenschappen(props) {
               )}
               <div className="fm-vinkrij" style={{ gap: 4 }}>
                 {schuifEl ? <>
-                  <button className="fm-knop klein" disabled={!schrijven} onClick={() => klap('spiegel_x')} title="De doorgang en de schuifrichting omkeren">⇋ Schuifrichting omkeren</button>
-                  <button className="fm-knop klein" disabled={!schrijven} onClick={() => klap('spiegel_y')} title="Pootjes aan de andere kant van de lijn">⇅ Pootjes andere kant</button>
+                  <button className="fm-knop klein" disabled={!schrijven} onClick={() => klap('spiegel_x')} title="De doorgang en de schuifrichting omkeren"><Icoon naam="spiegelv" maat={14} /> Schuifrichting omkeren</button>
+                  <button className="fm-knop klein" disabled={!schrijven} onClick={() => klap('spiegel_y')} title="Pootjes aan de andere kant van de lijn"><Icoon naam="spiegelh" maat={14} /> Pootjes andere kant</button>
                 </> : <>
-                  {!(poort && p.dubbel) && <button className="fm-knop klein" disabled={!schrijven} onClick={() => klap('spiegel_x')} title="Scharnier aan de andere kant">⇋ Scharnier {p.spiegel_x ? 'rechts' : 'links'}</button>}
-                  <button className="fm-knop klein" disabled={!schrijven} onClick={() => klap('spiegel_y')} title="Naar de andere kant opendraaien">⇅ Opent naar {p.spiegel_y ? 'kant 2' : 'kant 1'}</button>
+                  {!(poort && p.dubbel) && <button className="fm-knop klein" disabled={!schrijven} onClick={() => klap('spiegel_x')} title="Scharnier aan de andere kant"><Icoon naam="spiegelv" maat={14} /> Scharnier {p.spiegel_x ? 'rechts' : 'links'}</button>}
+                  <button className="fm-knop klein" disabled={!schrijven} onClick={() => klap('spiegel_y')} title="Naar de andere kant opendraaien"><Icoon naam="spiegelh" maat={14} /> Opent naar {p.spiegel_y ? 'kant 2' : 'kant 1'}</button>
                 </>}
               </div>
               {inLijn && (() => {
@@ -904,8 +904,8 @@ export default function Eigenschappen(props) {
                 };
                 return (
                   <div className="fm-vinkrij" style={{ gap: 4 }}>
-                    <button className="fm-knop klein" disabled={!schrijven} onClick={() => schuif(-1)} title={`${geo.getal(b)} m opschuiven naar het begin van de lijn: naar de andere kant van de voet`}>◂ Opschuiven</button>
-                    <button className="fm-knop klein" disabled={!schrijven} onClick={() => schuif(1)} title={`${geo.getal(b)} m opschuiven naar het einde van de lijn: naar de andere kant van de voet`}>Opschuiven ▸</button>
+                    <button className="fm-knop klein" disabled={!schrijven} onClick={() => schuif(-1)} title={`${geo.getal(b)} m opschuiven naar het begin van de lijn: naar de andere kant van de voet`}><Icoon naam="chevronlinks" maat={14} /> Opschuiven</button>
+                    <button className="fm-knop klein" disabled={!schrijven} onClick={() => schuif(1)} title={`${geo.getal(b)} m opschuiven naar het einde van de lijn: naar de andere kant van de voet`}>Opschuiven <Icoon naam="chevronrechts" maat={14} /></button>
                   </div>
                 );
               })()}
@@ -1084,7 +1084,7 @@ export default function Eigenschappen(props) {
           return (
             <div className="fm-veld">Naast elkaar
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <div className="fm-stapper"><button disabled={ro || n <= 1} onClick={() => zetRij({ n2: n - 1 })}>−</button><span>{n}</span><button disabled={ro} onClick={() => zetRij({ n2: n + 1 })}>+</button></div>
+                <div className="fm-stapper"><button disabled={ro || n <= 1} onClick={() => zetRij({ n2: n - 1 })}><Icoon naam="min" maat={14} /></button><span>{n}</span><button disabled={ro} onClick={() => zetRij({ n2: n + 1 })}><Icoon naam="plus" maat={14} /></button></div>
                 <span className="fm-sub">{n > 1 ? `telt als ${n} stuks` : 'één stuk'}</span>
               </div>
               {voertuig && (
@@ -1127,10 +1127,10 @@ export default function Eigenschappen(props) {
               <div className="fm-sub">Vlakvullend · stukken van {geo.getal(el.breedte_m)} × {geo.getal(el.diepte_m)} m</div>
               <div className="fm-raster2">
                 <div className="fm-veld">{inBanen(el) ? (Number(p.module_rot) !== 90 ? 'Breedte (× 1,04 m)' : 'Vakken in de lengte') : 'In de breedte'}
-                  <div className="fm-stapper"><button disabled={ro || mod.nx <= 1} onClick={() => zetVak(mod.nx - 1, mod.ny)}>−</button><span>{mod.nx}</span><button disabled={ro} onClick={() => zetVak(mod.nx + 1, mod.ny)}>+</button></div>
+                  <div className="fm-stapper"><button disabled={ro || mod.nx <= 1} onClick={() => zetVak(mod.nx - 1, mod.ny)}><Icoon naam="min" maat={14} /></button><span>{mod.nx}</span><button disabled={ro} onClick={() => zetVak(mod.nx + 1, mod.ny)}><Icoon naam="plus" maat={14} /></button></div>
                 </div>
                 <div className="fm-veld">{inBanen(el) ? (Number(p.module_rot) !== 90 ? 'Vakken in de lengte' : 'Breedte (× 1,04 m)') : 'In de diepte'}
-                  <div className="fm-stapper"><button disabled={ro || mod.ny <= 1} onClick={() => zetVak(mod.nx, mod.ny - 1)}>−</button><span>{mod.ny}</span><button disabled={ro} onClick={() => zetVak(mod.nx, mod.ny + 1)}>+</button></div>
+                  <div className="fm-stapper"><button disabled={ro || mod.ny <= 1} onClick={() => zetVak(mod.nx, mod.ny - 1)}><Icoon naam="min" maat={14} /></button><span>{mod.ny}</span><button disabled={ro} onClick={() => zetVak(mod.nx, mod.ny + 1)}><Icoon naam="plus" maat={14} /></button></div>
                 </div>
               </div>
               {(() => {
@@ -1243,7 +1243,7 @@ export default function Eigenschappen(props) {
               </div>
               {pm.leg !== 'sporen' ? (
                 <div className="fm-veld">Platen naast elkaar
-                  <div className="fm-stapper"><button disabled={ro || pm.rijen <= 1} onClick={() => zet({ rijen: pm.rijen - 1 })}>−</button><span>{pm.rijen}</span><button disabled={ro} onClick={() => zet({ rijen: pm.rijen + 1 })}>+</button></div>
+                  <div className="fm-stapper"><button disabled={ro || pm.rijen <= 1} onClick={() => zet({ rijen: pm.rijen - 1 })}><Icoon naam="min" maat={14} /></button><span>{pm.rijen}</span><button disabled={ro} onClick={() => zet({ rijen: pm.rijen + 1 })}><Icoon naam="plus" maat={14} /></button></div>
                 </div>
               ) : (
                 <Veld label="Ruimte tussen de sporen" eenheid="m" soort="number" waarde={pm.tussen} uitgeschakeld={ro} onBewaar={(v) => zet({ tussen: Math.max(0, Number(v) || 0) })} />
@@ -1316,7 +1316,7 @@ export default function Eigenschappen(props) {
                 ? <Schakelaar label="Gele vlag erop" aan={!!p.vlag} uit={ro} onWissel={(v) => onWijzig({ parameters: { ...p, vlag: v || undefined } })} />
                 : <>
                   <Chips label="Waar" opties={[{ k: 'vlagBegin', naam: 'Op het begin', aan: !!p.vlagBegin }, { k: 'vlagEind', naam: 'Op het einde', aan: !!p.vlagEind }]} uit={ro} onWissel={(k, aan) => onWijzig({ parameters: { ...p, [k]: aan || undefined } })} />
-                  {p.vlaggen?.length > 0 && <span className="fm-sub">+ {p.vlaggen.length} op een knooppunt{!ro && <> · <button type="button" className="fm-link" onClick={() => onWijzig({ parameters: { ...p, vlaggen: undefined } })}>weg</button></>}</span>}
+                  {p.vlaggen?.length > 0 && <span className="fm-sub"><Icoon naam="plus" maat={14} /> {p.vlaggen.length} op een knooppunt{!ro && <> · <button type="button" className="fm-link" onClick={() => onWijzig({ parameters: { ...p, vlaggen: undefined } })}>weg</button></>}</span>}
                 </>}
             </div>
           )}
@@ -1808,9 +1808,9 @@ function DoekPerHek({ item, el, doeken, elementenMap, onWijzig, penseel, onPense
       </div>
       <div className="fm-doekrij">
         <span>Patroon</span>
-        <select value="" onChange={(e) => e.target.value && setPatroon((p) => [...p, e.target.value])} aria-label="Doek toevoegen aan patroon"><option value="">+ doek…</option>{opties}</select>
+        <select value="" onChange={(e) => e.target.value && setPatroon((p) => [...p, e.target.value])} aria-label="Doek toevoegen aan patroon"><option value=""><Icoon naam="plus" maat={14} /> doek…</option>{opties}</select>
         <span className="fm-sub" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{patroon.length ? patroon.map((id) => elementenMap.get(id)?.naam).join(', ') : 'bv. A, A, B'}</span>
-        {patroon.length > 0 && <button className="fm-knop klein" onClick={() => setPatroon([])}>×</button>}
+        {patroon.length > 0 && <button className="fm-knop klein" onClick={() => setPatroon([])}><Icoon naam="sluit" maat={14} /></button>}
         <button className="fm-knop klein" disabled={!patroon.length} onClick={() => zet(lijst.map((_, i) => patroon[i % patroon.length]))}>Herhalen</button>
       </div>
       </details>

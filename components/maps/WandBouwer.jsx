@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Bouwer voor een B-matrix frame-wand: hoogte, plint, per zijde de frames (breedtes) en per
 // frame een doek op de voor- en achterkant. Werkt buiten (eigenschappen) en binnen (binnenplan).
 import { useState } from 'react';
@@ -29,7 +30,7 @@ export default function WandBouwer({ it, el, lengtes, doeken = [], schrijven, on
       </button>
       <div className="fm-sub">{frames.length} frames · {getal(lengte)} m · {mm(totH)} mm hoog · {metDoek ? `${metDoek} met doek` : 'nog geen doeken'}</div>
       <button className="fm-knop zwart" onClick={() => setOpen(true)}>{schrijven ? 'Openen in wandbouwer' : 'Bekijken in wandbouwer'}</button>
-      {heeft3d(it, el) && <button className="fm-knop" onClick={() => setKijk(true)}>⤢ In 3D bekijken</button>}
+      {heeft3d(it, el) && <button className="fm-knop" onClick={() => setKijk(true)}><Icoon naam="scherm" maat={14} /> In 3D bekijken</button>}
       {kijk && <Groot3D it={it} el={el} elementenMap={em} onSluit={() => setKijk(false)} />}
       {sleutels.length > 0 && (
         <div className="fm-wand-voorraad">

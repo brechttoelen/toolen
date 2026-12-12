@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Paneelblok "Materiaal hier": een lijstje uit de bibliotheek op een punt of zone, zonder het uit te tekenen.
 import { useMemo, useState } from 'react';
 import Blok from './blok';
@@ -36,7 +37,7 @@ export default function MateriaalHierBlok({ item, elementen, elementenMap, items
               <input type="number" min="1" step="1" aria-label={`Aantal ${r.el.naam}`} disabled={ro} defaultValue={r.aantal} key={`${r.element_id}:${r.aantal}`}
                 onBlur={(e) => { const n = Math.round(Number(e.target.value) || 0); if (n !== r.aantal) zet(n > 0 ? lijst.map((x) => (x.element_id === r.element_id ? { ...x, aantal: n } : x)) : lijst.filter((x) => x.element_id !== r.element_id)); }}
                 onKeyDown={(e) => e.key === 'Enter' && e.target.blur()} />
-              {!ro && <button className="fm-mh-weg" aria-label={`${r.el.naam} weghalen`} onClick={() => zet(lijst.filter((x) => x.element_id !== r.element_id))}>×</button>}
+              {!ro && <button className="fm-mh-weg" aria-label={`${r.el.naam} weghalen`} onClick={() => zet(lijst.filter((x) => x.element_id !== r.element_id))}><Icoon naam="sluit" maat={14} /></button>}
             </div>
           ))}
         </div>

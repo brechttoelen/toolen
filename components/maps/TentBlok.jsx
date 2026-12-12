@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // In het zijpaneel van een tent: 3D-voorbeeld en de knop naar de tentbouwer.
 import { useEffect, useMemo, useState } from 'react';
 import { neemBouwer } from './bouwerSignaal';
@@ -31,7 +32,7 @@ export function TentBlok({ it, el, schrijven, onZet, onVloer, onActie, doeken = 
     <div className="fm-truss-blok fm-sectie">
       <button type="button" className="fm-wand-mini" onClick={() => setOpen(true)} title="Openen in tentbouwer"><TentDrie it={it} el={el} groep={groep} items={items3d} doekMap={doekMap} vloer={!!it.velden?.vloer} mini /></button>
       <button className="fm-knop zwart" onClick={() => setOpen(true)}>{schrijven ? 'Openen in tentbouwer' : 'Bekijken in tentbouwer'}</button>
-      <button className="fm-knop" onClick={() => setKijk(true)}>⤢ In 3D bekijken</button>
+      <button className="fm-knop" onClick={() => setKijk(true)}><Icoon naam="scherm" maat={14} /> In 3D bekijken</button>
       {kijk && <Groot3D it={it} el={el} schrijven={schrijven} items={items} elementenMap={new Map([...elementenMap, ...doekMap])} onSluit={() => setKijk(false)} />}
       <span className="fm-sub">{f2(m.B)} × {f2(m.L)} m · zijwand {f2(m.zijH)} m · nok {f2(m.nok)} m · {tentTelling(it, el).filter((x) => x.naam.startsWith('Wand')).reduce((a, x) => a + x.aantal, 0)} wandsegmenten{buren ? ` · gekoppeld aan ${buren} ${buren === 1 ? 'tent' : 'tenten'}` : ''}</span>
       {open && <TentStudio it={it} el={el} groep={groep} items={items} elementen={elementen} onVloer={onVloer} onActie={onActie} doeken={doeken} vloer={it.velden?.vloer ? elementenMap.get(it.velden.vloer) || true : false} schrijven={schrijven} onZet={(tent) => onZet(tent)} onSluit={() => setOpen(false)} />}

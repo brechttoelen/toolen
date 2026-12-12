@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Paneel Leverpunten: de lijst per leverancier, of één leverpunt met wat er geleverd wordt, wanneer, wie uitzet,
 // een opmerking voor de chauffeur en een foto van de plek (opladen, plakken of uit Street View, met aanduidingen).
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -195,7 +196,7 @@ export default function LeverPaneel({ plan, items, elementenMap, lagenMap, schri
             {(x.plan_stand || x.levering_id || x.ophaling_id) && <div className="fm-sub" style={x.plan_stand ? { color: '#B54708' } : undefined}>{x.plan_stand || `In de planning: ${[x.levering_id ? 'levering' : '', x.ophaling_id ? 'ophaling' : ''].filter(Boolean).join(' en ')}.`}</div>}
             {inh.map((r) => (
               <Rij key={r.sleutel} label={r.naam} sub={r.extra && r.extra !== 'meegeleverd' ? r.extra : null} waarde={r.aantal || `${Math.round(r.meter)} m`} onKlik={r.ids?.length ? () => onKiesItem?.(r.ids) : null}
-                kind={r.los && schrijven ? <span role="button" tabIndex={0} className="fm-rijweg" aria-label={`${r.naam} weghalen`} title="Weghalen" onClick={(e) => { e.stopPropagation(); zetOp(x.id, { extra: leverExtra(x).filter((q) => q.id !== r.los) }); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); zetOp(x.id, { extra: leverExtra(x).filter((q) => q.id !== r.los) }); } }}>×</span> : null} />
+                kind={r.los && schrijven ? <span role="button" tabIndex={0} className="fm-rijweg" aria-label={`${r.naam} weghalen`} title="Weghalen" onClick={(e) => { e.stopPropagation(); zetOp(x.id, { extra: leverExtra(x).filter((q) => q.id !== r.los) }); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); zetOp(x.id, { extra: leverExtra(x).filter((q) => q.id !== r.los) }); } }}><Icoon naam="sluit" maat={14} /></span> : null} />
             ))}
             {schrijven && (
               <form key={`x${x.id}${leverExtra(x).length}`} className="fm-lpextra" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const naam = String(f.get('naam') || '').trim(); if (!naam) return; zetOp(x.id, { extra: [...leverExtra(x), { id: Math.random().toString(36).slice(2, 10), naam, aantal: Math.max(1, Math.round(Number(f.get('aantal')) || 1)) }] }); }}>

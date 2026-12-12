@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 import { vanTot } from './vanTot';
 import Blok from './blok';
 import { bevestig, vraagTekst } from './dialoog';
@@ -141,10 +142,10 @@ export default function PlanPaneel({
               <strong style={{ flex: 1, fontSize: 13 }}>{f.naam}</strong>
               <span className="fm-sub">{items.filter((x) => x.fase_ids?.includes(f.id)).length}</span>
               {schrijven && <>
-                <button className="fm-knop klein" aria-label="Hoger" onClick={() => verplaatsFase(i, -1)}>↑</button>
-                <button className="fm-knop klein" aria-label="Lager" onClick={() => verplaatsFase(i, 1)}>↓</button>
+                <button className="fm-knop klein" aria-label="Hoger" onClick={() => verplaatsFase(i, -1)}><Icoon naam="pijlomhoog" maat={14} /></button>
+                <button className="fm-knop klein" aria-label="Lager" onClick={() => verplaatsFase(i, 1)}><Icoon naam="pijlomlaag" maat={14} /></button>
                 <button className="fm-knop klein" onClick={async () => { const n = await vraagTekst('Naam', f.naam); if (n) wijzigFase(f, { naam: n }); }}>Naam</button>
-                <button className="fm-knop klein gevaar" onClick={() => verwijderFase(f)}>×</button>
+                <button className="fm-knop klein gevaar" onClick={() => verwijderFase(f)}><Icoon naam="sluit" maat={14} /></button>
               </>}
             </div>
             {schrijven && (
@@ -168,7 +169,7 @@ export default function PlanPaneel({
               <div className="fm-olkaart-kop">
                 <input type="checkbox" checked={o.zichtbaar !== false} onChange={(e) => wijzigOl(o.id, { zichtbaar: e.target.checked })} aria-label={`${o.naam} tonen`} />
                 <strong className="fm-afkap" title={o.naam}>{o.naam}</strong>
-                {schrijven && <button className="fm-olkaart-x" aria-label={`${o.naam} verwijderen`} title="Verwijderen" onClick={() => verwijderOl(o)}>×</button>}
+                {schrijven && <button className="fm-olkaart-x" aria-label={`${o.naam} verwijderen`} title="Verwijderen" onClick={() => verwijderOl(o)}><Icoon naam="sluit" maat={14} /></button>}
               </div>
               <label className="fm-olkaart-dek">Dekking <span>{Math.round((o.dekking ?? 0.7) * 100)}%</span>
                 <input type="range" min="0.1" max="1" step="0.05" value={o.dekking ?? 0.7} onChange={(e) => wijzigOl(o.id, { dekking: Number(e.target.value) })} />
@@ -210,7 +211,7 @@ export default function PlanPaneel({
                 <input defaultValue={c.naam} placeholder="Naam" disabled={!schrijven} onBlur={(e) => zetContacten(plek.contacten.map((x, j) => (j === i ? { ...x, naam: e.target.value } : x)))} style={{ flex: 1, height: 30, minWidth: 0 }} />
                 <input defaultValue={c.rol} placeholder="Rol" disabled={!schrijven} onBlur={(e) => zetContacten(plek.contacten.map((x, j) => (j === i ? { ...x, rol: e.target.value } : x)))} style={{ flex: 1, height: 30, minWidth: 0 }} />
                 <input defaultValue={c.tel} placeholder="Telefoon" disabled={!schrijven} onBlur={(e) => zetContacten(plek.contacten.map((x, j) => (j === i ? { ...x, tel: e.target.value } : x)))} style={{ flex: 1, height: 30, minWidth: 0 }} />
-                {schrijven && <button className="fm-knop klein gevaar" onClick={() => zetContacten(plek.contacten.filter((_, j) => j !== i))}>×</button>}
+                {schrijven && <button className="fm-knop klein gevaar" onClick={() => zetContacten(plek.contacten.filter((_, j) => j !== i))}><Icoon naam="sluit" maat={14} /></button>}
               </div>
             ))}
             {schrijven && <button className="fm-knop klein" style={{ alignSelf: 'flex-start' }} onClick={() => zetContacten([...(plek.contacten || []), { naam: '', rol: '', tel: '' }])}>Contact toevoegen</button>}

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // CAD-plan van een leverancier (PDF uit AutoCAD/BricsCAD, of DXF) importeren als
 // object in het plan: pagina kiezen, uitsnede, opschonen, schaal zetten.
 
@@ -249,7 +250,7 @@ export default function CadImport({ onSluit, onKlaar, vervang = null }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {paden.length > 0 && (
               <>
-                <div className="fm-kop">Schaal{mPerE ? ' ✓' : ''}</div>
+                <div className="fm-kop">Schaal{mPerE ? <> <Icoon naam="vink" maat={12} /></> : null}</div>
                 {bron?.soort === 'dxf' && (
                   <label className="fm-veld">Eenheid in de tekening
                     <select value={EENHEDEN.some(([v]) => v === mPerE) ? mPerE : ''} onChange={(e) => { const v = Number(e.target.value); if (v > 0) setMPerE(v); }}>

@@ -130,7 +130,7 @@ export function VbScherm({ t, f, planId, mag, onTerug, onZet, onWeg }) {
             </dd></div>
             <div className="ed-kv"><dt>Wie</dt><dd>
               {mag ? <span className="ed-vb-wie">
-                {verantw(t).map((x) => <span key={x.eerste ? 'e' : x.i} className="ed-vb-chip">{x.p ? naam(x.p) : x.n}<button type="button" aria-label={`${x.p ? naam(x.p) : x.n} weghalen`} onClick={() => onZet(t, wieWeg(t, x))}>×</button></span>)}
+                {verantw(t).map((x) => <span key={x.eerste ? 'e' : x.i} className="ed-vb-chip">{x.p ? naam(x.p) : x.n}<button type="button" aria-label={`${x.p ? naam(x.p) : x.n} weghalen`} onClick={() => onZet(t, wieWeg(t, x))}><Icoon naam="sluit" maat={14} /></button></span>)}
                 <span className="ed-vb-plus">
                   <select aria-label="Iemand toevoegen" value="" onChange={(e) => { const p = wieErbij(t, e.target.value); if (p) onZet(t, p); }}>
                     <option value="" disabled>{wie.length ? '+ Iemand' : 'Kies wie'}</option>
@@ -172,7 +172,7 @@ export function VbScherm({ t, f, planId, mag, onTerug, onZet, onWeg }) {
               <button type="button" className={`ed-rond${x.klaar ? ' aan' : ''}`} aria-pressed={!!x.klaar} aria-label={`Stap ${x.t}`} disabled={!mag} onClick={() => onZet(t, { stappen: stp.map((y) => (y.id === x.id ? { ...y, klaar: !y.klaar } : y)) })}>{x.klaar && <Icoon naam="vink" maat={18} />}</button>
               {mag ? <>
                 <Bewaar className="ed-vb-staptekst" waarde={x.t} verplicht aria-label="Stap" onBewaar={(v) => onZet(t, { stappen: stp.map((y) => (y.id === x.id ? { ...y, t: v } : y)) })} />
-                <button type="button" className="ed-vb-x" aria-label={`Stap ${x.t} verwijderen`} onClick={() => onZet(t, { stappen: stp.filter((y) => y.id !== x.id) })}>×</button>
+                <button type="button" className="ed-vb-x" aria-label={`Stap ${x.t} verwijderen`} onClick={() => onZet(t, { stappen: stp.filter((y) => y.id !== x.id) })}><Icoon naam="sluit" maat={14} /></button>
               </> : <span className="ed-todo-open" style={{ cursor: 'default' }}><span className="t"><b style={{ fontWeight: 500 }}>{x.t}</b></span></span>}
             </div>
           ))}
@@ -182,7 +182,7 @@ export function VbScherm({ t, f, planId, mag, onTerug, onZet, onWeg }) {
         {(bl.length > 0 || mag) && <>
           <h2 className="ed-h2">Bijlagen{bl.length ? ` · ${bl.length}` : ''}</h2>
           <section className="ed-kaart dun ed-vb-links kol">
-            {bl.map((b) => <div key={b.pad} className="ed-vb-bijlage"><a href={publiekeUrl(b.pad)} target="_blank" rel="noreferrer"><Icoon naam="document" maat={16} />{b.naam}</a>{mag && <button type="button" className="ed-vb-x" aria-label={`Bijlage ${b.naam} verwijderen`} onClick={() => bijlageWeg(b)}>×</button>}</div>)}
+            {bl.map((b) => <div key={b.pad} className="ed-vb-bijlage"><a href={publiekeUrl(b.pad)} target="_blank" rel="noreferrer"><Icoon naam="document" maat={16} />{b.naam}</a>{mag && <button type="button" className="ed-vb-x" aria-label={`Bijlage ${b.naam} verwijderen`} onClick={() => bijlageWeg(b)}><Icoon naam="sluit" maat={14} /></button>}</div>)}
             {mag && <><input ref={bestandRef} type="file" multiple hidden onChange={(e) => opladen([...(e.target.files || [])])} />
               <button type="button" className="ed-tekstknop" disabled={laden} onClick={() => bestandRef.current?.click()}><Icoon naam="document" maat={17} />{laden ? 'Opladen…' : 'Bijlage of foto toevoegen'}</button></>}
           </section>

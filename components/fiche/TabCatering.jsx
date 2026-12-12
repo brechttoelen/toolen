@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from '../maps/iconen';
 // Catering: één regel per product, voor wie, dag, uur en leverplaats. Drie weergaven:
 // per dag (raster groepen × dagen voor de crew), per leverplaats (wedstrijddag), per leverancier (bestelbon).
 // Voorstellen: een leverancier die op een dag in de planning staat maar nog geen maaltijd heeft.
@@ -99,7 +100,7 @@ function PerDag({ f, crew, lev }) {
                 const r = cel(g, x.k);
                 const voorstel = !r && s && aanwezig.get(x.k)?.has(g);
                 return <td key={x.k} className="getal">{voorstel
-                  ? <button className="pf-voorstel" title={`${g} staat op deze dag in de planning`} onClick={() => maak(g, x.k, vorige(g, x.k))}>+ {vorige(g, x.k)}</button>
+                  ? <button className="pf-voorstel" title={`${g} staat op deze dag in de planning`} onClick={() => maak(g, x.k, vorige(g, x.k))}><Icoon naam="plus" maat={14} /> {vorige(g, x.k)}</button>
                   : <Bewaarveld klasse="pf-cel" waarde={r ? getalTekst(r.aantal) : ''} uit={!s} label={`${g} · ${dagNaam(plan, x.anker, x.dag)}`} onBewaar={(v) => zet(g, x.k, v)} />}</td>;
               })}
               <td className="getal" style={{ fontWeight: 600 }}>{crew.filter((r) => voorNaam(r, lev) === g && telbaar(r)).reduce((a, r) => a + num(r.aantal), 0) || ''}</td>

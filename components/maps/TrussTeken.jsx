@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Trussbouwer met lijnen: je tekent enkel de vorm (poten en liggers op een stramien), de stukken, blokken en
 // baseplates volgen eruit. Sleep vanaf een poot, ligger of blok in de richting waar je wil bouwen.
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -226,8 +227,8 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
           {[['bouwen', '1 Bouwen'], ['branding', '2 Branding'], ['nakijken', '3 Nakijken']].map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={scherm === k} className={scherm === k ? 'aan' : ''} onClick={() => naarStap(k)}>{n}{k === 'nakijken' && meldingen.length > 0 && <i className="fm-badge">{meldingen.length}</i>}</button>)}
         </div>
         <span style={{ flex: 1 }} />
-        {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" aria-label="Ongedaan" onClick={terug}>↶</button>}
-        {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}>↷</button>}
+        {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" aria-label="Ongedaan" onClick={terug}><Icoon naam="ongedaan" maat={14} /></button>}
+        {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}><Icoon naam="opnieuw" maat={14} /></button>}
         <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en de vier aanzichten met maten', bezig: pdfBezig, uit: !stukken.length, onKlik: maakPdf }, { naam: 'Doeken voor de drukker', sub: 'Genummerde doeken met maten in mm', bezig: doekPdfBezig, uit: !doekenNu.length, onKlik: maakDoekPdf }]} />
         <Meer toetsen={[['Ctrl + A', 'Alles kiezen'], ['Shift + klik', 'Doek over de hele lijn'], ['Ctrl + C / V', 'Opmaak van een doek overnemen'], ['Delete', 'Doek of stuk weghalen'], ['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Shift + Z', 'Opnieuw'], ['Esc', 'Selectie opheffen of sluiten']]}><EenheidKeuze /></Meer>
       </div>
@@ -280,9 +281,9 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
               <div className="fm-kop">Maten</div>
               {['x', 'y', 'z'].flatMap((a) => R[a].map((L, n) => (
                 <div key={`${a}${n}`} className="fm-tr-maatrij"><span>{ASNAAM[a]}{R[a].length > 1 ? ` ${n + 1}` : ''}</span>
-                  <button type="button" className="fm-knop klein" disabled={!schrijven || L <= 0.5} onClick={() => bewaar(zetMaat(R, a, n, L - 0.5))} aria-label="0,5 m minder">−</button>
+                  <button type="button" className="fm-knop klein" disabled={!schrijven || L <= 0.5} onClick={() => bewaar(zetMaat(R, a, n, L - 0.5))} aria-label="0,5 m minder"><Icoon naam="min" maat={14} /></button>
                   <Maatveld key={`${a}${n}${L}`} step="0.5" min="0.5" disabled={!schrijven} defaultValue={L} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={(e) => { const v = Number(String(e.target.value).replace(',', '.')); if (v >= 0.5 && Math.abs(v - L) > 0.01) bewaar(zetMaat(R, a, n, v)); }} />
-                  <button type="button" className="fm-knop klein" disabled={!schrijven} onClick={() => bewaar(zetMaat(R, a, n, L + 0.5))} aria-label="0,5 m meer">+</button><span className="fm-sub">m</span>
+                  <button type="button" className="fm-knop klein" disabled={!schrijven} onClick={() => bewaar(zetMaat(R, a, n, L + 0.5))} aria-label="0,5 m meer"><Icoon naam="plus" maat={14} /></button><span className="fm-sub">m</span>
                 </div>
               )))}
               <div className="fm-sub">Lengte truss per vak (per 0,5 m). Alles wat op die as staat past zich mee aan.</div>
@@ -299,7 +300,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
           )}
           {sel.length > 0 && (
             <>
-              <div className="fm-ws-rkop"><strong>{sel.length === 1 ? `${uitSleutel(sel[0]).a === 'z' ? 'Poot' : 'Ligger'} ${getal(R[uitSleutel(sel[0]).a][uitSleutel(sel[0]).q[AS[uitSleutel(sel[0]).a]]])} m` : `${sel.length} lijnen`}</strong><button className="fm-sluit" aria-label="Selectie opheffen" onClick={() => setSel([])}>×</button></div>
+              <div className="fm-ws-rkop"><strong>{sel.length === 1 ? `${uitSleutel(sel[0]).a === 'z' ? 'Poot' : 'Ligger'} ${getal(R[uitSleutel(sel[0]).a][uitSleutel(sel[0]).q[AS[uitSleutel(sel[0]).a]]])} m` : `${sel.length} lijnen`}</strong><button className="fm-sluit" aria-label="Selectie opheffen" onClick={() => setSel([])}><Icoon naam="sluit" maat={14} /></button></div>
               {schrijven && (
                 <div className="fm-ws-acties">
                   <button className="fm-knop klein" title="Alle stukken in het verlengde erbij kiezen" onClick={heleLijn}>Hele lijn</button>
@@ -315,7 +316,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
             const zet = (patch) => zetDoeken(doekLijst.map((d) => (d.id === dk.id ? { ...d, ...patch } : d)));
             return (
               <>
-                <div className="fm-ws-rkop"><strong>Doek{dkNu ? ` ${getal(dkNu.s1 - dkNu.s0)} × ${getal(dkNu.z1 - dkNu.z0)} m` : ''}</strong><button className="fm-sluit" aria-label="Sluiten" onClick={() => setSelDoek(null)}>×</button></div>
+                <div className="fm-ws-rkop"><strong>Doek{dkNu ? ` ${getal(dkNu.s1 - dkNu.s0)} × ${getal(dkNu.z1 - dkNu.z0)} m` : ''}</strong><button className="fm-sluit" aria-label="Sluiten" onClick={() => setSelDoek(null)}><Icoon naam="sluit" maat={14} /></button></div>
                 <div className="fm-segment fm-ws-tabs" role="group" aria-label="Ophanging">
                   {[['in', 'In de truss'], ['op', 'Op de truss']].map(([k, n]) => <button key={k} disabled={!schrijven} className={(dk.wijze || 'in') === k ? 'aan' : ''} title={k === 'op' ? 'Voor de truss gehangen, tot op de buitenkant' : 'In het vak, tussen de poten en de liggers'} onClick={() => zet({ wijze: k })}>{n}</button>)}
                 </div>

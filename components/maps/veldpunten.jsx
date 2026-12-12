@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Veldpunten: een opmerking op een plek (niet op een item), bv. tijdens een terreinbezoek met de deellink op een tablet:
 // "camera 3 hier". Komt in maps.opmerkingen (plan_id + punt) en is achteraf zichtbaar in de editor om in te tekenen.
 import { useEffect, useState } from 'react';
@@ -62,7 +63,7 @@ export function VeldpuntPaneel({ taal = 'nl', plek, setPlek, onBewaar, onSluit, 
     <div className="fm fm-vp-paneel" role="dialog" aria-label={t.knop}>
       <div className="fm-vp-kop"><strong>{t.knop}</strong><button type="button" className="fm-knop klein" onClick={onSluit}>{t.stop}</button></div>
       <div className="fm-sub">{uitleg || t.uitleg}</div>
-      {metGps && <button type="button" className="fm-knop klein" onClick={gps}>◎ {t.mijn}</button>}
+      {metGps && <button type="button" className="fm-knop klein" onClick={gps}><Icoon naam="gps" maat={14} /> {t.mijn}</button>}
       {plek && <>
         <label className="fm-veld">{t.wat}<textarea rows={2} value={tekst} placeholder={t.voorbeeld} maxLength={2000} onChange={(e) => setTekst(e.target.value)} autoFocus /></label>
         <label className="fm-veld">{t.naam}<input value={naam} maxLength={80} onChange={(e) => setNaamS(e.target.value)} /></label>
@@ -72,7 +73,7 @@ export function VeldpuntPaneel({ taal = 'nl', plek, setPlek, onBewaar, onSluit, 
       {!plek && eigen.length > 0 && onKies && (
         <div className="fm-vp-eigen">
           <div className="fm-sub">{t.mijnPunten}</div>
-          {eigen.slice(-8).reverse().map((o) => <button key={o.id} type="button" onClick={() => onKies(o)}>📍 {o.tekst}</button>)}
+          {eigen.slice(-8).reverse().map((o) => <button key={o.id} type="button" onClick={() => onKies(o)}><Icoon naam="locatie" maat={14} /> {o.tekst}</button>)}
         </div>
       )}
     </div>
@@ -92,15 +93,15 @@ export function VeldpuntBewerk({ o, taal = 'nl', verplaatsen, setVerplaatsen, on
   const datum = new Date(o.op).toLocaleString(taal === 'fr' ? 'fr-BE' : taal === 'en' ? 'en-GB' : 'nl-BE', { dateStyle: 'short', timeStyle: 'short' });
   return (
     <div className="fm fm-vp-paneel" role="dialog">
-      <div className="fm-vp-kop"><strong>📍 {o.tekst}</strong><button type="button" className="fm-x" aria-label="Sluiten" onClick={onSluit}>×</button></div>
-      <div className="fm-sub">{o.auteur} · {datum}{o.status !== 'open' ? ' · ✓' : ''}</div>
+      <div className="fm-vp-kop"><strong><Icoon naam="locatie" maat={14} /> {o.tekst}</strong><button type="button" className="fm-x" aria-label="Sluiten" onClick={onSluit}><Icoon naam="sluit" maat={14} /></button></div>
+      <div className="fm-sub">{o.auteur} · {datum}{o.status !== 'open' ? <> · <Icoon naam="vink" maat={12} /></> : null}</div>
       {o.eigen && o.status === 'open' ? <>
         {bewerk
           ? <><textarea rows={2} value={tekst} maxLength={2000} onChange={(e) => setTekst(e.target.value)} autoFocus />
             <div className="fm-vp-knoppen"><button type="button" className="fm-knop" onClick={() => { setBewerk(false); setTekst(o.tekst || ''); }}>{t.annuleer}</button><button type="button" className="fm-knop zwart" disabled={!tekst.trim()} onClick={async () => { if (await wijzig({ tekst: tekst.trim() })) setBewerk(false); }}>{t.bewaar}</button></div></>
           : verplaatsen
             ? <><div className="fm-sub" style={{ color: '#C2410C' }}>{verplaatsUitleg || t.verplaatsUitleg}</div>
-              <div className="fm-vp-knoppen"><button type="button" className="fm-knop" onClick={() => setVerplaatsen(false)}>{t.annuleer}</button>{metGps && <button type="button" className="fm-knop" onClick={gps}>◎ {t.mijn}</button>}</div></>
+              <div className="fm-vp-knoppen"><button type="button" className="fm-knop" onClick={() => setVerplaatsen(false)}>{t.annuleer}</button>{metGps && <button type="button" className="fm-knop" onClick={gps}><Icoon naam="gps" maat={14} /> {t.mijn}</button>}</div></>
             : <div className="fm-vp-knoppen" style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}>
               <button type="button" className="fm-knop klein" onClick={() => setBewerk(true)}>{t.aanpas}</button>
               <button type="button" className="fm-knop klein" onClick={() => setVerplaatsen(true)}>{t.verplaats}</button>

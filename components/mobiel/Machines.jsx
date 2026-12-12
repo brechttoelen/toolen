@@ -36,7 +36,7 @@ function Toewijzing({ x, rang, onTaak }) {
   const tijd = d && (d.van != null || d.tot != null) ? `${uur(d.van)}${d.tot != null ? `–${uur(d.tot)}` : ''}` : '';
   const tekst = [x.bij?.titel || x.m.label || 'Gereserveerd', tijd, x.wie].filter(Boolean).join(' · ');
   return x.t && onTaak
-    ? <button type="button" className="ed-mwie" onClick={() => onTaak(x.t.id)}><Icoon naam="taak" maat={15} /><span className="tt">{tekst}</span><span className="p">›</span></button>
+    ? <button type="button" className="ed-mwie" onClick={() => onTaak(x.t.id)}><Icoon naam="taak" maat={15} /><span className="tt">{tekst}</span><span className="p"><Icoon naam="chevronrechts" maat={14} /></span></button>
     : <span className="ed-mwie"><Icoon naam="taak" maat={15} /><span className="tt">{tekst}</span></span>;
 }
 

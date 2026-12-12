@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Keuringsattesten per item (eetkraam, tent, generator…): een geüpload bestand of
 // een link naar een externe plek, met keuringsdatum en geldig tot. Ze staan in
 // items.velden.attesten, zodat ook een deel-link (brandweer) ze kan tonen.
@@ -32,7 +33,7 @@ export function AttestenLijst({ attesten, klein = false }) {
           <a key={a.id} className="fm-attest" href={u || undefined} target="_blank" rel="noreferrer" style={{ borderLeftColor: st.kleur }}>
             <strong>{a.type}{a.naam ? ` · ${a.naam}` : ''}</strong>
             <span style={{ color: st.kleur }}>{st.tekst}{a.datum ? ` · gekeurd ${new Date(a.datum).toLocaleDateString('nl-BE')}` : ''}</span>
-            {!klein && u && <span className="open">Openen ↗</span>}
+            {!klein && u && <span className="open">Openen <Icoon naam="pijlschuin" maat={14} /></span>}
           </a>
         );
       })}

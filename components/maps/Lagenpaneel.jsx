@@ -164,7 +164,7 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
               </label>
               <span className="naam" style={{ fontWeight: aan ? 600 : 400 }}
                 onDoubleClick={async () => { if (!schrijven) return; const n = await vraagTekst('Nieuwe naam', l.naam); if (n) onWijzig(l.id, { naam: n }); }}>{l.naam}</span>
-              <button className="tel" aria-expanded={uit} aria-label={`Items van ${l.naam} ${uit ? 'verbergen' : 'tonen'}`} onClick={(e) => { e.stopPropagation(); setOpenLaag(uit ? null : l.id); }}>{tel.get(l.id) || 0}{verborgenPerLaag.get(l.id) ? <span style={{ color: '#B45309' }}> · {verborgenPerLaag.get(l.id)} weg</span> : null}<span className="pijl">{uit ? '▾' : '▸'}</span></button>
+              <button className="tel" aria-expanded={uit} aria-label={`Items van ${l.naam} ${uit ? 'verbergen' : 'tonen'}`} onClick={(e) => { e.stopPropagation(); setOpenLaag(uit ? null : l.id); }}>{tel.get(l.id) || 0}{verborgenPerLaag.get(l.id) ? <span style={{ color: '#B45309' }}> · {verborgenPerLaag.get(l.id)} weg</span> : null}<span className="pijl">{uit ? <Icoon naam="chevronomlaag" maat={12} /> : <Icoon naam="chevronrechts" maat={12} />}</span></button>
               <button aria-label={`${l.vergrendeld ? 'Ontgrendel' : 'Vergrendel'} ${l.naam}`} aria-pressed={l.vergrendeld} disabled={!schrijven}
                 onClick={(e) => { e.stopPropagation(); onWijzig(l.id, { vergrendeld: !l.vergrendeld }); }}
                 style={{ color: l.vergrendeld ? '#1d1d1b' : '#c4c4c0' }}>
@@ -172,7 +172,7 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
               </button>
               {schrijven && (
                 <span style={{ position: 'relative' }}>
-                  <button data-menuknop aria-label={`Meer voor ${l.naam}`} title="Meer" onClick={(e) => { e.stopPropagation(); setMenuLaag(menuLaag === l.id ? null : l.id); }} style={{ color: '#686D76', fontWeight: 700, letterSpacing: 1 }}>⋯</button>
+                  <button data-menuknop aria-label={`Meer voor ${l.naam}`} title="Meer" onClick={(e) => { e.stopPropagation(); setMenuLaag(menuLaag === l.id ? null : l.id); }} style={{ color: '#686D76', fontWeight: 700, letterSpacing: 1 }}><Icoon naam="meer" maat={14} /></button>
                   {menuLaag === l.id && (
                     <div className="fm-menu" style={{ right: 0, top: 26, minWidth: 180 }} onClick={(e) => { e.stopPropagation(); setMenuLaag(null); }}>
                       <button onClick={() => solo(l.id)}>{lagen.every((x) => (x.id === l.id ? x.zichtbaar : !x.zichtbaar)) ? 'Alle lagen weer tonen' : 'Enkel deze laag tonen'}</button>
@@ -212,7 +212,7 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
                   const eigenIds = alle.filter((x) => !x.groep).map((x) => x.id);
                   if (i.groep) return (
                     <div key={`g${i.groep}`} className="fm-laagitem" draggable={schrijven} onDragStart={(e) => { e.dataTransfer.setData('text/fm-item', i.eerste); e.dataTransfer.effectAllowed = 'move'; }}>
-                      <span className="oog" style={{ width: 22, display: 'inline-flex', justifyContent: 'center', color: '#686D76' }} aria-hidden="true">▣</span>
+                      <span className="oog" style={{ width: 22, display: 'inline-flex', justifyContent: 'center', color: '#686D76' }} aria-hidden="true"><Icoon naam="map" maat={14} /></span>
                       <button className="naam" onClick={() => onKiesGroep?.(i.groep)} onDoubleClick={() => schrijven && onGroepNaam?.(i.groep)} title={schrijven ? 'Dubbelklik om de groep een naam te geven' : undefined}>
                         <span>{groepNaam(i.groep) || 'Groep zonder naam'}</span>
                         <small>Groep · {i.n} items</small>
@@ -297,7 +297,7 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
           <button aria-label={`${zicht ? 'Verberg' : 'Toon'} groep ${m}`} aria-pressed={zicht} onClick={(e) => { e.stopPropagation(); for (const x of ml) if (x.zichtbaar === zicht) onWijzig(x.id, { zichtbaar: !zicht }); }} style={{ color: zicht ? '#1d1d1b' : '#c4c4c0' }}>
             <Icoon naam={zicht ? 'oog' : 'oogdicht'} maat={16} />
           </button>
-          <span className="pijl" aria-hidden="true">{open ? '▾' : '▸'}</span>
+          <span className="pijl" aria-hidden="true">{open ? <Icoon naam="chevronomlaag" maat={12} /> : <Icoon naam="chevronrechts" maat={12} />}</span>
           <span className="naam" onDoubleClick={(e) => { e.stopPropagation(); if (schrijven) hernoem(); }}>{m}</span>
           <span className="tel" title={`${ml.length} ${ml.length === 1 ? 'laag' : 'lagen'}, ${n} items`}>{n}</span>
           <button aria-label={`${slot ? 'Ontgrendel' : 'Vergrendel'} groep ${m}`} aria-pressed={slot} disabled={!schrijven} onClick={(e) => { e.stopPropagation(); for (const x of ml) if (x.vergrendeld === slot) onWijzig(x.id, { vergrendeld: !slot }); }} style={{ color: slot ? '#1d1d1b' : '#c4c4c0' }}>
@@ -305,7 +305,7 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
           </button>
           {schrijven ? (
             <span style={{ position: 'relative' }}>
-              <button data-menuknop aria-label={`Meer voor groep ${m}`} title="Meer" onClick={(e) => { e.stopPropagation(); setMenuMap(menuMap === m ? null : m); }} style={{ color: '#686D76', fontWeight: 700, letterSpacing: 1 }}>⋯</button>
+              <button data-menuknop aria-label={`Meer voor groep ${m}`} title="Meer" onClick={(e) => { e.stopPropagation(); setMenuMap(menuMap === m ? null : m); }} style={{ color: '#686D76', fontWeight: 700, letterSpacing: 1 }}><Icoon naam="meer" maat={14} /></button>
               {menuMap === m && (
                 <div className="fm-menu" style={{ right: 0, top: 26, minWidth: 180 }} onClick={(e) => { e.stopPropagation(); setMenuMap(null); }}>
                   <button onClick={() => onNieuw?.(m)}>Nieuwe laag in deze groep</button>
@@ -401,7 +401,7 @@ export default function Lagenpaneel({ lagen, items, actieveLaag, schrijven, onKi
           ))}
         </details>
       )}
-      <div className="fm-sub" style={{ padding: '0 12px 12px' }}>Tonen of verbergen (het oog) geldt enkel voor jou. Nieuwe items komen in de actieve laag.<Info>Klik een laag om ze actief te maken. Via ⋯ stel je de stijl in, hernoem je een laag, steek je ze in een map of verwijder je ze. Sleep een laag op een map om ze erin te steken, of tussen andere lagen om de volgorde te wijzigen.</Info></div>
+      <div className="fm-sub" style={{ padding: '0 12px 12px' }}>Tonen of verbergen (het oog) geldt enkel voor jou. Nieuwe items komen in de actieve laag.<Info>Klik een laag om ze actief te maken. Via Meer stel je de stijl in, hernoem je een laag, steek je ze in een map of verwijder je ze. Sleep een laag op een map om ze erin te steken, of tussen andere lagen om de volgorde te wijzigen.</Info></div>
     </div>
   );
 }

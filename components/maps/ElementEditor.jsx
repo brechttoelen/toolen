@@ -731,7 +731,7 @@ export function Tekenaar({ beginTool = 'selecteer', begin = [], schrijven = true
         <span className="fm-tag">{kader ? `${getal(kader.b)} × ${getal(kader.h)} m${lijnStuk ? ' per stuk' : ''}` : 'leeg'}</span>
         {rechts}
       </header>
-      {(fout || melding) && <div style={{ padding: '6px 12px', background: '#fff', borderBottom: '1px solid #e8e8e6', display: 'flex', gap: 8, alignItems: 'center' }}>{fout && <span style={{ color: '#B4123A' }}>{fout}</span>}{melding && <span className="fm-sub">{melding}</span>}<button className="fm-sluit" style={{ marginLeft: 'auto' }} aria-label="Sluiten" onClick={() => { setFout(''); setMelding(''); }}>×</button></div>}
+      {(fout || melding) && <div style={{ padding: '6px 12px', background: '#fff', borderBottom: '1px solid #e8e8e6', display: 'flex', gap: 8, alignItems: 'center' }}>{fout && <span style={{ color: '#B4123A' }}>{fout}</span>}{melding && <span className="fm-sub">{melding}</span>}<button className="fm-sluit" style={{ marginLeft: 'auto' }} aria-label="Sluiten" onClick={() => { setFout(''); setMelding(''); }}><Icoon naam="sluit" maat={14} /></button></div>}
       <div className="fm-romp">
         <nav className="fm-gereedschap" aria-label="Gereedschap">
           {tools.map(([t, naam, ic, sneltoets]) => (
@@ -771,15 +771,15 @@ export function Tekenaar({ beginTool = 'selecteer', begin = [], schrijven = true
           )}
           {!bezig && <div className="fm-melding-kaart" style={{ opacity: 0.85 }}>{UITLEG[tool]}</div>}
           <div className="fm-ee-zoom">
-            <button title="Inzoomen" onClick={() => setZicht((z) => ({ ...z, z: Math.min(800, z.z * 1.3) }))}>+</button>
-            <button title="Uitzoomen" onClick={() => setZicht((z) => ({ ...z, z: Math.max(4, z.z / 1.3) }))}>−</button>
+            <button title="Inzoomen" onClick={() => setZicht((z) => ({ ...z, z: Math.min(800, z.z * 1.3) }))}><Icoon naam="plus" maat={14} /></button>
+            <button title="Uitzoomen" onClick={() => setZicht((z) => ({ ...z, z: Math.max(4, z.z / 1.3) }))}><Icoon naam="min" maat={14} /></button>
             <button title="Alles tonen" onClick={() => { if (kader) setZicht({ cx: kader.c[0], cy: kader.c[1], z: Math.max(4, Math.min(400, Math.min((maat.w - 120) / kader.b, (maat.h - 120) / kader.h))) }); }}><Icoon naam="scherm" maat={14} /></button>
           </div>
           {muis && <div style={{ position: 'absolute', left: 8, bottom: 8, fontSize: 11, color: '#686D76', background: '#fff', padding: '2px 6px' }}>x {getal(muis[0])} · y {getal(muis[1])} m</div>}
         </div>
         {sel.length > 0 && (
           <aside className="fm-eigenschappen">
-            <div className="fm-paneelkop"><span>{v ? { rechthoek: 'Rechthoek', trap: 'Trap', vlak: 'Vorm', lijn: 'Lijn', cirkel: 'Cirkel', tekst: 'Tekst' }[v.soort] : `${sel.length} vormen`}</span><button className="fm-sluit" aria-label="Sluiten" onClick={() => setSel([])}>×</button></div>
+            <div className="fm-paneelkop"><span>{v ? { rechthoek: 'Rechthoek', trap: 'Trap', vlak: 'Vorm', lijn: 'Lijn', cirkel: 'Cirkel', tekst: 'Tekst' }[v.soort] : `${sel.length} vormen`}</span><button className="fm-sluit" aria-label="Sluiten" onClick={() => setSel([])}><Icoon naam="sluit" maat={14} /></button></div>
             {v
               ? <VormEigenschappen v={v} wijzig={(p) => wijzig(v.id, p)} schrijven={schrijven} acties={acties} pijlen={pijlen} />
               : (
@@ -918,8 +918,8 @@ function Actieknoppen({ acties }) {
       <button className="fm-knop klein" onClick={() => acties.draai(-15)} title="15° linksom"><Icoon naam="draailinks" maat={14} />15°</button>
       <button className="fm-knop klein" onClick={() => acties.draai(15)} title="15° rechtsom"><Icoon naam="draairechts" maat={14} />15°</button>
       <button className="fm-knop klein" onClick={() => acties.draai(90)} title="90° rechtsom">90°</button>
-      <button className="fm-knop klein" onClick={() => acties.spiegel('x')} title="Spiegelen links ↔ rechts">⇋ Spiegel</button>
-      <button className="fm-knop klein" onClick={() => acties.spiegel('y')} title="Spiegelen boven ↕ onder">⇵ Spiegel</button>
+      <button className="fm-knop klein" onClick={() => acties.spiegel('x')} title="Spiegelen links en rechts"><Icoon naam="spiegelv" maat={14} /> Spiegel</button>
+      <button className="fm-knop klein" onClick={() => acties.spiegel('y')} title="Spiegelen boven en onder"><Icoon naam="spiegelh" maat={14} /> Spiegel</button>
       <button className="fm-knop klein" onClick={acties.dupliceer} title="Ctrl D">Dupliceren</button>
       <button className="fm-knop klein" onClick={acties.voor} title="Naar voren">Voor</button>
       <button className="fm-knop klein" onClick={acties.achter} title="Naar achteren">Achter</button>
@@ -993,7 +993,7 @@ function VormEigenschappen({ v, wijzig, schrijven, acties, pijlen = false }) {
         {v.soort === 'trap' && (
           <div className="fm-raster2">
             <div className="fm-veld">Looprichting
-              <div className="fm-segment">{[['x', '→'], ['-x', '←'], ['y', '↑'], ['-y', '↓']].map(([k, t]) => <button key={k} className={(v.richting || 'x') === k ? 'aan' : ''} onClick={() => wijzig({ richting: k })}>{t}</button>)}</div>
+              <div className="fm-segment">{[['x', <Icoon naam="pijlrechts" maat={14} />], ['-x', <Icoon naam="pijllinks" maat={14} />], ['y', <Icoon naam="pijlomhoog" maat={14} />], ['-y', <Icoon naam="pijlomlaag" maat={14} />]].map(([k, t]) => <button key={k} className={(v.richting || 'x') === k ? 'aan' : ''} onClick={() => wijzig({ richting: k })}>{t}</button>)}</div>
             </div>
             <Getal label="Trede" eenheid="m" waarde={v.trede || 0.3} min={0.1} onZet={(n) => wijzig({ trede: n })} />
           </div>
@@ -1029,7 +1029,7 @@ function VormEigenschappen({ v, wijzig, schrijven, acties, pijlen = false }) {
               {pijlen && v.soort === 'lijn' && (
                 <div className="fm-raster2">
                   <div className="fm-veld">Pijl
-                    <div className="fm-segment">{[[null, 'Geen'], ['eind', '→'], ['begin', '←'], ['beide', '↔']].map(([k, t]) => <button key={String(k)} title={k || 'geen'} className={(v.pijl || null) === k ? 'aan' : ''} onClick={() => wijzig({ pijl: k })}>{t}</button>)}</div>
+                    <div className="fm-segment">{[[null, 'Geen'], ['eind', <Icoon naam="pijlrechts" maat={14} />], ['begin', <Icoon naam="pijllinks" maat={14} />], ['beide', <Icoon naam="pijlbeide" maat={14} />]].map(([k, t]) => <button key={String(k)} title={k || 'geen'} className={(v.pijl || null) === k ? 'aan' : ''} onClick={() => wijzig({ pijl: k })}>{t}</button>)}</div>
                   </div>
                   <label className="fm-vink" style={{ alignSelf: 'end' }}><input type="checkbox" checked={!!v.maat} onChange={(e) => wijzig({ maat: e.target.checked || null })} />Lengte tonen</label>
                 </div>

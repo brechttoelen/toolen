@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from '../maps/iconen';
 // Mobiliteit in de fiche: alle parkings, zones en ingangen van het plan op één plek aanpasbaar. Er is één bron:
 // wat hier staat zijn dezelfde gegevens als op de kaart (items.velden.mob, plan.instellingen.mobiliteit) en in de
 // deellink. Vier weergaven: per dag (wat is open, uren en capaciteit van die dag), per zone, per parking (de dagen
@@ -105,7 +106,7 @@ export default function TabMobiliteit({ f }) {
     <select className="pf-mobveld" value={p.mob.type || ''} disabled={!s} aria-label="Type" onChange={async (e) => { const v = e.target.value; if (v !== '__nieuw') { zet(v || null); return; } const t = await vraagTekst('Naam van het nieuwe type', '', { titel: 'Nieuw type parking', ok: 'Toevoegen' }); if (t && t.trim()) zet(t.trim()); }}>
       <option value="">{teltAls(p) !== 'wagens' ? EENHEID[teltAls(p)] : 'Geen'}</option>
       {mobTypes(r).map((t) => <option key={t} value={t}>{t}</option>)}
-      <option value="__nieuw">+ Nieuw type</option>
+      <option value="__nieuw"><Icoon naam="plus" maat={14} /> Nieuw type</option>
     </select>
   );
   const eigenaarVeld = (p) => { const c = contactVan(p); return (
@@ -121,7 +122,7 @@ export default function TabMobiliteit({ f }) {
       {!g.zonder && g.shuttles.length > 0 && <><span className="l">Shuttle</span>{g.shuttles.length === 1 ? <span style={{ width: 130 }}><Bewaarveld klasse="pf-mobveld" waarde={shuttleUren(g)} uit={!s} label={`Shuttle-uren van zone ${g.naam}`} placeholder="Uren" onBewaar={(v) => zetShuttle(g, v)} /></span> : <span className="l">{shuttleUren(g)}</span>}</>}
       {(g.looproutes || []).map((x) => <span key={x.it.id} className="l">{LOOP_NAAM[x.wijze]} {String(Math.round(x.km * 10) / 10).replace('.', ',')} km · {x.minuten} min</span>)}
       <span style={{ flex: 1 }} />
-      {s && <button type="button" className="pf-link" onClick={() => voegToe(g.id || null)}>+ Parking</button>}
+      {s && <button type="button" className="pf-link" onClick={() => voegToe(g.id || null)}><Icoon naam="plus" maat={14} /> Parking</button>}
       {rechts}
     </div>
   );

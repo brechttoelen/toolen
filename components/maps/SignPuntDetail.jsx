@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 import { useEffect, useMemo } from 'react';
 import { EenBord, PIJLCODE } from './bord';
 import { PIJLEN, KANTEN, BEVESTIGING, instSign, isSign, pijlVoorstel, richtingUitRoutes } from './signalisatie';
@@ -51,9 +52,9 @@ export default function SignPuntDetail({ plan, items, punt, schrijven, onWijzigI
     <div className={compact ? '' : 'fm-sectie'} style={compact ? undefined : { background: '#FAFAFB' }}>
       {nav && (
         <div className="fm-sign-nav">
-          <button className="fm-knop klein" disabled={!vorige} onClick={() => onKiesItem?.(vorige.id)} title="Vorige punt (PageUp)">‹ Vorige</button>
+          <button className="fm-knop klein" disabled={!vorige} onClick={() => onKiesItem?.(vorige.id)} title="Vorige punt (PageUp)"><Icoon naam="chevronlinks" maat={14} /> Vorige</button>
           <span className="fm-sub">{idx + 1} / {lijst.length}</span>
-          <button className="fm-knop klein" disabled={!volgende} onClick={() => onKiesItem?.(volgende.id)} title="Volgende punt (PageDown)">Volgende ›</button>
+          <button className="fm-knop klein" disabled={!volgende} onClick={() => onKiesItem?.(volgende.id)} title="Volgende punt (PageDown)">Volgende <Icoon naam="chevronrechts" maat={14} /></button>
         </div>
       )}
       <div className="fm-kop" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -63,7 +64,7 @@ export default function SignPuntDetail({ plan, items, punt, schrijven, onWijzigI
       {s.auto?.controleren && (
         <div className="fm-sign-controleren">
           <span>Niet uit de routeplanner: kijk na of dit punt klopt.</span>
-          {schrijven && <button className="fm-knop klein zwart" onClick={gecontroleerd}>Gecontroleerd{volgendeControle ? ' › volgende' : ''}</button>}
+          {schrijven && <button className="fm-knop klein zwart" onClick={gecontroleerd}>Gecontroleerd{volgendeControle ? <> <Icoon naam="chevronrechts" maat={12} /> volgende</> : null}</button>}
         </div>
       )}
       <div className="fm-raster2">
@@ -103,9 +104,9 @@ export default function SignPuntDetail({ plan, items, punt, schrijven, onWijzigI
                   <select aria-label="Pijl" value={r.pijl || 'rechtdoor'} onChange={(e) => zetRij(punt, i, { pijl: e.target.value })} style={{ height: 24, flex: 1, minWidth: 0, fontSize: 12 }}>
                     {PIJLEN.map(([k, t]) => <option key={k} value={k}>{t}{PIJLCODE[k] ? ` (${PIJLCODE[k]})` : ''}</option>)}
                   </select>
-                  <button className="fm-knop klein" aria-label="Hoger" disabled={i === 0} onClick={() => verschuifRij(punt, i, -1)}>↑</button>
-                  <button className="fm-knop klein" aria-label="Lager" disabled={i === s.rijen.length - 1} onClick={() => verschuifRij(punt, i, 1)}>↓</button>
-                  <button className="fm-knop klein gevaar" aria-label="Paneel weg" onClick={() => zetSign(punt, { rijen: s.rijen.filter((_, j) => j !== i) })}>×</button>
+                  <button className="fm-knop klein" aria-label="Hoger" disabled={i === 0} onClick={() => verschuifRij(punt, i, -1)}><Icoon naam="pijlomhoog" maat={14} /></button>
+                  <button className="fm-knop klein" aria-label="Lager" disabled={i === s.rijen.length - 1} onClick={() => verschuifRij(punt, i, 1)}><Icoon naam="pijlomlaag" maat={14} /></button>
+                  <button className="fm-knop klein gevaar" aria-label="Paneel weg" onClick={() => zetSign(punt, { rijen: s.rijen.filter((_, j) => j !== i) })}><Icoon naam="sluit" maat={14} /></button>
                 </div>
               </>
             )}
@@ -123,7 +124,7 @@ export default function SignPuntDetail({ plan, items, punt, schrijven, onWijzigI
           const b = inst.bestemmingen[0];
           const vs = pijlVoorstel(punt.geometrie.coordinates, s.richting, routeVan(b));
           zetSign(punt, { rijen: [...(s.rijen || []), { bestemming_id: b.id, pijl: vs || 'rechtdoor' }] });
-        }}>+ Paneel</button>
+        }}><Icoon naam="plus" maat={14} /> Paneel</button>
       )}
       {!inst.bestemmingen.length && <div className="fm-sub">Kies eerst borden (stap 1).</div>}
     </div>

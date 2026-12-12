@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Doeken kiezen en toevoegen, overal op dezelfde manier (Branding, hekken, stelling, truss, frame-wand, tent).
 // - DoekTegels: tegels met beeld, zoeken, filter op bereik (dit event, organisatie, Toolen) en op soort.
 //   Als strook in het scherm (Branding, hekken, frame-wand, stelling) of in een venster via DoekKnop.
@@ -121,7 +122,7 @@ export function DoekKnop({ doeken = [], waarde = null, drager = null, onKies, pl
       {open && typeof document !== 'undefined' && createPortal(
         <div className="fm fm-appdialoog-achter" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
           <div className="fm-appdialoog fm-dk-venster" role="dialog" aria-modal="true" aria-label={titel}>
-            <div className="fm-dk-kop"><span className="titel">{titel}</span><span style={{ flex: 1 }} /><button type="button" className="fm-sluit" aria-label="Sluiten" onClick={() => setOpen(false)}>×</button></div>
+            <div className="fm-dk-kop"><span className="titel">{titel}</span><span style={{ flex: 1 }} /><button type="button" className="fm-sluit" aria-label="Sluiten" onClick={() => setOpen(false)}><Icoon naam="sluit" maat={14} /></button></div>
             <DoekTegels doeken={doeken} drager={drager} waarde={waarde} planId={planId} schrijven={schrijven} geenLabel={geenLabel} onKies={(id, x) => { onKies?.(id, x); setOpen(false); }} />
           </div>
         </div>,
@@ -216,7 +217,7 @@ export function NieuwDoekVenster({ planId = null, event: evIn = null, drager: dr
   return createPortal(
     <div className="fm fm-appdialoog-achter" onMouseDown={(e) => { if (e.target === e.currentTarget) onSluit?.(); }}>
       <div className="fm-appdialoog fm-dk-nieuw" role="dialog" aria-modal="true" aria-label="Nieuw doek">
-        <div className="fm-dk-kop"><span className="titel">Nieuw doek</span><span className="fm-sub">{dr.naam} · {v.afmeting || dr.afmeting}</span><span style={{ flex: 1 }} /><button type="button" className="fm-sluit" aria-label="Sluiten" onClick={onSluit}>×</button></div>
+        <div className="fm-dk-kop"><span className="titel">Nieuw doek</span><span className="fm-sub">{dr.naam} · {v.afmeting || dr.afmeting}</span><span style={{ flex: 1 }} /><button type="button" className="fm-sluit" aria-label="Sluiten" onClick={onSluit}><Icoon naam="sluit" maat={14} /></button></div>
         {kanGl && (
           <div className="fm-segment fm-dk-bron" role="tablist">
             <button type="button" role="tab" aria-selected={bron === 'opladen'} className={bron === 'opladen' ? 'aan' : ''} onClick={() => setBron('opladen')}>Opladen</button>

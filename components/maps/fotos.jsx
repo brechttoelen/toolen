@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Foto's bij een item (zaal, gebouw…): in de browser verkleind en gecomprimeerd (WebP, max.
 // 1600 px, plus een miniatuur van 360 px), bewaard in de bucket en in de tabel bestanden
 // (soort 'foto', item_id), zodat ze ook in de eigenschappen op de kaart verschijnen.
@@ -117,7 +118,7 @@ export function FotoGroot({ lijst, i, setI, onWis, tekst = {} }) {
       <div className="fm-fotogroot-balk">
         <span>{f.titel ? <strong style={{ marginRight: 8 }}>{f.titel}</strong> : null}{i + 1} / {lijst.length}{f.meta?.kb ? ` · ${f.meta.kb} kB` : ''}</span>
         <span style={{ flex: 1 }} />
-        {lijst.length > 1 && <><button className="fm-knop klein" onClick={() => setI((i - 1 + lijst.length) % lijst.length)}>‹ {tekst.vorige || 'Vorige'}</button><button className="fm-knop klein" onClick={() => setI((i + 1) % lijst.length)}>{tekst.volgende || 'Volgende'} ›</button></>}
+        {lijst.length > 1 && <><button className="fm-knop klein" onClick={() => setI((i - 1 + lijst.length) % lijst.length)}><Icoon naam="chevronlinks" maat={14} /> {tekst.vorige || 'Vorige'}</button><button className="fm-knop klein" onClick={() => setI((i + 1) % lijst.length)}>{tekst.volgende || 'Volgende'} <Icoon naam="chevronrechts" maat={14} /></button></>}
         <a className="fm-knop klein" href={publiekeUrl(f.pad)} target="_blank" rel="noreferrer">{tekst.openen || 'Openen'}</a>
         {onWis && <button className="fm-knop klein" style={{ color: '#B4123A' }} onClick={() => onWis(f)}>Verwijderen</button>}
         <button className="fm-knop klein zwart" onClick={() => setI(null)}>{tekst.sluiten || 'Sluiten'}</button>

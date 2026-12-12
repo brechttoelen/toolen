@@ -58,7 +58,7 @@ export function useTodos({ f, actief }) {
     <Keuze waarde={wie} opties={wieOpties} label="Voor wie" leeg="Iedereen" placeholder="Iedereen" klasse="t-veld" style={{ width: 170 }} onChange={(v) => setWie(v || null)} />
     <Seg waarde={toon} onChange={setToon} label="Welke" opties={[['open', `Open · ${nOpen}`], ['klaar', 'Klaar']]} />
     <div className="pf-vul" />
-    {f.schrijven && <button className="t-knop hoofd" onClick={() => setNieuw(true)}>+ To-do</button>}
+    {f.schrijven && <button className="t-knop hoofd" onClick={() => setNieuw(true)}><Icoon naam="plus" maat={14} /> To-do</button>}
   </> : null;
 
   const oOpen = open && alle.find((o) => o.id === open);
@@ -108,7 +108,7 @@ function TodoPaneel({ f, o, persMap, waar, onSluit, onWijzig, onVink, onWis, vor
   const klaar = o.status !== 'open'; const ft = fotosVan(o); const s = f.schrijven;
   return (
     <Paneel naast titel={o.tekst} sub="To-do" onSluit={onSluit}
-      knoppen={(vorige || volgende) && <><button className="pf-sluit" onClick={vorige || undefined} disabled={!vorige} aria-label="Vorige">‹</button><button className="pf-sluit" onClick={volgende || undefined} disabled={!volgende} aria-label="Volgende">›</button></>}
+      knoppen={(vorige || volgende) && <><button className="pf-sluit" onClick={vorige || undefined} disabled={!vorige} aria-label="Vorige"><Icoon naam="chevronlinks" maat={14} /></button><button className="pf-sluit" onClick={volgende || undefined} disabled={!volgende} aria-label="Volgende"><Icoon naam="chevronrechts" maat={14} /></button></>}
       voet={<>{s && <button className="t-knop gevaar" onClick={onWis}>Verwijderen</button>}<span style={{ flex: 1 }} /><button className={`t-knop ${klaar ? '' : 'hoofd'}`} onClick={() => onVink(o)}>{klaar ? 'Terug openzetten' : 'Afvinken'}</button></>}>
       <div className="pf-blok">
         <label className="pf-veld"><span className="t-label">To-do</span><Bewaarveld klasse="t-veld" waarde={o.tekst} uit={!s} label="To-do" onBewaar={(v) => v.trim() && onWijzig(o, { tekst: v.trim() })} /></label>

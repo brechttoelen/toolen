@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Vloer leggen bij de tent: bovenaanzicht met raster, losse vloerelementen (vlonders, podiumelementen, rijplaten …)
 // slepen en plaatsen. Stukken klikken vast aan het raster (0,5 m), aan de tent en aan elkaar.
 // Stuk = { id, el, x, y, b, d, h, kleur } (midden in tent-lokale meters, b langs de lengte van de tent).
@@ -286,9 +287,9 @@ export default function TentVloerPlan({ m, stukken = [], elementen = [], schrijv
         {spook && <g style={{ pointerEvents: 'none' }}><rect x={spook.x - spook.b / 2} y={spook.y - spook.d / 2} width={spook.b} height={spook.d} fill="#2563EB" fillOpacity={0.08} stroke="#2563EB" strokeWidth={0.08} strokeDasharray="0.4 0.25" /><text x={spook.x} y={spook.y} textAnchor="middle" dominantBaseline="middle" fontSize={fs * 1.1} fill="#1D4ED8">{getal(spook.L)} × {getal(spook.B)} m</text></g>}
       </svg></div>
       <div className="fm-tv-zoom" onPointerDown={(e) => e.stopPropagation()}>
-        <button type="button" aria-label="Inzoomen" onClick={() => { const [vx, vy, vw, vh] = vb; setZicht([vx + vw * 0.15, vy + vh * 0.15, vw * 0.7, vh * 0.7]); }}>+</button>
-        <button type="button" aria-label="Uitzoomen" onClick={() => { const [vx, vy, vw, vh] = vb; setZicht([vx - vw * 0.2, vy - vh * 0.2, vw * 1.4, vh * 1.4]); }}>−</button>
-        <button type="button" title="Passend" onClick={() => setZicht(null)}>⤢</button>
+        <button type="button" aria-label="Inzoomen" onClick={() => { const [vx, vy, vw, vh] = vb; setZicht([vx + vw * 0.15, vy + vh * 0.15, vw * 0.7, vh * 0.7]); }}><Icoon naam="plus" maat={14} /></button>
+        <button type="button" aria-label="Uitzoomen" onClick={() => { const [vx, vy, vw, vh] = vb; setZicht([vx - vw * 0.2, vy - vh * 0.2, vw * 1.4, vh * 1.4]); }}><Icoon naam="min" maat={14} /></button>
+        <button type="button" title="Passend" onClick={() => setZicht(null)}><Icoon naam="scherm" maat={14} /></button>
       </div>
       <div className="fm-tv-info fm-sub">{lijst.length} {lijst.length === 1 ? 'stuk' : 'stukken'} · {getal(totaal, 1)} m² · Wiel = zoomen, twee vingers of middelste knop = schuiven · Vloer gekozen: slepen = zone vullen · blauwe hendels = tent groter · Shift + klik of Shift + slepen = meer kiezen · Ctrl + A = alles · pijltjes = schuiven · R = draaien · Delete = weg · Alt + klik = vullen tot daar</div>
       {gs.length > 0 && (
@@ -298,7 +299,7 @@ export default function TentVloerPlan({ m, stukken = [], elementen = [], schrijv
           <label>Hoogte <input type="number" step="0.05" min="0" max="2" disabled={!schrijven} value={gs[0].h ?? 0} onChange={(e) => pasAlle(sel, { h: Math.max(0, Number(e.target.value) || 0) })} /> m</label>
           {schrijven && <>
             <button type="button" className="fm-knop klein" title="Draaien (R)" onClick={() => draai(sel)}>Draaien</button>
-            <span className="fm-tv-pijlen" title="Een kopie ernaast">{[['←', [-1, 0]], ['↑', [0, -1]], ['↓', [0, 1]], ['→', [1, 0]]].map(([p, r]) => <button key={p} type="button" className="fm-knop klein" onClick={() => ernaast(sel, r)}>{p}</button>)}</span>
+            <span className="fm-tv-pijlen" title="Een kopie ernaast">{[['pijllinks', [-1, 0]], ['pijlomhoog', [0, -1]], ['pijlomlaag', [0, 1]], ['pijlrechts', [1, 0]]].map(([p, r]) => <button key={p} type="button" className="fm-knop klein" onClick={() => ernaast(sel, r)}><Icoon naam={p} maat={14} /></button>)}</span>
             {g && <button type="button" className="fm-knop klein" title="Alle stukken op deze hoogte" onClick={() => onZet(stukken.map((s) => ({ ...s, h: g.h })))}>Hoogte voor alle</button>}
             <button type="button" className="fm-knop klein rood" onClick={() => weg(sel)}>Weg</button>
           </>}

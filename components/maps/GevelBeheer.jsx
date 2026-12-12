@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Bibliotheekbeheer: vaste deuren en ramen van een unit (zoals de leverancier ze levert), met een bovenaanzicht.
 import { GEVEL_SOORTEN, gevelLijn, gevelZijdeLengte } from './containerbouw';
 
@@ -30,12 +31,12 @@ export default function GevelBeheer({ L, B, gevel = [], schrijven, onZet, zonder
               <select key={`s${i}`} value={o.soort} disabled={!schrijven} onChange={(e) => zet(i, { soort: e.target.value, breedte: undefined })}>{Object.entries(GEVEL_SOORTEN).map(([k, v]) => <option key={k} value={k}>{v.naam}</option>)}</select>,
               <input key={`v${i}`} inputMode="decimal" value={nr(o.van)} disabled={!schrijven} title={`0 tot ${nr(max)} m, vanaf de linkerhoek van buiten bekeken`} onChange={(e) => zet(i, { van: getal(e.target.value) })} />,
               <input key={`b${i}`} inputMode="decimal" value={nr(o.breedte ?? '')} placeholder={nr(S.b)} disabled={!schrijven} onChange={(e) => zet(i, { breedte: getal(e.target.value) || undefined })} />,
-              <button key={`x${i}`} type="button" className="fm-knop klein" disabled={!schrijven} aria-label="Weghalen" onClick={() => onZet(gevel.filter((_, j) => j !== i))}>×</button>,
+              <button key={`x${i}`} type="button" className="fm-knop klein" disabled={!schrijven} aria-label="Weghalen" onClick={() => onZet(gevel.filter((_, j) => j !== i))}><Icoon naam="sluit" maat={14} /></button>,
             ];
           })}
         </div>
       )}
-      {schrijven && !zonderKnoppen && <div className="fm-ws-acties"><button type="button" className="fm-knop klein" onClick={() => onZet([...gevel, { zijde: 'V', soort: 'deur', van: 0.5 }])}>+ Deur</button><button type="button" className="fm-knop klein" onClick={() => onZet([...gevel, { zijde: 'V', soort: 'raam', van: 2 }])}>+ Raam</button></div>}
+      {schrijven && !zonderKnoppen && <div className="fm-ws-acties"><button type="button" className="fm-knop klein" onClick={() => onZet([...gevel, { zijde: 'V', soort: 'deur', van: 0.5 }])}><Icoon naam="plus" maat={14} /> Deur</button><button type="button" className="fm-knop klein" onClick={() => onZet([...gevel, { zijde: 'V', soort: 'raam', van: 2 }])}><Icoon naam="plus" maat={14} /> Raam</button></div>}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Uitgangen van een bron, kast of vaste aansluiting: één regel per soort stopcontact.
 // Nr (zoals op het etiket), aantal, type en, bij driefasig, het net (3 × 400 V + N of 3 × 230 V zonder N).
 import { UITGANG_TYPES, DRIEFASE_TYPES, netVan } from './vasteAansluitingen';
@@ -30,11 +31,11 @@ export default function UitgangenLijst({ waarde, onZet, ro = false, titel = 'Uit
                 {NET_KORT.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
               </select>
             ) : <span className="fm-uitgang-mono">230 V</span>}
-            {!ro ? <button type="button" className="fm-x" aria-label={`Uitgang ${i + 1} weg`} onClick={() => onZet(lijst.filter((_, j) => j !== i))}>×</button> : <span />}
+            {!ro ? <button type="button" className="fm-x" aria-label={`Uitgang ${i + 1} weg`} onClick={() => onZet(lijst.filter((_, j) => j !== i))}><Icoon naam="sluit" maat={14} /></button> : <span />}
           </div>
         );
       })}
-      {!ro && <button type="button" className="fm-knop klein" style={{ alignSelf: 'flex-start' }} onClick={() => onZet([...lijst, { type: 'CEE 32A 3F', aantal: 1 }])}>+ Uitgang</button>}
+      {!ro && <button type="button" className="fm-knop klein" style={{ alignSelf: 'flex-start' }} onClick={() => onZet([...lijst, { type: 'CEE 32A 3F', aantal: 1 }])}><Icoon naam="plus" maat={14} /> Uitgang</button>}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Tent in echte 3D (three.js), zoals de stellingbouwer: licht, schaduw, bedrukte doeken, oplichten onder de muis,
 // klikken op wanden, panelen en dakvlakken, slepen van een intergevel naar een ander spant en ontwerpen erop slepen.
 // De tent zelf komt uit tentTeken() (TentStudio): dezelfde stukken als de 2D-weergave, in wereldcoördinaten.
@@ -395,9 +396,9 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
       onDrop={dropVrij ? (e) => { e.preventDefault(); const h = pick(e); dropVrijRef.current?.('los', grond(e), h?.data || null); } : drop ? (e) => { e.preventDefault(); overRef.current?.(null); const h = pick(e); if (h?.data) dropRef.current?.({ seg: h.data.seg || null, pan: h.data.pan != null ? Number(h.data.pan) : null, dak: h.data.dak ?? null, frame: !!h.data.frame }, e.dataTransfer.getData('text/fm-tent') || e.dataTransfer.getData('text/fm-doek'), h.data); } : undefined}>
       {fout && <div className="fm-sub" style={{ padding: 12 }}>3D kon niet starten: {fout}</div>}
       <div className="fm-wz-zoom" onPointerDown={(e) => e.stopPropagation()}>
-        <button type="button" aria-label="Inzoomen" onClick={() => zoom(0.75)}>+</button>
-        <button type="button" aria-label="Uitzoomen" onClick={() => zoom(1 / 0.75)}>−</button>
-        <button type="button" aria-label="Terug naar het geheel" title="Terug naar het geheel" onClick={() => api.current?.thuis?.()}>⟲</button>
+        <button type="button" aria-label="Inzoomen" onClick={() => zoom(0.75)}><Icoon naam="plus" maat={14} /></button>
+        <button type="button" aria-label="Uitzoomen" onClick={() => zoom(1 / 0.75)}><Icoon naam="min" maat={14} /></button>
+        <button type="button" aria-label="Terug naar het geheel" title="Terug naar het geheel" onClick={() => api.current?.thuis?.()}><Icoon naam="herstel" maat={14} /></button>
       </div>
       <div className="fm-wz-hulp">Slepen = draaien · rechts slepen of Shift = verschuiven · scrollen = zoomen{sleepInter ? ' · intergevel verslepen = ander spant' : ''}{tip ? ` · ${tip}` : ''}</div>
     </div>

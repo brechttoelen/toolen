@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from '../maps/iconen';
 // Planning van één item, een groep of een selectie op de kaart: wat er al gepland staat (levering,
 // plaatsen, weghalen, ophaling, andere taken) en knoppen om er iets bij te zetten. Eén blok voor alle
 // gevallen; "Alles in één keer" maakt de hele keten in één formulier. Alles komt in de fiche-planning.
@@ -412,7 +413,7 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
               <div className="fm-planacties">
                 {r.leveringId && !lp && <button className="fm-knop klein" disabled={!bewerk.metLev || bezig} onClick={eenKeer(voegSamen)}>Samenvoegen</button>}
                 <button className="fm-knop klein" disabled={bezig} onClick={eenKeer(async () => { await koppelLos(); if (lp) leverActie({ actie: 'ontkoppel', ids: items.map((x) => x.id) }); })} title={lp ? 'Haalt deze items uit het leverpunt en uit de regel' : 'Haalt deze items uit de regel; de regel zelf blijft staan'}>Loskoppelen</button>
-                <a className="fm-planpen" href={`/maps/${planId}/fiche?tab=planning`} style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>Open in de fiche ›</a>
+                <a className="fm-planpen" href={`/maps/${planId}/fiche?tab=planning`} style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>Open in de fiche <Icoon naam="chevronrechts" maat={14} /></a>
               </div>
             </div>
           </details>
@@ -529,7 +530,7 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
           <div className="in">
             <div className="kop"><b>{SOORT_NAAM[s]}</b>
               {schrijven && kanLev && (!rijen.length || open === s) && <button className={`fm-knop klein${open === s ? '' : n === stappen.findIndex((x) => !x.rijen.length) ? ' zwart' : ''}`} aria-expanded={open === s} onClick={() => start(s)}>{open === s ? 'Sluiten' : 'Plannen'}</button>}
-              {schrijven && kanLev && rijen.length > 0 && open !== s && <button className="fm-planpen" onClick={() => start(s)} title={`Nog een ${SOORT_NAAM[s].toLowerCase()} erbij`}>+ Nog een</button>}
+              {schrijven && kanLev && rijen.length > 0 && open !== s && <button className="fm-planpen" onClick={() => start(s)} title={`Nog een ${SOORT_NAAM[s].toLowerCase()} erbij`}><Icoon naam="plus" maat={14} /> Nog een</button>}
             </div>
             {rijen.map(regelRij)}
             {!rijen.length && <span className="niet">{d ? 'Nog niet gepland' : ''}</span>}
@@ -562,12 +563,12 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
                     {s.soort !== 'taak' && <b>{SOORT_NAAM[s.soort]}{(s.soort === 'levering' || s.soort === 'ophaling') && levKeuze.length === 1 ? ` · ${levKeuze[0].l.naam}` : ''}</b>}
                   </label>
                   {s.soort === 'taak' && <input value={s.titel || ''} onChange={(e) => zetStap(i, { titel: e.target.value })} placeholder="Eigen stap, bv. Controle" aria-label="Naam van de stap" />}
-                  {s.soort === 'taak' && <button className="fm-planpen" aria-label="Stap weghalen" onClick={() => setKeten({ ...keten, stappen: keten.stappen.filter((_, j) => j !== i) })}>✕</button>}
+                  {s.soort === 'taak' && <button className="fm-planpen" aria-label="Stap weghalen" onClick={() => setKeten({ ...keten, stappen: keten.stappen.filter((_, j) => j !== i) })}><Icoon naam="sluit" maat={14} /></button>}
                 </div>
                 {s.aan && dagUur(s.k, s.uur, (k) => zetStap(i, { k }), (uur) => zetStap(i, { uur }), false, SOORT_NAAM[s.soort] || 'stap')}
               </div>
             ))}
-            <button className="fm-knop klein" onClick={() => setKeten({ ...keten, stappen: [...keten.stappen, { soort: 'taak', aan: true, titel: '', k: 'start:-1', uur: '' }] })}>+ Eigen stap</button>
+            <button className="fm-knop klein" onClick={() => setKeten({ ...keten, stappen: [...keten.stappen, { soort: 'taak', aan: true, titel: '', k: 'start:-1', uur: '' }] })}><Icoon naam="plus" maat={14} /> Eigen stap</button>
             <span className="fm-planhulp">Elke aangevinkte stap wordt één regel. Weghalen en eigen stappen hangen aan Plaatsen.</span>
             {knoppen(bewaarKeten, `${keten.stappen.filter((s) => s.aan).length} regels maken`, () => setOpen(null))}
           </div>

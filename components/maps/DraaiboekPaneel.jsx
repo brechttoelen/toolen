@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Draaiboek: opbouw- of afbraakvolgorde per fase met een tijdlijn, berekend uit
 // de opbouwtijd en het aantal mensen per stuk in de bibliotheek.
 import Info from './info';
@@ -129,7 +130,7 @@ export default function DraaiboekPaneel({ plan, items, elementenMap, fasen, acti
             <div className="kop">
               <span className="nr">{i + 1}</span>
               <span className="naam">{r.naam}</span>
-              {schrijven && <span className="pijlen"><button disabled={i === 0} onClick={() => verplaats(r.sleutel, -1)} aria-label="Eerder">↑</button><button disabled={i === rijen.length - 1} onClick={() => verplaats(r.sleutel, 1)} aria-label="Later">↓</button></span>}
+              {schrijven && <span className="pijlen"><button disabled={i === 0} onClick={() => verplaats(r.sleutel, -1)} aria-label="Eerder"><Icoon naam="pijlomhoog" maat={14} /></button><button disabled={i === rijen.length - 1} onClick={() => verplaats(r.sleutel, 1)} aria-label="Later"><Icoon naam="pijlomlaag" maat={14} /></button></span>}
             </div>
             <div className="fm-sub">
               {uurTekst(r.begin)}–{uurTekst(r.einde)} · {r.stuks} st. × {r.perStuk || '?'} min{r.schatting ? ' (geschat)' : ''} · {r.mensen} p. per ploeg{r.leverancier ? ` · ${r.leverancier}` : ''}

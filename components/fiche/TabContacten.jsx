@@ -255,10 +255,10 @@ export default function TabContacten({ f, naar }) {
         <td><select className={`pf-toegang ${r && r.toegang !== 'geen' ? 'aan' : ''}`} value={r?.toegang || 'geen'} disabled={!s} onChange={(e) => zetToegang(p, e.target.value)} title={TOEGANG_UITLEG[r?.toegang || 'geen']} aria-label={`Toegang van ${p.naam}`}>
           {(p.user_id ? ['geen', 'lezer', 'lid'] : ['geen', 'deellink', 'lezer']).map((k) => <option key={k} value={k}>{k === 'geen' ? '–' : TOEGANG[k]}</option>)}</select></td>
         <td><span className="pf-contactacties">
-          {s ? <button className={`pf-ster ${sterren.includes(p.id) ? 'aan' : ''}`} onClick={() => zetSter(p.id)} aria-pressed={sterren.includes(p.id)} title={sterren.includes(p.id) ? 'Geen hoofdcontact meer' : 'Hoofdcontact: eerste bij de firma, bovenaan in de PDF'}>★</button> : sterren.includes(p.id) && <span className="pf-ster aan">★</span>}
+          {s ? <button className={`pf-ster ${sterren.includes(p.id) ? 'aan' : ''}`} onClick={() => zetSter(p.id)} aria-pressed={sterren.includes(p.id)} title={sterren.includes(p.id) ? 'Geen hoofdcontact meer' : 'Hoofdcontact: eerste bij de firma, bovenaan in de PDF'}><Icoon naam="ster" maat={14} vol /></button> : sterren.includes(p.id) && <span className="pf-ster aan"><Icoon naam="ster" maat={14} vol /></span>}
           {p.telefoon && <a href={telLink(p.telefoon)} title={`${p.naam} bellen`} aria-label="Bellen"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></a>}
           {p.email && <a href={`mailto:${p.email}`} title={`Mail naar ${p.naam}`} aria-label="Mailen"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></a>}
-          {s && r && <button onClick={() => uitTeam(p)} title="Uit het team van deze site halen" aria-label="Uit het team">×</button>}
+          {s && r && <button onClick={() => uitTeam(p)} title="Uit het team van deze site halen" aria-label="Uit het team"><Icoon naam="sluit" maat={14} /></button>}
         </span></td>
       </tr>
     );
@@ -323,7 +323,7 @@ export default function TabContacten({ f, naar }) {
       <div className="pf-blok">
         {cats.map((c, i) => (
           <div key={c} className="pf-catrij">
-            <span className="pf-catpijlen"><button disabled={i === 0} onClick={() => schuifCat(c, -1)} aria-label={`${c} hoger`}>▲</button><button disabled={i === cats.length - 1} onClick={() => schuifCat(c, 1)} aria-label={`${c} lager`}>▼</button></span>
+            <span className="pf-catpijlen"><button disabled={i === 0} onClick={() => schuifCat(c, -1)} aria-label={`${c} hoger`}><Icoon naam="chevronomhoog" maat={14} /></button><button disabled={i === cats.length - 1} onClick={() => schuifCat(c, 1)} aria-label={`${c} lager`}><Icoon naam="chevronomlaag" maat={14} /></button></span>
             <Bewaarveld klasse="t-veld" waarde={c} label={`Naam van ${c}`} onBewaar={(v) => hernoemCat(c, v)} />
             <span className="pf-stil pf-klein" style={{ whiteSpace: 'nowrap' }}>{groepen.filter((g) => g.cat === c).length} firma&apos;s</span>
             <button className="pf-link pf-stil" disabled={cats.length < 2} onClick={() => wisCat(c)}>weghalen</button>
@@ -404,7 +404,7 @@ export default function TabContacten({ f, naar }) {
           {!g.eigen && <div><dt>Doet</dt><dd>{watVan(g.id) || <span className="leeg let">Nog niet ingevuld</span>}</dd></div>}
           <div><dt>Contacten</dt><dd>{alle.length ? <span className="pf-paneellijst">{alle.map((p) => <button key={p.id} className="pf-link" onClick={() => setOpen({ soort: 'persoon', id: p.id })}>{p.naam}{(rolVan.get(p.id)?.rol || p.functie) && <small> · {rolVan.get(p.id)?.rol || p.functie}</small>}</button>)}</span> : <span className="leeg let">Nog geen contactpersoon</span>}</dd></div>
           {!g.eigen && <div><dt>Taken</dt><dd>{takenLijst(ts)}</dd></div>}
-          {!g.eigen && sl && <div><dt>Leverancier</dt><dd><span>{nLev ? `${nLev} ${nLev === 1 ? 'levering of ophaling' : 'leveringen en ophalingen'}` : 'Nog geen leveringen'}</span>{naar && <button className="pf-link" onClick={() => naar('leveranciers')}>Naar Leveranciers ›</button>}</dd></div>}
+          {!g.eigen && sl && <div><dt>Leverancier</dt><dd><span>{nLev ? `${nLev} ${nLev === 1 ? 'levering of ophaling' : 'leveringen en ophalingen'}` : 'Nog geen leveringen'}</span>{naar && <button className="pf-link" onClick={() => naar('leveranciers')}>Naar Leveranciers <Icoon naam="chevronrechts" maat={14} /></button>}</dd></div>}
         </dl>
         {s && <>
           <div className="pf-sectie">Instellen</div>
@@ -448,7 +448,7 @@ export default function TabContacten({ f, naar }) {
           <div><dt>Bereik</dt><dd>{p.telefoon || p.email ? <>{p.telefoon && <a href={telLink(p.telefoon)}>{p.telefoon}</a>}{p.email && <a href={`mailto:${p.email}`}>{p.email}</a>}</> : <span className="leeg let">Geen telefoon of e-mail</span>}</dd></div>
           <div><dt>Toegang</dt><dd><span>{r ? TOEGANG[r.toegang] : 'Geen'}</span><span className="sub">{TOEGANG_UITLEG[r?.toegang || 'geen']}</span></dd></div>
           <div><dt>Taken</dt><dd>{takenLijst(ts)}</dd></div>
-          {g && <div><dt>Organisatie</dt><dd><button className="pf-link" onClick={() => setOpen({ soort: 'firma', id: g.id })}>{g.naam} ›</button></dd></div>}
+          {g && <div><dt>Organisatie</dt><dd><button className="pf-link" onClick={() => setOpen({ soort: 'firma', id: g.id })}>{g.naam} <Icoon naam="chevronrechts" maat={14} /></button></dd></div>}
         </dl>
         {s && <>
           <div className="pf-sectie">Instellen</div>
@@ -468,7 +468,7 @@ export default function TabContacten({ f, naar }) {
                 if (nl && !isEigen(nl) && !waarom.has(nl)) await zetInst({ contacten_extra: [...extra, nl] });
               }} aria-label="Organisatie">
                 <option value="">Geen firma</option>
-                <option value="__nieuw">+ Nieuwe firma…</option>
+                <option value="__nieuw"><Icoon naam="plus" maat={14} /> Nieuwe firma…</option>
                 {[...(f.d.leveranciers || [])].sort((a, b) => a.naam.localeCompare(b.naam, 'nl')).map((l) => <option key={l.id} value={l.id}>{l.naam}{waarom.has(l.id) ? '' : ' (nog niet in de contacten)'}</option>)}
               </select></label>
             <div className="pf-velden">
@@ -525,7 +525,7 @@ export default function TabContacten({ f, naar }) {
                     <li key={v.k}><span className="t"><b>{v.p ? v.p.naam : v.naam}</b>
                       <small>{v.p ? (v.eigen ? 'Collega, niet in het team van deze site' : `${v.firma || 'Firma'} staat nog niet in de lijst`) : 'Enkel als naam getypt'} · {v.taken.slice(0, 2).join(', ')}{v.taken.length > 2 ? ` +${v.taken.length - 2}` : ''}</small></span>
                       <button className="t-knop klein hoofd" title={v.p ? (v.eigen ? 'In het team van deze site zetten' : `${v.firma} aan de contacten toevoegen`) : 'Als persoon in ons team aanmaken en de taken koppelen'} onClick={() => neemVoorstel(v)}>{v.p && !v.eigen ? 'Firma toevoegen' : 'In team'}</button>
-                      <button className="t-knop klein stil" title="Niet nodig in de contacten" aria-label={`${v.p ? v.p.naam : v.naam} negeren`} onClick={() => zetInst({ contacten_negeer: [...negeer, v.k] })}>✕</button>
+                      <button className="t-knop klein stil" title="Niet nodig in de contacten" aria-label={`${v.p ? v.p.naam : v.naam} negeren`} onClick={() => zetInst({ contacten_negeer: [...negeer, v.k] })}><Icoon naam="sluit" maat={14} /></button>
                     </li>))}</ul>
                 </>}
                 {losseNamen.length > 0 && <span className="pf-stil pf-klein">Staan op de kaart als leverancier, maar nog niet in de contacten.</span>}
@@ -536,7 +536,7 @@ export default function TabContacten({ f, naar }) {
                       {[...(f.d.leveranciers || [])].sort((a2, b2) => a2.naam.localeCompare(b2.naam, 'nl')).map((l) => <option key={l.id} value={l.id}>{l.naam}</option>)}
                     </select></span>
                     <button className="t-knop klein hoofd" onClick={() => maakFirma(n)}>Toevoegen</button>
-                    <button className="t-knop klein stil" title="Niet nodig in de contacten" aria-label={`${n} negeren`} onClick={() => zetInst({ contacten_negeer: [...negeer, n] })}>✕</button>
+                    <button className="t-knop klein stil" title="Niet nodig in de contacten" aria-label={`${n} negeren`} onClick={() => zetInst({ contacten_negeer: [...negeer, n] })}><Icoon naam="sluit" maat={14} /></button>
                   </li>))}</ul>
               </div>}
             </span>
@@ -545,7 +545,7 @@ export default function TabContacten({ f, naar }) {
           <button className="t-knop" onClick={naarExcel}>Excel</button>
           <button className="t-knop" onClick={naarPdf}>PDF</button>
           {s && <button className="t-knop" onClick={() => window.dispatchEvent(new Event('fiche-delen'))}>Delen</button>}
-          {s && <button className="t-knop hoofd" onClick={() => { setNc({ org: '', naam: '', rol: '', telefoon: '', email: '', cat: '', ster: false }); setOpen({ soort: 'nieuw' }); }}>+ Toevoegen</button>}
+          {s && <button className="t-knop hoofd" onClick={() => { setNc({ org: '', naam: '', rol: '', telefoon: '', email: '', cat: '', ster: false }); setOpen({ soort: 'nieuw' }); }}><Icoon naam="plus" maat={14} /> Toevoegen</button>}
         </div>
         <div className="pf-tabvak pf-contactscroll" style={{ border: 0 }}>
           <table className="pf-tabel pf-contacttabel" style={{ minWidth: 1000 }}>
@@ -563,7 +563,7 @@ export default function TabContacten({ f, naar }) {
                       onChange={(e) => setNieuw({ ...nieuw, [g.id]: { ...nieuw[g.id], [k]: e.target.value } })} onKeyDown={(e) => { if (e.key === 'Escape') setNieuw({ ...nieuw, [g.id]: null }); if (e.key === 'Enter') bewaarNieuw(g); }} aria-label={k} /></td>)}
                     {['telefoon', 'email'].map((k) => <td key={k}><input className="t-veld" style={{ width: '100%', height: 30, boxSizing: 'border-box' }} placeholder={{ telefoon: 'Telefoon', email: 'E-mail' }[k]} value={nieuw[g.id][k]}
                       onChange={(e) => setNieuw({ ...nieuw, [g.id]: { ...nieuw[g.id], [k]: e.target.value } })} onKeyDown={(e) => { if (e.key === 'Escape') setNieuw({ ...nieuw, [g.id]: null }); if (e.key === 'Enter') bewaarNieuw(g); }} aria-label={k} /></td>)}
-                    <td colSpan={2}><span className="pf-rij" style={{ gap: 4, flexWrap: 'nowrap' }}><button className="t-knop klein hoofd" onClick={() => bewaarNieuw(g)}>Bewaren</button><button className="t-knop klein stil" onClick={() => setNieuw({ ...nieuw, [g.id]: null })} aria-label="Annuleren">×</button></span></td>
+                    <td colSpan={2}><span className="pf-rij" style={{ gap: 4, flexWrap: 'nowrap' }}><button className="t-knop klein hoofd" onClick={() => bewaarNieuw(g)}>Bewaren</button><button className="t-knop klein stil" onClick={() => setNieuw({ ...nieuw, [g.id]: null })} aria-label="Annuleren"><Icoon naam="sluit" maat={14} /></button></span></td>
                   </tr>
                 ),
               ])}

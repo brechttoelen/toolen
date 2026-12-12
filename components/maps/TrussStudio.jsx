@@ -1,4 +1,5 @@
 'use client';
+import { Icoon } from './iconen';
 import Blok from './blok';
 import { Rij } from './paneelstijl';
 import Info from './info';
@@ -694,8 +695,8 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
         {gl && <div className="fm-segment" role="group" aria-label="Weergave"><button type="button" className={!beeld ? 'aan' : ''} onClick={() => setBeeld(false)}>Bouwen</button><button type="button" className={beeld ? 'aan' : ''} title="Echte 3D met licht en schaduw (bekijken)" onClick={() => setBeeld(true)}>3D-beeld</button></div>}
         <span style={{ flex: 1 }} />
         <button className="fm-knop klein" disabled={pdfBezig || !stukken.length} title="Eén PDF met de 3D-weergave, het grondplan en de vier aanzichten met maatlijnen" onClick={maakPdf}>{pdfBezig ? 'PDF maken…' : 'PDF'}</button>
-        {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Terug (Ctrl + Z)" aria-label="Terug" onClick={terug}>↶</button>}
-        {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}>↷</button>}
+        {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Terug (Ctrl + Z)" aria-label="Terug" onClick={terug}><Icoon naam="ongedaan" maat={14} /></button>}
+        {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}><Icoon naam="opnieuw" maat={14} /></button>}
         {schrijven && stukken.length > 0 && <button className="fm-knop klein" onClick={() => { if (window.confirm('Alle stukken weghalen?')) { bewaar([]); setSel([]); } }}>Alles leeg</button>}
       </div>
       <div className="fm-ws-lijf">
@@ -768,9 +769,9 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
               <div className="fm-kop">Maat {gekozen.length ? 'van de selectie' : 'van de constructie'}<Info>Of sleep de blauwe bollen in de 3D. Maten per 0,5 m; de stukken worden opnieuw opgedeeld in te huren lengtes.</Info></div>
               {[['s', 'Lengte'], ['w', 'Breedte'], ['z', 'Hoogte']].map(([as, n]) => { const E = kaderMaat(maatKader, as); const plat = as === 'w' && E < 0.1; return (
                 <div key={as} className="fm-tr-maatrij"><span>{n}</span>
-                  <button type="button" className="fm-knop klein" disabled={plat || E <= 0.5} onClick={() => pasMaat(as, E - 0.5)} aria-label={`${n} 0,5 m kleiner`}>−</button>
+                  <button type="button" className="fm-knop klein" disabled={plat || E <= 0.5} onClick={() => pasMaat(as, E - 0.5)} aria-label={`${n} 0,5 m kleiner`}><Icoon naam="min" maat={14} /></button>
                   <input key={`${as}${E}`} type="number" step="0.5" min="0.5" disabled={plat} defaultValue={Math.round(E * 100) / 100} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={(e) => { const v = Number(e.target.value); if (v > 0 && Math.abs(v - E) > 0.01) pasMaat(as, v); }} />
-                  <button type="button" className="fm-knop klein" disabled={plat} onClick={() => pasMaat(as, E + 0.5)} aria-label={`${n} 0,5 m groter`}>+</button><span className="fm-sub">m</span>
+                  <button type="button" className="fm-knop klein" disabled={plat} onClick={() => pasMaat(as, E + 0.5)} aria-label={`${n} 0,5 m groter`}><Icoon naam="plus" maat={14} /></button><span className="fm-sub">m</span>
                 </div>
               ); })}
               
@@ -778,7 +779,7 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
           )}
           {gekozen.length ? (
             <>
-              <div className="fm-ws-rkop"><strong>{st1 ? `Stuk ${getal(st1.L)} m` : `${gekozen.length} stukken`}</strong><button className="fm-sluit" aria-label="Selectie opheffen" onClick={() => setSel([])}>×</button></div>
+              <div className="fm-ws-rkop"><strong>{st1 ? `Stuk ${getal(st1.L)} m` : `${gekozen.length} stukken`}</strong><button className="fm-sluit" aria-label="Selectie opheffen" onClick={() => setSel([])}><Icoon naam="sluit" maat={14} /></button></div>
               {st1 && <div className="fm-sub">{st1.op ? 'Staand' : 'Liggend'}{st1.a[2] > 0.01 ? ` · op ${getal(st1.a[2])} m` : ''}</div>}
               {schrijven && (
                 <>
@@ -788,8 +789,8 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
                     </div>
                   )}
                   <div className="fm-ws-acties">
-                    <button className="fm-knop klein" title="90° draaien (R)" onClick={() => wijzigSel((l) => draaiGroep(l, 90))}>↻ 90°</button>
-                    <button className="fm-knop klein" title="De andere kant op (Shift + R)" onClick={() => wijzigSel((l) => draaiGroep(l, -90))}>↺ 90°</button>
+                    <button className="fm-knop klein" title="90° draaien (R)" onClick={() => wijzigSel((l) => draaiGroep(l, 90))}><Icoon naam="draairechts" maat={14} /> 90°</button>
+                    <button className="fm-knop klein" title="De andere kant op (Shift + R)" onClick={() => wijzigSel((l) => draaiGroep(l, -90))}><Icoon naam="draailinks" maat={14} /> 90°</button>
                     {st1 && <button className="fm-knop klein" onClick={() => wijzigSel((l) => l.map((x) => ({ ...x, op: !x.op })))}>{st1.op ? 'Liggend' : 'Staand'}</button>}
                     <button className="fm-knop klein" title="Kopie plaatsen (Ctrl + D)" onClick={kopieer}>Kopiëren</button>
                     <button className="fm-knop klein" style={{ color: '#B4123A' }} title="Wissen (Delete)" onClick={weg}>Weg</button>
@@ -828,7 +829,7 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
             const zet = (patch) => zetDoeken(doekLijst.map((d) => (d.id === dk.id ? { ...d, ...patch } : d)));
             return (
               <>
-                <div className="fm-ws-rkop"><strong>Doek</strong><button className="fm-sluit" aria-label="Sluiten" onClick={() => setSelDoek(null)}>×</button></div>
+                <div className="fm-ws-rkop"><strong>Doek</strong><button className="fm-sluit" aria-label="Sluiten" onClick={() => setSelDoek(null)}><Icoon naam="sluit" maat={14} /></button></div>
                 <div className="fm-segment fm-ws-tabs" role="group" aria-label="Ophanging">
                   {[['in', 'In de truss'], ['op', 'Op de truss']].map(([k, n]) => <button key={k} disabled={!schrijven} className={(dk.wijze || 'in') === k ? 'aan' : ''} title={k === 'op' ? 'Voor de truss gehangen (op de buitenkant)' : 'In het vlak van de truss'} onClick={() => zet({ wijze: k })}>{n}</button>)}
                 </div>

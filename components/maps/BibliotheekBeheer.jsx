@@ -360,7 +360,7 @@ export default function BibliotheekBeheer({ soort = 'elementen' }) {
                         {lijst.map((a, i) => (
                           <div key={a.k} className="fm-tbrij">
                             <input value={a.naam} disabled={!schrijven} onChange={(e) => wijzig(i, { naam: e.target.value })} placeholder="Naam, bv. Klemmen" aria-label="Naam" />
-                            {schrijven && <button className="fm-sluit" aria-label="Verwijderen" onClick={() => zet(lijst.filter((_, j) => j !== i))}>×</button>}
+                            {schrijven && <button className="fm-sluit" aria-label="Verwijderen" onClick={() => zet(lijst.filter((_, j) => j !== i))}><Icoon naam="sluit" maat={14} /></button>}
                             <div className="opties">
                             <select value={a.soort || 'geen'} disabled={!schrijven} onChange={(e) => wijzig(i, { soort: e.target.value })} aria-label="Hoe op de kaart">
                               {Object.entries(TB_SOORTEN).map(([k, x]) => <option key={k} value={k}>{x.naam}</option>)}
@@ -377,7 +377,7 @@ export default function BibliotheekBeheer({ soort = 'elementen' }) {
                           </div>
                         ))}
                       </div>
-                      {schrijven && <button className="fm-knop klein" style={{ alignSelf: 'flex-start' }} onClick={() => zet([...lijst, { k: Math.random().toString(36).slice(2, 8), naam: '', soort: 'geen', om: 1, per: 1 }])}>+ Toebehoren</button>}
+                      {schrijven && <button className="fm-knop klein" style={{ alignSelf: 'flex-start' }} onClick={() => zet([...lijst, { k: Math.random().toString(36).slice(2, 8), naam: '', soort: 'geen', om: 1, per: 1 }])}><Icoon naam="plus" maat={14} /> Toebehoren</button>}
                     </div>
                   );
                 })()}
@@ -397,8 +397,8 @@ export default function BibliotheekBeheer({ soort = 'elementen' }) {
                       {i === 0 && <span className="hoofd">Hoofdfoto</span>}
                       {schrijven && (
                         <span className="acties">
-                          {i > 0 && <button title="Als hoofdfoto" onClick={() => zetEig({ fotos: [pad, ...fotos.filter((x) => x !== pad)] })}>★</button>}
-                          <button title="Foto weghalen" onClick={() => zetEig({ fotos: fotos.filter((x) => x !== pad) })}>×</button>
+                          {i > 0 && <button title="Als hoofdfoto" onClick={() => zetEig({ fotos: [pad, ...fotos.filter((x) => x !== pad)] })}><Icoon naam="ster" maat={14} vol /></button>}
+                          <button title="Foto weghalen" onClick={() => zetEig({ fotos: fotos.filter((x) => x !== pad) })}><Icoon naam="sluit" maat={14} /></button>
                         </span>
                       )}
                     </div>
@@ -508,13 +508,13 @@ export default function BibliotheekBeheer({ soort = 'elementen' }) {
                         {o.naam && <option value={`vrij:${o.naam}`}>{o.naam} (los)</option>}
                         {kandidaten.map((x) => <option key={x.id} value={x.id}>{x.naam}</option>)}
                       </select>
-                      {schrijven && <button className="fm-sluit" aria-label="Verwijderen" onClick={() => zetD(delen.filter((_, j) => j !== i))}>×</button>}
+                      {schrijven && <button className="fm-sluit" aria-label="Verwijderen" onClick={() => zetD(delen.filter((_, j) => j !== i))}><Icoon naam="sluit" maat={14} /></button>}
                     </div>
                   ))}
                   {schrijven && (
                     <div className="fm-vinkrij" style={{ gap: 6 }}>
-                      <button className="fm-knop klein" onClick={() => zetD([...delen, { aantal: 1, element_id: '' }])}>+ Onderdeel uit de bibliotheek</button>
-                      <button className="fm-knop klein" onClick={async () => { const n = await vraagTekst('Naam van het onderdeel (iets dat niet in de bibliotheek staat, bv. "Wiel")', ''); if (n?.trim()) zetD([...delen, { aantal: 1, naam: n.trim() }]); }}>+ Los onderdeel</button>
+                      <button className="fm-knop klein" onClick={() => zetD([...delen, { aantal: 1, element_id: '' }])}><Icoon naam="plus" maat={14} /> Onderdeel uit de bibliotheek</button>
+                      <button className="fm-knop klein" onClick={async () => { const n = await vraagTekst('Naam van het onderdeel (iets dat niet in de bibliotheek staat, bv. "Wiel")', ''); if (n?.trim()) zetD([...delen, { aantal: 1, naam: n.trim() }]); }}><Icoon naam="plus" maat={14} /> Los onderdeel</button>
                     </div>
                   )}
                 </div>
@@ -529,7 +529,7 @@ export default function BibliotheekBeheer({ soort = 'elementen' }) {
                   <input value={v.naam} placeholder="Naam" disabled={!schrijven} onChange={(e) => setVorm({ ...vorm, varianten: vorm.varianten.map((x, j) => (j === i ? { ...x, naam: e.target.value } : x)) })} style={{ flex: 2, minWidth: 0, height: 32 }} />
                   {vorm.tekenwijze === 'schaal' && <input value={v.breedte_m ?? ''} placeholder="B" inputMode="decimal" disabled={!schrijven} onChange={(e) => setVorm({ ...vorm, varianten: vorm.varianten.map((x, j) => (j === i ? { ...x, breedte_m: e.target.value } : x)) })} style={{ flex: 1, minWidth: 0, height: 32 }} />}
                   {vorm.tekenwijze === 'schaal' && <input value={v.diepte_m ?? ''} placeholder="D" inputMode="decimal" disabled={!schrijven} onChange={(e) => setVorm({ ...vorm, varianten: vorm.varianten.map((x, j) => (j === i ? { ...x, diepte_m: e.target.value } : x)) })} style={{ flex: 1, minWidth: 0, height: 32 }} />}
-                  {schrijven && <button className="fm-knop klein gevaar" onClick={() => setVorm({ ...vorm, varianten: vorm.varianten.filter((_, j) => j !== i) })}>×</button>}
+                  {schrijven && <button className="fm-knop klein gevaar" onClick={() => setVorm({ ...vorm, varianten: vorm.varianten.filter((_, j) => j !== i) })}><Icoon naam="sluit" maat={14} /></button>}
                 </div>
               ))}
               {schrijven && <button className="fm-knop klein" style={{ alignSelf: 'flex-start' }} onClick={() => setVorm({ ...vorm, varianten: [...(vorm.varianten || []), { naam: '', breedte_m: vorm.breedte_m, diepte_m: vorm.diepte_m }] })}>Variant toevoegen</button>}
@@ -559,7 +559,7 @@ export default function BibliotheekBeheer({ soort = 'elementen' }) {
                       <label className="fm-veld">Stroom<select value={a.ampere ?? ''} disabled={!schrijven} onChange={(e) => zetA({ ampere: getal(e.target.value) })}><option value="">?</option>{AANSLUITINGEN.map((x) => <option key={x} value={x}>{x} A</option>)}</select></label>
                       <label className="fm-veld">Fase<select value={a.fase || '3F'} disabled={!schrijven} onChange={(e) => zetA({ fase: e.target.value })}>{FASEN_EL.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
                       <label className="fm-veld">kW<input value={a.kw ?? ''} inputMode="decimal" disabled={!schrijven} onChange={(e) => zetA({ kw: getal(e.target.value) })} /></label>
-                      {schrijven && <button className="fm-knop klein gevaar" style={{ height: 28 }} onClick={() => setVorm({ ...vorm, eigenschappen: { ...eig, aansluitingen: eig.aansluitingen.filter((_, j) => j !== i) } })} aria-label="Aansluiting weg">×</button>}
+                      {schrijven && <button className="fm-knop klein gevaar" style={{ height: 28 }} onClick={() => setVorm({ ...vorm, eigenschappen: { ...eig, aansluitingen: eig.aansluitingen.filter((_, j) => j !== i) } })} aria-label="Aansluiting weg"><Icoon naam="sluit" maat={14} /></button>}
                     </div>
                   );
                 })}
@@ -781,7 +781,7 @@ function DoekenBeheer({ doeken, setDoeken, schrijven }) {
           {schrijven && (
             <div className="fm-sectie" style={{ flexDirection: 'row', alignItems: 'center', borderBottom: 0 }}>
               {!v.id && <button className="fm-knop rood" disabled={bezig} onClick={toevoegen}>{totem ? 'Paneel toevoegen' : soort === 'vlag' ? 'Vlag toevoegen' : 'Doek toevoegen'}</button>}
-              {v.id && <span className="fm-sub">{fout ? '' : status === 'Bewaren…' ? 'Bewaren…' : status ? '✓ Bewaard' : 'Wijzigingen worden meteen bewaard'}</span>}
+              {v.id && <span className="fm-sub">{fout ? '' : status === 'Bewaren…' ? 'Bewaren…' : status ? 'Bewaard' : 'Wijzigingen worden meteen bewaard'}</span>}
               {v.id && <button className="fm-knop gevaar klein" style={{ marginLeft: 'auto' }} onClick={verwijder}>Verwijderen</button>}
             </div>
           )}
@@ -837,7 +837,7 @@ function Overzicht({ lijst, setLijst, cats, cat, setCat, gekozen, kies, schrijve
   const kiesbaar = rijen.filter((e) => !isCentraalElement(profiel, e));
   const allesGekozen = kiesbaar.length > 0 && kiesbaar.every((e) => sel.has(e.id));
   const wissel = (id) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const kop = (k, t) => <th style={{ cursor: 'pointer', whiteSpace: 'nowrap' }} onClick={() => setSorteer(([a, r]) => [k, a === k ? -r : 1])}>{t}{sorteer[0] === k ? (sorteer[1] > 0 ? ' ▲' : ' ▼') : ''}</th>;
+  const kop = (k, t) => <th style={{ cursor: 'pointer', whiteSpace: 'nowrap' }} onClick={() => setSorteer(([a, r]) => [k, a === k ? -r : 1])}>{t}{sorteer[0] === k ? <> <Icoon naam={sorteer[1] > 0 ? 'chevronomhoog' : 'chevronomlaag'} maat={12} /></> : null}</th>;
 
   const pasToe = async () => {
     const ids = [...sel]; if (!ids.length) return;

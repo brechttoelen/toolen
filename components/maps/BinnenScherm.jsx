@@ -1492,9 +1492,9 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
   const enterBlur = (e) => { if (e.key === 'Enter') e.currentTarget.blur(); };
   const teller = (label, waarde, zet, max = 60) => (
     <div className="fm-bs-teller"><span>{label}</span>
-      <button type="button" onClick={() => zet(Math.max(0, waarde - 1))} aria-label={`${label} min`}>−</button>
+      <button type="button" onClick={() => zet(Math.max(0, waarde - 1))} aria-label={`${label} min`}><Icoon naam="min" maat={14} /></button>
       <b>{waarde}</b>
-      <button type="button" onClick={() => zet(Math.min(max, waarde + 1))} aria-label={`${label} plus`}>+</button>
+      <button type="button" onClick={() => zet(Math.min(max, waarde + 1))} aria-label={`${label} plus`}><Icoon naam="plus" maat={14} /></button>
     </div>
   );
   const maatVeld = (label, waarde, zet, key) => <label className="fm-veld">{label}<input key={`${key}${waarde}`} defaultValue={getal(waarde, 2)} onBlur={(e) => { const v = num(e.target.value); if (v && v !== waarde) zet(v); }} onKeyDown={enterBlur} /></label>;
@@ -1600,7 +1600,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
             <div className="fm-rij">
               <span className="fm-bs-bol" style={{ background: f.kleur || '#2563EB' }} />
               <input list="fm-functies" disabled={!schrijven} defaultValue={f.naam} key={`fn${f.id}`} onBlur={(e) => { const v = e.target.value.trim(); if (v !== f.naam) wijzig(f.id, { naam: v }); }} onKeyDown={enterBlur} />
-              {schrijven && <button className="fm-x" aria-label="Functie weg" onClick={() => zet(lijst.filter((x) => x.id !== f.id))}>×</button>}
+              {schrijven && <button className="fm-x" aria-label="Functie weg" onClick={() => zet(lijst.filter((x) => x.id !== f.id))}><Icoon naam="sluit" maat={14} /></button>}
             </div>
             <div className="fm-rij">
               <select disabled={!schrijven} value={f.fase_id ? `f:${f.fase_id}` : f.van || f.tot ? 'datum' : 'altijd'} onChange={(e) => { const v = e.target.value; wijzig(f.id, v === 'altijd' ? { fase_id: null, van: null, tot: null } : v === 'datum' ? { fase_id: null, van: f.van || new Date().toISOString().slice(0, 10), tot: f.tot || null } : { fase_id: v.slice(2), van: null, tot: null }); }}>
@@ -1632,7 +1632,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
     const g = lokaalVan(it).geometrie; const lijnIs = g.type === 'LineString'; const vlakIs = g.type === 'Polygon'; const tekstIs = it.soort === 'tekst';
     const seg = (label, waarde, opties, zet) => (
       <div className="fm-veld"><span>{label}</span>
-        <div className="fm-segment fm-bs-seg" role="group" aria-label={label}>{opties.map(([v, t, tip]) => <button key={String(v)} type="button" title={tip || t} className={waarde === v ? 'aan' : ''} onClick={() => zet(v)}>{t}</button>)}</div>
+        <div className="fm-segment fm-bs-seg" role="group" aria-label={label}>{opties.map(([v, t, tip]) => <button key={String(v)} type="button" title={tip || (typeof t === 'string' ? t : undefined)} className={waarde === v ? 'aan' : ''} onClick={() => zet(v)}>{t}</button>)}</div>
       </div>
     );
     const kleuren = (waarde, zet, geen) => (
@@ -1648,7 +1648,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
         <div className="fm-veld"><span>{tekstIs ? 'Kleur' : 'Lijn'}</span>{kleuren(st0.kleur || '#1d1d1b', (k) => zetSt({ kleur: k || '#1d1d1b' }))}</div>
         {!tekstIs && seg('Dikte', Number(st0.dikte) || 2, [[1, '1'], [2, '2'], [3, '3'], [5, '5'], [8, '8']], (v) => zetSt({ dikte: v }))}
         {!tekstIs && seg('Stijl', st0.streep || 'vol', [['vol', '———', 'Vol'], ['streep', '- - -', 'Streep'], ['stip', '· · ·', 'Stippel']], (v) => zetSt({ streep: v }))}
-        {lijnIs && seg('Pijl', st0.pijl || 'geen', [['geen', 'Geen'], ['eind', '→', 'Pijl op het einde'], ['begin', '←', 'Pijl aan het begin'], ['beide', '↔', 'Pijl aan beide kanten']], (v) => zetSt({ pijl: v === 'geen' ? null : v }))}
+        {lijnIs && seg('Pijl', st0.pijl || 'geen', [['geen', 'Geen'], ['eind', <Icoon naam="pijlrechts" maat={14} />, 'Pijl op het einde'], ['begin', <Icoon naam="pijllinks" maat={14} />, 'Pijl aan het begin'], ['beide', <Icoon naam="pijlbeide" maat={14} />, 'Pijl aan beide kanten']], (v) => zetSt({ pijl: v === 'geen' ? null : v }))}
         {lijnIs && <label className="fm-vink"><input type="checkbox" checked={!!st0.maat} onChange={(e) => zetSt({ maat: e.target.checked || null })} />Lengte tonen (maatlijn)</label>}
         {vlakIs && <div className="fm-veld"><span>Vulling</span>{kleuren(st0.vulkleur || st0.kleur || '#2563EB', (k) => zetSt({ vulkleur: k, vuldekking: k ? (st0.vuldekking > 0 ? st0.vuldekking : 0.35) : 0 }), true)}</div>}
         {vlakIs && (st0.vuldekking ?? 0.15) > 0 && seg('Dekking', st0.vuldekking ?? 0.15, [[0.15, 'Licht'], [0.35, 'Half'], [0.7, 'Sterk'], [1, 'Vol']], (v) => zetSt({ vuldekking: v }))}
@@ -1734,7 +1734,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
     const fl = (r.velden?.functies || []).filter((f) => f.naam);
     return (
       <div className="fm-bs-lees">
-        <div className="fm-bs-lees-kop"><strong>{r.naam || 'Ruimte'}</strong><button className="fm-x" aria-label={tx.sluiten} onClick={() => setActieveRuimte(null)}>×</button></div>
+        <div className="fm-bs-lees-kop"><strong>{r.naam || 'Ruimte'}</strong><button className="fm-x" aria-label={tx.sluiten} onClick={() => setActieveRuimte(null)}><Icoon naam="sluit" maat={14} /></button></div>
         <div className="fm-bs-lees-cijfers">
           <span><b>{Math.round(oppervlakte(puntenVan(lokaalVan(r).geometrie)))}</b> m²</span>
           {t.zit > 0 && <span><b>{t.zit}</b> {tx.zitplaatsen}</span>}
@@ -1771,14 +1771,14 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
     const r = ruimtes.find((x) => { const l = lokaalVan(it); const p = l.midden || puntenVan(l.geometrie)[0]; return p && binnenVeelhoek(p, puntenVan(lokaalVan(x).geometrie)); });
     return (
       <div className="fm-bs-lees">
-        <div className="fm-bs-lees-kop"><strong>{it.velden?.functie || naam}</strong><button className="fm-x" aria-label={tx.sluiten} onClick={() => setSel([])}>×</button></div>
+        <div className="fm-bs-lees-kop"><strong>{it.velden?.functie || naam}</strong><button className="fm-x" aria-label={tx.sluiten} onClick={() => setSel([])}><Icoon naam="sluit" maat={14} /></button></div>
         <div className="fm-sub">{[it.velden?.functie ? naam : null, om.herkomst, r ? `${tx.in} ${r.naam}` : null].filter(Boolean).join(' · ')}</div>
         {om.stoelen && <div className="fm-sub">{om.stoelen}</div>}
         {el && isCamera(el) && <button type="button" className="fm-knop zwart klein" style={{ alignSelf: 'flex-start', margin: '6px 0' }} onClick={() => setCamBeeld(it.id)}>Camerabeeld bekijken</button>}
         {el && ((isWand(el) && isVrij(it)) || isTrussBouw(it)) && (
           <button type="button" className="fm-bs-lees-3d" title="In 3D bekijken over het hele scherm" onClick={() => setGroot3d(it.id)}>
             {isTrussBouw(it) ? <TrussZicht it={it} el={el} doeken={[...elementenMap.values()].filter((x) => x.tekenwijze === 'doek')} /> : <WandZicht it={it} el={el} elementenMap={elementenMap} />}
-            <span className="fm-bs-lees-3d-tip">⤢ In 3D bekijken</span>
+            <span className="fm-bs-lees-3d-tip"><Icoon naam="scherm" maat={14} /> In 3D bekijken</span>
           </button>
         )}
         <div className="fm-bs-lees-cijfers">
@@ -2194,12 +2194,12 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
       <div className="fm-bs-kop">
         {onSluit && <TerugKnop onClick={onSluit} />}
         {merk}
-        <button className={`fm-bs-titel${gebouwKaart ? ' aan' : ''}`} title="Gebouw: foto's en info" onClick={() => { setGebouwKaart((x) => !x); setSel([]); setActieveRuimte(null); setLijstOpen(false); }}>{naamHost}<span className="fm-sub"> ▾</span></button>
+        <button className={`fm-bs-titel${gebouwKaart ? ' aan' : ''}`} title="Gebouw: foto's en info" onClick={() => { setGebouwKaart((x) => !x); setSel([]); setActieveRuimte(null); setLijstOpen(false); }}>{naamHost}<span className="fm-sub"> <Icoon naam="chevronomlaag" maat={12} /></span></button>
         {kopExtra}
         {!schrijven && <button className="fm-knop klein fm-bs-ruimteknop" aria-pressed={lijstOpen} onClick={() => { setLijstOpen((x) => !x); setSel([]); setActieveRuimte(null); setGebouwKaart(false); if (leesTool) kiesLeesTool(leesTool); }}>{tx.ruimtes} · {ruimtes.length}</button>}
         <div className="fm-segment fm-bs-verd">
           {verdiepingen.map((v) => <button key={v.id} className={v.id === verd ? 'aan' : ''} onClick={() => { setSel([]); setActieveRuimte(null); onVerd(v.id); }}>{tx[v.naam] || v.naam}</button>)}
-          {schrijven && <button aria-label="Verdieping toevoegen" onClick={onNieuweVerdieping}>+</button>}
+          {schrijven && <button aria-label="Verdieping toevoegen" onClick={onNieuweVerdieping}><Icoon naam="plus" maat={14} /></button>}
         </div>
         <span style={{ flex: 1 }} />
         <button className="fm-knop klein" disabled={pdfBezig} title="Dit binnenplan als pdf (A3)" onClick={maakPdfBinnen}>{pdfBezig ? 'PDF maken…' : 'PDF'}</button>
@@ -2215,7 +2215,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
         )}
         {schrijven && (
           <span style={{ position: 'relative' }}>
-            <button className={`fm-knop klein${menu ? ' zwart' : ''}`} data-menuknop onClick={() => setMenu((x) => !x)}>Grondplan ▾</button>
+            <button className={`fm-knop klein${menu ? ' zwart' : ''}`} data-menuknop onClick={() => setMenu((x) => !x)}>Grondplan <Icoon naam="chevronomlaag" maat={14} /></button>
             {menu && (
               <div className="fm-menu" style={{ right: 0, top: 32, minWidth: 210 }} onClick={() => setMenu(false)}>
                 <button onClick={() => bestandRef.current?.click()}>{geenPlan ? 'Grondplan laden' : 'Vervangen'}</button>
@@ -2247,7 +2247,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
         )}
         {!schrijven && (
         <aside className="fm-bs-links">
-          {!schrijven && <div className="fm-deel-lagenkop fm-bs-lijstkop"><strong>{tx.ruimtes} · {ruimtes.length}<span className="fm-sub"> · {inrichting.length} {tx.items}</span></strong><button className="fm-x" aria-label={tx.sluiten} onClick={() => setLijstOpen(false)}>×</button></div>}
+          {!schrijven && <div className="fm-deel-lagenkop fm-bs-lijstkop"><strong>{tx.ruimtes} · {ruimtes.length}<span className="fm-sub"> · {inrichting.length} {tx.items}</span></strong><button className="fm-x" aria-label={tx.sluiten} onClick={() => setLijstOpen(false)}><Icoon naam="sluit" maat={14} /></button></div>}
           {ruimtes.length ? [...ruimtes].sort((a, b) => String(a.naam || '').localeCompare(String(b.naam || ''), 'nl', { numeric: true })).map((r) => {
             const t = perRuimte.get(r.id) || { n: 0, zit: 0 }; const max = Number(r.velden?.max_personen) || 0;
             return (
@@ -2268,7 +2268,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
         )}
         {schrijven && paneel && (
         <aside className="fm-paneel fm-bs-paneel" aria-label={PANEEL_NAAM[paneel]}>
-          <div className="fm-paneelkop"><span className="fm-paneelnaam">{PANEEL_NAAM[paneel]}{paneel === 'huis' ? ` · ${naamHost}` : paneel === 'ruimtes' ? ` · ${ruimtes.length}` : ''}</span><button type="button" className="fm-sluit" aria-label="Paneel sluiten" onClick={() => setPaneel(null)}>×</button></div>
+          <div className="fm-paneelkop"><span className="fm-paneelnaam">{PANEEL_NAAM[paneel]}{paneel === 'huis' ? ` · ${naamHost}` : paneel === 'ruimtes' ? ` · ${ruimtes.length}` : ''}</span><button type="button" className="fm-sluit" aria-label="Paneel sluiten" onClick={() => setPaneel(null)}><Icoon naam="sluit" maat={14} /></button></div>
           <div className="fm-paneel-inhoud">
           {paneel === 'ruimtes' && (
             <div className="fm-teken">
@@ -2618,17 +2618,17 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
                 {onPunt && <button className={leesTool === 'punt' ? 'aan' : ''} onClick={() => kiesLeesTool('punt')}>{vpT.knop}</button>}
                 {schrijven && (
                   <span style={{ position: 'relative', display: 'inline-flex' }}>
-                    <button className={modus in TEKEN ? 'aan' : ''} data-menuknop onClick={() => setTekenMenu((x) => !x)}>{modus in TEKEN ? TEKEN[modus] : 'Tekenen'} ▾</button>
+                    <button className={modus in TEKEN ? 'aan' : ''} data-menuknop onClick={() => setTekenMenu((x) => !x)}>{modus in TEKEN ? TEKEN[modus] : 'Tekenen'} <Icoon naam="chevronomlaag" maat={14} /></button>
                   </span>
                 )}
                 {schrijven && (
                   <span style={{ position: 'relative', display: 'inline-flex' }}>
-                    <button className={modus?.startsWith('punt:') && modus !== 'punt:invoer' ? 'aan' : ''} data-menuknop onClick={() => setPuntMenu((x) => !x)}>{modus?.startsWith('punt:') && modus !== 'punt:invoer' ? (PUNT[modus.slice(5)]?.kort || PUNT[modus.slice(5)]?.naam) : 'Punt'} ▾</button>
+                    <button className={modus?.startsWith('punt:') && modus !== 'punt:invoer' ? 'aan' : ''} data-menuknop onClick={() => setPuntMenu((x) => !x)}>{modus?.startsWith('punt:') && modus !== 'punt:invoer' ? (PUNT[modus.slice(5)]?.kort || PUNT[modus.slice(5)]?.naam) : 'Punt'} <Icoon naam="chevronomlaag" maat={14} /></button>
                   </span>
                 )}
                 {schrijven && magModule('stroom') && (
                   <span style={{ position: 'relative', display: 'inline-flex' }}>
-                    <button className={stroomAan ? 'aan' : ''} data-menuknop title="Stroom in dit gebouw: invoer, kasten, stekkerdozen, verbruikers en kabels" onClick={() => setStroomMenu((x) => (x ? false : true))}>{modus === 'kabel' ? 'Kabel' : modus === 'punt:invoer' ? 'Stroominvoer' : 'Stroom'} ▾</button>
+                    <button className={stroomAan ? 'aan' : ''} data-menuknop title="Stroom in dit gebouw: invoer, kasten, stekkerdozen, verbruikers en kabels" onClick={() => setStroomMenu((x) => (x ? false : true))}>{modus === 'kabel' ? 'Kabel' : modus === 'punt:invoer' ? 'Stroominvoer' : 'Stroom'} <Icoon naam="chevronomlaag" maat={14} /></button>
                   </span>
                 )}
               </div>}
@@ -2637,12 +2637,12 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
                   {stroomMenu === true ? (
                     <>
                       <button onClick={() => { setStroomMenu(false); startModus('punt:invoer'); }}><svg width="22" height="22" aria-hidden="true"><PuntSymbool type="invoer" x={11} y={11} /></svg>Stroominvoer <small>waar de kabel van buiten binnenkomt</small></button>
-                      {stroomGroepen.map(([naam, lijst]) => <button key={naam} onClick={() => setStroomMenu({ naam, lijst })}>{naam} <small>{lijst.length}</small><span style={{ marginLeft: 'auto' }}>›</span></button>)}
+                      {stroomGroepen.map(([naam, lijst]) => <button key={naam} onClick={() => setStroomMenu({ naam, lijst })}>{naam} <small>{lijst.length}</small><span style={{ marginLeft: 'auto' }}><Icoon naam="chevronrechts" maat={14} /></span></button>)}
                       <button onClick={() => { setStroomMenu(false); startModus('kabel'); }}>Kabel <small>klik de voeding, dan de verbruiker</small></button>
                     </>
                   ) : (
                     <>
-                      <button onClick={() => setStroomMenu(true)}>‹ {stroomMenu.naam}</button>
+                      <button onClick={() => setStroomMenu(true)}><Icoon naam="chevronlinks" maat={14} /> {stroomMenu.naam}</button>
                       {stroomMenu.lijst.map((e) => <button key={e.id} className={kiesEl?.id === e.id ? 'aan' : ''} onClick={() => { setStroomMenu(false); setKiesEl(e); setModus(null); setRuimteKlik(false); setSel([]); }}><span className="fm-afkap">{e.naam}</span></button>)}
                     </>
                   )}
@@ -2675,8 +2675,8 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
                   onWijzig={async (x, patch) => { const ok = await onPuntWijzig?.(x, patch); if (ok && patch.weg) setVpKeuze(null); return ok; }} onSluit={() => { setVpKeuze(null); setVpVerplaats(false); }} />
               ); })()}
               <div className="fm-bs-zweef rechts">
-                <button aria-label="Inzoomen" onClick={() => setBeeld({ ...B, s: Math.min(600, B.s * 1.4) })}>+</button>
-                <button aria-label="Uitzoomen" onClick={() => setBeeld({ ...B, s: Math.max(0.5, B.s / 1.4) })}>−</button>
+                <button aria-label="Inzoomen" onClick={() => setBeeld({ ...B, s: Math.min(600, B.s * 1.4) })}><Icoon naam="plus" maat={14} /></button>
+                <button aria-label="Uitzoomen" onClick={() => setBeeld({ ...B, s: Math.max(0.5, B.s / 1.4) })}><Icoon naam="min" maat={14} /></button>
                 {gsmLees && <button className={`fm-bs-meetknop${leesTool === 'meet' ? ' aan' : ''}`} aria-pressed={leesTool === 'meet'} aria-label={tx.meten} title={tx.meten} onClick={() => kiesLeesTool('meet')}><Icoon naam="meten" maat={20} /></button>}
                 {gsmLees && onPunt && <button className={`fm-bs-meetknop${leesTool === 'punt' ? ' aan' : ''}`} aria-pressed={leesTool === 'punt'} aria-label={vpT.knop} title={vpT.knop} onClick={() => kiesLeesTool('punt')}><Icoon naam="punt" maat={20} /></button>}
                 <button onClick={passend}>{tx.passend}</button>
@@ -2705,7 +2705,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
             <div className="fm-bs-balk fm-bs-dekfout">{dekFouten.slice(0, 4).map((f, k) => <div key={k}>{f.tekst}</div>)}{dekFouten.length > 4 && <div>En nog {dekFouten.length - 4}.</div>}</div>
           )}
           <div className="fm-bs-voet">
-            {melding ? <span>{melding} <button className="fm-x" aria-label="Sluiten" onClick={() => setMelding('')}>×</button></span> : <span>{hint}</span>}
+            {melding ? <span>{melding} <button className="fm-x" aria-label="Sluiten" onClick={() => setMelding('')}><Icoon naam="sluit" maat={14} /></button></span> : <span>{hint}</span>}
             {muis && <span className="fm-sub" style={{ marginLeft: 'auto' }}>{getal(muis[0], 2)} · {getal(muis[1], 2)} m</span>}
           </div>
         </div>
@@ -2876,7 +2876,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
               )}
               {een && lokaalVan(een).midden && (
                 <div className={`fm-sectie fm-bs-rijblok${rijVorm ? ' open' : ''}`}>
-                  <button type="button" className="fm-bs-blokkop" aria-expanded={!!rijVorm} onClick={() => setRijVorm(rijVorm ? null : { kol: 4, rij: 1, tussen: 0.5 })}><span className="fm-kop">Rij maken</span><span aria-hidden="true">{rijVorm ? '▾' : '▸'}</span></button>
+                  <button type="button" className="fm-bs-blokkop" aria-expanded={!!rijVorm} onClick={() => setRijVorm(rijVorm ? null : { kol: 4, rij: 1, tussen: 0.5 })}><span className="fm-kop">Rij maken</span><span aria-hidden="true">{rijVorm ? <Icoon naam="chevronomlaag" maat={12} /> : <Icoon naam="chevronrechts" maat={12} />}</span></button>
                   {rijVorm && (
                     <>
                       <div className="fm-raster3">
@@ -2905,14 +2905,14 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
           )}
           {!selItems.length && !actR && gebouwKaart && (
             <div className="fm-bs-selectie">
-              <div className="fm-bs-selkop"><strong className="fm-bs-afkap">{naamHost}</strong><span className="fm-sub fm-bs-geenbreuk"> · {ruimtes.length} {ruimtes.length === 1 ? tx.zaal : tx.zalen}</span><span style={{ flex: 1 }} /><button className="fm-x" aria-label="Sluiten" onClick={() => setGebouwKaart(false)}>×</button></div>
+              <div className="fm-bs-selkop"><strong className="fm-bs-afkap">{naamHost}</strong><span className="fm-sub fm-bs-geenbreuk"> · {ruimtes.length} {ruimtes.length === 1 ? tx.zaal : tx.zalen}</span><span style={{ flex: 1 }} /><button className="fm-x" aria-label="Sluiten" onClick={() => setGebouwKaart(false)}><Icoon naam="sluit" maat={14} /></button></div>
               {(host.plan_id || fotosVast) && <FotoStrook key={host.id} planId={host.plan_id} itemId={host.id} schrijven={schrijven} titel={tx.fotosGebouw} vast={fotosVast ? fotosVast.get(host.id) || [] : null} kolommen={schrijven ? 4 : 2} tekst={tx} />}
             </div>
           )}
           {!schrijven && !selItems.length && actR && zaalLeesKaart(actR)}
           {schrijven && !selItems.length && actR && (
             <div className="fm-bs-selectie">
-              <div className="fm-bs-selkop"><strong className="fm-bs-afkap" title={actR.naam || ''}>{actR.naam || 'Ruimte'}</strong><span className="fm-sub fm-bs-geenbreuk"> · {Math.round(oppervlakte(puntenVan(lokaalVan(actR).geometrie)))} m²</span><span style={{ flex: 1 }} /><button className="fm-x" aria-label="Sluiten" onClick={() => setActieveRuimte(null)}>×</button></div>
+              <div className="fm-bs-selkop"><strong className="fm-bs-afkap" title={actR.naam || ''}>{actR.naam || 'Ruimte'}</strong><span className="fm-sub fm-bs-geenbreuk"> · {Math.round(oppervlakte(puntenVan(lokaalVan(actR).geometrie)))} m²</span><span style={{ flex: 1 }} /><button className="fm-x" aria-label="Sluiten" onClick={() => setActieveRuimte(null)}><Icoon naam="sluit" maat={14} /></button></div>
               <div className="fm-rij"><span>{perRuimte.get(actR.id)?.zit || 0} zitplaatsen geplaatst</span></div>
               {schrijven && (
                 <div className="fm-rij">

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from '../maps/iconen';
 // Machines van de site: één lijst van alle toestellen (per soort, met volgnummer) tegenover de dagen.
 // Het scherm heeft drie vaste delen, zodat je nooit hoeft te scrollen om iets aan te passen:
 //   bovenaan de balk (legende, zoeken, knoppen), in het midden de kalender (scrolt binnen zijn kader),
@@ -264,7 +265,7 @@ export default function TabMachines({ f, naar }) {
           {nBots > 0 && <button className={`t-knop klein ${enkelBots ? 'aan' : ''}`} aria-pressed={enkelBots} onClick={() => setEnkelBots((x) => !x)}>Botsingen ({nBots})</button>}
           {echt.length > 0 && <button className="t-knop klein" onClick={excel}>Excel</button>}
           {s && <button className={`t-knop klein ${instOpen || !soorten.length ? 'aan' : ''}`} aria-expanded={instOpen || !soorten.length} onClick={() => setInstOpen((x) => !x)}>Leveranciers{uit.length ? ` · ${uit.length} uit` : ''}</button>}
-          {s && mLev.length > 0 && <button className="t-knop klein hoofd" onClick={() => { sluitBand(); setNieuw({ sl: mLev[0].id, wat: '', aantal: '1' }); }}>+ Machine</button>}
+          {s && mLev.length > 0 && <button className="t-knop klein hoofd" onClick={() => { sluitBand(); setNieuw({ sl: mLev[0].id, wat: '', aantal: '1' }); }}><Icoon naam="plus" maat={14} /> Machine</button>}
         </div>
         {(instOpen || !soorten.length) && (
           <div className="pf-mach-inst">
@@ -275,7 +276,7 @@ export default function TabMachines({ f, naar }) {
             </div>
             {s && andere.length > 0 && (
               <select className="t-veld" style={{ maxWidth: 340, height: 34 }} value="" aria-label="Eén losse regel als machine tellen" onChange={(e) => { if (e.target.value) f.wijzig('bestelregels', e.target.value, { machine: true }); }}>
-                <option value="">+ Eén losse regel van een andere leverancier…</option>
+                <option value=""><Icoon naam="plus" maat={14} /> Eén losse regel van een andere leverancier…</option>
                 {andere.map((r) => <option key={r.id} value={r.id}>{r.wat} · {lev.get(sl.get(r.site_leverancier_id)?.leverancier_id)?.naam || ''}</option>)}
               </select>
             )}
@@ -385,8 +386,8 @@ export default function TabMachines({ f, naar }) {
                     {soorten.filter((x) => !x.bij && x.sleutel !== opSoort.sleutel && !x.weg).map((x) => <option key={x.sleutel} value={x.sleutel}>{x.naam}</option>)}
                   </select></label>
               )}
-              {s && opSoort.regels.some((x) => x.r.id) && <button className="t-knop klein" onClick={() => toestelErbij(opSoort)}>+ Toestel</button>}
-              {s && !opSoort.bij && opSoort.regels.some((x) => x.r.id) && <button className="t-knop klein" title={`Iets dat bij ${opSoort.naam} hoort, bv. een egalisatieframe`} onClick={() => { const x = opSoort.regels.find((y) => y.r.id); sluitBand(); setNieuw({ sl: x.sl.id, wat: '', aantal: '1', bij: opSoort.sleutel, bijNaam: opSoort.naam, levering_id: x.r.levering_id, ophaling_id: x.r.ophaling_id }); }}>+ Accessoire</button>}
+              {s && opSoort.regels.some((x) => x.r.id) && <button className="t-knop klein" onClick={() => toestelErbij(opSoort)}><Icoon naam="plus" maat={14} /> Toestel</button>}
+              {s && !opSoort.bij && opSoort.regels.some((x) => x.r.id) && <button className="t-knop klein" title={`Iets dat bij ${opSoort.naam} hoort, bv. een egalisatieframe`} onClick={() => { const x = opSoort.regels.find((y) => y.r.id); sluitBand(); setNieuw({ sl: x.sl.id, wat: '', aantal: '1', bij: opSoort.sleutel, bijNaam: opSoort.naam, levering_id: x.r.levering_id, ophaling_id: x.r.ophaling_id }); }}><Icoon naam="plus" maat={14} /> Accessoire</button>}
               {naar && opSoort.regels[0] && <button className="t-knop klein" onClick={() => naar('leveranciers', { lev: opSoort.regels[0].sl.id })}>Bestelling</button>}
               {s && <button className="t-knop klein" title="Deze soort telt niet meer als machine; terugzetten kan via Leveranciers" onClick={async () => { for (const x of opSoort.regels) if (x.r.id) await f.wijzig('bestelregels', x.r.id, { machine: false }); sluitBand(); }}>Geen machine</button>}
               <button className="t-knop klein" onClick={sluitBand}>Sluiten</button>

@@ -5933,7 +5933,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
 
         {paneelOpen && (
           <aside className="fm-paneel">
-            <div className="fm-paneelkop"><span>{tab === 'wrlijst' ? wrTool(wrLijst?.id)?.naam || 'Kiezen' : tab === 'sign' && werkruimte === 'sign' ? 'Mobiliteit' : PANEELNAAM[tab]}</span><button className="fm-sluit" aria-label="Paneel sluiten" onClick={() => setTab(null)}>×</button></div>
+            <div className="fm-paneelkop"><span>{tab === 'wrlijst' ? wrTool(wrLijst?.id)?.naam || 'Kiezen' : tab === 'sign' && werkruimte === 'sign' ? 'Mobiliteit' : PANEELNAAM[tab]}</span><button className="fm-sluit" aria-label="Paneel sluiten" onClick={() => setTab(null)}><Icoon naam="sluit" maat={14} /></button></div>
             <div className="fm-paneel-inhoud">
               {tab === 'mobtekenen' && mobDelen && (
                 <div className="fm-teken">
@@ -6190,7 +6190,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               {bezoek.items.some((id) => items.some((x) => x.id === id)) && (
                 <button className="fm-knop klein" onClick={() => { const ids = bezoek.items.filter((id) => items.some((x) => x.id === id)); setGeselecteerd(ids[0]); setExtra(ids.slice(1)); const k = geo.kader(ids.map((id) => items.find((x) => x.id === id)?.geometrie).filter(Boolean)); if (k) mapRef.current?.fitBounds(k, { padding: 80, maxZoom: 19 }); }}>Aanduiden</button>
               )}
-              <button className="fm-sluit" aria-label="Sluiten" onClick={() => setBezoek(null)}>×</button>
+              <button className="fm-sluit" aria-label="Sluiten" onClick={() => setBezoek(null)}><Icoon naam="sluit" maat={14} /></button>
             </div>
           )}
           {binnen && (() => {
@@ -6208,7 +6208,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 <span className="fm-segment" style={{ width: 'auto' }}>
                   {vs.map((v) => <button key={v.id} className={binnen.verd === v.id ? 'aan' : ''} title="Dubbelklik om de naam te wijzigen" onClick={() => setBinnen({ host: host.id, verd: v.id })} onDoubleClick={async () => { if (!schrijven) return; const t = await vraagTekst('Naam van de verdieping', v.naam); if (t) zetVs(vs.map((x) => (x.id === v.id ? { ...x, naam: t } : x))); }}>{v.naam}{n(v.id) ? ` · ${n(v.id)}` : ''}</button>)}
                 </span>
-                {schrijven && <button title="Verdieping toevoegen" onClick={async () => { const t = await vraagTekst('Naam van de verdieping', vs.length === 1 ? '1e verdieping' : `${vs.length}e verdieping`); if (!t) return; const id = nieuwId().slice(0, 8); zetVs([...vs, { id, naam: t }]); setBinnen({ host: host.id, verd: id }); }}>+ Verdieping</button>}
+                {schrijven && <button title="Verdieping toevoegen" onClick={async () => { const t = await vraagTekst('Naam van de verdieping', vs.length === 1 ? '1e verdieping' : `${vs.length}e verdieping`); if (!t) return; const id = nieuwId().slice(0, 8); zetVs([...vs, { id, naam: t }]); setBinnen({ host: host.id, verd: id }); }}><Icoon naam="plus" maat={14} /> Verdieping</button>}
                 {schrijven && vs.length > 1 && !n(binnen.verd) && <button title="Deze lege verdieping weghalen" onClick={() => { const l = vs.filter((x) => x.id !== binnen.verd); zetVs(l); setBinnen({ host: host.id, verd: l[0].id }); }}>Verdieping weg</button>}
                 {schrijven && (ol
                   ? <><button title="Grondplan passen met twee punten" onClick={() => startKalibratie(ol)}>Grondplan passen</button>
@@ -6216,7 +6216,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                     {ol.soort === 'dxf' && <button className={ruimteKlik ? 'zwart' : ''} title="Klik in een ruimte van het grondplan: de vorm eromheen wordt een ruimte met de naam uit de tekening" onClick={() => { if (ruimteKlik) { setRuimteKlik(null); setGereedschap('selecteer'); } else { setGereedschap('hand'); setRuimteKlik(ol); } }}>{ruimteKlik ? 'Klaar met ruimtes' : 'Ruimte aanklikken'}</button>}
                     <button className={binnenFoto ? 'zwart' : ''} aria-pressed={binnenFoto} onClick={() => setBinnenFoto((x) => !x)}>Luchtfoto</button>
                     <label className="fm-sub" title="Doorzichtigheid van het grondplan">Grondplan <input type="range" min="0.1" max="1" step="0.1" value={ol.dekking ?? 0.6} onChange={(e) => wijzigPlan({ instellingen: { ...(plan.instellingen || {}), onderleggers: (plan.instellingen?.onderleggers || []).map((o) => (o.id === ol.id ? { ...o, dekking: Number(e.target.value) } : o)) } })} style={{ width: 70, verticalAlign: 'middle' }} /></label></>
-                  : <button title="Een PDF, foto of DXF van het grondplan van deze verdieping, om over te tekenen" onClick={() => grondplanRef.current?.click()}>+ Grondplan</button>)}
+                  : <button title="Een PDF, foto of DXF van het grondplan van deze verdieping, om over te tekenen" onClick={() => grondplanRef.current?.click()}><Icoon naam="plus" maat={14} /> Grondplan</button>)}
                  <input ref={grondplanRef} type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.dxf,.dwg" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; grondplanToevoegen(f); }} />
                 <span className="fm-sub">Teken ruimtes als vlak met een naam · alles telt mee in de stuklijst</span>
                 <button className="zwart" onClick={sluitBinnen}>Klaar</button>
@@ -6250,14 +6250,14 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           {focusLijst && !focusLijst.zweef && !iso && (
             // Vanuit Leveranciers › Toewijzen: bovenaan, met de weg terug.
             <div className="fm-focusbalk" role="status">
-              {!focusLijst.planning && <button className="terug" onClick={naarToewijzen}>‹ Terug naar toewijzen</button>}
+              {!focusLijst.planning && <button className="terug" onClick={naarToewijzen}><Icoon naam="chevronlinks" maat={14} /> Terug naar toewijzen</button>}
               <span className="tekst">Enkel <b>{focusLijst.label}</b> · {hkFocus?.size || 0} items</span>
               <button className="weg" onClick={() => { setFocusLijst(null); if (focusLijst.planning) setPlanGroep(null); }} title="Alles weer tonen">Alles tonen</button>
             </div>
           )}
           {taakDoel && (
             <div className="fm-focusbalk" role="status" style={{ top: focusLijst && !focusLijst.zweef ? 56 : 12 }}>
-              {!ingebed && <button className="terug" onClick={() => sluitTaakDoel(true)}>‹ Terug naar de planning</button>}
+              {!ingebed && <button className="terug" onClick={() => sluitTaakDoel(true)}><Icoon naam="chevronlinks" maat={14} /> Terug naar de planning</button>}
               <span className="tekst">{ingebed ? <>Klik een item aan (nog eens klikken = los) · Shift + slepen = meerdere · <i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 5, background: '#FFD400', verticalAlign: 'middle' }} /> deze taak · <i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 5, background: '#22C55E', verticalAlign: 'middle' }} /> al elders gepland · </> : 'Duid items aan voor '}<b>{taakDoel.titel}</b>{ingebed && eigenFiche ? (eigenFiche.size ? ` · ${eigenFiche.size} gekoppeld` : '') : taakDoel.n ? ` · ${taakDoel.n} gekoppeld` : ''}</span>
               {!ingebed && <button className="weg" disabled={!geselecteerd && !extra.length} onClick={koppelAanTaak}>Koppel selectie ({[geselecteerd, ...extra].filter(Boolean).length})</button>}
               {!ingebed && <button className="weg" onClick={() => sluitTaakDoel(false)}>Klaar</button>}
@@ -6290,7 +6290,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           <div ref={tipRef} className="fm-cursortip" style={{ display: 'none' }} />
           {vpKeuze && (() => { const o = veldpunten.find((x) => x.id === vpKeuze.id); if (!o) return null; return (
             <div className="fm-zwevend fm-vp-keuze" style={{ left: Math.min(vpKeuze.x + 12, (mapRef.current?.getCanvas().clientWidth || 800) - 300), top: vpKeuze.y + 12 }} onMouseDown={(e) => e.stopPropagation()}>
-              <div className="fm-vp-kop"><strong>📍 {o.tekst}</strong><button type="button" className="fm-x" aria-label="Sluiten" onClick={() => setVpKeuze(null)}>×</button></div>
+              <div className="fm-vp-kop"><strong><Icoon naam="locatie" maat={14} /> {o.tekst}</strong><button type="button" className="fm-x" aria-label="Sluiten" onClick={() => setVpKeuze(null)}><Icoon naam="sluit" maat={14} /></button></div>
               <div className="fm-sub">Veldpunt van {o.auteur_naam || 'een collega'}{o.deel_link_id ? ' (deellink)' : ''} · {new Date(o.created_at).toLocaleString('nl-BE', { dateStyle: 'short', timeStyle: 'short' })}</div>
               {schrijven && <div className="fm-vp-knoppen"><button type="button" className="fm-knop klein" onClick={() => vpAfhandelen(o)}>Afgehandeld</button><button type="button" className="fm-knop klein zwart" onClick={() => vpIntekenen(o)}>Intekenen als punt</button></div>}
             </div>); })()}
@@ -6502,7 +6502,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           {(melding || elementUitleg) && (
             <div className="fm-melding-kaart" role="status">
               {gereedschap === 'element' && melding ? <MeldingTekst winkel={meldingWinkel} /> : (elementUitleg || <MeldingTekst winkel={meldingWinkel} />)}
-              {melding && !elementUitleg && <button onClick={() => setMelding('')} style={{ marginLeft: 10, background: 'none', border: 0, color: '#fff', cursor: 'pointer' }} aria-label="Sluiten">×</button>}
+              {melding && !elementUitleg && <button onClick={() => setMelding('')} style={{ marginLeft: 10, background: 'none', border: 0, color: '#fff', cursor: 'pointer' }} aria-label="Sluiten"><Icoon naam="sluit" maat={14} /></button>}
             </div>
           )}
           {schrijven && puntWissen && (
@@ -6606,8 +6606,8 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                     {item.laag_id && item.laag_id !== actieveLaag && lagenMap.get(item.laag_id) && <button onClick={() => { setActieveLaag(item.laag_id); setMelding(`Nieuwe items komen nu in ${lagenMap.get(item.laag_id).naam}.`); }}><Icoon naam="lagen" maat={14} />Laag {lagenMap.get(item.laag_id).naam} actief maken</button>}
                     <button onClick={() => actie('voor')}><Icoon naam="voor" maat={14} />Naar voren</button>
                     <button onClick={() => actie('achter')}><Icoon naam="achter" maat={14} />Naar achteren</button>
-                    {item.geometrie?.type !== 'Point' && <button onClick={() => actie('spiegel-x')}>Spiegelen ↔</button>}
-                    {item.geometrie?.type !== 'Point' && <button onClick={() => actie('spiegel-y')}>Spiegelen ↕</button>}
+                    {item.geometrie?.type !== 'Point' && <button onClick={() => actie('spiegel-x')}>Spiegelen <Icoon naam="breedte" maat={14} /></button>}
+                    {item.geometrie?.type !== 'Point' && <button onClick={() => actie('spiegel-y')}>Spiegelen <Icoon naam="hoogte" maat={14} /></button>}
                     <button onClick={() => kopieer(selectie)}>Kopiëren (ook naar een ander plan)</button>
                     <button onClick={() => zoomNaar(item)}>Inzoomen op dit item</button>
                     <button onClick={() => { wijzigItem(item.id, { verborgen: true }); try { tdRef.current?.deselectFeature(item.id); } catch {} setGeselecteerd(null); setTimeout(syncTd, 0); setMelding('Item verborgen. Terug zichtbaar maken via Lagen (oogje bij het item).'); }}><Icoon naam="oogdicht" maat={14} />Verbergen</button>
@@ -6622,10 +6622,10 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             <div className="fm-contextbalk" role="toolbar" aria-label="Acties voor de selectie">
               <span className="naam">{groepSel ? `${groepNaam(items.find((x) => x.id === selectie[0])?.groep_id) || 'Groep'} · ${selectie.length} items` : `${selectie.length} geselecteerd`}</span>
               {selectieActies}
-              <button onClick={() => setExtra([])}>×</button>
+              <button onClick={() => setExtra([])}><Icoon naam="sluit" maat={14} /></button>
             </div>
           )}
-          {fout && plan && <div className="fm-zwevend" style={{ right: 12, top: 12, maxWidth: 420 }}><div className="fm-melding fout" style={{ display: 'flex', gap: 8 }}><span style={{ flex: 1 }}>{fout}</span><button onClick={() => setFout('')} style={{ border: 0, background: 'none', cursor: 'pointer' }} aria-label="Sluiten">×</button></div></div>}
+          {fout && plan && <div className="fm-zwevend" style={{ right: 12, top: 12, maxWidth: 420 }}><div className="fm-melding fout" style={{ display: 'flex', gap: 8 }}><span style={{ flex: 1 }}>{fout}</span><button onClick={() => setFout('')} style={{ border: 0, background: 'none', cursor: 'pointer' }} aria-label="Sluiten"><Icoon naam="sluit" maat={14} /></button></div></div>}
         </div>
 
         {!volScherm && mobR && signModus === 'parkeren' && mobRechts && !item && !vastSel && (
@@ -6636,13 +6636,13 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
         )}
         {!volScherm && !item && !vastSel && vastMeer.length > 0 && plan && (
           <aside className="fm-eigenschappen">
-            <div className="fm-paneelkop"><span className="fm-paneelnaam">{vastMeer.length} vaste {vastMeer.length === 1 ? 'aansluiting' : 'aansluitingen'}</span><button className="fm-sluit" aria-label="Sluiten" onClick={() => setVastMeer([])}>×</button></div>
+            <div className="fm-paneelkop"><span className="fm-paneelnaam">{vastMeer.length} vaste {vastMeer.length === 1 ? 'aansluiting' : 'aansluitingen'}</span><button className="fm-sluit" aria-label="Sluiten" onClick={() => setVastMeer([])}><Icoon naam="sluit" maat={14} /></button></div>
             <VastAanvragen plan={plan} kasten={vastMeer.map((id) => vast.find((v) => v.id === id)).filter(Boolean)} schrijven={schrijven} onWeg={(id) => setVastMeer((l) => l.filter((x) => x !== id))} onKlaar={() => setVastMeer([])} onMeld={setMelding} />
           </aside>
         )}
         {!volScherm && lever && !item && !vastSel && !veelSel && plan && (
           <aside className="fm-eigenschappen">
-            <div className="fm-paneelkop"><span className="fm-paneelnaam">Leverpunten</span><button className="fm-sluit" aria-label="Sluiten" onClick={() => setLever(null)}>×</button></div>
+            <div className="fm-paneelkop"><span className="fm-paneelnaam">Leverpunten</span><button className="fm-sluit" aria-label="Sluiten" onClick={() => setLever(null)}><Icoon naam="sluit" maat={14} /></button></div>
             <div className="fm-paneel-inhoud" style={{ padding: 0 }}>
               <LeverPaneel plan={plan} items={items} elementenMap={elementenMap} lagenMap={lagenMap} schrijven={schrijven} onPlan={wijzigPlan} gekozen={lever.id} bezigPdf={leverPdfBezig}
                 onKies={(id) => setLever({ id })} onToon={toonLeverpunt} onPdf={leverPdf}
@@ -6653,14 +6653,14 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
         )}
         {!volScherm && vastSel && !item && (
           <aside className="fm-eigenschappen">
-            <div className="fm-paneelkop"><span className="fm-paneelnaam">{vastSel.id ? vastSel.naam : 'Nieuwe vaste aansluiting'}</span><button className="fm-sluit" aria-label="Sluiten" onClick={() => setVastSel(null)}>×</button></div>
+            <div className="fm-paneelkop"><span className="fm-paneelnaam">{vastSel.id ? vastSel.naam : 'Nieuwe vaste aansluiting'}</span><button className="fm-sluit" aria-label="Sluiten" onClick={() => setVastSel(null)}><Icoon naam="sluit" maat={14} /></button></div>
             <VasteAansluitingPaneel va={vastSel} schrijven={schrijven} profielId={profiel?.id} onBewaard={vastBewaard} onSluit={() => setVastSel(null)}
               knoop={vastSel.id ? stroomRef.current?.knopen?.get(vaId(vastSel)) || null : null} onZoom={(v) => mapRef.current?.easeTo({ center: v.geometrie.coordinates, zoom: Math.max(mapRef.current.getZoom(), 18) })} />
           </aside>
         )}
         {planOpen && (
           <aside className="fm-eigenschappen fm-planzij" aria-label="Instellingen">
-            <div className="fm-paneelkop"><span className="fm-paneelnaam">Instellingen</span><button className="fm-sluit" aria-label="Instellingen sluiten" onClick={() => zetPlanZicht(false)}>×</button></div>
+            <div className="fm-paneelkop"><span className="fm-paneelnaam">Instellingen</span><button className="fm-sluit" aria-label="Instellingen sluiten" onClick={() => zetPlanZicht(false)}><Icoon naam="sluit" maat={14} /></button></div>
             <div className="fm-plantabs" role="tablist" aria-label="Instellingen">
               {[['algemeen', 'Algemeen'], ['regels', 'Regels'], ['geschiedenis', 'Versies']].map(([k, t]) => (
                 <button key={k} role="tab" aria-selected={planTab === k} className={planTab === k ? 'aan' : ''} onClick={() => setPlanTab(k)}>{t}</button>
@@ -6691,7 +6691,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
         )}
         {schrijven && !volScherm && !item && gereedschap === 'element' && gekozenElement && (
           <aside className="fm-eigenschappen fm-plaatspaneel">
-            <div className="fm-paneelkop"><span className="fm-paneelnaam fm-familienaam">Plaatsen · {FAMILIE_NAAM[familieVanElement(gekozenElement)]}</span><button className="fm-sluit" aria-label="Stoppen met plaatsen" onClick={() => setGereedschap('selecteer')}>×</button></div>
+            <div className="fm-paneelkop"><span className="fm-paneelnaam fm-familienaam">Plaatsen · {FAMILIE_NAAM[familieVanElement(gekozenElement)]}</span><button className="fm-sluit" aria-label="Stoppen met plaatsen" onClick={() => setGereedschap('selecteer')}><Icoon naam="sluit" maat={14} /></button></div>
             <div className="fm-paneelkop2">
               <div className="fm-kiesrij stil"><span className="l">Element</span><span className="w" title={gekozenElement.naam}>{gekozenElement.naam}</span></div>
               <label className="fm-kiesrij"><span className="l">Laag</span>
@@ -6749,7 +6749,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               {gekozenElement?.tekenwijze === 'schaal' && !gekozenElement.eigenschappen?.module && !gekozenElement.eigenschappen?.vakken_standaard && !(voertuigLeg !== 'los' && isVoertuig(gekozenElement)) && (
                 <span className="fm-plaatsrij fm-aantalkies" title="Hoeveel naast elkaar in één keer plaatsen (telt als zoveel stuks)"><span className="l">Naast elkaar</span>
                   {[1, 2, 3, 4, 5].map((n) => <button key={n} className={elementAantal === n ? 'aan' : ''} onClick={() => setElementAantal(n)}>{n}×</button>)}
-                  <button title="Meer" onClick={() => setElementAantal((n) => Math.min(50, n + 1))}>+</button>
+                  <button title="Meer" onClick={() => setElementAantal((n) => Math.min(50, n + 1))}><Icoon naam="plus" maat={14} /></button>
                   {elementAantal > 5 && <span style={{ padding: '0 6px' }}>{elementAantal}×</span>}
                 </span>
               )}
@@ -6759,7 +6759,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
         )}
         {werkruimte === 'planning' && planGroep && !item && !veelSel && (
           <aside className="fm-eigenschappen">
-            <div className="fm-paneelkop"><span className="fm-paneelnaam">Inplannen</span><button className="fm-sluit" aria-label="Sluiten" onClick={() => { setPlanGroep(null); setFocusLijst(null); }}>×</button></div>
+            <div className="fm-paneelkop"><span className="fm-paneelnaam">Inplannen</span><button className="fm-sluit" aria-label="Sluiten" onClick={() => { setPlanGroep(null); setFocusLijst(null); }}><Icoon naam="sluit" maat={14} /></button></div>
             <div className="fm-kern"><div className="groot">{planGroep.ids.length} {planGroep.label.split(' · ')[0]}</div><div className="klein">{planGroep.lev}</div></div>
             <div className="fm-lijf">
               <PlanningBlok items={items.filter((x) => planGroep.ids.includes(x.id))} plan={plan} schrijven={schrijven} elementenMap={elementenMap} />
@@ -6768,7 +6768,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
         )}
         {eigenschappenOpen && !veelSel && werkruimte !== 'plan' && wrDetail && (
           <aside className="fm-eigenschappen">
-            <div className="fm-paneelkop"><span className="fm-paneelnaam fm-familienaam">{isSign(item) ? `Bordpunt ${item.velden.sign.nr}` : FAMILIE_NAAM[familieVan(item, elementenMap.get(item.element_id))]}</span><button className="fm-sluit" aria-label="Selectie opheffen" onClick={() => { try { tdRef.current?.deselectFeature(item.id); } catch {} setGeselecteerd(null); setExtra([]); }}>×</button></div>
+            <div className="fm-paneelkop"><span className="fm-paneelnaam fm-familienaam">{isSign(item) ? `Bordpunt ${item.velden.sign.nr}` : FAMILIE_NAAM[familieVan(item, elementenMap.get(item.element_id))]}</span><button className="fm-sluit" aria-label="Selectie opheffen" onClick={() => { try { tdRef.current?.deselectFeature(item.id); } catch {} setGeselecteerd(null); setExtra([]); }}><Icoon naam="sluit" maat={14} /></button></div>
             <SlotBanner slot={slotInfo.current.slot} kijkers={slotInfo.current.kijkers} onToch={() => setOvername((o) => new Set([...o, item.id]))} />
             {!isSign(item) && (
               <PaneelKop std={plan?.instellingen?.leveranciers || null} item={item} el={elementenMap.get(item.element_id)} elementen={elementen} lagen={lagen} fasen={GEEN_FASEN} items={items} elementenMap={elementenMap}
@@ -6789,7 +6789,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
         )}
         {eigenschappenOpen && !veelSel && !(werkruimte !== 'plan' && wrDetail) && (
           <aside className="fm-eigenschappen">
-            <div className="fm-paneelkop"><span className="fm-paneelnaam fm-familienaam" title="Eigenschappen">{FAMILIE_NAAM[familieVan(item, elementenMap.get(item.element_id))]}</span><button className="fm-sluit" aria-label="Selectie opheffen" onClick={() => { try { tdRef.current?.deselectFeature(item.id); } catch {} setGeselecteerd(null); setExtra([]); }}>×</button></div>
+            <div className="fm-paneelkop"><span className="fm-paneelnaam fm-familienaam" title="Eigenschappen">{FAMILIE_NAAM[familieVan(item, elementenMap.get(item.element_id))]}</span><button className="fm-sluit" aria-label="Selectie opheffen" onClick={() => { try { tdRef.current?.deselectFeature(item.id); } catch {} setGeselecteerd(null); setExtra([]); }}><Icoon naam="sluit" maat={14} /></button></div>
             <SlotBanner slot={slotInfo.current.slot} kijkers={slotInfo.current.kijkers} onToch={() => setOvername((o) => new Set([...o, item.id]))} />
             <Eigenschappen onKiesItem={kiesItemOpKaart}
               binnenplan={!binnen && isDekHost(item) ? { dek: true, open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id && !x.velden?.ruimte).length } : item?.geometrie?.type === 'Polygon' ? (binnen ? (item.id !== binnen.host && item.soort !== 'element' ? { ruimte: true } : null) : { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length }) : !binnen && isBinnenPunt(item) ? { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length } : null}

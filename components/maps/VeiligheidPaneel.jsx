@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 import { useEffect, useMemo, useState } from 'react';
 import Info from './info';
 import { tentChecklist, controleBrand, instBrand, zoneVoorTekst } from './veiligheid';
@@ -41,7 +42,7 @@ export default function VeiligheidPaneel({ plan, items, elementenMap, schrijven,
     { id: 'generator', label: 'Generatoren buiten de tent', ok: !meldingen.some((m) => /generatoren|gasflessen/.test(m.tekst)), tekst: meldingen.some((m) => /generatoren|gasflessen/.test(m.tekst)) ? 'staat in of tegen een tent' : 'in orde', meld: meldingen.filter((m) => /generatoren|gasflessen/.test(m.tekst)) },
     { id: 'vluchtweg', label: 'Vluchtwegen vrij', ok: !meldingen.some((m) => /vluchtweg/.test(m.tekst)), tekst: check.soort('vluchtweg').length ? `${check.soort('vluchtweg').length} getekend` : 'geen vluchtweg getekend', tool: 'vluchtweg', meld: meldingen.filter((m) => /vluchtweg/.test(m.tekst)) },
   ];
-  const Vink = ({ ok, ernst = 'fout' }) => <span className={`fm-vink-status ${ok ? 'ok' : ernst === 'fout' ? 'fout' : 'waarsch'}`} aria-label={ok ? 'in orde' : ernst}>{ok ? '✓' : ernst === 'fout' ? '✕' : '!'}</span>;
+  const Vink = ({ ok, ernst = 'fout' }) => <span className={`fm-vink-status ${ok ? 'ok' : ernst === 'fout' ? 'fout' : 'waarsch'}`} aria-label={ok ? 'in orde' : ernst}><Icoon naam={ok ? 'vink' : ernst === 'fout' ? 'sluit' : 'uitroep'} maat={12} /></span>;
   const regelsZone = R.uitgangen?.tabel
     ? `${R.uitgangen.tabel.map(([max, n], i, a) => `${n} ${max == null ? `vanaf ${(a[i - 1]?.[0] ?? 0) + 1}` : `tot ${max}`} p`).join(', ')}`
     : `min. ${R.min_uitgangen} uitgangen`;
@@ -123,7 +124,7 @@ export function VeiligheidDetail({ c, R, ib, schrijven, onUitgang, onPersonen, o
       </div>
       <div className="fm-sectie">
         <div className="fm-kop">Checklist</div>
-        {c.regels.map((r) => <div key={r.id} className="regel" style={{ display: 'flex', gap: 6, fontSize: 12 }}><span className={`fm-vink-status ${r.ok ? 'ok' : r.ernst === 'fout' ? 'fout' : 'waarsch'}`}>{r.ok ? '✓' : r.ernst === 'fout' ? '✕' : '!'}</span><span style={{ flex: 1 }}>{r.label}</span><span>{r.waarde}</span></div>)}
+        {c.regels.map((r) => <div key={r.id} className="regel" style={{ display: 'flex', gap: 6, fontSize: 12 }}><span className={`fm-vink-status ${r.ok ? 'ok' : r.ernst === 'fout' ? 'fout' : 'waarsch'}`}><Icoon naam={r.ok ? 'vink' : r.ernst === 'fout' ? 'sluit' : 'uitroep'} maat={12} /></span><span style={{ flex: 1 }}>{r.label}</span><span>{r.waarde}</span></div>)}
       </div>
       {ontbreekt.length > 0 && (
         <div className="fm-sectie" style={{ background: '#FEF2F2' }}>

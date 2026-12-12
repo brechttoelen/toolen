@@ -50,7 +50,7 @@ export function StellingPlannen({ planId, itemId, schrijven, compact = false, va
       {lijst.map((r) => (
         <div key={r.id || r.pad} className="fm-stplan-rij">
           <a className="fm-stplan-pdf" href={publiekeUrl(r.pad)} target="_blank" rel="noreferrer" title={`Plan van de ${wie} openen: ${r.meta?.naam || 'Plan'}`}><Icoon naam="document" maat={16} />{kop ? <span><b>Plan {wie}</b></span> : <span><b>Plan van de {wie}</b><small>{r.meta?.naam || 'Plan'}</small></span>}</a>
-          {schrijven && !vast && <button type="button" aria-label="Plan weghalen" onClick={async () => { if (!(await bevestig(`"${r.meta?.naam || 'Plan'}" weghalen?`))) return; try { await verwijderPlan(r); setLijst((l) => l.filter((x) => x.id !== r.id)); } catch (e) { setFout(foutTekst(e)); } }}>×</button>}
+          {schrijven && !vast && <button type="button" aria-label="Plan weghalen" onClick={async () => { if (!(await bevestig(`"${r.meta?.naam || 'Plan'}" weghalen?`))) return; try { await verwijderPlan(r); setLijst((l) => l.filter((x) => x.id !== r.id)); } catch (e) { setFout(foutTekst(e)); } }}><Icoon naam="sluit" maat={14} /></button>}
         </div>
       ))}
       {!lijst.length && !kop && <div className="fm-sub">Nog geen plan van de {wie} opgeladen.</div>}

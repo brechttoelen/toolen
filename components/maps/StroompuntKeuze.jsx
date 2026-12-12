@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // In het eigenschappenpaneel van de kaart: bij welk stroompunt uit de fiche dit item hoort. Een bron (generator,
 // generatorplek) wordt het stroompunt zelf; een kast of verbruiker kan er rechtstreeks aan hangen, of volgt de bron
 // die hem voedt. Zo kan een stroompunt eerst in de fiche bestaan en later zijn plaats op de kaart krijgen.
@@ -86,11 +87,11 @@ export default function StroompuntKeuze({ item, rol, ro, onZet, vast = [] }) {
             <div key={l.id} className="fm-stuur">
               <DagKiezer plan={plan} anker={l.anker} dag={l.dag} uit={ro} metLabel={false} label="Datum" onChange={(v) => v && zetUren(uren.map((x) => (x.id === l.id ? { ...x, anker: v.anker, dag: v.dag } : x)))} />
               {uur(l, 'van', 'Start')}{uur(l, 'tot', 'Einde')}
-              {!ro && <button type="button" className="fm-x" aria-label="Lijn weghalen" onClick={() => zetUren(uren.filter((x) => x.id !== l.id))}>×</button>}
+              {!ro && <button type="button" className="fm-x" aria-label="Lijn weghalen" onClick={() => zetUren(uren.filter((x) => x.id !== l.id))}><Icoon naam="sluit" maat={14} /></button>}
             </div>
           ))}
           {!uren.length && <span className="fm-sub">Volgt het stroompunt</span>}
-          {!ro && <button type="button" className="fm-knop klein" style={{ alignSelf: 'flex-start' }} onClick={erbij}>+ Lijn</button>}
+          {!ro && <button type="button" className="fm-knop klein" style={{ alignSelf: 'flex-start' }} onClick={erbij}><Icoon naam="plus" maat={14} /> Lijn</button>}
         </div>
       )}
     </>

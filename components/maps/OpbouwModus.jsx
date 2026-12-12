@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 import { streetViewUrl } from './streetview';
 import { metTekeningen } from './tekeningen';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -313,7 +314,7 @@ export default function OpbouwModus({ planId }) {
                 );
               })()}
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {schrijven && <button className={`fm-knop${i.geplaatst_op ? ' zwart' : ' rood'}`} style={{ height: 40 }} onClick={(e) => { e.stopPropagation(); zetGeplaatst(i); }}>{i.geplaatst_op ? 'Geplaatst ✓' : 'Geplaatst'}</button>}
+                {schrijven && <button className={`fm-knop${i.geplaatst_op ? ' zwart' : ' rood'}`} style={{ height: 40 }} onClick={(e) => { e.stopPropagation(); zetGeplaatst(i); }}>Geplaatst{i.geplaatst_op ? <> <Icoon naam="vink" maat={12} /></> : null}</button>}
                 {nav && <a className="fm-knop" style={{ height: 40 }} href={nav} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>Navigeer</a>}
                 {(() => { const g = i.geometrie; const p = i.parameters?.midden || (g?.type === 'Point' ? g.coordinates : g?.type === 'LineString' ? g.coordinates[Math.floor(g.coordinates.length / 2)] : g?.type === 'Polygon' ? g.coordinates[0][0] : null); return p ? <a className="fm-knop" style={{ height: 40 }} href={streetViewUrl(p)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>Street View</a> : null; })()}
                 {schrijven && (

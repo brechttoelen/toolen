@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Plan instellen voor een deellink: wat ze zien (lagen per map, verborgen elementen), wat ze eerst zien
 // (uitsnede, ondergrond) en de PDF-instellingen voor de knop Alles als PDF. Rechts de kaart zoals ze hem krijgen.
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -148,7 +149,7 @@ export default function PlanInstellen({ plan, lagen, items, elementenMap, ontvan
   const scherm = (
     <div className="pi" role="dialog" aria-label="Plan instellen">
       <header className="pi-kop">
-        <button className="pi-terug" onClick={onSluit}>‹ Link {ontvanger}</button>
+        <button className="pi-terug" onClick={onSluit}><Icoon naam="chevronlinks" maat={14} /> Link {ontvanger}</button>
         <span className="pi-titel">Plan: <input value={naam} onChange={(e) => setNaam(e.target.value)} placeholder="Naam" aria-label="Naam van dit plan" /></span>
         <span style={{ flex: 1 }} />
         <span className="pi-teller">{aan.size} {aan.size === 1 ? 'laag' : 'lagen'} aan · {zichtbaar.length} items zichtbaar</span>
@@ -196,9 +197,9 @@ export default function PlanInstellen({ plan, lagen, items, elementenMap, ontvan
               <div className="pi-verborgen">
                 <b>Verborgen elementen</b>
                 <div className="pi-chips">
-                  {verbergEl.map((id) => <span key={id} className="pi-chip">{elementenMap.get(id)?.naam || 'Element'}<button aria-label={`${elementenMap.get(id)?.naam || 'Element'} weer tonen`} onClick={() => setVerbergEl((l) => l.filter((x) => x !== id))}>×</button></span>)}
+                  {verbergEl.map((id) => <span key={id} className="pi-chip">{elementenMap.get(id)?.naam || 'Element'}<button aria-label={`${elementenMap.get(id)?.naam || 'Element'} weer tonen`} onClick={() => setVerbergEl((l) => l.filter((x) => x !== id))}><Icoon naam="sluit" maat={14} /></button></span>)}
                   <span className="pi-elkies">
-                    <button className="pi-plus" aria-expanded={elKiezer} onClick={() => { setElKiezer((x) => !x); setElQ(''); }}>+ Element verbergen</button>
+                    <button className="pi-plus" aria-expanded={elKiezer} onClick={() => { setElKiezer((x) => !x); setElQ(''); }}><Icoon naam="plus" maat={14} /> Element verbergen</button>
                     {elKiezer && (
                       <div className="pi-pop" role="listbox" aria-label="Element verbergen">
                         <input autoFocus value={elQ} onChange={(e) => setElQ(e.target.value)} placeholder="Zoek een element" aria-label="Zoek een element" />

@@ -33,7 +33,7 @@ export default function LaagChip({ lagen, actieveLaag, items, schrijven, onKies,
           <span>{l.naam}</span>
           {l.vergrendeld && <Icoon naam="slot" maat={11} />}
           <small>{tel.get(l.id) || 0}</small>
-          {aan && <b aria-label="actief">✓</b>}
+          {aan && <b aria-label="actief"><Icoon naam="vink" maat={14} /></b>}
         </button>
       </div>
     );
@@ -59,7 +59,7 @@ export default function LaagChip({ lagen, actieveLaag, items, schrijven, onKies,
         <i style={{ background: actief?.kleur || '#686D76' }} />
         <span className="label"><small>Nieuwe items in</small><span className="naam">{actief?.map ? <small>{actief.map} › </small> : null}{actief?.naam || 'Geen laag'}</span></span>
         {waarschuwing && <em>{waarschuwing}</em>}
-        <span aria-hidden="true" className="pijl">▾</span>
+        <span aria-hidden="true" className="pijl"><Icoon naam="chevronomlaag" maat={14} /></span>
       </button>
     </div>
   );

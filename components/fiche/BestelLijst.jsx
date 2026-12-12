@@ -144,14 +144,14 @@ export default function BestelLijst({ f, lev, sl = null }) {
             style={{ ...veld, ...(vrij ? { borderColor: '#F0B429', background: '#FFFAEB', color: LET, fontWeight: 600 } : {}) }}>
             <option value="">{nieuwLp === r.id ? 'Nieuw leverpunt' : r.gepland ? 'Op de plek' : 'Nog niet vast'}</option>
             {plekken.map((p) => <option key={p.id} value={p.id}>{plekNaam(p)}</option>)}
-            {!r.lp && <option value="__nieuw">+ Nieuw leverpunt</option>}
+            {!r.lp && <option value="__nieuw"><Icoon naam="plus" maat={14} /> Nieuw leverpunt</option>}
           </select>
           <Vak label={`Levering ${r.wat}`} type="date" waarde={r.dag} uit={!s || bezig || (r.kaart && !r.lp) || !!r.bestel} onZet={(v) => { const x = vanTot(r.dag, r.ophaal, 'van', v); zet(r, { dag: x.van || '', ...(x.tot !== (r.ophaal || null) ? { ophaal: x.tot || '' } : {}) }); }} />
           <Vak label={`Ophaling ${r.wat}`} type="date" min={minVoor(r.dag)} waarde={r.ophaal} uit={!s || bezig || (r.kaart && !r.lp) || !!r.bestel} onZet={(v) => { const x = vanTot(r.dag, r.ophaal, 'tot', v); zet(r, { ophaal: x.tot || '', ...(x.van !== (r.dag || null) ? { dag: x.van || '' } : {}) }); }} />
           <Vak label={`Opmerking ${r.wat}`} waarde={r.opmerking} placeholder="Opmerking" uit={!s || bezig || (r.kaart && !r.lp)} onZet={(v) => zet(r, { opmerking: v })} />
           <span style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', alignItems: 'center' }}>
             {s && !r.kaart && !r.bestel && <button type="button" style={link} onClick={() => { setNieuwLp(null); setSplit(splitOpen ? null : { id: r.id, n: String(Math.max(1, Math.floor(r.aantal / 2))), plek: '', dag: r.dag, ophaal: r.ophaal }); }}>Splitsen</button>}
-            {s && !r.kaart && <button type="button" aria-label={`${r.wat} weghalen`} title="Weghalen" disabled={bezig} onClick={() => wis(r)} style={{ ...link, color: G, fontWeight: 400 }}>×</button>}
+            {s && !r.kaart && <button type="button" aria-label={`${r.wat} weghalen`} title="Weghalen" disabled={bezig} onClick={() => wis(r)} style={{ ...link, color: G, fontWeight: 400 }}><Icoon naam="sluit" maat={14} /></button>}
           </span>
         </div>
         {uit === r.id && <OpenRegel f={f} lev={lev} sl={sl} r={r} elementenMap={b.elementenMap} lagenMap={b.lagenMap} />}
@@ -261,7 +261,7 @@ export default function BestelLijst({ f, lev, sl = null }) {
           <div style={{ padding: '12px 14px', borderBottom: `1px solid ${L}`, display: 'flex', gap: 10, alignItems: 'center' }}>
             <span style={{ ...vak(true), cursor: 'default' }}>{leverLabel(po)}</span>
             <div style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block' }}>{leverTitel(po)}</b><span style={{ color: G }}>{po.leveringen.length} {po.leveringen.length === 1 ? 'levering' : 'leveringen'} op deze plek</span></div>
-            <button type="button" aria-label="Sluiten" onClick={() => setPlekOpen(null)} style={{ ...link, color: G, fontWeight: 400, fontSize: 18 }}>×</button>
+            <button type="button" aria-label="Sluiten" onClick={() => setPlekOpen(null)} style={{ ...link, color: G, fontWeight: 400, fontSize: 18 }}><Icoon naam="sluit" maat={14} /></button>
           </div>
           <div style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
             <label style={lab}>Waar lossen<Vak label="Waar lossen" waarde={po.naam} uit={!s || bezig} onZet={(v) => plekZet(po.id, { naam: v })} /></label>

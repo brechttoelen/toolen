@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from '../maps/iconen';
 // Leveranciers van de site. De lijst toont één lijn per leverancier; een klik opent de bestelling:
 // regels met aantal, wat, groep, locatie, levering en ophaling, tegenover wat er op de kaart staat.
 // De telling en de regels zelf zitten in bestelling.js.
@@ -242,7 +243,7 @@ export default function TabLeveranciers({ f }) {
             <span className="pf-stil pf-klein">Wie materiaal op de kaart heeft, staat er al vanzelf.</span></>}
         </KnopPaneel>}
       </div>
-      {filter !== 'Alle' && <div className="pf-chiprij"><button className="pf-chip aan" onClick={() => setFilter('Alle')}>{filter} ✕</button></div>}
+      {filter !== 'Alle' && <div className="pf-chiprij"><button className="pf-chip aan" onClick={() => setFilter('Alle')}>{filter} <Icoon naam="sluit" maat={14} /></button></div>}
       {weg.length > 0 && f.schrijven && (
         <div className="t-melding let-op pf-rij">
           <span style={{ flex: 1 }}>{weg.length} {weg.length === 1 ? 'leverancier heeft' : 'leveranciers hebben'} geen materiaal meer op de kaart en verder niets op deze site: {weg.map((x) => levMap.get(x.leverancier_id)?.naam).filter(Boolean).join(', ')}.</span>
@@ -333,7 +334,7 @@ function Documenten({ opties, bezig, naam }) {
   useEffect(() => { if (!open) return undefined; const weg = (e) => { if (!e.target.closest?.('.pf-docmenu')) setOpen(false); }; const esc = (e) => { if (e.key === 'Escape') setOpen(false); }; document.addEventListener('mousedown', weg); window.addEventListener('keydown', esc); return () => { document.removeEventListener('mousedown', weg); window.removeEventListener('keydown', esc); }; }, [open]);
   return (
     <span className="pf-docmenu">
-      <button className="t-knop klein" aria-expanded={open} disabled={bezig} onClick={() => setOpen(!open)}>Documenten ▾</button>
+      <button className="t-knop klein" aria-expanded={open} disabled={bezig} onClick={() => setOpen(!open)}>Documenten <Icoon naam="chevronomlaag" maat={14} /></button>
       {open && <div className="pf-docpop" role="menu" aria-label={`Documenten voor ${naam}`}>
         <span className="pf-stil pf-klein" style={{ padding: '2px 8px 4px', fontWeight: 600 }}>Voor {naam}</span>
         {opties.map(([t, sub, fn]) => <button key={t} role="menuitem" onClick={() => { setOpen(false); fn(); }}><b>{t}</b><span>{sub}</span></button>)}
@@ -549,7 +550,7 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
     <>
       <section className="pf-kaart">
         <div className="pf-rij">
-          <button className="pf-link" onClick={terug}>‹ Alle leveranciers</button>
+          <button className="pf-link" onClick={terug}><Icoon naam="chevronlinks" maat={14} /> Alle leveranciers</button>
           <h2 style={{ margin: 0, fontFamily: 'var(--font-titel)', fontSize: 20 }}>{lev.naam}</h2>
           <StatusKeuze waarde={sl.status} opties={STATUS_LEV} uit={!s} label={`Status ${lev.naam}`} onChange={(v) => f.wijzig('site_leveranciers', sl.id, { status: v })} />
           <span className={`t-pil ${b.vast ? 'ok' : ''}`}>{b.vast ? 'Vastgezet' : 'Loopt mee met de kaart'}</span>
@@ -587,7 +588,7 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
             <button className="pf-bknop" title="Niet meer laten meelopen met de kaart; het aantal blijft staan" onClick={koppelLos}>Loskoppelen</button>
             <div className="pf-vul" />
             <button className="pf-bknop" title="Regels wissen" onClick={wisGekozen}>Wis</button>
-            <button className="pf-bknop" onClick={klaar} aria-label="Selectie opheffen">✕</button>
+            <button className="pf-bknop" onClick={klaar} aria-label="Selectie opheffen"><Icoon naam="sluit" maat={14} /></button>
           </div>
           {actie && (
           <div className="pf-actie">
@@ -655,7 +656,7 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
                         <span className="pf-rij" style={{ gap: 4, flexWrap: 'nowrap' }}>
                           <Veld klasse="pf-cel" style={{ width: 56 }} waarde={getalTekst(r.geleverd)} placeholder="0" uit={!s} label={`Geleverd ${r.wat}`} onBewaar={(v) => zet(x, { geleverd: getal(v) })} />
                           <span className={Number(r.geleverd || 0) >= x.besteld ? 'pf-ok' : 'pf-stil'} style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>/ {cijfer(x.besteld)}</span>
-                          {s && Number(r.geleverd || 0) < x.besteld && <button className="t-knop klein stil" onClick={() => zet(x, { geleverd: x.besteld })} title="Alles geleverd" aria-label={`Alles geleverd: ${r.wat}`}>✓</button>}
+                          {s && Number(r.geleverd || 0) < x.besteld && <button className="t-knop klein stil" onClick={() => zet(x, { geleverd: x.besteld })} title="Alles geleverd" aria-label={`Alles geleverd: ${r.wat}`}><Icoon naam="vink" maat={14} /></button>}
                         </span>
                       )) : (<>
                       {x.vrij
@@ -675,7 +676,7 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
         {s && (
           <div className="pf-rij">
             <input className="t-veld" style={{ flex: '0 1 340px' }} value={nieuw} onChange={(e) => setNieuw(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && voegRegelToe()} list={`${lijstId}-wat`} placeholder="Regel toevoegen: wat bestel je?" aria-label="Nieuwe regel" />
-            <button className="t-knop klein" disabled={!nieuw.trim() || bezig} onClick={voegRegelToe}>+ Regel</button>
+            <button className="t-knop klein" disabled={!nieuw.trim() || bezig} onClick={voegRegelToe}><Icoon naam="plus" maat={14} /> Regel</button>
             <button className="t-knop klein" onClick={() => setPlak(plak == null ? '' : null)}>Plakken uit Excel</button>
             <span className="pf-stil pf-klein">Staat het niet op de kaart, dan blijft het een vrije regel (machines, verbruik, transport).</span>
           </div>
@@ -700,7 +701,7 @@ export function Bestelling({ f, sl, lev, s: b, suggesties, terug, onExcel, weerg
         {losseMomenten.length > 0 && (
           <div className="pf-klein">
             <span className="pf-stil">Ook gepland, zonder regel: </span>
-            {losseMomenten.map((l) => <span key={l.id} className="t-pil" style={{ marginRight: 6 }}>{momentNaam(l)} {momentKort(f.plan, l)}{l.wat ? ` · ${l.wat}` : ''}{s && <button className="pf-link" style={{ marginLeft: 6 }} onClick={() => f.wis('leveringen', l.id)} aria-label="Moment wissen">✕</button>}</span>)}
+            {losseMomenten.map((l) => <span key={l.id} className="t-pil" style={{ marginRight: 6 }}>{momentNaam(l)} {momentKort(f.plan, l)}{l.wat ? ` · ${l.wat}` : ''}{s && <button className="pf-link" style={{ marginLeft: 6 }} onClick={() => f.wis('leveringen', l.id)} aria-label="Moment wissen"><Icoon naam="sluit" maat={14} /></button>}</span>)}
           </div>
         )}
         </>)}

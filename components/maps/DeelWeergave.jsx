@@ -482,8 +482,8 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
         </select>
         {momenten.length > 0 && <button className="fm-knop klein" aria-pressed={toonMomenten} onClick={() => { setToonMomenten((x) => !x); setToonLagen(false); if (gsm) { setToonLijst(false); setGekozen(null); } }}>{planning?.volledig ? 'Planning' : 'Leveringen'}{moment ? ' · 1 gekozen' : ''}</button>}
         {!sd && (opties.materialen !== false || levGroepen.length > 0) && (materialen.length > 0 || levGroepen.length > 0) && <button className="fm-knop klein" aria-pressed={toonLijst} onClick={() => { setToonLijst((x) => !x); if (gsm) { setToonLagen(false); setGekozen(null); } }}>{t.materialen}</button>}
-        <button className="fm-knop klein" aria-pressed={meet} onClick={() => { setMeet((x) => !x); setMeetPunten([]); setVpModus(false); setGekozen(null); setVpKeuze(null); if (gsm) { setToonLagen(false); setToonLijst(false); } }}>📏 {(MEET_TEKST[taal] || MEET_TEKST.nl).knop}</button>
-        {opties.opmerkingen && <button className="fm-knop klein" aria-pressed={vpModus} title={(VP_TEKST[taal] || VP_TEKST.nl).uitleg} onClick={() => { setVpModus((x) => !x); setVpPlek(null); setMeet(false); setGekozen(null); if (gsm) { setToonLagen(false); setToonLijst(false); } }}>📍 {(VP_TEKST[taal] || VP_TEKST.nl).knop}</button>}
+        <button className="fm-knop klein" aria-pressed={meet} onClick={() => { setMeet((x) => !x); setMeetPunten([]); setVpModus(false); setGekozen(null); setVpKeuze(null); if (gsm) { setToonLagen(false); setToonLijst(false); } }}><Icoon naam="liniaal" maat={14} /> {(MEET_TEKST[taal] || MEET_TEKST.nl).knop}</button>
+        {opties.opmerkingen && <button className="fm-knop klein" aria-pressed={vpModus} title={(VP_TEKST[taal] || VP_TEKST.nl).uitleg} onClick={() => { setVpModus((x) => !x); setVpPlek(null); setMeet(false); setGekozen(null); if (gsm) { setToonLagen(false); setToonLijst(false); } }}><Icoon naam="locatie" maat={14} /> {(VP_TEKST[taal] || VP_TEKST.nl).knop}</button>}
         {mob && !mobLink && <button className="fm-knop klein" aria-pressed={toonMob} onClick={() => { setToonMob((x) => (toonLagen ? true : !x)); setToonStroom(false); setToonLagen(false); if (gsm) { setToonLijst(false); setGekozen(null); } }}><Icoon naam="auto" maat={14} /> Mobiliteit</button>}
         {sd && <button className="fm-knop klein" aria-pressed={toonStroom} onClick={() => { setToonStroom((x) => !x); setToonMob(false); if (gsm) { setToonLagen(false); setToonLijst(false); setGekozen(null); } }}><Icoon naam="bliksem" maat={14} /> Stroompunten</button>}
         {!(mob && mobLink) && <button className="fm-knop klein" aria-pressed={toonLagen} onClick={() => { setToonLagen((x) => !x); setToonMomenten(false); if (gsm) { setToonLijst(false); setGekozen(null); setToonStroom(false); } }}>{t.lagen}</button>}
@@ -551,14 +551,14 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
           return (
             <div className="fm-zwevend fm-deel-matpaneel fm-deel-levlijst">
               <div className="fm-deel-lagenkop"><strong>{t.materialen} · {opties.leverancier}</strong>
-                <span style={{ display: 'flex', gap: 4 }}>{matKies && <button className="fm-knop klein" onClick={() => setMatKies(null)}>Alles tonen</button>}<button className="fm-x" aria-label="Sluiten" onClick={() => setToonLijst(false)}>×</button></span></div>
+                <span style={{ display: 'flex', gap: 4 }}>{matKies && <button className="fm-knop klein" onClick={() => setMatKies(null)}>Alles tonen</button>}<button className="fm-x" aria-label="Sluiten" onClick={() => setToonLijst(false)}><Icoon naam="sluit" maat={14} /></button></span></div>
               {levGroepen.map((g) => (
                 <div key={g.naam} className="fm-deel-levgroep">
                   <button className="fm-deel-levsoort" aria-pressed={matKies?.k === `g:${g.naam}`} onClick={() => zoom(g.stuks.map((x) => x.i.id), `g:${g.naam}`)}>
                     <span>{g.naam}</span><span className="aantal">{g.stuks.length}</span></button>
                   {g.stuks.map((x) => (
                     <button key={x.i.id} className="fm-deel-levstuk" aria-pressed={matKies?.k === x.i.id} onClick={() => zoom([x.i.id], x.i.id)}>
-                      <span className="fm-deel-matpijl" aria-hidden="true">⌖</span><span className="t">{x.t}{x.sub && <small>{x.sub}</small>}</span></button>
+                      <span className="fm-deel-matpijl" aria-hidden="true"><Icoon naam="richt" maat={14} /></span><span className="t">{x.t}{x.sub && <small>{x.sub}</small>}</span></button>
                   ))}
                 </div>
               ))}
@@ -569,7 +569,7 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
           <div className="fm-zwevend fm-deel-matpaneel" style={{ right: 12, top: 12, width: 320, maxWidth: 'calc(100% - 24px)', maxHeight: 'calc(100% - 80px)', overflowY: 'auto', padding: 10 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
               <strong style={{ fontSize: 14 }}>{t.materialen}{herkomst ? ` · ${herkomst}` : ''}</strong>
-              <span style={{ display: 'flex', gap: 4 }}>{matKies && <button className="fm-knop klein" onClick={() => setMatKies(null)}>Alles tonen</button>}<button className="fm-knop klein" onClick={() => setToonLijst(false)} aria-label="Sluiten">×</button></span>
+              <span style={{ display: 'flex', gap: 4 }}>{matKies && <button className="fm-knop klein" onClick={() => setMatKies(null)}>Alles tonen</button>}<button className="fm-knop klein" onClick={() => setToonLijst(false)} aria-label="Sluiten"><Icoon naam="sluit" maat={14} /></button></span>
             </div>
             <table className="fm-tabel">
               <tbody>
@@ -586,7 +586,7 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
                   return (
                   <tr key={k} className={`fm-deel-matrij${aan ? ' aan' : ''}`} role={ids.length ? 'button' : undefined} tabIndex={ids.length ? 0 : undefined} aria-pressed={ids.length ? aan : undefined}
                     title={ids.length ? (aan ? 'Toon alles' : 'Inzoomen op deze stuks') : undefined} onClick={ids.length ? kies : undefined} onKeyDown={(ev) => { if (ids.length && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); kies(); } }}>
-                    <td>{ids.length > 0 && <span className="fm-deel-matpijl" aria-hidden="true">⌖</span>}{e.naam}{!herkomst && e.leverancier && <div className="fm-sub">{t.herkomst}: {e.leverancier}</div>}{e.tekenwijze === 'lijn' && e.meter > 0 && <div className="fm-sub">{Math.round(e.meter)} m</div>}</td>
+                    <td>{ids.length > 0 && <span className="fm-deel-matpijl" aria-hidden="true"><Icoon naam="richt" maat={14} /></span>}{e.naam}{!herkomst && e.leverancier && <div className="fm-sub">{t.herkomst}: {e.leverancier}</div>}{e.tekenwijze === 'lijn' && e.meter > 0 && <div className="fm-sub">{Math.round(e.meter)} m</div>}</td>
                     <td className="getal">{e.aantal || ''}</td>
                   </tr>
                   );
@@ -598,14 +598,14 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
         {mob && toonMob && !(sd && toonStroom) && !toonLagen && <MobiliteitDeel r={mob} map={mapRef.current} gsm={gsm} onSluit={mobLink ? null : () => setToonMob(false)} onFocus={(focus, weg) => setMobKijk({ focus, weg })} klik={mobKlik} />}
         {momenten.length > 0 && toonMomenten && (
           <div className="fm-zwevend fm-deel-lagenpaneel fm-deel-momenten">
-            <div className="fm-deel-lagenkop"><strong>{planning?.volledig ? 'Productieplanning' : 'Leveringen en ophalingen'}</strong><button className="fm-x" aria-label="Dichtklappen" onClick={() => setToonMomenten(false)}>×</button></div>
+            <div className="fm-deel-lagenkop"><strong>{planning?.volledig ? 'Productieplanning' : 'Leveringen en ophalingen'}</strong><button className="fm-x" aria-label="Dichtklappen" onClick={() => setToonMomenten(false)}><Icoon naam="sluit" maat={14} /></button></div>
             <button className="fm-deel-moment" aria-pressed={!moment} onClick={() => { setMoment(''); setGekozen(null); }}><span className="tekst"><b>Alles tonen</b></span></button>
             {momenten.map((m, mi) => (<Fragment key={m.id}>
               {planning?.volledig && (mi === 0 || momenten[mi - 1].dagKop !== m.dagKop) && <div className="fm-deel-dagkop">{m.dagKop}</div>}
               {planning?.volledig && !m.item_ids.length ? (
                 <div className="fm-deel-moment zonder">
                   <span className="bol" aria-hidden="true" style={{ background: '#9CA3AF' }} />
-                  <span className="tekst"><b>{m.uur_van ? uurKort(m.uur_van) : 'Hele dag'}{m.status === 'klaar' ? ' ✓' : ''} · {m.naam}</b><small>{[m.label, m.waar, m.wie, m.wat].filter(Boolean).join(' · ')}</small></span>
+                  <span className="tekst"><b>{m.uur_van ? uurKort(m.uur_van) : 'Hele dag'}{m.status === 'klaar' ? <> <Icoon naam="vink" maat={12} /></> : null} · {m.naam}</b><small>{[m.label, m.waar, m.wie, m.wat].filter(Boolean).join(' · ')}</small></span>
                 </div>
               ) : (
               <button className="fm-deel-moment" aria-pressed={moment === m.id} onClick={() => {
@@ -618,8 +618,8 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
               }}>
                 <span className="bol" aria-hidden="true" style={{ background: m.soort === 'ophaling' || m.soort === 'weghalen' ? '#7C3AED' : '#D97706' }} />
                 {planning?.volledig
-                  ? <span className="tekst"><b>{m.uur_van ? uurKort(m.uur_van) : 'Hele dag'}{m.status === 'klaar' ? ' ✓' : ''} · {m.naam}</b><small>{[m.label || m.soortNaam, m.waar, m.wie, m.wat].filter(Boolean).join(' · ')}</small>{m.vrij && <small>Dag vrij te kiezen in deze periode</small>}</span>
-                  : <span className="tekst"><b>{m.wanneerKort}{m.status === 'klaar' ? ' ✓' : ''}</b><small>{m.soortNaam}{m.titel ? ` · ${m.titel}` : ''}</small>{m.vrij && <small>Dag vrij te kiezen in deze periode</small>}</span>}
+                  ? <span className="tekst"><b>{m.uur_van ? uurKort(m.uur_van) : 'Hele dag'}{m.status === 'klaar' ? <> <Icoon naam="vink" maat={12} /></> : null} · {m.naam}</b><small>{[m.label || m.soortNaam, m.waar, m.wie, m.wat].filter(Boolean).join(' · ')}</small>{m.vrij && <small>Dag vrij te kiezen in deze periode</small>}</span>
+                  : <span className="tekst"><b>{m.wanneerKort}{m.status === 'klaar' ? <> <Icoon naam="vink" maat={12} /></> : null}</b><small>{m.soortNaam}{m.titel ? ` · ${m.titel}` : ''}</small>{m.vrij && <small>Dag vrij te kiezen in deze periode</small>}</span>}
                 <span className="aantal">{m.item_ids.length}</span>
               </button>
               )}
@@ -635,7 +635,7 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
         )}
         {toonLagen && !(momenten.length > 0 && toonMomenten) && (
           <div className="fm-zwevend fm-deel-lagenpaneel">
-            <div className="fm-deel-lagenkop"><strong>{t.lagen}</strong><button className="fm-x" aria-label="Dichtklappen" onClick={() => setToonLagen(false)}>×</button></div>
+            <div className="fm-deel-lagenkop"><strong>{t.lagen}</strong><button className="fm-x" aria-label="Dichtklappen" onClick={() => setToonLagen(false)}><Icoon naam="sluit" maat={14} /></button></div>
             {(() => {
               // Lagen per map, mappen dicht te klappen en in één keer aan of uit te zetten.
               const lg = data.lagen || []; const uit = []; const gezien = new Set();
@@ -654,7 +654,7 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
                   <div key={`m:${l.map}`}>
                     <div className="fm-deel-mapkop2">
                       <input type="checkbox" aria-label={`Map ${l.map}`} checked={n === ids.length} ref={(el) => { if (el) el.indeterminate = n > 0 && n < ids.length; }} onChange={() => wisselLagen(ids, n !== ids.length)} />
-                      <button onClick={() => setDichtMap((d) => { const x = new Set(d); if (x.has(l.map)) x.delete(l.map); else x.add(l.map); return x; })}><span className="fm-afkap">{l.map}</span><span className="pijl">{open ? '▾' : '▸'}</span></button>
+                      <button onClick={() => setDichtMap((d) => { const x = new Set(d); if (x.has(l.map)) x.delete(l.map); else x.add(l.map); return x; })}><span className="fm-afkap">{l.map}</span><span className="pijl">{open ? <Icoon naam="chevronomlaag" maat={12} /> : <Icoon naam="chevronrechts" maat={12} />}</span></button>
                     </div>
                     {open && ml.map((x) => rij(x, true))}
                   </div>,
@@ -667,7 +667,7 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
       </div>
       {gsm && it && (
         <div className="fm-deel-blad" role="dialog" aria-label={it.naam || 'Info'}>
-          <button className="fm-x fm-deel-blad-x" aria-label={t.sluiten || 'Sluiten'} onClick={() => setGekozen(null)}>×</button>
+          <button className="fm-x fm-deel-blad-x" aria-label={t.sluiten || 'Sluiten'} onClick={() => setGekozen(null)}><Icoon naam="sluit" maat={14} /></button>
           <DeelPopup key={it.id} item={it} stroom={sd?.stroom || null} laag={lagenMap.get(it.laag_id)} element={elementenMap.get(it.element_id)} elementenMap={elementenMap} items={items} taal={taal} t={t} token={token} momenten={momenten.filter((m) => m.item_ids.includes(it.id))} fotos={(data?.fotos || []).filter((f) => f.item_id === it.id).map((f) => ({ id: f.pad, pad: f.pad, meta: { mini: f.mini } }))}
             opties={opties} opmerkingen={(data.opmerkingen || []).filter((o) => o.item_id === it.id)} onBinnen={binnenHosts.has(it.id) ? () => { setGekozen(null); setBinnenOpen(it.id); } : null} on3d={data?.link?.opties?.drie_uit ? null : () => setGroot3d(it.id)} />
         </div>
@@ -755,7 +755,7 @@ function DeelPopup({ item, laag, element, elementenMap, stroom = null, items = n
   return (
     <div className="fm fm-pop" style={{ width: 300, maxWidth: 'calc(100vw - 40px)' }}>
       <PopupKop item={item} laag={laag} element={element} kort={momenten.length > 0} />
-      {onBinnen && <div className="blok"><button className="fm-knop zwart" style={{ width: '100%', whiteSpace: 'nowrap' }} onClick={onBinnen}>▦ {t.binnen || 'Binnen bekijken'}</button></div>}
+      {onBinnen && <div className="blok"><button className="fm-knop zwart" style={{ width: '100%', whiteSpace: 'nowrap' }} onClick={onBinnen}><Icoon naam="binnen" maat={14} /> {t.binnen || 'Binnen bekijken'}</button></div>}
       {Array.isArray(item.velden?.renders) && item.velden.renders.length > 0 && <div className="blok fm-deel-renders"><RenderKnoppen renders={item.velden.renders} /></div>}
       {on3d && heeft3d(item, element) && <div className="blok"><Knop3D it={item} el={element} elementenMap={elementenMap} items={items} onOpen={on3d} tekst={t.drie || 'In 3D bekijken'} /></div>}
       {isStellingBouw(item) && <div className="blok"><DoorgangLijst st={item.velden.stelling} kort /></div>}
@@ -773,7 +773,7 @@ function DeelPopup({ item, laag, element, elementenMap, stroom = null, items = n
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             {momenten.map((m, i) => (
               <div key={m.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, padding: '6px 0', borderTop: i ? '1px solid #EEF1F5' : 0, fontSize: 14 }}>
-                <span style={{ color: '#4B5670' }}>{m.soortNaam}{m.status === 'klaar' ? ' ✓' : ''}</span>
+                <span style={{ color: '#4B5670' }}>{m.soortNaam}{m.status === 'klaar' ? <> <Icoon naam="vink" maat={12} /></> : null}</span>
                 <strong style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{m.wanneer}</strong>
               </div>
             ))}

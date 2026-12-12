@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Stelling in echte 3D (three.js): staanders van Ø 48 mm met rozetten om de 0,5 m, liggers, diagonalen,
 // voetplaten met spindel en onderlegplank (of zwenkwielen), platen, leuningen, kantplanken en doeken.
 // Alles komt uit dezelfde scène als het kleine SVG-voorbeeld (bouwScene). Elke soort onderdeel wordt één keer
@@ -657,9 +658,9 @@ export default function StellingDrieGL({ st, doekMap = new Map(), hoek = 35, kan
     <div ref={ref} className="fm-wz fm-wz-gl" data-klaar={klaar ? '1' : '0'}>
       {fout && <div className="fm-sub" style={{ padding: 12 }}>3D kon niet starten: {fout}</div>}
       <div className="fm-wz-zoom" onPointerDown={(e) => e.stopPropagation()}>
-        <button type="button" aria-label="Inzoomen" onClick={() => zoom(0.75)}>+</button>
-        <button type="button" aria-label="Uitzoomen" onClick={() => zoom(1 / 0.75)}>−</button>
-        <button type="button" aria-label="Terug naar het geheel" title="Terug naar het geheel" onClick={() => api.current?.thuis?.()}>⟲</button>
+        <button type="button" aria-label="Inzoomen" onClick={() => zoom(0.75)}><Icoon naam="plus" maat={14} /></button>
+        <button type="button" aria-label="Uitzoomen" onClick={() => zoom(1 / 0.75)}><Icoon naam="min" maat={14} /></button>
+        <button type="button" aria-label="Terug naar het geheel" title="Terug naar het geheel" onClick={() => api.current?.thuis?.()}><Icoon naam="herstel" maat={14} /></button>
       </div>
       <div className="fm-wz-hulp">Slepen = draaien · rechts slepen of Shift = verschuiven · scrollen = zoomen</div>
     </div>

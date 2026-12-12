@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Leverancierslijst: wie levert wat (categorieën uit dezelfde lijst als de bibliotheek), regio, contact en projecten.
 // Bibliotheek en plannen verwijzen op naam; hernoemen past alles mee aan (maps.leverancier_hernoem).
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -159,7 +160,7 @@ export default function LeveranciersBeheer() {
               <div className="fm-levb-acties">
                 {gekozen === 'nieuw'
                   ? <button className="fm-knop zwart" onClick={opslaan}>Toevoegen</button>
-                  : <span className={`fm-levb-status ${status}`} role="status">{status === 'bezig' || status === 'wacht' ? 'Bewaren…' : status === 'fout' ? 'Niet bewaard' : status === 'ok' ? 'Bewaard ✓' : 'Wijzigingen bewaren vanzelf'}</span>}
+                  : <span className={`fm-levb-status ${status}`} role="status">{status === 'bezig' || status === 'wacht' ? 'Bewaren…' : status === 'fout' ? 'Niet bewaard' : status === 'ok' ? 'Bewaard' : 'Wijzigingen bewaren vanzelf'}</span>}
                 {gekozen !== 'nieuw' && ik?.role === 'admin' && <button className="fm-knop gevaar" onClick={wissen}>Wissen</button>}
               </div>
             )}

@@ -45,11 +45,11 @@ export function RendersBewerken({ renders, ro, onZet }) {
       {lijst.map((r) => (
         <div key={r.url} className="fm-stplan-rij">
           <a href={veilig(r.url)} target="_blank" rel="noreferrer" title="3D-render openen"><Icoon naam="link" maat={14} /> {r.naam || '3D-render'}</a>
-          {!ro && <button type="button" aria-label="Render weghalen" onClick={async () => { if (!(await bevestig(`"${r.naam || '3D-render'}" weghalen?`))) return; const rest = lijst.filter((x) => x.url !== r.url); onZet(rest.length ? rest : null); }}>×</button>}
+          {!ro && <button type="button" aria-label="Render weghalen" onClick={async () => { if (!(await bevestig(`"${r.naam || '3D-render'}" weghalen?`))) return; const rest = lijst.filter((x) => x.url !== r.url); onZet(rest.length ? rest : null); }}><Icoon naam="sluit" maat={14} /></button>}
         </div>
       ))}
       {!lijst.length && <div className="fm-sub">Nog geen 3D-render gekoppeld.</div>}
-      {!ro && <button type="button" className="fm-knop klein" onClick={voegToe}>+ Render koppelen</button>}
+      {!ro && <button type="button" className="fm-knop klein" onClick={voegToe}><Icoon naam="plus" maat={14} /> Render koppelen</button>}
     </div>
   );
 }

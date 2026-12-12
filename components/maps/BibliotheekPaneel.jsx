@@ -1,4 +1,5 @@
 'use client';
+import { Icoon } from './iconen';
 import { StellingDrie, StellingDuim } from './StellingStudio';
 import { TentDuim } from './TentStudio';
 import { isTentBouw } from './tentbouw';
@@ -178,7 +179,7 @@ export default function BibliotheekPaneel({ elementen, gekozen, onKies, schrijve
   const wisselDicht = (k) => { if (onthoud.dicht.has(k)) onthoud.dicht.delete(k); else onthoud.dicht.add(k); herteken((x) => x + 1); };
   const ster = (el) => (
     <button className={`fm-ster${fav.includes(el.id) ? ' aan' : ''}`} title={fav.includes(el.id) ? 'Uit favorieten' : 'Bij favorieten'} aria-label="Favoriet"
-      onClick={(e) => { e.stopPropagation(); wisselFav(el.id); }}>{fav.includes(el.id) ? '★' : '☆'}</button>
+      onClick={(e) => { e.stopPropagation(); wisselFav(el.id); }}><Icoon naam="ster" maat={14} vol={fav.includes(el.id)} /></button>
   );
   const icoon = (el) => <span className="ic">{el.eigenschappen?.fotos?.[0] ? <img src={publiekeUrl(el.eigenschappen.fotos[0])} alt="" loading="lazy" style={{ width: 40, height: 40, objectFit: 'cover' }} /> : el.eigenschappen?.stelling3d ? <StellingDuim st={el.eigenschappen.stelling3d} /> : isTentBouw(el) ? <TentDuim el={el} terugval={<ElementIcoon el={el} maat={30} />} /> : <ElementIcoon el={el} maat={30} />}</span>;
   const rij = (el, key, extra = null, titel = null) => { const mag = elementMag(el); const kan = schrijven && mag; return (
@@ -214,7 +215,7 @@ export default function BibliotheekPaneel({ elementen, gekozen, onKies, schrijve
           <span style={{ fontSize: 13, fontWeight: 600 }}>{vf} <span className="fm-sub" style={{ fontWeight: 400 }}>{label}</span></span>
           <span className="fm-sub">{vars.length} varianten{levsF.size > 1 ? ` · ${levsF.size} leveranciers` : levsF.size ? ` · ${[...levsF][0]}` : ''}</span>
         </span>
-        <span className="fm-famrij-pijl" aria-hidden="true">›</span>
+        <span className="fm-famrij-pijl" aria-hidden="true"><Icoon naam="chevronrechts" maat={14} /></span>
       </div>
     );
   };
@@ -237,7 +238,7 @@ export default function BibliotheekPaneel({ elementen, gekozen, onKies, schrijve
     return (
       <div key={k}>
         <button className="fm-lijstkop fm-subgroep" aria-expanded={!dicht} onClick={() => wisselDicht(k)}>
-          <span aria-hidden="true">{dicht ? '▸' : '▾'}</span> {titel} <span className="fm-sub">· {leden.length}</span>
+          <span aria-hidden="true">{dicht ? <Icoon naam="chevronrechts" maat={12} /> : <Icoon naam="chevronomlaag" maat={12} />}</span> {titel} <span className="fm-sub">· {leden.length}</span>
         </button>
         {!dicht && inhoud}
       </div>
@@ -266,7 +267,7 @@ export default function BibliotheekPaneel({ elementen, gekozen, onKies, schrijve
         return (
           <div key={k}>
             <button className="fm-lijstkop fm-subgroep fm-bib-ander" aria-expanded={o} onClick={() => setAnderOpen((x) => { const n = new Set(x); if (n.has(k)) n.delete(k); else n.add(k); return n; })}>
-              <span aria-hidden="true">{o ? '▾' : '▸'}</span> {l} <span className="fm-sub">· {xs.length} · andere leverancier</span>
+              <span aria-hidden="true">{o ? <Icoon naam="chevronomlaag" maat={12} /> : <Icoon naam="chevronrechts" maat={12} />}</span> {l} <span className="fm-sub">· {xs.length} · andere leverancier</span>
             </button>
             {o && rijenVan(xs.sort(opNaam), `${k}|`)}
           </div>
@@ -337,7 +338,7 @@ export default function BibliotheekPaneel({ elementen, gekozen, onKies, schrijve
     return (
       <div ref={wortel}>
         <div className="fm-sectie fm-varkop">
-          <button type="button" className="fm-varterug" onClick={terug}>‹ Bibliotheek</button>
+          <button type="button" className="fm-varterug" onClick={terug}><Icoon naam="chevronlinks" maat={14} /> Bibliotheek</button>
           <div className="kop">{f} <span className="fm-sub">· {varianten.length} varianten</span></div>
         </div>
         {levsV.map((l) => (
@@ -374,13 +375,13 @@ export default function BibliotheekPaneel({ elementen, gekozen, onKies, schrijve
         <div className="fm-bib-zoekveld">
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.8" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M10.6 10.6L14 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
           <input ref={zoekRef} type="search" aria-label="Zoek in de bibliotheek" placeholder="Zoek: heras, nadar, generator, wc…" value={zoek} onChange={(e) => setZoek(e.target.value)} onKeyDown={opToets} />
-          {zoek && <button type="button" className="wis" aria-label="Zoekterm wissen" onClick={() => { setZoek(''); zoekRef.current?.focus(); }}>×</button>}
+          {zoek && <button type="button" className="wis" aria-label="Zoekterm wissen" onClick={() => { setZoek(''); zoekRef.current?.focus(); }}><Icoon naam="sluit" maat={14} /></button>}
         </div>
         {z ? (
           <div className="fm-bib-pad"><span>{hits.length === 1 ? '1 resultaat' : `${hits.length} resultaten`}{lev ? ` van ${lev}` : ''}</span>{hits.length > 0 && schrijven && <span className="fm-sub">Enter plaatst het eerste</span>}</div>
         ) : fam ? (
           <div className="fm-bib-pad">
-            <button type="button" className="fm-bib-terug" onClick={() => setFam('')}>‹ Alles</button>
+            <button type="button" className="fm-bib-terug" onClick={() => setFam('')}><Icoon naam="chevronlinks" maat={14} /> Alles</button>
             <b>{rubriekNaam(fam)}</b><span className="fm-sub">{perFam.get(fam) || 0}</span>
           </div>
         ) : null}

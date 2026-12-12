@@ -1,4 +1,5 @@
 'use client';
+import { Icoon } from './iconen';
 import TerugKnop from './TerugKnop';
 
 // Tekenscherm: een groep items precies op een raster in meter tekenen (zoals de
@@ -353,8 +354,8 @@ export default function Tekenscherm({ start, elementen, elementenMap, onKlaar, o
               {een.geometrie.type === 'LineString' && <div className="fm-sub">Lengte {getal(lengte(een.geometrie))} m · {een.geometrie.coordinates.length} punten</div>}
               {een.soort === 'tekst' && <label className="fm-veld">Tekst<input defaultValue={een.naam || ''} key={een._id} onBlur={(e) => zetDeel({ naam: e.target.value })} /></label>}
               <div className="fm-vinkrij" style={{ gap: 6 }}>
-                <button className="fm-knop klein" onClick={() => draaiSel(-90)}>↺ 90°</button>
-                <button className="fm-knop klein" onClick={() => draaiSel(90)}>↻ 90°</button>
+                <button className="fm-knop klein" onClick={() => draaiSel(-90)}><Icoon naam="draailinks" maat={14} /> 90°</button>
+                <button className="fm-knop klein" onClick={() => draaiSel(90)}><Icoon naam="draairechts" maat={14} /> 90°</button>
                 <button className="fm-knop klein gevaar" onClick={() => { wijzig((d) => d.filter((o) => !sel.includes(o._id))); setSel([]); }}>Wissen</button>
               </div>
             </>
@@ -363,8 +364,8 @@ export default function Tekenscherm({ start, elementen, elementenMap, onKlaar, o
             <>
               <div className="fm-kop">{sel.length} onderdelen</div>
               <div className="fm-vinkrij" style={{ gap: 6 }}>
-                <button className="fm-knop klein" onClick={() => draaiSel(-90)}>↺ 90°</button>
-                <button className="fm-knop klein" onClick={() => draaiSel(90)}>↻ 90°</button>
+                <button className="fm-knop klein" onClick={() => draaiSel(-90)}><Icoon naam="draailinks" maat={14} /> 90°</button>
+                <button className="fm-knop klein" onClick={() => draaiSel(90)}><Icoon naam="draairechts" maat={14} /> 90°</button>
                 <button className="fm-knop klein gevaar" onClick={() => { wijzig((d) => d.filter((o) => !sel.includes(o._id))); setSel([]); }}>Wissen</button>
               </div>
             </>

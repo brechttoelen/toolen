@@ -65,7 +65,7 @@ export default function EventKiezer({ planId, naam, kleur, onKies }) {
       <button type="button" className="ed-kies-veld" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="stip" style={{ background: kleur || '#d94b06' }} />
         <span className="naam">{naam || 'Kies een event'}</span>
-        <span className={`pijl${open ? ' op' : ''}`} aria-hidden="true">▾</span>
+        <span className={`pijl${open ? ' op' : ''}`} aria-hidden="true"><Icoon naam="chevronomlaag" maat={14} /></span>
       </button>
       {open && (
         <div className="ed-kies-lijst" role="listbox" aria-label="Events">

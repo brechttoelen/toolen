@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Lagen kiezen per map, overal hetzelfde (delen, PDF, kaartbestanden).
 // Een hele map aanvinken bewaart de map zelf: lagen die er later bijkomen, zitten er dan ook in.
 // Gebruik met { laag_ids, mappen } (waarde/onChange) of enkel met een lijst laag-id's (ids/onIds).
@@ -73,7 +74,7 @@ export default function LagenKiezer({ lagen, waarde, onChange, ids, onIds, compa
               <div className="fm-lk-mapkop">
                 <input type="checkbox" aria-label={`Map ${g.map}`} checked={n === alle.length} ref={(el) => { if (el) el.indeterminate = n > 0 && n < alle.length; }} onChange={() => wisselMap({ map: g.map, lagen: alle })} />
                 <button type="button" className="fm-lk-mapnaam" aria-expanded={open} onClick={() => setDicht((d) => { const s = new Set(d); if (s.has(g.map)) s.delete(g.map); else s.add(g.map); return s; })}>
-                  <span className="fm-lk-pijl" aria-hidden>{open ? '▾' : '▸'}</span>{g.map}
+                  <span className="fm-lk-pijl" aria-hidden>{open ? <Icoon naam="chevronomlaag" maat={12} /> : <Icoon naam="chevronrechts" maat={12} />}</span>{g.map}
                 </button>
                 {metMappen && mappen.has(g.map) && <span className="fm-lk-tag blauw" title="Lagen die later in deze map komen, zitten er ook in">Hele map</span>}
                 <span className="fm-lk-n">{n}/{alle.length}</span>

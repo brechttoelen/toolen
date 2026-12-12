@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Fijner kiezen wat een ontvanger ziet: per soort element, per eigen tekening en per los item.
 // vorm = { laag_ids, fase_ids, opties: { verberg_elementen, verberg_soorten, verberg_items, leverancier } }.
 import { useMemo, useState } from 'react';
@@ -56,7 +57,7 @@ export default function FijnKiezen({ vorm, setVorm, plan, items, elementenMap, l
       <button type="button" className="fm-fijn-kop" onClick={() => setOpen((x) => !x)} aria-expanded={open}>
         <span className="fm-kop">Wat precies</span>
         <span className="fm-sub">{verborgenTelling ? `Ontvanger ziet ${aantal} van ${kandidaten.length} items` : `Alles in de gekozen lagen (${kandidaten.length} items)`}</span>
-        <span aria-hidden style={{ marginLeft: 'auto' }}>{open ? '▴' : '▾'}</span>
+        <span aria-hidden style={{ marginLeft: 'auto' }}>{open ? <Icoon naam="chevronomhoog" maat={12} /> : <Icoon naam="chevronomlaag" maat={12} />}</span>
       </button>
       {open && (
         <div className="fm-fijn-inhoud">

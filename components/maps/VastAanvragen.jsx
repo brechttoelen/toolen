@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Meerdere vaste aansluitingen in één keer aanvragen bij een partij (bv. de stad): per gekozen kast komt er een
 // stroompunt van de soort "Vaste aansluiting" met dezelfde leverancier, vraag, dagen en opmerking. Heeft een kast al
 // zo'n stroompunt, dan wordt dat bijgewerkt in plaats van een tweede te maken. Verbruikers koppel je daarna zoals altijd.
@@ -57,7 +58,7 @@ export default function VastAanvragen({ plan, kasten, schrijven, onWeg, onKlaar,
         {kasten.map((k) => (
           <Rij key={k.id} label={k.naam} sub={[[k.adres, k.gemeente].filter(Boolean).join(', '), bestaand.has(k.id) ? `stroompunt ${bestaand.get(k.id).code || ''}` : ''].filter(Boolean).join(' · ') || null}
             waarde={k.max_ampere ? `${g0(k.max_ampere)} A` : null}
-            kind={<span role="button" tabIndex={0} className="fm-rijweg" aria-label={`${k.naam} uit de keuze halen`} onClick={() => onWeg(k.id)} onKeyDown={(e) => { if (e.key === 'Enter') onWeg(k.id); }}>×</span>} />
+            kind={<span role="button" tabIndex={0} className="fm-rijweg" aria-label={`${k.naam} uit de keuze halen`} onClick={() => onWeg(k.id)} onKeyDown={(e) => { if (e.key === 'Enter') onWeg(k.id); }}><Icoon naam="sluit" maat={14} /></span>} />
         ))}
       </Blok>
       <Blok titel="Aanvraag" vast>

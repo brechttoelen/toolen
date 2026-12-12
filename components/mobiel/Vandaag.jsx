@@ -70,7 +70,7 @@ function Rij({ r, kleur, onOpen }) {
     <button type="button" className={`ed-rij${r.status === 'klaar' ? ' klaar' : ''}`} onClick={() => onOpen(r)}>
       <span className="streep" style={{ background: kleur }} />
       <span className="t"><b>{r.titel}</b><small>{sub}</small>{r.wat.length > 0 && <span className="wat">{watTekst(r.wat)}</span>}</span>
-      {r.status === 'klaar' ? <span className="vink" aria-label="Klaar"><Icoon naam="vink" maat={14} /></span> : <span className="p">›</span>}
+      {r.status === 'klaar' ? <span className="vink" aria-label="Klaar"><Icoon naam="vink" maat={14} /></span> : <span className="p"><Icoon naam="chevronrechts" maat={14} /></span>}
     </button>
   );
 }
@@ -113,7 +113,7 @@ export function Taak({ r, f, profiel, todos, plan, dagK, onTerug, onKaart, onSta
         </section>
         {r.ids.length > 0 ? (
           <section className="ed-kaart">
-            <div className="ed-kop"><h2>Wat · {r.ids.length} {r.ids.length === 1 ? 'stuk' : 'stuks'}</h2><button type="button" onClick={() => onKaart(dagK, { ids: r.ids })}>Op de kaart ›</button></div>
+            <div className="ed-kop"><h2>Wat · {r.ids.length} {r.ids.length === 1 ? 'stuk' : 'stuks'}</h2><button type="button" onClick={() => onKaart(dagK, { ids: r.ids })}>Op de kaart <Icoon naam="chevronrechts" maat={14} /></button></div>
             {r.wat.map((w) => {
               const ids = r.ids.filter((id) => { const i = f.items.find((x) => x.id === id); return i && ((f.elementen.find((e) => e.id === i.element_id)?.naam) || i.naam || 'Item') === w.naam; });
               return <button key={w.naam} type="button" className="ed-wat" onClick={() => onKaart(dagK, { ids })}><span className="n">{w.n}</span><span className="x">{w.naam}</span><Icoon naam="locatie" maat={18} /></button>;
@@ -134,7 +134,7 @@ export function Taak({ r, f, profiel, todos, plan, dagK, onTerug, onKaart, onSta
           </section>
         )}
         <section className="ed-kaart">
-          <div className="ed-kop"><h2>To-do bij deze taak</h2><button type="button" onClick={() => setNieuw(true)}>+ Nieuw</button></div>
+          <div className="ed-kop"><h2>To-do bij deze taak</h2><button type="button" onClick={() => setNieuw(true)}><Icoon naam="plus" maat={14} /> Nieuw</button></div>
           {eigen.length ? eigen.map((o) => <TodoRij key={o.id} o={o} f={f} profiel={profiel} onZet={onTodoZet} onOpen={onTodoOpen} />) : <p className="ed-stil" style={{ margin: '4px 0' }}>Nog niets. Zie je iets dat moet gebeuren? Maak er een to-do van, met een foto.</p>}
         </section>
       </main>
@@ -239,7 +239,7 @@ export default function Vandaag({ planId, profiel, dag, onDag, onPlan, onKaart, 
               <div><b>{titel}</b><small>{inhoud.regels.length ? `${inhoud.regels.length} ${inhoud.regels.length === 1 ? 'taak' : 'taken'}${plaatsenTel ? ` op ${plaatsenTel} ${plaatsenTel === 1 ? 'plaats' : 'plaatsen'}` : ''}` : 'Niets gepland'}</small></div>
               {optie && <span className={`ed-badge ${optie.fase}`}>{optie.fase === 'wedstrijd' ? 'Eventdag' : FASE_NAAM[optie.fase]} · {dagLabel(plan, optie.anker, optie.dag)}</span>}
             </div>
-            {wachten.length > 0 && <button type="button" className="ed-let" onClick={onNaarTodo}><span className="n">{wachten.length}</span><span className="t">{wachten.length === 1 ? 'to-do wacht' : "to-do's wachten"} op jou</span><span aria-hidden="true">›</span></button>}
+            {wachten.length > 0 && <button type="button" className="ed-let" onClick={onNaarTodo}><span className="n">{wachten.length}</span><span className="t">{wachten.length === 1 ? 'to-do wacht' : "to-do's wachten"} op jou</span><span aria-hidden="true"><Icoon naam="chevronrechts" maat={14} /></span></button>}
             <div className="ed-knoppen2">
               <button type="button" className="ed-tegel donker" onClick={() => onKaart(k, null)}><Icoon naam="kaartblad" maat={22} /><b>Inplantingskaart</b></button>
               <button type="button" className="ed-tegel" onClick={() => setMachines(true)}><Icoon naam="machine" maat={22} /><b>Machines</b></button>
@@ -256,7 +256,7 @@ export default function Vandaag({ planId, profiel, dag, onDag, onPlan, onKaart, 
             </section>
             {todos.some((o) => fotosVan(o).length && o.status === 'open' && (!iso || !o.dag || o.dag === iso)) && (
               <section className="ed-kaart">
-                <div className="ed-kop"><h2>Foto's van het terrein</h2><button type="button" onClick={onNaarTodo}>Alle to-do's ›</button></div>
+                <div className="ed-kop"><h2>Foto's van het terrein</h2><button type="button" onClick={onNaarTodo}>Alle to-do's <Icoon naam="chevronrechts" maat={14} /></button></div>
                 <div style={{ display: 'flex', gap: 8, overflowX: 'auto' }}>{todos.filter((o) => fotosVan(o).length && o.status === 'open').slice(0, 8).map((o) => <button key={o.id} type="button" className="ed-foto" style={{ width: 72, height: 72, border: 0, padding: 0 }} onClick={() => onSub(`todo:${o.id}`)} aria-label={o.tekst}><img src={publiekeUrl(fotosVan(o)[0])} alt="" loading="lazy" /></button>)}</div>
               </section>
             )}

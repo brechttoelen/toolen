@@ -1,4 +1,5 @@
 'use client';
+import { Icoon } from './iconen';
 import TerugKnop from './TerugKnop';
 import { Documenten, Meer, EenheidKeuze, useEenheid, maat } from './bouwerkop';
 import dynamic from 'next/dynamic';
@@ -472,8 +473,8 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
           {[['frames', '1 Bouwen'], ['doeken', '2 Branding'], ['nakijken', '3 Nakijken']].map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'aan' : ''} onClick={() => setTab(k)}>{n}{k === 'nakijken' && tekort > 0 && <i className="fm-badge">{tekort}</i>}</button>)}
         </div>
         <span style={{ flex: 1 }} />
-        {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" aria-label="Ongedaan" onClick={terug}>↶</button>}
-        {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}>↷</button>}
+        {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" aria-label="Ongedaan" onClick={terug}><Icoon naam="ongedaan" maat={14} /></button>}
+        {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}><Icoon naam="opnieuw" maat={14} /></button>}
         <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en de vier aanzichten met maten', bezig: pdfBezig, uit: !blokken.length, onKlik: maakPdf }, { naam: 'Doeken voor de drukker', sub: 'Elk frame met doek, maten in mm', bezig: doekPdfBezig, uit: !blokken.some((x) => x.voor || x.achter), onKlik: maakDoekPdf }]} />
         <Meer toetsen={[['Shift + klik', 'Meer frames kiezen'], ['Ctrl + A', 'Alles kiezen'], ['Ctrl + D', 'Kopie plaatsen'], ['R', '90° draaien'], ['Delete', 'Doek weg, daarna het frame'], ['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Shift + Z', 'Opnieuw'], ['Esc', 'Selectie opheffen of sluiten']]}><EenheidKeuze /></Meer>
         {schrijven && blokken.length > 0 && <button className="fm-knop klein" onClick={() => { if (window.confirm('Alle frames weghalen?')) { bewaar([]); setSel([]); } }}>Alles leeg</button>}
@@ -532,12 +533,12 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
         <aside className="fm-ws-rechts">
           {gekozen.length ? (
             <>
-              <div className="fm-ws-rkop"><strong>{f ? `Frame ${f.i + 1}` : `${gekozen.length} frames`}</strong><button className="fm-sluit" aria-label="Selectie opheffen" onClick={() => setSel([])}>×</button></div>
+              <div className="fm-ws-rkop"><strong>{f ? `Frame ${f.i + 1}` : `${gekozen.length} frames`}</strong><button className="fm-sluit" aria-label="Selectie opheffen" onClick={() => setSel([])}><Icoon naam="sluit" maat={14} /></button></div>
               {f && <Samenvatting groot={`${maat(f.b, eenheid, true)} × ${maat(f.h, eenheid)}`} klein={[I.profiel, f.b > f.h ? 'plat' : '', f.z0 > 0.01 ? `op ${maat(f.z0, eenheid)}` : ''].filter(Boolean).join(' · ')} />}
               {schrijven && (
                 <Blok titel="Bewerken" vast><Knoppen>
-                  <button className="fm-knop klein" title="90° draaien (R)" onClick={() => wijzigSel((l) => draaiGroep(l, 90))}>↻ 90°</button>
-                  <button className="fm-knop klein" title="De andere kant op (Shift + R)" onClick={() => wijzigSel((l) => draaiGroep(l, -90))}>↺ 90°</button>
+                  <button className="fm-knop klein" title="90° draaien (R)" onClick={() => wijzigSel((l) => draaiGroep(l, 90))}><Icoon naam="draairechts" maat={14} /> 90°</button>
+                  <button className="fm-knop klein" title="De andere kant op (Shift + R)" onClick={() => wijzigSel((l) => draaiGroep(l, -90))}><Icoon naam="draailinks" maat={14} /> 90°</button>
                   {f && <button className="fm-knop klein" title="Rechtop of plat leggen" onClick={() => wijzigSel((l) => l.map(kantelFr))}>{f.b > f.h ? 'Rechtop' : 'Plat leggen'}</button>}
                   <button className="fm-knop klein" title="Kopie plaatsen (Ctrl + D)" onClick={kopieer}>Kopiëren</button>
                   {metDoekNu.length > 0 && <button className="fm-knop klein" title="Doek van deze kant halen (Delete)" onClick={doekWeg}>Doek weg</button>}

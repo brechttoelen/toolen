@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Voortgang van PDF's die in een eigen tabblad gemaakt worden, rechtsonder in de editor.
 // Zo werk je verder in het plan en zie je toch hoe ver de export staat.
 import { useEffect, useState } from 'react';
@@ -32,7 +33,7 @@ export default function ExportVoortgang() {
           <div className="fm-exportlade-kop">
             <strong>{x.naam || 'PDF'}</strong>
             <span>{x.fout ? 'Mislukt' : x.klaar ? 'Klaar' : x.pct == null ? 'Bezig' : `${x.pct} %`}</span>
-            {(x.klaar || x.fout) && <button type="button" aria-label="Sluiten" onClick={() => weg(x.k)}>×</button>}
+            {(x.klaar || x.fout) && <button type="button" aria-label="Sluiten" onClick={() => weg(x.k)}><Icoon naam="sluit" maat={14} /></button>}
           </div>
           {!x.klaar && !x.fout && <div className={`fm-exportlade-balk${x.pct == null ? ' los' : ''}`}><i style={x.pct == null ? undefined : { width: `${Math.max(3, x.pct || 0)}%` }} /></div>}
           <div className="fm-exportlade-tekst">

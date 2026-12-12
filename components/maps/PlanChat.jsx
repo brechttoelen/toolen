@@ -159,7 +159,7 @@ export default function PlanChat({ planId, mijnId, mijnNaam, anderen = [], chatR
       <div className="fm-chat-kop">
         <b>Chat</b>
         <span className="fm-sub">{inGroep ? `${inGroep} ${inGroep === 1 ? 'collega' : "collega's"} nu in het plan` : 'Niemand anders nu in het plan'}</span>
-        <button type="button" className="fm-x" aria-label="Sluiten" onClick={() => setOpen(false)}>×</button>
+        <button type="button" className="fm-x" aria-label="Sluiten" onClick={() => setOpen(false)}><Icoon naam="sluit" maat={14} /></button>
       </div>
       <div className="fm-chat-gesprekken">
         {gesprekken.map((g) => {
@@ -204,7 +204,7 @@ export default function PlanChat({ planId, mijnId, mijnNaam, anderen = [], chatR
         </button>
         <Avatar id={gesprek} naam={titelVan(gesprek)} groep={groep} online={!groep && online.has(gesprek)} klein />
         <span className="titel"><b>{titelVan(gesprek)}</b><span className="fm-sub">{t.length ? `${t.join(', ')} ${t.length > 1 ? 'typen' : 'typt'}…` : groep ? `Iedereen met toegang · ${inGroep} nu in het plan` : online.has(gesprek) ? 'Nu in het plan' : 'Privégesprek'}</span></span>
-        <button type="button" className="fm-x" aria-label="Sluiten" onClick={() => setOpen(false)}>×</button>
+        <button type="button" className="fm-x" aria-label="Sluiten" onClick={() => setOpen(false)}><Icoon naam="sluit" maat={14} /></button>
       </div>
       <div className="fm-chat-lijst" ref={lijstRef}>
         {!berichten.length && <div className="fm-chat-leeg">{groep ? 'Nog geen berichten. Wat je hier schrijft, ziet iedereen met toegang tot dit plan.' : `Start een privégesprek met ${titelVan(gesprek)}. Enkel jullie twee zien deze berichten.`}</div>}
@@ -247,14 +247,14 @@ export default function PlanChat({ planId, mijnId, mijnNaam, anderen = [], chatR
           <div className="fm-chat-bijlage">
             <span className="streep" style={{ background: kleurVoor(antwoord.user_id) }} />
             <span className="inhoud"><b>Antwoord aan {antwoord.user_id === mijnId ? 'jezelf' : antwoord.naam || 'collega'}</b><span>{antwoord.tekst}</span></span>
-            <button type="button" className="fm-x" aria-label="Niet antwoorden" onClick={() => setAntwoord(null)}>×</button>
+            <button type="button" className="fm-x" aria-label="Niet antwoorden" onClick={() => setAntwoord(null)}><Icoon naam="sluit" maat={14} /></button>
           </div>
         )}
         {metItem && gekozen && (
           <div className="fm-chat-bijlage">
             <Icoon naam="locatie" maat={14} />
             <span className="inhoud"><b>Over</b><span>{naamVan?.(gekozen.id) || 'het gekozen item'}</span></span>
-            <button type="button" className="fm-x" aria-label="Item niet meesturen" onClick={() => setMetItem(false)}>×</button>
+            <button type="button" className="fm-x" aria-label="Item niet meesturen" onClick={() => setMetItem(false)}><Icoon naam="sluit" maat={14} /></button>
           </div>
         )}
         <div className="fm-chat-rij">

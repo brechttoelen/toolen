@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Camerabeeld: wat een camera in het binnenplan echt ziet. Echte perspectief (CSS 3D, de browser rekent
 // de projectie en de diepte), op ware maat in meter: de frame-wanden met hun doeken, truss met doeken,
 // andere items als blokken op hun hoogte, renners op hun lengte, de tentwand en de vloer.
@@ -453,7 +454,7 @@ export function CameraVenster({ it, naam, scene: sceneIn, lok, schrijven, onCame
           <div className="fm-segment fm-cam-seg"><button className={c.kantel == null ? 'aan' : ''} title="Kantelen zodat het gezicht van de renner in het midden staat" onClick={() => setC((x) => ({ ...x, kantel: null }))}>Op gezicht</button><button className={c.kantel != null ? 'aan' : ''} onClick={() => setC((x) => ({ ...x, kantel: Math.round(graad(pitch) * 10) / 10 }))}>Zelf kantelen</button></div>
           {c.kantel != null && <label className="fm-cam-veld"><span>Kantelen</span><input type="range" min={-35} max={35} step={0.1} value={c.kantel} onChange={(e) => setC((x) => ({ ...x, kantel: Number(e.target.value) }))} /><b>{getal(c.kantel, 1)}°</b></label>}
           <div className="fm-cam-veld"><span>Richting</span>
-            <div className="fm-segment fm-cam-seg">{[[-5, '◀ 5°'], [-1, '◀ 1°'], [1, '1° ▶'], [5, '5° ▶']].map(([d, t]) => <button key={t} title={`Camera ${Math.abs(d)}° naar ${d < 0 ? 'links' : 'rechts'} draaien (pannen)`} onClick={() => draaiNaar(rot + d)}>{t}</button>)}</div>
+            <div className="fm-segment fm-cam-seg">{[[-5, '5°'], [-1, '1°'], [1, '1°'], [5, '5°']].map(([d, t]) => <button key={d} title={`Camera ${Math.abs(d)}° naar ${d < 0 ? 'links' : 'rechts'} draaien (pannen)`} onClick={() => draaiNaar(rot + d)}>{d < 0 ? <Icoon naam="chevronlinks" maat={12} /> : null}{t}{d > 0 ? <Icoon naam="chevronrechts" maat={12} /> : null}</button>)}</div>
           </div>
           {doel && <button className="fm-knop klein" onClick={() => draaiNaar(rotNaar([doel.p[0] - p0[0], doel.p[1] - p0[1]]))}>Recht op de renner richten</button>}
           <div className="fm-kop">Renner</div>

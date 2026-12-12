@@ -185,7 +185,7 @@ export default function FeedbackKnop({ deelToken = null, klein = false, zij = fa
       )}
       {open && (
         <div className={`fm fm-feedback${zij ? ' zij' : ''}${aanwijzen ? ' wijst' : ''}`} role="dialog" aria-label="Feedback geven">
-          <div className="fm-fb-kop"><strong>Feedback</strong><span className="fm-sub">beta</span><button type="button" className="fm-sluit" aria-label="Sluiten" onClick={() => { setOpen(false); setAanwijzen(false); }}>×</button></div>
+          <div className="fm-fb-kop"><strong>Feedback</strong><span className="fm-sub">beta</span><button type="button" className="fm-sluit" aria-label="Sluiten" onClick={() => { setOpen(false); setAanwijzen(false); }}><Icoon naam="sluit" maat={14} /></button></div>
           {klaar ? <div className="fm-fb-klaar">Bedankt, je feedback is bewaard.</div> : (
             <>
               <div className="fm-segment fm-fb-soort" role="group" aria-label="Soort">

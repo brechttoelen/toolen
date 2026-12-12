@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // 3D van een vrij gebouwde B-matrix wand of truss: klein (zweefkaartje, pop-up) en over het hele scherm.
 import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
@@ -93,7 +94,7 @@ export function Knop3D({ it, el, elementenMap, onOpen, tekst = 'In 3D bekijken',
   return (
     <button type="button" className="fm-bs-lees-3d" title="In 3D bekijken over het hele scherm" onClick={onOpen}>
       <Mini3D it={it} el={el} elementenMap={elementenMap} items={items} />
-      <span className="fm-bs-lees-3d-tip">⤢ {tekst}</span>
+      <span className="fm-bs-lees-3d-tip"><Icoon naam="scherm" maat={14} /> {tekst}</span>
     </button>
   );
 }

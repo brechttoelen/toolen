@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Centrale paneelstijl: de bouwstenen voor elk rechterpaneel (en elk ander paneel in de app).
 // Opbouw: kop (Paneel.jsx) → samenvatting → tabbladen → lijf met witte secties (Blok) op een grijze achtergrond.
 // Regels (zie ook docs/PANEELSTIJL.md):
@@ -139,8 +140,8 @@ export function DraaiVeld({ label = 'Draaiing (°)', waarde, uit = false, onZet,
         <input type="text" inputMode="decimal" aria-label={label} disabled={uit} value={w} onChange={(e) => setW(e.target.value)}
           onBlur={() => { const v = Number(String(w).replace(',', '.').replace('°', '')); if (Number.isFinite(v)) zet(v); else setW(String(norm(waarde)).replace('.', ',')); }}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); zet(norm(waarde) + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 15 : 1)); } }} />
-        <button type="button" className="fm-knop" disabled={uit} aria-label="1 graad linksom" title="1° linksom (Shift: 15°)" onClick={(e) => zet(norm(waarde) - (e.shiftKey ? 15 : 1))}>−</button>
-        <button type="button" className="fm-knop" disabled={uit} aria-label="1 graad rechtsom" title="1° rechtsom (Shift: 15°)" onClick={(e) => zet(norm(waarde) + (e.shiftKey ? 15 : 1))}>+</button>
+        <button type="button" className="fm-knop" disabled={uit} aria-label="1 graad linksom" title="1° linksom (Shift: 15°)" onClick={(e) => zet(norm(waarde) - (e.shiftKey ? 15 : 1))}><Icoon naam="min" maat={14} /></button>
+        <button type="button" className="fm-knop" disabled={uit} aria-label="1 graad rechtsom" title="1° rechtsom (Shift: 15°)" onClick={(e) => zet(norm(waarde) + (e.shiftKey ? 15 : 1))}><Icoon naam="plus" maat={14} /></button>
       </div>
       {onRicht && (
         <Knoppen>

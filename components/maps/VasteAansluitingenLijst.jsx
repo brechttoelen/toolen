@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 import Info from './info';
 import { useMemo, useState } from 'react';
 import { SOORT_NAAM, uitgangenTekst, KLEUR } from './vasteAansluitingen';
@@ -37,7 +38,7 @@ export default function VasteAansluitingenLijst({ lijst, inBeeld = null, gekozen
       {inBeeld && beeld.length > 0 && rest.length > 0 && <div className="fm-lijstkop">Elders · {rest.length}</div>}
       {rest.slice(0, compact ? 30 : 500).map(rij)}
       {!zicht.length && <div className="fm-sub">{lijst.length ? 'Niets gevonden.' : <>Nog geen vaste aansluitingen<Info>Zet er een op de kaart met het gereedschap &quot;Vaste aansluiting&quot;.</Info></>}</div>}
-      {onNieuw && <button className="fm-knop klein" style={{ alignSelf: 'flex-start' }} onClick={onNieuw}>+ Vaste aansluiting op de kaart</button>}
+      {onNieuw && <button className="fm-knop klein" style={{ alignSelf: 'flex-start' }} onClick={onNieuw}><Icoon naam="plus" maat={14} /> Vaste aansluiting op de kaart</button>}
     </div>
   );
 }

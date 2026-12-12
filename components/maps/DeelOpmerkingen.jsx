@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Opmerkingen bij een item op een deellink (zonder login): lezen en er een bijzetten.
 // Gebruikt door het binnenplan in leesweergave; wie de link heeft, mag reageren als de link dat toelaat.
 import { useState } from 'react';
@@ -30,7 +31,7 @@ export default function DeelOpmerkingen({ token, itemId, begin = [], t }) {
       <textarea rows={2} value={tekst} onChange={(e) => setTekst(e.target.value)} maxLength={2000} placeholder={t.tekst} aria-label={t.tekst} />
       <button className="fm-knop zwart" disabled={!tekst.trim() || stand === 'bezig'} onClick={plaats}>{t.plaats}</button>
       {stand === 'dank' && <div className="fm-sub">{t.dank}</div>}
-      {stand === 'fout' && <div className="fm-sub" style={{ color: '#B91C1C' }}>✕</div>}
+      {stand === 'fout' && <div className="fm-sub" style={{ color: '#B91C1C' }}><Icoon naam="sluit" maat={14} /></div>}
     </div>
   );
 }

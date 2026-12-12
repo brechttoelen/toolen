@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from '../maps/iconen';
 // Op een deellink van een persoon (lokale ploeg, zonder login): zijn taken per dag, boven de kaart.
 // De ploeg kan een taak klaar melden; vandaag staat bovenaan.
 import { useCallback, useEffect, useState } from 'react';
@@ -55,7 +56,7 @@ export default function DeelTaken({ token }) {
                   <span style={{ flex: 1, minWidth: 0 }}><span style={{ fontWeight: 500, textDecoration: klaar ? 'line-through' : 'none', color: klaar ? S.zacht : S.tekst }}>{t.titel}</span>
                     {(t.waar || t.info) && <span style={{ display: 'block', fontSize: 13, color: S.zacht }}>{[t.waar, t.info].filter(Boolean).join(' · ')}</span>}</span>
                   {t.id && <button type="button" onClick={() => zet(t)} disabled={bezig === t.id} aria-pressed={klaar} aria-label={klaar ? `${t.titel}: terug openzetten` : `${t.titel}: klaar melden`}
-                    style={{ flex: 'none', height: 40, padding: '0 12px', border: klaar ? 0 : '1.5px solid #c9c9c9', borderRadius: 20, background: klaar ? S.groen : '#fff', color: klaar ? '#fff' : S.tekst, fontSize: 13.5, cursor: 'pointer' }}>{klaar ? '✓ Klaar' : 'Klaar'}</button>}
+                    style={{ flex: 'none', height: 40, padding: '0 12px', border: klaar ? 0 : '1.5px solid #c9c9c9', borderRadius: 20, background: klaar ? S.groen : '#fff', color: klaar ? '#fff' : S.tekst, fontSize: 13.5, cursor: 'pointer' }}>{klaar ? <><Icoon naam="vink" maat={12} /> </> : null}Klaar</button>}
                 </div>
               );
             })}

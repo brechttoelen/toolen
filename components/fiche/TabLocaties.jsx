@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from '../maps/iconen';
 // Locaties in de fiche, per gebouw: wanneer jullie het hebben (beschikbaarheid, uit de planning), wanneer het open is
 // (openingsuren, een programmapunt in de planning), welke ruimtes welke functie hebben, wie het aanspreekpunt is,
 // welk materiaal het huis heeft en wat er gepland is. Drie schermen: Gebouwen, Tijdlijn en één gebouw.
@@ -321,7 +322,7 @@ function Gebouw({ f, l, ruw, lijst, items, uren, zetUren, zetLoc, zetLijst, teru
   return (
     <div className="pf-romp pf-lc pf-lcgb">
       <div className={`pf-lcgbkop${l.status === 'tbc' ? ' tbc' : ''}`}>
-        <button type="button" className="pf-link" onClick={terug}>‹ Alle locaties</button>
+        <button type="button" className="pf-link" onClick={terug}><Icoon naam="chevronlinks" maat={14} /> Alle locaties</button>
         <div className="pf-rij" style={{ gap: 12 }}>
           <h2><Bewaarveld waarde={l.naam} uit={!s} label="Naam" klasse="pf-lcnaam" onBewaar={(v) => v.trim() && zetLoc(l.id, { naam: v.trim() })} /></h2>
           <em className={`pf-lcbron ${l.bron}`}>{BRON[l.bron]}</em>
@@ -356,7 +357,7 @@ function Gebouw({ f, l, ruw, lijst, items, uren, zetUren, zetLoc, zetLijst, teru
           </section>
 
           <section className="pf-lcblok uren">
-            <h3>Ruimtes en openingsuren{s && <span className="acties"><button type="button" className="pf-link" onClick={() => dagErbij(true)}>+ Dag ervoor</button><button type="button" className="pf-link" onClick={() => dagErbij(false)}>+ Dag erna</button></span>}</h3>
+            <h3>Ruimtes en openingsuren{s && <span className="acties"><button type="button" className="pf-link" onClick={() => dagErbij(true)}><Icoon naam="plus" maat={14} /> Dag ervoor</button><button type="button" className="pf-link" onClick={() => dagErbij(false)}><Icoon naam="plus" maat={14} /> Dag erna</button></span>}</h3>
             <div className="pf-lct uren kop" style={{ '--d': dagen.length }}><span>Ruimte</span><span>Functie</span>{dagen.map((c) => <span key={c.k} className="c">{dagNaam(f.plan, c.anker, c.dag)}</span>)}<span /></div>
             {toonGebouw && (
               <div className="pf-lct uren" style={{ '--d': dagen.length }}>
@@ -378,7 +379,7 @@ function Gebouw({ f, l, ruw, lijst, items, uren, zetUren, zetLoc, zetLijst, teru
             ))}
             {verborgen.length > 0 && <div className="pf-lct meer"><b>{verborgen.length} {verborgen.length === 1 ? 'ruimte' : 'ruimtes'} zonder functie</b><span>{verborgen.map((r) => r.naam).join(', ')}</span><button type="button" className="pf-link" onClick={() => setAlleRuimtes(true)}>Tonen</button></div>}
             {alleRuimtes && <div className="pf-lct meer"><span /><span /><button type="button" className="pf-link" onClick={() => setAlleRuimtes(false)}>Verbergen</button></div>}
-            {s && <div className="pf-lct voet"><button type="button" className="pf-link" onClick={() => zetRuimte({ id: nieuwId() }, { naam: 'Nieuwe ruimte' })}>+ Ruimte</button></div>}
+            {s && <div className="pf-lct voet"><button type="button" className="pf-link" onClick={() => zetRuimte({ id: nieuwId() }, { naam: 'Nieuwe ruimte' })}><Icoon naam="plus" maat={14} /> Ruimte</button></div>}
           </section>
 
           <section className="pf-lcblok">
@@ -415,12 +416,12 @@ function Gebouw({ f, l, ruw, lijst, items, uren, zetUren, zetLoc, zetLijst, teru
             )))}
             {slug && huisEls === null && <div className="pf-lct leeg">Laden…</div>}
             {!huis.length && (!slug || huisEls) && <div className="pf-lct leeg">–</div>}
-            {s && !slug && <div className="pf-lct voet"><button type="button" className="pf-link" onClick={() => zetLoc(l.id, { huis: [...(ruw.huis || []), { id: nieuwId(), naam: '', aantal: 0 }] })}>+ Materiaal</button></div>}
+            {s && !slug && <div className="pf-lct voet"><button type="button" className="pf-link" onClick={() => zetLoc(l.id, { huis: [...(ruw.huis || []), { id: nieuwId(), naam: '', aantal: 0 }] })}><Icoon naam="plus" maat={14} /> Materiaal</button></div>}
           </section>
         </div>
 
         <section className="pf-lcblok rechts">
-          <h3>Planning in dit gebouw{s && <button type="button" className="pf-link" onClick={() => nieuweTaak(l.key, l.naam)}>+ Taak hier</button>}</h3>
+          <h3>Planning in dit gebouw{s && <button type="button" className="pf-link" onClick={() => nieuweTaak(l.key, l.naam)}><Icoon naam="plus" maat={14} /> Taak hier</button>}</h3>
           <div className="pl">
             {regels.map((g) => (
               <div key={g.k} className="dag">

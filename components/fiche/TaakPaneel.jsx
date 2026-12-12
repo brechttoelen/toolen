@@ -190,7 +190,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
   };
 
   return (
-    <Paneel naast={naast} knoppen={(vorige || volgende) && <><button className="pf-sluit" onClick={vorige || undefined} disabled={!vorige} aria-label="Vorige taak">‹</button><button className="pf-sluit" onClick={volgende || undefined} disabled={!volgende} aria-label="Volgende taak">›</button></>} titel={t.titel} sub={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{soortKleur(f, t.soort) && !soortInst(f, t.soort).icoon && <i style={{ width: 9, height: 9, borderRadius: 2, background: soortKleur(f, t.soort) }} />}<SoortIcoon naam={soortInst(f, t.soort).icoon} kleur={soortKleur(f, t.soort) || undefined} maat={14} />{[t.soort, t.relatie === 'afbraak' ? 'Afbraak' : null].filter(Boolean).join(' · ') || 'Taak'}</span>} onSluit={onSluit}
+    <Paneel naast={naast} knoppen={(vorige || volgende) && <><button className="pf-sluit" onClick={vorige || undefined} disabled={!vorige} aria-label="Vorige taak"><Icoon naam="chevronlinks" maat={14} /></button><button className="pf-sluit" onClick={volgende || undefined} disabled={!volgende} aria-label="Volgende taak"><Icoon naam="chevronrechts" maat={14} /></button></>} titel={t.titel} sub={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{soortKleur(f, t.soort) && !soortInst(f, t.soort).icoon && <i style={{ width: 9, height: 9, borderRadius: 2, background: soortKleur(f, t.soort) }} />}<SoortIcoon naam={soortInst(f, t.soort).icoon} kleur={soortKleur(f, t.soort) || undefined} maat={14} />{[t.soort, t.relatie === 'afbraak' ? 'Afbraak' : null].filter(Boolean).join(' · ') || 'Taak'}</span>} onSluit={onSluit}
       voet={<>{s && <button className="t-knop gevaar" onClick={verwijder}>Verwijderen</button>}<span style={{ flex: 1 }} /><button className="t-knop hoofd" onClick={onSluit}>Klaar</button></>}>
       {/* Overzicht: wat, wanneer, wie en waar in één oogopslag; aanpassen gebeurt onder Instellen. */}
       {!nieuw && !t.voorbereiding && <>
@@ -225,8 +225,8 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
             return (
               <div key={g.id} className={`rij ${g.verloren ? 'let' : ''} ${zweefPil?.id === g.id ? 'aan' : ''}`}>
                 <button className="naam" disabled={!g.ids.length} title={g.ids.length ? 'Tonen op de kaart' : undefined} onClick={() => setZweefPil((z) => (z?.id === g.id ? null : { id: g.id, ids: g.ids, label: g.naam }))}>{g.kops.length > 1 && <b>{g.kops.length} ×</b>}<span>{g.naam || `${g.label || 'Koppeling'} · niet meer op de kaart`}</span></button>
-                {s && een && <button className="ik" onClick={() => setHernoem({ id: g.kops[0], naam: g.it.naam || '' })} aria-label="Naam geven" title="Naam geven of wijzigen">✎</button>}
-                {s && <button className="ik" onClick={() => f.wis('taak_koppelingen', g.kops)} aria-label="Loskoppelen" title={g.kops.length > 1 ? `Alle ${g.kops.length} loskoppelen` : 'Loskoppelen'}>✕</button>}
+                {s && een && <button className="ik" onClick={() => setHernoem({ id: g.kops[0], naam: g.it.naam || '' })} aria-label="Naam geven" title="Naam geven of wijzigen"><Icoon naam="tekenen" maat={14} /></button>}
+                {s && <button className="ik" onClick={() => f.wis('taak_koppelingen', g.kops)} aria-label="Loskoppelen" title={g.kops.length > 1 ? `Alle ${g.kops.length} loskoppelen` : 'Loskoppelen'}><Icoon naam="sluit" maat={14} /></button>}
               </div>
             );
           })}</div>;
@@ -297,12 +297,12 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
               <Bewaarveld klasse="t-veld" waarde={uurKort(d.uur_van)} uit={!s} label="Van" placeholder="van" onBewaar={(v) => { const u = leesUur(v); if (v && !u) return f.meld('Uur niet herkend, bv. 07:30'); f.wijzig('taak_dagen', d.id, { uur_van: u }); }} />
               <Bewaarveld klasse="t-veld" waarde={uurKort(d.uur_tot)} uit={!s} label="Tot" placeholder="tot" onBewaar={(v) => { const u = leesUur(v); if (v && !u) return f.meld('Uur niet herkend, bv. 17:00'); f.wijzig('taak_dagen', d.id, { uur_tot: u }); }} />
               <StatusKeuze waarde={d.status} opties={STATUS_TAAK} uit={!s} label="Status" onChange={(v) => f.wijzig('taak_dagen', d.id, { status: v, klaar_op: v === 'klaar' ? new Date().toISOString() : null })} />
-              {s && dagen.length > 1 ? <button className="pf-sluit klein" onClick={() => f.wis('taak_dagen', d.id)} aria-label="Deze dag weghalen">✕</button> : <span />}
+              {s && dagen.length > 1 ? <button className="pf-sluit klein" onClick={() => f.wis('taak_dagen', d.id)} aria-label="Deze dag weghalen"><Icoon naam="sluit" maat={14} /></button> : <span />}
               {d.uitvoerder_persoon_id && <span className="pf-dagwie"><Kiezer waarde={d.uitvoerder_persoon_id} opties={persOpties} uit={!s} label="Uitvoerder op deze dag" leeg="Uitvoerder: zelfde als taak" onChange={(v) => f.wijzig('taak_dagen', d.id, { uitvoerder_persoon_id: v })} /></span>}
             </div>
           ))}
           {s && <div className="pf-rij" style={{ gap: 6 }}>
-            <button className={`t-knop klein ${extra === 'dag' ? 'aan' : ''}`} onClick={() => setExtra(extra === 'dag' ? null : 'dag')}>+ Dag</button>
+            <button className={`t-knop klein ${extra === 'dag' ? 'aan' : ''}`} onClick={() => setExtra(extra === 'dag' ? null : 'dag')}><Icoon naam="plus" maat={14} /> Dag</button>
             {dagen.length > 0 && <button className={`t-knop klein ${extra === 'reeks' ? 'aan' : ''}`} onClick={() => setExtra(extra === 'reeks' ? null : 'reeks')}>Reeks tot…</button>}
             {!t.ouder_id && !afbraak && <button className="t-knop klein" onClick={maakAfbraak}>Afbraak toevoegen</button>}
             {dagen.length === 1 && <button className="t-knop klein" title="Van een dag en uur tot een dag en uur, bv. een wegafsluiting" onClick={() => { const d = dagen[0]; const c = canoniek(f.plan, d.anker, (Number(d.dag) || 0) + 1); w({ periode: { tot_anker: c.anker, tot_dag: c.dag, tot_uur: null } }); }}>Periode…</button>}
@@ -340,7 +340,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
               };
               return (
                 <div className={`pf-chipveld ${!s ? 'uit' : ''}`}>
-                  {alle.map((x) => <span key={x.eerste ? 'e' : x.i} className="pf-chip2">{teamNaam({ ...x, aantal: null }, persMap) || '?'}{s && <button aria-label="Weghalen" onClick={() => weg(x)}>×</button>}</span>)}
+                  {alle.map((x) => <span key={x.eerste ? 'e' : x.i} className="pf-chip2">{teamNaam({ ...x, aantal: null }, persMap) || '?'}{s && <button aria-label="Weghalen" onClick={() => weg(x)}><Icoon naam="sluit" maat={14} /></button>}</span>)}
                   {s && <Keuze key={alle.length} waarde={null} klasse="pf-chipin" wisbaar={false} opties={[...persOpties.filter((o) => !alle.some((x) => x.p === o.id)), ...getypteNamen(f.d.taken).filter((n) => !alle.some((x) => !x.p && x.n === n) && !persOpties.some((o) => o.naam.toLowerCase() === n.toLowerCase())).map((n) => ({ id: `n:${n}`, naam: n, groep: 'Eerder getypt' }))]} vrij label="Verantwoordelijke toevoegen" leeg=""
                     placeholder={alle.length ? '+ nog iemand' : 'Typ een naam'} style={{ flex: '1 1 120px', minWidth: 120 }} onChange={(v) => (String(v || '').startsWith('n:') ? bij(v.slice(2), true) : bij(v, false))} onVrij={(v) => { onthoudNaam(v); bij(v?.trim(), true); }} />}
                   {!s && !alle.length && <span className="pf-stil">Niemand</span>}
@@ -375,7 +375,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
                 .filter((n) => !alle.some((x) => !x.l && x.n === n)).sort((a2, b2) => a2.localeCompare(b2, 'nl'));
               return (
                 <div className="pf-chipveld">
-                  {alle.map((x) => <span key={x.eerste ? 'e' : x.i} className="pf-chip2">{naam(x)}{s && <button aria-label="Weghalen" onClick={() => weg(x)}>×</button>}</span>)}
+                  {alle.map((x) => <span key={x.eerste ? 'e' : x.i} className="pf-chip2">{naam(x)}{s && <button aria-label="Weghalen" onClick={() => weg(x)}><Icoon naam="sluit" maat={14} /></button>}</span>)}
                   {s && <Keuze key={alle.length} waarde={null} klasse="pf-chipin" wisbaar={false} opties={[...levOpties.filter((o) => !alle.some((x) => x.l === o.id)), ...getypt.map((n) => ({ id: `n:${n}`, naam: n, groep: 'Eerder getypt' }))]} vrij label="Uitvoerder toevoegen" leeg=""
                     placeholder={alle.length ? '+ nog een firma' : 'Kies een leverancier of typ (bv. Team Wevelgem, 4 CW)'} style={{ flex: '1 1 160px', minWidth: 160 }} onChange={(v) => (String(v || '').startsWith('n:') ? bij(v.slice(2), true) : bij(v, false))} onVrij={(v) => bij(v?.trim(), true)} />}
                   {!s && !alle.length && <span className="pf-stil">Geen uitvoerder</span>}
@@ -395,7 +395,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
             onChange={(id) => { if (!id) { w({ locatie: null, locaties: [], waar_tekst: null }); return; } kiesWaar(id); }} onVrij={(v) => w({ waar_tekst: v || null, locatie: null, locaties: [] })} style={{ width: '100%' }} /></label> : <span>{t.waar_tekst || 'Geen plaats'}</span>}
       {s && t.locatie && plekIdx.opKey.has(t.locatie) && (
         <div className="pf-meerloc">
-          {extraLocs.map((k) => <span key={k} className="lab">{plekNaam(plekIdx.opKey.get(k))}<button type="button" aria-label={`${plekNaam(plekIdx.opKey.get(k))} weghalen`} onClick={() => zetExtra(extraLocs.filter((x) => x !== k))}>×</button></span>)}
+          {extraLocs.map((k) => <span key={k} className="lab">{plekNaam(plekIdx.opKey.get(k))}<button type="button" aria-label={`${plekNaam(plekIdx.opKey.get(k))} weghalen`} onClick={() => zetExtra(extraLocs.filter((x) => x !== k))}><Icoon naam="sluit" maat={14} /></button></span>)}
           <select className="t-veld" value="" aria-label="Nog een locatie" onChange={(e) => e.target.value && zetExtra([...extraLocs, e.target.value])}>
             <option value="">Nog een locatie</option>
             {plekOpties.filter((o) => o.id.slice(5) !== t.locatie && !extraLocs.includes(o.id.slice(5))).map((o) => <option key={o.id} value={o.id.slice(5)}>{o.naam}</option>)}
@@ -418,7 +418,7 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
 
       </>}
       {!t.voorbereiding && <div className="pf-onderbalk">
-        <button className={`pf-instelknop ${instel ? 'open' : ''}`} aria-expanded={instel} onClick={() => { setInstel(!instel); if (!instel) setTimeout(() => instelRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }}><span><span aria-hidden="true">✎</span> Instellen</span><span aria-hidden="true">{instel ? '▾' : '▴'}</span></button>
+        <button className={`pf-instelknop ${instel ? 'open' : ''}`} aria-expanded={instel} onClick={() => { setInstel(!instel); if (!instel) setTimeout(() => instelRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }}><span><span aria-hidden="true"><Icoon naam="tekenen" maat={14} /></span> Instellen</span><span aria-hidden="true">{instel ? <Icoon naam="chevronomlaag" maat={12} /> : <Icoon naam="chevronomhoog" maat={12} />}</span></button>
         {s && f.plan?.id && <button className={`pf-kaartknop ${kaartOpen ? 'open' : ''}`} onClick={() => (kaartOpen ? setKaartOpen(null) : setKaartOpen(t.id))} title="Opent de kaart naast de planning: wat je aanklikt, hangt aan deze taak. De planning blijft open."><Icoon naam="kaart" maat={18} />{kaartOpen ? 'Kaart sluiten' : 'Aanduiden op de kaart'}</button>}
       </div>}
     </Paneel>
@@ -469,7 +469,7 @@ function MachineBlok({ f, t, s }) {
       })}
       {s && soorten.length > 0 && (
         <select className="t-veld" value="" aria-label="Machine toevoegen" onChange={(e) => { if (e.target.value) voegToe(e.target.value); }}>
-          <option value="">+ Machine toevoegen…</option>
+          <option value=""><Icoon naam="plus" maat={14} /> Machine toevoegen…</option>
           {soorten.filter((so) => !so.weg).map((so) => { const v = vrijVoorTaak(f, so, t.id, alle); const al = mijn.filter((m) => soortSleutel(m.soort) === so.sleutel).length; return <option key={so.sleutel} value={so.sleutel}>{so.naam} · {Math.max(0, v.vrij - al)} van {v.totaal} vrij</option>; })}
         </select>
       )}
@@ -499,7 +499,7 @@ function MetWie({ t, s, persMap, collegas, zetTeam, getypt = [] }) {
   return (
     <div className="pf-veldlabel"><span className="t-label">Met wie</span>
       <div className={`pf-chipveld ${!s ? 'uit' : ''}`}>
-        {mee.map((x) => <span key={x.i} className="pf-chip2">{teamNaam(x, persMap) || '?'}{s && <button aria-label="Weghalen" onClick={() => zetTeam(lijst.filter((_, j) => j !== x.i))}>×</button>}</span>)}
+        {mee.map((x) => <span key={x.i} className="pf-chip2">{teamNaam(x, persMap) || '?'}{s && <button aria-label="Weghalen" onClick={() => zetTeam(lijst.filter((_, j) => j !== x.i))}><Icoon naam="sluit" maat={14} /></button>}</span>)}
         {s && <input className="pf-chipin" list={id} value={tekst} placeholder={mee.length ? '+ nog iemand' : 'bv. 4 vrijwilligers, Jan, Teun'} aria-label="Met wie"
           onChange={(e) => setTekst(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); voeg(tekst); } else if (e.key === 'Backspace' && !tekst && mee.length) zetTeam(lijst.filter((_, j) => j !== mee[mee.length - 1].i)); }}
           onBlur={() => tekst.trim() && voeg(tekst)} />}

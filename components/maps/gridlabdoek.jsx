@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Knop "Uit GridLab": een sponsor-backdrop uit GridLab kiezen en als doek gebruiken (alle soorten doeken).
 // Toont alle ontwerpen die je in GridLab mag zien, ook die in bewerking, met status en versie.
 import { useEffect, useMemo, useState } from 'react';
@@ -54,7 +55,7 @@ function GridlabKiezer({ planId, drager, onSluit, onNieuw }) {
   return createPortal(
     <div className="fm fm-appdialoog-achter" onMouseDown={(e) => { if (e.target === e.currentTarget) onSluit(); }}>
       <div className="fm-appdialoog fm-gl" role="dialog" aria-modal="true" aria-label="Uit GridLab">
-        <div className="fm-gl-kop"><span className="titel">Uit GridLab</span><span className="fm-sub">Voor {dragerOp(drager).naam.toLowerCase()} · {dragerOp(drager).afmeting}</span><span style={{ flex: 1 }} />{admin && lijst?.length > 0 && <button type="button" className="fm-knop klein" disabled={!!bezig} title="Elk ontwerp (elk canvas) als doek in de organisatiebibliotheek; wat er al staat, wordt overgeslagen" onClick={alles}>{bezig.startsWith('Overnemen') ? bezig : 'Alles overnemen'}</button>}<button type="button" className="fm-sluit" aria-label="Sluiten" onClick={onSluit}>×</button></div>
+        <div className="fm-gl-kop"><span className="titel">Uit GridLab</span><span className="fm-sub">Voor {dragerOp(drager).naam.toLowerCase()} · {dragerOp(drager).afmeting}</span><span style={{ flex: 1 }} />{admin && lijst?.length > 0 && <button type="button" className="fm-knop klein" disabled={!!bezig} title="Elk ontwerp (elk canvas) als doek in de organisatiebibliotheek; wat er al staat, wordt overgeslagen" onClick={alles}>{bezig.startsWith('Overnemen') ? bezig : 'Alles overnemen'}</button>}<button type="button" className="fm-sluit" aria-label="Sluiten" onClick={onSluit}><Icoon naam="sluit" maat={14} /></button></div>
         {lijst === undefined && <div className="fm-sub">Ontwerpen laden…</div>}
         {lijst === null && <div className="fm-melding">De koppeling met GridLab staat niet aan voor deze organisatie.</div>}
         {lijst && (

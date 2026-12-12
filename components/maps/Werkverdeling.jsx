@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Werk verdelen en terugvinden: een werkruimte claimen, wie wijzigde wat, en
 // aankondigingen van grote acties (versie terugzetten, definitief maken).
 import { useEffect, useState } from 'react';
@@ -53,7 +54,7 @@ export function ItemGeschiedenis({ item }) {
   return (
     <div className="fm-geschiedenis">
       <button className="fm-geschiedenis-kop" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        Laatst gewijzigd{item.bewerkt_door ? ` door ${namen[item.bewerkt_door] || '…'}` : ''} · {dagTijd(item.updated_at)} <span aria-hidden>{open ? '▾' : '▸'}</span>
+        Laatst gewijzigd{item.bewerkt_door ? ` door ${namen[item.bewerkt_door] || '…'}` : ''} · {dagTijd(item.updated_at)} <span aria-hidden>{open ? <Icoon naam="chevronomlaag" maat={12} /> : <Icoon naam="chevronrechts" maat={12} />}</span>
       </button>
       {open && (
         <ul>

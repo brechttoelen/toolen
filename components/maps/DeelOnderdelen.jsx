@@ -311,7 +311,7 @@ export function DeelLocaties({ token, deel, taal = 'nl', open: startOpen = null,
                   {tonen.uren !== false && ur.length > 0 && <span>{t.open} {ur.map((g) => `${g.dagen} ${g.uren}`).join(' · ')}</span>}
                   {tonen.uren !== false && !ur.length && tonen.beschikbaarheid !== false && b && <span>{t.besch} {b.start ? moment(b.start) : ''}{b.eind ? ` ${t.tot} ${moment(b.eind)}` : ''}</span>}
                   {tonen.ruimtes !== false && fn.length > 0 && <small>{fn.slice(0, 3).join(', ')}{fn.length > 3 ? ` + ${fn.length - 3}` : ''}</small>}</span>
-                <span className="pijl" aria-hidden="true">›</span>
+                <span className="pijl" aria-hidden="true"><Icoon naam="chevronrechts" maat={14} /></span>
               </button>
             );
           })}
@@ -326,7 +326,7 @@ export function DeelLocaties({ token, deel, taal = 'nl', open: startOpen = null,
     const metF = l.ruimtes.filter((r) => functieVan(r)); const zonderF = l.ruimtes.filter((r) => !functieVan(r));
     return (
       <main className="dl-blad dl-m">
-        <button className="dl-mterug" onClick={() => setOpen(null)}>‹ {l.naam}</button>
+        <button className="dl-mterug" onClick={() => setOpen(null)}><Icoon naam="chevronlinks" maat={14} /> {l.naam}</button>
         <div className="dl-msec">
           {(l.soort || l.adres) && <small>{[l.soort, l.adres].filter(Boolean).join(' · ')}</small>}
           <div className="dl-macties">

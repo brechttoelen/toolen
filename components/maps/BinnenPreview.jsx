@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Voorvertoning van een binnenplan als je over het gebouw (icoon of label) zweeft:
 // een kleine plattegrond van de ruimtes en wat er staat, met de belangrijkste cijfers.
 import * as geo from './geo';
@@ -60,13 +61,13 @@ export default function BinnenPreview({ hostId, x, y, items, elementenMap }) {
   const naam = host.naam || (el?.eigenschappen?.binnenlocatie ? 'Binnenlocatie' : el?.naam) || 'Binnenplan';
   return (
     <div className="fm-zweef fm-binnenpreview" style={{ left: x + 16, top: y + 16 }}>
-      <div style={{ fontWeight: 700, fontSize: 13 }}>▦ {naam}</div>
+      <div style={{ fontWeight: 700, fontSize: 13 }}><Icoon naam="binnen" maat={14} /> {naam}</div>
       <div className="fm-sub">{vs.length} {vs.length === 1 ? 'verdieping' : 'verdiepingen'} · {ruimtes.length} {ruimtes.length === 1 ? 'ruimte' : 'ruimtes'} · {binnen.length - ruimtes.length} items</div>
       {svg ? <div className="fm-binnenpreview-plan">{svg}<span className="fm-sub">{vs[0].naam}</span></div> : <div className="fm-sub" style={{ padding: '8px 0' }}>Nog geen grondplan</div>}
       {perRuimte.length > 0 && (
         <div className="fm-binnenpreview-ruimtes">
           {perRuimte.slice(0, 5).map((r) => <div key={r.id}><span>{r.naam}</span><span className="fm-sub">{r.m2 ? `${r.m2} m²` : ''}{r.zit || r.max ? ` · ${r.zit}${r.max ? ` / ${r.max}` : ''} zitpl.` : ''}</span></div>)}
-          {perRuimte.length > 5 && <div className="fm-sub">+{perRuimte.length - 5}</div>}
+          {perRuimte.length > 5 && <div className="fm-sub"><Icoon naam="plus" maat={14} />{perRuimte.length - 5}</div>}
         </div>
       )}
       {top.length > 0 && <div className="fm-sub">{top.map(([n, c]) => `${c}× ${n}`).join(' · ')}</div>}

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 import { MOB_MODI } from './mobiliteit';
 import { bevestig } from './dialoog';
 import Info from './info';
@@ -231,7 +232,7 @@ export default function SignalisatiePaneel({
             {schrijven && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {b.soort !== 'set' && <button className="fm-knop klein" onClick={() => setNieuweBest({ ...b })}>Wijzig</button>}
-                <button className="fm-knop klein gevaar" aria-label={`${b.naam} verwijderen`} onClick={() => verwijderBest(b)}>×</button>
+                <button className="fm-knop klein gevaar" aria-label={`${b.naam} verwijderen`} onClick={() => verwijderBest(b)}><Icoon naam="sluit" maat={14} /></button>
               </div>
             )}
           </div>
@@ -322,7 +323,7 @@ export default function SignalisatiePaneel({
                     <button className="fm-knop klein" style={{ flex: 1 }} disabled={!r.lijn_id} onClick={() => onKiesItem(r.lijn_id)}>Op kaart</button>
                     {schrijven && onRouteAanpassen && <button className="fm-knop klein" style={{ flex: 1 }} disabled={!r.lijn_id} title="Sleep de punten of op de lijn; de route volgt de weg" onClick={() => onRouteAanpassen(r.lijn_id)}>Aanpassen</button>}
                     <button className="fm-knop klein" style={{ flex: 1 }} disabled={!r.lijn_id} onClick={() => (beschrijving?.id === r.id ? setBeschrijving(null) : toonBeschrijving(r))}>Beschrijving</button>
-                    {schrijven && <button className="fm-knop klein gevaar" aria-label="Route verwijderen" onClick={() => { setVoorstel(null); if (routeFilter === r.id) setRouteFilter(''); zetRoutes(inst.routes.filter((x) => x.id !== r.id)); }}>×</button>}
+                    {schrijven && <button className="fm-knop klein gevaar" aria-label="Route verwijderen" onClick={() => { setVoorstel(null); if (routeFilter === r.id) setRouteFilter(''); zetRoutes(inst.routes.filter((x) => x.id !== r.id)); }}><Icoon naam="sluit" maat={14} /></button>}
                   </div>
                   {beschrijving?.id === r.id && (
                     <div style={{ fontSize: 12, background: '#FAFAFB', padding: 6 }}>
@@ -341,7 +342,7 @@ export default function SignalisatiePaneel({
         })}
         {schrijven && (
           <>
-            <button className="fm-knop klein" onClick={() => { const id = crypto.randomUUID(); setRouteOpen(id); zetRoutes([...inst.routes, { id, lijn_id: null, ppo_id: inst.routes[inst.routes.length - 1]?.ppo_id || null, bestemming_id: null }]); }}>+ Route</button>
+            <button className="fm-knop klein" onClick={() => { const id = crypto.randomUUID(); setRouteOpen(id); zetRoutes([...inst.routes, { id, lijn_id: null, ppo_id: inst.routes[inst.routes.length - 1]?.ppo_id || null, bestemming_id: null }]); }}><Icoon naam="plus" maat={14} /> Route</button>
             {inst.routes.length > 0 && (<>
               <button className="fm-knop zwart vol" disabled={!inst.routes.some((r) => r.lijn_id && r.bestemming_id) || !!bezig} onClick={bereken}>{bezig || (autoAanwezig ? 'Voorstel bijwerken' : 'Bordpunten voorstellen')}</button>
               {bezig && stopRef.current && <button className="fm-knop klein vol" onClick={() => { if (stopRef.current) stopRef.current.gestopt = true; }}>Stoppen</button>}

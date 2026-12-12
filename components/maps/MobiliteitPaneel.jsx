@@ -230,7 +230,7 @@ function parkingVelden({ item, r, ro, zet, zetContact, neemOver, onWijzig, zoneK
                 <select value={m.type || ''} disabled={ro} onChange={(e) => kiesType(e.target.value)}>
                   <option value="">Geen</option>
                   {types.map((t) => <option key={t} value={t}>{t}</option>)}
-                  <option value="__nieuw">+ Nieuw type</option>
+                  <option value="__nieuw"><Icoon naam="plus" maat={14} /> Nieuw type</option>
                 </select>
               </label>
               <label className="fm-veld">Voor wie<TekstVeld waarde={m.doelgroep} placeholder="bv. Publiek, VIP" uit={ro} onBewaar={(v) => zet({ doelgroep: v })} /></label>
@@ -390,7 +390,7 @@ export default function MobiliteitPaneel({ plan, items, lagen, elementenMap, sch
         return (
           <div className="fm-mobtotaal">
             <div className="fm-mobgroot"><b>{g0(zeker)}</b><span>plaatsen{dagNaam ? ` op ${dagNaam.toLowerCase()}` : ''} · {r.parkings.filter((q) => !q.dicht).length} parkings{r.parkings.some((q) => q.dicht) ? ` · ${r.parkings.filter((q) => q.dicht).length} dicht` : ''}</span></div>
-            {r.plaatsenGeschat > 0 && <div className="fm-sub">+ ongeveer {g0(r.plaatsenGeschat)} geschat uit de oppervlakte bij {r.parkingsGeschat} parking{r.parkingsGeschat === 1 ? '' : 's'} zonder aantal</div>}
+            {r.plaatsenGeschat > 0 && <div className="fm-sub"><Icoon naam="plus" maat={14} /> ongeveer {g0(r.plaatsenGeschat)} geschat uit de oppervlakte bij {r.parkingsGeschat} parking{r.parkingsGeschat === 1 ? '' : 's'} zonder aantal</div>}
             {r.nodig != null && <div className="fm-sub" style={{ color: zeker < r.nodig ? '#B91C1C' : '#15803D' }}>{zeker < r.nodig ? `${g0(r.nodig - zeker)} te weinig (nodig ${g0(r.nodig)})` : `nodig ${g0(r.nodig)}`}</div>}
           </div>
         );
@@ -701,7 +701,7 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
     const zeker = r.plaatsen - r.plaatsenGeschat; const openP = r.parkingsWagens.filter((q) => !q.dicht).length; const dichtP = r.parkingsWagens.length - openP;
     return (
       <aside className="fm-eigenschappen" aria-label="Overzicht mobiliteit">
-        <div className="fm-paneelkop"><span className="fm-paneelnaam">Parkeren</span><button className="fm-sluit" aria-label="Overzicht sluiten" onClick={onSluit}>×</button></div>
+        <div className="fm-paneelkop"><span className="fm-paneelnaam">Parkeren</span><button className="fm-sluit" aria-label="Overzicht sluiten" onClick={onSluit}><Icoon naam="sluit" maat={14} /></button></div>
         <div className="fm-sectie">
           <div className="fm-mobkaart">
             <div className="fm-mobkop">
@@ -731,7 +731,7 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
               })()}
               {r.perDoelgroep.map((x) => (x.leden ? (
                 <div key={x.naam} className="fm-mob-samengroep">
-                  <div className="fm-mobkaart-rij"><span><b>{x.naam}</b><small className="afrit"> · {x.leden.map((y) => y.naam).join(' + ')} · {x.n} parking{x.n === 1 ? '' : 's'}</small></span><b>{g0(x.plaatsen)}</b>{!ro && <button type="button" className="fm-x" title="Samenvoeging opheffen" aria-label={`${x.naam} opheffen`} onClick={() => zetInst({ doelgroepSamen: (inst.doelgroepSamen || []).filter((g) => g.id !== x.id && g.naam !== x.naam) })}>×</button>}</div>
+                  <div className="fm-mobkaart-rij"><span><b>{x.naam}</b><small className="afrit"> · {x.leden.map((y) => y.naam).join(' + ')} · {x.n} parking{x.n === 1 ? '' : 's'}</small></span><b>{g0(x.plaatsen)}</b>{!ro && <button type="button" className="fm-x" title="Samenvoeging opheffen" aria-label={`${x.naam} opheffen`} onClick={() => zetInst({ doelgroepSamen: (inst.doelgroepSamen || []).filter((g) => g.id !== x.id && g.naam !== x.naam) })}><Icoon naam="sluit" maat={14} /></button>}</div>
                   {x.leden.map((y) => <div key={y.naam} className="fm-mobkaart-rij deel"><span>{y.naam}<small className="afrit"> · {y.n} parking{y.n === 1 ? '' : 's'}</small></span><span>{g0(y.plaatsen)}</span></div>)}
                 </div>
               ) : <div key={x.naam} className="fm-mobkaart-rij"><span>{x.naam}<small className="afrit"> · {x.n} parking{x.n === 1 ? '' : 's'}</small></span><b>{g0(x.plaatsen)}</b></div>))}
@@ -784,7 +784,7 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
   for (const p of g.parkings) for (const x of p.materiaal) { const m = mat.get(x.el.id) || { el: x.el, naam: x.naam, stuks: 0, meter: 0 }; m.stuks += x.stuks; m.meter += x.meter; mat.set(x.el.id, m); }
   return (
     <aside className="fm-eigenschappen" aria-label={`Zone ${g.naam}`}>
-      <div className="fm-paneelkop"><button type="button" className="fm-mobterug" onClick={() => onZone(null)}>‹ Alle zones</button><span style={{ flex: 1 }} /><button className="fm-sluit" aria-label="Sluiten" onClick={onSluit}>×</button></div>
+      <div className="fm-paneelkop"><button type="button" className="fm-mobterug" onClick={() => onZone(null)}><Icoon naam="chevronlinks" maat={14} /> Alle zones</button><span style={{ flex: 1 }} /><button className="fm-sluit" aria-label="Sluiten" onClick={onSluit}><Icoon naam="sluit" maat={14} /></button></div>
       <div className="fm-sectie">
         <div className="fm-mobkaart">
           <div className="fm-mobkop">
@@ -858,7 +858,7 @@ export function MobZoneKaart({ plan, items, lagen, elementenMap, schrijven, zone
                 {(mobLagen.length ? mobLagen : lagen).filter((l) => !(g.laag_ids || []).includes(l.id)).map((l) => <option key={l.id} value={l.id}>{l.naam}</option>)}
               </select>
             </label>
-            {(g.laag_ids || []).length > 0 && <div className="fm-mobchips">{g.laag_ids.map((id) => <span key={id}>{lagenMap.get(id)?.naam || 'Laag'}<button type="button" aria-label="Laag loskoppelen" onClick={() => zetGroep({ laag_ids: g.laag_ids.filter((x) => x !== id) })}>×</button></span>)}</div>}
+            {(g.laag_ids || []).length > 0 && <div className="fm-mobchips">{g.laag_ids.map((id) => <span key={id}>{lagenMap.get(id)?.naam || 'Laag'}<button type="button" aria-label="Laag loskoppelen" onClick={() => zetGroep({ laag_ids: g.laag_ids.filter((x) => x !== id) })}><Icoon naam="sluit" maat={14} /></button></span>)}</div>}
             <button type="button" className="fm-knop klein" onClick={() => { zetInst({ groepen: groepenRuw.filter((x) => x.id !== zone) }); onZone(null); }}><Icoon naam="prullenbak" maat={13} /> Zone weghalen</button>
               </div>
             </details>

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Meten in de deellink (tablet op het terrein): tik punten, zie de lengte per stuk en in totaal; als vlak ook de oppervlakte.
 import { lengte, oppervlakte, getal } from './geo';
 
@@ -41,7 +42,7 @@ export function MeetPaneel({ taal = 'nl', punten, setPunten, vlak, setVlak, onSl
   const A = vlak && punten.length >= 3 ? (oppVan ? oppVan(ring) : oppervlakte({ type: 'Polygon', coordinates: [ring] })) : 0;
   return (
     <div className="fm fm-vp-paneel" role="dialog" aria-label={t.knop}>
-      <div className="fm-vp-kop"><strong>📏 {t.knop}</strong><button type="button" className="fm-knop klein" onClick={onSluit}>{t.klaar}</button></div>
+      <div className="fm-vp-kop"><strong><Icoon naam="liniaal" maat={14} /> {t.knop}</strong><button type="button" className="fm-knop klein" onClick={onSluit}>{t.klaar}</button></div>
       <div className="fm-segment">{[[false, t.lijn], [true, t.vlak]].map(([k, n]) => <button key={String(k)} type="button" className={vlak === k ? 'aan' : ''} onClick={() => setVlak(k)}>{n}</button>)}</div>
       {punten.length < 2 ? <div className="fm-sub">{uitleg || t.uitleg}</div> : (
         <div style={{ fontSize: 18, fontWeight: 600 }}>{vlak && punten.length >= 3 ? t.omtrek : t.totaal} {getal(L, L < 100 ? 1 : 0)} m{A > 0 ? <span style={{ display: 'block', fontSize: 15 }}>{t.opp} {getal(A, A < 100 ? 1 : 0)} m²</span> : null}</div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from '../maps/iconen';
 // Leveranciers › Toewijzen: al het materiaal van de kaart, gegroepeerd per categorie, laag, groep of leverancier.
 // Per regel, per groep of voor een selectie kies je wie het levert; dat komt op de items zelf (velden.herkomst),
 // dezelfde plek als "Geleverd door" op de kaart. Vervangt het vroegere materiaalscherm van de kaart.
@@ -130,14 +131,14 @@ export default function Toewijzen({ f, startZonder = false, onBestelling, schake
           <button className="pf-bknop" onClick={() => toonOpKaart(selIds, `${selRegels.length} regels`)}>Toon op de kaart</button>
           {selLev.length === 1 && selLev[0] && onBestelling && <button className="pf-bknop" onClick={() => onBestelling(selLev[0])}>Naar de bestelling</button>}
           <span style={{ flex: 1 }} />
-          <button className="pf-bknop" onClick={() => setSel(new Map())} aria-label="Selectie wissen">✕</button>
+          <button className="pf-bknop" onClick={() => setSel(new Map())} aria-label="Selectie wissen"><Icoon naam="sluit" maat={14} /></button>
         </div>
       ) : (
         <div className="pf-planbalk">
           {schakel}
           <Seg waarde={groep} onChange={setGroep} label="Groeperen" opties={[['cat', 'Categorie'], ['laag', 'Laag'], ['groep', 'Groep'], ['lev', 'Leverancier']]} />
           <Zoek waarde={zoek} onChange={setZoek} placeholder="Zoek materiaal of leverancier" />
-          <button className={`pf-chip ${zonder ? 'aan let' : ''}`} aria-pressed={zonder} onClick={() => setZonder(!zonder)}>{ZONDER}{nZonder ? ` · ${getal(nZonder)}` : ''}{zonder ? ' ✕' : ''}</button>
+          <button className={`pf-chip ${zonder ? 'aan let' : ''}`} aria-pressed={zonder} onClick={() => setZonder(!zonder)}>{ZONDER}{nZonder ? ` · ${getal(nZonder)}` : ''}{zonder ? <> <Icoon naam="sluit" maat={12} /></> : null}</button>
           <div className="pf-vul" />
         </div>
       )}

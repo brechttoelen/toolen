@@ -89,7 +89,7 @@ export default function Meer({ huisstijl, profiel, planId, onDelen }) {
     <button type="button" className="ed-meer-rij" onClick={klik}>
       <span className={`b${accent ? ' accent' : ''}`}><Icoon naam={ic} maat={22} /></span>
       <span className="t"><b>{titel}</b>{sub && <small>{sub}</small>}</span>
-      <span className="p" aria-hidden="true">›</span>
+      <span className="p" aria-hidden="true"><Icoon naam="chevronrechts" maat={14} /></span>
     </button>
   );
   return (

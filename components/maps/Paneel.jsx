@@ -126,8 +126,8 @@ export function ItemMenu({ item, el, open, onSluit, onActie, inGroep = false, is
       </>}
       {!punt && <>
         <div className="fm-menukop">Vorm</div>
-        <K a="spiegel-x">Spiegelen ↔</K>
-        <K a="spiegel-y">Spiegelen ↕</K>
+        <K a="spiegel-x">Spiegelen <Icoon naam="breedte" maat={14} /></K>
+        <K a="spiegel-y">Spiegelen <Icoon naam="hoogte" maat={14} /></K>
         {g === 'Polygon' && <K a="uitlijnen-weg">Evenwijdig aan de weg draaien</K>}
         {g === 'Polygon' && !(item.parameters?.breedte && item.parameters?.diepte) && <K a="punten-wissen">Punten wissen</K>}
       </>}
@@ -187,7 +187,7 @@ function ModelKnop({ el, per, levs, mk, kort, uit, onKies }) {
       {open && typeof document !== 'undefined' && createPortal(
         <div className="fm fm-appdialoog-achter" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
           <div className="fm-appdialoog fm-dk-venster" role="dialog" aria-modal="true" aria-label="Model kiezen">
-            <div className="fm-dk-kop"><span className="titel">Model kiezen</span><span style={{ flex: 1 }} /><button type="button" className="fm-sluit" aria-label="Sluiten" onClick={() => setOpen(false)}>×</button></div>
+            <div className="fm-dk-kop"><span className="titel">Model kiezen</span><span style={{ flex: 1 }} /><button type="button" className="fm-sluit" aria-label="Sluiten" onClick={() => setOpen(false)}><Icoon naam="sluit" maat={14} /></button></div>
             <div className="fm-dk">
               <div className="fm-dk-balk"><input type="search" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Zoek een model" aria-label="Zoek een model" /></div>
               <div className="fm-dk-filter" role="group" aria-label="Leverancier">
@@ -356,8 +356,8 @@ export function ActieBalk({ item, el, onActie, inGroep = false, iso = false }) {
         {!punt && <button type="button" onClick={() => doe('richten')}>Richten op een lijn…</button>}
         {g === 'Polygon' && <button type="button" onClick={() => doe('uitlijnen-weg')}>Evenwijdig aan de weg draaien</button>}
         {!punt && <><div className="fm-menukop">Spiegelen</div>
-          <button type="button" onClick={() => doe('spiegel-x')}>Spiegelen ↔</button>
-          <button type="button" onClick={() => doe('spiegel-y')}>Spiegelen ↕</button></>}
+          <button type="button" onClick={() => doe('spiegel-x')}>Spiegelen <Icoon naam="breedte" maat={14} /></button>
+          <button type="button" onClick={() => doe('spiegel-y')}>Spiegelen <Icoon naam="hoogte" maat={14} /></button></>}
       </BalkMenu>
       <BalkMenu open={open === 'volg'} anker={anker} onSluit={sluit}>
         <button type="button" onClick={() => doe('voor')}>Naar voren</button>

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Rechterpaneel bij meerdere geselecteerde items: wat er geselecteerd is (per soort, met
 // totalen) en wat je in één keer kunt aanpassen: laag, fasen, geleverd door, vergrendelen.
 import { useState } from 'react';
@@ -68,7 +69,7 @@ export default function SelectieInfo({ sel, lagen, lagenMap, fasen, elementenMap
   const graden = () => Number(String(draai).replace(',', '.')) || 0;
   return (
     <aside className="fm-eigenschappen">
-      <div className="fm-paneelkop"><span className="fm-paneelnaam fm-familienaam">Selectie</span><button className="fm-sluit" aria-label="Selectie opheffen" onClick={onSluit}>×</button></div>
+      <div className="fm-paneelkop"><span className="fm-paneelnaam fm-familienaam">Selectie</span><button className="fm-sluit" aria-label="Selectie opheffen" onClick={onSluit}><Icoon naam="sluit" maat={14} /></button></div>
       <div className="fm-paneel-inhoud fm-selinfo">
         <Samenvatting groot={`${sel.length} geselecteerd`} klein={klein} />
         {schrijven && schuinEl && onMaak && (() => {
@@ -122,9 +123,9 @@ export default function SelectieInfo({ sel, lagen, lagenMap, fasen, elementenMap
         {schrijven && onDraai && (
           <Blok titel="Draaien als geheel" open={false} samen="Rond het midden">
             <div className="fm-draaistap">
-              <button type="button" className="fm-knop" aria-label="Linksom draaien" onClick={() => onDraai(-graden())}>↺</button>
+              <button type="button" className="fm-knop" aria-label="Linksom draaien" onClick={() => onDraai(-graden())}><Icoon naam="draailinks" maat={14} /></button>
               <label className="fm-veld">Graden<input type="text" inputMode="decimal" value={draai} onChange={(e) => setDraai(e.target.value)} /></label>
-              <button type="button" className="fm-knop" aria-label="Rechtsom draaien" onClick={() => onDraai(graden())}>↻</button>
+              <button type="button" className="fm-knop" aria-label="Rechtsom draaien" onClick={() => onDraai(graden())}><Icoon naam="draairechts" maat={14} /></button>
             </div>
           </Blok>
         )}

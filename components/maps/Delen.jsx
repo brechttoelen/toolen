@@ -430,7 +430,7 @@ export default function Delen({
                 const gezien = {}; const uit = [];
                 for (const l of ls) {
                   const r = reeksVan(l);
-                  if (r && tel[r] >= 3 && !open.has(r) && !q) { gezien[r] = (gezien[r] || 0) + 1; if (gezien[r] === 3) uit.push(<button key={`r${r}`} className="fm-dl-meerrij" onClick={() => setOpen((x) => new Set([...x, r]))}>+ nog {tel[r] - 2} van {r} tonen</button>); if (gezien[r] > 2) continue; }
+                  if (r && tel[r] >= 3 && !open.has(r) && !q) { gezien[r] = (gezien[r] || 0) + 1; if (gezien[r] === 3) uit.push(<button key={`r${r}`} className="fm-dl-meerrij" onClick={() => setOpen((x) => new Set([...x, r]))}><Icoon naam="plus" maat={14} /> nog {tel[r] - 2} van {r} tonen</button>); if (gezien[r] > 2) continue; }
                   uit.push(rijVan(l));
                 }
                 return [<div key={`g${g}`} className="fm-dl-groep" role="row"><Icoon naam={GROEP_IK[g]} maat={13} />{g}<small>{ls.length}</small></div>, ...uit];
@@ -444,7 +444,7 @@ export default function Delen({
               <button onClick={() => zetGeldig(gekozenLijst, bulkDatum)}>Toepassen</button>
               <button onClick={async () => { const t = gekozenLijst.filter((l) => statusVan(l) !== 'uit').map(urlVan).join('\n'); try { await navigator.clipboard.writeText(t); setMelding2('Links gekopieerd.'); } catch { toonTekst('Links', t); } }}>Links kopiëren</button>
               <button className="gevaar" onClick={() => trekIn(gekozenLijst)}>Uitzetten</button>
-              <button onClick={() => setSel(new Set())} aria-label="Selectie wissen">×</button>
+              <button onClick={() => setSel(new Set())} aria-label="Selectie wissen"><Icoon naam="sluit" maat={14} /></button>
             </div>
           )}
         </main>
@@ -484,7 +484,7 @@ export default function Delen({
       {tab === 'links' && !nieuw && gekozenAnder && (
         <div className="fm-dl-scherm">
           <div className="fm-dl-schermkop">
-            <button className="fm-dl-tg" onClick={() => setKies(null)}>‹ Gedeelde links</button>
+            <button className="fm-dl-tg" onClick={() => setKies(null)}><Icoon naam="chevronlinks" maat={14} /> Gedeelde links</button>
             <b>{gekozenAnder.naam}</b><span className="fm-dl-label">{watVan(gekozenAnder)}</span>
             <span style={{ flex: 1 }} />
             {statusVan(gekozenAnder) !== 'uit' && <a className="t-knop" href={urlVan(gekozenAnder)} target="_blank" rel="noreferrer">Openen</a>}
@@ -511,7 +511,7 @@ export default function Delen({
         return (
           <div className="fm-dl-scherm">
             <div className="fm-dl-schermkop">
-              <button className="fm-dl-tg" onClick={() => setKies(null)}>‹ Gedeelde links</button>
+              <button className="fm-dl-tg" onClick={() => setKies(null)}><Icoon naam="chevronlinks" maat={14} /> Gedeelde links</button>
               <b>{link.naam}</b><span className="fm-dl-label">{groepVan(link)}</span>
               {!linkAan(link) && pil(link.ingetrokken_op ? 'Uit' : 'Verlopen')}
               <span style={{ flex: 1 }} />
@@ -530,22 +530,22 @@ export default function Delen({
                     </button>
                     {schrijven && (
                       <span className="knoppen">
-                        <button disabled={i === 0} aria-label="Hoger zetten" title="Hoger" onClick={() => { const l = [...onderdelen]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; zetOnderdelen(l); }}>↑</button>
-                        <button disabled={i === onderdelen.length - 1} aria-label="Lager zetten" title="Lager" onClick={() => { const l = [...onderdelen]; [l[i + 1], l[i]] = [l[i], l[i + 1]]; zetOnderdelen(l); }}>↓</button>
-                        <button aria-label={`${deelNaam(x)} weghalen`} title="Weghalen" onClick={() => zetOnderdelen(onderdelen.filter((y) => y.id !== x.id))}>×</button>
+                        <button disabled={i === 0} aria-label="Hoger zetten" title="Hoger" onClick={() => { const l = [...onderdelen]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; zetOnderdelen(l); }}><Icoon naam="pijlomhoog" maat={14} /></button>
+                        <button disabled={i === onderdelen.length - 1} aria-label="Lager zetten" title="Lager" onClick={() => { const l = [...onderdelen]; [l[i + 1], l[i]] = [l[i], l[i + 1]]; zetOnderdelen(l); }}><Icoon naam="pijlomlaag" maat={14} /></button>
+                        <button aria-label={`${deelNaam(x)} weghalen`} title="Weghalen" onClick={() => zetOnderdelen(onderdelen.filter((y) => y.id !== x.id))}><Icoon naam="sluit" maat={14} /></button>
                       </span>
                     )}
                   </div>
                 ))}
                 {schrijven && (
                   <div className="fm-dl-erbij">
-                    <button onClick={() => voegToe({ id: nieuwId(), soort: 'plan', naam: plan.naam })}>+ Plan</button>
-                    {heeftModule('signalisatie') && !heeft('werkplek', 'mobiliteit') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'werkplek', werkplek: 'mobiliteit', naam: 'Mobiliteit' })}>+ Mobiliteit</button>}
-                    {heeftModule('fiche') && !heeft('planning') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'planning', naam: 'Planning' })}>+ Planning</button>}
-                    {heeftModule('fiche') && !heeft('locaties') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'locaties', naam: 'Locaties' })}>+ Locaties</button>}
-                    {heeftModule('fiche') && !heeft('contacten') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'contacten', naam: 'Contacten', contacten: {} })}>+ Contacten</button>}
-                    {heeftModule('fiche') && !heeft('stroom') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'stroom', naam: 'Stroom' })}>+ Stroom</button>}
-                    {leverLijst(plan).length > 0 && !heeft('leverplan') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'leverplan', naam: 'Leverplan', leverancier: perLeverancier(leverLijst(plan)).find((g) => g.naam.toLowerCase() === String(link?.naam || '').trim().toLowerCase())?.naam })}>+ Leverplan</button>}
+                    <button onClick={() => voegToe({ id: nieuwId(), soort: 'plan', naam: plan.naam })}><Icoon naam="plus" maat={14} /> Plan</button>
+                    {heeftModule('signalisatie') && !heeft('werkplek', 'mobiliteit') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'werkplek', werkplek: 'mobiliteit', naam: 'Mobiliteit' })}><Icoon naam="plus" maat={14} /> Mobiliteit</button>}
+                    {heeftModule('fiche') && !heeft('planning') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'planning', naam: 'Planning' })}><Icoon naam="plus" maat={14} /> Planning</button>}
+                    {heeftModule('fiche') && !heeft('locaties') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'locaties', naam: 'Locaties' })}><Icoon naam="plus" maat={14} /> Locaties</button>}
+                    {heeftModule('fiche') && !heeft('contacten') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'contacten', naam: 'Contacten', contacten: {} })}><Icoon naam="plus" maat={14} /> Contacten</button>}
+                    {heeftModule('fiche') && !heeft('stroom') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'stroom', naam: 'Stroom' })}><Icoon naam="plus" maat={14} /> Stroom</button>}
+                    {leverLijst(plan).length > 0 && !heeft('leverplan') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'leverplan', naam: 'Leverplan', leverancier: perLeverancier(leverLijst(plan)).find((g) => g.naam.toLowerCase() === String(link?.naam || '').trim().toLowerCase())?.naam })}><Icoon naam="plus" maat={14} /> Leverplan</button>}
                   </div>
                 )}
                 <div className="fm-dl-heel">
@@ -803,7 +803,7 @@ function NieuweLink({ extra, fout, onTerug, onPlan, onMob, onPlanning, onLocatie
   const lijst = soort === 'lev' ? extra.sl.filter((x) => zoekPast(`${x.naam} ${x.wat}`, q)) : soort === 'taken' ? extra.mensen.filter((x) => zoekPast(`${x.naam} ${x.rol}`, q)) : [];
   return (
     <div className="fm-dl-scherm">
-      <div className="fm-dl-schermkop"><button className="fm-dl-tg" onClick={onTerug}>‹ Gedeelde links</button><b>Nieuwe link</b></div>
+      <div className="fm-dl-schermkop"><button className="fm-dl-tg" onClick={onTerug}><Icoon naam="chevronlinks" maat={14} /> Gedeelde links</button><b>Nieuwe link</b></div>
       {fout && <p className="t-melding fout" style={{ margin: '8px 20px 0' }}>{fout}</p>}
       <div className="fm-dl-nieuw2">
         <div className="fm-dl-soorten2">

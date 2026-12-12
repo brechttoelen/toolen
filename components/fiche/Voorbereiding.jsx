@@ -132,7 +132,7 @@ export function useVoorbereiding({ f, actief, onOpen, onNieuw }) {
     {aftel && <span className="pf-stil pf-klein pf-aftel">{aftel}{nLaat ? <b> · {nLaat} te laat</b> : null}</span>}
     <div className="pf-vul" />
     <span className="pf-levmenu pf-meermenu" ref={meerRef}>
-      <button className={`t-knop ${meerOpen ? 'aan' : ''}`} aria-expanded={meerOpen} aria-label="Meer" title="Meer" onClick={() => setMeerOpen(!meerOpen)}>⋯</button>
+      <button className={`t-knop ${meerOpen ? 'aan' : ''}`} aria-expanded={meerOpen} aria-label="Meer" title="Meer" onClick={() => setMeerOpen(!meerOpen)}><Icoon naam="meer" maat={14} /></button>
       {meerOpen && <div className="pf-levpop pf-meerpop" role="menu">
         {f.schrijven && <button role="menuitem" onClick={() => { setMeerOpen(false); setOverPop(true); }}>Overnemen uit een andere editie…</button>}
         {f.schrijven && <button role="menuitem" onClick={() => { setMeerOpen(false); setThemaPop(true); }}>Thema's instellen…</button>}
@@ -140,7 +140,7 @@ export function useVoorbereiding({ f, actief, onOpen, onNieuw }) {
         <span className="pf-stil pf-klein" style={{ padding: '4px 10px' }}>{lijst.length} taken · {lijst.filter((t) => stStatus(t) !== 'klaar').length} open{herinneren ? ' · herinneringen aan' : ''}</span>
       </div>}
     </span>
-    {f.schrijven && <button className="t-knop hoofd" onClick={nieuw}>+ Taak</button>}
+    {f.schrijven && <button className="t-knop hoofd" onClick={nieuw}><Icoon naam="plus" maat={14} /> Taak</button>}
   </> : null;
 
   const rij = (t) => {
@@ -170,15 +170,15 @@ export function useVoorbereiding({ f, actief, onOpen, onNieuw }) {
 
   const inhoud = actief ? <>
     {(q || wie || nFilters > 0) && <div className="pf-chiprij">
-      {q && <button className="pf-chip aan" onClick={() => setZoek('')}>“{zoek.trim()}” ✕</button>}
-      {wie && <button className="pf-chip aan" onClick={() => setWie(null)}>{wieOpties.find((o) => o.id === wie)?.naam} ✕</button>}
-      {themaWeg.size > 0 && <button className="pf-chip aan" onClick={() => setThemaWeg(new Set())}>{themaWeg.size} {themaWeg.size === 1 ? 'thema' : "thema's"} verborgen ✕</button>}
-      {enkelWacht && <button className="pf-chip aan" onClick={() => setEnkelWacht(false)}>Wacht op extern ✕</button>}
+      {q && <button className="pf-chip aan" onClick={() => setZoek('')}>“{zoek.trim()}” <Icoon naam="sluit" maat={14} /></button>}
+      {wie && <button className="pf-chip aan" onClick={() => setWie(null)}>{wieOpties.find((o) => o.id === wie)?.naam} <Icoon naam="sluit" maat={14} /></button>}
+      {themaWeg.size > 0 && <button className="pf-chip aan" onClick={() => setThemaWeg(new Set())}>{themaWeg.size} {themaWeg.size === 1 ? 'thema' : "thema's"} verborgen <Icoon naam="sluit" maat={14} /></button>}
+      {enkelWacht && <button className="pf-chip aan" onClick={() => setEnkelWacht(false)}>Wacht op extern <Icoon naam="sluit" maat={14} /></button>}
     </div>}
     <div className="pf-tabvak pf-vbvak"><table className="pf-tabel pf-vbtabel">
       <colgroup><col style={{ width: 40 }} /><col /><col style={{ width: 130 }} /><col style={{ width: 140 }} /><col style={{ width: 150 }} /><col style={{ width: 150 }} /></colgroup>
       <tbody>
-        {!lijst.length && <tr><td colSpan={6} className="pf-leeg">Nog geen voorbereidende taken{f.schrijven ? '. Maak er een met + Taak, of neem ze over uit een andere editie (menu ⋯).' : '.'}</td></tr>}
+        {!lijst.length && <tr><td colSpan={6} className="pf-leeg">Nog geen voorbereidende taken{f.schrijven ? '. Maak er een met + Taak, of neem ze over uit een andere editie (menu Meer).' : '.'}</td></tr>}
         {lijst.length > 0 && !open.length && !klaar.length && <tr><td colSpan={6} className="pf-leeg">Niets gevonden met deze filter.</td></tr>}
         {groepen.map((g) => [
           <tr key={`g${g.k}`} className={`groep pf-vbgroep ${g.k === 'laat' ? 'laat' : ''}`}><td colSpan={6}><b>{g.naam}</b><span>{g.rijen.length}</span></td></tr>,
@@ -221,9 +221,9 @@ function ThemaInstel({ f, themas, onSluit }) {
             <div key={x} className="rij">
               <Bewaarveld klasse="t-veld" waarde={x} label={`Thema ${x}`} onBewaar={(v) => hernoem(x, v)} />
               <small>{aantal(x) || ''}</small>
-              <button className="t-knop klein stil" disabled={!i} onClick={() => schuif(i, -1)} aria-label="Hoger">↑</button>
-              <button className="t-knop klein stil" disabled={i === themas.length - 1} onClick={() => schuif(i, 1)} aria-label="Lager">↓</button>
-              <button className="t-knop klein stil" onClick={() => weg(x)} aria-label="Verwijderen">✕</button>
+              <button className="t-knop klein stil" disabled={!i} onClick={() => schuif(i, -1)} aria-label="Hoger"><Icoon naam="pijlomhoog" maat={14} /></button>
+              <button className="t-knop klein stil" disabled={i === themas.length - 1} onClick={() => schuif(i, 1)} aria-label="Lager"><Icoon naam="pijlomlaag" maat={14} /></button>
+              <button className="t-knop klein stil" onClick={() => weg(x)} aria-label="Verwijderen"><Icoon naam="sluit" maat={14} /></button>
             </div>
           ))}
         </div>
@@ -329,8 +329,8 @@ export function VoorbereidingBlokken({ f, t, w }) {
           <div key={x.id} className={`rij ${x.klaar ? 'klaar' : ''}`}>
             <input type="checkbox" checked={!!x.klaar} disabled={!s} onChange={() => stappen(stp.map((y) => (y.id === x.id ? { ...y, klaar: !y.klaar } : y)))} aria-label={`Stap ${x.t}`} />
             <Bewaarveld klasse="t-veld stil" waarde={x.t} uit={!s} label="Stap" onBewaar={(v) => v.trim() && stappen(stp.map((y) => (y.id === x.id ? { ...y, t: v.trim() } : y)))} />
-            {s && <button className="t-knop klein stil" disabled={!i} onClick={() => { const l = [...stp]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; stappen(l); }} aria-label="Hoger">↑</button>}
-            {s && <button className="t-knop klein stil" onClick={() => stappen(stp.filter((y) => y.id !== x.id))} aria-label="Stap verwijderen">✕</button>}
+            {s && <button className="t-knop klein stil" disabled={!i} onClick={() => { const l = [...stp]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; stappen(l); }} aria-label="Hoger"><Icoon naam="pijlomhoog" maat={14} /></button>}
+            {s && <button className="t-knop klein stil" onClick={() => stappen(stp.filter((y) => y.id !== x.id))} aria-label="Stap verwijderen"><Icoon naam="sluit" maat={14} /></button>}
           </div>
         ))}
         {s && <div className="rij nieuw"><input className="t-veld" value={nieuweStap} onChange={(e) => setNieuweStap(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && stapToe()} placeholder="+ Stap toevoegen, bv. aanvraag indienen" aria-label="Nieuwe stap" />{nieuweStap.trim() && <button className="t-knop klein" onClick={stapToe}>Toevoegen</button>}</div>}
@@ -340,7 +340,7 @@ export function VoorbereidingBlokken({ f, t, w }) {
       <div className="pf-blokkop"><b>Bijlagen{bl.length ? ` · ${bl.length}` : ''}</b>{s && <><input ref={bestandRef} type="file" multiple hidden onChange={(e) => opladen([...(e.target.files || [])])} /><button className="t-knop klein" disabled={laden} onClick={() => bestandRef.current?.click()}>{laden ? 'Opladen…' : '+ Bijlage'}</button></>}</div>
       {bl.length > 0 && <div className="pf-bijlagen">
         {bl.map((b) => (
-          <div key={b.pad} className="rij"><Icoon naam="document" maat={14} /><a href={url(b.pad)} target="_blank" rel="noreferrer">{b.naam}</a><small>{b.grootte ? `${Math.max(1, Math.round(b.grootte / 1024))} kB` : ''}</small>{s && <button className="t-knop klein stil" onClick={() => bijlageWeg(b)} aria-label="Bijlage verwijderen">✕</button>}</div>
+          <div key={b.pad} className="rij"><Icoon naam="document" maat={14} /><a href={url(b.pad)} target="_blank" rel="noreferrer">{b.naam}</a><small>{b.grootte ? `${Math.max(1, Math.round(b.grootte / 1024))} kB` : ''}</small>{s && <button className="t-knop klein stil" onClick={() => bijlageWeg(b)} aria-label="Bijlage verwijderen"><Icoon naam="sluit" maat={14} /></button>}</div>
         ))}
       </div>}
     </div>

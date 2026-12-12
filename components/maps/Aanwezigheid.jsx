@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Wie is er in het plan, in welke werkruimte, en wat doet hij.
 import { useEffect, useRef, useState } from 'react';
 import { WERKRUIMTES } from './werkruimtes';
@@ -57,7 +58,7 @@ export default function Aanwezigen({ anderen, items, naamVan, muisAan, onMuisAan
     <div className="fm-aanwezig" ref={ref}>
       <button className="fm-aanwezig-rij" onClick={() => setOpen((o) => !o)} aria-label={`${anderen.length} collega's in dit plan`} title={anderen.map((p) => `${p.naam} · ${wat(p)}`).join('\n')}>
         {anderen.slice(0, 4).map((p) => <Avatar key={p.uid} p={p} />)}
-        {anderen.length > 4 && <span className="fm-avatar meer">+{anderen.length - 4}</span>}
+        {anderen.length > 4 && <span className="fm-avatar meer"><Icoon naam="plus" maat={14} />{anderen.length - 4}</span>}
       </button>
       {open && (
         <div className="fm-menu fm-aanwezig-menu">

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from '../maps/iconen';
 // Luchtfoto onder een rij: waar liggen de elementen van deze bestelregel? Er bestaat maar één kaart voor het
 // hele scherm; ze verhuist naar de rij die openstaat. De kaartcode laadt pas bij de eerste keer openen.
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -111,7 +112,7 @@ export default function RijKaart({ plan, items, lagen = [], elementen = [], ids,
     <div className={`pf-rijkaart ${zonderLijst ? 'kaal' : ''}`} ref={vak}>
       <div className="kaart" ref={gast}>{stand !== 'ok' && <span className="stand">{stand === 'laden' ? 'Kaart laden…' : stand === 'leeg' ? 'Deze regel heeft geen elementen met een plaats op de kaart.' : 'De kaart kon niet laden.'}</span>}</div>
       {!zonderLijst && <div className="lijst">
-        <div className="pf-rij" style={{ flexWrap: 'nowrap' }}><b style={{ flex: 1, fontWeight: 600 }}>{gekozen.length} {gekozen.length === 1 ? 'element' : 'elementen'}</b>{onSluit && <button className="pf-sluit" onClick={onSluit} aria-label="Kaart sluiten">✕</button>}</div>
+        <div className="pf-rij" style={{ flexWrap: 'nowrap' }}><b style={{ flex: 1, fontWeight: 600 }}>{gekozen.length} {gekozen.length === 1 ? 'element' : 'elementen'}</b>{onSluit && <button className="pf-sluit" onClick={onSluit} aria-label="Kaart sluiten"><Icoon naam="sluit" maat={14} /></button>}</div>
         <div className="namen">{lijst.map((x) => <button key={x.i.id} className="pf-lijstknop" onClick={() => naar(x.i)}><b>{x.n > 1 ? `${x.n} × ` : ''}{naamVan(x.i)}</b>{details?.get(x.i.id) && <span className="detail">{details.get(x.i.id)}</span>}{x.binnen && <span>binnen · de opstelling staat in het binnenplan</span>}</button>)}</div>
         {gekozen[0] && <a className="t-knop klein" href={`/maps/${plan.id}?item=${gekozen[0].id}`} style={{ textDecoration: 'none' }}>Open op de kaart</a>}
       </div>}

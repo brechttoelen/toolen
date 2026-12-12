@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Zweefkaartje boven een item (bewerkmodus): naam, maat, laag, stroom, attest.
 import * as geo from './geo';
 import { maten, toebehorenTelling, toebehorenVan, toebehorenNaam } from './stijl';
@@ -42,7 +43,7 @@ export default function ZweefKaartje({ zweef, items, elementenMap, lagenMap, pla
       {el && zi.naam && zi.naam !== el.naam && <span>{el.naam}</span>}
       {extra && <span>{extra}</span>}
       {lg && <span className="laag"><i style={{ background: lg.kleur || '#686D76' }} />{lg.naam}</span>}
-      {andere.map((x) => <span key={x.id}>+ {x.naam}{x.maat ? ` · ${x.maat}` : ''}</span>)}
+      {andere.map((x) => <span key={x.id}><Icoon naam="plus" maat={14} /> {x.naam}{x.maat ? ` · ${x.maat}` : ''}</span>)}
       {vloerStuks > 0 && <span>{vloerStuks} {vloerStuks === 1 ? 'vloerstuk' : 'vloerstukken'} buiten de tent</span>}
       {heeft3d(zi, el) && <div className="fm-zweef-3d"><Mini3D it={zi} el={el} elementenMap={elementenMap} items={zweef.groep || vloerStuks ? items : null} /></div>}
       {zi.velden?.attesten?.length > 0 && (() => { const st0 = zi.velden.attesten.map((a) => attestStatus(a)).sort((a, b) => ['vervallen', 'bijna', 'onbekend', 'geldig'].indexOf(a.code) - ['vervallen', 'bijna', 'onbekend', 'geldig'].indexOf(b.code))[0]; return <span>Attest: {st0.code === 'geldig' ? 'in orde' : st0.code === 'bijna' ? 'bijna vervallen' : st0.code === 'vervallen' ? 'vervallen' : 'geen datum'}</span>; })()}

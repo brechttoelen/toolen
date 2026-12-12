@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 import { KiesRij } from './paneelstijl';
 import Blok from './blok';
 import { AttestenOverzicht, attestStatus } from './attesten';
@@ -28,7 +29,7 @@ export function MeldingenLijst({ meldingen, onKiesItem, onGoedkeuren }) {
           {lijst.map((x, i) => (
             <div key={i} className="fm-melding-rij" style={{ borderLeftColor: KLEUR[x.soort] || '#686D76' }}>
               <button className="tekst" disabled={!x.id} onClick={() => x.id && onKiesItem?.(x.id)}>{x.tekst}</button>
-              {onGoedkeuren && <button className="ok" title="Goedkeuren: dit is bewust zo (bv. rijplaten onder een tent). Verdwijnt uit de telling." onClick={() => onGoedkeuren(x, true)}>✓ OK</button>}
+              {onGoedkeuren && <button className="ok" title="Goedkeuren: dit is bewust zo (bv. rijplaten onder een tent). Verdwijnt uit de telling." onClick={() => onGoedkeuren(x, true)}><Icoon naam="vink" maat={14} /> OK</button>}
             </div>
           ))}
         </div>
@@ -215,7 +216,7 @@ function Afstandsregels({ regels, lagen, elementenMap, schrijven, onZet }) {
             <select value={r.ernst || 'fout'} disabled={!schrijven} onChange={(e) => zetR(i, { ernst: e.target.value })} style={{ width: 110 }}>
               <option value="fout">Fout</option><option value="waarschuwing">Waarschuwing</option>
             </select>
-            {schrijven && <button className="fm-knop klein gevaar" onClick={() => onZet(regels.filter((_, j) => j !== i))} aria-label="Regel weg">×</button>}
+            {schrijven && <button className="fm-knop klein gevaar" onClick={() => onZet(regels.filter((_, j) => j !== i))} aria-label="Regel weg"><Icoon naam="sluit" maat={14} /></button>}
           </div>
         </div>
       ))}

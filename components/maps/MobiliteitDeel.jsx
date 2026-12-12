@@ -224,7 +224,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
     <div className="kop">
       <div className="boven">
         <strong>Mobiliteit{dagNaam ? ` · ${dagNaam}` : ''}</strong>
-        {onSluit && <button className="fm-x" aria-label="Sluiten" onClick={onSluit}>×</button>}
+        {onSluit && <button className="fm-x" aria-label="Sluiten" onClick={onSluit}><Icoon naam="sluit" maat={14} /></button>}
       </div>
       {dagTabs.length > 0 && (
         <div className="dagen" role="group" aria-label="Dag">
@@ -311,7 +311,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
               <b>{x.naam}</b>
               <span className="info">{zoneInfo(x)}</span>
               <span className="aantal">{x.parkings.length} {x.parkings.length === 1 ? 'Parking' : 'Parkings'}</span>
-              <span className="cap">{g0(som(vast(x.parkings)))}{tbcVan(x.parkings) > 0 ? <small>+ {g0(tbcVan(x.parkings))} TBC</small> : eenh ? <small>{eenh}</small> : null}</span>
+              <span className="cap">{g0(som(vast(x.parkings)))}{tbcVan(x.parkings) > 0 ? <small><Icoon naam="plus" maat={14} /> {g0(tbcVan(x.parkings))} TBC</small> : eenh ? <small>{eenh}</small> : null}</span>
             </button>
             {!dim && x.parkings.map((q) => (
               <button key={q.it.id} type="button" ref={(e) => { if (e) rijen.current.set(q.it.id, e); else rijen.current.delete(q.it.id); }} className={`rij${parking === q.it.id ? ' aan' : ''}${isTbc(q) ? ' tbc' : ''}`} aria-pressed={parking === q.it.id} onClick={() => (parking === q.it.id && !gsm ? setParking(null) : kiesParking(q))}>
@@ -333,7 +333,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
     <div ref={kader} className={`fm-mobinfo${gsm ? ' gsm' : ''}`} style={{ borderTopColor: kleurVan(p) }}>
       <div className="boven">
         <div className="titel"><b>{p.namen || p.naam}</b><small>{[pg ? `Zone ${pg.naam}` : null, p.mob.type, isTbc(p) ? 'TBC, nog te bevestigen' : null].filter(Boolean).join(' · ')}</small></div>
-        <button className="fm-x" aria-label="Detail sluiten" onClick={() => setParking(null)}>×</button>
+        <button className="fm-x" aria-label="Detail sluiten" onClick={() => setParking(null)}><Icoon naam="sluit" maat={14} /></button>
       </div>
       <div className="cap"><b>{plaats(p)}</b><span>{EENHEID[teltAls(p)]}{dagNaam ? ` op ${dagNaam}` : ''}{gsm && urenOp(p, dag) ? ` · ${urenOp(p, dag)}` : ''}</span>{gsm && <button type="button" className="meer" aria-expanded={infoOpen} onClick={() => setInfoOpen((x) => !x)}>{infoOpen ? 'Minder' : 'Meer info'}</button>}</div>
       {(!gsm || infoOpen) && <>

@@ -244,7 +244,7 @@ export function TodoScherm({ o, f, profiel, planId, onTerug, onZet, onWaar }) {
           <dl style={{ margin: 0 }}>
             <div className="ed-kv"><dt>Voor wie</dt><dd>{voor || 'Het team'}</dd></div>
             {taak && <div className="ed-kv"><dt>Bij taak</dt><dd>{taak}</dd></div>}
-            {waar && <div className="ed-kv"><dt>Waar</dt><dd>{(o.item_id || o.punt) && onWaar ? <button type="button" className="ed-link" style={{ padding: 0, color: 'var(--ed-blauw)' }} onClick={() => onWaar(o)}>{waar} ›</button> : waar}</dd></div>}
+            {waar && <div className="ed-kv"><dt>Waar</dt><dd>{(o.item_id || o.punt) && onWaar ? <button type="button" className="ed-link" style={{ padding: 0, color: 'var(--ed-blauw)' }} onClick={() => onWaar(o)}>{waar} <Icoon naam="chevronrechts" maat={14} /></button> : waar}</dd></div>}
             <div className="ed-kv"><dt>Gemaakt</dt><dd>{[o.auteur_id === profiel?.id ? 'door jou' : o.auteur_naam, wanneer(o.created_at)].filter(Boolean).join(' · ')}</dd></div>
             {klaar && o.klaar_op && <div className="ed-kv"><dt>Klaar</dt><dd>{wanneer(o.klaar_op)}</dd></div>}
           </dl>

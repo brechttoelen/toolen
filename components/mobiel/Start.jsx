@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from '../maps/iconen';
 // Startscherm: het eerstvolgende event met zijn plannen bovenaan, daarna alle events.
 import { useEffect, useMemo, useState } from 'react';
 import { maps, foutTekst } from '../maps/db';
@@ -65,7 +66,7 @@ export default function Start({ huisstijl, profiel, planId, onPlan, onMeer }) {
     <button type="button" className="mb-rij" onClick={() => onPlan(p.id)}>
       <span className="mb-blok"><Ic.kaart /></span>
       <span><b>{p.naam}</b><small>{[p.editie_naam, wanneer(p.updated_at)].filter(Boolean).join(' · ')}</small></span>
-      <span className="mb-pijl">›</span>
+      <span className="mb-pijl"><Icoon naam="chevronrechts" maat={14} /></span>
     </button>
   );
 

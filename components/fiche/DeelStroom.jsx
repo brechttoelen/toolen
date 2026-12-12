@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from '../maps/iconen';
 // Tab "Stroom" van een gedeelde link: het overzicht uit de fiche, alleen lezen en altijd de laatste stand.
 // Links de stroompunten (buiten en binnen) of één stroompunt met zijn gegevens, verbruikers en materiaal; rechts de
 // kaart met het plan in focus (de ondergrond grijs, het stroompunt scherp, de rest gedimd) en alle vaste aansluitingen,
@@ -269,7 +270,7 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
           </div>}
         </>}
         {p && <div className="dl-stblad">
-          <div className="dl-stterug"><button type="button" onClick={() => setOpen(null)}>‹ Alle stroompunten</button>{binnenplan && smal ? <button type="button" onClick={() => setBinnenVol(true)}>Binnenplan</button> : onKaart && p.itemIds.length > 0 && <button type="button" onClick={() => onKaart(p.itemIds)}>Toon op het plan</button>}</div>
+          <div className="dl-stterug"><button type="button" onClick={() => setOpen(null)}><Icoon naam="chevronlinks" maat={14} /> Alle stroompunten</button>{binnenplan && smal ? <button type="button" onClick={() => setBinnenVol(true)}>Binnenplan</button> : onKaart && p.itemIds.length > 0 && <button type="button" onClick={() => onKaart(p.itemIds)}>Toon op het plan</button>}</div>
           <div className="dl-stnaam"><b>{p.code}</b><h1>{p.naam}</h1>{p.sub && <span>{p.sub}</span>}</div>
           <section className="dl-stblok">
             <h3>Wat er moet staan</h3>
@@ -302,7 +303,7 @@ export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onK
           const ruw = ov.punten.find((x) => x.soort === 'vast' && x.vast_id === vaOpen.id); const punt = ruw ? punten.find((x) => x.id === ruw.id) : null;
           return (
             <aside className="dl-stva" aria-label={vaOpen.naam}>
-              <div className="kop"><b>{vaOpen.naam}</b><button type="button" aria-label="Sluiten" onClick={() => setVaOpen(null)}>×</button></div>
+              <div className="kop"><b>{vaOpen.naam}</b><button type="button" aria-label="Sluiten" onClick={() => setVaOpen(null)}><Icoon naam="sluit" maat={14} /></button></div>
               <div className="feit"><span>Soort</span><span>{SOORT_NAAM[vaOpen.soort] || 'Vaste aansluiting'}</span></div>
               {feiten.map(([l, v]) => <div key={l} className="feit"><span>{l}</span><span>{v}</span></div>)}
               {!feiten.some(([l]) => l === 'Beschikbaar') && <div className="feit"><span>Beschikbaar</span><span>Nog niet ingevuld</span></div>}

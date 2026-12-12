@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from '../maps/iconen';
 // Kaart op de gsm: plan bekijken met gps en zoeken, item aantikken voor info.
 // Ter plaatse: melden op een plek, foto op de plek, meten en (zelf aan te zetten) je plek delen met je ploeg.
 import { usePlanning, kortPerItem } from '../fiche/itemPlanning';
@@ -660,10 +661,10 @@ export default function Kaart({ planId, profiel, doel, onKiesPlan, dag = null, o
           const i = opties.findIndex((o) => o.k === dag);
           return (
             <div className="mb-zweef mb-dagstand" style={{ left: 'var(--mb-rand)', right: 'var(--mb-rand)', top: 68 }}>
-              <button type="button" aria-label="Vorige dag" disabled={i <= 0} onClick={() => onDag(opties[i - 1].k)}>‹</button>
+              <button type="button" aria-label="Vorige dag" disabled={i <= 0} onClick={() => onDag(opties[i - 1].k)}><Icoon naam="chevronlinks" maat={14} /></button>
               <span><b>{opties[i]?.naam}</b><small><i className="geel" />{stand.geel.length} erbij{stand.rood.length ? <> · <i className="rood" />{stand.rood.length} weg</> : null}</small></span>
-              <button type="button" aria-label="Volgende dag" disabled={i >= opties.length - 1} onClick={() => onDag(opties[i + 1].k)}>›</button>
-              <button type="button" aria-label="Alle dagen tonen" onClick={() => onDag(null)}>✕</button>
+              <button type="button" aria-label="Volgende dag" disabled={i >= opties.length - 1} onClick={() => onDag(opties[i + 1].k)}><Icoon naam="chevronrechts" maat={14} /></button>
+              <button type="button" aria-label="Alle dagen tonen" onClick={() => onDag(null)}><Icoon naam="sluit" maat={14} /></button>
             </div>
           );
         })()}
@@ -717,7 +718,7 @@ export default function Kaart({ planId, profiel, doel, onKiesPlan, dag = null, o
                         <p className="mb-titel" style={{ fontSize: 17 }}>{naamItem(item)}</p>
                         <p className="mb-sub">{[m, l?.naam, fn && `fase ${fn}`, mijn ? `${meters(afstand(mijn.punt, middelpunt(item.geometrie)))} van jou` : ''].filter(Boolean).join(' · ')}</p>
                       </div>
-                      <button type="button" className="mb-sluit" aria-label="Sluiten" onClick={sluit}>×</button>
+                      <button type="button" className="mb-sluit" aria-label="Sluiten" onClick={sluit}><Icoon naam="sluit" maat={14} /></button>
                     </div>
                     <div className="mb-acties">
                       {schrijven && <button type="button" className={item.geplaatst_op ? 'ok' : ''} aria-pressed={!!item.geplaatst_op} onClick={() => zetGeplaatst(item)}><Ic.opbouw maat={18} />{item.geplaatst_op ? 'Geplaatst' : 'Plaatsen'}</button>}
@@ -846,9 +847,9 @@ export default function Kaart({ planId, profiel, doel, onKiesPlan, dag = null, o
                 <>
                   <div><p className="mb-titel" style={{ fontSize: 17 }}>Verplaatsen</p><p className="mb-sub">{verpl.naam}{verpl.hoek ? ` · ${verpl.hoek}° gedraaid` : ''}</p></div>
                   <div className="mb-knoppen drie">
-                    <button type="button" className="mb-knop" onClick={() => draaiVerpl(-15)} aria-label="15 graden naar links draaien">↺ 15°</button>
+                    <button type="button" className="mb-knop" onClick={() => draaiVerpl(-15)} aria-label="15 graden naar links draaien"><Icoon naam="draailinks" maat={14} /> 15°</button>
                     <button type="button" className="mb-knop" onClick={() => draaiVerpl(90)} aria-label="Kwartslag draaien">90°</button>
-                    <button type="button" className="mb-knop" onClick={() => draaiVerpl(15)} aria-label="15 graden naar rechts draaien">↻ 15°</button>
+                    <button type="button" className="mb-knop" onClick={() => draaiVerpl(15)} aria-label="15 graden naar rechts draaien"><Icoon naam="draairechts" maat={14} /> 15°</button>
                   </div>
                   <button type="button" className="mb-knop vol" onClick={verplNaarMij}><Ic.ik maat={18} />Naar mijn plek</button>
                   <div className="mb-knoppen">
@@ -925,7 +926,7 @@ export default function Kaart({ planId, profiel, doel, onKiesPlan, dag = null, o
                           <button key={a.uid} type="button" className="mb-rij" onClick={() => { mapRef.current?.easeTo({ center: a.pos, zoom: Math.max(mapRef.current.getZoom(), 18) }); setPaneel(null); }}>
                             <span className="mb-persoon" style={{ background: a.kleur || '#022056', border: 0, boxShadow: 'none' }}>{a.ini || initialen({ naam: a.naam })}</span>
                             <span><b>{a.naam || 'Collega'}</b><small>{min < 1 ? 'Nu' : `${min} min geleden`}{mijn ? ` · ${meters(afstand(mijn.punt, a.pos))} van jou` : ''}</small></span>
-                            <span className="mb-pijl">›</span>
+                            <span className="mb-pijl"><Icoon naam="chevronrechts" maat={14} /></span>
                           </button>
                         );
                       })}

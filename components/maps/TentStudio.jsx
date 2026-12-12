@@ -542,10 +542,10 @@ function TentDrie0({ it, el, tent, groep = null, items = null, doekMap = new Map
       onDrop={drop ? (e) => { e.preventDefault(); setOver(null); const o = onder(e); const dd = e.dataTransfer.getData('text/fm-tent'); if (o.lid != null && kiesLid) kiesLid(Number(o.lid), { seg: o.seg, pan: o.pan, dak: o.dak != null ? Number(o.dak) : null, drop: dd }); else drop(o, dd); } : undefined}>
       {interactief && (
         <div className="fm-wz-zoom" onPointerDown={(e) => e.stopPropagation()}>
-          <button type="button" aria-label="Inzoomen" onClick={() => zoomOm(1.4, maat.w / 2, maat.h / 2)}>+</button>
-          <button type="button" aria-label="Uitzoomen" onClick={() => zoomOm(1 / 1.4, maat.w / 2, maat.h / 2)}>−</button>
-          <button type="button" className={schuifModus ? 'aan' : ''} aria-pressed={schuifModus} title={schuifModus ? 'Slepen verschuift nu (klik om terug te draaien)' : 'Slepen = verschuiven'} onClick={() => setSchuifModus((x) => !x)}>✥</button>
-          <button type="button" aria-label="Terug naar het geheel" title="Terug naar het geheel" onClick={() => { setZoom(1); setSchuif([0, 0]); setStand([32, 24]); }}>⟲</button>
+          <button type="button" aria-label="Inzoomen" onClick={() => zoomOm(1.4, maat.w / 2, maat.h / 2)}><Icoon naam="plus" maat={14} /></button>
+          <button type="button" aria-label="Uitzoomen" onClick={() => zoomOm(1 / 1.4, maat.w / 2, maat.h / 2)}><Icoon naam="min" maat={14} /></button>
+          <button type="button" className={schuifModus ? 'aan' : ''} aria-pressed={schuifModus} title={schuifModus ? 'Slepen verschuift nu (klik om terug te draaien)' : 'Slepen = verschuiven'} onClick={() => setSchuifModus((x) => !x)}><Icoon naam="verplaats" maat={14} /></button>
+          <button type="button" aria-label="Terug naar het geheel" title="Terug naar het geheel" onClick={() => { setZoom(1); setSchuif([0, 0]); setStand([32, 24]); }}><Icoon naam="herstel" maat={14} /></button>
         </div>
       )}
       <svg width={maat.w} height={maat.h}>
@@ -879,8 +879,8 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
         </div>
         <span style={{ flex: 1 }} />
         {scherm === 'bouwen' && <div className="fm-segment">{[['3d', '3D'], ['boven', 'Boven'], ['vloer', 'Grondplan']].map(([k, n]) => <button key={k} type="button" className={zicht === k ? 'aan' : ''} title={k === 'vloer' ? 'Terras, podium of rijplaten met losse elementen leggen: slepen en plaatsen' : k === 'boven' ? 'Bovenaanzicht: wanden kiezen of er iets op slepen, intergevels plaatsen en verslepen' : undefined} onClick={() => setZicht(k)}>{n}</button>)}</div>}
-        {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" aria-label="Ongedaan" onClick={terug}>↶</button>}
-        {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}>↷</button>}
+        {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" aria-label="Ongedaan" onClick={terug}><Icoon naam="ongedaan" maat={14} /></button>}
+        {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}><Icoon naam="opnieuw" maat={14} /></button>}
         <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en de vier aanzichten met maten', bezig: pdfBezig, onKlik: maakPdf }, { naam: 'Doeken voor de drukker', sub: 'Zijwanden, geveldoeken en signing frames, maten in mm', bezig: doekPdfBezig, uit: !doekZijden.length && !doekGevels.length && !Object.keys(t.frames || {}).length, onKlik: maakDoekPdf }]} />
         <Meer toetsen={[['1 · 2 · 3', 'Bouwen · Branding · Nakijken'], ['V', 'Kiezen'], ['Ctrl + C / V', 'Opmaak van wand of paneel overnemen'], ['Delete', 'Wand of dakvlak terug naar standaard'], ['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Shift + Z', 'Opnieuw'], ['Esc', 'Selectie opheffen of sluiten']]}><EenheidKeuze /></Meer>
       </div>
@@ -899,7 +899,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
           {!vrij && <div className="fm-segment fm-tb-bereik">{[['paneel', 'Per paneel (1 m)'], ['wand', 'Hele wand'], ['zijde', 'Hele zijde']].map(([k, n]) => <button key={k} type="button" className={bereik === k ? 'aan' : ''} onClick={() => setBereik(k)}>{n}</button>)}</div>}
           {vrij && <label className="fm-vink"><input type="checkbox" checked={heleZijde} onChange={(e) => setBereik(e.target.checked ? 'zijde' : 'wand')} />Over de hele zijde</label>}
           <div className="fm-tb-wanden">
-            <button type="button" className={!wand ? 'aan' : ''} title="Klik op een zijde om ze te kiezen" onClick={() => setWand(null)}><span className="fm-tb-staal kies">⌖</span><span>Kiezen</span></button>
+            <button type="button" className={!wand ? 'aan' : ''} title="Klik op een zijde om ze te kiezen" onClick={() => setWand(null)}><span className="fm-tb-staal kies"><Icoon naam="richt" maat={14} /></span><span>Kiezen</span></button>
             {WANDEN.filter((w) => w.k !== 'doek').map((w) => (
               <button key={w.k} type="button" draggable={schrijven} disabled={!schrijven} className={wand === w.k ? 'aan' : ''} title={w.naam} onDragStart={(e) => { e.dataTransfer.setData('text/fm-tent', `wand:${w.k}`); e.dataTransfer.effectAllowed = 'copy'; }} onClick={() => setWand(w.k)}>
                 <WandStaal w={w} /><span>{w.naam}</span>
@@ -964,7 +964,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
             <div className="fm-kop">Branding</div>
             <div className="fm-tb-wanden">
               <button type="button" className={wand === 'doek' ? 'aan' : ''} disabled={!schrijven} draggable={schrijven} onDragStart={(e) => { e.dataTransfer.setData('text/fm-tent', 'wand:doek'); e.dataTransfer.effectAllowed = 'copy'; }} onClick={() => setWand('doek')}><WandStaal w={wandSoort('doek')} /><span>Bedrukt doek</span></button>
-              <button type="button" className={!wand ? 'aan' : ''} onClick={() => setWand(null)}><span className="fm-tb-staal kies">⌖</span><span>Kiezen</span></button>
+              <button type="button" className={!wand ? 'aan' : ''} onClick={() => setWand(null)}><span className="fm-tb-staal kies"><Icoon naam="richt" maat={14} /></span><span>Kiezen</span></button>
             </div>
           {!vrij && <button type="button" className={`fm-tb-frame${wand === 'frame' ? ' aan' : ''}`} draggable={schrijven} disabled={!schrijven} title="Buizenkader met banner boven de dakrand (signing frame)" onDragStart={(e) => { e.dataTransfer.setData('text/fm-tent', 'frame'); e.dataTransfer.effectAllowed = 'copy'; }} onClick={() => setWand('frame')}><span className="fm-tb-staal" style={{ background: '#3730A3' }} /><span>Signing frame</span></button>}
           {(wand === 'doek' || wand === 'frame') && (
@@ -1062,7 +1062,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
                   <div className="fm-sub">Banner {getal(bm.l)} × {getal(bm.h)} m{r.delen.length > 1 ? ` · één doek over ${r.delen.length} frames${nt > 1 ? ` in ${nt} tenten` : ''}` : ''}.</div>
                   {schrijven && (links || rechts) && <div className="fm-sb-rij fm-tb-koppelrij">Eén banner met <div className="fm-segment">
                     {links && <button type="button" title="Koppel met het frame links ervan (gezien van buiten): één lang kader met één banner" onClick={() => koppelRuns(links, r)}>← Links</button>}
-                    {rechts && <button type="button" title="Koppel met het frame rechts ervan (gezien van buiten): één lang kader met één banner" onClick={() => koppelRuns(r, rechts)}>Rechts →</button>}
+                    {rechts && <button type="button" title="Koppel met het frame rechts ervan (gezien van buiten): één lang kader met één banner" onClick={() => koppelRuns(r, rechts)}>Rechts <Icoon naam="pijlrechts" maat={14} /></button>}
                   </div></div>}
                   {schrijven && r.delen.length > 1 && <button type="button" className="fm-knop klein" title="Weer aparte frames, elk met zijn eigen banner" onClick={() => ontkoppelRun(r)}>Ontkoppelen</button>}
                 </>;
@@ -1072,7 +1072,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
           )}
           {scherm === 'bouwen' && gekozenDak != null && (
             <div className="fm-sectie fm-tb-dakkaart">
-              <div className="fm-kop">Dak{modulair && m.n > 1 ? ` · travee ${gekozenDak + 1}` : ''}<button type="button" className="fm-x" aria-label="Dak loslaten" onClick={() => setGekozenDak(null)}>×</button></div>
+              <div className="fm-kop">Dak{modulair && m.n > 1 ? ` · travee ${gekozenDak + 1}` : ''}<button type="button" className="fm-x" aria-label="Dak loslaten" onClick={() => setGekozenDak(null)}><Icoon naam="sluit" maat={14} /></button></div>
               <div className="fm-tb-daken">
                 {DAKEN.map((d) => { const nu = (modulair && m.n > 1 ? t.dakPer?.[gekozenDak] : null) || t.dak || (m.type === 'sail' ? 'zeildoek' : 'wit'); return (
                   <button key={d.k} type="button" disabled={!schrijven} className={nu === d.k ? 'aan' : ''} onClick={() => (modulair && m.n > 1 ? zetDak(gekozenDak, d.k) : zet({ ...t, dak: d.k, dakPer: {} }))}>
@@ -1163,9 +1163,9 @@ function TentKeuze({ el, m, elementen, schrijven, onWissel, onErnaast }) {
       {modul && (
         <div className="fm-tb-lengte">
           <span>{ty === 'pagode' ? 'Aantal' : 'Lengte'}</span>
-          <button type="button" className="fm-knop klein" disabled={!schrijven || m.n <= 1} aria-label="Korter" onClick={() => onWissel(el, (m.n - 1) * m.travee, m.B)}>−</button>
+          <button type="button" className="fm-knop klein" disabled={!schrijven || m.n <= 1} aria-label="Korter" onClick={() => onWissel(el, (m.n - 1) * m.travee, m.B)}><Icoon naam="min" maat={14} /></button>
           <b>{ty === 'pagode' ? `${m.n} × ${getal2(m.travee)} m` : `${m.n} × ${getal2(m.travee)} m = ${getal2(m.L)} m`}</b>
-          <button type="button" className="fm-knop klein" disabled={!schrijven || m.n >= 40} aria-label="Langer" onClick={() => onWissel(el, (m.n + 1) * m.travee, m.B)}>+</button>
+          <button type="button" className="fm-knop klein" disabled={!schrijven || m.n >= 40} aria-label="Langer" onClick={() => onWissel(el, (m.n + 1) * m.travee, m.B)}><Icoon naam="plus" maat={14} /></button>
         </div>
       )}
       {schrijven && (

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Containerbouwer: units naast, achter en op elkaar, schakelunits en buitentrappen. Elke unit blijft een item op het plan.
 import Blok from './blok';
 import { Rij, Schakelaar, DraaiVeld } from './paneelstijl';
@@ -327,7 +328,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
               return (
                 stap !== 'bouwen' ? null : <Blok titel="Deuren en ramen" vast info="Sleep een deur of raam op het plan om het te verplaatsen. Ctrl + C op een unit en Ctrl + V op een andere neemt alle deuren en ramen over.">
                   <div className="fm-cb-zijden" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
-                    {['deur', 'deur2', 'raam', 'glas'].map((k) => <button key={k} type="button" className="fm-knop klein" onClick={() => erbij(k)}>+ {GEVEL_SOORTEN[k].naam}</button>)}
+                    {['deur', 'deur2', 'raam', 'glas'].map((k) => <button key={k} type="button" className="fm-knop klein" onClick={() => erbij(k)}><Icoon naam="plus" maat={14} /> {GEVEL_SOORTEN[k].naam}</button>)}
                   </div>
                   {gevel.length > 0 && <GevelBeheer L={g.Lu} B={g.Bu} gevel={gevel} schrijven zonderKnoppen gekozen={gevelSel} onKies={setGevelSel} onZet={zetG} />}
                   {eigen && <button type="button" className="fm-knop klein" style={{ marginTop: 6 }} onClick={() => { onActie('unit-gevel', { _it: g.it.id, gevel: null }); setGevelSel(null); }}>Zoals de leverancier ze levert</button>}

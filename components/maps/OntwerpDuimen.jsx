@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Kleine voorbeelden van de ontwerpen op een drager (frame, totem, truss, pipe & drape),
 // voor de zweefballon en de infokaart.
 import { useState } from 'react';
@@ -47,7 +48,7 @@ export default function OntwerpDuimen({ it, el, elementenMap, hoogte = 64, zijNa
           </figure>
         );
       })}
-      {l.length > max && <span className="fm-duim-meer">+{l.length - max}</span>}
+      {l.length > max && <span className="fm-duim-meer"><Icoon naam="plus" maat={14} />{l.length - max}</span>}
       {open != null && beelden[open]?.pad && <FotoGroot lijst={beelden} i={open} setI={setOpen} tekst={tekst} />}
     </div>
   );

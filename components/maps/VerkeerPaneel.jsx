@@ -1,5 +1,6 @@
 'use client';
 
+import { Icoon } from './iconen';
 // Verkeer (Signalisatie-werkruimte, modus Verkeer): borden zetten, parkeerverbod,
 // afsluiting en omleiding tekenen, lijst per soort, stuklijst en export.
 import { vanTot, minVoor } from './vanTot';
@@ -307,8 +308,8 @@ export function VerkeerDetail({ plan, items, item, schrijven, onWijzigItem, onKi
         <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           <span style={{ flex: 1 }}>Kijkrichting · {Math.round(v.kijkrichting ?? 0)}°</span>
           <Info>De richting waar het bord naar kijkt: het verkeer dat het moet lezen, komt uit die richting. De wig op de kaart toont ze.</Info>
-          {schrijven && <button className="fm-knop klein" aria-label="15° naar links" onClick={(e) => { e.preventDefault(); draai(-15); }}>↺</button>}
-          {schrijven && <button className="fm-knop klein" aria-label="15° naar rechts" onClick={(e) => { e.preventDefault(); draai(15); }}>↻</button>}
+          {schrijven && <button className="fm-knop klein" aria-label="15° naar links" onClick={(e) => { e.preventDefault(); draai(-15); }}><Icoon naam="draailinks" maat={14} /></button>}
+          {schrijven && <button className="fm-knop klein" aria-label="15° naar rechts" onClick={(e) => { e.preventDefault(); draai(15); }}><Icoon naam="draairechts" maat={14} /></button>}
         </span>
         <input type="range" min="0" max="359" step="1" disabled={uit} value={v.kijkrichting ?? 0} onChange={(e) => zet({ kijkrichting: Number(e.target.value) })} style={{ padding: 0, border: 0, height: 22 }} />
       </label>

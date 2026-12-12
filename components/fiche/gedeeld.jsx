@@ -48,7 +48,7 @@ export function Paneel({ titel, sub, onSluit, children, voet, naast = false, kno
         <div className="pf-paneelkop">
           <div style={{ flex: 1, minWidth: 0 }}>{sub && <div className="pf-stil pf-klein">{sub}</div>}<h2>{titel}</h2></div>
           {knoppen}
-          <button className="pf-sluit" onClick={onSluit} aria-label="Sluiten">✕</button>
+          <button className="pf-sluit" onClick={onSluit} aria-label="Sluiten"><Icoon naam="sluit" maat={14} /></button>
         </div>
         <div className="pf-paneelromp">{children}</div>
         {voet && <div className="pf-paneelvoet">{voet}</div>}
@@ -145,7 +145,7 @@ export function Keuze({ waarde, opties, onChange, leeg = 'Geen', label, uit = fa
           })}
           {/* nieuw (bv. "Nieuwe soort"): een knop om wat je typte als nieuwe keuze toe te voegen. */}
           {nieuw && vrij && zoek && !opties.some((o) => o.naam.toLowerCase() === zoek)
-            ? <button type="button" className="nieuw" onClick={() => { const t = q.trim(); zonderBewaren(); if (waarde) onChange(null); onVrij?.(t); }}>+ {nieuw} “{q.trim()}”</button>
+            ? <button type="button" className="nieuw" onClick={() => { const t = q.trim(); zonderBewaren(); if (waarde) onChange(null); onVrij?.(t); }}><Icoon naam="plus" maat={14} /> {nieuw} “{q.trim()}”</button>
             : nieuw && vrij && !zoek ? <div className="niets">Typ een naam om een {nieuw.toLowerCase()} te maken</div> : <>
               {!lijst.length && <div className="niets">{vrij && zoek ? `Enter: “${q.trim()}” als vrije tekst` : 'Niets gevonden'}</div>}
               {vrij && zoek && lijst.length > 0 && !lijst.some((o) => o.naam.toLowerCase() === zoek) && <div className="niets">Tab: “{q.trim()}” als vrije tekst</div>}
@@ -273,12 +273,12 @@ export function SoortInstel({ soorten, inst, vol, verborgen, vast = [], uit = fa
   return (
     <div className="pf-pop-achter" onClick={(e) => { if (e.target === e.currentTarget) onSluit(); }}>
       <div className="pf-pop" role="dialog" aria-label="Soorten instellen">
-        <div className="pf-popkop"><div style={{ flex: 1 }}><h2>Soorten instellen</h2><div className="pf-stil pf-klein">Kleur, weergave, icoon, volgorde en naam. {sub}</div></div><button className="pf-sluit" onClick={onSluit} aria-label="Sluiten">✕</button></div>
+        <div className="pf-popkop"><div style={{ flex: 1 }}><h2>Soorten instellen</h2><div className="pf-stil pf-klein">Kleur, weergave, icoon, volgorde en naam. {sub}</div></div><button className="pf-sluit" onClick={onSluit} aria-label="Sluiten"><Icoon naam="sluit" maat={14} /></button></div>
         <div className="pf-poplijf">
           {soorten.map((x, n) => { const e = inst(x); const k = e.kleur || null; const v = vol(x); const weg = verborgen.has(x); const isVast = vast.includes(x); return (
             <div key={x} className={`pf-soortinstel ${weg ? 'weg' : ''}`}>
               <div className="kop">
-                <span className="volg"><button type="button" disabled={uit || n === 0} onClick={() => onVolgorde(x, -1)} aria-label={`${x} hoger`} title="Hoger">▲</button><button type="button" disabled={uit || n === soorten.length - 1} onClick={() => onVolgorde(x, 1)} aria-label={`${x} lager`} title="Lager">▼</button></span>
+                <span className="volg"><button type="button" disabled={uit || n === 0} onClick={() => onVolgorde(x, -1)} aria-label={`${x} hoger`} title="Hoger"><Icoon naam="chevronomhoog" maat={14} /></button><button type="button" disabled={uit || n === soorten.length - 1} onClick={() => onVolgorde(x, 1)} aria-label={`${x} lager`} title="Lager"><Icoon naam="chevronomlaag" maat={14} /></button></span>
                 <div className="voorbeeld" style={k ? { background: v ? `color-mix(in srgb, ${k} 16%, #fff)` : undefined, boxShadow: v === true ? undefined : `inset 5px 0 0 ${k}` } : undefined}>
                   <SoortIcoon naam={e.icoon} kleur={k || undefined} />
                   {isVast || uit ? <b>{x}</b> : <Bewaarveld klasse="naam" waarde={x} label={`Naam van de soort ${x}`} onBewaar={(nw) => nw.trim() && nw.trim() !== x && onHernoem(x, nw.trim())} />}

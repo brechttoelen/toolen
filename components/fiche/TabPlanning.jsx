@@ -422,7 +422,7 @@ export default function TabPlanning({ f, planId, naar }) {
           await f.wis('leveringen', l.id); setLevOpen(null);
         }}>Verwijderen uit de planning</button></div>}
       </>}
-      <button className={`pf-instelknop ${levInstel ? 'open' : ''}`} aria-expanded={levInstel} onClick={() => setLevInstel(!levInstel)}><span><span aria-hidden="true">✎</span> Instellen</span><span aria-hidden="true">{levInstel ? '▾' : '▴'}</span></button>
+      <button className={`pf-instelknop ${levInstel ? 'open' : ''}`} aria-expanded={levInstel} onClick={() => setLevInstel(!levInstel)}><span><span aria-hidden="true"><Icoon naam="tekenen" maat={14} /></span> Instellen</span><span aria-hidden="true">{levInstel ? <Icoon naam="chevronomlaag" maat={12} /> : <Icoon naam="chevronomhoog" maat={12} />}</span></button>
     </div>);
   };
   // Uurcel: begin en einde onder elkaar; een uur dat op een andere dag valt staat lichter. Geen uur = leeg.
@@ -501,7 +501,7 @@ export default function TabPlanning({ f, planId, naar }) {
       <span className="sep" />
       <button className="pf-bknop" onClick={bulk.weg}>Verwijderen</button>
       <span style={{ flex: 1 }} />
-      <button className="pf-bknop" onClick={() => setSel(new Set())} aria-label="Selectie wissen">✕</button>
+      <button className="pf-bknop" onClick={() => setSel(new Set())} aria-label="Selectie wissen"><Icoon naam="sluit" maat={14} /></button>
     </div>
   ) : (
     <div className="pf-planbalk">
@@ -544,7 +544,7 @@ export default function TabPlanning({ f, planId, naar }) {
                   <span className="t"><b>{x.soort === 'ophaling' ? 'Ophaling' : 'Levering'} · {x.lv.naam}</b>
                     <small>{x.regels.length ? `${x.regels.length} ${x.regels.length === 1 ? 'regel' : 'regels'}` : 'geen bestelregels'}{x.ids.length ? ` · ${x.ids.length} op de kaart` : ''}</small></span>
                   {f.schrijven && <button className="t-knop klein hoofd" onClick={() => { setTpOpen(false); planIn(x); }}>Inplannen</button>}
-                  {f.schrijven && <button className="t-knop klein stil" title="Niet nodig voor deze site (enkel voor jou op dit toestel)" aria-label="Niet nodig" onClick={() => verbergTp(x.sk)}>✕</button>}
+                  {f.schrijven && <button className="t-knop klein stil" title="Niet nodig voor deze site (enkel voor jou op dit toestel)" aria-label="Niet nodig" onClick={() => verbergTp(x.sk)}><Icoon naam="sluit" maat={14} /></button>}
                 </li>
               ))}
             </ul>
@@ -552,14 +552,14 @@ export default function TabPlanning({ f, planId, naar }) {
         </span>
       )}
       {sub !== 'voorbereiding' && sub !== 'todo' && <span className="pf-levmenu pf-meermenu">
-        <button className={`t-knop ${meerOpen || notOpen ? 'aan' : ''}`} aria-expanded={meerOpen} aria-label="Meer" title="Meer" onClick={() => setMeerOpen(!meerOpen)}>⋯{nNotities ? <span className="pf-tpbol" style={{ marginLeft: 6, background: '#6B7280' }}>{nNotities}</span> : null}</button>
+        <button className={`t-knop ${meerOpen || notOpen ? 'aan' : ''}`} aria-expanded={meerOpen} aria-label="Meer" title="Meer" onClick={() => setMeerOpen(!meerOpen)}><Icoon naam="meer" maat={14} />{nNotities ? <span className="pf-tpbol" style={{ marginLeft: 6, background: '#6B7280' }}>{nNotities}</span> : null}</button>
         {meerOpen && <div className="pf-levpop pf-meerpop" role="menu">
           {lijstWeer && <button role="menuitem" onClick={() => { setMeerOpen(false); naarDag(wedK); }}>Naar de wedstrijd</button>}
           <button role="menuitem" onClick={() => { setMeerOpen(false); setNotOpen(!notOpen); }}>Notities{nNotities ? ` · ${nNotities} open` : ''}</button>
           {lijstWeer && <span className="pf-stil pf-klein" style={{ padding: '4px 10px' }}>{takenTotaal.length} taken · {nOpen} open</span>}
         </div>}
       </span>}
-      {lijstWeer && f.schrijven && <button className="t-knop hoofd" onClick={() => nieuweTaak()}>+ Taak</button>}
+      {lijstWeer && f.schrijven && <button className="t-knop hoofd" onClick={() => nieuweTaak()}><Icoon naam="plus" maat={14} /> Taak</button>}
     </div>
   );
 
@@ -570,10 +570,10 @@ export default function TabPlanning({ f, planId, naar }) {
 
       {lijstWeer && <>
         {filterAan && <div className="pf-chiprij">
-          {q && <button className="pf-chip aan" onClick={() => setZoek('')}>“{zoek.trim()}” ✕</button>}
-          {!pagina && soort !== 'Alles' && <button className="pf-chip aan" onClick={() => setSoort('Alles')}>{soort} ✕</button>}
-          {soortWeg.size > 0 && <button className="pf-chip aan" title={`Verborgen: ${[...soortWeg].join(', ')}. Klik om alles weer te tonen.`} onClick={() => setSoortWeg(new Set())}>{soortWeg.size} {soortWeg.size === 1 ? 'soort' : 'soorten'} verborgen ✕</button>}
-          {enkelOpen && <button className="pf-chip aan" onClick={() => setEnkelOpen(false)}>Enkel open ✕</button>}
+          {q && <button className="pf-chip aan" onClick={() => setZoek('')}>“{zoek.trim()}” <Icoon naam="sluit" maat={14} /></button>}
+          {!pagina && soort !== 'Alles' && <button className="pf-chip aan" onClick={() => setSoort('Alles')}>{soort} <Icoon naam="sluit" maat={14} /></button>}
+          {soortWeg.size > 0 && <button className="pf-chip aan" title={`Verborgen: ${[...soortWeg].join(', ')}. Klik om alles weer te tonen.`} onClick={() => setSoortWeg(new Set())}>{soortWeg.size} {soortWeg.size === 1 ? 'soort' : 'soorten'} verborgen <Icoon naam="sluit" maat={14} /></button>}
+          {enkelOpen && <button className="pf-chip aan" onClick={() => setEnkelOpen(false)}>Enkel open <Icoon naam="sluit" maat={14} /></button>}
         </div>}
         <div className="pf-dagstrook" ref={strook} role="tablist" aria-label="Spring naar een dag" onWheel={(e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && strook.current) strook.current.scrollLeft += e.deltaY; }}>
           {lijst.map((x) => {
@@ -601,7 +601,7 @@ export default function TabPlanning({ f, planId, naar }) {
                       <b>{dagNaam(plan, x.anker, x.dag)}</b><span>{FASE_NAAM[fs]}</span>{x.k === vandaagK && <span className="t-pil">Vandaag</span>}
                       {rs.length ? <span>{rs.length} {rs.length === 1 ? 'regel' : 'regels'}{o ? ` · ${o} open` : ''}</span> : <span>niets gepland</span>}
                       <span className="pf-vul" />
-                      {f.schrijven && <button className="pf-dagplus" onClick={() => nieuweTaak(x.k)}>+ taak</button>}
+                      {f.schrijven && <button className="pf-dagplus" onClick={() => nieuweTaak(x.k)}><Icoon naam="plus" maat={14} /> taak</button>}
                     </span>
                   </td></tr>,
                   ...periodeOp(x).map((pd) => {
