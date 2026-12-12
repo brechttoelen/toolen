@@ -4311,3 +4311,9 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 
 /* Korte melding in het beeld van een bouwer (gekopieerd, geplakt) */
 .fm-bw-melding { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 6; background: var(--fm-zwart, #101828); color: #fff; padding: 7px 12px; font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+
+/* Ontwerpen links in de tentbranding: één kolom stroken die binnen het palet blijven (zoals in de stellingbouwer) */
+.fm-ws .fm-sb-inst .fm-sb-ontwerpen { grid-template-columns: minmax(0, 1fr); }
+.fm-ws .fm-sb-inst .fm-sb-ontwerpen > button { min-width: 0; width: 100%; overflow: hidden; }
+.fm-ws .fm-sb-inst .fm-sb-ontwerpen > button img { width: 100%; max-width: 100%; object-fit: cover; }
+.fm-ws .fm-sb-inst .fm-sb-ontwerpen > button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

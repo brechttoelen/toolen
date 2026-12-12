@@ -224,7 +224,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
               {verd > 0 && <div className="fm-cb-legende fm-sub"><span className="ja" /> hier kan je stapelen <span className="nee" /> niet stapelbaar (of al te hoog)</div>}
               {melding && <div className="fm-melding fout fm-cb-plan-melding">{melding}</div>}
               {okMeld && <div className="fm-bw-melding" role="status" style={{ bottom: 44 }}>{okMeld}</div>}
-              {schrijven && <div className="fm-ws-tip fm-sub" style={{ top: 'auto', bottom: 12 }}>Sleep een unit of trap uit de lijst op het plan · slepen = verschuiven (kleeft, Alt = vrij) · deur of raam van de gekozen unit slepen = verplaatsen · Ctrl + C / V = deuren en ramen overnemen · bolletje = draaien (Shift = per 15°) · leeg slepen = schuiven · scrollen = zoomen</div>}
+              {schrijven && <div className="fm-ws-tip fm-sub" style={{ top: 'auto', bottom: 12 }}>Sleep een unit uit de lijst op het plan · slepen = verschuiven (Alt = vrij) · bolletje = draaien · Ctrl + C / V = deuren en ramen overnemen · scrollen = zoomen</div>}
             </>
           ) : (
             prims ? <DrieGL prims={prims} kies={(d) => { if (d?.unit) setSel(d.unit); }} /> : <div className="fm-sub" style={{ padding: 20 }}>3D is niet beschikbaar in deze browser.</div>
@@ -244,8 +244,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
             {!g.trap && !g.auto && (() => {
               const br = g.it.velden?.branding || {}; const zet = (w) => onActie('unit-branding', { _it: g.it.id, branding: { ...br, ...w } });
               return (
-                <details className="fm-sectie" hidden={stap === 'nakijken'} open={stap === 'branding' || Object.values(br).some(Boolean)} style={{ margin: '8px 0' }}>
-                  <summary><b>Branding</b></summary>
+                stap === 'nakijken' ? null : <Blok titel="Branding" open={stap === 'branding' || Object.values(br).some(Boolean)} key={`br-${stap}`}>
                   <label className="fm-sub" style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '6px 0' }}>Kleur wanden
                     <input type="color" value={br.kleur || '#E4E3DD'} onChange={(e) => zet({ kleur: e.target.value })} />
                     {br.kleur && <button type="button" className="fm-knop klein" onClick={() => zet({ kleur: null })}>Standaard</button>}
@@ -264,7 +263,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
                     </select>
                   </label>}
                   {!doeken.length && <div className="fm-sub">Nog geen doeken<Info>Laad een ontwerp op bij Doeken in de bibliotheek, zoals voor truss en B-matrix.</Info></div>}
-                </details>
+                </Blok>
               );
             })()}
             {!g.trap && !g.auto && (() => {
@@ -278,14 +277,13 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
                 setMelding('Geen plaats meer op de wanden van deze unit.');
               };
               return (
-                <details className="fm-sectie" hidden={stap !== 'bouwen'} open style={{ margin: '8px 0' }}>
-                  <summary><b>Deuren en ramen</b></summary>
+                stap !== 'bouwen' ? null : <Blok titel="Deuren en ramen" vast info="Sleep een deur of raam op het plan om het te verplaatsen. Ctrl + C op een unit en Ctrl + V op een andere neemt alle deuren en ramen over.">
                   <div className="fm-cb-zijden" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
                     {['deur', 'deur2', 'raam', 'glas'].map((k) => <button key={k} type="button" className="fm-knop klein" onClick={() => erbij(k)}>+ {GEVEL_SOORTEN[k].naam}</button>)}
                   </div>
                   {gevel.length > 0 && <GevelBeheer L={g.Lu} B={g.Bu} gevel={gevel} schrijven zonderKnoppen gekozen={gevelSel} onKies={setGevelSel} onZet={zetG} />}
                   {eigen && <button type="button" className="fm-knop klein" style={{ marginTop: 6 }} onClick={() => { onActie('unit-gevel', { _it: g.it.id, gevel: null }); setGevelSel(null); }}>Zoals de leverancier ze levert</button>}
-                </details>
+                </Blok>
               );
             })()}
             <div className="fm-cb-zijden" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>

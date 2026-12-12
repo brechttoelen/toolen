@@ -91,7 +91,7 @@ function TentDrie1(props) {
   const kz = gekozenDak != null ? { dak: String(gekozenDak) } : gekozen ? { seg: gekozen, pan: gekozenPan != null ? String(gekozenPan) : null } : null;
   return (
     <div style={{ position: 'absolute', inset: 0 }}>
-      <TentDrieGL prims={prims} kies={kies || dakKies || kiesLid ? kiesGl : null} drop={drop || null} sleepInter={sleepInter || null} gekozen={kz} onOver={setOver} hoek={zicht?.[0] ?? 32} kantel={zicht?.[1] ?? 24} tip={props.interactief === false || mini ? '' : 'Ctrl + C / V = opmaak overnemen · Delete = terug naar standaard · Ctrl + Z = ongedaan'} />
+      <TentDrieGL prims={prims} kies={kies || dakKies || kiesLid ? kiesGl : null} drop={drop || null} sleepInter={sleepInter || null} gekozen={kz} onOver={setOver} hoek={zicht?.[0] ?? 32} kantel={zicht?.[1] ?? 24} tip={props.interactief === false || mini ? '' : 'Ctrl + C / V = opmaak overnemen'} />
       {label && <span className="fm-tb-over">{label}</span>}
     </div>
   );
