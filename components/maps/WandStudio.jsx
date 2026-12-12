@@ -2,7 +2,7 @@
 import TerugKnop from './TerugKnop';
 import Blok from './blok';
 import Info from './info';
-import { Rij, Knoppen, Gevaar, Samenvatting } from './paneelstijl';
+import { Rij, Knoppen, Gevaar, Samenvatting, KiesRij } from './paneelstijl';
 
 // B-matrix wandbouwer: losse frames als bouwblokken (zoals de configurator van B-matrix).
 // Kies een frame uit de bibliotheek en zet het in beeld: aan het uiteinde van een frame trek je
@@ -546,6 +546,18 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
               <div className="fm-sub">{plaats ? (plaats.groep.length > 1 ? `${plaats.groep.length} frames plaatsen` : `Frame ${mm(plaats.groep[0].b)} × ${mm(plaats.groep[0].h)} plaatsen`) : 'Kies een frame'}<Info>{plaats ? 'Klik in beeld om te plaatsen. R = draaien, Enter of Esc = stoppen.' : 'Klik een frame in beeld (Shift + klik = meer, Ctrl + A = alles), of kies een frame in de bibliotheek.'}</Info></div>
             </>
           )}
+          {tab !== 'frames' && (() => {
+            // Zelfde lijst als in de stellingbouwer: elk doek met zijn frames; een klik kiest ze in beeld.
+            const groepen = new Map();
+            for (const x of blokken) for (const kz of ['voor', 'achter']) if (x[kz]) { const sl = `${x[kz]}|${kz}`; if (!groepen.has(sl)) groepen.set(sl, { id: x[kz], kant: kz, i: [] }); groepen.get(sl).i.push(x.i); }
+            const rijen = [...groepen.values()];
+            return (
+              <Blok titel="Doeken" vast teller={rijen.length} info="Elk doek op deze wand. Klik er een aan om de frames in beeld te kiezen.">
+                {rijen.length === 0 && <div className="fm-sub">Nog geen doeken</div>}
+                {rijen.map((g) => { const aan = kant === g.kant && g.i.length === sel.length && g.i.every((i) => sel.includes(i)); return <KiesRij key={`${g.id}|${g.kant}`} label={doeken.find((d) => d.id === g.id)?.naam || 'Doek'} sub={g.kant === 'achter' ? 'Achterkant' : 'Voorkant'} aantal={g.i.length} aan={aan} onWissel={() => { if (aan) setSel([]); else { setKant(g.kant); setSel(g.i); } }} />; })}
+              </Blok>
+            );
+          })()}
           <span style={{ flex: 1 }} />
           <Blok titel="Voorraad" vast info={totaalTelling ? 'Nodig in dit plan tegenover wat in voorraad is.' : 'Nodig tegenover wat in voorraad is.'}>
             {sleutels.map((k) => {

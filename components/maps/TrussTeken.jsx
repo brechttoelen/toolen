@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import TerugKnop from './TerugKnop';
+import { zetKlembord, klembord } from './klembord';
 import { useBouwerSchild, schildProps } from './bouwerschild';
 import { DoekKnop, DoekTegels } from './doekkiezer';
 import Info from './info';
@@ -155,6 +156,9 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
       if (!schrijven) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) opnieuw(); else terug(); return; }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); opnieuw(); return; }
+      // Opmaak van een doek kopiëren en plakken: ontwerp voor en achter, ophanging en plaatsing (niet de plek).
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && selDoek && !String(window.getSelection?.() || '')) { const d = doekLijst.find((x) => x.id === selDoek); if (d) { const { id: _i, vak: _v, ...opmaak } = d; zetKlembord({ soort: 'truss-doek', opmaak }); setTip('Opmaak van het doek gekopieerd · kies een ander doek en druk Ctrl + V'); e.preventDefault(); } return; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && selDoek && klembord('truss-doek')) { e.preventDefault(); const k = klembord('truss-doek'); zetDoeken(doekLijst.map((d) => (d.id === selDoek ? { ...d, ...k.opmaak } : d))); setTip('Opmaak geplakt'); return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && selDoek) { e.preventDefault(); zetDoeken(doekLijst.filter((d) => d.id !== selDoek)); setSelDoek(null); return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && sel.length) { e.preventDefault(); weg(); }
     };
