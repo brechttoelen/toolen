@@ -1,6 +1,8 @@
 'use client';
 import TerugKnop from './TerugKnop';
 import { Documenten, Meer } from './bouwerkop';
+import dynamic from 'next/dynamic';
+import { webglKan } from './StellingStudio';
 import Blok from './blok';
 import Info from './info';
 import { Rij, Knoppen, Gevaar, Samenvatting, KiesRij } from './paneelstijl';
@@ -259,6 +261,7 @@ export function WandZicht({ it, el, elementenMap, groot = false }) {
     onDraai={groot ? (a, b) => setStand([a, b]) : undefined} onZoom={groot ? (k) => setZoom((z) => Math.max(0.2, Math.min(8, z * k))) : undefined} />;
 }
 
+const DrieGL = dynamic(() => import('./TentDrieGL'), { ssr: false, loading: () => <div className="fm-wz fm-sub" style={{ display: 'grid', placeItems: 'center' }}>3D laden…</div> });
 export default function WandStudio({ it, el, elementenMap, doeken = [], schrijven, onZet, onSluit, totaalTelling = null }) {
   const [hoek, setHoek] = useState(35); const [kantel, setKantel] = useState(24); const [zoom, setZoom] = useState(1); const [passTik, setPassTik] = useState(0);
   const [sel, setSel] = useState([]); const [kant, setKant] = useState('voor');
@@ -393,6 +396,14 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
     setSel((s0) => (meer ? (s0.includes(k.i) ? s0.filter((x) => x !== k.i) : [...s0, k.i]) : groep && !(s0.length === groep.length && groep.every((x) => s0.includes(x))) ? groep : [k.i]));
   };
   const kantelFr = (x) => ({ ...x, b: x.h, h: x.b });
+  // Nakijken toont de wand in dezelfde 3D als de andere bouwers (lucht, grond, schaduw); bouwen blijft op de eigen tekening.
+  const [drieP, setDrieP] = useState(null);
+  useEffect(() => {
+    if (tab !== 'nakijken' || !webglKan()) { setDrieP(null); return undefined; }
+    let weg = false;
+    import('./ConceptStudio').then(({ wandPrims }) => { if (weg) return; const fr = wandStukken(wandPunten(it), it, el); if (!fr.length) { setDrieP(null); return; } const pr = []; wandPrims(pr, { fr, o: [0, 0] }, new Map(doeken.map((d) => [d.id, d])), {}); setDrieP(pr); }).catch(() => setDrieP(null));
+    return () => { weg = true; };
+  }, [tab, it, el, doeken]);
   const [doekPdfBezig, setDoekPdfBezig] = useState(false);
   const maakDoekPdf = async () => {
     if (doekPdfBezig) return; setDoekPdfBezig(true);
@@ -498,6 +509,7 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
           )}
         </aside>
         <div className="fm-ws-zicht">
+          {tab === 'nakijken' && drieP && <div style={{ position: 'absolute', inset: 0, zIndex: 5, background: '#EEF1F4' }}><DrieGL prims={drieP} /></div>}
           <Zicht blokken={blokken} el={el} elementenMap={elementenMap} hoek={hoek} kantel={kantel} sel={sel} spook={spook} zoom={zoom} vast={!!spook}
             onKlik={onKlik} onSleepFrame={onSleepFrame} onDraai={(a, b) => { setHoek(a); setKantel(b); }} onZoom={(k) => setZoom((z) => Math.max(0.2, Math.min(8, z * k)))} passTik={passTik}
             onDoek={(i, k, id) => { if (schrijven) { metDoek([i], k, id); setSel([i]); setKant(k); } }} />
