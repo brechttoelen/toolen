@@ -468,7 +468,7 @@ export default function TabContacten({ f, naar }) {
                 if (nl && !isEigen(nl) && !waarom.has(nl)) await zetInst({ contacten_extra: [...extra, nl] });
               }} aria-label="Organisatie">
                 <option value="">Geen firma</option>
-                <option value="__nieuw"><Icoon naam="plus" maat={14} /> Nieuwe firma…</option>
+                <option value="__nieuw">Nieuwe firma…</option>
                 {[...(f.d.leveranciers || [])].sort((a, b) => a.naam.localeCompare(b.naam, 'nl')).map((l) => <option key={l.id} value={l.id}>{l.naam}{waarom.has(l.id) ? '' : ' (nog niet in de contacten)'}</option>)}
               </select></label>
             <div className="pf-velden">

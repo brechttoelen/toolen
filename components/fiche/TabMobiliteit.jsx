@@ -106,7 +106,7 @@ export default function TabMobiliteit({ f }) {
     <select className="pf-mobveld" value={p.mob.type || ''} disabled={!s} aria-label="Type" onChange={async (e) => { const v = e.target.value; if (v !== '__nieuw') { zet(v || null); return; } const t = await vraagTekst('Naam van het nieuwe type', '', { titel: 'Nieuw type parking', ok: 'Toevoegen' }); if (t && t.trim()) zet(t.trim()); }}>
       <option value="">{teltAls(p) !== 'wagens' ? EENHEID[teltAls(p)] : 'Geen'}</option>
       {mobTypes(r).map((t) => <option key={t} value={t}>{t}</option>)}
-      <option value="__nieuw"><Icoon naam="plus" maat={14} /> Nieuw type</option>
+      <option value="__nieuw">Nieuw type</option>
     </select>
   );
   const eigenaarVeld = (p) => { const c = contactVan(p); return (

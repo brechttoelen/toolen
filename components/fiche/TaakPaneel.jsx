@@ -469,7 +469,7 @@ function MachineBlok({ f, t, s }) {
       })}
       {s && soorten.length > 0 && (
         <select className="t-veld" value="" aria-label="Machine toevoegen" onChange={(e) => { if (e.target.value) voegToe(e.target.value); }}>
-          <option value=""><Icoon naam="plus" maat={14} /> Machine toevoegen…</option>
+          <option value="">Machine toevoegen…</option>
           {soorten.filter((so) => !so.weg).map((so) => { const v = vrijVoorTaak(f, so, t.id, alle); const al = mijn.filter((m) => soortSleutel(m.soort) === so.sleutel).length; return <option key={so.sleutel} value={so.sleutel}>{so.naam} · {Math.max(0, v.vrij - al)} van {v.totaal} vrij</option>; })}
         </select>
       )}

@@ -276,7 +276,7 @@ export default function TabMachines({ f, naar }) {
             </div>
             {s && andere.length > 0 && (
               <select className="t-veld" style={{ maxWidth: 340, height: 34 }} value="" aria-label="Eén losse regel als machine tellen" onChange={(e) => { if (e.target.value) f.wijzig('bestelregels', e.target.value, { machine: true }); }}>
-                <option value=""><Icoon naam="plus" maat={14} /> Eén losse regel van een andere leverancier…</option>
+                <option value="">Eén losse regel van een andere leverancier…</option>
                 {andere.map((r) => <option key={r.id} value={r.id}>{r.wat} · {lev.get(sl.get(r.site_leverancier_id)?.leverancier_id)?.naam || ''}</option>)}
               </select>
             )}

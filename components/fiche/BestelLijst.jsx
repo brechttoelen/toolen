@@ -144,7 +144,7 @@ export default function BestelLijst({ f, lev, sl = null }) {
             style={{ ...veld, ...(vrij ? { borderColor: '#F0B429', background: '#FFFAEB', color: LET, fontWeight: 600 } : {}) }}>
             <option value="">{nieuwLp === r.id ? 'Nieuw leverpunt' : r.gepland ? 'Op de plek' : 'Nog niet vast'}</option>
             {plekken.map((p) => <option key={p.id} value={p.id}>{plekNaam(p)}</option>)}
-            {!r.lp && <option value="__nieuw"><Icoon naam="plus" maat={14} /> Nieuw leverpunt</option>}
+            {!r.lp && <option value="__nieuw">Nieuw leverpunt</option>}
           </select>
           <Vak label={`Levering ${r.wat}`} type="date" waarde={r.dag} uit={!s || bezig || (r.kaart && !r.lp) || !!r.bestel} onZet={(v) => { const x = vanTot(r.dag, r.ophaal, 'van', v); zet(r, { dag: x.van || '', ...(x.tot !== (r.ophaal || null) ? { ophaal: x.tot || '' } : {}) }); }} />
           <Vak label={`Ophaling ${r.wat}`} type="date" min={minVoor(r.dag)} waarde={r.ophaal} uit={!s || bezig || (r.kaart && !r.lp) || !!r.bestel} onZet={(v) => { const x = vanTot(r.dag, r.ophaal, 'tot', v); zet(r, { ophaal: x.tot || '', ...(x.van !== (r.dag || null) ? { dag: x.van || '' } : {}) }); }} />

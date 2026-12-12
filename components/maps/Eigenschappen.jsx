@@ -1808,7 +1808,7 @@ function DoekPerHek({ item, el, doeken, elementenMap, onWijzig, penseel, onPense
       </div>
       <div className="fm-doekrij">
         <span>Patroon</span>
-        <select value="" onChange={(e) => e.target.value && setPatroon((p) => [...p, e.target.value])} aria-label="Doek toevoegen aan patroon"><option value=""><Icoon naam="plus" maat={14} /> doek…</option>{opties}</select>
+        <select value="" onChange={(e) => e.target.value && setPatroon((p) => [...p, e.target.value])} aria-label="Doek toevoegen aan patroon"><option value="">doek…</option>{opties}</select>
         <span className="fm-sub" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{patroon.length ? patroon.map((id) => elementenMap.get(id)?.naam).join(', ') : 'bv. A, A, B'}</span>
         {patroon.length > 0 && <button className="fm-knop klein" onClick={() => setPatroon([])}><Icoon naam="sluit" maat={14} /></button>}
         <button className="fm-knop klein" disabled={!patroon.length} onClick={() => zet(lijst.map((_, i) => patroon[i % patroon.length]))}>Herhalen</button>

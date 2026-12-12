@@ -230,7 +230,7 @@ function parkingVelden({ item, r, ro, zet, zetContact, neemOver, onWijzig, zoneK
                 <select value={m.type || ''} disabled={ro} onChange={(e) => kiesType(e.target.value)}>
                   <option value="">Geen</option>
                   {types.map((t) => <option key={t} value={t}>{t}</option>)}
-                  <option value="__nieuw"><Icoon naam="plus" maat={14} /> Nieuw type</option>
+                  <option value="__nieuw">Nieuw type</option>
                 </select>
               </label>
               <label className="fm-veld">Voor wie<TekstVeld waarde={m.doelgroep} placeholder="bv. Publiek, VIP" uit={ro} onBewaar={(v) => zet({ doelgroep: v })} /></label>
