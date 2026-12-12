@@ -299,7 +299,7 @@ export function containerPrims(groep, gekozen = null, opties = {}) {
   const vlak = (w, vul, op = 1, data = null, rand = 'vul') => prims.push({ k: 'vlak', w: w.map(mp), vul, op, rand, data });
   const net = (pos, idx, kl, soort, data = null) => prims.push({ k: 'net', pos: pos.map(mp), idx, kl, soort, data });
   const balk = (a, b, d, kl, extra = {}) => prims.push({ k: 'balk', a: mp(a), b: mp(b), d, kl, ...extra });
-  const KADER = '#3A4046'; const PANEEL = '#E4E3DD'; const NAAD = '#C9C8C1'; const DAK = '#8E9399'; const WIT = '#F4F5F3'; const GALVA = '#A9AEB2'; const ROOSTER = '#8D9398';
+  const KADER = '#3A4046'; const PANEEL = '#E4E3DD'; const NAAD = '#C9C8C1'; const DAK = '#8E9399'; const WIT = '#F4F5F3'; const GALVA = '#8F959A'; const ROOSTER = '#757B81'; // verzinkt staal: donker genoeg om naast de units niet weg te vallen
   const sp = opties.spook;
   if (sp) {
     const k = sp.ok ? '#3B82F6' : '#DC2626'; const z0 = sp.z0 || 0; const z1 = z0 + (sp.H || 2.8);

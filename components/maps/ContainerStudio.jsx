@@ -121,6 +121,22 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
     setSleep(null);
     if (s1.p?.ok && vrij(s1.p)) plaats(e2, s1.p, s1.q); else setOkMeld(groep.length ? 'Sleep de unit tegen een andere unit of op een dak' : 'Zet de eerste unit in Boven');
   };
+  // Een bestaande unit in het 3D-beeld verslepen: tegen een unit of op een dak, zelfde regels als slepen uit de lijst.
+  // Niet voor trappen en wagens, niet voor schuin gedraaide units en niet als er nog iets op de unit staat (dat doe je in Boven).
+  const versleepIn3D = (fase, data, grond, hit) => {
+    if (!data?.unit) return; const gk = groep.find((x) => x.it.id === data.unit); if (!gk || gk.trap || gk.auto) return;
+    const rel = ((((Number(gk.it.parameters?.rot) || 0) - A.rot) % 360) + 360) % 360; const q0 = (Math.round(rel / 90) * 90) % 360;
+    const schuin = Math.abs(rel - Math.round(rel / 90) * 90) > 0.5;
+    const erop = groep.some((o) => o.it.id !== gk.it.id && o.v === gk.v + 1 && Math.min(o.x1, gk.x1) - Math.max(o.x0, gk.x0) > 0.1 && Math.min(o.y1, gk.y1) - Math.max(o.y0, gk.y0) > 0.1);
+    if (schuin || erop) { if (fase === 'los') { setSleep(null); setOkMeld(erop ? 'Er staat nog iets op deze unit: verplaats ze in Boven' : 'Schuin gedraaide unit: verplaats ze in Boven'); } return; }
+    if (!grond) { if (fase === 'los') setSleep(null); return; }
+    const s1 = met({ el: gk.el, id: gk.it.id, q: sleepRef.current?.id === gk.it.id ? sleepRef.current.q ?? q0 : q0 }, grond, hit);
+    if (fase !== 'los') { setSleep(s1); setSel(gk.it.id); return; }
+    setSleep(null); const pl = s1.p;
+    const botst = !pl || groep.some((o) => o.it.id !== gk.it.id && o.v === pl.v && Math.min(o.x1, pl.x0 + pl.L) - Math.max(o.x0, pl.x0) > 0.1 && Math.min(o.y1, pl.y0 + pl.B) - Math.max(o.y0, pl.y0) > 0.1);
+    if (!pl?.ok || pl.schuin || botst) { setOkMeld('Sleep de unit tegen een andere unit of op een dak'); return; }
+    onActie('unit-wijzig', { _it: gk.it.id, midden: midden(pl), rot: (A.rot + (s1.q || 0)) % 360, verdieping: pl.v });
+  };
   const plekNaastG = (g2, e2, z) => {
     if (!g2.vrij) return plekNaast(g2, e2, z);
     const p = plekNaast({ x0: 0, y0: 0, x1: g2.Lu, y1: g2.Bu, v: g2.v }, e2, z); if (!p) return null;
@@ -256,7 +272,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
             </>
           ) : (
             prims ? <>
-              <DrieGL prims={prims} gekozen={sel ? { unit: sel } : null} bevries={!!sleep} dropVrij={schrijven && stap === 'bouwen' ? sleepIn3D : null} tip={schrijven && stap === 'bouwen' ? 'unit uit de lijst slepen = tegen een unit of op een dak zetten' : stap === 'branding' ? 'ontwerp kiezen, wand klikken = doek' : ''} kies={(d) => { if (!d?.unit) return; setSel(d.unit); if (stap === 'branding' && schrijven && d.zijde) { const gk = groep.find((x) => x.it.id === d.unit); if (gk && !gk.trap && !gk.auto) { const br0 = gk.it.velden?.branding || {}; if (ontw && br0[d.zijde] !== ontw) { onActie('unit-branding', { _it: d.unit, branding: { ...br0, [d.zijde]: ontw } }); setOkMeld('Doek gezet'); } } } }} hoek={KIJK_C[kijk][0]} kantel={KIJK_C[kijk][1]} />
+              <DrieGL prims={prims} gekozen={sel ? { unit: sel } : null} bevries={!!sleep} dropVrij={schrijven && stap === 'bouwen' ? sleepIn3D : null} sleepVrij={schrijven && stap === 'bouwen' ? versleepIn3D : null} tip={schrijven && stap === 'bouwen' ? 'unit slepen (uit de lijst of in beeld) = tegen een unit of op een dak zetten' : stap === 'branding' ? 'ontwerp kiezen, wand klikken = doek' : ''} kies={(d) => { if (!d?.unit) return; setSel(d.unit); if (stap === 'branding' && schrijven && d.zijde) { const gk = groep.find((x) => x.it.id === d.unit); if (gk && !gk.trap && !gk.auto) { const br0 = gk.it.velden?.branding || {}; if (ontw && br0[d.zijde] !== ontw) { onActie('unit-branding', { _it: d.unit, branding: { ...br0, [d.zijde]: ontw } }); setOkMeld('Doek gezet'); } } } }} hoek={KIJK_C[kijk][0]} kantel={KIJK_C[kijk][1]} />
               {okMeld && <div className="fm-bw-melding" role="status">{okMeld}</div>}
               <div className="fm-ws-hoeken" role="group" aria-label="Aanzicht">{[['vrij', '3D'], ['boven', 'Boven'], ['voor', 'Voor'], ['achter', 'Achter'], ['links', 'Links'], ['rechts', 'Rechts']].map(([k, n]) => <button key={k} type="button" className={kijk === k ? 'aan' : ''} onClick={() => (k === 'boven' ? setZicht('plan') : setKijk(k))}>{n}</button>)}</div>
             </> : <div className="fm-sub" style={{ padding: 20 }}>3D is niet beschikbaar in deze browser.</div>
