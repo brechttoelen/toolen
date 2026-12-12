@@ -453,7 +453,7 @@ export default function StellingDrieGL({ st, doekMap = new Map(), hoek = 35, kan
         ro = new ResizeObserver(() => { const W = el.clientWidth || 600; const H = el.clientHeight || 400; const oud = cam.aspect; rend.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); if (Math.abs(Math.log(cam.aspect / oud)) > 0.15) api.current?.thuis?.(); teken(); }); ro.observe(el);
         // Zelfde buitenbeeld als de andere bouwers: lucht, horizon, korrelige grond, contactschaduw en zachtere schaduw.
         const buiten = { scene, zon, grond };
-        try { const { buitenBeeld } = await import('./TentDrieGL'); if (weg) return; buitenBeeld(T, buiten); zon.shadow.mapSize.set(4096, 4096); zon.shadow.radius = 3.5; } catch { /* het gewone beeld */ }
+        try { const { buitenBeeld } = await import('./TentDrieGL'); if (weg) return; buitenBeeld(T, buiten); grond.material.color.setRGB(1.5, 1.5, 1.5); /* hier geen tooncurve: de korrelige grond anders te donker */ } catch { /* het gewone beeld */ }
         api.current = { T, scene, cam, ctl, zon, grond, contact: buiten.contact, teken, groep: null, rend }; el.__fm3d = api.current;
         setKlaar(true);
       } catch (e) { setFout(String(e?.message || e)); }
