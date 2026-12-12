@@ -475,10 +475,10 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
             onKlik={onKlik} onSleepFrame={onSleepFrame} onDraai={(a, b) => { setHoek(a); setKantel(b); }} onZoom={(k) => setZoom((z) => Math.max(0.2, Math.min(8, z * k)))} passTik={passTik}
             onDoek={(i, k, id) => { if (schrijven) { metDoek([i], k, id); setSel([i]); setKant(k); } }} />
           <div className="fm-ws-hoeken" role="group" aria-label="Kijkhoek">
-            <button onClick={() => { setHoek(0); setKantel(8); }}>Voor</button>
-            <button onClick={() => { setHoek(35); setKantel(24); }}>Hoek</button>
-            <button onClick={() => { setHoek(180); setKantel(8); }}>Achter</button>
+            <button onClick={() => { setHoek(35); setKantel(24); }}>3D</button>
             <button onClick={() => { setHoek(0); setKantel(75); }}>Boven</button>
+            <button onClick={() => { setHoek(0); setKantel(8); }}>Voor</button>
+            <button onClick={() => { setHoek(180); setKantel(8); }}>Achter</button>
             <button onClick={() => { setZoom(1); setPassTik((x) => x + 1); }} title="Alles in beeld">Passend</button>
           </div>
           <div className="fm-ws-tip fm-sub">{tip || 'Slepen = draaien · rechts slepen of twee vingers = verschuiven · scrollen = zoomen · Shift + klik = meer frames · Ctrl + A = alles'}</div>

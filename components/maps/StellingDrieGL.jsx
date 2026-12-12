@@ -349,6 +349,9 @@ export function wereld(T) {
   scene.add(new T.HemisphereLight('#ffffff', '#8B9096', 1.25));
   const zon = new T.DirectionalLight('#ffffff', 1.5); zon.castShadow = true; zon.shadow.mapSize.set(2048, 2048); zon.shadow.bias = -0.0008; zon.shadow.normalBias = 0.04; scene.add(zon); scene.add(zon.target);
   const grond = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshStandardMaterial({ color: '#C9CDD2', roughness: 1 })); grond.rotation.x = -Math.PI / 2; grond.receiveShadow = true; scene.add(grond);
+  // Zelfde ondergrond in elke bouwer: lichtgrijs met een raster van 1 m (elke 5 m iets donkerder), zodat je de schaal herkent.
+  const raster = new T.GridHelper(400, 400, '#AEB4BC', '#BCC1C8'); raster.position.y = 0.004; raster.material.transparent = true; raster.material.opacity = 0.55; raster.material.depthWrite = false; raster.name = 'raster'; scene.add(raster);
+  const raster5 = new T.GridHelper(400, 80, '#A3A9B2', '#A3A9B2'); raster5.position.y = 0.005; raster5.material.transparent = true; raster5.material.opacity = 0.6; raster5.material.depthWrite = false; raster5.name = 'raster'; scene.add(raster5);
   return { scene, zon, grond };
 }
 export function omkader(T, w, g) {

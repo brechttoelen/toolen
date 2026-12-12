@@ -141,7 +141,7 @@ export async function bouwerPdf({ titel, sub = '', soort = 'tent', maakGroep, ho
   try {
     const groep = await maakGroep(T);
     // 3D: met grond en schaduw.
-    const w3 = wereld(T); if (soort !== 'stelling') { const { sfeer } = await import('./TentDrieGL'); await sfeer(T, rend, w3); } w3.scene.add(groep); const { c, r } = omkader(T, w3, groep); if (soort !== 'stelling') { const { zonLaag } = await import('./TentDrieGL'); zonLaag(w3, c, r); }
+    const w3 = wereld(T); for (const o of w3.scene.children.filter((x) => x.name === 'raster')) w3.scene.remove(o); /* geen raster op papier */ if (soort !== 'stelling') { const { sfeer } = await import('./TentDrieGL'); await sfeer(T, rend, w3); } w3.scene.add(groep); const { c, r } = omkader(T, w3, groep); if (soort !== 'stelling') { const { zonLaag } = await import('./TentDrieGL'); zonLaag(w3, c, r); }
     const cam = new T.PerspectiveCamera(32, 1.5, 0.1, 2000); standpunt(cam, c, r, 32, 24, 0.66);
     rend.setSize(1800, 1200, false); rend.render(w3.scene, cam); const drie = rend.domElement.toDataURL('image/jpeg', 0.9);
     // Zichten: witte achtergrond, zacht licht, zonder grond.

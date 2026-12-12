@@ -13,17 +13,17 @@ const ALU_KL = new Set(['#9CA3AF', '#E5E7EB', '#374151']);
 const HOUT = new Set(['#A47148', '#8B5E34', '#7A4E2D']);
 
 // Licht en omgeving voor een echtere weergave: zachte omgevingsreflecties (voor aluminium en PVC), filmische
-// tooncurve, warm zonlicht en een gras-achtige grond. rend = de renderer die de omgevingskaart maakt.
+// tooncurve, warm zonlicht en dezelfde lichtgrijze grond met raster als de andere bouwers. rend = de renderer die de omgevingskaart maakt.
 // Lagere zon dan bij de stelling: meer licht-donker op het doek, zodat de vorm van het dak leest.
 export function zonLaag(w, c, r) { if (!w.zon) return; w.zon.position.set(c.x + r * 1.5, r * 1.25, c.z + r * 1.1); w.zon.target.position.copy(c); const sh = w.zon.shadow.camera; sh.left = -r * 2; sh.right = r * 2; sh.top = r * 2; sh.bottom = -r * 2; sh.far = r * 8; sh.updateProjectionMatrix(); }
-export async function sfeer(T, rend, w, { grond = '#8E9A7C' } = {}) {
+export async function sfeer(T, rend, w, { grond = '#C9CDD2' } = {}) {
   try {
     const { RoomEnvironment } = await import('three/examples/jsm/environments/RoomEnvironment.js');
     const pm = new T.PMREMGenerator(rend); w.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; w.scene.environmentIntensity = 0.45; pm.dispose();
   } catch { /* zonder omgevingskaart: gewoon licht */ }
   rend.toneMapping = T.ACESFilmicToneMapping; rend.toneMappingExposure = 0.92;
   w.scene.background = new T.Color('#E9EEF3');
-  w.scene.traverse((o) => { if (o.isHemisphereLight) { o.intensity = 0.7; o.groundColor?.set('#6B7560'); } if (o.isDirectionalLight) { o.intensity = 2.6; o.color.set('#FFF4E2'); } });
+  w.scene.traverse((o) => { if (o.isHemisphereLight) { o.intensity = 0.7; o.groundColor?.set('#8B9096'); } if (o.isDirectionalLight) { o.intensity = 2.6; o.color.set('#FFF4E2'); } });
   if (w.grond?.material) { w.grond.material.color.set(grond); w.grond.material.roughness = 1; }
 }
 const PX = 0.016; // lijndikte (px in de 2D-tekening) → straal in meter

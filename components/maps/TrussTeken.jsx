@@ -246,10 +246,10 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
           <Zicht stukken={stukken} doeken={doekenNu} doekMap={doekMap} selDoek={selDoek} onDoekKlik={(id, k) => { if (scherm === 'bouwen') naarStap('branding'); setSel([]); setSelDoek(id); setDoekKant(k || 'voor'); if (scherm === 'branding' && schrijven && ontw) { const d0 = doekLijst.find((d) => d.id === id); const kant = k || 'voor'; if (d0 && d0[kant] !== ontw) zetDoeken(doekLijst.map((d) => (d.id === id ? { ...d, [kant]: ontw } : d))); } }} zwart={zwart} hoek={hoek + hoekBij} kantel={kantel} sel={selI} spook={spook} zoom={zoom} vast={!!spook} blokGrijp={schrijven && scherm === 'bouwen'}
             onKlik={onKlik} onSleep={onSleep} onDraai={(a, b) => { setHoek(a - hoekBij); setKantel(b); }} onZoom={(k) => setZoom((z) => Math.max(0.2, Math.min(8, z * k)))} passTik={passTik} />
           <div className="fm-ws-hoeken" role="group" aria-label="Kijkhoek">
-            <button onClick={() => { setHoek(0); setKantel(8); }}>Voor</button>
-            <button onClick={() => { setHoek(35); setKantel(22); }}>Hoek</button>
-            <button onClick={() => { setHoek(90); setKantel(8); }}>Zij</button>
+            <button onClick={() => { setHoek(35); setKantel(22); }}>3D</button>
             <button onClick={() => { setHoek(0); setKantel(80); }}>Boven</button>
+            <button onClick={() => { setHoek(0); setKantel(8); }}>Voor</button>
+            <button onClick={() => { setHoek(90); setKantel(8); }}>Zij</button>
             <button onClick={() => { setZoom(1); setPassTik((x) => x + 1); }} title="Alles in beeld">Passend</button>
           </div>
           <div className="fm-ws-tip fm-sub">{tip || (scherm === 'branding' ? 'Klik een ligger = doek eronder · Shift + klik = over de hele lijn · klik een doek = bijstellen' : stukken.length ? 'Sleep vanaf de truss = tekenen · naast de truss slepen = draaien · rechts slepen = verschuiven · scrollen = zoomen' : 'Kies links een vorm om te beginnen')}</div>

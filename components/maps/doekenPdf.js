@@ -208,7 +208,7 @@ export async function doekenPdf({ st, doekMap = new Map(), titel, sub = '', link
   const rend = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); rend.setPixelRatio(1); rend.outputColorSpace = T.SRGBColorSpace; rend.shadowMap.enabled = true; rend.shadowMap.type = T.PCFSoftShadowMap;
   try {
     const groep = await stellingGroep(T, st, doekMap);
-    const w3 = wereld(T); w3.scene.add(groep); const { c, r } = omkader(T, w3, groep);
+    const w3 = wereld(T); for (const o of w3.scene.children.filter((x) => x.name === 'raster')) w3.scene.remove(o); /* geen raster op papier */ w3.scene.add(groep); const { c, r } = omkader(T, w3, groep);
     const { bw, bh } = BEELD; const px = 1500; const py = Math.round((px * bh) / bw);
     const zichten = [[35, 24], [215, 24]];
     // Elk doek krijgt zijn nummer in het beeld waar je er het best op kijkt (binnenkant: het andere beeld).

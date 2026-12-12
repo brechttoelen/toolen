@@ -4303,3 +4303,8 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 .fm-ws-rechts .fm-sb-kaart, .fm-ws-rechts .fm-sectie { background: #fff; border: 1px solid var(--fm-rand, #E4E7EC); }
 /* Het kleine 3D-venster toont geen meldingsband. */
 .fm-sb-drie.klein .fm-sb-drie-melding { display: none; }
+
+/* Aanzichtknoppen rechtsboven in het beeld: zelfde plek en woorden in elke bouwer */
+.fm-ws-hoeken { z-index: 4; border-radius: 0; border-color: var(--fm-rand, #C9CED6); }
+.fm-ws-hoeken button.aan { background: var(--fm-zwart, #101828); color: #fff; }
+.fm-ws-hoeken button { font-weight: 600; }

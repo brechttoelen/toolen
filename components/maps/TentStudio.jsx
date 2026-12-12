@@ -630,18 +630,21 @@ export default function TentStudio(props) {
   // Gekoppelde tenten zijn één geheel: klik op een wand van een andere tent maakt die tent actief en voert de klik
   // meteen uit, met dezelfde stap en hetzelfde gekozen wandtype.
   const [start, setStart] = useState(null);
+  const stapels = useRef({}); // ongedaan-stapel per tent: blijft bewaard als je naar de andere tent gaat
+  const stapelVan = (id) => (stapels.current[id] ||= { terug: [], vooruit: [] });
   const kiesLid = (id, mee = null) => { setStart(mee); setLid(!id || id === it.id ? null : id); };
   if (lid && it2 && el2) {
     return <TentStudioLid key={lid} {...props} it={it2} el={el2} groep={groep2} vloer={it2.velden?.vloer ? elMap.get(it2.velden.vloer) || true : false} onVloer={onActie ? (id) => onActie('tent-vloer', { _it: lid, vloer: id }) : null}
       onZet={(tent) => onActie?.('tent-lid', { _it: lid, tent })} onActie={onActie ? (s, a) => onActie(s, { _it: lid, ...(a || {}) }) : null}
-      leden={ledenLijst} actiefLid={lid} kiesLid={kiesLid} zicht={zicht} setZicht={setZicht} start={start} />;
+      leden={ledenLijst} actiefLid={lid} kiesLid={kiesLid} zicht={zicht} setZicht={setZicht} start={start} stapel={stapelVan(lid)} />;
   }
-  return <TentStudioLid key="hoofd" {...props} onZet={onZet} vloer={vloer} onVloer={onVloer} leden={ledenLijst} actiefLid={it.id} kiesLid={kiesLid} zicht={zicht} setZicht={setZicht} start={start} />;
+  return <TentStudioLid key="hoofd" {...props} onZet={onZet} vloer={vloer} onVloer={onVloer} leden={ledenLijst} actiefLid={it.id} kiesLid={kiesLid} zicht={zicht} setZicht={setZicht} start={start} stapel={stapelVan(it.id)} />;
 }
 
-function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = [], vloer = false, groep = null, items = null, elementen = [], onVloer = null, onActie = null, leden = [], actiefLid = null, kiesLid = null, zicht = '3d', setZicht = () => {}, start = null }) {
+function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = [], vloer = false, groep = null, items = null, elementen = [], onVloer = null, onActie = null, leden = [], actiefLid = null, kiesLid = null, zicht = '3d', setZicht = () => {}, start = null, stapel = null }) {
   const [t, setT] = useState(it.velden?.tent || {});
-  const terugL = useRef([]); const vooruitL = useRef([]);
+  const terugL = useRef(stapel?.terug || []); const vooruitL = useRef(stapel?.vooruit || []);
+  useEffect(() => () => { if (stapel) { stapel.terug = terugL.current; stapel.vooruit = vooruitL.current; } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const zet = (n) => { terugL.current.push(t); vooruitL.current = []; setT(n); onZet?.(n); };
   const terug = () => { const p = terugL.current.pop(); if (!p) return; vooruitL.current.push(t); setT(p); onZet?.(p); };
   const opnieuw = () => { const p = vooruitL.current.pop(); if (!p) return; terugL.current.push(t); setT(p); onZet?.(p); };
@@ -888,9 +891,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
             </label>}
           </>}
           {scherm === 'nakijken' && <>
-            <div className="fm-kop">Bekijken vanaf</div>
-            <div className="fm-tb-kijk">{[['vrij', 'Vrij'], ['V', 'Voorgevel'], ['L', 'Linkerzijde'], ['A', 'Achtergevel'], ['R', 'Rechterzijde'], ['boven', 'Boven']].map(([k, n]) => <button key={k} type="button" className={kijk === k ? 'aan' : ''} onClick={() => setKijk(k)}>{n}</button>)}</div>
-            <div className="fm-kop" style={{ marginTop: 12 }}>Nakijken</div>
+            <div className="fm-kop">Nakijken</div>
             {meldingen.length ? meldingen.map((x, k) => <div key={k} className={`fm-melding ${x.soort === 'fout' ? 'fout' : 'let-op'}`} style={{ marginBottom: 6 }}>{x.tekst}</div>) : <div className="fm-melding ok">Niets op te merken.</div>}
             <div className="fm-kop" style={{ marginTop: 12 }}>Afdrukken</div>
             <button type="button" className="fm-knop vol" disabled={pdfBezig} onClick={maakPdf}>{pdfBezig ? 'PDF maken…' : 'PDF met 3D, grondplan en aanzichten'}</button>
@@ -917,7 +918,8 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
                 </div>
               </div>
             )}
-            <TentDrie it={it} el={el} tent={t} groep={groep} items={items} doekMap={doekMap} vloer={vloer} gekozen={gekozen} gekozenPan={gekozenPan} kies={klik} dakKies={scherm === 'bouwen' ? (i) => { setGekozen(null); setGekozenPan(null); setGekozenDak(i); } : () => setGekozen(null)} zicht={scherm === 'nakijken' ? KIJK_T[kijk] : null} gekozenDak={gekozenDak} sleepInter={schrijven && m.n > 1 && modulair ? verplaatsInter : null} drop={schrijven ? drop : undefined} kiesLid={kiesLid ? (k, d) => kiesLid(groep?.[k]?.it?.id, { scherm, wand, bereik, ontwerp, klik: d || null }) : null} />
+            <TentDrie it={it} el={el} tent={t} groep={groep} items={items} doekMap={doekMap} vloer={vloer} gekozen={gekozen} gekozenPan={gekozenPan} kies={klik} dakKies={scherm === 'bouwen' ? (i) => { setGekozen(null); setGekozenPan(null); setGekozenDak(i); } : () => setGekozen(null)} zicht={KIJK_T[kijk]} gekozenDak={gekozenDak} sleepInter={schrijven && m.n > 1 && modulair ? verplaatsInter : null} drop={schrijven ? drop : undefined} kiesLid={kiesLid ? (k, d) => kiesLid(groep?.[k]?.it?.id, { scherm, wand, bereik, ontwerp, klik: d || null }) : null} />
+            {zicht === '3d' && <div className="fm-ws-hoeken" role="group" aria-label="Aanzicht">{[['vrij', '3D'], ['boven', 'Boven'], ['V', 'Voor'], ['A', 'Achter'], ['L', 'Links'], ['R', 'Rechts']].map(([k, n]) => <button key={k} type="button" className={kijk === k ? 'aan' : ''} onClick={() => setKijk(k)}>{n}</button>)}</div>}
           </div>
         </div>
         <aside className="fm-ws-rechts">
