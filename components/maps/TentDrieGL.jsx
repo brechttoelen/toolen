@@ -70,12 +70,37 @@ const PX = 0.016; // lijndikte (px in de 2D-tekening) → straal in meter
 const leeg = (d) => !d || !Object.keys(d).length;
 const zelfde = (a, b) => !!a && !!b && a.seg === b.seg && a.dak === b.dak && a.lid === b.lid && a.frame === b.frame && a.unit === b.unit && (a.pan == null || b.pan == null || a.pan === b.pan);
 
+// Reliëf uit een canvas (geen bestanden): zeil met zachte plooien en een fijn weefsel, hout met nerf in de lengte van de plank.
+// De vlakken krijgen UV's in meter; repeat bepaalt hoe vaak het patroon per meter terugkomt.
+const HOUT_KLEUREN = new Set(['#B5A06B', '#A8935F', '#BFAB77', '#9B8755', '#DDD0A6', '#D2C497', '#E3D7AF', '#CDBE8F', '#C9BB8C', '#C9A26B', '#D2B48C', '#B07A4A']);
+let relief = null;
+function reliefVan(T) {
+  if (relief || typeof document === 'undefined') return relief;
+  let z = 11; const rnd = () => { z = (z * 16807) % 2147483647; return z / 2147483647; };
+  const maak = (teken) => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256; const g = cv.getContext('2d'); g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256); teken(g); const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t; };
+  const zeil = maak((g) => {
+    // Zachte plooien: grote, vage vlekken die over de rand doorlopen (naadloos herhalen).
+    for (let i = 0; i < 26; i++) { const x = rnd() * 256; const y = rnd() * 256; const r = 30 + rnd() * 60; const l = rnd() > 0.5 ? 255 : 0; for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) { const v = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); v.addColorStop(0, `rgba(${l},${l},${l},0.10)`); v.addColorStop(1, `rgba(${l},${l},${l},0)`); g.fillStyle = v; g.fillRect(x + dx - r, y + dy - r, 2 * r, 2 * r); } }
+    // Fijn weefsel.
+    g.globalAlpha = 0.05; g.fillStyle = '#000'; for (let i = 0; i < 256; i += 4) { g.fillRect(i, 0, 1, 256); g.fillRect(0, i, 256, 1); } g.globalAlpha = 1;
+  });
+  zeil.repeat.set(0.45, 0.45);
+  const hout = maak((g) => {
+    // Nerf: lange, onregelmatige strepen in de v-richting.
+    for (let i = 0; i < 220; i++) { const x = rnd() * 256; const l = rnd() > 0.5 ? 255 : 0; g.fillStyle = `rgba(${l},${l},${l},${0.05 + rnd() * 0.12})`; g.fillRect(x, 0, 0.6 + rnd() * 2.2, 256); }
+    for (let i = 0; i < 9; i++) { const x = rnd() * 256; const y = rnd() * 256; g.strokeStyle = 'rgba(0,0,0,0.22)'; g.beginPath(); g.ellipse(x, y, 3 + rnd() * 4, 8 + rnd() * 10, 0, 0, Math.PI * 2); g.stroke(); }
+  });
+  hout.repeat.set(3.2, 0.5);
+  relief = { zeil, hout }; return relief;
+}
+
 // Alle stukken als meshes. Geeft de groep en de klikbare doelen (mesh → data).
 export function primsGroep(T, prims, laad) { return bouw(T, prims, laad); }
 function bouw(T, prims, laad) {
   const groep = new T.Group(); const mats = new Map(); const doelen = [];
   const mat = (kleur, op = 1, extra = {}) => {
-    const k = `${kleur}|${op}|${extra.metaal ? 1 : 0}|${extra.alu ? 1 : 0}|${extra.hout ? 1 : 0}`;
+    const isHout = !!extra.hout || HOUT_KLEUREN.has(String(kleur || '').toUpperCase()); const rl = extra.uv ? reliefVan(T) : null;
+    const k = `${kleur}|${op}|${extra.metaal ? 1 : 0}|${extra.alu ? 1 : 0}|${isHout ? 1 : 0}|${rl ? 1 : 0}`;
     // PVC en doek: licht glanzend; transparant PVC en glas: glad; aluminium: geborsteld metaal; hout: mat.
     const ruw = extra.alu ? 0.34 : extra.metaal ? 0.45 : extra.hout ? 0.8 : op < 0.5 ? 0.12 : 0.62; const met = extra.alu ? 0.8 : extra.metaal ? 0.45 : 0;
     if (!mats.has(k)) {
@@ -85,9 +110,9 @@ function bouw(T, prims, laad) {
       let m;
       if (extra.alu) m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.32, metalness: 0.85, envMapIntensity: 0.85, clearcoat: 0.25, clearcoatRoughness: 0.35 });
       else if (extra.metaal) m = new T.MeshStandardMaterial({ ...basis, roughness: 0.45, metalness: 0.55, envMapIntensity: 0.55 }); // staal en verzinkt: niet uitgebleekt door de heldere lucht
-      else if (extra.hout) m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.78, envMapIntensity: 0.3, sheen: 0.25, sheenRoughness: 0.7, sheenColor: new T.Color('#F3E3C3') });
+      else if (isHout) m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.78, envMapIntensity: 0.3, sheen: 0.25, sheenRoughness: 0.7, sheenColor: new T.Color('#F3E3C3'), ...(rl ? { bumpMap: rl.hout, bumpScale: 1.4 } : {}) });
       else if (op < 0.5) m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.06, envMapIntensity: 1.7, clearcoat: 1, clearcoatRoughness: 0.04, specularIntensity: 1 });
-      else m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.58, envMapIntensity: 0.5, sheen: 0.45, sheenRoughness: 0.55, sheenColor: new T.Color('#ffffff'), clearcoat: 0.12, clearcoatRoughness: 0.6 });
+      else m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.58, envMapIntensity: 0.5, sheen: 0.45, sheenRoughness: 0.55, sheenColor: new T.Color('#ffffff'), clearcoat: 0.12, clearcoatRoughness: 0.6, ...(rl && op >= 0.9 ? { bumpMap: rl.zeil, bumpScale: 0.9 } : {}) });
       mats.set(k, m);
     }
     return mats.get(k);
@@ -115,7 +140,12 @@ function bouw(T, prims, laad) {
   for (const p of prims) {
     if (p.k === 'vlak') {
       if (!p.vul || p.w.length < 3) continue;
-      const m = new T.Mesh(veelhoek(p.w), mat(p.vul, Math.max(0.12, p.op ?? 1)));
+      // UV's in meter in het vlak zelf: u langs de eerste rand (bij wanden horizontaal), v haaks daarop.
+      const [q0, q1, q2] = p.w; const ux = q1[0] - q0[0]; const uy = q1[1] - q0[1]; const uz = (q1[2] || 0) - (q0[2] || 0); const ul = Math.hypot(ux, uy, uz) || 1;
+      const U = [ux / ul, uy / ul, uz / ul]; const w2 = [q2[0] - q0[0], q2[1] - q0[1], (q2[2] || 0) - (q0[2] || 0)]; const dU = w2[0] * U[0] + w2[1] * U[1] + w2[2] * U[2];
+      const Vr = [w2[0] - dU * U[0], w2[1] - dU * U[1], w2[2] - dU * U[2]]; const vl = Math.hypot(...Vr) || 1; const Vn = [Vr[0] / vl, Vr[1] / vl, Vr[2] / vl];
+      const uvFn = (q) => { const d = [q[0] - q0[0], q[1] - q0[1], (q[2] || 0) - (q0[2] || 0)]; return [d[0] * U[0] + d[1] * U[1] + d[2] * U[2], d[0] * Vn[0] + d[1] * Vn[1] + d[2] * Vn[2]]; };
+      const m = new T.Mesh(veelhoek(p.w, uvFn), mat(p.vul, Math.max(0.12, p.op ?? 1), { uv: true }));
       m.castShadow = (p.op ?? 1) > 0.6; m.receiveShadow = true; groep.add(m);
       if (!leeg(p.data)) { m.userData.data = p.data; doelen.push(m); }
       // Randen van panelen, kaders en ramen (geen rand voor 'vul': dat zijn naadloze vlakken).
