@@ -238,7 +238,9 @@ export default function ConceptStudio({ midden, items, elementen, elementenMap, 
   const omlaag = (e, o) => {
     if (e.button !== 0) return; e.stopPropagation(); setSel(o.id);
     if (!schrijven) return;
-    setSleep({ soort: 'verplaats', ids: leden(o).map((x) => x.id), p0: naarW(e), d: [0, 0] });
+    // Ctrl (of Cmd) + slepen = een kopie neerzetten waar je loslaat; het origineel blijft staan (één los item, geen lijn).
+    const kopie = (e.ctrlKey || e.metaKey) && !isLijn(o) && o.el && leden(o).length === 1 ? o.id : null;
+    setSleep({ soort: 'verplaats', ids: leden(o).map((x) => x.id), p0: naarW(e), d: [0, 0], kopie });
   };
   const draaiStart = (e, o) => {
     e.stopPropagation(); if (!schrijven) return;
@@ -267,7 +269,8 @@ export default function ConceptStudio({ midden, items, elementen, elementenMap, 
     };
     const los = () => {
       const s = sleepRef.current; setSleep(null); if (!s) return;
-      if (s.soort === 'verplaats' && Math.hypot(s.d[0], s.d[1]) > 0.01) verzet(s.ids, s.d);
+      if (s.soort === 'verplaats' && s.kopie && Math.hypot(s.d[0], s.d[1]) > 0.01) { const bron = objMap.get(s.kopie); if (bron) onPlaats(bron.el, naarGeo([bron.mid[0] + s.d[0], bron.mid[1] + s.d[1]]), Math.round(-((bron.hoek * 180) / Math.PI) * 10) / 10, bron.it); }
+      else if (s.soort === 'verplaats' && Math.hypot(s.d[0], s.d[1]) > 0.01) verzet(s.ids, s.d);
       if (s.soort === 'draai' && Math.abs(s.da) > 0.001) verdraai(s.ids, s.c, s.da);
     };
     window.addEventListener('pointermove', beweeg); window.addEventListener('pointerup', los);
@@ -427,7 +430,7 @@ export default function ConceptStudio({ midden, items, elementen, elementenMap, 
         </div>
         <span style={{ flex: 1 }} />
         <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en aanzichten van de zone', bezig: pdfBezig, uit: !gl || !in3D.length, onKlik: maakPdf }]} />
-        <Meer toetsen={[['Pijltjes', '10 cm verschuiven (Shift = 1 m)'], ['Alt + slepen', 'Vrij verschuiven'], ['Ctrl + C / V', 'Kopiëren en plakken op de plek van de muis'], ['Ctrl + D', 'Kopie ernaast, met dezelfde instellingen'], ['Delete', 'Weghalen'], ['Esc', 'Sluiten']]} />
+        <Meer toetsen={[['Pijltjes', '10 cm verschuiven (Shift = 1 m)'], ['Alt + slepen', 'Vrij verschuiven'], ['Ctrl + slepen', 'Kopie neerzetten'], ['Ctrl + C / V', 'Kopiëren en plakken op de plek van de muis'], ['Ctrl + D', 'Kopie ernaast, met dezelfde instellingen'], ['Delete', 'Weghalen'], ['Esc', 'Sluiten']]} />
       </div>
       <div className="fm-ws-lijf">
         <aside className="fm-ws-doeken fm-cb-links">

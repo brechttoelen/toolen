@@ -112,7 +112,7 @@ function bouw(T, prims, laad) {
       else if (extra.metaal) m = new T.MeshStandardMaterial({ ...basis, roughness: 0.5, metalness: 0.3, envMapIntensity: 0.3 }); // staal en verzinkt: niet uitgebleekt door de heldere lucht
       else if (isHout) m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.78, envMapIntensity: 0.3, sheen: 0.25, sheenRoughness: 0.7, sheenColor: new T.Color('#F3E3C3'), ...(rl ? { bumpMap: rl.hout, bumpScale: 3 } : {}) });
       else if (op < 0.5) m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.06, envMapIntensity: 1.7, clearcoat: 1, clearcoatRoughness: 0.04, specularIntensity: 1 });
-      else m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.58, envMapIntensity: 0.5, sheen: 0.45, sheenRoughness: 0.55, sheenColor: new T.Color('#ffffff'), clearcoat: 0.12, clearcoatRoughness: 0.6, ...(rl && op >= 0.9 ? { bumpMap: rl.zeil, bumpScale: 4 } : {}) });
+      else m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.58, envMapIntensity: 0.5, sheen: 0.45, sheenRoughness: 0.55, sheenColor: new T.Color('#ffffff'), clearcoat: 0.12, clearcoatRoughness: 0.6, emissive: new T.Color(kleur || '#ffffff'), emissiveIntensity: 0.07 /* zeil laat wat licht door: nooit helemaal dof in de schaduw */, ...(rl && op >= 0.9 ? { bumpMap: rl.zeil, bumpScale: 4 } : {}) });
       mats.set(k, m);
     }
     return mats.get(k);
@@ -274,9 +274,19 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
         el.appendChild(rend.domElement); rend.domElement.style.display = 'block';
         const wr = wereld(T); await sfeer(T, rend, wr, { buiten: true }); if (weg) return; const cam = new T.PerspectiveCamera(32, w / h, 0.1, 2000);
         ctl = new OrbitControls(cam, rend.domElement); ctl.enableDamping = true; ctl.dampingFactor = 0.12; ctl.maxPolarAngle = Math.PI / 2 - 0.03; ctl.screenSpacePanning = true;
-        let raf = 0; const teken = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (ctl.update()) teken(); rend.render(wr.scene, cam); }); };
+        // Schaduw in hoeken en naden (omgevingsocclusie) als nabewerking. Lukt dat niet op dit toestel, dan blijft het gewone beeld.
+        let nabew = null;
+        try {
+          const [{ EffectComposer }, { RenderPass }, { GTAOPass }, { OutputPass }] = await Promise.all([import('three/examples/jsm/postprocessing/EffectComposer.js'), import('three/examples/jsm/postprocessing/RenderPass.js'), import('three/examples/jsm/postprocessing/GTAOPass.js'), import('three/examples/jsm/postprocessing/OutputPass.js')]);
+          if (weg) return;
+          const pr = rend.getPixelRatio(); const doel = new T.WebGLRenderTarget(Math.round(w * pr), Math.round(h * pr), { type: T.HalfFloatType, samples: 4 });
+          const comp = new EffectComposer(rend, doel); comp.addPass(new RenderPass(wr.scene, cam));
+          const ao = new GTAOPass(wr.scene, cam, w, h); ao.blendIntensity = 0.85; ao.updateGtaoMaterial({ radius: 0.7, distanceExponent: 1.2, thickness: 1.2, scale: 1.1, samples: 12, screenSpaceRadius: false }); ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+          comp.addPass(ao); comp.addPass(new OutputPass()); nabew = comp;
+        } catch { nabew = null; }
+        let raf = 0; const teken = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (ctl.update()) teken(); if (nabew) { try { nabew.render(); return; } catch { nabew = null; } } rend.render(wr.scene, cam); }); };
         ctl.addEventListener('change', teken);
-        ro = new ResizeObserver(() => { const W = el.clientWidth || 600; const H = el.clientHeight || 400; rend.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); teken(); }); ro.observe(el);
+        ro = new ResizeObserver(() => { const W = el.clientWidth || 600; const H = el.clientHeight || 400; rend.setSize(W, H); nabew?.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); teken(); }); ro.observe(el);
         const tl = new T.TextureLoader(); tl.setCrossOrigin('anonymous'); const tex = new Map();
         const laad = (href, zet) => { if (tex.has(href)) { zet(tex.get(href)); return; } tl.load(href, (tx) => { tx.colorSpace = T.SRGBColorSpace; tex.set(href, tx); zet(tx); teken(); }); };
         api.current = { T, ...wr, cam, ctl, rend, teken, laad, groep: null, doelen: [] };
