@@ -273,6 +273,7 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
   const telling = wandTelling(pts.slice(1).map((p, k) => Math.hypot(p[0] - pts[k][0], p[1] - pts[k][1])), it, el);
   const voorraad = totaalTelling || telling;
   const sleutels = [...new Set([...Object.keys(I.voorraad), ...Object.keys(voorraad)])].sort();
+  const tekort = sleutels.filter((k) => I.voorraad[k] != null && (voorraad[k] || 0) > I.voorraad[k]).length;
   // Terug en opnieuw binnen de wandbouwer: elke wijziging bewaart de vorige stand.
   const terugL = useRef([]); const vooruitL = useRef([]); const [, setTik] = useState(0);
   const P0 = pts.length >= 2 ? pts : [[0, 0], [1, 0]];
@@ -423,7 +424,10 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
       <div className="fm-ws-kop">
         <TerugKnop onClick={onSluit} />
         <strong title={el.naam}>Wandbouwer · {it?.naam || el.naam}</strong>
-        <span className="fm-sub">{blokken.length} frames · {mm(totH)} mm hoog{isVrij(it) ? '' : ' · gevuld volgens de getekende lijn'}</span>
+        <span className="fm-sub">{blokken.length} frames · {(totH / 1000).toLocaleString('nl-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m hoog{isVrij(it) ? '' : ' · gevuld volgens de getekende lijn'}</span>
+        <div className="fm-segment fm-sb-stappen" role="tablist" aria-label="Stap">
+          {[['frames', '1 Bouwen'], ['doeken', '2 Branding'], ['nakijken', '3 Nakijken']].map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'aan' : ''} onClick={() => setTab(k)}>{n}{k === 'nakijken' && tekort > 0 && <i className="fm-badge">{tekort}</i>}</button>)}
+        </div>
         <span style={{ flex: 1 }} />
         {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Terug (Ctrl + Z)" aria-label="Terug" onClick={terug}>↶</button>}
         {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}>↷</button>}
@@ -431,11 +435,12 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
       </div>
       <div className="fm-ws-lijf">
         <aside className="fm-ws-doeken">
-          <div className="fm-segment fm-ws-tabs" role="tablist">
-            <button role="tab" aria-selected={tab === 'frames'} className={tab === 'frames' ? 'aan' : ''} onClick={() => setTab('frames')}>Frames</button>
-            <button role="tab" aria-selected={tab === 'doeken'} className={tab === 'doeken' ? 'aan' : ''} onClick={() => setTab('doeken')}>Doeken</button>
-          </div>
-          {tab === 'frames' ? (
+          {tab === 'nakijken' && <>
+            <div className="fm-kop">Nakijken</div>
+            {tekort === 0 && <div className="fm-sub">Geen meldingen.</div>}
+            {sleutels.filter((k) => I.voorraad[k] != null && (voorraad[k] || 0) > I.voorraad[k]).map((k) => { const [b2, h2] = k.split('x').map(Number); return <div key={k} className="fm-melding">Frame {mm(b2)} × {mm(h2)}: {voorraad[k]} nodig, {I.voorraad[k]} in voorraad.</div>; })}
+          </>}
+          {tab === 'nakijken' ? null : tab === 'frames' ? (
             <>
               <div className="fm-sub">{plaats ? 'Klik om te plaatsen' : 'Kies een frame en zet het neer'}<Info>{plaats ? 'R = draaien · Enter of Esc = stoppen.' : 'Bij het uiteinde van een frame bepaalt de muis de richting: rechtdoor of een hoek.'}</Info></div>
               <div className="fm-ws-bib">
@@ -545,7 +550,7 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
           <Blok titel="Voorraad" vast info={totaalTelling ? 'Nodig in dit plan tegenover wat in voorraad is.' : 'Nodig tegenover wat in voorraad is.'}>
             {sleutels.map((k) => {
               const [b, hh] = k.split('x').map(Number); const n = voorraad[k] || 0; const max = I.voorraad[k]; const te = max != null && n > max;
-              return <Rij key={k} label={`${mm(b)} × ${mm(hh)}`} sub={te ? `${n - max} te weinig` : null} waarde={<span className={te ? 'fm-waarsch' : !n ? 'fm-sub' : ''}>{n}{max != null ? ` / ${max}` : ''}</span>} />;
+              return <Rij key={k} label={`${mm(b)} × ${mm(hh)}`} sub={te ? `${n - max} te weinig` : null} waarde={<span className={te ? 'fm-waarsch' : !n ? 'fm-sub' : ''}>{n} nodig{max != null ? ` · ${max} in voorraad` : ''}</span>} />;
             })}
           </Blok>
         </aside>

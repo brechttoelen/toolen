@@ -7,7 +7,10 @@ import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import TerugKnop from './TerugKnop';
 import { useBouwerSchild, schildProps } from './bouwerschild';
-import { DoekKnop } from './doekkiezer';
+import { DoekKnop, DoekTegels } from './doekkiezer';
+import Info from './info';
+import Blok from './blok';
+import { KiesRij } from './paneelstijl';
 import { PLAATSINGEN, STARTEN } from './doekbeeld';
 import { wandPunten } from './WandStudio';
 import { webglKan } from './StellingStudio';
@@ -43,6 +46,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
   const [sel, setSel] = useState([]); const [selDoek, setSelDoek] = useState(null); const [doekKant, setDoekKant] = useState('voor');
   const [spook, setSpook] = useState(null); const [tip, setTip] = useState('');
   const [maatP, setMaatP] = useState({ W: 4, H: 3, D: 3, n: 3, onder: false });
+  const [scherm, setScherm] = useState('bouwen'); const [ontw, setOntw] = useState(''); // stap en het gekozen ontwerp (Branding)
   const [beeld, setBeeld] = useState(false); const [gl, setGl] = useState(false); useEffect(() => { setGl(webglKan()); }, []);
   const [pdfBezig, setPdfBezig] = useState(false);
   const terugL = useRef([]); const vooruitL = useRef([]); const [, setTik] = useState(0);
@@ -95,7 +99,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
     if (!keuze) return null; const doel = doelLangs(keuze.a, g.q[AS[keuze.a]], keuze.sg, keuze.t); return doel ? { ...keuze, doel } : null;
   };
   const onSleep = (fase, i, muis, hulp) => {
-    if (fase === 'zweef' || !schrijven) return;
+    if (fase === 'zweef' || !schrijven || scherm !== 'bouwen') return; // tekenen kan enkel in stap Bouwen
     if (!sleep.current) { const b = beginVan(i, muis, hulp); if (!b) return; sleep.current = { ...b, m0: hulp.S(naarW(b.p)) }; }
     const g = sleep.current; const k = kies(g, muis, hulp);
     if (fase === 'sleep') {
@@ -118,6 +122,20 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
     sleep.current = null; setSpook(null); setSelDoek(null);
     if (i == null) { if (!meer) setSel([]); return; }
     const k = stukken[i]?.lijn; if (!k) return;
+    if (scherm === 'branding') {
+      // Zoals de stellingbouwer: ontwerp gekozen, klik een ligger = doek eronder. Shift = één doek over de hele lijn.
+      setSel([]);
+      const e = uitSleutel(k); if (e.a === 'z') { setTip('Klik een ligger: het doek komt eronder. Poten dragen geen doek.'); return; }
+      const c = AS[e.a]; let i0 = e.q[c]; let i1 = e.q[c] + 1;
+      if (meer) { const set = new Set(R.lijnen); const heeft = (n) => { const q = [...e.q]; q[c] = n; return set.has(sleutel(e.a, q)); }; while (heeft(i0 - 1)) i0--; while (heeft(i1)) i1++; }
+      const vr = rijVan(Array.from({ length: i1 - i0 }, (_, n) => { const q = [...e.q]; q[c] = i0 + n; return sleutel(e.a, q); }));
+      if (!vr) { setTip('Op de vloer kan geen doek: klik een ligger die boven de grond hangt.'); return; }
+      const al = doekLijst.find((d) => d.vak && d.vak.as === vr.as && d.vak.vast === vr.vast && d.vak.k === vr.k && d.vak.i0 < vr.i1 && d.vak.i1 > vr.i0);
+      if (al) { if (schrijven && ontw && al.voor !== ontw) zetDoeken(doekLijst.map((d) => (d.id === al.id ? { ...d, voor: ontw } : d))); setSelDoek(al.id); setDoekKant('voor'); return; }
+      if (!schrijven) return;
+      const d = { ...nieuwDoek(vr), voor: ontw || null }; zetDoeken([...doekLijst, d]); setSelDoek(d.id); setDoekKant('voor'); setTip('');
+      return;
+    }
     setSel((s0) => (meer ? (s0.includes(k) ? s0.filter((x) => x !== k) : [...s0, k]) : [k]));
   };
   const weg = () => { if (!sel.length) return; const r = haalWeg(R, sel, doekLijst, B); setSel([]); bewaar(r.R, r.doeken); };
@@ -155,12 +173,15 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
   const selSet = new Set(sel); const selI = stukken.filter((x) => selSet.has(x.lijn)).map((x) => x.i);
   const dk = selDoek ? doekLijst.find((d) => d.id === selDoek) : null; const dkNu = selDoek ? doekenNu.find((d) => d.id === selDoek) : null;
   // Doek onder de gekozen liggers: ze moeten op één rij liggen.
-  const rij = (() => {
-    if (!sel.length) return null; const es = sel.map(uitSleutel); const a = es[0].a; if (a === 'z' || !es.every((e) => e.a === a && e.q[2] === es[0].q[2] && e.q[a === 'x' ? 1 : 0] === es[0].q[a === 'x' ? 1 : 0])) return null;
+  const rijVan = (lijst) => {
+    if (!lijst.length) return null; const es = lijst.map(uitSleutel); const a = es[0].a; if (a === 'z' || !es.every((e) => e.a === a && e.q[2] === es[0].q[2] && e.q[a === 'x' ? 1 : 0] === es[0].q[a === 'x' ? 1 : 0])) return null;
     const is = es.map((e) => e.q[AS[a]]).sort((p, q) => p - q); if (is.some((v, n) => n && v !== is[n - 1] + 1)) return null;
     if (es[0].q[2] === 0) return null;
     return { as: a, vast: es[0].q[a === 'x' ? 1 : 0], i0: is[0], i1: is[is.length - 1] + 1, k: es[0].q[2] };
-  })();
+  };
+  const rij = rijVan(sel);
+  const naarStap = (k) => { setScherm(k); setSel([]); setTip(''); setBeeld(k === 'nakijken' && gl); if (k !== 'branding') setSelDoek(null); };
+  const ontwNaam = (id) => (id ? ontwerpen.find((o) => o.id === id)?.naam || 'Ontwerp' : 'Wit canvas');
   const nieuwDoek = (vak) => ({ id: nieuwId(), vak, wijze: 'in', voor: null, achter: null });
   const maakPdf = async () => {
     if (pdfBezig) return; setPdfBezig(true);
@@ -182,7 +203,9 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
         <TerugKnop onClick={onSluit} />
         <strong title={el.naam}>Trussbouwer · {it?.naam || el.naam}</strong>
         <span className="fm-sub">{stukken.length ? `${getal(buiten[0])} × ${getal(Math.max(B, buiten[1]))} × ${getal(totH)} m · ${getal(metr)} m truss` : 'Nog leeg'}</span>
-        {gl && <div className="fm-segment" role="group" aria-label="Weergave"><button type="button" className={!beeld ? 'aan' : ''} onClick={() => setBeeld(false)}>Bouwen</button><button type="button" className={beeld ? 'aan' : ''} title="Echte 3D met licht en schaduw (bekijken)" onClick={() => setBeeld(true)}>3D-beeld</button></div>}
+        <div className="fm-segment fm-sb-stappen" role="tablist" aria-label="Stap">
+          {[['bouwen', '1 Bouwen'], ['branding', '2 Branding'], ['nakijken', '3 Nakijken']].map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={scherm === k} className={scherm === k ? 'aan' : ''} onClick={() => naarStap(k)}>{n}{k === 'nakijken' && meldingen.length > 0 && <i className="fm-badge">{meldingen.length}</i>}</button>)}
+        </div>
         <span style={{ flex: 1 }} />
         <button className="fm-knop klein" disabled={pdfBezig || !stukken.length} title="Eén PDF met de 3D-weergave, het grondplan en de vier aanzichten met maatlijnen" onClick={maakPdf}>{pdfBezig ? 'PDF maken…' : 'PDF'}</button>
         {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Terug (Ctrl + Z)" aria-label="Terug" onClick={terug}>↶</button>}
@@ -190,6 +213,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
       </div>
       <div className="fm-ws-lijf">
         <aside className="fm-ws-doeken">
+          {scherm === 'bouwen' && <>
           <div className="fm-kop">Begin met een vorm</div>
           <div className="fm-ws-maat">{veld('Breedte', 'W')}{veld('Hoogte', 'H')}</div>
           <div className="fm-ws-maat">{veld('Diepte', 'D')}{veld('Vakken', 'n', 1, 1)}</div>
@@ -201,16 +225,25 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
             <button className="fm-knop klein" disabled={!schrijven} title="Eén poot" onClick={() => begin(vormToren(maatP.H))}>Toren</button>
             <button className="fm-knop klein" disabled={!schrijven} title="Eén ligger op de vloer" onClick={() => begin(vormLigger(maatP.W))}>Ligger</button>
           </div>
-          <div className="fm-sub">Maten = lengte truss per vak; de blokken ({Math.round(B * 100)} cm) komen erbij.</div>
-          <div className="fm-kop">Verder tekenen</div>
-          <div className="fm-sub">Sleep vanaf een poot, ligger of blok in de richting waar je wil bouwen: opzij, naar voor of achter, omhoog of omlaag. Je komt vanzelf uit op de volgende as of op de vloer; verder slepen maakt een nieuw vak per 0,5 m.</div>
-          <div className="fm-sub">Halverwege een poot of ligger beginnen kan ook: daar komt dan een blok, in alle evenwijdige stukken tegelijk.</div>
-          <div className="fm-sub">Klik = kiezen · Shift + klik = meer · Delete = weg. Stukken, blokken en baseplates rekent de bouwer zelf uit.</div>
+          <div className="fm-sub">Verder tekenen<Info>Maten = lengte truss per vak; de blokken ({Math.round(B * 100)} cm) komen erbij. Sleep vanaf een poot, ligger of blok in de richting waar je wil bouwen: opzij, naar voor of achter, omhoog of omlaag. Je komt vanzelf uit op de volgende as of op de vloer; verder slepen maakt een nieuw vak per 0,5 m. Halverwege een poot of ligger beginnen kan ook: daar komt dan een blok, in alle evenwijdige stukken tegelijk. Klik = kiezen, Shift + klik = meer, Delete = weg. Stukken, blokken en baseplates rekent de bouwer zelf uit.</Info></div>
+          </>}
+          {scherm === 'branding' && <>
+            <div className="fm-kop">Ontwerpen</div>
+            <div className="fm-sub">Kies een ontwerp en klik een ligger<Info>Kies een ontwerp (of Wit canvas om enkel de maat te reserveren) en klik in beeld op een ligger: het doek komt eronder, tot de ligger eronder of de vloer. Shift + klik = één doek over de hele lijn. Klik een doek in beeld of in de lijst rechts om het bij te stellen.</Info></div>
+            <DoekTegels strook doeken={ontwerpen} drager="truss" waarde={ontw || null} planId={it.plan_id} schrijven={schrijven} geenLabel="Wit canvas" onKies={(id) => setOntw(id || '')} />
+          </>}
+          {scherm === 'nakijken' && <>
+            <div className="fm-kop">Nakijken</div>
+            {meldingen.length === 0 && <div className="fm-sub">Geen meldingen.</div>}
+            {meldingen.map((m, k) => <button key={k} type="button" className={`fm-melding ${m.soort === 'fout' ? 'fout' : ''}`} style={{ textAlign: 'left', border: 0, cursor: 'pointer', width: '100%' }} onClick={() => { naarStap('bouwen'); setSel([...new Set(stukken.filter((x) => m.ids.includes(x.id)).map((x) => x.lijn))]); }}>{m.tekst}</button>)}
+            {doekLijst.filter((d) => !d.voor && !d.achter).length > 0 && <div className="fm-melding">{doekLijst.filter((d) => !d.voor && !d.achter).length} {doekLijst.filter((d) => !d.voor && !d.achter).length === 1 ? 'doek heeft' : 'doeken hebben'} nog geen ontwerp.</div>}
+            <button className="fm-knop" disabled={pdfBezig || !stukken.length} onClick={maakPdf}>{pdfBezig ? 'PDF maken…' : 'PDF met 3D, grondplan en aanzichten'}</button>
+          </>}
           {start?.omgezet && !opgeslagen && <div className="fm-melding" style={{ marginTop: 8 }}>Deze truss komt uit de oude bouwer en is omgezet naar lijnen. Kijk na of alles klopt; pas bij je eerste wijziging wordt hij zo bewaard.</div>}
         </aside>
         <div className="fm-ws-zicht">
           {beeld && drieP && <div style={{ position: 'absolute', inset: 0, zIndex: 5, background: '#EEF1F4' }}><DrieGL prims={drieP} /></div>}
-          <Zicht stukken={stukken} doeken={doekenNu} doekMap={doekMap} selDoek={selDoek} onDoekKlik={(id, k) => { setSel([]); setSelDoek(id); setDoekKant(k || 'voor'); }} zwart={zwart} hoek={hoek + hoekBij} kantel={kantel} sel={selI} spook={spook} zoom={zoom} vast={!!spook} blokGrijp={schrijven}
+          <Zicht stukken={stukken} doeken={doekenNu} doekMap={doekMap} selDoek={selDoek} onDoekKlik={(id, k) => { if (scherm === 'bouwen') naarStap('branding'); setSel([]); setSelDoek(id); setDoekKant(k || 'voor'); if (scherm === 'branding' && schrijven && ontw) { const d0 = doekLijst.find((d) => d.id === id); const kant = k || 'voor'; if (d0 && d0[kant] !== ontw) zetDoeken(doekLijst.map((d) => (d.id === id ? { ...d, [kant]: ontw } : d))); } }} zwart={zwart} hoek={hoek + hoekBij} kantel={kantel} sel={selI} spook={spook} zoom={zoom} vast={!!spook} blokGrijp={schrijven && scherm === 'bouwen'}
             onKlik={onKlik} onSleep={onSleep} onDraai={(a, b) => { setHoek(a - hoekBij); setKantel(b); }} onZoom={(k) => setZoom((z) => Math.max(0.2, Math.min(8, z * k)))} passTik={passTik} />
           <div className="fm-ws-hoeken" role="group" aria-label="Kijkhoek">
             <button onClick={() => { setHoek(0); setKantel(8); }}>Voor</button>
@@ -219,7 +252,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
             <button onClick={() => { setHoek(0); setKantel(80); }}>Boven</button>
             <button onClick={() => { setZoom(1); setPassTik((x) => x + 1); }} title="Alles in beeld">Passend</button>
           </div>
-          <div className="fm-ws-tip fm-sub">{tip || (stukken.length ? 'Sleep vanaf de truss = tekenen · naast de truss slepen = draaien · rechts slepen = verschuiven · scrollen = zoomen' : 'Kies links een vorm om te beginnen')}</div>
+          <div className="fm-ws-tip fm-sub">{tip || (scherm === 'branding' ? 'Klik een ligger = doek eronder · Shift + klik = over de hele lijn · klik een doek = bijstellen' : stukken.length ? 'Sleep vanaf de truss = tekenen · naast de truss slepen = draaien · rechts slepen = verschuiven · scrollen = zoomen' : 'Kies links een vorm om te beginnen')}</div>
         </div>
         <aside className="fm-ws-rechts">
           {stukken.length > 0 && (
@@ -235,12 +268,14 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
               <div className="fm-sub">Lengte truss per vak (per 0,5 m). Alles wat op die as staat past zich mee aan.</div>
             </div>
           )}
-          {schrijven && stukken.length > 0 && !sel.length && !selDoek && (
-            <div className="fm-tr-maat">
-              <div className="fm-kop">Doeken{doekLijst.length ? ` · ${doekLijst.length}` : ''}</div>
-              <div className="fm-sub">Klik in <b>Bouwen</b> op een ligger (bv. de bovenligger), kies eventueel <b>Hele lijn</b>, en daarna <b>Doek eronder</b> of <b>Doek per vak</b>. Klik op een doek om er een ontwerp aan te geven.</div>
-              {beeld && <button type="button" className="fm-knop klein" style={{ alignSelf: 'flex-start' }} onClick={() => setBeeld(false)}>Naar Bouwen</button>}
-            </div>
+          {(scherm === 'branding' || doekLijst.length > 0) && scherm !== 'nakijken' && (
+            <Blok titel="Doeken" vast teller={doekLijst.length || null}>
+              {doekLijst.length === 0 && <span className="fm-sub">Nog geen doeken.</span>}
+              {doekLijst.map((d, n) => { const nu = doekenNu.find((x) => x.id === d.id); return (
+                <KiesRij key={d.id} label={`Doek ${n + 1}`} sub={[ontwNaam(d.voor || d.achter), nu ? `${getal(nu.s1 - nu.s0)} × ${getal(nu.z1 - nu.z0)} m` : ''].filter(Boolean).join(' · ')} aan={selDoek === d.id}
+                  onWissel={() => { if (scherm !== 'branding') naarStap('branding'); setSel([]); setSelDoek(selDoek === d.id ? null : d.id); setDoekKant('voor'); }} />
+              ); })}
+            </Blok>
           )}
           {sel.length > 0 && (
             <>
@@ -248,7 +283,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
               {schrijven && (
                 <div className="fm-ws-acties">
                   <button className="fm-knop klein" title="Alle stukken in het verlengde erbij kiezen" onClick={heleLijn}>Hele lijn</button>
-                  {rij && <button className="fm-knop klein" title="Eén doek onder de gekozen ligger(s), tot de ligger eronder of de vloer" onClick={() => { const d = nieuwDoek(rij); zetDoeken([...doekLijst, d]); setSel([]); setSelDoek(d.id); }}>Doek eronder</button>}
+                  {rij && <button className="fm-knop klein" title="Eén doek onder de gekozen ligger(s), tot de ligger eronder of de vloer" onClick={() => { const d = nieuwDoek(rij); zetDoeken([...doekLijst, d]); naarStap('branding'); setSelDoek(d.id); }}>Doek eronder</button>}
                   {rij && rij.i1 - rij.i0 > 1 && <button className="fm-knop klein" title="Een doek per vak" onClick={() => { const l = []; for (let i = rij.i0; i < rij.i1; i++) l.push(nieuwDoek({ ...rij, i0: i, i1: i + 1 })); zetDoeken([...doekLijst, ...l]); setSel([]); setSelDoek(l[0].id); }}>Doek per vak ({rij.i1 - rij.i0})</button>}
                   <button className="fm-knop klein" style={{ color: '#B4123A' }} title="Wissen (Delete)" onClick={weg}>Weg</button>
                 </div>

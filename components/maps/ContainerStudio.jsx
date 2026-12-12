@@ -60,6 +60,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
   const [gevelSel, setGevelSel] = useState(null); // gekozen deur of raam van de gekozen unit
   useEffect(() => { setGevelSel(null); }, [sel]);
   const [zicht, setZicht] = useState('plan'); // plan (2D, bouwen) of 3d (bekijken)
+  const [stap, setStap0] = useState('bouwen'); // Bouwen, Branding, Nakijken: zoals de andere bouwers
   const [verd, setVerd] = useState(0);
   const [melding, setMelding] = useState(''); useEffect(() => { if (!melding) return undefined; const t = setTimeout(() => setMelding(''), 4000); return () => clearTimeout(t); }, [melding]);
   const g = groep.find((x) => x.it.id === sel) || groep[0];
@@ -180,7 +181,10 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
         <TerugKnop onClick={onSluit} />
         <strong>Containerbouwer{it?.naam ? ` · ${it.naam}` : ''}</strong>
         <span className="fm-sub">{groep.filter((x) => !x.trap && !x.auto).length === 1 ? '1 unit' : `${groep.filter((x) => !x.trap && !x.auto).length} units`} · {hoog} hoog · ± {getal(kw)} kW</span>
-        <div className="fm-segment" role="group" aria-label="Weergave"><button type="button" className={zicht === 'plan' ? 'aan' : ''} onClick={() => setZicht('plan')}>Plan</button><button type="button" className={zicht === '3d' ? 'aan' : ''} disabled={!gl} title="3D om te bekijken" onClick={() => setZicht('3d')}>3D</button></div>
+        <div className="fm-segment fm-sb-stappen" role="tablist" aria-label="Stap">
+          {[['bouwen', '1 Bouwen'], ['branding', '2 Branding'], ['nakijken', '3 Nakijken']].map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={stap === k} className={stap === k ? 'aan' : ''} onClick={() => { setStap0(k); setZicht(k === 'nakijken' && gl ? '3d' : 'plan'); }}>{n}{k === 'nakijken' && meldingen.length > 0 && <i className="fm-badge">{meldingen.length}</i>}</button>)}
+        </div>
+        <div className="fm-segment" role="group" aria-label="Weergave"><button type="button" className={zicht === 'plan' ? 'aan' : ''} onClick={() => setZicht('plan')}>Boven</button><button type="button" className={zicht === '3d' ? 'aan' : ''} disabled={!gl} title="3D om te bekijken" onClick={() => setZicht('3d')}>3D</button></div>
         <span style={{ flex: 1 }} />
         <button className="fm-knop klein" disabled={!gl} onClick={maakPdf}>PDF</button>
       </div>
@@ -234,7 +238,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
             {!g.trap && !g.auto && (() => {
               const br = g.it.velden?.branding || {}; const zet = (w) => onActie('unit-branding', { _it: g.it.id, branding: { ...br, ...w } });
               return (
-                <details className="fm-sectie" open={Object.values(br).some(Boolean)} style={{ margin: '8px 0' }}>
+                <details className="fm-sectie" hidden={stap === 'nakijken'} open={stap === 'branding' || Object.values(br).some(Boolean)} style={{ margin: '8px 0' }}>
                   <summary><b>Branding</b></summary>
                   <label className="fm-sub" style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '6px 0' }}>Kleur wanden
                     <input type="color" value={br.kleur || '#E4E3DD'} onChange={(e) => zet({ kleur: e.target.value })} />
@@ -268,7 +272,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
                 setMelding('Geen plaats meer op de wanden van deze unit.');
               };
               return (
-                <details className="fm-sectie" open style={{ margin: '8px 0' }}>
+                <details className="fm-sectie" hidden={stap !== 'bouwen'} open style={{ margin: '8px 0' }}>
                   <summary><b>Deuren en ramen</b></summary>
                   <div className="fm-cb-zijden" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
                     {['deur', 'deur2', 'raam', 'glas'].map((k) => <button key={k} type="button" className="fm-knop klein" onClick={() => erbij(k)}>+ {GEVEL_SOORTEN[k].naam}</button>)}
