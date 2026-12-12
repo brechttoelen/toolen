@@ -919,7 +919,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
               </div>
             )}
             <TentDrie it={it} el={el} tent={t} groep={groep} items={items} doekMap={doekMap} vloer={vloer} gekozen={gekozen} gekozenPan={gekozenPan} kies={klik} dakKies={scherm === 'bouwen' ? (i) => { setGekozen(null); setGekozenPan(null); setGekozenDak(i); } : () => setGekozen(null)} zicht={KIJK_T[kijk]} gekozenDak={gekozenDak} sleepInter={schrijven && m.n > 1 && modulair ? verplaatsInter : null} drop={schrijven ? drop : undefined} kiesLid={kiesLid ? (k, d) => kiesLid(groep?.[k]?.it?.id, { scherm, wand, bereik, ontwerp, klik: d || null }) : null} />
-            {zicht === '3d' && <div className="fm-ws-hoeken" role="group" aria-label="Aanzicht">{[['vrij', '3D'], ['boven', 'Boven'], ['V', 'Voor'], ['A', 'Achter'], ['L', 'Links'], ['R', 'Rechts']].map(([k, n]) => <button key={k} type="button" className={kijk === k ? 'aan' : ''} onClick={() => setKijk(k)}>{n}</button>)}</div>}
+            {zicht === '3d' && <div className="fm-ws-hoeken" role="group" aria-label="Aanzicht">{[['vrij', '3D'], ['boven', 'Boven'], ['V', 'Voor'], ['A', 'Achter'], ['L', 'Links'], ['R', 'Rechts']].map(([k, n]) => <button key={k} type="button" className={kijk === k ? 'aan' : ''} onClick={() => (k === 'boven' && scherm === 'bouwen' ? setZicht('boven') : setKijk(k))}>{n}</button>)}</div>}
           </div>
         </div>
         <aside className="fm-ws-rechts">

@@ -179,6 +179,7 @@ export function tentFoto(prims, sleutel, { b = 640, h = 360, hoek = 32, kantel =
 //   fase 'beweeg' | 'los'; grond = [x, y] in meters (zelfde assen als de prims); hit = data onder de muis (zonder het versleepte stuk).
 // dropVrij(fase, grond, hit) = iets uit het palet over de grond slepen ('over') of loslaten ('los'). bevries = standpunt niet aanpassen.
 export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter = null, gekozen = null, hoek = 32, kantel = 24, onOver = null, sleepVrij = null, dropVrij = null, bevries = false }) {
+  const stand = useRef([hoek, kantel]); // de gevraagde kijkhoek, ook voor de knop Passend
   const ref = useRef(null); const api = useRef(null); const [klaar, setKlaar] = useState(false); const [fout, setFout] = useState('');
   useEffect(() => {
     let weg = false; let rend = null; let ro = null; let ctl = null;
@@ -215,14 +216,14 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
     const { c, r } = omkader(a.T, a, groep);
     if (vast) { a.grond.position.copy(a.vasteGrond.p); a.grond.scale.copy(a.vasteGrond.s); zonLaag(a, a.vasteGrond.c, a.vasteGrond.r); }
     else { zonLaag(a, c, r); if (a.grond) a.vasteGrond = { p: a.grond.position.clone(), s: a.grond.scale.clone(), c: c.clone(), r }; }
-    a.thuis = () => { standpunt(a.cam, c, r, hoek, kantel); a.ctl.target.copy(c); a.ctl.update(); a.teken(); };
+    a.thuis = (h = stand.current[0], k = stand.current[1]) => { standpunt(a.cam, c, r, h, k); a.ctl.target.copy(c); a.ctl.update(); a.teken(); };
     // Opnieuw in beeld brengen als het geheel duidelijk groter of kleiner wordt, of verschuift (bv. een unit erbij).
     const weg = a.vorigeC ? c.distanceTo(a.vorigeC) : 0;
     if (eerste.current || (!bevries && a.vorigeR && (r > a.vorigeR * 1.2 || r < a.vorigeR / 1.6 || weg > a.vorigeR * 0.35))) { eerste.current = false; a.thuis(); a.vorigeR = r; a.vorigeC = c.clone(); }
     a.teken();
   }, [klaar, prims]); // eslint-disable-line react-hooks/exhaustive-deps
   const vorigStand = useRef(`${hoek}|${kantel}`);
-  useEffect(() => { const k = `${hoek}|${kantel}`; if (k === vorigStand.current) return; vorigStand.current = k; api.current?.thuis?.(); }, [hoek, kantel, klaar]);
+  useEffect(() => { stand.current = [hoek, kantel]; const k = `${hoek}|${kantel}`; if (k === vorigStand.current) return; vorigStand.current = k; api.current?.thuis?.(hoek, kantel); }, [hoek, kantel, klaar]);
 
   const kiesRef = useRef(kies); kiesRef.current = kies;
   const dropRef = useRef(drop); dropRef.current = drop;
