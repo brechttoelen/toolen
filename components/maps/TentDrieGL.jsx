@@ -31,7 +31,7 @@ export function buitenBeeld(T, w) {
     // Fijne korrel zoals asfalt of verdichte steenslag, zodat de grond geen egaal vlak is.
     const korrel = doekje(T, 256, 256, (g, b, h) => { g.fillStyle = '#C4C8CD'; g.fillRect(0, 0, b, h); let z = 7; const rnd = () => { z = (z * 16807) % 2147483647; return z / 2147483647; }; for (let i = 0; i < 9000; i++) { const l = 176 + Math.floor(rnd() * 44); g.fillStyle = `rgba(${l},${l + 2},${l + 5},${0.25 + rnd() * 0.35})`; g.fillRect(rnd() * b, rnd() * h, 1 + rnd() * 1.6, 1 + rnd() * 1.6); } });
     korrel.wrapS = korrel.wrapT = T.RepeatWrapping; korrel.repeat.set(1, 1); korrel.anisotropy = 4;
-    w.grond.material.map = korrel; w.grond.material.color.set('#ffffff'); w.grond.material.roughness = 0.96; w.grond.material.envMapIntensity = 0.1; /* de grond blijft neutraal grijs, geen blauwe zweem van de lucht */ w.grond.material.needsUpdate = true;
+    w.grond.material.map = korrel; w.grond.material.color.set('#ffffff'); w.grond.material.roughness = 0.96; w.grond.material.envMapIntensity = 0.55; /* iets minder lucht op de grond: neutraal grijs, geen blauwe zweem */ w.grond.material.needsUpdate = true;
     // De grond wordt per bouwer geschaald: het korrelpatroon herhaalt om de 3 m.
     w.grond.onBeforeRender = () => { korrel.repeat.set(Math.max(1, w.grond.scale.x / 3), Math.max(1, w.grond.scale.y / 3)); };
   }
@@ -45,10 +45,10 @@ export async function sfeer(T, rend, w, { grond = '#C9CDD2', buiten = false } = 
     if (buiten) {
       // Spiegelingen van een buitenlucht in plaats van een studio: blauwe koepel, lichte horizon, warme grond en een heldere zonvlek.
       const om = new T.Scene(); const g = new T.SphereGeometry(50, 32, 16); const kl = []; const p = g.attributes.position; const c = new T.Color();
-      for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 50; if (y > 0) c.set('#A3C0E0').lerp(new T.Color('#EAF1F8'), Math.pow(1 - y, 2.2)); else c.set('#B9B5AC').lerp(new T.Color('#EAF1F8'), Math.pow(1 + y, 6)); kl.push(c.r, c.g, c.b); }
+      for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 50; if (y > 0) c.set('#B7CCE3').lerp(new T.Color('#EAF1F8'), Math.pow(1 - y, 2.2)); else c.set('#B9B5AC').lerp(new T.Color('#EAF1F8'), Math.pow(1 + y, 6)); kl.push(c.r * 1.7, c.g * 1.7, c.b * 1.7); } // helder genoeg om, zoals een studio-omgeving, ook als omgevingslicht te dienen
       g.setAttribute('color', new T.Float32BufferAttribute(kl, 3)); om.add(new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide })));
       const zonV = new T.Mesh(new T.SphereGeometry(3.2, 16, 12), new T.MeshBasicMaterial({ color: new T.Color(18, 16.5, 14) })); zonV.position.set(24, 28, 20); om.add(zonV);
-      w.scene.environment = pm.fromScene(om, 0.02).texture; w.scene.environmentIntensity = 0.5; g.dispose();
+      w.scene.environment = pm.fromScene(om, 0.02).texture; w.scene.environmentIntensity = 0.6; g.dispose();
     } else {
       const { RoomEnvironment } = await import('three/examples/jsm/environments/RoomEnvironment.js');
       w.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; w.scene.environmentIntensity = 0.45;
@@ -61,7 +61,7 @@ export async function sfeer(T, rend, w, { grond = '#C9CDD2', buiten = false } = 
   if (w.grond?.material) { w.grond.material.color.set(grond); w.grond.material.roughness = 1; }
   if (buiten) {
     // Fotorealistischer: koel hemellicht tegenover warm zonlicht, zachtere en scherper getekende schaduw, lucht, horizon en korrelige grond.
-    w.scene.traverse((o) => { if (o.isHemisphereLight) { o.color.set('#DCE9F8'); o.groundColor?.set('#9A958C'); o.intensity = 0.7; } if (o.isDirectionalLight) { o.intensity = 2.9; o.color.set('#FFF1DC'); o.shadow.mapSize.set(4096, 4096); o.shadow.radius = 3.5; o.shadow.bias = -0.0005; o.shadow.normalBias = 0.03; } });
+    w.scene.traverse((o) => { if (o.isHemisphereLight) { o.color.set('#DCE9F8'); o.groundColor?.set('#9A958C'); o.intensity = 0.85; } if (o.isDirectionalLight) { o.intensity = 2.9; o.color.set('#FFF1DC'); o.shadow.mapSize.set(4096, 4096); o.shadow.radius = 3.5; o.shadow.bias = -0.0005; o.shadow.normalBias = 0.03; } });
     rend.toneMappingExposure = 0.98;
     try { buitenBeeld(T, w); } catch { /* zonder canvas: het gewone beeld */ }
   }
