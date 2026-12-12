@@ -255,7 +255,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
           <div className="fm-ws-tip fm-sub">{tip || (scherm === 'branding' ? 'Klik een ligger = doek eronder · Shift + klik = over de hele lijn · klik een doek = bijstellen' : stukken.length ? 'Sleep vanaf de truss = tekenen · naast de truss slepen = draaien · rechts slepen = verschuiven · scrollen = zoomen' : 'Kies links een vorm om te beginnen')}</div>
         </div>
         <aside className="fm-ws-rechts">
-          {stukken.length > 0 && (
+          {stukken.length > 0 && scherm === 'bouwen' && (
             <div className="fm-tr-maat">
               <div className="fm-kop">Maten</div>
               {['x', 'y', 'z'].flatMap((a) => R[a].map((L, n) => (
@@ -322,7 +322,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
               </>
             );
           })()}
-          <div className="fm-tr-tech">
+          <div className="fm-tr-tech" hidden={scherm === 'branding'}>
             <label className="fm-veld">Soort truss
               <select disabled={!schrijven} value={TY.k} onChange={(e) => bewaar(R, doekLijst, e.target.value)}>{TRUSS_TYPES.map((x) => <option key={x.k} value={x.k}>{x.naam}</option>)}</select>
             </label>
