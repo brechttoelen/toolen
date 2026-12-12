@@ -146,7 +146,9 @@ function bouw(T, prims, laad) {
       const U = [ux / ul, uy / ul, uz / ul]; const w2 = [q2[0] - q0[0], q2[1] - q0[1], (q2[2] || 0) - (q0[2] || 0)]; const dU = w2[0] * U[0] + w2[1] * U[1] + w2[2] * U[2];
       const Vr = [w2[0] - dU * U[0], w2[1] - dU * U[1], w2[2] - dU * U[2]]; const vl = Math.hypot(...Vr) || 1; const Vn = [Vr[0] / vl, Vr[1] / vl, Vr[2] / vl];
       const uvFn = (q) => { const d = [q[0] - q0[0], q[1] - q0[1], (q[2] || 0) - (q0[2] || 0)]; return [d[0] * U[0] + d[1] * U[1] + d[2] * U[2], d[0] * Vn[0] + d[1] * Vn[1] + d[2] * Vn[2]]; };
-      const m = new T.Mesh(veelhoek(p.w, uvFn), mat(p.vul, Math.max(0.12, p.op ?? 1), { uv: true }));
+      // Een open wand heeft enkel een klikvlak (dekking bijna 0): onzichtbaar in beeld, wel aanklikbaar. Anders hangt er een melkachtig vlies in de opening.
+      const klikvlak = (p.op ?? 1) < 0.01;
+      const m = new T.Mesh(veelhoek(p.w, uvFn), klikvlak ? (bouw.onzichtbaar ||= new T.MeshBasicMaterial({ visible: false })) : mat(p.vul, Math.max(0.12, p.op ?? 1), { uv: true }));
       m.castShadow = (p.op ?? 1) > 0.6; m.receiveShadow = true; groep.add(m);
       if (!leeg(p.data)) { m.userData.data = p.data; doelen.push(m); }
       // Randen van panelen, kaders en ramen (geen rand voor 'vul': dat zijn naadloze vlakken).
