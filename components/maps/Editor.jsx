@@ -5830,7 +5830,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 );
               })}
               <hr />
-              <button className="paneelknop" title="Alle gereedschap en panelen tonen" onClick={() => setAlleTools(true)}><Icoon naam="element" maat={22} /><span>Alle tools</span></button>
+              <button className="paneelknop" title="Alle gereedschap en panelen tonen" onClick={() => setAlleTools(true)}><Icoon naam="alletools" maat={22} /><span>Alle tools</span></button>
             </>
           )}
           {(werkruimte === 'plan' || alleTools) && <>
@@ -5870,11 +5870,11 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           {schrijven && (
             <button className={vasthouden ? 'paneelknop aan' : 'paneelknop'} aria-pressed={vasthouden} title={vasthouden ? 'Herhalen staat aan: je kunt meerdere items na elkaar tekenen of plaatsen. Klik om na elk item terug te gaan naar Selectie.' : 'Wil je meerdere items na elkaar tekenen of plaatsen (bv. 10 tenten)? Zet Herhalen aan.'}
               onClick={() => setVasthouden((v) => !v)}>
-              <Icoon naam={vasthouden ? 'slot' : 'slotopen'} maat={20} /><span>{vasthouden ? 'Herhaal aan' : 'Herhaal'}</span>
+              <Icoon naam="herhaal" maat={22} /><span>{vasthouden ? 'Herhaal aan' : 'Herhaal'}</span>
             </button>
           )}
           <hr />
-          {[...PANELEN.slice(0, 2), ...(heeftModule('fiche') && !binnen ? [['bestellingen', 'Bestel', 'lijstje']] : []), ...(uitgebreid || tab === 'draaiboek' ? [['draaiboek', 'Draaiboek', 'lijstje']] : []), ...PANELEN.slice(2)]
+          {[...PANELEN.slice(0, 2), ...(heeftModule('fiche') && !binnen ? [['bestellingen', 'Bestel', 'bestel']] : []), ...(uitgebreid || tab === 'draaiboek' ? [['draaiboek', 'Draaiboek', 'draaiboek']] : []), ...PANELEN.slice(2)]
             .filter(([id]) => (id !== 'stroom' || heeftModule('stroom')) && (id !== 'sign' || heeftModule('signalisatie')))
             .map(([id, label, ic]) => {
             // Materiaal opent Leveranciers › Toewijzen in de fiche (geen zijpaneel).

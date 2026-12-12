@@ -49,7 +49,7 @@ const PARKING_STIJL = { kleur: '#2563EB', streep: 'vol', dikte: 1, vuldekking: 0
 const PARKING_LAAG = { laag: /^mob\s+parkings?\b/i, laagNaam: 'MOB Parkings', laagKleur: '#2563EB' };
 const SHUTTLE_LAAG = { laag: /^mob\s+(shuttle|bussen|opstap)/i, laagNaam: 'MOB Shuttle', laagKleur: '#0EA5E9' };
 const MOB_EL = {
-  hekken: { id: 'mobhek', naam: 'Hekken', icoon: 'lijn', kort: 'Nadar, Heras, afzetpalen', element: (el) => el.categorie === 'Hekken en afsluitingen', laag: /^mob\s+hek/i, laagNaam: 'MOB Hekwerken', laagKleur: '#6B7280' },
+  hekken: { id: 'mobhek', naam: 'Hekken', icoon: 'afsluiting', kort: 'Nadar, Heras, afzetpalen', element: (el) => el.categorie === 'Hekken en afsluitingen', laag: /^mob\s+hek/i, laagNaam: 'MOB Hekwerken', laagKleur: '#6B7280' },
   wagens: { id: 'mobwagen', naam: 'Voertuigen', icoon: 'auto', kort: 'Wagens, bestelwagens, vrachtwagens', element: (el) => el.categorie === 'Vervoer' && el.tekenwijze !== 'sjabloon' && !/bus/i.test(el.naam || '') },
   bussen: { id: 'mobbus', naam: 'Bussen', icoon: 'bus', kort: 'Shuttlebussen en reisbussen', element: (el) => el.categorie === 'Vervoer' && /bus/i.test(el.naam || ''), laag: /^mob\s+(bussen|shuttle)/i, laagNaam: 'MOB Bussen', laagKleur: '#0EA5E9' },
   rijplaten: { id: 'mobrijplaat', naam: 'Rijplaten', icoon: 'rechthoek', kort: 'Grondbescherming', element: (el) => el.categorie === 'Grondbescherming' || /rijplaat/i.test(el.naam || ''), laag: /^mob\s+rijpla/i, laagNaam: 'MOB Rijplaten', laagKleur: '#92400E' },
@@ -76,19 +76,19 @@ export function mobLaagVoor(el) {
 // Van de parking naar de site: shuttle (haltes en lijn), te voet en met de fiets. Staat in de tekenlijst van
 // Parkeren en van Naar de site, elk met zijn eigen lijnstijl.
 const NAAR_SITE = [
-  { id: 'halte', naam: 'Halte', icoon: 'punt', kort: 'Klik waar de halte is', punt: { naam: 'Halte', stijl: { kleur: '#0EA5E9', icoon: 'bus' }, velden: { mob: { soort: 'halte' } }, ...SHUTTLE_LAAG }, uitleg: 'Klik waar de halte is' },
-  { id: 'shuttlelijn', naam: 'Shuttlelijn', icoon: 'lijn', kort: 'Klik de punten: volgt de weg', lijn: { naam: 'Shuttle', langsWeg: true, stijl: { kleur: '#0EA5E9', dikte: 4, streep: 'streep', wit_rand: true }, velden: { mob: { soort: 'shuttle' } }, ...SHUTTLE_LAAG }, uitleg: 'Klik de punten in de rijrichting: de lijn volgt meteen de weg · Enter of Klaar om te stoppen · vul daarna rittijd en bussen in' },
-  { id: 'looproute', naam: 'Te voet', icoon: 'lijn', kort: 'Wandelroute van parking naar site', lijn: { naam: 'Te voet', langsWeg: true, profiel: 'foot', stijl: { kleur: '#15803D', dikte: 4, streep: 'stip', wit_rand: true }, velden: { mob: { soort: 'looproute', wijze: 'voet' } }, ...SHUTTLE_LAAG }, uitleg: 'Klik de punten van de parking naar de ingang: de lijn volgt de wandelweg · Enter of Klaar om te stoppen' },
-  { id: 'fietsroute', naam: 'Fiets', icoon: 'lijn', kort: 'Fietsroute van parking naar site', lijn: { naam: 'Fiets', langsWeg: true, profiel: 'bike', stijl: { kleur: '#7C3AED', dikte: 4, streep: 'streep', wit_rand: true }, velden: { mob: { soort: 'looproute', wijze: 'fiets' } }, ...SHUTTLE_LAAG }, uitleg: 'Klik de punten van de parking naar de ingang: de lijn volgt de fietsweg · Enter of Klaar om te stoppen' },
+  { id: 'halte', naam: 'Halte', icoon: 'bus', kort: 'Klik waar de halte is', punt: { naam: 'Halte', stijl: { kleur: '#0EA5E9', icoon: 'bus' }, velden: { mob: { soort: 'halte' } }, ...SHUTTLE_LAAG }, uitleg: 'Klik waar de halte is' },
+  { id: 'shuttlelijn', naam: 'Shuttlelijn', icoon: 'navigeer', kort: 'Klik de punten: volgt de weg', lijn: { naam: 'Shuttle', langsWeg: true, stijl: { kleur: '#0EA5E9', dikte: 4, streep: 'streep', wit_rand: true }, velden: { mob: { soort: 'shuttle' } }, ...SHUTTLE_LAAG }, uitleg: 'Klik de punten in de rijrichting: de lijn volgt meteen de weg · Enter of Klaar om te stoppen · vul daarna rittijd en bussen in' },
+  { id: 'looproute', naam: 'Te voet', icoon: 'voetganger', kort: 'Wandelroute van parking naar site', lijn: { naam: 'Te voet', langsWeg: true, profiel: 'foot', stijl: { kleur: '#15803D', dikte: 4, streep: 'stip', wit_rand: true }, velden: { mob: { soort: 'looproute', wijze: 'voet' } }, ...SHUTTLE_LAAG }, uitleg: 'Klik de punten van de parking naar de ingang: de lijn volgt de wandelweg · Enter of Klaar om te stoppen' },
+  { id: 'fietsroute', naam: 'Fiets', icoon: 'fiets', kort: 'Fietsroute van parking naar site', lijn: { naam: 'Fiets', langsWeg: true, profiel: 'bike', stijl: { kleur: '#7C3AED', dikte: 4, streep: 'streep', wit_rand: true }, velden: { mob: { soort: 'looproute', wijze: 'fiets' } }, ...SHUTTLE_LAAG }, uitleg: 'Klik de punten van de parking naar de ingang: de lijn volgt de fietsweg · Enter of Klaar om te stoppen' },
 ];
 export const MOB_DELEN = {
   parkeren: [
     { naam: 'Parking', tools: [
-      { id: 'parking', naam: 'Parking', icoon: 'rechthoek', kort: 'Rechthoek: klik twee hoeken', vlak: { gereedschap: 'rechthoek', naam: 'Parking', stijl: PARKING_STIJL, velden: { mob: { soort: 'parking' } }, ...PARKING_LAAG }, uitleg: 'Teken de parking als rechthoek · de planning schat de plaatsen uit de oppervlakte; zet er wagens in en ze worden geteld' },
+      { id: 'parking', naam: 'Parking', icoon: 'parkeren', kort: 'Rechthoek: klik twee hoeken', vlak: { gereedschap: 'rechthoek', naam: 'Parking', stijl: PARKING_STIJL, velden: { mob: { soort: 'parking' } }, ...PARKING_LAAG }, uitleg: 'Teken de parking als rechthoek · de planning schat de plaatsen uit de oppervlakte; zet er wagens in en ze worden geteld' },
       { id: 'parkingvrij', naam: 'Parking in vrije vorm', icoon: 'vlak', kort: 'Klik de hoekpunten', vlak: { gereedschap: 'vlak', naam: 'Parking', stijl: PARKING_STIJL, velden: { mob: { soort: 'parking' } }, ...PARKING_LAAG }, uitleg: 'Teken de parking als veelhoek (klik de hoeken, dubbelklik om te sluiten)' },
       { id: 'aanrijroute', naam: 'Aanrijroute', icoon: 'navigeer', kort: 'Klik de punten: volgt de weg', lijn: { naam: 'Aanrijroute', langsWeg: true, stijl: { kleur: '#2563EB', dikte: 5, wit_rand: true }, velden: { mob: { soort: 'aanrijroute' } }, laag: /^mob\s+aanrij/i, laagNaam: 'MOB Aanrijroutes', laagKleur: '#2563EB' }, uitleg: 'Klik de punten in de rijrichting: de lijn volgt meteen de weg · Enter of Klaar om te stoppen · kies daarna de zone en de dagen' },
       { id: 'eventzone', naam: 'Eventzone', icoon: 'vlak', kort: 'Het terrein waar men naartoe gaat', vlak: { gereedschap: 'vlak', naam: 'Eventzone', stijl: { kleur: '#022056', streep: 'vol', dikte: 3, wit_rand: true, vuldekking: 0.08, label: true }, velden: { mob: { soort: 'eventzone' } }, laag: /^mob\s+eventzones?\b/i, laagNaam: 'MOB Eventzone', laagKleur: '#022056' }, uitleg: 'Teken het terrein (klik de hoeken, dubbelklik om te sluiten) · je kan er meerdere tekenen · zet daarna de ingangen op de rand' },
-      { id: 'ingang', naam: 'Ingang', icoon: 'punt', kort: 'Klik waar de ingang is', punt: { naam: 'Ingang', stijl: { kleur: '#022056', label: true }, velden: { mob: { soort: 'ingang' } }, laag: /^mob\s+(eventzones?|ingang)/i, laagNaam: 'MOB Eventzone', laagKleur: '#022056' }, uitleg: 'Klik waar de ingang is · ze hoort vanzelf bij de eventzone waar ze op of bij ligt' },
+      { id: 'ingang', naam: 'Ingang', icoon: 'uitgang', kort: 'Klik waar de ingang is', punt: { naam: 'Ingang', stijl: { kleur: '#022056', label: true }, velden: { mob: { soort: 'ingang' } }, laag: /^mob\s+(eventzones?|ingang)/i, laagNaam: 'MOB Eventzone', laagKleur: '#022056' }, uitleg: 'Klik waar de ingang is · ze hoort vanzelf bij de eventzone waar ze op of bij ligt' },
       { id: 'mobzone', viaZone: true, naam: 'Zone', icoon: 'vlak', kort: 'Gebied van een kleurzone', vlak: { gereedschap: 'vlak', naam: 'Zone', stijl: { kleur: '#686D76', streep: 'streep', dikte: 3, wit_rand: true, label: true }, velden: { mob: { soort: 'zone' } }, laag: /^mob\s+zones?\b/i, laagNaam: 'MOB Zones', laagKleur: '#686D76' }, uitleg: 'Teken het gebied van de zone (klik de hoeken, dubbelklik om te sluiten) · een zone telt geen plaatsen' },
     ] },
     { naam: 'Naar de site', tools: NAAR_SITE },
@@ -100,7 +100,7 @@ export const MOB_DELEN = {
   ],
   fiets: [
     { naam: 'Fiets', tools: [
-      { id: 'stalling', naam: 'Fietsstalling', icoon: 'rechthoek', kort: 'Rechthoek: de rekken erin worden geteld', vlak: { gereedschap: 'rechthoek', naam: 'Fietsstalling', stijl: { kleur: '#16A34A', streep: 'streep', dikte: 3, vuldekking: 0.12, label: true }, velden: { mob: { soort: 'fietsstalling' } }, laag: /^mob\s+fiets/i, laagNaam: 'MOB Fietsenrekken', laagKleur: '#16A34A' }, uitleg: 'Teken de stalling · de rekken erin worden geteld' },
+      { id: 'stalling', naam: 'Fietsstalling', icoon: 'fiets', kort: 'Rechthoek: de rekken erin worden geteld', vlak: { gereedschap: 'rechthoek', naam: 'Fietsstalling', stijl: { kleur: '#16A34A', streep: 'streep', dikte: 3, vuldekking: 0.12, label: true }, velden: { mob: { soort: 'fietsstalling' } }, laag: /^mob\s+fiets/i, laagNaam: 'MOB Fietsenrekken', laagKleur: '#16A34A' }, uitleg: 'Teken de stalling · de rekken erin worden geteld' },
     ] },
     { naam: 'Naar de site', tools: NAAR_SITE },
     { naam: 'Elementen', tools: [MOB_EL.rekken, MOB_EL.hekken, MOB_EL.bib] },
@@ -109,7 +109,7 @@ export const MOB_DELEN = {
 
 // De balk links per onderdeel: een hoofdknop met een uitklapmenu (zoals Selectie in het plan) en Elementen.
 // Tekenen en Elementen openen elk een paneel links (zoals in het plan); Lagen opent de volledige lagenlijst.
-const balk = (hoofd, delen) => [{ id: 'selecteer' }, { id: 'moboverzicht', naam: 'Overzicht', icoon: 'lijstje', overzicht: true }, { ...hoofd, naam: 'Tekenen', paneel: 'mobtekenen', tekenTools: delen[0].tools.filter((t) => !t.viaZone) }, { id: 'mobelementen', naam: 'Elementen', icoon: 'element', paneel: 'mobteken' }, { id: 'moblagen', naam: 'Lagen', icoon: 'lagen', paneel: 'lagen' }, { id: 'meten', naam: 'Meten' }];
+const balk = (hoofd, delen) => [{ id: 'selecteer' }, { id: 'moboverzicht', naam: 'Overzicht', icoon: 'overzicht', overzicht: true }, { ...hoofd, naam: 'Tekenen', paneel: 'mobtekenen', tekenTools: delen[0].tools.filter((t) => !t.viaZone) }, { id: 'mobelementen', naam: 'Elementen', icoon: 'element', paneel: 'mobteken' }, { id: 'moblagen', naam: 'Lagen', icoon: 'lagen', paneel: 'lagen' }, { id: 'meten', naam: 'Meten' }];
 const MOB_BALK = {
   parkeren: balk({ id: 'mobparking', icoon: 'tekenen' }, MOB_DELEN.parkeren),
   shuttle: balk({ id: 'mobshuttle', icoon: 'tekenen' }, MOB_DELEN.shuttle),
@@ -127,9 +127,9 @@ export const WERKRUIMTES = [
     toolsVerkeer: [
       { id: 'selecteer' },
       { id: 'verkeerbord', naam: 'Bord', icoon: 'bord', actie: 'verkeerZet', uitleg: 'Kies een bord in het paneel en klik op de kaart waar het staat' },
-      { id: 'parkeerverbod', naam: 'Parkeerverbod', icoon: 'lijn', lijn: { naam: 'Parkeerverbod', stijl: { kleur: '#0057B8', streep: 'streep', dikte: 3 }, velden: { verkeer: { soort: 'parkeerverbod', onderbord: 'periode' } }, laag: /^verkeer$/i }, uitleg: 'Teken de lijn langs de straat waar niet geparkeerd mag worden · om de N m een E1' },
-      { id: 'afsluiting', naam: 'Afsluiting', icoon: 'lijn', lijn: { naam: 'Afsluiting', stijl: { kleur: '#C8102E', dikte: 5 }, velden: { verkeer: { soort: 'afsluiting', onderbord: 'hulpdiensten' } }, laag: /^verkeer$/i }, uitleg: 'Teken de lijn dwars over de weg · nadars van 2,5 m en een C3' },
-      { id: 'omleiding', naam: 'Omleiding', icoon: 'navigeer', lijn: { naam: 'Omleiding', stijl: { kleur: '#B45309', dikte: 4 }, velden: { verkeer: { soort: 'omleiding' } }, laag: /^verkeer$/i }, uitleg: 'Teken de omleidingsroute · daarna F41-borden voorstellen in het paneel' },
+      { id: 'parkeerverbod', naam: 'Parkeerverbod', icoon: 'parkeerverbod', lijn: { naam: 'Parkeerverbod', stijl: { kleur: '#0057B8', streep: 'streep', dikte: 3 }, velden: { verkeer: { soort: 'parkeerverbod', onderbord: 'periode' } }, laag: /^verkeer$/i }, uitleg: 'Teken de lijn langs de straat waar niet geparkeerd mag worden · om de N m een E1' },
+      { id: 'afsluiting', naam: 'Afsluiting', icoon: 'afsluiting', lijn: { naam: 'Afsluiting', stijl: { kleur: '#C8102E', dikte: 5 }, velden: { verkeer: { soort: 'afsluiting', onderbord: 'hulpdiensten' } }, laag: /^verkeer$/i }, uitleg: 'Teken de lijn dwars over de weg · nadars van 2,5 m en een C3' },
+      { id: 'omleiding', naam: 'Omleiding', icoon: 'omleiding', lijn: { naam: 'Omleiding', stijl: { kleur: '#B45309', dikte: 4 }, velden: { verkeer: { soort: 'omleiding' } }, laag: /^verkeer$/i }, uitleg: 'Teken de omleidingsroute · daarna F41-borden voorstellen in het paneel' },
       { id: 'meten', naam: 'Meten' },
     ],
     exportsVerkeer: [{ id: 'verkeersplan', naam: 'Signalisatieplan PDF', primair: true }, { id: 'verkeerlijst', naam: 'Stuklijst CSV' }],
@@ -137,7 +137,7 @@ export const WERKRUIMTES = [
       { id: 'selecteer' },
       { id: 'bordpunt', naam: 'Bordpunt', icoon: 'bord', actie: 'signZet', uitleg: 'Klik op de kaart om een bordpunt te zetten' },
       { id: 'route', naam: 'Route', icoon: 'navigeer', profiel: 'car' },
-      { id: 'ppo', naam: 'PPO', icoon: 'punt', punt: { naam: 'PPO', stijl: { kleur: '#2563EB', icoon: 'vlag' } }, uitleg: 'Klik waar de route begint (PPO-punt)' },
+      { id: 'ppo', naam: 'PPO', icoon: 'vlag', punt: { naam: 'PPO', stijl: { kleur: '#2563EB', icoon: 'vlag' } }, uitleg: 'Klik waar de route begint (PPO-punt)' },
       { id: 'meten', naam: 'Meten' },
     ],
     exports: [{ id: 'drukbestand', naam: 'Drukbestand borden', primair: true }, { id: 'bestellijst', naam: 'Bestellijst CSV' }],
@@ -147,13 +147,13 @@ export const WERKRUIMTES = [
     tools: [
       { id: 'selecteer' },
       { id: 'bron', naam: 'Bron', icoon: 'bliksem', element: elStroomBron },
-      { id: 'generatorplek', naam: 'Gen.plek', icoon: 'kader', element: (el) => !!el.eigenschappen?.generatorplek, uitleg: 'Klik waar een generator kan staan · sluit er kasten en verbruikers op aan: de planning stelt de nodige kVA voor · later het element wisselen naar de gekozen generator' },
-      { id: 'kast', naam: 'Kast', icoon: 'rechthoek', element: elKast },
-      { id: 'stekkerdoos', naam: 'Stekkerdoos', icoon: 'stekker', element: elStekkerdoos, uitleg: 'Kies een stekkerdoos of verdeeldoos en klik waar ze ligt · daarna met Kabel aansluiten op een kast of bron, en verbruikers erop' },
+      { id: 'generatorplek', naam: 'Gen.plek', icoon: 'generator', element: (el) => !!el.eigenschappen?.generatorplek, uitleg: 'Klik waar een generator kan staan · sluit er kasten en verbruikers op aan: de planning stelt de nodige kVA voor · later het element wisselen naar de gekozen generator' },
+      { id: 'kast', naam: 'Kast', icoon: 'kast', element: elKast },
+      { id: 'stekkerdoos', naam: 'Stekkerdoos', icoon: 'stekkerdoos', element: elStekkerdoos, uitleg: 'Kies een stekkerdoos of verdeeldoos en klik waar ze ligt · daarna met Kabel aansluiten op een kast of bron, en verbruikers erop' },
       { id: 'verwarming', naam: 'Verwarming', icoon: 'vlam', element: elVerwarming, uitleg: 'Kies een heater of boiler en klik waar hij staat · daarna met Kabel aansluiten op een kast of bron' },
-      { id: 'kabel', naam: 'Kabel', icoon: 'lijn', uitleg: 'Klik de bron of kast, dan de verbruiker · de kabel komt als rechte lijn, versleep de tussenpunten' },
-      { id: 'kabelgoot', naam: 'Kabelgoot', icoon: 'lijn', element: (el) => /kabelgoot|kabelbrug/i.test(el.naam || '') },
-      { id: 'vast', naam: 'Vaste aansl.', icoon: 'bliksem' },
+      { id: 'kabel', naam: 'Kabel', icoon: 'kabel', uitleg: 'Klik de bron of kast, dan de verbruiker · de kabel komt als rechte lijn, versleep de tussenpunten' },
+      { id: 'kabelgoot', naam: 'Kabelgoot', icoon: 'kabelgoot', element: (el) => /kabelgoot|kabelbrug/i.test(el.naam || '') },
+      { id: 'vast', naam: 'Vaste aansl.', icoon: 'vasteaansluiting' },
       { id: 'meten', naam: 'Meten' },
     ],
     exports: [{ id: 'stroomplan', naam: 'Stroomdossier PDF', primair: true }, { id: 'kabellijst', naam: 'Kabellijst' }],
@@ -162,12 +162,12 @@ export const WERKRUIMTES = [
     id: 'veiligheid', accent: '#DC2626', icoon: 'schild', naam: 'Veiligheid', beta: true, kleur: '#DC2626', toets: '4', tab: 'veiligheid',
     tools: [
       { id: 'selecteer' },
-      { id: 'uitgang', naam: 'Uitgang', icoon: 'lijn', element: elVeilig('uitgang'), uitleg: 'Trek een lijn over de opening in de tentwand' },
-      { id: 'vluchtweg', naam: 'Vluchtweg', icoon: 'navigeer', element: elVeilig('vluchtweg') },
-      { id: 'brandweer', naam: 'Brandweer', icoon: 'lijn', element: (el) => ['brandweertoegang', 'opstelplaats'].includes(veiligheidVan(el)) },
-      { id: 'blusser', naam: 'Blusser', icoon: 'punt', element: elVeilig('blusser') },
-      { id: 'verzamel', naam: 'Verzamel', icoon: 'punt', element: elVeilig('verzamelplaats') },
-      { id: 'ehbo', naam: 'EHBO', icoon: 'punt', element: (el) => ['ehbo', 'aed'].includes(veiligheidVan(el)) },
+      { id: 'uitgang', naam: 'Uitgang', icoon: 'uitgang', element: elVeilig('uitgang'), uitleg: 'Trek een lijn over de opening in de tentwand' },
+      { id: 'vluchtweg', naam: 'Vluchtweg', icoon: 'loper', element: elVeilig('vluchtweg') },
+      { id: 'brandweer', naam: 'Brandweer', icoon: 'brandweer', element: (el) => ['brandweertoegang', 'opstelplaats'].includes(veiligheidVan(el)) },
+      { id: 'blusser', naam: 'Blusser', icoon: 'blusser', element: elVeilig('blusser') },
+      { id: 'verzamel', naam: 'Verzamel', icoon: 'verzamel', element: elVeilig('verzamelplaats') },
+      { id: 'ehbo', naam: 'EHBO', icoon: 'ehbo', element: (el) => ['ehbo', 'aed'].includes(veiligheidVan(el)) },
       { id: 'meten', naam: 'Meten' },
     ],
     exports: [{ id: 'veiligheidsplan', naam: 'Veiligheidsplan PDF', primair: true }, { id: 'checklist', naam: 'Checklist brandweer' }],
@@ -176,12 +176,12 @@ export const WERKRUIMTES = [
     id: 'branding', accent: '#DB2777', icoon: 'vlag', naam: 'Branding', beta: true, kleur: '#EA580C', toets: '5', tab: 'branding',
     tools: [
       { id: 'selecteer' },
-      { id: 'heras', naam: 'Heras + doek', icoon: 'lijn', element: (el) => dragerVan(el) === 'hek', uitleg: 'Teken de hekkenlijn · daarna met het penseel de doeken per hek' },
-      { id: 'totem', naam: 'Totem', icoon: 'rechthoek', element: (el) => dragerVan(el) === 'totem', uitleg: 'Klik waar de totem staat · zijde 1 is de voorkant' },
-      { id: 'beachvlag', naam: 'Beachvlag', icoon: 'vlag', element: (el) => dragerVan(el) === 'vlag', uitleg: 'Klik waar de vlag staat · draai om de richting van het doek te kiezen' },
-      { id: 'truss', naam: 'Truss', icoon: 'rechthoek', element: (el) => dragerVan(el) === 'truss', uitleg: 'Kubus: klik waar hij staat (zijde 1 = voorkant) · Boog: teken de overspanning van toren tot toren' },
-      { id: 'frame', naam: 'Frame', icoon: 'rechthoek', element: (el) => dragerVan(el) === 'frame', uitleg: 'Klik waar het frame staat · voorkant = onderkant bij draaiing 0' },
-      { id: 'drape', naam: 'Pipe & drape', icoon: 'lijn', element: (el) => dragerVan(el) === 'drape', uitleg: 'Teken de lijn · per sectie van 3 m een gordijn of een bedrukt doek' },
+      { id: 'heras', naam: 'Heras + doek', icoon: 'heras', element: (el) => dragerVan(el) === 'hek', uitleg: 'Teken de hekkenlijn · daarna met het penseel de doeken per hek' },
+      { id: 'totem', naam: 'Totem', icoon: 'totem', element: (el) => dragerVan(el) === 'totem', uitleg: 'Klik waar de totem staat · zijde 1 is de voorkant' },
+      { id: 'beachvlag', naam: 'Beachvlag', icoon: 'beachvlag', element: (el) => dragerVan(el) === 'vlag', uitleg: 'Klik waar de vlag staat · draai om de richting van het doek te kiezen' },
+      { id: 'truss', naam: 'Truss', icoon: 'truss', element: (el) => dragerVan(el) === 'truss', uitleg: 'Kubus: klik waar hij staat (zijde 1 = voorkant) · Boog: teken de overspanning van toren tot toren' },
+      { id: 'frame', naam: 'Frame', icoon: 'frame', element: (el) => dragerVan(el) === 'frame', uitleg: 'Klik waar het frame staat · voorkant = onderkant bij draaiing 0' },
+      { id: 'drape', naam: 'Pipe & drape', icoon: 'drape', element: (el) => dragerVan(el) === 'drape', uitleg: 'Teken de lijn · per sectie van 3 m een gordijn of een bedrukt doek' },
       { id: 'penseel', naam: 'Penseel', icoon: 'penseel', actie: 'brandPenseel', uitleg: 'Kies links een ontwerp en klik of sleep over hekken, totemzijden of vlaggen · Esc stopt' },
       { id: 'meten', naam: 'Meten' },
     ],
@@ -192,13 +192,13 @@ export const WERKRUIMTES = [
     id: 'tv', accent: '#0F766E', icoon: 'camera', naam: 'TV', beta: true, kleur: '#0F766E', toets: '6', tab: 'bibliotheek', bibCat: 'TV-compound',
     tools: [
       { id: 'selecteer' },
-      { id: 'camerastelling', naam: 'Camerastelling', icoon: 'rechthoek', element: elCameraStelling, perFamilie: true, uitleg: 'Kies een camerastelling en klik waar ze staat · de variant (leuning, trapblok, wielen) kies je daarna rechts · open de stellingbouwer om aan te passen' },
-      { id: 'camera', naam: 'Camera', icoon: 'punt', element: elTvCamera, uitleg: 'Klik waar de camera staat · lens en kijkrichting stel je rechts in' },
-      { id: 'kabelcam', naam: 'Kabelcam', icoon: 'lijn', element: isKabelcam, uitleg: 'Klik verreiker A en dan verreiker B (dubbelklik = klaar) · de camera hangt aan de kabel; positie en kijkrichting stel je rechts in' },
-      { id: 'kraan', naam: 'Kraan', icoon: 'rechthoek', element: elKraan, uitleg: 'Kies een kraan en klik waar de dolly staat · draai het item om de arm te richten · op een stelling: zet eerst een crane-dek' },
-      { id: 'kabelweg', naam: 'Kabelweg', icoon: 'lijn', lijn: { naam: 'TV-kabelweg', stijl: { kleur: '#0F766E', streep: 'streep', dikte: 3 }, velden: { tvkabel: { soort: 'glasvezel' } }, laag: /^tv|camera|broadcast/i }, uitleg: 'Teken de kabelweg van camera naar compound · de lengte telt mee in de cijfers onderaan' },
-      { id: 'kabelgoot', naam: 'Kabelgoot', icoon: 'lijn', element: (el) => /kabelgoot|kabelbrug/i.test(el.naam || '') },
-      { id: 'compound', naam: 'Compound', icoon: 'rechthoek', element: elCompound, groep: true, uitleg: 'Kies een wagen, studio of zone en klik waar hij staat' },
+      { id: 'camerastelling', naam: 'Camerastelling', icoon: 'camerastelling', element: elCameraStelling, perFamilie: true, uitleg: 'Kies een camerastelling en klik waar ze staat · de variant (leuning, trapblok, wielen) kies je daarna rechts · open de stellingbouwer om aan te passen' },
+      { id: 'camera', naam: 'Camera', icoon: 'camera', element: elTvCamera, uitleg: 'Klik waar de camera staat · lens en kijkrichting stel je rechts in' },
+      { id: 'kabelcam', naam: 'Kabelcam', icoon: 'kabelcam', element: isKabelcam, uitleg: 'Klik verreiker A en dan verreiker B (dubbelklik = klaar) · de camera hangt aan de kabel; positie en kijkrichting stel je rechts in' },
+      { id: 'kraan', naam: 'Kraan', icoon: 'kraan', element: elKraan, uitleg: 'Kies een kraan en klik waar de dolly staat · draai het item om de arm te richten · op een stelling: zet eerst een crane-dek' },
+      { id: 'kabelweg', naam: 'Kabelweg', icoon: 'kabelweg', lijn: { naam: 'TV-kabelweg', stijl: { kleur: '#0F766E', streep: 'streep', dikte: 3 }, velden: { tvkabel: { soort: 'glasvezel' } }, laag: /^tv|camera|broadcast/i }, uitleg: 'Teken de kabelweg van camera naar compound · de lengte telt mee in de cijfers onderaan' },
+      { id: 'kabelgoot', naam: 'Kabelgoot', icoon: 'kabelgoot', element: (el) => /kabelgoot|kabelbrug/i.test(el.naam || '') },
+      { id: 'compound', naam: 'Compound', icoon: 'vrachtwagen', element: elCompound, groep: true, uitleg: 'Kies een wagen, studio of zone en klik waar hij staat' },
       { id: 'meten', naam: 'Meten' },
     ],
     exports: [],
@@ -209,8 +209,8 @@ export const WERKRUIMTES = [
     id: 'water', accent: '#0284C7', icoon: 'druppel', naam: 'Water', beta: true, kleur: '#0284C7', toets: '7', tab: 'water',
     tools: [
       { id: 'selecteer' },
-      { id: 'waterdarm', naam: 'Darm', icoon: 'lijn', lijn: { naam: 'Waterdarm', stijl: { kleur: '#0284C7', dikte: 3, wit_rand: true }, velden: { water: { darm: true } }, laag: /^water$/i, laagNaam: 'Water', laagKleur: '#0284C7' }, uitleg: 'Klik op een hydrant of tappunt, klik de bochten, eindig op de verbruiker (dubbelklik = klaar)' },
-      { id: 'waterverdeler', naam: 'Verdeler', icoon: 'punt', punt: { naam: 'Verdeler', stijl: { kleur: '#0284C7', label: true }, velden: { water: { verdeler: 3 } }, laag: /^water$/i, laagNaam: 'Water', laagKleur: '#0284C7' }, uitleg: 'Klik waar de verdeler ligt · leg er de darmen tegen' },
+      { id: 'waterdarm', naam: 'Darm', icoon: 'darm', lijn: { naam: 'Waterdarm', stijl: { kleur: '#0284C7', dikte: 3, wit_rand: true }, velden: { water: { darm: true } }, laag: /^water$/i, laagNaam: 'Water', laagKleur: '#0284C7' }, uitleg: 'Klik op een hydrant of tappunt, klik de bochten, eindig op de verbruiker (dubbelklik = klaar)' },
+      { id: 'waterverdeler', naam: 'Verdeler', icoon: 'verdeler', punt: { naam: 'Verdeler', stijl: { kleur: '#0284C7', label: true }, velden: { water: { verdeler: 3 } }, laag: /^water$/i, laagNaam: 'Water', laagKleur: '#0284C7' }, uitleg: 'Klik waar de verdeler ligt · leg er de darmen tegen' },
       { id: 'vast', naam: 'Waterpunt', icoon: 'druppel' },
       { id: 'meten', naam: 'Meten' },
     ],

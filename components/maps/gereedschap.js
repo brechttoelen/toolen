@@ -23,10 +23,10 @@ export const GEREEDSCHAP = [
   { id: 'element', naam: 'Element uit de bibliotheek', toets: 'E', icoon: 'element' },
   null,
   { id: 'meten', naam: 'Afstand meten', toets: 'M', icoon: 'meten' },
-  { id: 'meten-vlak', naam: 'Oppervlakte meten', toets: '', icoon: 'meten' },
-  { id: 'maatlijn', naam: 'Maatlijn (komt op de PDF)', toets: '', icoon: 'meten' },
-  { id: 'vast', naam: 'Vaste aansluiting', toets: '', icoon: 'bliksem' },
-  { id: 'kabel', naam: 'Kabel', toets: '', icoon: 'lijn' },
+  { id: 'meten-vlak', naam: 'Oppervlakte meten', toets: '', icoon: 'oppervlakte' },
+  { id: 'maatlijn', naam: 'Maatlijn (komt op de PDF)', toets: '', icoon: 'maatlijn' },
+  { id: 'vast', naam: 'Vaste aansluiting', toets: '', icoon: 'vasteaansluiting' },
+  { id: 'kabel', naam: 'Kabel', toets: '', icoon: 'kabel' },
 ];
 
 export const UITLEG = {
@@ -78,7 +78,7 @@ export const GROEPEN = [
 export const PANELEN = [
   // Stroom en Borden enkel in hun eigen werkplek (generatoren en borden plaats je in Plan gewoon als element).
   ['lagen', 'Lagen', 'lagen'],
-  ['materiaal', 'Materiaal', 'lijstje'], ['controle', 'Controle', 'vink'],
+  ['materiaal', 'Materiaal', 'materiaal'], ['controle', 'Controle', 'controle'],
 ];
 // Het plan zelf (gegevens, fasen, achtergrond, regels, geschiedenis) staat rechts als niets geselecteerd is.
 // Delen van het paneel Tekenen.
