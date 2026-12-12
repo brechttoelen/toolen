@@ -41,8 +41,19 @@ export function buitenBeeld(T, w) {
 }
 export async function sfeer(T, rend, w, { grond = '#C9CDD2', buiten = false } = {}) {
   try {
-    const { RoomEnvironment } = await import('three/examples/jsm/environments/RoomEnvironment.js');
-    const pm = new T.PMREMGenerator(rend); w.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; w.scene.environmentIntensity = buiten ? 0.6 : 0.45; pm.dispose();
+    const pm = new T.PMREMGenerator(rend);
+    if (buiten) {
+      // Spiegelingen van een buitenlucht in plaats van een studio: blauwe koepel, lichte horizon, warme grond en een heldere zonvlek.
+      const om = new T.Scene(); const g = new T.SphereGeometry(50, 32, 16); const kl = []; const p = g.attributes.position; const c = new T.Color();
+      for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 50; if (y > 0) c.set('#7FAEE0').lerp(new T.Color('#EAF1F8'), Math.pow(1 - y, 2.2)); else c.set('#B9B5AC').lerp(new T.Color('#EAF1F8'), Math.pow(1 + y, 6)); kl.push(c.r, c.g, c.b); }
+      g.setAttribute('color', new T.Float32BufferAttribute(kl, 3)); om.add(new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide })));
+      const zonV = new T.Mesh(new T.SphereGeometry(3.2, 16, 12), new T.MeshBasicMaterial({ color: new T.Color(18, 16.5, 14) })); zonV.position.set(24, 28, 20); om.add(zonV);
+      w.scene.environment = pm.fromScene(om, 0.02).texture; w.scene.environmentIntensity = 0.75; g.dispose();
+    } else {
+      const { RoomEnvironment } = await import('three/examples/jsm/environments/RoomEnvironment.js');
+      w.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; w.scene.environmentIntensity = 0.45;
+    }
+    pm.dispose();
   } catch { /* zonder omgevingskaart: gewoon licht */ }
   rend.toneMapping = T.ACESFilmicToneMapping; rend.toneMappingExposure = 0.92;
   w.scene.background = new T.Color('#E9EEF3');
@@ -50,7 +61,7 @@ export async function sfeer(T, rend, w, { grond = '#C9CDD2', buiten = false } = 
   if (w.grond?.material) { w.grond.material.color.set(grond); w.grond.material.roughness = 1; }
   if (buiten) {
     // Fotorealistischer: koel hemellicht tegenover warm zonlicht, zachtere en scherper getekende schaduw, lucht, horizon en korrelige grond.
-    w.scene.traverse((o) => { if (o.isHemisphereLight) { o.color.set('#DCE9F8'); o.groundColor?.set('#9A958C'); o.intensity = 0.85; } if (o.isDirectionalLight) { o.intensity = 2.9; o.color.set('#FFF1DC'); o.shadow.mapSize.set(4096, 4096); o.shadow.radius = 3.5; o.shadow.bias = -0.0005; o.shadow.normalBias = 0.03; } });
+    w.scene.traverse((o) => { if (o.isHemisphereLight) { o.color.set('#DCE9F8'); o.groundColor?.set('#9A958C'); o.intensity = 0.55; } if (o.isDirectionalLight) { o.intensity = 2.9; o.color.set('#FFF1DC'); o.shadow.mapSize.set(4096, 4096); o.shadow.radius = 3.5; o.shadow.bias = -0.0005; o.shadow.normalBias = 0.03; } });
     rend.toneMappingExposure = 0.98;
     try { buitenBeeld(T, w); } catch { /* zonder canvas: het gewone beeld */ }
   }
@@ -67,7 +78,18 @@ function bouw(T, prims, laad) {
     const k = `${kleur}|${op}|${extra.metaal ? 1 : 0}|${extra.alu ? 1 : 0}|${extra.hout ? 1 : 0}`;
     // PVC en doek: licht glanzend; transparant PVC en glas: glad; aluminium: geborsteld metaal; hout: mat.
     const ruw = extra.alu ? 0.34 : extra.metaal ? 0.45 : extra.hout ? 0.8 : op < 0.5 ? 0.12 : 0.62; const met = extra.alu ? 0.8 : extra.metaal ? 0.45 : 0;
-    if (!mats.has(k)) mats.set(k, new T.MeshStandardMaterial({ color: kleur || '#ffffff', roughness: ruw, metalness: met, envMapIntensity: extra.alu ? 1.2 : op < 0.5 ? 1.2 : 0.35, transparent: op < 1, opacity: op, side: T.DoubleSide, depthWrite: op >= 0.6, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+    if (!mats.has(k)) {
+      const basis = { color: kleur || '#ffffff', roughness: ruw, metalness: met, transparent: op < 1, opacity: op, side: T.DoubleSide, depthWrite: op >= 0.6, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 };
+      // Echter materiaal per soort: zeil en PVC met de zachte glans van gecoat doek, helder PVC en glas met scherpe spiegeling van de lucht,
+      // aluminium geborsteld met een laklaagje, hout mat met een heel lichte glans op de nerf.
+      let m;
+      if (extra.alu) m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.3, metalness: 0.88, envMapIntensity: 1.25, clearcoat: 0.25, clearcoatRoughness: 0.35 });
+      else if (extra.metaal) m = new T.MeshStandardMaterial({ ...basis, roughness: 0.42, metalness: 0.6, envMapIntensity: 1 });
+      else if (extra.hout) m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.78, envMapIntensity: 0.3, sheen: 0.25, sheenRoughness: 0.7, sheenColor: new T.Color('#F3E3C3') });
+      else if (op < 0.5) m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.06, envMapIntensity: 1.7, clearcoat: 1, clearcoatRoughness: 0.04, specularIntensity: 1 });
+      else m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.58, envMapIntensity: 0.5, sheen: 0.45, sheenRoughness: 0.55, sheenColor: new T.Color('#ffffff'), clearcoat: 0.12, clearcoatRoughness: 0.6 });
+      mats.set(k, m);
+    }
     return mats.get(k);
   };
   const lijnMats = new Map(); const lijnMat = (kl) => { if (!lijnMats.has(kl)) lijnMats.set(kl, new T.LineBasicMaterial({ color: kl })); return lijnMats.get(kl); };
