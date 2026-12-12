@@ -109,7 +109,7 @@ function bouw(T, prims, laad) {
       // aluminium geborsteld met een laklaagje, hout mat met een heel lichte glans op de nerf.
       let m;
       if (extra.alu) m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.32, metalness: 0.85, envMapIntensity: 0.85, clearcoat: 0.25, clearcoatRoughness: 0.35 });
-      else if (extra.metaal) m = new T.MeshStandardMaterial({ ...basis, roughness: 0.45, metalness: 0.55, envMapIntensity: 0.55 }); // staal en verzinkt: niet uitgebleekt door de heldere lucht
+      else if (extra.metaal) m = new T.MeshStandardMaterial({ ...basis, roughness: 0.5, metalness: 0.3, envMapIntensity: 0.3 }); // staal en verzinkt: niet uitgebleekt door de heldere lucht
       else if (isHout) m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.78, envMapIntensity: 0.3, sheen: 0.25, sheenRoughness: 0.7, sheenColor: new T.Color('#F3E3C3'), ...(rl ? { bumpMap: rl.hout, bumpScale: 3 } : {}) });
       else if (op < 0.5) m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.06, envMapIntensity: 1.7, clearcoat: 1, clearcoatRoughness: 0.04, specularIntensity: 1 });
       else m = new T.MeshPhysicalMaterial({ ...basis, roughness: 0.58, envMapIntensity: 0.5, sheen: 0.45, sheenRoughness: 0.55, sheenColor: new T.Color('#ffffff'), clearcoat: 0.12, clearcoatRoughness: 0.6, ...(rl && op >= 0.9 ? { bumpMap: rl.zeil, bumpScale: 4 } : {}) });
