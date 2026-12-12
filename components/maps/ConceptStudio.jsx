@@ -96,13 +96,20 @@ function vloerPrims(uit, o, kleur, data) {
 export function wandPrims(uit, o, doekMap, data) {
   for (const f of o.fr) {
     const a = [f.a[0] + o.o[0], f.a[1] + o.o[1]]; const e = [f.e[0] + o.o[0], f.e[1] + o.o[1]]; const n = [Math.sin(f.r), -Math.cos(f.r)]; const z0 = f.z0 || 0; const z1 = z0 + (f.h || 2.5);
-    uit.push({ k: 'balk', a: [a[0], a[1], z0], b: [a[0], a[1], z1], d: [0.05, 0.05], kl: '#9CA3AF', data }); uit.push({ k: 'balk', a: [e[0], e[1], z0], b: [e[0], e[1], z1], d: [0.05, 0.05], kl: '#9CA3AF', data });
+    const dv = (kant) => (typeof data === 'function' ? data(f, kant) : data); // data mag per frame en kant verschillen (wandbouwer: klikken op een frame)
+    uit.push({ k: 'balk', a: [a[0], a[1], z0], b: [a[0], a[1], z1], d: [0.05, 0.05], kl: '#9CA3AF', data: dv(null) }); uit.push({ k: 'balk', a: [e[0], e[1], z0], b: [e[0], e[1], z1], d: [0.05, 0.05], kl: '#9CA3AF', data: dv(null) });
     for (const [kant, sg] of [['voor', 1], ['achter', -1]]) {
       const ont = f[kant] ? doekMap.get(f[kant]) : null; const d = sg * 0.03; const P = (q, zz, d2 = d) => [q[0] + n[0] * d2, q[1] + n[1] * d2, zz];
       const [l, rr] = sg > 0 ? [a, e] : [e, a];
-      uit.push({ k: 'vlak', w: [P(l, z1), P(rr, z1), P(rr, z0), P(l, z0)], vul: ont ? ont.eigenschappen?.kleur || '#0F766E' : '#F3F4F6', op: 1, rand: null, data });
+      uit.push({ k: 'vlak', w: [P(l, z1), P(rr, z1), P(rr, z0), P(l, z0)], vul: ont ? ont.eigenschappen?.kleur || '#0F766E' : '#F3F4F6', op: 1, rand: null, data: dv(kant) });
       const src = ont?.eigenschappen?.beeld ? publiekeUrl(ont.eigenschappen.beeld) : null;
-      if (src) uit.push({ k: 'beeld', A: P(l, z1, d + sg * 0.004), B: P(rr, z1, d + sg * 0.004), C: P(l, z0, d + sg * 0.004), href: src });
+      if (src) {
+        // Zoals de wandbouwer het tekent: plaatsing (vullen, passend, herhalen) en één doek dat over meerdere frames doorloopt.
+        const ov = f[`${kant}Over`]; const W = Math.hypot(rr[0] - l[0], rr[1] - l[1]) || 1; const H = z1 - z0; const ri = [(rr[0] - l[0]) / W, (rr[1] - l[1]) / W];
+        const du = ov ? ov.u1 - ov.u0 : 1; const dw = ov ? ov.v1 - ov.v0 : 1; const TW = du > 0 ? W / du : W; const TH = dw > 0 ? H / dw : H; const ox = ov && du > 0 ? ov.u0 * TW : 0; const oy = ov && dw > 0 ? ov.v0 * TH : 0;
+        const Q = (x, y) => P([l[0] + ri[0] * (x - ox), l[1] + ri[1] * (x - ox)], z1 - (y - oy), d + sg * 0.004);
+        uit.push({ k: 'beeld', A: Q(0, 0), B: Q(TW, 0), C: Q(0, TH), href: src, plaats: { W: TW, H: TH, Q, wijze: f[`${kant}Pl`] || 'vullen', start: f[`${kant}St`] || 'rechts', rv: Number(ont.eigenschappen?.verhouding) || 0, raam: [ox, oy, ox + W, oy + H] } });
+      }
     }
   }
 }

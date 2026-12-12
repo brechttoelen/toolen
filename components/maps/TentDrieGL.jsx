@@ -212,7 +212,8 @@ function bouw(T, prims, laad) {
         m2.map = tx; m2.needsUpdate = true;
         const rv = pl.rv || (tx.image?.width && tx.image?.height ? tx.image.width / tx.image.height : 0);
         for (const [x, y, w, h] of doekTegels(pl.W, pl.H, rv, pl.wijze, pl.start)) {
-          const xa = Math.max(0, x); const xb = Math.min(pl.W, x + w); const ya = Math.max(0, y); const yb = Math.min(pl.H, y + h);
+          const rm = pl.raam || [0, 0, pl.W, pl.H]; // raam = het stuk van het doek dat op dit vlak valt (één doek over meerdere frames)
+          const xa = Math.max(rm[0], x); const xb = Math.min(rm[2], x + w); const ya = Math.max(rm[1], y); const yb = Math.min(rm[3], y + h);
           if (xb - xa < 0.005 || yb - ya < 0.005) continue;
           vlakMet(pl.Q(x, y), pl.Q(x + w, y), pl.Q(x, y + h), [pl.Q(xa, ya), pl.Q(xb, ya), pl.Q(xb, yb), pl.Q(xa, yb)], m2);
         }
@@ -257,7 +258,8 @@ export function tentFoto(prims, sleutel, { b = 640, h = 360, hoek = 32, kantel =
   return p;
 }
 
-// kies(data) = klik op een wand, paneel, frame, dakvlak of gekoppelde tent (null = ernaast).
+// kies(data, { meer }) = klik op een wand, paneel, frame, dakvlak of gekoppelde tent (null = ernaast); meer = met Shift of Ctrl.
+// gekozen = één data of een lijst. drop krijgt als derde de ruwe data van het geraakte vlak.
 // drop(data, sleepdata) = iets uit het palet erop gesleept. sleepInter(seg, x) = intergevel naar positie x (m) gesleept.
 // sleepVrij(fase, data, grond, hit) = een stuk met data.sleep vrij verslepen over de grond (containerbouwer):
 //   fase 'beweeg' | 'los'; grond = [x, y] in meters (zelfde assen als de prims); hit = data onder de muis (zonder het versleepte stuk).
@@ -370,7 +372,7 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
       if (D.sleep?.vrij) { const s = D.sleep; D.sleep = null; a.ctl.enabled = true; cancelAnimationFrame(raf); if (s.bezig) { D.neer = null; const h = pick(e); vrijRef.current?.('los', s.vrij, grond(e), h?.data && !zelfde(h.data, s.vrij) ? h.data : null, s.g0); return; } }
       if (D.sleep) { const s = D.sleep; D.sleep = null; a.ctl.enabled = true; overRef.current?.(null); if (s.bezig) { D.neer = null; const x = grondX(e); if (x != null) interRef.current?.(s.seg, x); return; } }
       if (!D.neer || !kiesRef.current) return; const d = Math.hypot(e.clientX - D.neer[0], e.clientY - D.neer[1]); D.neer = null; if (d > 5) return;
-      kiesRef.current(pick(e)?.data || null);
+      kiesRef.current(pick(e)?.data || null, { meer: e.shiftKey || e.ctrlKey || e.metaKey });
     };
     const opWeg = () => { cancelAnimationFrame(raf); toon(null); };
     el.addEventListener('pointerdown', opNeer); el.addEventListener('pointermove', opBeweeg); el.addEventListener('pointerup', opLos); el.addEventListener('pointerleave', opWeg);
@@ -380,7 +382,7 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
   useEffect(() => {
     const a = api.current; if (!klaar || !a) return;
     if (a.mark) { a.scene.remove(a.mark); a.mark = null; }
-    const lijst = gekozen ? a.doelen.filter((m) => zelfde(m.userData.data, gekozen)) : [];
+    const lijst = Array.isArray(gekozen) ? a.doelen.filter((m) => gekozen.some((g) => zelfde(m.userData.data, g))) : gekozen ? a.doelen.filter((m) => zelfde(m.userData.data, gekozen)) : [];
     if (lijst.length) { a.mark = gloed(a.T, lijst, '#2563EB', 0.4); a.scene.add(a.mark); }
     a.teken();
   }, [klaar, prims, gekozen]);
@@ -389,7 +391,7 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
     <div ref={ref} className="fm-wz fm-wz-gl" data-klaar={klaar ? '1' : '0'}
       onDragOver={drop || dropVrij ? (e) => { e.preventDefault(); const h = pick(e); if (dropVrij) dropVrijRef.current?.('over', grond(e), h?.data || null); else overRef.current?.(h?.data || null); } : undefined}
       onDragLeave={drop || dropVrij ? () => { if (dropVrij) dropVrijRef.current?.('weg', null, null); else overRef.current?.(null); } : undefined}
-      onDrop={dropVrij ? (e) => { e.preventDefault(); const h = pick(e); dropVrijRef.current?.('los', grond(e), h?.data || null); } : drop ? (e) => { e.preventDefault(); overRef.current?.(null); const h = pick(e); if (h?.data) dropRef.current?.({ seg: h.data.seg || null, pan: h.data.pan != null ? Number(h.data.pan) : null, dak: h.data.dak ?? null, frame: !!h.data.frame }, e.dataTransfer.getData('text/fm-tent')); } : undefined}>
+      onDrop={dropVrij ? (e) => { e.preventDefault(); const h = pick(e); dropVrijRef.current?.('los', grond(e), h?.data || null); } : drop ? (e) => { e.preventDefault(); overRef.current?.(null); const h = pick(e); if (h?.data) dropRef.current?.({ seg: h.data.seg || null, pan: h.data.pan != null ? Number(h.data.pan) : null, dak: h.data.dak ?? null, frame: !!h.data.frame }, e.dataTransfer.getData('text/fm-tent') || e.dataTransfer.getData('text/fm-doek'), h.data); } : undefined}>
       {fout && <div className="fm-sub" style={{ padding: 12 }}>3D kon niet starten: {fout}</div>}
       <div className="fm-wz-zoom" onPointerDown={(e) => e.stopPropagation()}>
         <button type="button" aria-label="Inzoomen" onClick={() => zoom(0.75)}>+</button>
