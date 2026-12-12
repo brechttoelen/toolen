@@ -34,7 +34,7 @@ function useOpen() {
   const ref = useRef(null);
   useEffect(() => {
     if (!open) return undefined;
-    const weg = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const weg = (e) => { if (!ref.current?.contains(e.target) && !e.target.closest?.('.tz-zoeklijst')) setOpen(false); };
     const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
     document.addEventListener('mousedown', weg); document.addEventListener('keydown', esc, true);
     return () => { document.removeEventListener('mousedown', weg); document.removeEventListener('keydown', esc, true); };
@@ -109,7 +109,7 @@ export function ItemMenu({ item, el, open, onSluit, onActie, inGroep = false, is
   const ref = useRef(null);
   // Vast op het scherm (niet in het scrollende paneel), rechts uitgelijnd onder de ⋯-knop.
   const stijl = anker ? { position: 'fixed', top: anker.bottom + 2, right: Math.max(8, window.innerWidth - anker.right), left: 'auto' } : undefined;
-  useEffect(() => { if (!open) return undefined; const weg = (e) => { if (!ref.current?.contains(e.target) && !e.target.closest?.('.fm-menuanker, .fm-actiebalk')) onSluit(); }; const esc = (e) => { if (e.key === 'Escape') onSluit(); }; document.addEventListener('mousedown', weg); document.addEventListener('keydown', esc); return () => { document.removeEventListener('mousedown', weg); document.removeEventListener('keydown', esc); }; }, [open, onSluit]);
+  useEffect(() => { if (!open) return undefined; const weg = (e) => { if (!ref.current?.contains(e.target) && !e.target.closest?.('.fm-menuanker, .fm-actiebalk, .tz-zoeklijst')) onSluit(); }; const esc = (e) => { if (e.key === 'Escape') onSluit(); }; document.addEventListener('mousedown', weg); document.addEventListener('keydown', esc); return () => { document.removeEventListener('mousedown', weg); document.removeEventListener('keydown', esc); }; }, [open, onSluit]);
   if (!open) return null;
   const g = item.geometrie?.type;
   const lijn = g === 'LineString'; const punt = g === 'Point';
@@ -321,7 +321,7 @@ function BalkMenu({ open, onSluit, anker, children }) {
   const ref = useRef(null);
   useEffect(() => {
     if (!open) return undefined;
-    const weg = (e) => { if (!ref.current?.contains(e.target) && !e.target.closest?.('.fm-actiebalk')) onSluit(); };
+    const weg = (e) => { if (!ref.current?.contains(e.target) && !e.target.closest?.('.fm-actiebalk, .tz-zoeklijst')) onSluit(); };
     const esc = (e) => { if (e.key === 'Escape') onSluit(); };
     document.addEventListener('mousedown', weg); document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('mousedown', weg); document.removeEventListener('keydown', esc); };

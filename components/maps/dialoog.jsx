@@ -66,11 +66,12 @@ export function AppDialogen() {
 
 // Een open menu sluiten bij een klik ernaast of Escape. Knoppen die het menu
 // openen krijgen data-menuknop, zodat ze het gewoon kunnen open- en dichtklikken.
+// De keuzelijst van een select (.tz-zoeklijst) hangt los onder body: een klik daarin hoort bij het menu waar de select in staat.
 export function useSluitBuiten(open, sluit) {
   const ref = useRef(sluit); ref.current = sluit;
   useEffect(() => {
     if (!open) return;
-    const neer = (e) => { if (e.target?.closest?.('.fm-menu, .fm-uitklap, .fm-evenwijdig, .fm-puntkiezer, .fm-palet, [data-menuknop], .fm-appdialoog-achter')) return; ref.current(); };
+    const neer = (e) => { if (e.target?.closest?.('.fm-menu, .fm-uitklap, .fm-evenwijdig, .fm-puntkiezer, .fm-palet, [data-menuknop], .fm-appdialoog-achter, .tz-zoeklijst')) return; ref.current(); };
     const toets = (e) => { if (e.key === 'Escape') ref.current(); };
     document.addEventListener('pointerdown', neer, true);
     document.addEventListener('keydown', toets);

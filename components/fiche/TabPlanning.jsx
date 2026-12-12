@@ -208,7 +208,7 @@ export default function TabPlanning({ f, planId, naar }) {
   }, [sub, hoogte]);
   useEffect(() => {
     if (!filterOpen) return undefined;
-    const weg = (e) => { if (filterRef.current && !filterRef.current.contains(e.target)) setFilterOpen(false); };
+    const weg = (e) => { if (filterRef.current && !filterRef.current.contains(e.target) && !e.target.closest?.('.tz-zoeklijst')) setFilterOpen(false); };
     document.addEventListener('mousedown', weg); return () => document.removeEventListener('mousedown', weg);
   }, [filterOpen]);
 

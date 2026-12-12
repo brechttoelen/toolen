@@ -8,7 +8,7 @@ function KopMenu({ titel, breed = 250, children }) {
   const [open, setOpen] = useState(false); const ref = useRef(null);
   useEffect(() => {
     if (!open) return undefined;
-    const weg = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const weg = (e) => { if (!ref.current?.contains(e.target) && !e.target.closest?.('.tz-zoeklijst')) setOpen(false); };
     const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
     window.addEventListener('pointerdown', weg, true); window.addEventListener('keydown', esc, true);
     return () => { window.removeEventListener('pointerdown', weg, true); window.removeEventListener('keydown', esc, true); };

@@ -49,7 +49,7 @@ export function useVoorbereiding({ f, actief, onOpen, onNieuw }) {
   const [themaPop, setThemaPop] = useState(false); const [overPop, setOverPop] = useState(false);
   useEffect(() => {
     if (!filterOpen && !meerOpen) return undefined;
-    const weg = (e) => { if (filterRef.current?.contains(e.target) || meerRef.current?.contains(e.target)) return; setFilterOpen(false); setMeerOpen(false); };
+    const weg = (e) => { if (filterRef.current?.contains(e.target) || meerRef.current?.contains(e.target) || e.target.closest?.('.tz-zoeklijst')) return; setFilterOpen(false); setMeerOpen(false); };
     document.addEventListener('mousedown', weg); return () => document.removeEventListener('mousedown', weg);
   }, [filterOpen, meerOpen]);
 
