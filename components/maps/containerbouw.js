@@ -369,14 +369,14 @@ export function containerPrims(groep, gekozen = null, opties = {}) {
       const ont = br[zijdeVan[z]] ? opties.doekMap?.get(br[zijdeVan[z]]) : null;
       if (ont) {
         const d = 0.012; const P3 = (q, zz) => [q[0] + n[0] * d, q[1] + n[1] * d, zz]; const kl = ont.eigenschappen?.kleur || '#0F766E';
-        vlak([P3(a0, za), P3(b0, za), P3(b0, zb), P3(a0, zb)], kl, 1, data);
+        vlak([P3(a0, za), P3(b0, za), P3(b0, zb), P3(a0, zb)], kl, 1, { ...data, zijde: zijdeVan[z] || z });
         const src = ont.eigenschappen?.beeld && opties.url ? opties.url(ont.eigenschappen.beeld) : null;
         if (src) { const Wd = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]); const ux = (b0[0] - a0[0]) / Wd; const uy = (b0[1] - a0[1]) / Wd; const d2 = d + 0.004;
           const Q = (x, y) => [a0[0] + ux * x + n[0] * d2, a0[1] + uy * x + n[1] * d2, zb - y];
           prims.push({ k: 'beeld', A: mp(Q(0, 0)), B: mp(Q(Wd, 0)), C: mp(Q(0, zb - za)), href: src, plaats: { W: Wd, H: zb - za, Q: (x, y) => mp(Q(x, y)), wijze: br.plaatsing || 'vullen', start: 'links', rv: Number(ont.eigenschappen?.verhouding) || 0 } }); }
       }
       const a = [a0[0] - n[0] * 0.03, a0[1] - n[1] * 0.03]; const b = [b0[0] - n[0] * 0.03, b0[1] - n[1] * 0.03];
-      vlak([[a[0], a[1], za], [b[0], b[1], za], [b[0], b[1], zb], [a[0], a[1], zb]], pan2, 1, data);
+      vlak([[a[0], a[1], za], [b[0], b[1], za], [b[0], b[1], zb], [a[0], a[1], zb]], pan2, 1, { ...data, zijde: zijdeVan[z] || z }); // zijde: voor branding door op de wand te klikken
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]); const nr = Math.max(1, Math.round(l / st.naadAf));
       for (let k = 1; k < nr; k++) { const f = k / nr; const q = [a[0] + (b[0] - a[0]) * f + n[0] * 0.005, a[1] + (b[1] - a[1]) * f + n[1] * 0.005]; balk([q[0], q[1], za], [q[0], q[1], zb], [st.naadAf < 0.5 ? 0.035 : 0.02, st.naadAf < 0.5 ? 0.02 : 0.012], st.naad, { mat: 'mat' }); }
     }
