@@ -4281,3 +4281,7 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 /* Export zonder percentage: een balk die heen en weer loopt */
 .fm-exportlade-balk.los i { width: 35%; animation: fm-lade-los 1.2s ease-in-out infinite alternate; }
 @keyframes fm-lade-los { from { margin-left: 0; } to { margin-left: 65%; } }
+
+/* Tentbouwer: aanzicht Boven (groot bovenaanzicht met wanden, spanten en gekoppelde tenten) */
+.fm-tb-boven { flex: 1 1 auto; min-height: 320px; display: flex; align-items: center; justify-content: center; background: #EEF0F3; overflow: hidden; }
+.fm-tb-schema.groot { margin: 0; touch-action: none; }

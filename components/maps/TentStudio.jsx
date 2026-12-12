@@ -1,7 +1,7 @@
 'use client';
 import Info from './info';
 import Blok from './blok';
-import { Rij, Chips, Schakelaar } from './paneelstijl';
+import { Rij, Chips, Schakelaar, KiesRij } from './paneelstijl';
 import TerugKnop from './TerugKnop';
 
 // Tentbouwer: de vorm van een tent in 3D. Sleep een wand op een zijde (of klik), kies het dak per travee.
@@ -556,18 +556,43 @@ export function segNaam(key, m) {
 }
 
 // ---------- Bovenaanzicht: alle zijden aanklikbaar (ook de achterkant) ----------
-function TentSchema({ m, t, gekozen, onKies, onDrop, open = new Set(), onInter }) {
+// Vak dat zijn eigen maat meet en doorgeeft (het aanzicht Boven vult de ruimte).
+function BovenVak({ children }) {
+  const ref = useRef(null); const [maat, setMaat] = useState(null);
+  useEffect(() => { const el = ref.current; if (!el) return undefined; const meet = () => setMaat([el.clientWidth, el.clientHeight]); meet(); const ro = new ResizeObserver(meet); ro.observe(el); return () => ro.disconnect(); }, []);
+  return <div ref={ref} className="fm-tb-boven">{maat && children(maat)}</div>;
+}
+function TentSchema({ m, t, gekozen, onKies, onDrop, open = new Set(), onInter, groot = null, buren = [], onBuur = null, onSleepInter = null }) {
   const tr = t.terras || {}; const d = (k) => Number(tr[k]) || 0;
-  const W = 260; const sc = Math.min((W - 40) / (m.L + d('V') + d('A')), 150 / (m.B + d('L') + d('R'))); const H = (m.B + d('L') + d('R')) * sc + 40; const X = (x) => 20 + (x + d('V')) * sc; const Y = (y) => 20 + (y + d('L')) * sc;
+  // groot = [breedte, hoogte] van het vak: het aanzicht Boven. Dan passen ook de gekoppelde tenten in beeld.
+  const bp = groot ? buren.flat() : [];
+  const x0 = Math.min(-d('V'), ...bp.map((q) => q[0])); const x1 = Math.max(m.L + d('A'), ...bp.map((q) => q[0]));
+  const y0 = Math.min(-d('L'), ...bp.map((q) => q[1])); const y1 = Math.max(m.B + d('R'), ...bp.map((q) => q[1]));
+  const rand = groot ? 46 : 20; const W = groot ? Math.max(320, groot[0]) : 260;
+  const sc = Math.min((W - 2 * rand) / (x1 - x0), (groot ? Math.max(200, groot[1]) - 2 * rand : 150) / (y1 - y0)); const H = (y1 - y0) * sc + 2 * rand; const X = (x) => rand + (x - x0) * sc; const Y = (y) => rand + (y - y0) * sc;
+  const svgRef = useRef(null); const [sleep, setSleep] = useState(null); // { sp, x } intergevel die versleept wordt
+  const naarX = (e) => { const r = svgRef.current.getBoundingClientRect(); return (e.clientX - r.left - rand) / sc + x0; };
+  const fs = groot ? 12 : 10;
   return (
-    <svg className="fm-tb-schema" width={W} height={H} onDragOver={(e) => e.preventDefault()}>
+    <svg ref={svgRef} className={`fm-tb-schema${groot ? ' groot' : ''}`} width={W} height={H} onDragOver={(e) => e.preventDefault()}
+      onPointerMove={sleep ? (e) => setSleep({ ...sleep, x: Math.max(m.travee, Math.min(m.L - m.travee, naarX(e))), ver: true }) : undefined}
+      onPointerUp={sleep ? () => { if (sleep.ver) onSleepInter?.(`I-${sleep.sp}-0`, sleep.x); else onInter?.(sleep.sp); setSleep(null); } : undefined}
+      onPointerLeave={sleep ? () => setSleep(null) : undefined}>
+      {groot && buren.map((pts, k) => (
+        <g key={`b${k}`} style={{ cursor: onBuur ? 'pointer' : undefined }} onClick={() => onBuur?.(k)}>
+          <title>Gekoppelde tent: klik om haar wanden te bewerken</title>
+          <polygon points={pts.map(([x, y]) => `${X(x)},${Y(y)}`).join(' ')} fill="#F3F4F6" stroke="#6B7280" strokeWidth={2} />
+        </g>
+      ))}
       {[['V', -d('V'), 0, d('V'), m.B], ['A', m.L, 0, d('A'), m.B], ['L', 0, -d('L'), m.L, d('L')], ['R', 0, m.B, m.L, d('R')]].filter((q) => d(q[0]) > 0).map(([k, x, y, w, h]) => <rect key={k} x={X(x)} y={Y(y)} width={w * sc} height={h * sc} fill="#E7D3B0" stroke="#A9844F" />)}
       {m.type === 'sail' ? <polygon points={sailOmtrek(m).map(([x, y]) => `${X(x)},${Y(y)}`).join(' ')} fill="#F9FAFB" stroke="#D1D5DB" /> : <rect x={X(0)} y={Y(0)} width={m.L * sc} height={m.B * sc} fill="#F9FAFB" stroke={m.type === 'stretch' ? '#9CA3AF' : '#D1D5DB'} strokeDasharray={m.type === 'stretch' ? '4 3' : undefined} />}
       {m.type === 'stretch' && stretchMasten(m, t).map((ms, k) => <circle key={`m${k}`} cx={X(ms.x)} cy={Y(ms.y)} r={3.5} fill="#6B7280" />)}
       {m.type === 'sail' && sailPieken(m, t).map((p, k) => <circle key={`p${k}`} cx={X(p[0])} cy={Y(p[1])} r={3.5} fill="#A47148" />)}
       {Array.from({ length: m.n - 1 }, (_, k) => (
-        <g key={k} style={{ cursor: onInter ? 'pointer' : undefined }} onClick={() => onInter?.(k + 1)}>
-          <title>{t.inter?.[k + 1] ? 'Intergevel weghalen' : 'Intergevel plaatsen op deze spant'}</title>
+        <g key={k} style={{ cursor: onInter ? (t.inter?.[k + 1] && onSleepInter ? 'ew-resize' : 'pointer') : undefined }}
+          onClick={t.inter?.[k + 1] && onSleepInter ? undefined : () => onInter?.(k + 1)}
+          onPointerDown={t.inter?.[k + 1] && onSleepInter ? (e) => { e.preventDefault(); setSleep({ sp: k + 1, x: (k + 1) * m.travee, ver: false }); } : undefined}>
+          <title>{t.inter?.[k + 1] ? (onSleepInter ? 'Intergevel: slepen = naar een ander spant, klik = weghalen' : 'Intergevel weghalen') : 'Intergevel plaatsen op deze spant'}</title>
           <line x1={X((k + 1) * m.travee)} y1={Y(0)} x2={X((k + 1) * m.travee)} y2={Y(m.B)} stroke="transparent" strokeWidth={12} />
           {!t.inter?.[k + 1] && <line x1={X((k + 1) * m.travee)} y1={Y(0)} x2={X((k + 1) * m.travee)} y2={Y(m.B)} stroke="#D1D5DB" strokeDasharray="3 3" />}
         </g>
@@ -578,15 +603,16 @@ function TentSchema({ m, t, gekozen, onKies, onDrop, open = new Set(), onInter }
         return (
           <g key={sg.key} style={{ cursor: 'pointer' }} onClick={() => onKies(sg.key)} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); onDrop({ seg: sg.key }, e.dataTransfer.getData('text/fm-tent')); }}>
             <line x1={X(sg.a[0])} y1={Y(sg.a[1])} x2={X(sg.b[0])} y2={Y(sg.b[1])} stroke="transparent" strokeWidth={16} />
-            <line x1={X(sg.a[0])} y1={Y(sg.a[1])} x2={X(sg.b[0])} y2={Y(sg.b[1])} stroke={aan ? '#2563EB' : gekop ? '#0E7490' : w.k === 'open' ? '#D1D5DB' : w.kleur === '#F8FAFC' ? '#6B7280' : w.kleur} strokeWidth={aan ? 6 : 4} strokeDasharray={w.k === 'open' || gekop ? '4 4' : w.deur ? '10 3' : undefined} strokeLinecap="round" />
+            <line x1={X(sg.a[0])} y1={Y(sg.a[1])} x2={X(sg.b[0])} y2={Y(sg.b[1])} stroke={aan ? '#2563EB' : gekop ? '#0E7490' : w.k === 'open' ? '#D1D5DB' : w.kleur === '#F8FAFC' ? '#6B7280' : w.kleur} strokeWidth={(aan ? 6 : 4) * (groot ? 1.8 : 1)} strokeDasharray={w.k === 'open' || gekop ? '4 4' : w.deur ? '10 3' : undefined} strokeLinecap="round" />
             {t.frames && sg.key in t.frames && <line x1={X(sg.a[0])} y1={Y(sg.a[1])} x2={X(sg.b[0])} y2={Y(sg.b[1])} stroke="#3730A3" strokeWidth={t.frameKoppel?.[sg.key] ? 3.5 : 2} transform={`translate(${(sg.b[1] - sg.a[1]) / Math.hypot(sg.b[0] - sg.a[0], sg.b[1] - sg.a[1]) * 5} ${-(sg.b[0] - sg.a[0]) / Math.hypot(sg.b[0] - sg.a[0], sg.b[1] - sg.a[1]) * 5})`} />}
           </g>
         );
       })}
-      <text x={X(m.L / 2)} y={Y(0) - 6} textAnchor="middle" fontSize={10} fill="#6B7280">Linkerzijde · {getal(m.L)} m</text>
-      <text x={X(m.L / 2)} y={Y(m.B) + 14} textAnchor="middle" fontSize={10} fill="#6B7280">Rechterzijde</text>
-      <text x={X(0) - 6} y={Y(m.B / 2)} textAnchor="middle" fontSize={10} fill="#6B7280" transform={`rotate(-90 ${X(0) - 6} ${Y(m.B / 2)})`}>Voor · {getal(m.B)} m</text>
-      <text x={X(m.L) + 12} y={Y(m.B / 2)} textAnchor="middle" fontSize={10} fill="#6B7280" transform={`rotate(-90 ${X(m.L) + 12} ${Y(m.B / 2)})`}>Achter</text>
+      {sleep?.ver && <line x1={X(Math.round(sleep.x / m.travee) * m.travee)} y1={Y(0)} x2={X(Math.round(sleep.x / m.travee) * m.travee)} y2={Y(m.B)} stroke="#2563EB" strokeWidth={3} strokeDasharray="6 4" pointerEvents="none" />}
+      <text x={X(m.L / 2)} y={Y(0) - 6} textAnchor="middle" fontSize={fs} fill="#6B7280">Linkerzijde · {getal(m.L)} m</text>
+      <text x={X(m.L / 2)} y={Y(m.B) + 14} textAnchor="middle" fontSize={fs} fill="#6B7280">Rechterzijde</text>
+      <text x={X(0) - 6} y={Y(m.B / 2)} textAnchor="middle" fontSize={fs} fill="#6B7280" transform={`rotate(-90 ${X(0) - 6} ${Y(m.B / 2)})`}>Voor · {getal(m.B)} m</text>
+      <text x={X(m.L) + 12} y={Y(m.B / 2)} textAnchor="middle" fontSize={fs} fill="#6B7280" transform={`rotate(-90 ${X(m.L) + 12} ${Y(m.B / 2)})`}>Achter</text>
     </svg>
   );
 }
@@ -757,14 +783,13 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
     <div className="fm fm-ws" role="dialog" aria-label="Tentbouwer" {...schildProps}>
       <div className="fm-ws-kop">
         <TerugKnop onClick={onSluit} />
-        <strong>Tentbouwer · {el?.naam}</strong>
+        <strong title={el?.naam || ''}>Tentbouwer · {it.naam || el?.naam}</strong>
         <span className="fm-sub">{getal(m.B)} × {getal(m.L)} m · {getal(m.L * m.B, 1)} m² · zijwand {getal(m.zijH)} m · nok {getal(m.nok)} m</span>
         <div className="fm-segment fm-sb-stappen" role="tablist" aria-label="Stap">
           {[['bouwen', '1 Bouwen'], ['branding', '2 Branding'], ['nakijken', '3 Nakijken']].map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={scherm === k} className={scherm === k ? 'aan' : ''} title={`${n.slice(2)} (toets ${n[0]})`} onClick={() => setScherm(k)}>{n}{k === 'nakijken' && meldingen.length > 0 && <i className="fm-badge">{meldingen.length}</i>}</button>)}
         </div>
         <span style={{ flex: 1 }} />
-        {leden.length > 1 && <div className="fm-segment fm-tb-leden" title="Gekoppelde tenten: kies welke je bewerkt (of klik erop in 3D)">{leden.map((l) => <button key={l.id} type="button" className={actiefLid === l.id ? 'aan' : ''} onClick={() => kiesLid?.(l.id)}>{l.naam}</button>)}</div>}
-        {scherm === 'bouwen' && <div className="fm-segment">{[['3d', '3D'], ['vloer', 'Grondplan']].map(([k, n]) => <button key={k} type="button" className={zicht === k ? 'aan' : ''} title={k === 'vloer' ? 'Terras, podium of rijplaten met losse elementen leggen: slepen en plaatsen' : undefined} onClick={() => setZicht(k)}>{n}</button>)}</div>}
+        {scherm === 'bouwen' && <div className="fm-segment">{[['3d', '3D'], ['boven', 'Boven'], ['vloer', 'Grondplan']].map(([k, n]) => <button key={k} type="button" className={zicht === k ? 'aan' : ''} title={k === 'vloer' ? 'Terras, podium of rijplaten met losse elementen leggen: slepen en plaatsen' : k === 'boven' ? 'Bovenaanzicht: wanden kiezen of er iets op slepen, intergevels plaatsen en verslepen' : undefined} onClick={() => setZicht(k)}>{n}</button>)}</div>}
         <button className="fm-knop klein" disabled={pdfBezig} title="Eén PDF met de 3D-weergave, het grondplan en de vier aanzichten met maatlijnen" onClick={maakPdf}>{pdfBezig ? 'PDF maken…' : 'PDF'}</button>
         {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Terug (Ctrl + Z)" onClick={terug}>↶</button>}
         {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" onClick={opnieuw}>↷</button>}
@@ -878,7 +903,9 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
             maat={onActie && !vrij ? { travee: modulair ? m.travee : m.L, vastL: !modulair, breedtes: modulair ? [...new Map(elementen.filter((e) => isTentBouw(e) && tentTypeVan(e) === tentTypeVan(el) && (Number(e.breedte_m) || 0) === (Number(el?.breedte_m) || 0)).map((e) => [Number(e.diepte_m), { B: Number(e.diepte_m), el: e.id }])).values()] : [] } : null}
             onMaat={(g) => { const n = { ...t, stukken: (t.stukken || []).map((q) => ({ ...q, x: r3(q.x - g.x0), y: r3(q.y - g.y0) })) }; if (!n.stukken.length) delete n.stukken; terugL.current.push(t); setT(n); onActie('tent-maat', { ...g, tent: n }); }}
             onZet={(l) => zet({ ...t, stukken: l.length ? l : undefined })} />}
-          <div className={`fm-sb-drie fm-tb-drie${zicht === 'vloer' ? ' klein' : ''}`}>
+          {zicht === 'boven' && <BovenVak>{(maat) => <TentSchema groot={maat} m={m} t={t} gekozen={gekozen} onKies={klik} onDrop={drop} open={open} onInter={schrijven && m.n > 1 && m.type !== 'vouw' ? zetInter : null}
+            onSleepInter={schrijven && m.n > 1 && modulair ? verplaatsInter : null} buren={(groep || []).slice(1).map((g) => [[0, 0], [g.m.L, 0], [g.m.L, g.m.B], [0, g.m.B]].map(g.T))} onBuur={kiesLid ? (k) => kiesLid(groep?.[k + 1]?.it?.id, { scherm, wand, bereik, ontwerp, klik: null }) : null} />}</BovenVak>}
+          <div className={`fm-sb-drie fm-tb-drie${zicht === 'vloer' || zicht === 'boven' ? ' klein' : ''}`}>
             <span className="fm-sb-drie-melding">{MELDING_TENT}</span>
             {scherm === 'bouwen' && schrijven && !startWeg && (
               <div className="fm-sb-startscherm">
@@ -894,6 +921,9 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
           </div>
         </div>
         <aside className="fm-ws-rechts">
+          {leden.length > 1 && <Blok titel="Dit geheel" vast teller={leden.length} info="Gekoppelde tenten zijn één geheel: klik in beeld op een wand of dak van eender welke tent, of kies de tent hier.">
+            {leden.map((l) => <KiesRij key={l.id} label={l.naam} aan={actiefLid === l.id} onWissel={() => kiesLid?.(l.id, { scherm, wand, bereik, ontwerp, klik: null })} />)}
+          </Blok>}
           {scherm !== 'nakijken' && <Blok titel="Bovenaanzicht" vast info={buren.length > 0 ? `Gekoppeld op het plan aan ${buren.map((b) => b.it.naam || b.el?.naam).join(', ')}.${vrij ? ' De doeken sluiten op elkaar aan en worden samen getoond.' : ' De gedeelde zijden zijn open met een regengoot; zet er een wand op voor een tussenwand.'}` : null}>
           <TentSchema m={m} t={t} gekozen={gekozen} onKies={klik} onDrop={drop} open={open} onInter={m.n > 1 && m.type !== 'vouw' ? zetInter : null} />
           {buren.length > 0 && <span className="fm-sub">Gekoppeld aan {buren.map((b) => b.it.naam || b.el?.naam).join(', ')}</span>}
