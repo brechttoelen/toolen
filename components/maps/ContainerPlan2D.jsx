@@ -85,7 +85,8 @@ export default function ContainerPlan2D({ groep, A, sel, onKies, verd, schrijven
     const p = naarW(e); const hoek = hoekVan(u.ring);
     const s = soort === 'draai'
       ? { soort, v: u.g.v, id: u.g.it.id, mid0: u.mid, a0: Math.atan2(p[1] - u.mid[1], p[0] - u.mid[0]), hoek0: hoek, hoek, L: u.L, Bm: u.B, rot0: Number(u.g.it.parameters?.rot) || 0, ring: u.ring, mid: u.mid, ok: true, bewogen: false }
-      : { soort, v: u.g.v, id: u.g.it.id, trap: u.trap, el: u.g.el, p0: p, mid0: u.mid, hoek0: hoek, hoek, L: u.L, Bm: u.B, rot0: Number(u.g.it.parameters?.rot) || 0, ring: u.ring, mid: u.mid, ok: true, bewogen: false };
+      // Ctrl (of Cmd) + slepen = een kopie verslepen: het origineel blijft staan en telt mee bij botsen en kleven.
+      : { soort, v: u.g.v, ...((e.ctrlKey || e.metaKey) && !u.trap && !u.auto ? { id: null, bron: u.g.it.id, kopie: true } : { id: u.g.it.id }), trap: u.trap, el: u.g.el, p0: p, mid0: u.mid, hoek0: hoek, hoek, L: u.L, Bm: u.B, rot0: Number(u.g.it.parameters?.rot) || 0, ring: u.ring, mid: u.mid, ok: true, bewogen: false };
     setSleep(s);
   };
   const achtergrond = (e) => { if (e.button !== 0 && e.button !== 1) return; setSleep({ soort: 'pan', x0: e.clientX, y0: e.clientY, c0: [B.cx, B.cy] }); };
@@ -103,6 +104,7 @@ export default function ContainerPlan2D({ groep, A, sel, onKies, verd, schrijven
       // Geografische draaiing: met de klok mee, dus tegengesteld aan de hoek in het kader.
       const dRot = s.hoek0 != null ? -((s.hoek - s.hoek0) * 180) / Math.PI : 0; // ook een trap die bij het slepen meedraait
       const rot = Math.round(((((s.rot0 + dRot) % 360) + 360) % 360) * 10) / 10;
+      if (s.kopie) { onPlaats(s.el, { midden: A.naarGeo(s.mid), rot, verdieping: s.v, van: s.bron }); return; }
       onWijzig(s.id, { midden: A.naarGeo(s.mid), rot });
     };
     window.addEventListener('pointermove', beweeg); window.addEventListener('pointerup', los);

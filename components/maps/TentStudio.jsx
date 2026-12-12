@@ -648,10 +648,14 @@ export default function TentStudio(props) {
 function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = [], vloer = false, groep = null, items = null, elementen = [], onVloer = null, onActie = null, leden = [], actiefLid = null, kiesLid = null, zicht = '3d', setZicht = () => {}, start = null, stapel = null }) {
   const [t, setT] = useState(it.velden?.tent || {});
   const terugL = useRef(stapel?.terug || []); const vooruitL = useRef(stapel?.vooruit || []);
-  useEffect(() => () => { if (stapel) { stapel.terug = terugL.current; stapel.vooruit = vooruitL.current; } }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const zet = (n) => { terugL.current.push(t); vooruitL.current = []; setT(n); onZet?.(n); };
-  const terug = () => { const p = terugL.current.pop(); if (!p) return; vooruitL.current.push(t); setT(p); onZet?.(p); };
-  const opnieuw = () => { const p = vooruitL.current.pop(); if (!p) return; terugL.current.push(t); setT(p); onZet?.(p); };
+  // Naast elke stap: wat die stap in de gekoppelde tenten veranderde ([{ lid, voor, na }] of null), zodat één Ctrl + Z het geheel terugzet.
+  const terugK = useRef(stapel?.terugK || terugL.current.map(() => null)); const vooruitK = useRef(stapel?.vooruitK || vooruitL.current.map(() => null));
+  useEffect(() => () => { if (stapel) { stapel.terug = terugL.current; stapel.vooruit = vooruitL.current; stapel.terugK = terugK.current; stapel.vooruitK = vooruitK.current; } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const zetBuren = (buren, kant) => { for (const b of buren || []) onActie?.('tent-lid', { _it: b.lid, tent: b[kant] }); };
+  // buren = [{ lid, voor, na }]: dezelfde wijziging in gekoppelde tenten (Hele zijde over de koppeling), in dezelfde ongedaan-stap.
+  const zet = (n, buren = null) => { terugL.current.push(t); terugK.current.push(buren?.length ? buren : null); vooruitL.current = []; vooruitK.current = []; setT(n); onZet?.(n); zetBuren(buren, 'na'); };
+  const terug = () => { const p = terugL.current.pop(); const b = terugK.current.pop() || null; if (!p) return; vooruitL.current.push(t); vooruitK.current.push(b); setT(p); onZet?.(p); zetBuren(b, 'voor'); };
+  const opnieuw = () => { const p = vooruitL.current.pop(); const b = vooruitK.current.pop() || null; if (!p) return; terugL.current.push(t); terugK.current.push(b); setT(p); onZet?.(p); zetBuren(b, 'na'); };
   const m = tentMaten({ ...it, velden: { ...(it.velden || {}), tent: t } }, el);
   const [wand, setWand] = useState(start?.wand ?? null); /* null = kiezen */ const [bereik, setBereik] = useState(start?.bereik || 'paneel'); const heleZijde = bereik === 'zijde'; const [gekozenPan, setGekozenPan] = useState(null); const [ontwerp, setOntwerp] = useState(start?.ontwerp || '');
   const [gekozen, setGekozen0] = useState(null);
@@ -726,7 +730,27 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
     const wanden = { ...(t.wanden || {}) }; const dk = { ...(t.doeken || {}) };
     const pan = { ...(t.panelen || {}) };
     for (const k of keys) { wanden[k] = soort; delete pan[k]; if (soort === 'doek' && ontwerpId) dk[k] = ontwerpId; else delete dk[k]; }
-    zet({ ...t, wanden, doeken: dk, panelen: pan }); setGekozen(key); setGekozenPan(null);
+    // Hele zijde loopt door over de koppeling: de segmenten van een gekoppelde tent die in het verlengde van deze zijde liggen krijgen dezelfde wand.
+    const buren = [];
+    if (heleZijde && !enkel && (groep || []).length > 1) {
+      const eigen = segs.filter((sg) => keys.includes(sg.key) && sg.a && sg.b); const s0 = eigen[0];
+      if (s0) {
+        const dx = s0.b[0] - s0.a[0]; const dy = s0.b[1] - s0.a[1]; const dl = Math.hypot(dx, dy) || 1; const ux = dx / dl; const uy = dy / dl;
+        const afstand = (q) => Math.abs((q[0] - s0.a[0]) * uy - (q[1] - s0.a[1]) * ux);
+        for (const g of groep.slice(1)) {
+          try {
+            const tg = g.it?.velden?.tent || {}; const mg = g.m || tentMaten(g.it, g.el); if (!g.T || !g.it?.id) continue;
+            const raak = tentSegmenten(mg, tg).filter((sg) => sg.zijde !== 'I' && sg.a && sg.b && !(g.open?.has(sg.key) && !tg.wanden?.[sg.key]) && afstand(g.T(sg.a)) < 0.3 && afstand(g.T(sg.b)) < 0.3).map((sg) => sg.key);
+            if (!raak.length) continue;
+            const w2 = { ...(tg.wanden || {}) }; const d2 = { ...(tg.doeken || {}) }; const p2 = { ...(tg.panelen || {}) };
+            for (const k of raak) { w2[k] = soort; delete p2[k]; if (soort === 'doek' && ontwerpId) d2[k] = ontwerpId; else delete d2[k]; }
+            buren.push({ lid: g.it.id, voor: tg, na: { ...tg, wanden: w2, doeken: d2, panelen: p2 } });
+          } catch { /* die tent blijft zoals ze is */ }
+        }
+      }
+    }
+    zet({ ...t, wanden, doeken: dk, panelen: pan }, buren); setGekozen(key); setGekozenPan(null);
+    if (buren.length) meld(`Hele zijde, ook in ${buren.length === 1 ? 'de gekoppelde tent' : `${buren.length} gekoppelde tenten`}`);
   };
   // Eén paneel van 1 m (raam, paneel, deur …); een dubbele deur neemt dit en het volgende paneel.
   const perPaneel = (soort) => !vrij && soort !== 'doek';

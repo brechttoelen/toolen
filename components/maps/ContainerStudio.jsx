@@ -215,7 +215,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
         <div className="fm-segment" role="group" aria-label="Weergave"><button type="button" className={zicht === '3d' ? 'aan' : ''} disabled={!gl} title="3D: bekijken en units uit de lijst erin slepen" onClick={() => setZicht('3d')}>3D</button><button type="button" className={zicht === 'plan' ? 'aan' : ''} onClick={() => setZicht('plan')}>Boven</button></div>
         <span style={{ flex: 1 }} />
         <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en aanzichten', uit: !gl, onKlik: maakPdf }]} />
-        <Meer toetsen={[['R', 'Kwartslag draaien'], ['Alt + slepen', 'Vrij verschuiven'], ['Ctrl + C / V', 'Deuren en ramen overnemen'], ['Ctrl + D', 'Kopie van de unit ernaast'], ['Delete', 'Deur, raam of unit weghalen'], ['Esc', 'Selectie opheffen of sluiten']]}><EenheidKeuze /></Meer>
+        <Meer toetsen={[['R', 'Kwartslag draaien'], ['Alt + slepen', 'Vrij verschuiven'], ['Ctrl + slepen', 'Kopie verslepen'], ['Ctrl + C / V', 'Deuren en ramen overnemen'], ['Ctrl + D', 'Kopie van de unit ernaast'], ['Delete', 'Deur, raam of unit weghalen'], ['Esc', 'Selectie opheffen of sluiten']]}><EenheidKeuze /></Meer>
       </div>
       <div className="fm-ws-lijf">
         <aside className="fm-ws-doeken fm-cb-links">
@@ -244,7 +244,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
             <>
               <ContainerPlan2D groep={groep} A={A} sel={sel} onKies={setSel} verd={verd} schrijven={schrijven} lijstEl={() => lijstSleep.current}
                 onWijzig={(id, w) => onActie('unit-wijzig', { _it: id, ...w })}
-                onPlaats={(e2, w) => { setWacht({ midden: w.midden, v: w.verdieping }); onActie('unit-plaats', { el: e2.id, midden: w.midden, breedte: Number(e2.breedte_m), diepte: Number(e2.diepte_m), rot: w.rot, verdieping: w.verdieping }); }}
+                onPlaats={(e2, w) => { setWacht({ midden: w.midden, v: w.verdieping }); const bron = w.van ? groep.find((x) => x.it.id === w.van) : null; const mee = {}; if (bron?.it.velden?.gevel) mee.gevel = bron.it.velden.gevel; if (bron?.it.velden?.branding) mee.branding = bron.it.velden.branding; onActie('unit-plaats', { el: e2.id, midden: w.midden, breedte: Number(e2.breedte_m), diepte: Number(e2.diepte_m), rot: w.rot, verdieping: w.verdieping, mee: Object.keys(mee).length ? mee : null }); if (bron) setOkMeld('Kopie gezet'); }}
                 onMelding={setMelding} onGevel={(id, gevel) => onActie('unit-gevel', { _it: id, gevel })} gevelSel={gevelSel} onGevelKies={setGevelSel} />
               <div className="fm-cb-verd" role="group" aria-label="Verdieping">
                 {Array.from({ length: Math.min(4, hoog + 1) }, (_, v) => <button key={v} type="button" className={verd === v ? 'aan' : ''} onClick={() => setVerd(v)}>{v === 0 ? 'Grond' : `Verdieping ${v}`}</button>)}
@@ -252,7 +252,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
               {verd > 0 && <div className="fm-cb-legende fm-sub"><span className="ja" /> hier kan je stapelen <span className="nee" /> niet stapelbaar (of al te hoog)</div>}
               {melding && <div className="fm-melding fout fm-cb-plan-melding">{melding}</div>}
               {okMeld && <div className="fm-bw-melding" role="status" style={{ bottom: 44 }}>{okMeld}</div>}
-              {schrijven && <div className="fm-ws-tip fm-sub" style={{ top: 'auto', bottom: 12 }}>Sleep een unit uit de lijst op het plan · slepen = verschuiven (Alt = vrij) · bolletje = draaien · Ctrl + C / V = deuren en ramen overnemen · scrollen = zoomen</div>}
+              {schrijven && <div className="fm-ws-tip fm-sub" style={{ top: 'auto', bottom: 12 }}>Sleep een unit uit de lijst op het plan · slepen = verschuiven (Alt = vrij, Ctrl = kopie) · bolletje = draaien · Ctrl + C / V = deuren en ramen overnemen · scrollen = zoomen</div>}
             </>
           ) : (
             prims ? <>
