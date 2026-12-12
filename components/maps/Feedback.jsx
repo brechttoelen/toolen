@@ -169,6 +169,9 @@ export default function FeedbackKnop({ deelToken = null, klein = false, zij = fa
   const samenvatting = ctx ? [ctx.scherm, ctx.werkruimte && ctx.werkruimte !== 'Plan' ? ctx.werkruimte : null, ctx.item ? `${ctx.item.naam || ctx.item.element || ctx.item.soort}${ctx.item.familie ? ` (${ctx.item.familie})` : ''}` : null, ctx.tab ? `tab ${ctx.tab}` : null, ctx.gereedschap && ctx.gereedschap !== 'Selecteren' ? ctx.gereedschap : null].filter(Boolean).join(' · ') : '';
 
   if (!heeftModule('feedback')) return null;
+  // De editor opent de feedback vanuit het menu Meer in de kop (de eigen knop staat daar verborgen).
+  useEffect(() => { if (zij) return undefined; const h = () => openen(); window.addEventListener('fm-feedback-open', h); return () => window.removeEventListener('fm-feedback-open', h); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <>
       {zij ? (

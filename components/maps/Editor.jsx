@@ -5809,7 +5809,16 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           )}
         </div>
         <FeedbackKnop />
-        <button className="fm-knop fm-ikoon" title="Volledig scherm: panelen verbergen" aria-label="Volledig scherm" aria-pressed={volScherm} onClick={() => setVolScherm((v) => !v)}><Icoon naam="scherm" maat={16} /></button>
+        <div style={{ position: 'relative' }}>
+          <button data-menuknop className="fm-knop fm-ikoon" title="Meer: feedback, volledig scherm en versies" aria-label="Meer" aria-expanded={menu === 'meer'} onClick={(e) => { e.stopPropagation(); setMenu(menu === 'meer' ? null : 'meer'); }}><Icoon naam="meer" maat={16} /></button>
+          {menu === 'meer' && (
+            <div className="fm-menu fm-meermenu" style={{ right: 0, top: 34 }} onClick={(e) => e.stopPropagation()}>
+              <button onClick={() => { setMenu(null); window.dispatchEvent(new Event('fm-feedback-open')); }}><Icoon naam="feedback" maat={16} />Feedback geven</button>
+              <button aria-pressed={volScherm} onClick={() => { setMenu(null); setVolScherm((v) => !v); }}><Icoon naam="scherm" maat={16} />{volScherm ? 'Panelen weer tonen' : 'Volledig scherm'}</button>
+              <button onClick={() => { setMenu(null); toonPlan('geschiedenis'); }}><Icoon naam="klok" maat={16} />Alle versies</button>
+            </div>
+          )}
+        </div>
         <span className="fm-scheiding" aria-hidden />
         <button className="fm-knop rood" title="Deellinks en PDF's per ontvanger, en snel exporteren" onClick={() => setDialoog('delen')}>{exportBezig || <>Delen</>}</button>
       </header>
