@@ -4,6 +4,7 @@
 import Blok from './blok';
 import { Rij, Schakelaar, DraaiVeld } from './paneelstijl';
 import Info from './info';
+import { zetKlembord, klembord } from './klembord';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
@@ -62,6 +63,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
   const [zicht, setZicht] = useState('plan'); // plan (2D, bouwen) of 3d (bekijken)
   const [stap, setStap0] = useState('bouwen'); // Bouwen, Branding, Nakijken: zoals de andere bouwers
   const [verd, setVerd] = useState(0);
+  const [okMeld, setOkMeld] = useState(''); useEffect(() => { if (!okMeld) return undefined; const t = setTimeout(() => setOkMeld(''), 2600); return () => clearTimeout(t); }, [okMeld]);
   const [melding, setMelding] = useState(''); useEffect(() => { if (!melding) return undefined; const t = setTimeout(() => setMelding(''), 4000); return () => clearTimeout(t); }, [melding]);
   const g = groep.find((x) => x.it.id === sel) || groep[0];
   const units = useMemo(() => elementen.filter((e) => e.actief !== false && !e.plan_id && (isUnitEl(e) || isTrapEl(e) || isAutoEl(e))).sort((a, b) => String(a.leverancier || '').localeCompare(String(b.leverancier || ''), 'nl') || Number(isTrapEl(a)) - Number(isTrapEl(b)) || a.naam.localeCompare(b.naam, 'nl')), [elementen]);
@@ -127,6 +129,9 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
   useEffect(() => {
     const h = (e) => {
       if (/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '')) return;
+      // Deuren en ramen van de gekozen unit kopiëren en op een andere unit plakken (Ctrl + C / Ctrl + V).
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && !String(window.getSelection?.() || '')) { const gk = groep.find((x) => x.it.id === sel); if (gk && !gk.trap && !gk.auto) { e.preventDefault(); zetKlembord({ soort: 'unit-gevel', gevel: gevelVan(gk).map((x) => ({ ...x })) }); setOkMeld('Deuren en ramen gekopieerd'); } return; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') { const gk = groep.find((x) => x.it.id === sel); const k = klembord('unit-gevel'); if (k && schrijven && gk && !gk.trap && !gk.auto) { e.preventDefault(); onActie('unit-gevel', { _it: gk.it.id, gevel: k.gevel.map((x) => ({ ...x })) }); setGevelSel(null); setOkMeld('Geplakt'); } return; }
       if ((e.key === 'r' || e.key === 'R') && schrijven) {
         e.preventDefault();
         const s0 = sleepRef.current; if (s0) { setSleep(met({ ...s0, q: (s0.q + 90) % 360 }, s0.grond, s0.hit)); return; }
@@ -218,7 +223,8 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
               </div>
               {verd > 0 && <div className="fm-cb-legende fm-sub"><span className="ja" /> hier kan je stapelen <span className="nee" /> niet stapelbaar (of al te hoog)</div>}
               {melding && <div className="fm-melding fout fm-cb-plan-melding">{melding}</div>}
-              {schrijven && <div className="fm-ws-tip fm-sub" style={{ top: 'auto', bottom: 12 }}>Sleep een unit of trap uit de lijst op het plan · slepen = verschuiven (kleeft, Alt = vrij) · deur of raam van de gekozen unit slepen = verplaatsen · bolletje = draaien (Shift = per 15°) · leeg slepen = schuiven · scrollen = zoomen</div>}
+              {okMeld && <div className="fm-bw-melding" role="status" style={{ bottom: 44 }}>{okMeld}</div>}
+              {schrijven && <div className="fm-ws-tip fm-sub" style={{ top: 'auto', bottom: 12 }}>Sleep een unit of trap uit de lijst op het plan · slepen = verschuiven (kleeft, Alt = vrij) · deur of raam van de gekozen unit slepen = verplaatsen · Ctrl + C / V = deuren en ramen overnemen · bolletje = draaien (Shift = per 15°) · leeg slepen = schuiven · scrollen = zoomen</div>}
             </>
           ) : (
             prims ? <DrieGL prims={prims} kies={(d) => { if (d?.unit) setSel(d.unit); }} /> : <div className="fm-sub" style={{ padding: 20 }}>3D is niet beschikbaar in deze browser.</div>

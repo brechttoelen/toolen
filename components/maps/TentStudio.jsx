@@ -91,7 +91,7 @@ function TentDrie1(props) {
   const kz = gekozenDak != null ? { dak: String(gekozenDak) } : gekozen ? { seg: gekozen, pan: gekozenPan != null ? String(gekozenPan) : null } : null;
   return (
     <div style={{ position: 'absolute', inset: 0 }}>
-      <TentDrieGL prims={prims} kies={kies || dakKies || kiesLid ? kiesGl : null} drop={drop || null} sleepInter={sleepInter || null} gekozen={kz} onOver={setOver} hoek={zicht?.[0] ?? 32} kantel={zicht?.[1] ?? 24} />
+      <TentDrieGL prims={prims} kies={kies || dakKies || kiesLid ? kiesGl : null} drop={drop || null} sleepInter={sleepInter || null} gekozen={kz} onOver={setOver} hoek={zicht?.[0] ?? 32} kantel={zicht?.[1] ?? 24} tip={props.interactief === false || mini ? '' : 'Ctrl + C / V = opmaak overnemen · Delete = terug naar standaard · Ctrl + Z = ongedaan'} />
       {label && <span className="fm-tb-over">{label}</span>}
     </div>
   );
@@ -739,7 +739,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
     else if (data.startsWith('dak:') && o.dak != null) zetDak(o.dak, data.slice(4));
     else if (data.startsWith('dak:') && o.seg) zet({ ...t, dak: data.slice(4), dakPer: {} });
   };
-  const klik = (key, pan = null) => { if (!key) { setGekozen(null); setGekozenPan(null); return; } if (schrijven && wand === 'frame') zetFrame(key, null); else if (schrijven && wand) zetWandOfPaneel(key, pan, wand === 'doek' ? 'doek' : wand, wand === 'doek' ? ontwerp || null : null); else { setGekozen(key); setGekozenPan(pan); } };
+  const klik = (key, pan = null) => { if (!key) { setGekozen(null); setGekozenPan(null); return; } if (schrijven && wand === 'frame') zetFrame(key, null); else if (schrijven && wand && !(wand === 'doek' && !ontwerp)) zetWandOfPaneel(key, pan, wand === 'doek' ? 'doek' : wand, wand === 'doek' ? ontwerp || null : null); else { setGekozen(key); setGekozenPan(pan); } };
 
   // Kwam je hier door op een wand of dak van deze tent te klikken (of er iets op te slepen) terwijl een gekoppelde
   // tent actief was: voer die klik nu uit.
@@ -751,6 +751,8 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Kopiëren en plakken van de opmaak van een wand of paneel (Ctrl + C / Ctrl + V), ook naar een gekoppelde tent.
+  // Branding werkt zoals in de stellingbouwer: in die stap staat het doek meteen klaar, je kiest een ontwerp en klikt een zijde.
+  useEffect(() => { if (scherm === 'branding' && schrijven) setWand((w) => w || 'doek'); }, [scherm]); // eslint-disable-line react-hooks/exhaustive-deps
   const [melding, setMelding] = useState(''); const meldT = useRef(null);
   const meld = (x) => { setMelding(x); clearTimeout(meldT.current); meldT.current = setTimeout(() => setMelding(''), 2600); };
   useEffect(() => () => clearTimeout(meldT.current), []);
@@ -905,7 +907,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
           {!vrij && <button type="button" className={`fm-tb-frame${wand === 'frame' ? ' aan' : ''}`} draggable={schrijven} disabled={!schrijven} title="Buizenkader met banner boven de dakrand (signing frame)" onDragStart={(e) => { e.dataTransfer.setData('text/fm-tent', 'frame'); e.dataTransfer.effectAllowed = 'copy'; }} onClick={() => setWand('frame')}><span className="fm-tb-staal" style={{ background: '#3730A3' }} /><span>Signing frame</span></button>}
           {(wand === 'doek' || wand === 'frame') && (
             <div className="fm-sb-inst">
-              <div className="fm-sub">{wand === 'frame' ? 'Klik een zijde voor een frame' : 'Sleep een ontwerp op een zijde'}<Info>{wand === 'frame' ? 'Klik een zijde = frame plaatsen of weghalen. Sleep een ontwerp op een frame voor de banner. Kies een frame (Kiezen) om het met zijn buur te koppelen: één lange banner.' : 'Het doek vult de zijwand van dat segment.'}</Info></div>
+              <div className="fm-sub">{wand === 'frame' ? 'Klik een zijde voor een frame' : 'Kies een ontwerp, klik een zijde'}<Info>{wand === 'frame' ? 'Klik een zijde = frame plaatsen of weghalen. Sleep een ontwerp op een frame voor de banner. Kies een frame (Kiezen) om het met zijn buur te koppelen: één lange banner.' : 'Kies hieronder een ontwerp en klik in beeld op een zijde: het doek vult de zijwand van dat segment. Slepen op een zijde kan ook.'}</Info></div>
               {ontwerpen.length > 0 && <div className="fm-sb-ontwerpen">{ontwerpen.map((o) => <button key={o.id} type="button" draggable title={`${o.naam}: sleep op een zijde`} className={ontwerp === o.id ? 'aan' : ''} onDragStart={(e) => { e.dataTransfer.setData('text/fm-tent', `doek:${o.id}`); e.dataTransfer.effectAllowed = 'copy'; }} onClick={() => setOntwerp(o.id)}>{o.eigenschappen?.beeld ? <img src={publiekeUrl(o.eigenschappen.beeld)} alt="" /> : <span style={{ background: o.eigenschappen?.kleur || '#0F766E' }} />}<em>{o.naam}</em></button>)}</div>}
               {schrijven && <DoekUpload planId={it.plan_id} drager="hek" klein onNieuw={(d) => setOntwerp(d.id)} />}
             </div>
@@ -951,6 +953,20 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
           {leden.length > 1 && <Blok titel="Dit geheel" vast teller={leden.length} info="Gekoppelde tenten zijn één geheel: klik in beeld op een wand of dak van eender welke tent, of kies de tent hier.">
             {leden.map((l) => <KiesRij key={l.id} label={l.naam} aan={actiefLid === l.id} onWissel={() => kiesLid?.(l.id, { scherm, wand, bereik, ontwerp, klik: null })} />)}
           </Blok>}
+          {scherm !== 'bouwen' && (() => {
+            // Zelfde lijst als in de stellingbouwer: elk ontwerp met zijn zijden; een klik kiest de eerste zijde in beeld.
+            const per = new Map();
+            for (const [k, id] of Object.entries(t.doeken || {})) if (id && t.wanden?.[k] === 'doek') { if (!per.has(id)) per.set(id, []); per.get(id).push(k); }
+            const gevels = Object.entries(t.gevelDoek || {}).filter(([, id]) => id);
+            const n = per.size + gevels.length;
+            return (
+              <Blok titel="Doeken" vast teller={n} info="Elk doek op deze tent. Klik er een aan om de zijde in beeld te kiezen.">
+                {n === 0 && <div className="fm-sub">Nog geen doeken</div>}
+                {[...per.entries()].map(([id, ks]) => <KiesRij key={id} label={doekMap.get(id)?.naam || 'Doek'} aantal={ks.length} aan={!!gekozen && ks.includes(gekozen)} onWissel={() => { setWand(null); setGekozenPan(null); setGekozen(gekozen && ks.includes(gekozen) ? ks[(ks.indexOf(gekozen) + 1) % ks.length] : ks[0]); }} />)}
+                {gevels.map(([z, id]) => <Rij key={`g${z}`} label={doekMap.get(id)?.naam || 'Doek'} waarde={z === 'V' ? 'Voorgevel' : z === 'A' ? 'Achtergevel' : 'Tussengevel'} />)}
+              </Blok>
+            );
+          })()}
           {scherm !== 'nakijken' && zicht !== 'boven' && <Blok titel="Bovenaanzicht" vast info={buren.length > 0 ? `Gekoppeld op het plan aan ${buren.map((b) => b.it.naam || b.el?.naam).join(', ')}.${vrij ? ' De doeken sluiten op elkaar aan en worden samen getoond.' : ' De gedeelde zijden zijn open met een regengoot; zet er een wand op voor een tussenwand.'}` : null}>
           <TentSchema m={m} t={t} gekozen={gekozen} onKies={klik} onDrop={drop} open={open} onInter={m.n > 1 && m.type !== 'vouw' ? zetInter : null} />
           {buren.length > 0 && <span className="fm-sub">Gekoppeld aan {buren.map((b) => b.it.naam || b.el?.naam).join(', ')}</span>}

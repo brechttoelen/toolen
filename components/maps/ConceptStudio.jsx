@@ -305,6 +305,8 @@ export default function ConceptStudio({ midden, items, elementen, elementenMap, 
       const st = e.shiftKey ? 1 : 0.1; const d = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, st], ArrowDown: [0, -st] }[e.key];
       if (d) { e.preventDefault(); verzet(leden(gekozen).map((x) => x.id), d); }
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); onWeg([gekozen.id]); setSel(null); }
+      // Ctrl + D: nog een van hetzelfde element ernaast (zelfde draaiing), in de richting van zijn breedte.
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && !isLijn(gekozen) && gekozen.el) { e.preventDefault(); const st2 = (gekozen.L || 1) + 0.5; onPlaats(gekozen.el, naarGeo([gekozen.mid[0] + Math.cos(gekozen.hoek) * st2, gekozen.mid[1] + Math.sin(gekozen.hoek) * st2]), Math.round(-((gekozen.hoek * 180) / Math.PI) * 10) / 10); }
     };
     window.addEventListener('keydown', toets); return () => window.removeEventListener('keydown', toets);
   });
@@ -377,7 +379,7 @@ export default function ConceptStudio({ midden, items, elementen, elementenMap, 
         })()}
       </svg>
       {melding && <div className="fm-melding fout fm-cb-plan-melding">{melding}</div>}
-      {schrijven && <div className="fm-ws-tip fm-sub" style={{ top: 'auto', bottom: 12 }}>Blauw kader = wat je in 3D ziet (sleep de hoeken) · sleep uit de lijst op het plan · slepen = verschuiven (kleeft, Alt = vrij) · bolletje = draaien (Shift = per 15°) · pijltjes = 10 cm · Delete = weghalen</div>}
+      {schrijven && <div className="fm-ws-tip fm-sub" style={{ top: 'auto', bottom: 12 }}>Blauw kader = wat je in 3D ziet (sleep de hoeken) · sleep uit de lijst op het plan · slepen = verschuiven (kleeft, Alt = vrij) · Ctrl + D = nog een ernaast · bolletje = draaien (Shift = per 15°) · pijltjes = 10 cm · Delete = weghalen</div>}
     </div>
   );
   const drie = primsToon ? (
