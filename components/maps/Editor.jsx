@@ -2341,13 +2341,13 @@ export default function Editor({ planId }) {
     };
     try { arcering('fm-arc-safety', 'rgba(254,215,170,0.85)', 'rgba(194,65,12,0.9)'); arcering('fm-arc-geen', 'rgba(226,232,240,0.8)', 'rgba(71,85,105,0.9)'); } catch {}
     map.addSource('fm-inbeeld', { type: 'geojson', data });
-    // Kijkvelden van de camera's: de gekozen camera in de kleur van de werkplek, de andere donker en licht.
-    map.addLayer({ id: 'fm-inbeeld-veld', type: 'fill', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'veld'], paint: { 'fill-color': ['case', ['==', ['get', 'gekozen'], 1], '#B45309', '#0F172A'], 'fill-opacity': ['case', ['==', ['get', 'gekozen'], 1], 0.28, 0.1] } });
-    map.addLayer({ id: 'fm-inbeeld-veld-rand', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'veld'], paint: { 'line-color': ['case', ['==', ['get', 'gekozen'], 1], '#7C2D12', '#0F172A'], 'line-width': ['case', ['==', ['get', 'gekozen'], 1], 2, 1], 'line-opacity': 0.8 } });
     map.addLayer({ id: 'fm-inbeeld-geen', type: 'fill', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'geen'], paint: map.hasImage('fm-arc-geen') ? { 'fill-pattern': 'fm-arc-geen', 'fill-opacity': 0.85 } : { 'fill-color': '#64748B', 'fill-opacity': 0.35 } });
     map.addLayer({ id: 'fm-inbeeld-publiek', type: 'fill', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'publiek'], paint: { 'fill-color': '#4338CA', 'fill-opacity': 0.32 } });
     map.addLayer({ id: 'fm-inbeeld-safety', type: 'fill', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'safety'], paint: map.hasImage('fm-arc-safety') ? { 'fill-pattern': 'fm-arc-safety', 'fill-opacity': 0.9 } : { 'fill-color': '#EA580C', 'fill-opacity': 0.45 } });
     map.addLayer({ id: 'fm-inbeeld-safety-rand', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'safety'], paint: { 'line-color': '#7C2D12', 'line-width': 1 } });
+    // Kijkvelden van de camera's: de gekozen camera in de kleur van de werkplek, de andere donker en licht.
+    map.addLayer({ id: 'fm-inbeeld-veld', type: 'fill', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'veld'], paint: { 'fill-color': ['case', ['==', ['get', 'gekozen'], 1], '#B45309', '#0F172A'], 'fill-opacity': ['case', ['==', ['get', 'gekozen'], 1], 0.38, 0.12] } });
+    map.addLayer({ id: 'fm-inbeeld-veld-rand', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'veld'], paint: { 'line-color': ['case', ['==', ['get', 'gekozen'], 1], '#7C2D12', '#0F172A'], 'line-width': ['case', ['==', ['get', 'gekozen'], 1], 2, 1], 'line-opacity': 0.8 } });
     map.addLayer({ id: 'fm-inbeeld-afsluiting-wit', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'afsluiting'], paint: { 'line-color': '#FFFFFF', 'line-width': 6 } });
     map.addLayer({ id: 'fm-inbeeld-afsluiting', type: 'line', source: 'fm-inbeeld', filter: ['all', ['==', ['get', 'soort'], 'afsluiting'], ['==', ['get', 'mag'], 1]], paint: { 'line-color': '#0F172A', 'line-width': 3 } });
     // Niet bekleden: de hele lijn (soort mag niet) of een uitgesloten stuk, grijs gestreept.
