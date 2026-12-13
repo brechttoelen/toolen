@@ -19,7 +19,8 @@ export function rasterMaat(bbox, perM = 2, max = 512) {
   const bm = (bbox[2] - bbox[0]) * kx; const hm = (bbox[3] - bbox[1]) * ky; const f = Math.max(1, bm / perM / max, hm / perM / max);
   return { w: Math.max(2, Math.round(bm / perM / f)), h: Math.max(2, Math.round(hm / perM / f)), bm, hm };
 }
-export const hoogteUrl = (bbox, w, h) => `${WCS}?service=WCS&version=1.0.0&request=GetCoverage&coverage=DHMVII_DTM_1m&format=GeoTIFF&crs=EPSG:4326&bbox=${bbox.map((x) => x.toFixed(7)).join(',')}&width=${w}&height=${h}`;
+// laag: 'DTM' = het maaiveld, 'DSM' = met alles wat erop staat (bomen, gebouwen) op de dag van de vlucht.
+export const hoogteUrl = (bbox, w, h, laag = 'DTM') => `${WCS}?service=WCS&version=1.0.0&request=GetCoverage&coverage=DHMVII_${laag === 'DSM' ? 'DSM' : 'DTM'}_1m&format=GeoTIFF&crs=EPSG:4326&bbox=${bbox.map((x) => x.toFixed(7)).join(',')}&width=${w}&height=${h}`;
 
 // Een GeoTIFF met één band van 32-bit kommagetallen, niet samengeperst, in tegels of stroken (wat de dienst geeft).
 export function leesTiff(buf) {
@@ -65,9 +66,9 @@ export function maakGrond({ bbox, w, h, z }) {
 }
 
 // Ophalen en klaarzetten. Geeft null als er geen hoogte is (buiten Vlaanderen, dienst weg).
-export async function haalGrond(bbox, { perM = 2, signal } = {}) {
+export async function haalGrond(bbox, { perM = 2, signal, laag = 'DTM' } = {}) {
   const { w, h } = rasterMaat(bbox, perM);
-  const r = await fetch(hoogteUrl(bbox, w, h), { signal });
+  const r = await fetch(hoogteUrl(bbox, w, h, laag), { signal });
   if (!r.ok || !/tiff/i.test(r.headers.get('content-type') || '')) return null;
   const t = leesTiff(await r.arrayBuffer());
   return maakGrond({ bbox, ...t });

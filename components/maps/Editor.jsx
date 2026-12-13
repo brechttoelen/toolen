@@ -5,7 +5,7 @@ import WaterOverzicht from './WaterOverzicht';
 import InBeeldPaneel, { InBeeldDetail, InBeeldCamera } from './InBeeldPaneel';
 import { cameraBeeld, cameraGeojson } from './inbeeldcamera';
 import { bboxRond, haalGrond } from './hoogte';
-import { parcoursRollen, inbeeldInst, inbeeldGeojson, rolVan as parcoursRolVan, doekTreffer, doekZet, doekVol } from './parcoursrol';
+import { parcoursRollen, inbeeldInst, inbeeldGeojson, rolVan as parcoursRolVan, doekTreffer, doekZet, doekVol, verdelingInlezen } from './parcoursrol';
 import LeverPaneel from './LeverPaneel';
 import { leverNaarPlanning, moetNaarPlanning } from './leverPlanning';
 import { leverLijst, leverpuntVan, koppel, ontkoppel, maakLeverpunt, nieuweLevering, voegPlekkenSamen, leveringenOp, wijzigLeverpunt, leverGeojson, leverKader, leverancierVoorstel, leverSamenvatting, leverTitel, LEVER_KLEUR, isOpPlek, OP_PLEK, voegRittenSamen } from './leverpunten';
@@ -2325,10 +2325,11 @@ export default function Editor({ planId }) {
   const tvRes = useMemo(() => (werkruimte === 'tv' ? tvTelling(items, elementenMap, geo.lengte) : null), [werkruimte, items, elementenMap]);
   // In beeld: parcours, afsluitingen, safetyzone en publiek uit de tekening (parcoursrol.js).
   // Terreinhoogte rond het parcours (Digitaal Hoogtemodel Vlaanderen), één keer per vak opgehaald.
+  const [ibTop, setIbTop] = useState(null); // hetzelfde voor het oppervlak met bomen en gebouwen (DSM)
   const [ibGrond, setIbGrond] = useState(null); // { sleutel, status: 'laden' | 'ok' | 'geen', grond, min, max }
   const inbeeldRes = useMemo(() => { if (werkruimte !== 'inbeeld' || !plan) return null; try { return parcoursRollen({ items, lagen, elementenMap, inst: inbeeldInst(plan) }); } catch { return null; } }, [werkruimte, items, lagen, elementenMap, plan]);
   // Wat elke camera ziet (inbeeldcamera.js): kijkveld en meters doek per partner.
-  const cameraRes = useMemo(() => { if (werkruimte !== 'inbeeld' || !plan) return null; try { return cameraBeeld({ r: inbeeldRes, items, elementenMap, grond: ibGrond?.grond || null }); } catch { return null; } }, [werkruimte, inbeeldRes, items, elementenMap, plan, ibGrond]);
+  const cameraRes = useMemo(() => { if (werkruimte !== 'inbeeld' || !plan) return null; try { return cameraBeeld({ r: inbeeldRes, items, elementenMap, grond: ibGrond?.grond || null, top: ibTop?.grond || null }); } catch { return null; } }, [werkruimte, inbeeldRes, items, elementenMap, plan, ibGrond, ibTop]);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !kaartKlaar) return;
@@ -2370,6 +2371,18 @@ export default function Editor({ planId }) {
   }, [inbeeldRes, cameraRes, geselecteerd, items, kaartKlaar]);
   // Penseel van In beeld: klik = een vak van 5 m, slepen = een stuk, Shift = beide kanten, opnieuw klikken = weghalen.
   const inbeeldRef = useRef(null); inbeeldRef.current = inbeeldRes;
+  // Een verdeling inlezen (bv. de zones uit de Publitool): partners erbij en de doeken op de binnenste afsluitingen.
+  const ibInlezen = async (bestand) => {
+    let data; try { data = JSON.parse(await bestand.text()); } catch { setMelding('Dit bestand is niet te lezen'); return; }
+    const s = st.current; const inst = s.plan?.instellingen?.inbeeld || {};
+    const res = verdelingInlezen(inbeeldRef.current, data, Array.isArray(inst.partners) ? inst.partners : []);
+    if (!res) { setMelding(inbeeldRef.current?.hoofd ? 'Dit is geen verdeling van partners' : 'Bevestig eerst welke lijn het parcours is'); return; }
+    if (!res.items.length) { setMelding('Geen enkele zone ligt langs een afsluiting die bekleed mag worden'); return; }
+    if (!(await bevestig(`${res.zones} van de ${res.zones + res.niet} zones inlezen op ${res.items.length} hekkenlijnen, samen ${Math.round(res.meter).toLocaleString('nl-BE')} m doek? Wat er op die vakken aan de parcourskant hangt, wordt vervangen.`, { ok: 'Inlezen' }))) return;
+    await wijzigPlanRef.current?.({ instellingen: { ...(s.plan?.instellingen || {}), inbeeld: { ...inst, partners: res.partners } } });
+    for (const x of res.items) { const it = st.current.items.find((y) => y.id === x.id); if (!it) continue; const parcours = { ...(it.velden?.parcours || {}) }; if (x.doeken.length) parcours.doeken = x.doeken; else delete parcours.doeken; pasToeRef.current?.(it, { ...it, velden: { ...(it.velden || {}), parcours } }); }
+    setMelding(`${res.zones} zones ingelezen${res.niet ? `, ${res.niet} niet geplaatst` : ''}`);
+  };
   const ibTerreinAan = plan?.instellingen?.inbeeld?.terrein !== false;
   const ibVak = useMemo(() => { if (werkruimte !== 'inbeeld' || !ibTerreinAan || !inbeeldRes?.lijn) return null; const b = bboxRond(inbeeldRes.lijn.coordinates, 250); return b ? b.map((x) => Math.round(x * 2000) / 2000) : null; }, [werkruimte, ibTerreinAan, inbeeldRes?.lijn]);
   const ibVakSleutel = ibVak ? ibVak.join(',') : '';
@@ -2382,6 +2395,13 @@ export default function Editor({ planId }) {
       .catch(() => { if (!weg) setIbGrond({ sleutel: ibVakSleutel, status: 'geen', grond: null }); });
     return () => { weg = true; ac.abort(); };
   }, [ibVakSleutel]);
+  const ibDsmAan = !!plan?.instellingen?.inbeeld?.dsm;
+  useEffect(() => {
+    if (!ibVakSleutel || !ibDsmAan) { setIbTop(null); return undefined; }
+    const ac = new AbortController(); let weg = false;
+    haalGrond(ibVakSleutel.split(',').map(Number), { signal: ac.signal, laag: 'DSM' }).then((grond) => { if (!weg) setIbTop(grond ? { sleutel: ibVakSleutel, grond } : null); }).catch(() => { if (!weg) setIbTop(null); });
+    return () => { weg = true; ac.abort(); };
+  }, [ibVakSleutel, ibDsmAan]);
   useEffect(() => { if (ibPenseel) ibLaatste.current = ibPenseel; }, [ibPenseel]);
   useEffect(() => { if (ibPenseel && (werkruimte !== 'inbeeld' || gereedschap !== 'selecteer')) setIbPenseel(null); }, [werkruimte, gereedschap]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -6245,7 +6265,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                   onKies={(g) => { setPlanGroep(g); setFocusLijst(g ? { ids: new Set(g.ids), label: g.label, planning: true } : null); if (g) { setGeselecteerd(null); setExtra([]); const set = new Set(g.ids); const k = geo.kader(items.filter((i) => set.has(i.id) && i.geometrie).map((i) => i.geometrie)); if (k && mapRef.current) mapRef.current.fitBounds(k, { padding: 80, maxZoom: 19, duration: 500 }); } }} />
               )}
               {tab === 'inbeeld' && werkruimte === 'inbeeld' && (
-                <InBeeldPaneel plan={plan} r={inbeeldRes} cams={cameraRes} terrein={ibGrond} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart}
+                <InBeeldPaneel plan={plan} r={inbeeldRes} cams={cameraRes} terrein={ibGrond} onInlezen={ibInlezen} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart}
                   gekozen={geselecteerd && !extra.length ? items.find((x) => x.id === geselecteerd) || null : null}
                   penseel={ibPenseel} onPenseel={(p) => { if (p) setGereedschap('selecteer'); setIbPenseel(p); }}
                   onWijzigItem={wijzigItem} />
@@ -6346,7 +6366,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             </div>
           )}
           <LaagChip lagen={lagen} actieveLaag={actieveLaag} items={items} schrijven={schrijven} onKies={setActieveLaag} onZicht={(id, z) => wijzigLaag(id, { zichtbaar: z })} onPaneel={() => { setVolScherm(false); setTab('lagen'); }} />
-          {ibBeeld && werkruimte === 'inbeeld' && cameraRes?.cams.length > 0 && <InBeeldCameraBeeld cams={cameraRes.cams} startId={ibBeeld} r={inbeeldRes} items={items} elementenMap={elementenMap} grond={ibGrond?.grond || null} planNaam={plan?.naam || ''} onSluit={() => setIbBeeld(null)} />}
+          {ibBeeld && werkruimte === 'inbeeld' && cameraRes?.cams.length > 0 && <InBeeldCameraBeeld cams={cameraRes.cams} startId={ibBeeld} r={inbeeldRes} items={items} elementenMap={elementenMap} grond={ibGrond?.grond || null} top={ibTop?.grond || null} planNaam={plan?.naam || ''} onSluit={() => setIbBeeld(null)} />}
           {penseelTip && <div className="fm-penseeltip" style={{ left: penseelTip.x + 14, top: penseelTip.y + 14 }}><b>{penseelTip.kop}</b><span>{penseelTip.tekst}</span></div>}
           <Botsingen lijst={botsingen} onKies={losBotsingOp}
             naamVan={(it) => it?.naam || elementenMap.get(it?.element_id)?.naam || 'dit item'}

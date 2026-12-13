@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parcoursRollen, hoofdParcours, inbeeldGeojson, inbeeldCijfers, dragerSoort, dragerRegel, doekTreffer, doekZet, doekVol } from '../components/maps/parcoursrol';
+import { parcoursRollen, hoofdParcours, inbeeldGeojson, inbeeldCijfers, dragerSoort, dragerRegel, doekTreffer, doekZet, doekVol, verdelingInlezen } from '../components/maps/parcoursrol';
 
 // Een recht parcours van 100 m naar het oosten rond (4.0, 51.0); noord = links van de rijrichting.
 const KX = Math.cos((51 * Math.PI) / 180) * 111320; const KY = 110540;
@@ -179,5 +179,20 @@ describe('parcoursrol', () => {
     const met = { ...plooi, velden: { parcours: { doeken: doekZet([], { partner: 'eth', van: heen.van, tot: heen.tot, zijden: ['parcours'] }) } } };
     const r1 = parcoursRollen({ items: [parcours, met], lagen: [], elementenMap, inst });
     expect(r1.gehangen).toBeCloseTo(5, 0); expect(r1.doekStukken).toHaveLength(1);
+  });
+  it('leest een verdeling in: zones op de binnenste afsluiting aan elke kant, aan de parcourskant', () => {
+    const inst = { afstand: 15, hoek: 25, partners: [{ id: 'eth', naam: 'Ethias', kleur: '#1D4ED8', contract: 30 }] };
+    const basis = [parcours, hek('n1', [0, 4], [100, 4]), hek('n2', [0, 8], [100, 8]), hek('z1', [0, -4], [100, -4])];
+    const r0 = parcoursRollen({ items: basis, lagen: [], elementenMap, inst });
+    // De lijn uit het bestand ligt 1 m naast het parcours en heeft andere punten: 0, 40 en 100 m.
+    const bestand = { eenheid: 'punt', parcours: [p(0, 1), p(40, 1), p(100, 1)], partners: [{ id: 'a', naam: 'ethias', kleur: '#ff0000' }, { id: 'b', naam: 'Telenet', kleur: '#ffd500' }], zones: [{ partner: 'a', van: 0.5, tot: 1 }, { partner: 'b', van: 1, tot: 1.5 }, { partner: 'x', van: 0, tot: 1 }] };
+    const res = verdelingInlezen(r0, bestand, inst.partners);
+    expect(res.partners.map((x) => x.naam)).toEqual(['Ethias', 'Telenet']); expect(res.partners[1].kleur).toBe('#FFD500');
+    expect(res.zones).toBe(2); expect(res.niet).toBe(1);
+    expect(res.items.map((x) => x.id).sort()).toEqual(['n1', 'z1']); // n2 is de tweede lijn: niet
+    const tel = res.partners[1].id;
+    expect(res.items.find((x) => x.id === 'n1').doeken).toEqual([{ p: 'eth', van: 20, tot: 40, zijde: 'parcours' }, { p: tel, van: 40, tot: 70, zijde: 'parcours' }]);
+    expect(Math.round(res.meter)).toBe(100);
+    expect(verdelingInlezen(r0, { parcours: [] }, [])).toBe(null);
   });
 });

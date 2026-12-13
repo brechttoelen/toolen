@@ -177,6 +177,53 @@ export function doekZet(doeken, { partner, van, tot, zijden }) {
 // Hangt op [van, tot] aan deze zijde al overal deze partner?
 export const doekVol = (doeken, { partner, van, tot, zijde }) => (doeken || []).some((d) => d.p === partner && d.zijde === zijde && d.van <= van + 0.05 && d.tot >= tot - 0.05);
 
+// Een verdeling van partners over het parcours inlezen (bv. de zones uit de Publitool): elke zone is een stuk van
+// een eigen parcourslijn met een partner. Het stuk wordt op het hoofdparcours van het plan gelegd; de binnenste
+// afsluiting aan elke kant krijgt daar de partner, aan de parcourskant, per vak van 5 m op de lijn.
+// bestand = { parcours: [[lng, lat]], gesloten, eenheid: 'punt' | 'meter', partners: [{ id, naam, kleur }], zones: [{ partner, van, tot }] }
+// eenheid 'punt': van en tot = nummer van het punt + het deel van het stuk tot het volgende punt.
+// Geeft { partners (de nieuwe lijst voor het plan), items: [{ id, doeken }], zones, niet, meter }.
+export function verdelingInlezen(r, bestand, bestaande = [], { maxAfstand = 25 } = {}) {
+  if (!r?.hoofd || !r.lijn || !Array.isArray(bestand?.parcours) || bestand.parcours.length < 2 || !Array.isArray(bestand.zones)) return null;
+  const S = stelsel(r.lijn.coordinates[0]); const P = meetlat(r.lijn.coordinates.map(S.naar));
+  const ruw = bestand.parcours.map(S.naar); if (bestand.gesloten && Math.hypot(ruw[0][0] - ruw[ruw.length - 1][0], ruw[0][1] - ruw[ruw.length - 1][1]) > 0.5) ruw.push(ruw[0]);
+  const B = meetlat(ruw);
+  const naarM = (v) => { if (bestand.eenheid !== 'punt') return Number(v) || 0; const i = Math.max(0, Math.min(B.som.length - 2, Math.floor(v))); return B.som[i] + (B.som[i + 1] - B.som[i]) * Math.max(0, Math.min(1, v - i)); };
+  // Partners: wie al bestaat (zelfde naam) blijft, de rest komt erbij met de kleur uit het bestand.
+  const partners = (bestaande || []).map((x) => ({ ...x })); const pid = new Map();
+  for (const x of bestand.partners || []) {
+    const naam = String(x.naam || '').trim(); if (!naam) continue;
+    let p = partners.find((y) => String(y.naam || '').trim().toLowerCase() === naam.toLowerCase());
+    if (!p) { p = { id: `p${partners.length.toString(36)}${Math.abs(hashTekst(naam)).toString(36)}`, naam, kleur: /^#[0-9a-f]{6}$/i.test(x.kleur || '') ? x.kleur.toUpperCase() : '#1D4ED8', contract: 0 }; partners.push(p); }
+    pid.set(x.id, p.id);
+  }
+  // De binnenste afsluiting per kant en per vak van 5 m parcours.
+  const binnen = new Map();
+  for (const a of r.afsluitingen) { if (!a.regel.mag) continue; for (const x of a.opLijn) { const k = `${a.kant}:${Math.floor(x.m / VAK)}`; if (!binnen.has(k) || x.d < binnen.get(k)) binnen.set(k, x.d); } }
+  const doeken = new Map(r.afsluitingen.map((a) => [a.id, a.doeken.map((d) => ({ ...d }))])); const geraakt = new Set();
+  let zones = 0; let niet = 0;
+  for (const z of bestand.zones) {
+    const partner = pid.get(z.partner); if (!partner) { niet += 1; continue; }
+    const van = naarM(z.van); let tot = naarM(z.tot); if (tot < van) tot += B.L;
+    const ms = new Set();
+    for (let s = van; s <= tot + 0.01; s += 0.5) { const q = dichtste(P, puntOp(B, s % B.L).p); if (q && q.d <= maxAfstand) ms.add(Math.floor(q.m)); }
+    let raak = false;
+    for (const a of r.afsluitingen) {
+      if (!a.regel.mag || !(a.regel.zijde === 'beide' || a.regel.zijde === 'parcours')) continue;
+      const cellen = new Set();
+      for (const x of a.opLijn) { if (!ms.has(Math.floor(x.m)) || x.d > binnen.get(`${a.kant}:${Math.floor(x.m / VAK)}`) + 0.75 || a.uit.some((u) => x.m >= u.van && x.m <= u.tot)) continue; cellen.add(Math.floor(x.l / VAK)); }
+      if (!cellen.size) continue;
+      let lijst = doeken.get(a.id); const einde = Math.round(a.lengte * 100) / 100;
+      for (const c of cellen) lijst = doekZet(lijst, { partner, van: c * VAK, tot: Math.min(einde, (c + 1) * VAK), zijden: ['parcours'] });
+      doeken.set(a.id, lijst); geraakt.add(a.id); raak = true;
+    }
+    if (raak) zones += 1; else niet += 1;
+  }
+  const items = [...geraakt].map((id) => ({ id, doeken: doeken.get(id) }));
+  return { partners, items, zones, niet, meter: items.reduce((t, x) => t + x.doeken.reduce((u, d) => u + (d.tot - d.van), 0), 0) };
+}
+function hashTekst(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
+
 // De lijn die het parcours is: zelf gekozen (hoofd), anders de eerste lijn met rol parcours, anders een voorstel
 // uit een laag die naar het parcours genoemd is (dat moet de gebruiker nog bevestigen).
 export function hoofdParcours(items, lagen) {
@@ -315,16 +362,21 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
     a.hangt = 0;
     for (const d of a.doeken) {
       const pt = perPartner.get(d.p); if (!pt || !a.regel.mag || !(a.regel.zijde === 'beide' || a.regel.zijde === d.zijde)) continue;
-      const m = a.opLijn.filter((x) => x.l >= d.van && x.l < d.tot && !a.uit.some((u) => x.m >= u.van && x.m <= u.tot)).length * a.perMonster;
-      if (!(m > 0)) continue;
-      pt.gehangen += m; pt.stukken += 1; pt.perDoek[a.regel.doek] = (pt.perDoek[a.regel.doek] || 0) + m; a.hangt += m;
-      // Voor de kaart: per 5 m een vakje (het ontwerp is opgemaakt per 5 m en wordt herhaald), 0,8 m naast de lijn.
-      const teken = d.zijde === 'parcours' ? 1 : -1;
+      // Per vak van 5 m (het ontwerp is opgemaakt per 5 m en wordt herhaald): een vak telt voor zijn volle lengte
+      // als er daar lijn langs het parcours ligt die niet vrijgelaten is; een stuk lijn dat dwars staat, telt en
+      // tekent niet. Op de kaart ligt het vakje 0,8 m naast de lijn.
+      const teken = d.zijde === 'parcours' ? 1 : -1; let m = 0;
       for (let v0 = d.van; v0 < d.tot - 0.01; v0 += VAK) {
         const v1 = Math.min(d.tot, v0 + VAK);
-        const pts = [puntOpLijn(a, v0 + 0.2), ...a.opLijn.filter((x) => x.l > v0 + 0.3 && x.l < v1 - 0.3), puntOpLijn(a, v1 - 0.2)].filter(Boolean);
-        if (pts.length > 1) doekStukken.push({ id: a.id, p: d.p, kleur: pt.kleur || '#1D4ED8', zijde: d.zijde, len: v1 - v0, kijkt: [pts[0].naar[0] * teken, pts[0].naar[1] * teken], c: pts.map((x) => S.terug([x.p[0] + x.naar[0] * teken * 0.8, x.p[1] + x.naar[1] * teken * 0.8])) });
+        const in0 = a.opLijn.filter((x) => x.l >= v0 - 0.01 && x.l < v1 + 0.01 && !a.uit.some((u) => x.m >= u.van && x.m <= u.tot));
+        if (!in0.length) continue;
+        const pts = [puntOpLijn(a, v0 + 0.2), ...in0.filter((x) => x.l > v0 + 0.3 && x.l < v1 - 0.3), puntOpLijn(a, v1 - 0.2)].filter(Boolean);
+        if (pts.length < 2) continue;
+        m += v1 - v0;
+        doekStukken.push({ id: a.id, p: d.p, kleur: pt.kleur || '#1D4ED8', zijde: d.zijde, len: v1 - v0, kijkt: [in0[0].naar[0] * teken, in0[0].naar[1] * teken], c: pts.map((x) => S.terug([x.p[0] + x.naar[0] * teken * 0.8, x.p[1] + x.naar[1] * teken * 0.8])) });
       }
+      if (!(m > 0)) continue;
+      pt.gehangen += m; pt.stukken += 1; pt.perDoek[a.regel.doek] = (pt.perDoek[a.regel.doek] || 0) + m; a.hangt += m;
     }
   }
   const safetyS = perKant(safetyV); const publiekS = perKant(publiekV);

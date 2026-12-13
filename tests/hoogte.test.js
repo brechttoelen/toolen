@@ -51,6 +51,11 @@ describe('hoogte', () => {
     // Staat de camera zelf op de rug, dan kijkt ze eroverheen.
     const boven = items.map((x) => (x.id === 'c1' ? { ...x, geometrie: { type: 'Point', coordinates: p(30, -20) } } : x));
     expect(cameraBeeld({ r, items: boven, elementenMap: em, grond: rug }).totaal).toBe(20);
+    // Vlakke grond, maar een bomenrij van 8 m hoog (oppervlaktemodel) tussen de camera en het hek.
+    const vlakG = { op: () => 0 }; const bomen = { op: (c) => { const y = (c[1] - 51) * KY; return y > -25 && y < -15 ? 8 : 0; } };
+    expect(cameraBeeld({ r, items, elementenMap: em, grond: vlakG }).totaal).toBe(20);
+    expect(cameraBeeld({ r, items, elementenMap: em, grond: vlakG, top: bomen }).totaal).toBe(0);
+    expect(cameraScene({ cam: met.cams[0], r, items, elementenMap: em, grond: vlakG, top: bomen }).opstand.length).toBeGreaterThan(10);
     const scene = cameraScene({ cam: met.cams[0], r, items, elementenMap: em, grond: rug });
     expect(scene.terrein.max).toBeCloseTo(4, 3); expect(scene.z(0, 20)).toBeCloseTo(4, 3); expect(scene.z(0, 40)).toBe(0);
     expect(cameraScene({ cam: vlak.cams[0], r, items, elementenMap: em }).terrein).toBe(null);

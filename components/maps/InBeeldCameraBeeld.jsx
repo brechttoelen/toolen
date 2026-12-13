@@ -12,7 +12,7 @@ const letterOp = (hex) => { const h = String(hex || '').replace('#', ''); if (h.
 const meter = (v) => `${Math.round(v).toLocaleString('nl-BE')} m`;
 const komma = (v) => Number(v).toLocaleString('nl-BE', { maximumFractionDigits: 2 });
 
-export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenMap, grond = null, planNaam = '', onSluit }) {
+export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenMap, grond = null, top = null, planNaam = '', onSluit }) {
   const [id, setId] = useState(startId);
   const cam = cams.find((c) => c.id === id) || cams[0];
   const [zoom, setZoom] = useState(1);
@@ -21,7 +21,7 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
   const houder = useRef(null);
   const drie = useRef(null); // { T, renderer, camera, scene3, teken }
   const kijk = useRef({ zoom: 1, draai: 0 }); kijk.current = { zoom, draai };
-  const scene = useMemo(() => (cam ? cameraScene({ cam, r, items, elementenMap, grond }) : null), [cam, r, items, elementenMap, grond]);
+  const scene = useMemo(() => (cam ? cameraScene({ cam, r, items, elementenMap, grond, top }) : null), [cam, r, items, elementenMap, grond, top]);
   const nr = cams.findIndex((c) => c.id === cam?.id);
   const kies = (d) => { const n = cams[(nr + d + cams.length) % cams.length]; if (n) { setId(n.id); setZoom(1); setDraai(0); } };
 
@@ -61,12 +61,12 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       // Parcours: een lint van 5 m breed op de grond.
       for (const ruw of scene.parcours) {
         // Met terrein om de 3 m een punt, zodat het lint de helling volgt.
-        const stuk = !tr ? ruw : ruw.flatMap((q, i) => { if (!i) return [q]; const a = ruw[i - 1]; const n = Math.max(1, Math.ceil(Math.hypot(q[0] - a[0], q[1] - a[1]) / 3)); return Array.from({ length: n }, (_, k) => [a[0] + ((q[0] - a[0]) * (k + 1)) / n, a[1] + ((q[1] - a[1]) * (k + 1)) / n]); });
+        const stuk = !tr ? ruw : ruw.flatMap((q, i) => { if (!i) return [q]; const a = ruw[i - 1]; const n = Math.max(1, Math.ceil(Math.hypot(q[0] - a[0], q[1] - a[1]) / 3)); return Array.from({ length: n }, (_, k) => { const t = (k + 1) / n; return [a[0] + (q[0] - a[0]) * t, a[1] + (q[1] - a[1]) * t, (a[2] ?? 2.5) + ((q[2] ?? 2.5) - (a[2] ?? 2.5)) * t, (a[3] ?? 2.5) + ((q[3] ?? 2.5) - (a[3] ?? 2.5)) * t]; }); });
         const pos = []; const idx = [];
         for (let i = 0; i < stuk.length; i++) {
           const a = stuk[Math.max(0, i - 1)]; const c = stuk[Math.min(stuk.length - 1, i + 1)]; const L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
           const n = [-(c[1] - a[1]) / L, (c[0] - a[0]) / L];
-          const l = [stuk[i][0] + n[0] * 2.5, stuk[i][1] + n[1] * 2.5]; const rr = [stuk[i][0] - n[0] * 2.5, stuk[i][1] - n[1] * 2.5]; const lift = tr ? 0.08 : 0.02;
+          const l = [stuk[i][0] + n[0] * (stuk[i][2] ?? 2.5), stuk[i][1] + n[1] * (stuk[i][2] ?? 2.5)]; const rr = [stuk[i][0] - n[0] * (stuk[i][3] ?? 2.5), stuk[i][1] - n[1] * (stuk[i][3] ?? 2.5)]; const lift = tr ? 0.08 : 0.02;
           pos.push(l[0], Z(l[0], l[1]) + lift, -l[1], rr[0], Z(rr[0], rr[1]) + lift, -rr[1]);
           if (i) { const k = (i - 1) * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
         }
@@ -104,8 +104,10 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
         const im = new T.InstancedMesh(g, hekBeeld(soort), lijst.length); const M = new T.Matrix4(); const Q = new T.Quaternion();
         lijst.forEach((hk, i) => {
           const dx = hk.b[0] - hk.a[0]; const dy = hk.b[1] - hk.a[1]; const L = Math.hypot(dx, dy) || 0.1; const H = soort === 'net' ? Math.min(hk.H, 1) : hk.H;
-          Q.setFromAxisAngle(Y, Math.atan2(dy, dx));
-          M.compose(new T.Vector3((hk.a[0] + hk.b[0]) / 2, (Z(hk.a[0], hk.a[1]) + Z(hk.b[0], hk.b[1])) / 2 + H / 2 + (soort === 'net' ? 0.1 : 0), -(hk.a[1] + hk.b[1]) / 2), Q, new T.Vector3(L, H, 1));
+          // Het hek helt mee met de grond: de onderkant loopt van de hoogte bij het begin naar die bij het einde.
+          const za = Z(hk.a[0], hk.a[1]); const zb = Z(hk.b[0], hk.b[1]);
+          M.makeBasis(new T.Vector3(dx, zb - za, -dy), new T.Vector3(0, H, 0), new T.Vector3(dy / L, 0, dx / L));
+          M.setPosition((hk.a[0] + hk.b[0]) / 2, (za + zb) / 2 + H / 2 + (soort === 'net' ? 0.1 : 0), -(hk.a[1] + hk.b[1]) / 2);
           im.setMatrixAt(i, M);
         });
         im.renderOrder = soort === 'net' ? 2 : 1; s3.add(im);
@@ -131,9 +133,13 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       };
       for (const d of scene.doeken) {
         const dx = d.b[0] - d.a[0]; const dy = d.b[1] - d.a[1]; const L = Math.hypot(dx, dy); if (!(L > 0.3)) continue;
-        const mesh = voeg(new T.PlaneGeometry(L, d.z1 - d.z0), beeldVan(d.naam, d.kleur));
-        mesh.position.set((d.a[0] + d.b[0]) / 2 + d.kijkt[0] * 0.04, Z((d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2) + (d.z0 + d.z1) / 2, -((d.a[1] + d.b[1]) / 2 + d.kijkt[1] * 0.04));
-        mesh.rotation.y = Math.atan2(d.kijkt[0], -d.kijkt[1]);
+        // Het doek hangt tegen het hek en helt mee: links en rechts op de hoogte van de grond daar.
+        const mesh = voeg(new T.PlaneGeometry(1, 1), beeldVan(d.naam, d.kleur)); mesh.material.side = T.DoubleSide;
+        const links = (d.kijkt[0] * dy - d.kijkt[1] * dx) > 0 ? d.a : d.b; const rechts = links === d.a ? d.b : d.a; // van voor gezien van links naar rechts, zodat de naam leesbaar staat
+        const zl = Z(links[0], links[1]); const zr = Z(rechts[0], rechts[1]); const Hd = d.z1 - d.z0;
+        mesh.matrixAutoUpdate = false;
+        mesh.matrix.makeBasis(new T.Vector3(rechts[0] - links[0], zr - zl, -(rechts[1] - links[1])), new T.Vector3(0, Hd, 0), new T.Vector3(d.kijkt[0], 0, -d.kijkt[1]));
+        mesh.matrix.setPosition((d.a[0] + d.b[0]) / 2 + d.kijkt[0] * 0.04, (zl + zr) / 2 + (d.z0 + d.z1) / 2, -((d.a[1] + d.b[1]) / 2 + d.kijkt[1] * 0.04));
       }
       // Hoge objecten (tenten, containers, stellingen) als blokken op hun hoogte.
       const blokMat = mat('#F1F3F5'); const randMat = new T.LineBasicMaterial({ color: 0xAEB7C2 }); afval.push(randMat);
@@ -143,6 +149,13 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
         if (tr) g.translate(0, Math.min(...o.ring.map((q) => Z(q[0], q[1]))), 0);
         voeg(g, blokMat);
         const e = new T.EdgesGeometry(g); afval.push(e); s3.add(new T.LineSegments(e, randMat));
+      }
+      // Bomen en gebouwen uit het oppervlaktemodel: per vakje een blok tot de hoogte van de kruin of het dak.
+      if (scene.opstand?.length) {
+        const bg = new T.BoxGeometry(1, 1, 1); afval.push(bg);
+        const im = new T.InstancedMesh(bg, mat('#74826A'), scene.opstand.length); const M2 = new T.Matrix4();
+        scene.opstand.forEach((o, i) => { M2.makeScale(o.stap, o.H, o.stap); M2.setPosition(o.x, o.z + o.H / 2, -o.y); im.setMatrixAt(i, M2); });
+        s3.add(im);
       }
       // Renners op ware lengte (1,75 m).
       const rm = mat('#1F2937');

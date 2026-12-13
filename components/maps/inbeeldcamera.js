@@ -64,7 +64,9 @@ const schaduwTot = (t, H, hc) => (H >= hc - 0.05 ? Infinity : H <= DOEL ? t : (t
 // Wat elke camera ziet. r = het resultaat van parcoursRollen (afsluitingen met monsters, doekStukken, partners).
 // grond = { op(lngLat) → meter } uit hoogte.js (of null = vlakke grond): dan telt het terrein mee. Een heuvel
 // tussen de lens en het doek neemt het zicht weg, en een hek op een helling staat hoger of lager dan de camera.
-export function cameraBeeld({ r, items, elementenMap, stralen = 48, grond = null }) {
+// top = hetzelfde voor het oppervlak met bomen en gebouwen (DSM): wat meer dan 2,5 m boven de grond uitsteekt,
+// neemt ook het zicht weg.
+export function cameraBeeld({ r, items, elementenMap, stralen = 48, grond = null, top = null }) {
   const cams = camerasVan(items, elementenMap);
   const perPartner = {}; const gezien = new Set();
   const el = (it) => (it.element_id ? elementenMap?.get(it.element_id) : null);
@@ -77,11 +79,13 @@ export function cameraBeeld({ r, items, elementenMap, stralen = 48, grond = null
     // Hoogte van de grond tegenover de voet van de camera (0 zonder hoogtemodel of buiten het raster).
     const g0 = grond ? grond.op(cam.pos) : null; cam.grond = g0;
     const G = g0 == null ? () => 0 : (q) => { const v = grond.op(S.terug(q)); return v == null ? 0 : v - g0; };
+    // Het oppervlak: de grond, of de kruin of het dak waar die meer dan 2,5 m hoger ligt (niet vlak bij de camera zelf).
+    const O = g0 == null || !top ? G : (q) => { const g = G(q); if (Math.hypot(q[0], q[1]) < 6) return g; const v = top.op(S.terug(q)); return v != null && v - g0 - g > 2.5 ? v - g0 : g; };
     // Is een doel op afstand D in richting d, op hoogte Zt, te zien? Niet als een obstakel of het terrein boven de zichtlijn komt.
     const dicht = (d, D, Zt, eigen = null) => {
       const lijn = (t) => cam.h + ((Zt - cam.h) * t) / D;
       for (const s of seg) { if (eigen && s.id === eigen) continue; const t = straalOp([0, 0], d, s.a, s.b); if (t == null || t >= D - 0.3) continue; if ((g0 == null ? 0 : G([d[0] * t, d[1] * t])) + s.H > lijn(t) + (s.H >= cam.h - 0.05 && g0 == null ? -1e9 : 0)) return true; }
-      if (g0 != null) for (let t = 3; t < D - 3; t += 3) if (G([d[0] * t, d[1] * t]) > lijn(t) + 0.15) return true;
+      if (g0 != null) for (let t = 3; t < D - 3; t += 3) if ((t < D - 6 ? O : G)([d[0] * t, d[1] * t]) > lijn(t) + 0.15) return true;
       return false;
     };
     // Obstakels binnen bereik: randen van hoge objecten en de afsluitingen (hoogte van hun drager).
@@ -109,7 +113,7 @@ export function cameraBeeld({ r, items, elementenMap, stralen = 48, grond = null
         for (let t = 3; t <= eind; t += 3) {
           const z = G([d[0] * t, d[1] * t]); const zicht = (z + DOEL - cam.h) / t;
           if (zicht < horizon - 1e-6) { if (!weg) sinds = t; weg += 3; if (weg >= 20) { eind = sinds; break; } } else weg = 0;
-          horizon = Math.max(horizon, (z - cam.h) / t);
+          horizon = Math.max(horizon, (O([d[0] * t, d[1] * t]) - cam.h) / t);
         }
       }
       ring.push(S.terug([d[0] * eind, d[1] * eind]));
@@ -142,7 +146,7 @@ export function cameraGeojson(res, gekozenId = null) {
 
 // Stap 5: wat er in het camerabeeld getekend wordt, in meter rond de camera (x = oost, y = noord, z = hoogte).
 // Alleen wat binnen het bereik ligt (met wat marge), zodat het beeld licht blijft.
-export function cameraScene({ cam, r, items, elementenMap, grond = null }) {
+export function cameraScene({ cam, r, items, elementenMap, grond = null, top = null }) {
   const S = stelsel(cam.pos); const R = cam.bereik + 30; const binnen = (q) => Math.hypot(q[0], q[1]) <= R;
   const el = (it) => (it.element_id ? elementenMap?.get(it.element_id) : null);
   const plat = (it, e) => (it?.velden?.vloer != null ? !!it.velden.vloer : !!(e?.eigenschappen?.vloer ?? e?.eigenschappen?.module));
@@ -155,11 +159,24 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null }) {
     const stap = R > 200 ? 5 : R > 100 ? 4 : 3; const n = Math.ceil((R * 2) / stap) + 1; const hz = new Float32Array(n * n); let min = Infinity; let max = -Infinity;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const v = z(-R + i * stap, -R + j * stap); hz[j * n + i] = v; if (v < min) min = v; if (v > max) max = v; }
     scene.terrein = { n, stap, R, z: hz, min, max };
+    // Bomen en gebouwen uit het oppervlaktemodel: per vakje wat meer dan 2,5 m boven de grond uitsteekt.
+    if (top) {
+      scene.opstand = [];
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const x = -R + i * stap; const y = -R + j * stap; if (Math.hypot(x, y) < 6 || Math.hypot(x, y) > R) continue;
+        const v = top.op(S.terug([x, y])); if (v == null) continue; const H = v - g0 - hz[j * n + i];
+        if (H > 2.5) scene.opstand.push({ x, y, z: hz[j * n + i], H: Math.min(H, 40), stap });
+      }
+    }
   }
   // Het parcours als lint; stukken buiten bereik vallen weg.
   if (r?.lijn) {
-    let stuk = [];
-    for (const c of r.lijn.coordinates) { const q = S.naar(c); if (binnen(q)) stuk.push(q); else { if (stuk.length > 1) scene.parcours.push(stuk); stuk = []; } }
+    // Breedte links en rechts uit de binnenste afsluiting op die parcoursmeter (2,5 m als er geen staat).
+    const rand = new Map();
+    for (const a of r.afsluitingen || []) for (const x of a.monsters) { const k = `${a.kant}:${Math.floor(x.m / 5)}`; if (!rand.has(k) || x.d < rand.get(k)) rand.set(k, x.d); }
+    const half = (kant, m) => { const d = rand.get(`${kant}:${Math.floor(m / 5)}`); return d == null ? 2.5 : Math.max(1.2, Math.min(8, d - 0.15)); };
+    let stuk = []; let m = 0; let vorige = null;
+    for (const c of r.lijn.coordinates) { const q = S.naar(c); if (vorige) m += Math.hypot(q[0] - vorige[0], q[1] - vorige[1]); vorige = q; if (binnen(q)) stuk.push([q[0], q[1], half('links', m), half('rechts', m)]); else { if (stuk.length > 1) scene.parcours.push(stuk); stuk = []; } }
     if (stuk.length > 1) scene.parcours.push(stuk);
   }
   const partner = new Map((r?.partners || []).map((x) => [x.id, x]));
