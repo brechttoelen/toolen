@@ -256,7 +256,7 @@ export function InBeeldCamera({ cam, item, r, schrijven, onWijzigItem }) {
   return (
     <div className="fm-lijf">
       <Blok titel="Camera" vast info="Dezelfde camera als in de werkplek TV: type en opstelling zijn gedeeld. Richting, beeldhoek en bereik bepalen het kijkveld op de kaart. Leeg = de richting van het item en de standaard van de lens.">
-        <label className="fm-veld">Type camera (lens)<select disabled={!schrijven} value={LENZEN.includes(cam.lens) ? cam.lens : ''} onChange={(e) => zet({ lens: e.target.value || null })}><option value="">Niet gekozen</option>{LENZEN.map((l) => <option key={l} value={l}>{l}</option>)}</select></label>
+        <label className="fm-veld">Type camera (lens)<select disabled={!schrijven} value={cam.lens || ''} onChange={(e) => zet({ lens: e.target.value || null })}><option value="">Niet gekozen</option>{[...(cam.lens && !LENZEN.includes(cam.lens) ? [cam.lens] : []), ...LENZEN].map((l) => <option key={l} value={l}>{l}</option>)}</select></label>
         <div className="fm-veld"><span>Opstelling</span>
           <div className="fm-segment" role="group" aria-label="Opstelling">
             {[['statief', 'Statief'], ['los', 'Handheld'], ['kraan', 'Kraan']].filter(([k]) => OPSTELLINGEN.some(([o]) => o === k)).map(([k, t]) => <button key={k} type="button" disabled={!schrijven} className={cam.opstelling === k ? 'aan' : ''} onClick={() => zet({ opstelling: k })}>{t}</button>)}

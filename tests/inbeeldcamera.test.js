@@ -26,7 +26,7 @@ describe('inbeeldcamera', () => {
     const eigen = camerasVan([camera(30, -10, { velden: { tvcamera: { lens: '86x', richting: 90, hoek: 12, bereik: 40 } } })], em)[0];
     expect(eigen).toMatchObject({ hoek: 12, bereik: 40, richtingEigen: true }); expect(eigen.richting).toBeCloseTo(90, 3);
     const opStelling = camerasVan([{ id: 's', element_id: 'cs', geometrie: { type: 'Point', coordinates: p(0, 0) }, velden: { tvcamera: { lens: '86x' } } }], em)[0];
-    expect(opStelling.h).toBeCloseTo(4.45, 2); expect(lensBeeld('86x').bereik).toBe(250);
+    expect(opStelling.h).toBeCloseTo(4.45, 2); expect(lensBeeld('86x').bereik).toBe(250); expect(lensBeeld('96x')).toEqual({ hoek: 20, bereik: 250 }); expect(lensBeeld('12x').hoek).toBe(50);
   });
   it('telt de doeken aan de kant van de camera die binnen de beeldhoek vallen', () => {
     const b = beeld([parcours, hek, camera(30, -10)]);

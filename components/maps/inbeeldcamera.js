@@ -12,7 +12,8 @@ export const LENS_BEELD = {
   '100x': { hoek: 18, bereik: 300 }, '86x': { hoek: 20, bereik: 250 }, '24x': { hoek: 35, bereik: 150 }, '22x': { hoek: 35, bereik: 150 },
   '14x': { hoek: 50, bereik: 80 }, '7x': { hoek: 60, bereik: 50 }, Groothoek: { hoek: 80, bereik: 40 }, 'Super slow motion': { hoek: 25, bereik: 200 }, Marshall: { hoek: 50, bereik: 30 },
 };
-export const lensBeeld = (lens) => LENS_BEELD[lens] || { hoek: 35, bereik: 120 };
+// Een lens die niet in de lijst staat (bv. 96x): op haar zoomfactor.
+export const lensBeeld = (lens) => { if (LENS_BEELD[lens]) return LENS_BEELD[lens]; const x = Number(/(\d+)\s*x/i.exec(lens || '')?.[1]); if (x >= 60) return { hoek: 20, bereik: 250 }; if (x >= 20) return { hoek: 35, bereik: 150 }; if (x >= 10) return { hoek: 50, bereik: 80 }; if (x > 0) return { hoek: 60, bereik: 50 }; return { hoek: 35, bereik: 120 }; };
 const graden = (r) => (((r * 180) / Math.PI) % 360 + 360) % 360;
 const stelsel = (ref) => { const k = Math.cos((ref[1] * Math.PI) / 180) * 111320; const ky = 110574; return { naar: (c) => [(c[0] - ref[0]) * k, (c[1] - ref[1]) * ky], terug: (p) => [ref[0] + p[0] / k, ref[1] + p[1] / ky] }; };
 
@@ -79,11 +80,12 @@ export function cameraBeeld({ r, items, elementenMap, stralen = 48 }) {
       for (let i = 1; i < p.length; i++) { if (Math.abs(p[i][0]) > R + 5 || Math.abs(p[i][1]) > R + 5) continue; if (Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) > 6) continue; seg.push({ a: p[i - 1], b: p[i], H, id: a.id }); }
     }
     const rad = (g) => (g * Math.PI) / 180;
-    // Kijkveld: per straal tot het eerste obstakel dat een lange schaduw werpt (5 m of meer), anders tot het bereik.
+    // Kijkveld: per straal tot het eerste obstakel dat hoger is dan de lens of een schaduw van 20 m of meer werpt,
+    // anders tot het bereik. De korte schaduw achter een nadar telt wel mee voor de doeken, niet voor het veld.
     const ring = [cam.pos];
     for (let k = 0; k <= stralen; k++) {
       const a = rad(cam.richting - cam.hoek / 2 + (cam.hoek * k) / stralen); const d = [Math.sin(a), Math.cos(a)]; let eind = R;
-      for (const s of seg) { const t = straalOp([0, 0], d, s.a, s.b); if (t == null || t >= eind) continue; if (schaduwTot(t, s.H, cam.h) - t >= 5) eind = t; }
+      for (const s of seg) { const t = straalOp([0, 0], d, s.a, s.b); if (t == null || t >= eind) continue; if (schaduwTot(t, s.H, cam.h) - t >= 20) eind = t; }
       ring.push(S.terug([d[0] * eind, d[1] * eind]));
     }
     ring.push(cam.pos); cam.veld = { type: 'Polygon', coordinates: [ring] };
