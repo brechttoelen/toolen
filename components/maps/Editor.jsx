@@ -2603,6 +2603,9 @@ export default function Editor({ planId }) {
   }, [items, mobR, mobZone, mobInstel, geselecteerd, extra]);
   const hkFocus = useMemo(() => (focusLijst ? focusLijst.ids : planFocus ? planFocus : herkomstFilter ? new Set(items.filter((i) => i.element_id && herkomstVan(i, elementenMap.get(i.element_id), levStd) === herkomstFilter).map((i) => i.id)) : null), [focusLijst, planFocus, herkomstFilter, items, elementenMap, levStd]);
 
+  // Een gekozen vlak Geen publiek valt weg buiten In beeld (het staat daar niet op de kaart).
+  useEffect(() => { if (werkruimte !== 'inbeeld' && geselecteerd && items.find((x) => x.id === geselecteerd)?.velden?.parcours?.rol === 'geenpubliek') setGeselecteerd(null); }, [werkruimte]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ---------- Kaart tekenen ----------
   // De selectie telt enkel mee voor de kaart als een focus (werkruimte, hekken) ze gebruikt: anders
   // hoeft een klik de hele kaartbron niet opnieuw op te bouwen.
@@ -2615,6 +2618,8 @@ export default function Editor({ planId }) {
     const basisItems = binnen ? items.filter((i) => i.id === binnen.host || inBinnen(i, binnen)) : items.filter((i) => !i.velden?.binnen);
     let zichtbaar = [...(binnen ? [] : plekItems.map((x) => ({ ...x, stijl: { kleur: '#686D76', streep: 'streep', vuldekking: 0.08, ...(x.stijl || {}) } }))), ...basisItems.filter((i) => !isSign(i) && !isVerkeerBord(i))];
     if (mobVerberg) zichtbaar = zichtbaar.filter((x) => !mobVerberg.has(x.id) || x.id === geselecteerd);
+    // Vlakken Geen publiek horen bij de werkplek In beeld: elders niet zichtbaar en dus ook niet aanklikbaar.
+    if (werkruimte !== 'inbeeld') zichtbaar = zichtbaar.filter((x) => x.velden?.parcours?.rol !== 'geenpubliek');
     // Extra's: kabels en darmen staan uit tot je ze aanzet in Lagen, behalve in hun eigen werkplek. Wat geselecteerd is, blijft staan.
     if (!binnen) {
       const kabelsUit = werkruimte !== 'stroom' && !extraAan.has('kabels'); const darmenUit = werkruimte !== 'water' && !extraAan.has('darmen');
