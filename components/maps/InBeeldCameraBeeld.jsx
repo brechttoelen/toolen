@@ -302,6 +302,48 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
         const hm = new T.Mesh(bol, shirt); hm.scale.set(0.15, 0.09, 0.12); hm.position.set(0.38, 1.56, 0); gp.add(hm);
         gp.position.set(q[0], Z(q[0], q[1]), -q[1]); gp.rotation.y = Math.atan2(q[3] ?? 0, q[2] ?? 1); s3.add(gp);
       });
+      // Wagens: onderbak, cabine met donkere ruiten en vier wielen, als instanties (een parking kan veel wagens hebben).
+      if (scene.wagens?.length) {
+        const nW = scene.wagens.length; const doos = new T.BoxGeometry(1, 1, 1); afval.push(doos); const wiel = new T.CylinderGeometry(0.33, 0.33, 0.22, 14); afval.push(wiel);
+        const lak = new T.MeshLambertMaterial({ color: '#FFFFFF' }); afval.push(lak); const ruit = mat('#1E293B'); const band2 = mat('#111827');
+        const ib = new T.InstancedMesh(doos, lak, nW); const ic = new T.InstancedMesh(doos, ruit, nW); const iw = new T.InstancedMesh(wiel, band2, nW * 4);
+        const M = new T.Matrix4(); const Q = new T.Quaternion(); const V = new T.Vector3(); const Sc = new T.Vector3(); const Qw = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2);
+        scene.wagens.forEach((w, i) => {
+          const z0 = Zg(w.x, w.y); Q.setFromAxisAngle(new T.Vector3(0, 1, 0), Math.atan2(w.r[1], w.r[0]));
+          const naar = (lx, ly, lz) => { const v = new T.Vector3(lx, lz, -ly).applyQuaternion(Q); return v.add(new T.Vector3(w.x, z0, -w.y)); }; // lx vooruit, ly links, lz omhoog
+          const hb = w.H * 0.48; M.compose(naar(0, 0, 0.28 + hb / 2), Q, Sc.set(w.L, hb, w.W)); ib.setMatrixAt(i, M); ib.setColorAt(i, new T.Color(w.kleur));
+          const hc = w.H - 0.28 - hb; M.compose(naar(-w.L * 0.06, 0, 0.28 + hb + hc / 2), Q, Sc.set(w.L * 0.55, hc, w.W * 0.86)); ic.setMatrixAt(i, M);
+          [[0.34, 0.5], [0.34, -0.5], [-0.33, 0.5], [-0.33, -0.5]].forEach(([fx, fy], k) => { M.compose(naar(w.L * fx, (w.W / 2 - 0.12) * Math.sign(fy), 0.33), Q.clone().multiply(Qw), V.set(1, 1, 1)); iw.setMatrixAt(i * 4 + k, M); });
+        });
+        s3.add(ib); s3.add(ic); s3.add(iw);
+      }
+      // LED-balkjes: zwarte kast met een lichtgevend scherm aan de parcourskant dat de partners laat zien.
+      if (scene.leds?.length) {
+        const pn = (r?.partners || []).filter((x) => x.naam);
+        scene.leds.forEach((l, n) => {
+          const L = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]); if (!(L > 0.3)) return;
+          const c = document.createElement('canvas'); c.width = 512; c.height = Math.max(32, Math.round((512 * l.H) / L)); const x = c.getContext('2d');
+          x.fillStyle = '#05070A'; x.fillRect(0, 0, c.width, c.height);
+          const delen = Math.max(1, Math.round(L / 2));
+          for (let k = 0; k < delen; k++) {
+            const p0 = pn.length ? pn[(n + k) % pn.length] : null; const x0 = (k * c.width) / delen; const bw = c.width / delen;
+            x.fillStyle = p0?.kleur || '#1D4ED8'; x.fillRect(x0 + 2, 2, bw - 4, c.height - 4);
+            x.fillStyle = '#FFFFFF'; x.font = `bold ${Math.round(c.height * 0.6)}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(p0?.naam || 'LED', x0 + bw / 2, c.height / 2, bw - 10);
+          }
+          // Ledraster: fijne donkere lijnen.
+          x.fillStyle = 'rgba(0, 0, 0, 0.25)'; for (let yy = 0; yy < c.height; yy += 3) x.fillRect(0, yy, c.width, 1);
+          const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; afval.push(tx);
+          const m = new T.MeshBasicMaterial({ map: tx }); afval.push(m);
+          // Van voor gezien loopt het beeld van links naar rechts: links = a als kijkt naar rechts van a→b draait.
+          const d = [(l.b[0] - l.a[0]) / L, (l.b[1] - l.a[1]) / L]; const links = d[0] * l.kijkt[1] - d[1] * l.kijkt[0] > 0;
+          const A = links ? l.b : l.a; const B = links ? l.a : l.b; const z0 = Zg((A[0] + B[0]) / 2, (A[1] + B[1]) / 2) + 0.05; const o = 0.02;
+          const P = (q, h) => [q[0] + l.kijkt[0] * o, z0 + h, -(q[1] + l.kijkt[1] * o)];
+          const pos = [...P(A, 0), ...P(B, 0), ...P(B, l.H), ...P(A, l.H)];
+          const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
+          const sm = voeg(g, m); sm.material.side = T.DoubleSide;
+          const kast = voeg(new T.BoxGeometry(L, l.H + 0.04, 0.12), mat('#111317')); kast.position.set((l.a[0] + l.b[0]) / 2 - l.kijkt[0] * 0.05, z0 + l.H / 2, -((l.a[1] + l.b[1]) / 2 - l.kijkt[1] * 0.05)); kast.rotation.y = Math.atan2(d[1], d[0]);
+        });
+      }
       // Publiek achter de hekken: een romp en een hoofd per persoon, met wisselende kleren en lengtes (instanties).
       if (scene.publiek?.length) {
         const kleren = ['#1F2937', '#374151', '#7C2D12', '#1E3A8A', '#14532D', '#6B7280', '#9F1239', '#CA8A04'].map((k) => new T.Color(k));

@@ -4,6 +4,8 @@
 //   velden.tvcamera = { lens, opstelling, richting?, hoek?, bereik? }   richting in graden vanaf het noorden, met de klok mee
 // Alles in meter (oost, noord) rond de camera zelf.
 import { ondergrondVan, opWeg } from './hoogte';
+import { isVoertuig, rijStukken, lijnStukken, isParkeerlijn } from './parkeren';
+import { plaatser } from './tekening';
 import { cameraPlek, stellingAnker, delenVan, stellingMaten, stellingAfgeleid, hoogteOp, grondHoek, uitSleutel, RAND, HOEKEN, RICHTING, leuningHoogte, PLATEN, isStellingBouw } from './stellingbouw';
 
 export const LENS_HOOGTE = 1.45; // lens boven het dek of de grond (statief); handheld op de schouder 1,6 m
@@ -295,9 +297,41 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
     const a = r.afsluitingen.find((x) => x.id === d.id); const top = Math.max(0.5, Math.min((a?.regel?.hoogte || 1.1), a?.drager === 'heras' ? 2 : 3) - 0.08);
     scene.doeken.push({ zk: d.zk || 0, brug: a?.brug || null, hs: d.hs || null, a: pts[0], b: pts[pts.length - 1], pts, z0: a?.brug ? 0.1 : 0.12, z1: a?.brug ? 1.05 : top, kleur: d.kleur, naam: partner.get(d.p)?.naam || '', beeld: partner.get(d.p)?.beeld || null, kijkt: k });
   }
+  // Wagens (voertuigen en showwagens van een partner) en LED-balkjes: als echte vorm in het beeld, niet als blok.
+  scene.wagens = []; scene.leds = [];
+  const isWagen = (e) => !!e && (isVoertuig(e) || (e.tekenwijze === 'schaal' && /\b(wagen|auto|suv|leapmotor)\b/i.test(e.naam || '') && !/vrachtwagen|bestelwagen|tapwagen|ziekenwagen|verkoopwagen|showroomwagen|trailer|truck/i.test(e.naam || '')));
+  const isLedBalk = (e) => !!e && /led-?balk|led-?boarding|ledboard/i.test(e.naam || '');
+  const wagenKleuren = ['#E5E7EB', '#1F2937', '#9CA3AF', '#6B7280', '#1E3A8A', '#7F1D1D', '#F3F4F6', '#374151'];
+  const zetWagen = (midden, rot, L, W, H, e, n) => {
+    const c = S.naar(midden); if (!binnen(c)) return;
+    const f = S.naar(plaatser(midden, rot)([1, 0])); const d = [f[0] - c[0], f[1] - c[1]]; const dl = Math.hypot(d[0], d[1]) || 1;
+    const kleur = /leapmotor/i.test(e?.naam || '') ? ['#D9DDE1', '#3A4148', '#8FA3A0'][n % 3] : wagenKleuren[Math.floor(Math.abs(Math.sin(c[0] * 7.1 + c[1] * 3.3)) * wagenKleuren.length)];
+    scene.wagens.push({ x: c[0], y: c[1], r: [d[0] / dl, d[1] / dl], L: Math.max(2.5, L), W: Math.max(1.4, W), H: Math.max(1.2, Math.min(2.2, H || 1.6)), kleur });
+  };
   for (const it of items || []) {
-    if (it.verborgen || it.id === cam.id || it.geometrie?.type !== 'Polygon' || !it.element_id) continue;
-    const e = el(it); const H = hoog(it, e); if (plat(it, e) || H < 0.5) continue;
+    if (it.verborgen || it.id === cam.id || !it.element_id) continue;
+    const e = el(it);
+    if (isWagen(e)) {
+      const p = it.parameters || {}; const H = Number(e.hoogte_m) || 1.6;
+      if (isParkeerlijn(it) || it.geometrie?.type === 'LineString') { lijnStukken(it, e).forEach((st, n) => zetWagen(st.midden, st.rot, st.L, st.W, H, e, n)); continue; }
+      if (it.geometrie?.type !== 'Polygon' || !Array.isArray(p.midden)) continue;
+      if ((Number(p.aantal) || 1) > 1) { const T = plaatser(p.midden, Number(p.rot) || 0); rijStukken(p).forEach((st, n) => zetWagen(T([st.x, st.y]), (Number(p.rot) || 0) + (st.rot || 0), st.L, st.W, H, e, n)); }
+      else zetWagen(p.midden, Number(p.rot) || 0, Number(p.breedte) || Number(e.breedte_m) || 4.5, Number(p.diepte) || Number(e.diepte_m) || 1.85, H, e, 0);
+      continue;
+    }
+    if (isLedBalk(e) && it.geometrie?.type === 'Polygon') {
+      // Het scherm is de lange zijde die naar het parcours kijkt; hoogte van het element (standaard 0,9 m).
+      const ring = it.geometrie.coordinates[0].slice(0, -1).map(S.naar); if (ring.length < 4 || !ring.some(binnen)) continue;
+      const zij = [0, 1, 2, 3].map((k) => [ring[k], ring[(k + 1) % 4]]).sort((u, v) => Math.hypot(v[1][0] - v[0][0], v[1][1] - v[0][1]) - Math.hypot(u[1][0] - u[0][0], u[1][1] - u[0][1])).slice(0, 2);
+      const mid = ring.reduce((t, q) => [t[0] + q[0] / ring.length, t[1] + q[1] / ring.length], [0, 0]);
+      const afst = (q) => { let best = Infinity; for (const st of scene.parcours) for (const x of st) best = Math.min(best, Math.hypot(x[0] - q[0], x[1] - q[1])); return best; };
+      const [a, b] = zij.sort((u, v) => afst([(u[0][0] + u[1][0]) / 2, (u[0][1] + u[1][1]) / 2]) - afst([(v[0][0] + v[1][0]) / 2, (v[0][1] + v[1][1]) / 2]))[0];
+      const zm = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; const nl = Math.hypot(zm[0] - mid[0], zm[1] - mid[1]) || 1;
+      scene.leds.push({ a, b, kijkt: [(zm[0] - mid[0]) / nl, (zm[1] - mid[1]) / nl], H: Number(e.hoogte_m) >= 0.3 ? Number(e.hoogte_m) : 0.9 });
+      continue;
+    }
+    if (it.geometrie?.type !== 'Polygon') continue;
+    const H = hoog(it, e); if (plat(it, e) || H < 0.5) continue;
     const ring = it.geometrie.coordinates[0].map(S.naar); if (!ring.some(binnen)) continue;
     scene.objecten.push({ ring, H: Math.min(H, 30), naam: it.naam || e?.naam || '' });
   }
@@ -326,7 +360,7 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
       if (straal(c, weg, 8) < 8) continue;
       for (const [rij, kans] of [[0.55, 0.8], [1.25, 0.4]]) for (const o of [-0.85, 0, 0.85]) {
         const q = [c[0] + t[0] * o + weg[0] * rij, c[1] + t[1] * o + weg[1] * rij]; const v = toeval(q[0], q[1]);
-        if (v > kans || Math.hypot(q[0], q[1]) < 2 || opParcours(q) || verboden.some((v) => inRing(q, v)) || scene.objecten.some((ob) => inRing(q, ob.ring))) continue; // niet voor de lens
+        if (v > kans || Math.hypot(q[0], q[1]) < 2 || opParcours(q) || scene.wagens.some((w) => Math.hypot(q[0] - w.x, q[1] - w.y) < w.L / 2 + 0.4) || verboden.some((v) => inRing(q, v)) || scene.objecten.some((ob) => inRing(q, ob.ring))) continue; // niet voor de lens
         const j = toeval(q[1], q[0]) - 0.5;
         scene.publiek.push([q[0] + t[0] * j * 0.4, q[1] + t[1] * j * 0.4, 1.6 + toeval(q[0] + 1, q[1]) * 0.3, Math.floor(toeval(q[0], q[1] + 1) * 8)]);
       }

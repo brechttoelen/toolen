@@ -95,6 +95,17 @@ describe('inbeeldcamera', () => {
     expect(s2.publiek.some((q) => q[0] > -30 && q[0] < 30 && q[1] - 10 < -3)).toBe(false);
     expect(s2.publiek.length).toBeGreaterThan(0);
   });
+  it('tekent wagens als wagen en LED-balkjes met het scherm naar het parcours, niet als blok', () => {
+    const em2 = new Map([...em, ['wagen', { id: 'wagen', naam: 'Leapmotor B10', categorie: 'Units en containers', tekenwijze: 'schaal', hoogte_m: 1.655, breedte_m: 4.5, diepte_m: 1.9 }], ['led', { id: 'led', naam: 'LED-balkjes SportLED (2 × 4 m)', categorie: 'Schermen', tekenwijze: 'schaal', hoogte_m: 0.4 }]]);
+    const wagen = { ...vlak('w', 'wagen', 38, 10, 42.5, 12), parameters: { midden: p(40.25, 11), breedte: 4.5, diepte: 1.9, rot: 0 } };
+    const led = vlak('l', 'led', 20, 5, 28, 5.3); // ten noorden van het hek op 4 m: het scherm kijkt naar het zuiden (parcours)
+    const items = [parcours, wagen, led, camera(30, -10)];
+    const r = parcoursRollen({ items, lagen: [], elementenMap: em2, inst });
+    const s = cameraScene({ cam: camerasVan(items, em2)[0], r, items, elementenMap: em2 });
+    expect(s.objecten).toHaveLength(0);
+    expect(s.wagens).toHaveLength(1); expect(s.wagens[0].r[0]).toBeCloseTo(1, 3); expect(s.wagens[0].L).toBeCloseTo(4.5, 2);
+    expect(s.leds).toHaveLength(1); expect(s.leds[0].kijkt[1]).toBeLessThan(-0.99); expect(s.leds[0].H).toBeCloseTo(0.4, 2);
+  });
   it('verschuift een doek in een bocht loodrecht op de lijn, met verstek', () => {
     // Haakse bocht: naar het oosten en dan naar het noorden; het doek hangt aan de binnenkant (noordwest).
     const q = naastLijn([[0, 0], [10, 0], [10, 10]], [-0.7, 0.7], 0.05);
