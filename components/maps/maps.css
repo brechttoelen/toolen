@@ -4440,4 +4440,4 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 .fm-blok > summary, .fm-blok-kop { font-size: 13px; }
 
 /* In beeld (13-12-2026): knoppen in een blok van het linkerpaneel blijven binnen het blok. */
-.fm-lijf .fm-blok-inhoud > .fm-knop { box-sizing: border-box; max-width: 100%; }
+.fm-lijf .fm-blok-inhoud > .fm-knop { box-sizing: border-box; width: auto; align-self: stretch; }
