@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { leesTiff, maakGrond, bboxRond, rasterMaat, hoogteUrl } from '../components/maps/hoogte';
+import { leesTiff, maakGrond, bboxRond, rasterMaat, hoogteUrl , ondergrondVan, maakFoto, fotoUrl, bboxStraal, wegRingen, opWeg } from '../components/maps/hoogte';
 import { parcoursRollen } from '../components/maps/parcoursrol';
 import { cameraBeeld, cameraScene } from '../components/maps/inbeeldcamera';
 
@@ -59,5 +59,25 @@ describe('hoogte', () => {
     const scene = cameraScene({ cam: met.cams[0], r, items, elementenMap: em, grond: rug });
     expect(scene.terrein.max).toBeCloseTo(4, 3); expect(scene.z(0, 20)).toBeCloseTo(4, 3); expect(scene.z(0, 40)).toBe(0);
     expect(cameraScene({ cam: vlak.cams[0], r, items, elementenMap: em }).terrein).toBe(null);
+  });
+});
+
+describe('luchtfoto en ondergrond', () => {
+  it('herkent gras, asfalt, zand en grond aan de kleur, en geen foto aan wit', () => {
+    expect(ondergrondVan([133, 137, 120])).toBe('gras'); // winterfoto: vaal groen
+    expect(ondergrondVan([185, 182, 177], true)).toBe('asfalt'); // op een wegbaan uit het GRB
+    expect(ondergrondVan([205, 193, 177])).toBe('zand');
+    expect(ondergrondVan([90, 80, 70])).toBe('grond');
+    const wegen = wegRingen({ features: [{ geometry: { type: 'Polygon', coordinates: [[[4, 51], [4.001, 51], [4.001, 51.001], [4, 51.001], [4, 51]]] } }] });
+    expect(opWeg(wegen, [4.0005, 51.0005])).toBe(true); expect(opWeg(wegen, [4.002, 51.0005])).toBe(false);
+    expect(ondergrondVan([255, 255, 255])).toBe(null); expect(ondergrondVan(null)).toBe(null);
+  });
+  it('leest de kleur op een plek uit de pixels van de foto', () => {
+    const w = 10; const h = 10; const px = new Uint8ClampedArray(w * h * 4);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (j * w + i) * 4; px[k] = i < 5 ? 95 : 214; px[k + 1] = i < 5 ? 120 : 196; px[k + 2] = i < 5 ? 70 : 160; px[k + 3] = 255; }
+    const f = maakFoto({ bbox: [4, 51, 4.001, 51.001], w, h, px });
+    expect(ondergrondVan(f.kleurOp([4.0002, 51.0005]))).toBe('gras'); expect(ondergrondVan(f.kleurOp([4.0008, 51.0005]))).toBe('zand');
+    expect(f.kleurOp([3.9, 51])).toBe(null);
+    expect(fotoUrl(bboxStraal([4, 51], 100), 512, 512)).toMatch(/LAYERS=Ortho.*BBOX=50\.99/);
   });
 });

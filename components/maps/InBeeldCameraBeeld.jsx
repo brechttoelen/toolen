@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icoon } from './iconen';
 import { cameraScene, verticaleHoek, hoekBijZoom, lensBeeld } from './inbeeldcamera';
+import { fotoUrl, bboxStraal, maakFoto, wegenUrl, wegRingen } from './hoogte';
 import { publiekeUrl } from './db';
 
 const letterOp = (hex) => { const h = String(hex || '').replace('#', ''); if (h.length !== 6) return '#FFFFFF'; const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#111827' : '#FFFFFF'; };
@@ -26,7 +27,30 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
   const teleHoek = cam ? Math.min(cam.hoek, lensBeeld(cam.lens).tele || cam.hoek) : 1;
   const zoomMax = cam ? Math.max(1, Math.min(200, Math.tan((cam.hoek * Math.PI) / 360) / Math.tan((teleHoek * Math.PI) / 360))) : 1;
   const kijk = useRef({ zoom: 1, draai: 0, kantel: 0 }); kijk.current = { zoom, draai, kantel };
-  const scene = useMemo(() => (cam ? cameraScene({ cam, r, items, elementenMap, grond, top }) : null), [cam, r, items, elementenMap, grond, top]);
+  // De luchtfoto rond de camera (zelfde straal als de scene): als grond in het beeld en om gras, zand en asfalt te herkennen.
+  const [foto, setFoto] = useState(null); // { sleutel, beeld (canvas), data (maakFoto) }
+  const fotoSleutel = cam ? `${cam.pos[0].toFixed(5)},${cam.pos[1].toFixed(5)},${Math.round(cam.bereik)}` : '';
+  useEffect(() => {
+    if (!cam) return undefined; let weg = false;
+    const Rf = cam.bereik + 30; const bbox = bboxStraal(cam.pos, Rf); const n = Math.min(2048, Math.ceil((Rf * 2) / 0.4));
+    const im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = () => {
+      if (weg) return;
+      try {
+        const c = document.createElement('canvas'); c.width = n; c.height = n; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, n, n);
+        const px = x.getImageData(0, 0, n, n).data; let wit = 0; for (let k = 0; k < px.length; k += 4 * 97) if (px[k] > 245 && px[k + 1] > 245 && px[k + 2] > 245) wit += 1;
+        if (wit / (px.length / (4 * 97)) > 0.8) { setFoto({ sleutel: fotoSleutel, beeld: null, data: null }); return; } // buiten Vlaanderen: geen foto
+        const data = maakFoto({ bbox, w: n, h: n, px }); setFoto({ sleutel: fotoSleutel, beeld: c, data });
+        // De wegbanen uit het GRB erbij (asfalt); lukt dat niet, dan enkel de kleur van de foto.
+        fetch(wegenUrl(bbox)).then((r2) => (r2.ok ? r2.json() : null)).then((gj) => { if (!weg && gj) setFoto({ sleutel: fotoSleutel, beeld: c, data: { ...data, wegen: wegRingen(gj) } }); }).catch(() => {});
+      } catch { setFoto({ sleutel: fotoSleutel, beeld: null, data: null }); }
+    };
+    im.onerror = () => { if (!weg) setFoto({ sleutel: fotoSleutel, beeld: null, data: null }); };
+    im.src = fotoUrl(bbox, n, n);
+    return () => { weg = true; };
+  }, [fotoSleutel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fotoNu = foto?.sleutel === fotoSleutel ? foto : null;
+  const scene = useMemo(() => (cam ? cameraScene({ cam, r, items, elementenMap, grond, top, foto: fotoNu?.data || null }) : null), [cam, r, items, elementenMap, grond, top, fotoNu]);
   const nr = cams.findIndex((c) => c.id === cam?.id);
   const kies = (d) => { const n = cams[(nr + d + cams.length) % cams.length]; if (n) { setId(n.id); setZoom(1); setDraai(0); setKantel(0); } };
 
@@ -55,44 +79,66 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       // Onder hekken en doeken een over 2 m afgevlakte grond: een nadar staat strak, ook als het hoogtemodel per meter wat hobbelt.
       const Zg = tr ? (x, y) => (2 * Z(x, y) + Z(x + 2, y) + Z(x - 2, y) + Z(x, y + 2) + Z(x, y - 2)) / 6 : Z;
       const vlak = voeg(new T.PlaneGeometry(R * 4, R * 4), mat('#8F9470')); vlak.rotation.x = -Math.PI / 2;
+      // De luchtfoto op de grond (de scene en de foto hebben dezelfde straal rond de camera).
+      const fotoTx = fotoNu?.beeld ? new T.CanvasTexture(fotoNu.beeld) : null; if (fotoTx) { fotoTx.colorSpace = T.SRGBColorSpace; fotoTx.anisotropy = 8; afval.push(fotoTx); }
+      const grondMat = fotoTx ? mat('#FFFFFF', { map: fotoTx }) : mat('#8F9470');
+      if (fotoTx && !tr) { const fv = voeg(new T.PlaneGeometry((scene.terrein?.R || R) * 2, (scene.terrein?.R || R) * 2), grondMat); fv.rotation.x = -Math.PI / 2; fv.position.y = 0.005; }
       if (tr) {
         // Het terrein uit het hoogtemodel: een raster van punten rond de camera, elk op zijn hoogte tegenover de voet van de camera.
         const g = new T.PlaneGeometry(tr.R * 2, tr.R * 2, tr.n - 1, tr.n - 1); g.rotateX(-Math.PI / 2);
         const pos = g.attributes.position;
         for (let k = 0; k < pos.count; k++) { const i = Math.max(0, Math.min(tr.n - 1, Math.round((pos.getX(k) + tr.R) / tr.stap))); const j = Math.max(0, Math.min(tr.n - 1, Math.round((-pos.getZ(k) + tr.R) / tr.stap))); pos.setY(k, tr.z[j * tr.n + i]); }
-        g.computeVertexNormals(); voeg(g, mat('#8F9470'));
+        g.computeVertexNormals(); voeg(g, grondMat);
         vlak.position.y = tr.min - 0.4;
       } else {
-        const raster = new T.GridHelper(Math.ceil((R * 2) / 5) * 5, Math.ceil((R * 2) / 5), 0x7F8562, 0x868B68); raster.position.y = 0.01; s3.add(raster); afval.push(raster.geometry, raster.material);
+        if (!fotoTx) { const raster = new T.GridHelper(Math.ceil((R * 2) / 5) * 5, Math.ceil((R * 2) / 5), 0x7F8562, 0x868B68); raster.position.y = 0.01; s3.add(raster); afval.push(raster.geometry, raster.material); }
       }
-      // Parcours: een lint van hek tot hek op de grond, als vertrapt gras met modder en rijsporen in de lengte.
-      const spoor = (() => {
+      // Parcours: een lint van hek tot hek op de grond, met de ondergrond uit de luchtfoto: vertrapt gras met een
+      // modderig rijspoor, zand met bandensporen, asfalt of kale grond. Overal een textuur in de lengte (per 8 m).
+      const spoorVan = (soort) => {
         const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d');
-        x.fillStyle = '#8E8A5E'; x.fillRect(0, 0, 128, 256);
+        const kl = { gras: ['#8E8A5E', ['rgba(110, 84, 52, 0.35)', 'rgba(122, 132, 80, 0.35)', 'rgba(70, 56, 38, 0.3)'], 'rgba(84, 62, 38, 0.7)'], zand: ['#D9C59C', ['rgba(240, 226, 196, 0.5)', 'rgba(190, 168, 126, 0.4)', 'rgba(170, 146, 104, 0.3)'], 'rgba(176, 150, 108, 0.55)'], asfalt: ['#5E6166', ['rgba(90, 93, 98, 0.5)', 'rgba(110, 112, 116, 0.4)', 'rgba(70, 72, 76, 0.4)'], null], grond: ['#7D6646', ['rgba(100, 78, 50, 0.4)', 'rgba(120, 100, 70, 0.35)', 'rgba(70, 54, 36, 0.35)'], 'rgba(70, 52, 32, 0.6)'] }[soort] || null;
+        const [basis, vlekken, spoorKl] = kl || ['#8E8A5E', ['rgba(110, 84, 52, 0.35)'], null];
+        x.fillStyle = basis; x.fillRect(0, 0, 128, 256);
         let zaad = 7; const rnd = () => { zaad = (zaad * 16807) % 2147483647; return zaad / 2147483647; };
-        for (let i = 0; i < 1400; i++) { const v = rnd(); x.fillStyle = v < 0.45 ? 'rgba(110, 84, 52, 0.35)' : v < 0.8 ? 'rgba(122, 132, 80, 0.35)' : 'rgba(70, 56, 38, 0.3)'; x.fillRect(rnd() * 128, rnd() * 256, 2 + rnd() * 5, 2 + rnd() * 9); }
-        // Het rijspoor: een donkere, modderige baan in het midden, met een paar fijne bandensporen.
-        const gr = x.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, 'rgba(92, 70, 44, 0)'); gr.addColorStop(0.3, 'rgba(92, 70, 44, 0.55)'); gr.addColorStop(0.5, 'rgba(84, 62, 38, 0.7)'); gr.addColorStop(0.7, 'rgba(92, 70, 44, 0.55)'); gr.addColorStop(1, 'rgba(92, 70, 44, 0)');
-        x.fillStyle = gr; x.fillRect(0, 0, 128, 256);
-        x.strokeStyle = 'rgba(55, 42, 28, 0.45)'; x.lineWidth = 1.2;
-        for (const b of [50, 58, 64, 71, 79]) { x.beginPath(); x.moveTo(b, 0); for (let y = 0; y <= 256; y += 16) x.lineTo(b + Math.sin(y / 30 + b) * 2.5, y); x.stroke(); }
-        const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.wrapS = T.ClampToEdgeWrapping; tx.wrapT = T.RepeatWrapping; tx.anisotropy = 8; afval.push(tx); return tx;
-      })();
-      const spoorMat = mat('#FFFFFF', { map: spoor, side: T.DoubleSide });
-      for (const ruw of scene.parcours) {
-        // Met terrein om de 3 m een punt, zodat het lint de helling volgt.
-        const stuk = !tr ? ruw : ruw.flatMap((q, i) => { if (!i) return [q]; const a = ruw[i - 1]; const n = Math.max(1, Math.ceil(Math.hypot(q[0] - a[0], q[1] - a[1]) / 3)); return Array.from({ length: n }, (_, k) => { const t = (k + 1) / n; return [a[0] + (q[0] - a[0]) * t, a[1] + (q[1] - a[1]) * t, (a[2] ?? 2.5) + ((q[2] ?? 2.5) - (a[2] ?? 2.5)) * t, (a[3] ?? 2.5) + ((q[3] ?? 2.5) - (a[3] ?? 2.5)) * t]; }); });
-        const pos = []; const idx = []; const uv = []; let v = 0;
-        for (let i = 0; i < stuk.length; i++) {
-          if (i) v += Math.hypot(stuk[i][0] - stuk[i - 1][0], stuk[i][1] - stuk[i - 1][1]) / 8; uv.push(0, v, 1, v);
-          const a = stuk[Math.max(0, i - 1)]; const c = stuk[Math.min(stuk.length - 1, i + 1)]; const L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
-          const n = [-(c[1] - a[1]) / L, (c[0] - a[0]) / L];
-          const l = [stuk[i][0] + n[0] * (stuk[i][2] ?? 2.5), stuk[i][1] + n[1] * (stuk[i][2] ?? 2.5)]; const rr = [stuk[i][0] - n[0] * (stuk[i][3] ?? 2.5), stuk[i][1] - n[1] * (stuk[i][3] ?? 2.5)]; const lift = tr ? 0.08 : 0.02;
-          pos.push(l[0], Z(l[0], l[1]) + lift, -l[1], rr[0], Z(rr[0], rr[1]) + lift, -rr[1]);
-          if (i) { const k = (i - 1) * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+        const grof = soort === 'asfalt' ? 1.2 : 1;
+        for (let i = 0; i < (soort === 'asfalt' ? 4000 : 1400); i++) { x.fillStyle = vlekken[Math.floor(rnd() * vlekken.length)]; x.fillRect(rnd() * 128, rnd() * 256, (1 + rnd() * 4) * grof, (1 + rnd() * (soort === 'asfalt' ? 2 : 8)) * grof); }
+        if (spoorKl) {
+          // Het rijspoor: een donkere baan in het midden met een paar fijne bandensporen.
+          const gr = x.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, 'rgba(0, 0, 0, 0)'); gr.addColorStop(0.3, spoorKl); gr.addColorStop(0.5, spoorKl); gr.addColorStop(0.7, spoorKl); gr.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          x.globalAlpha = 0.8; x.fillStyle = gr; x.fillRect(0, 0, 128, 256); x.globalAlpha = 1;
+          x.strokeStyle = soort === 'zand' ? 'rgba(150, 124, 84, 0.5)' : 'rgba(55, 42, 28, 0.45)'; x.lineWidth = 1.2;
+          for (const b of [50, 58, 64, 71, 79]) { x.beginPath(); x.moveTo(b, 0); for (let y = 0; y <= 256; y += 16) x.lineTo(b + Math.sin(y / 30 + b) * 2.5, y); x.stroke(); }
         }
-        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-        voeg(g, spoorMat);
+        const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.wrapS = T.ClampToEdgeWrapping; tx.wrapT = T.RepeatWrapping; tx.anisotropy = 8; afval.push(tx);
+        // Altijd boven de grond tekenen (geen grond die door het lint prikt).
+        return mat('#FFFFFF', { map: tx, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      };
+      const spoorMats = new Map(); const spoorMat = (k) => { if (!spoorMats.has(k)) spoorMats.set(k, spoorVan(k)); return spoorMats.get(k); };
+      const DWARS = 4; // dwars op het lint 4 stroken, zodat het de grond ook in de breedte volgt
+      for (const ruw of scene.parcours) {
+        // Met terrein om de 1,5 m een punt (zoals de scene het levert); het lint ligt op de afgevlakte grond.
+        const stuk = ruw;
+        // In stukken per ondergrond, die elk het laatste punt van het vorige delen (geen naad).
+        const runs = []; let b0 = 0;
+        for (let i = 1; i < stuk.length; i++) if (stuk[i][4] !== stuk[b0][4]) { runs.push([b0, i]); b0 = i; }
+        runs.push([b0, stuk.length - 1]);
+        for (const [i0, i1] of runs) {
+          if (i1 - i0 < 1) continue;
+          const pos = []; const idx = []; const uv = []; const nor = []; let v = 0;
+          for (let i = i0; i <= i1; i++) {
+            if (i > i0) v += Math.hypot(stuk[i][0] - stuk[i - 1][0], stuk[i][1] - stuk[i - 1][1]) / 8;
+            const a = stuk[Math.max(0, i - 1)]; const c = stuk[Math.min(stuk.length - 1, i + 1)]; const L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
+            const n = [-(c[1] - a[1]) / L, (c[0] - a[0]) / L]; const hl = stuk[i][2] ?? 2.5; const hr = stuk[i][3] ?? 2.5; const lift = tr ? 0.1 : 0.02;
+            for (let k = 0; k <= DWARS; k++) {
+              const f = k / DWARS; const o = hl - (hl + hr) * f; const q = [stuk[i][0] + n[0] * o, stuk[i][1] + n[1] * o];
+              pos.push(q[0], Zg(q[0], q[1]) + lift, -q[1]); uv.push(f, v); nor.push(0, 1, 0);
+            }
+            if (i > i0) { const r0 = (i - 1 - i0) * (DWARS + 1); const r1 = r0 + DWARS + 1; for (let k = 0; k < DWARS; k++) idx.push(r0 + k, r1 + k, r0 + k + 1, r0 + k + 1, r1 + k, r1 + k + 1); }
+          }
+          const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
+          voeg(g, spoorMat(stuk[i0][4] || 'gras'));
+        }
       }
       // Afsluitingen naar de echte beelden van het parcours: een dranghek is een doorkijkhek met spijlen, paal en
       // net is oranje net op houten palen, een heras een hoog gaashek. Eén vlak per stuk, als instanties per soort.

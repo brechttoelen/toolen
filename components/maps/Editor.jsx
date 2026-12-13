@@ -2446,7 +2446,7 @@ export default function Editor({ planId }) {
       if (h0 && h0.mag && h1 && h1.mag && h0.id === h1.id) {
         const b = bereikVan(h0, h1); const pts = h0.a.opLijn.filter((x) => x.l >= b.van - 1.3 && x.l <= b.tot + 1.3).map((x) => x.c);
         if (pts.length > 1) f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: pts }, properties: {} });
-        setPenseelTip((t) => (t ? { ...t, kop: pNaam, tekst: `${Math.round(b.tot - b.van)} m · ${Math.max(1, Math.round((b.tot - b.van) / 5))} × 5 m · ${shift ? 'beide kanten' : h0.zijde === 'parcours' ? 'parcourskant' : 'publiekskant'}` } : t));
+        setPenseelTip((t) => (t ? { ...t, kop: pNaam, tekst: `${Math.round(b.tot - b.van)} m · ${Math.max(1, Math.round((b.tot - b.van) / 5))} × 5 m · ${shift && h0.beide ? 'beide parcourskanten' : h0.zijde === 'parcours' ? 'parcourskant' : 'tweede parcourskant'}` } : t));
       }
       const data = { type: 'FeatureCollection', features: f };
       if (map.getSource('fm-ib-voorbeeld')) map.getSource('fm-ib-voorbeeld').setData(data);
@@ -2456,12 +2456,12 @@ export default function Editor({ planId }) {
       if (e.originalEvent.button !== 0) return;
       const h = zoek(e); if (!h) return;
       e.preventDefault();
-      if (!h.mag) { setMelding(h.zijde === 'parcours' ? 'Hier mag aan de parcourskant niet bekleed worden' : 'Hier mag aan de publiekskant niet bekleed worden'); return; }
+      if (!h.mag) { setMelding('Hier mag niet bekleed worden'); return; }
       map.dragPan.disable(); start = { h, shift: !!e.originalEvent.shiftKey }; toon(h, h, start.shift);
     };
     const beweeg = (e) => {
       const h = zoek(e);
-      setPenseelTip(h ? { x: e.point.x, y: e.point.y, kop: pNaam, tekst: h.mag ? `${h.zijde === 'parcours' ? 'Parcourskant' : 'Publiekskant'} · klik = 5 m · sleep = een stuk` : 'Hier mag niet bekleed worden' } : null);
+      setPenseelTip(h ? { x: e.point.x, y: e.point.y, kop: pNaam, tekst: h.mag ? `${h.zijde === 'parcours' ? 'Parcourskant' : 'Tweede parcourskant'}${h.beide ? ' · Shift = beide kanten' : ''} · klik = 5 m · sleep = een stuk` : 'Hier mag niet bekleed worden' } : null);
       if (start) toon(start.h, h && h.mag && h.id === start.h.id && h.zijde === start.h.zijde ? h : start.h, start.shift || !!e.originalEvent.shiftKey);
       else toon(h, h, !!e.originalEvent.shiftKey);
     };
@@ -2469,7 +2469,7 @@ export default function Editor({ planId }) {
       if (!start) return;
       const s0 = start; start = null; map.dragPan.enable();
       const h = zoek(e); const eind = h && h.mag && h.id === s0.h.id && h.zijde === s0.h.zijde ? h : s0.h;
-      const b = bereikVan(s0.h, eind); const zijden = ['parcours'];
+      const b = bereikVan(s0.h, eind); const zijden = s0.shift && s0.h.beide ? ['parcours', 'publiek'] : [s0.h.zijde];
       const gevonden = doekenVan(st.current.items, s0.h.id); if (!gevonden) return; const { it, huidig } = gevonden;
       // Een enkele klik op een vak waar deze partner al hangt, haalt het weg; slepen zet altijd.
       const enkel = eind.vak === s0.h.vak;

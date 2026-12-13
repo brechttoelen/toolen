@@ -240,6 +240,20 @@ describe('parcoursrol', () => {
     const r2 = parcoursRollen({ items: [schuin, langs], lagen: [], elementenMap, inst });
     expect(doekTreffer(r2, p(-5, 44.5), 3)).toMatchObject({ id: 'l', mag: true });
   });
+  it('een hek met parcours aan beide kanten kan aan beide kanten een doek dragen', () => {
+    const inst = { afstand: 15, hoek: 25, partners: [{ id: 'eth', naam: 'Ethias', kleur: '#1D4ED8' }, { id: 'tel', naam: 'Telenet', kleur: '#FACC15' }] };
+    const heen = lijn('pu', [0, 0], [100, 0], { velden: { parcours: { rol: 'parcours', hoofd: true } } }); heen.geometrie.coordinates.push(p(100, 8), p(0, 8));
+    const midden = hek('m', [5, 4], [90, 4], { velden: { parcours: { doeken: [{ p: 'eth', van: 10, tot: 15, zijde: 'parcours' }, { p: 'tel', van: 10, tot: 15, zijde: 'publiek' }] } } });
+    const buiten = hek('b', [5, -3], [90, -3]);
+    const r = parcoursRollen({ items: [heen, midden, buiten], lagen: [], elementenMap, inst });
+    const zuid = doekTreffer(r, p(30, 3.6), 3); const noord = doekTreffer(r, p(30, 4.4), 3);
+    expect(zuid.beide).toBe(true); expect(new Set([zuid.zijde, noord.zijde])).toEqual(new Set(['parcours', 'publiek']));
+    const st = r.doekStukken.filter((d) => d.id === 'm');
+    expect(st.length).toBe(2); expect(st[0].kijkt[1] * st[1].kijkt[1]).toBeLessThan(-0.8); // het ene naar het zuiden, het andere naar het noorden
+    // Een hek met enkel aan één kant parcours: aan beide kanten klikken geeft de parcourskant.
+    expect(doekTreffer(r, p(30, -3.4), 3)).toMatchObject({ id: 'b', zijde: 'parcours', beide: false });
+    expect(doekTreffer(r, p(30, -2.6), 3)).toMatchObject({ id: 'b', zijde: 'parcours' });
+  });
   it('in een smalle tong tussen twee doorgangen hangt elk been aan zijn eigen kant', () => {
     const inst = { afstand: 15, hoek: 25, partners: [{ id: 'eth', naam: 'Ethias', kleur: '#1D4ED8' }] };
     const heen = lijn('pu', [0, 0], [100, 0], { velden: { parcours: { rol: 'parcours', hoofd: true } } });

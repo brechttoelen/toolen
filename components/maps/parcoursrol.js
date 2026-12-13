@@ -151,13 +151,16 @@ export function doekTreffer(r, lngLat, tol = 3, rest = 'afsnijden') {
   }
   if (!best) return null;
   const { a, x, l } = best;
-  const zijde = 'parcours'; // aan welke kant van de lijn je ook klikt: het doek hangt aan de parcourskant
+  // Het doek hangt aan de parcourskant. Ligt er aan beide kanten parcours (x.beide), dan telt de kant waar je klikt:
+  // aan de andere kant is het de tweede parcourskant (zijde 'publiek').
+  const qk = dichtste(a.ml, k); const geklikt = qk && qk.kruis > 0 ? 1 : -1;
+  const zijde = x.beide && geklikt !== (x.zl || 1) ? 'publiek' : 'parcours';
   if (a.uit.some((u) => x.m >= u.van && x.m <= u.tot)) return { id: a.id, a, zijde, mag: false };
   // In meter langs de lijn zelf: een lijn die om een bocht plooit, ligt twee keer langs dezelfde parcoursmeter.
   const begin = 0; const einde = Math.round(a.lengte * 100) / 100;
   const n = Math.max(0, Math.floor(Math.min(l, einde - 0.01) / VAK)); const van = n * VAK; const tot = Math.min(einde, van + VAK);
   if (rest === 'leeg' && tot - van < VAK - 0.05) return { id: a.id, a, zijde, mag: false };
-  return { id: a.id, a, zijde, mag: true, vak: n, van, tot, begin, einde };
+  return { id: a.id, a, zijde, mag: true, vak: n, van, tot, begin, einde, beide: !!x.beide };
 }
 // De doeken van een lijn na het zetten van een partner (of null = weghalen) op [van, tot] aan de gegeven zijden.
 export function doekZet(doeken, { partner, van, tot, zijden }) {
@@ -384,7 +387,21 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
       const nl = Math.hypot(qp[0] - p[0], qp[1] - p[1]) || 1;
       const naar = [(qp[0] - p[0]) / nl, (qp[1] - p[1]) / nl];
       // zl: ligt het parcours links (1) of rechts (-1) van de lijn, in haar eigen richting op deze plek.
-      raak.push({ m: q.m, l: ((k + 0.5) * ml.L) / n, d: q.d, kant: q.kruis > 0 ? 'links' : 'rechts', c: S.terug(p), p, naar, zl: r[0] * naar[1] - r[1] * naar[0] >= 0 ? 1 : -1 });
+      const zl = r[0] * naar[1] - r[1] * naar[0] >= 0 ? 1 : -1;
+      // Ligt er aan de andere kant van de lijn ook parcours (evenwijdig, binnen bereik, geen hek ertussen)? Dan mag
+      // daar een tweede doek hangen (zijde 'publiek' = de tweede parcourskant).
+      let beide = false;
+      if (!it._brug) {
+        const o = [-naar[0], -naar[1]];
+        for (const sAf of [1.5, maxD / 2, maxD]) {
+          const q2 = dichtste(P, [p[0] + o[0] * sAf, p[1] + o[1] * sAf]); if (!q2) continue;
+          const qp2 = puntOp(P, q2.m).p; const d2 = Math.hypot(qp2[0] - p[0], qp2[1] - p[1]);
+          const zl2 = r[0] * (qp2[1] - p[1]) - r[1] * (qp2[0] - p[0]) >= 0 ? 1 : -1;
+          if (zl2 === zl || d2 > maxD || d2 < 0.2 || Math.abs(r[0] * q2.r[0] + r[1] * q2.r[1]) < maxHoek || geblokt(p, qp2)) continue;
+          beide = true; break;
+        }
+      }
+      raak.push({ m: q.m, l: ((k + 0.5) * ml.L) / n, d: q.d, kant: q.kruis > 0 ? 'links' : 'rechts', c: S.terug(p), p, naar, zl, beide });
     }
     if (raak.length) for (const x of los) {
       let b = raak[0]; for (const y of raak) if (Math.abs(y.l - x.l) < Math.abs(b.l - x.l)) b = y;
@@ -404,8 +421,8 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
     const inUit = (m) => uit.some((u) => m >= u.van && m <= u.tot);
     const magM = regel.mag ? eigen.filter((x) => !inUit(x.m)).length * perMonster : 0;
     afsluitingen.push({ id: it.id, naam: it.naam || el(it)?.naam || 'Hekkenlijn', kant, van: b.van, tot: b.tot, overStart: b.overStart, lengte: ml.L, langs: eigen.length * perMonster, afstand: ds[Math.floor(ds.length / 2)], bron: it._brug ? 'brug' : rol === 'afsluiting' ? 'zelf' : 'vanzelf', geometrie: it.geometrie, brug: it._brug || null, sleutel: it._sleutel || null, hoogtes: it._hoogtes || null, publiekUit: it.velden?.parcours?.publiek === false, binnen: 0, buiten: 0,
-      monsters: [...eigen].sort((x, y) => x.m - y.m), opLijn: [...eigen].sort((x, y) => x.l - y.l), ml, perMonster, doeken: (Array.isArray(it.velden?.parcours?.doeken) ? it.velden.parcours.doeken : []).filter((d) => d && d.p && Number(d.tot) > Number(d.van) && d.zijde === 'parcours'),
-      drager, regel, uit, magM, magZ: magM * (regel.zijde === 'beide' ? 2 : 1), nietM: eigen.length * perMonster - magM, uitLijnen: regel.mag ? uit.map((u) => eigen.filter((x) => x.m >= u.van && x.m <= u.tot).sort((x, y) => x.m - y.m).map((x) => x.c)).filter((c) => c.length > 1) : [] });
+      monsters: [...eigen].sort((x, y) => x.m - y.m), opLijn: [...eigen].sort((x, y) => x.l - y.l), ml, perMonster, doeken: (Array.isArray(it.velden?.parcours?.doeken) ? it.velden.parcours.doeken : []).filter((d) => d && d.p && Number(d.tot) > Number(d.van) && (d.zijde === 'parcours' || d.zijde === 'publiek')),
+      drager, regel, uit, magM, magZ: magM + (regel.mag ? eigen.filter((x) => x.beide && !inUit(x.m)).length * perMonster : 0), nietM: eigen.length * perMonster - magM, uitLijnen: regel.mag ? uit.map((u) => eigen.filter((x) => x.m >= u.van && x.m <= u.tot).sort((x, y) => x.m - y.m).map((x) => x.c)).filter((c) => c.length > 1) : [] });
   }
   const perId = new Map(afsluitingen.map((a) => [a.id, a]));
   // Vlakken Geen publiek, in meter.
@@ -471,14 +488,15 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
   for (const a of afsluitingen) {
     a.hangt = 0;
     for (const d of a.doeken) {
-      const pt = perPartner.get(d.p); if (!pt || !a.regel.mag || !(a.regel.zijde === 'beide' || a.regel.zijde === d.zijde)) continue;
+      const pt = perPartner.get(d.p); if (!pt || !a.regel.mag || !(d.zijde === 'parcours' || d.zijde === 'publiek')) continue;
+      const tweede = d.zijde === 'publiek'; // de tweede parcourskant: enkel waar er aan beide kanten parcours ligt
       // Per vak van 5 m (het ontwerp is opgemaakt per 5 m en wordt herhaald): een vak telt voor zijn volle lengte
       // als er daar lijn langs het parcours ligt die niet vrijgelaten is; een stuk lijn dat dwars staat, telt en
       // tekent niet. Op de kaart ligt het vakje 0,8 m naast de lijn.
       const teken = d.zijde === 'parcours' ? 1 : -1; let m = 0;
       for (let v0 = d.van; v0 < d.tot - 0.01; v0 += VAK) {
         const v1 = Math.min(d.tot, v0 + VAK);
-        const in0 = a.opLijn.filter((x) => x.l >= v0 - 0.01 && x.l < v1 + 0.01 && !a.uit.some((u) => x.m >= u.van && x.m <= u.tot));
+        const in0 = a.opLijn.filter((x) => x.l >= v0 - 0.01 && x.l < v1 + 0.01 && (!tweede || x.beide) && !a.uit.some((u) => x.m >= u.van && x.m <= u.tot));
         if (!in0.length) continue;
         // Het doek volgt de lijn zelf, om de 1,25 m een punt, van rand tot rand: vakken sluiten naadloos aan en buigen mee.
         // Elk knikpunt van de lijn zit erin, zodat het doek in een bocht niet afsnijdt; daartussen om de 1,25 m.
@@ -490,7 +508,7 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
         // Aan welke kant van de lijn ligt het parcours, op elk punt (het dichtste meetpunt): in een haarspeld die binnen
         // dit vak omkeert, wisselt dat. Daar splitsen we het doek, zodat elk stuk aan zijn eigen parcourskant hangt.
         const zlVan = (l) => { let b = a.opLijn[0]; for (const y of a.opLijn) if (Math.abs(y.l - l) < Math.abs(b.l - l)) b = y; return b.zl || 1; };
-        const zls = lijnL.map(zlVan); const hs = a.hoogtes ? lijnL.map((l) => opHoogte(a, l)) : null;
+        const zls = lijnL.map((l) => (tweede ? -zlVan(l) : zlVan(l))); const hs = a.hoogtes ? lijnL.map((l) => opHoogte(a, l)) : null;
         let i0 = 0;
         for (let i = 1; i <= pts.length; i++) {
           if (i < pts.length && zls[i] === zls[i0]) continue;

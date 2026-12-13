@@ -3,6 +3,7 @@
 // van bovenaf dat stopt op wat hoog genoeg is, en de meters doek per partner die in beeld zijn.
 //   velden.tvcamera = { lens, opstelling, richting?, hoek?, bereik? }   richting in graden vanaf het noorden, met de klok mee
 // Alles in meter (oost, noord) rond de camera zelf.
+import { ondergrondVan, opWeg } from './hoogte';
 import { cameraPlek, stellingAnker, delenVan, stellingMaten, stellingAfgeleid, hoogteOp, grondHoek, uitSleutel, RAND, HOEKEN, RICHTING, leuningHoogte, PLATEN, isStellingBouw } from './stellingbouw';
 
 export const LENS_HOOGTE = 1.45; // lens boven het dek of de grond (statief); handheld op de schouder 1,6 m
@@ -199,7 +200,7 @@ export function cameraGeojson(res, gekozenId = null) {
 
 // Stap 5: wat er in het camerabeeld getekend wordt, in meter rond de camera (x = oost, y = noord, z = hoogte).
 // Alleen wat binnen het bereik ligt (met wat marge), zodat het beeld licht blijft.
-export function cameraScene({ cam, r, items, elementenMap, grond = null, top = null }) {
+export function cameraScene({ cam, r, items, elementenMap, grond = null, top = null, foto = null }) {
   const S = stelsel(cam.pos); const R = cam.bereik + 30; const binnen = (q) => Math.hypot(q[0], q[1]) <= R;
   const el = (it) => (it.element_id ? elementenMap?.get(it.element_id) : null);
   const plat = (it, e) => (it?.velden?.vloer != null ? !!it.velden.vloer : !!(e?.eigenschappen?.vloer ?? e?.eigenschappen?.module));
@@ -221,6 +222,10 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
   if (g0 != null) {
     const stap = R > 200 ? 5 : R > 100 ? 4 : 3; const n = Math.ceil((R * 2) / stap) + 1; const hz = new Float32Array(n * n); let min = Infinity; let max = -Infinity;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const v = z(-R + i * stap, -R + j * stap); hz[j * n + i] = v; if (v < min) min = v; if (v > max) max = v; }
+    // Een keer afvlakken over 3 × 3 punten: het hoogtemodel per meter hobbelt, het beeld wordt anders brokkelig.
+    const hz2 = new Float32Array(n * n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let t = 0; let c = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const a = i + di; const b = j + dj; if (a < 0 || b < 0 || a >= n || b >= n) continue; t += hz[b * n + a]; c += 1; } hz2[j * n + i] = t / c; }
+    hz.set(hz2);
     scene.terrein = { n, stap, R, z: hz, min, max };
     // Bomen en gebouwen uit het oppervlaktemodel: per vakje wat meer dan 2,5 m boven de grond uitsteekt.
     if (top) {
@@ -269,7 +274,13 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
         }
         const glad = (w, kant) => w.map((_, i) => { const raam = w.slice(Math.max(0, i - 2), i + 3).filter((v) => v < Infinity).sort((x, y) => x - y); return raam.length ? Math.max(1, raam[Math.floor(raam.length / 2)] - 0.1) : half(kant, stuk[i].m); });
         const gl = glad(bl, 'links'); const gr = glad(br, 'rechts');
-        scene.parcours.push(stuk.map((x, i) => [x.q[0], x.q[1], gl[i], gr[i]]));
+        // De breedte nog eens uitmiddelen over 3 punten, zodat de rand niet springt.
+        const zacht = (w) => w.map((_, i) => (w[Math.max(0, i - 1)] + w[i] + w[Math.min(w.length - 1, i + 1)]) / 3);
+        const zl2 = zacht(gl); const zr2 = zacht(gr);
+        // Ondergrond uit de luchtfoto (gras, zand, asfalt, grond), de meest voorkomende over 9 punten (± 13 m).
+        const ruwS = stuk.map((x) => { if (!foto) return null; const c = S.terug(x.q); return ondergrondVan(foto.kleurOp(c), opWeg(foto.wegen, c)); });
+        const soort = ruwS.map((_, i) => { const tel = {}; for (let k = Math.max(0, i - 4); k <= Math.min(ruwS.length - 1, i + 4); k++) if (ruwS[k]) tel[ruwS[k]] = (tel[ruwS[k]] || 0) + 1; let best = null; for (const [k, n] of Object.entries(tel)) if (!best || n > tel[best]) best = k; return best || 'gras'; });
+        scene.parcours.push(stuk.map((x, i) => [x.q[0], x.q[1], zl2[i], zr2[i], soort[i]]));
       }
       stuk = [];
     };

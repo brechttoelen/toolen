@@ -73,3 +73,43 @@ export async function haalGrond(bbox, { perM = 2, signal, laag = 'DTM' } = {}) {
   const t = leesTiff(await r.arrayBuffer());
   return maakGrond({ bbox, ...t });
 }
+
+// Luchtfoto van Digitaal Vlaanderen (orthofoto winteropname, middenschalig) als beeld voor een bbox [w, z, o, n]:
+// WMS in EPSG:4326 (asvolgorde lat, lng), hoogstens 2048 px per zijde, ongeveer 0,4 m per pixel. CORS is toegelaten.
+export function fotoUrl(bbox, w, h) {
+  const [wl, zl, ol, nl] = bbox;
+  return `https://geo.api.vlaanderen.be/OMWRGBMRVL/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=Ortho&STYLES=&CRS=EPSG:4326&BBOX=${zl},${wl},${nl},${ol}&WIDTH=${w}&HEIGHT=${h}&FORMAT=image/jpeg`;
+}
+// Bbox in graden rond een punt [lng, lat] met straal R meter.
+export const bboxStraal = (c, R) => { const dy = R / 110574; const dx = R / (111320 * Math.cos((c[1] * Math.PI) / 180)); return [c[0] - dx, c[1] - dy, c[0] + dx, c[1] + dy]; };
+// Pixels van de foto: { bbox, w, h, px (RGBA) }. kleurOp(lngLat) = gemiddelde [r, g, b] over 3 × 3 pixels, of null.
+export function maakFoto({ bbox, w, h, px }) {
+  const [wl, zl, ol, nl] = bbox;
+  const kleurOp = (c) => {
+    const i = Math.round(((c[0] - wl) / (ol - wl)) * (w - 1)); const j = Math.round(((nl - c[1]) / (nl - zl)) * (h - 1));
+    if (i < 1 || j < 1 || i >= w - 1 || j >= h - 1) return null;
+    let r = 0; let g = 0; let b = 0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const k = ((j + dj) * w + i + di) * 4; r += px[k]; g += px[k + 1]; b += px[k + 2]; }
+    return [r / 9, g / 9, b / 9];
+  };
+  return { bbox, w, h, kleurOp };
+}
+// Wegbanen uit het GRB (WFS, GeoJSON, CORS toegelaten): verharde weg (rijbaan, kruispunt) als ringen [lng, lat].
+export function wegenUrl(bbox) {
+  const [wl, zl, ol, nl] = bbox;
+  return `https://geo.api.vlaanderen.be/GRB/wfs?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=GRB:WBN&SRSNAME=EPSG:4326&BBOX=${zl},${wl},${nl},${ol},urn:ogc:def:crs:EPSG::4326&OUTPUTFORMAT=application/json`;
+}
+export const wegRingen = (gj) => (gj?.features || []).flatMap((f) => (f.geometry?.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry?.type === 'MultiPolygon' ? f.geometry.coordinates : []));
+const inRing = (p, ring) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i]; const b = ring[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1] || 1e-12) + a[0]) c = !c; } return c; };
+export const opWeg = (wegen, p) => (wegen || []).some((pl) => inRing(p, pl[0]) && !pl.slice(1).some((h) => inRing(p, h)));
+// Soort ondergrond: op een wegbaan uit het GRB = asfalt; anders uit de kleur van de luchtfoto (winteropname, dus vaal):
+// groen = gras, licht = zand, donker = grond. Wit zonder kleur = geen foto (buiten Vlaanderen).
+export function ondergrondVan(k, weg = false) {
+  if (weg) return 'asfalt';
+  if (!k) return null;
+  const [r, g, b] = k; const v = (r + g + b) / 3; const s = Math.max(r, g, b) - Math.min(r, g, b);
+  if (v > 245 && s < 8) return null;
+  if (g >= r + 1 && g > b + 8) return 'gras';
+  if (v > 125) return 'zand';
+  return 'grond';
+}
