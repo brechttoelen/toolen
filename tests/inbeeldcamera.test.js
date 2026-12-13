@@ -82,7 +82,7 @@ describe('inbeeldcamera', () => {
     const af = stellingAfgeleid({ vakken, maten, leuningStandaard: 'stelling' });
     expect(b.dekken.length).toBe(Object.values(vakken).filter((v) => v.soort !== 'toren').length + af.aanloop.length);
     expect(af.aanloop.length).toBeGreaterThan(0);
-    expect(b.palen.length).toBe(af.kn.length);
+    expect(b.palen.length).toBe(af.knopen.length); expect(b.palen.length).toBeGreaterThan(4);
     expect(b.leuning.length).toBe(af.randen.filter((r) => r.leuning && r.k < 4).length);
     expect(b.leuning.every((l) => l.H === 1.3)).toBe(true);
     expect(Math.max(...b.dekken.flatMap((d) => d.p.map((q) => q[2])))).toBeGreaterThan(2.8);

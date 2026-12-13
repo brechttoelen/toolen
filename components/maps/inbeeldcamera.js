@@ -250,7 +250,7 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
         dekken.push({ p: HOEKEN.map(([u, w]) => P(M.x(i + u), M.y(j + w), Number(hoogteOp(v, u, w)) || 0)), kleur: plaat(v.plaat || st.plaat) });
       }
       if (!af) continue;
-      for (const n of af.kn || []) { const q = P(M.x(n.i), M.y(n.j), 0); palen.push({ x: q[0], y: q[1], z0: z0 + (Number(n.g) || 0), z1: z0 + (Number(n.h) || 0) }); }
+      for (const n of af.knopen || []) { const q = P(M.x(n.i), M.y(n.j), 0); palen.push({ x: q[0], y: q[1], z0: z0 + (Number(n.g) || 0), z1: z0 + (Number(n.h) || 0) }); }
       for (const r of af.randen || []) {
         if (!r.leuning || r.k >= 4) continue;
         const [a, b] = RAND[r.k]; const [ua, wa] = HOEKEN[a]; const [ub, wb] = HOEKEN[b];
