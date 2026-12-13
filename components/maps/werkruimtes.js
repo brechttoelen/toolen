@@ -229,7 +229,7 @@ export const WERKRUIMTES = [
     // In beeld, stap 1: het parcours en zijn zones (afsluitingen, safetyzone, publiek). Wat het parcours is kies je
     // in het paneel; de rest volgt uit de tekening (parcoursrol.js). Dragers, bekleden en camerabeeld komen later.
     id: 'inbeeld', accent: '#B45309', icoon: 'oog', naam: 'In beeld', beta: true, kleur: '#B45309', toets: '9', tab: 'inbeeld',
-    tools: [{ id: 'selecteer' }, { id: 'meten', naam: 'Meten', scheiding: true }],
+    tools: [{ id: 'selecteer' }, { id: 'inbeeldparcours', scheiding: true, naam: 'Parcours', icoon: 'route', paneel: 'inbeeld', uitleg: 'Parcours, afsluitingen, safetyzone en publiek' }, { id: 'meten', naam: 'Meten', scheiding: true }],
     exports: [],
   },
 ];
