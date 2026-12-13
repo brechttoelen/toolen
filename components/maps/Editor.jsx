@@ -2399,7 +2399,8 @@ export default function Editor({ planId }) {
   useEffect(() => {
     if (!ibVakSleutel || !ibDsmAan) { setIbTop(null); return undefined; }
     const ac = new AbortController(); let weg = false;
-    haalGrond(ibVakSleutel.split(',').map(Number), { signal: ac.signal, laag: 'DSM' }).then((grond) => { if (!weg) setIbTop(grond ? { sleutel: ibVakSleutel, grond } : null); }).catch(() => { if (!weg) setIbTop(null); });
+    setIbTop((g) => (g?.sleutel === ibVakSleutel && g.grond ? g : { sleutel: ibVakSleutel, status: 'laden', grond: null }));
+    haalGrond(ibVakSleutel.split(',').map(Number), { signal: ac.signal, laag: 'DSM' }).then((grond) => { if (!weg) setIbTop({ sleutel: ibVakSleutel, status: grond ? 'ok' : 'geen', grond: grond || null }); }).catch((e) => { if (!weg) setIbTop({ sleutel: ibVakSleutel, status: 'geen', grond: null, fout: String(e?.message || e) }); });
     return () => { weg = true; ac.abort(); };
   }, [ibVakSleutel, ibDsmAan]);
   useEffect(() => { if (ibPenseel) ibLaatste.current = ibPenseel; }, [ibPenseel]);
@@ -6265,7 +6266,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                   onKies={(g) => { setPlanGroep(g); setFocusLijst(g ? { ids: new Set(g.ids), label: g.label, planning: true } : null); if (g) { setGeselecteerd(null); setExtra([]); const set = new Set(g.ids); const k = geo.kader(items.filter((i) => set.has(i.id) && i.geometrie).map((i) => i.geometrie)); if (k && mapRef.current) mapRef.current.fitBounds(k, { padding: 80, maxZoom: 19, duration: 500 }); } }} />
               )}
               {tab === 'inbeeld' && werkruimte === 'inbeeld' && (
-                <InBeeldPaneel plan={plan} r={inbeeldRes} cams={cameraRes} terrein={ibGrond} onInlezen={ibInlezen} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart}
+                <InBeeldPaneel plan={plan} r={inbeeldRes} cams={cameraRes} terrein={ibGrond} opstand={ibTop} onInlezen={ibInlezen} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart}
                   gekozen={geselecteerd && !extra.length ? items.find((x) => x.id === geselecteerd) || null : null}
                   penseel={ibPenseel} onPenseel={(p) => { if (p) setGereedschap('selecteer'); setIbPenseel(p); }}
                   onWijzigItem={wijzigItem} />

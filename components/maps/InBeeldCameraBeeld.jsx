@@ -206,7 +206,7 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       <div className="fm-ws-kop">
         <button type="button" className="fm-knop" onClick={onSluit}><Icoon naam="terug" maat={14} /> Terug naar de kaart</button>
         <strong>Camerabeeld · {cam.naam}</strong>
-        <span className="fm-sub">{[cam.lens || null, `Lens op ${komma(Math.round(cam.h * 100) / 100)} m`, `Beeldhoek ${komma(Math.round((cam.hoek / zoom) * 10) / 10)}°`, scene?.terrein ? `Terrein ${komma(Math.round(scene.terrein.min * 10) / 10)} tot ${komma(Math.round(scene.terrein.max * 10) / 10)} m tegenover de camera` : null].filter(Boolean).join(' · ')}</span>
+        <span className="fm-sub">{[cam.lens || null, `Lens op ${komma(Math.round(cam.h * 100) / 100)} m`, `Beeldhoek ${komma(Math.round((cam.hoek / zoom) * 10) / 10)}°`, scene?.terrein ? `Terrein ${komma(Math.round(scene.terrein.min * 10) / 10)} tot ${komma(Math.round(scene.terrein.max * 10) / 10)} m tegenover de camera` : null, scene?.opstand ? `Bomen en gebouwen: ${scene.opstand.length} vakjes` : null].filter(Boolean).join(' · ')}</span>
         <span style={{ flex: 1 }} />
         <button type="button" className="fm-knop" aria-label="Vorige camera" onClick={() => kies(-1)}><Icoon naam="chevronlinks" maat={14} /></button>
         <select aria-label="Camera" value={cam.id} onChange={(e) => { setId(e.target.value); setZoom(1); setDraai(0); }}>{cams.map((c) => <option key={c.id} value={c.id}>{c.naam}</option>)}</select>
