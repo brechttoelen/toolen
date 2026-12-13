@@ -319,6 +319,16 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
       else zetWagen(p.midden, Number(p.rot) || 0, Number(p.breedte) || Number(e.breedte_m) || 4.5, Number(p.diepte) || Number(e.diepte_m) || 1.85, H, e, 0);
       continue;
     }
+    if (isLedBalk(e) && Array.isArray(it.parameters?.midden)) {
+      // SportLED-balkjes (tekening sl-led-balkjes): twee balken van 4 m dwars op het parcours, afstand ertussen uit de
+      // schuiver, het scherm aan de -y-kant van de tekening, en de module met generator (1 × 1 m) ernaast.
+      const p = it.parameters; const T = plaatser(p.midden, Number(p.rot) || 0); const af = Number(p.afstand) || Number(e.eigenschappen?.schuif_afstand?.standaard) || 4;
+      const o0 = S.naar(T([0, 0])); const o1 = S.naar(T([0, -1])); const kijkt = [o1[0] - o0[0], o1[1] - o0[1]]; const kl = Math.hypot(kijkt[0], kijkt[1]) || 1;
+      if (!binnen(o0)) continue;
+      for (const yb of [af / 2, -af / 2]) scene.leds.push({ a: S.naar(T([-2.7, yb])), b: S.naar(T([1.3, yb])), kijkt: [kijkt[0] / kl, kijkt[1] / kl], H: Number(e.hoogte_m) >= 0.2 ? Number(e.hoogte_m) : 0.4 });
+      (scene.ledModules = scene.ledModules || []).push({ ...(() => { const m = S.naar(T([2.2, 0])); return { x: m[0], y: m[1] }; })(), r: [-kijkt[1] / kl, kijkt[0] / kl] });
+      continue;
+    }
     if (isLedBalk(e) && it.geometrie?.type === 'Polygon') {
       // Het scherm is de lange zijde die naar het parcours kijkt; hoogte van het element (standaard 0,9 m).
       const ring = it.geometrie.coordinates[0].slice(0, -1).map(S.naar); if (ring.length < 4 || !ring.some(binnen)) continue;

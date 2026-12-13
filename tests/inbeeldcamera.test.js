@@ -105,6 +105,12 @@ describe('inbeeldcamera', () => {
     expect(s.objecten).toHaveLength(0);
     expect(s.wagens).toHaveLength(1); expect(s.wagens[0].r[0]).toBeCloseTo(1, 3); expect(s.wagens[0].L).toBeCloseTo(4.5, 2);
     expect(s.leds).toHaveLength(1); expect(s.leds[0].kijkt[1]).toBeLessThan(-0.99); expect(s.leds[0].H).toBeCloseTo(0.4, 2);
+    // SportLED-balkjes met parameters: twee balken van 4 m, 4 m uit elkaar, dwars op het parcours, en de module.
+    const balk = { id: 'sl', element_id: 'led', geometrie: { type: 'Polygon', coordinates: [[p(30, -2), p(35, -2), p(35, 2), p(30, 2), p(30, -2)]] }, parameters: { midden: p(32, 0), rot: 90, afstand: 4, breedte: 5.4, diepte: 4.4 } };
+    const s3 = cameraScene({ cam: camerasVan(items, em2)[0], r, items: [parcours, balk, camera(30, -10)], elementenMap: em2 });
+    expect(s3.leds).toHaveLength(2); expect(s3.ledModules).toHaveLength(1);
+    const L0 = Math.hypot(s3.leds[0].b[0] - s3.leds[0].a[0], s3.leds[0].b[1] - s3.leds[0].a[1]); expect(L0).toBeCloseTo(4, 1);
+    expect(Math.abs(s3.leds[0].a[0] - s3.leds[1].a[0])).toBeCloseTo(4, 1); // bij rot 90 liggen de balken 4 m uit elkaar langs het parcours
   });
   it('verschuift een doek in een bocht loodrecht op de lijn, met verstek', () => {
     // Haakse bocht: naar het oosten en dan naar het noorden; het doek hangt aan de binnenkant (noordwest).

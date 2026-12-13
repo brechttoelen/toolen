@@ -344,6 +344,7 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
           const kast = voeg(new T.BoxGeometry(L, l.H + 0.04, 0.12), mat('#111317')); kast.position.set((l.a[0] + l.b[0]) / 2 - l.kijkt[0] * 0.05, z0 + l.H / 2, -((l.a[1] + l.b[1]) / 2 - l.kijkt[1] * 0.05)); kast.rotation.y = Math.atan2(d[1], d[0]);
         });
       }
+      for (const md of scene.ledModules || []) { const bx = voeg(new T.BoxGeometry(1, 1.1, 1), mat('#1E3A8A')); bx.position.set(md.x, Zg(md.x, md.y) + 0.55, -md.y); bx.rotation.y = Math.atan2(md.r[1], md.r[0]); }
       // Publiek achter de hekken: een romp en een hoofd per persoon, met wisselende kleren en lengtes (instanties).
       if (scene.publiek?.length) {
         const kleren = ['#1F2937', '#374151', '#7C2D12', '#1E3A8A', '#14532D', '#6B7280', '#9F1239', '#CA8A04'].map((k) => new T.Color(k));
