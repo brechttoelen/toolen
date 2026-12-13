@@ -1,0 +1,52 @@
+import { describe, it, expect } from 'vitest';
+import { parcoursRollen } from '../components/maps/parcoursrol';
+import { camerasVan, cameraBeeld, cameraGeojson, lensBeeld } from '../components/maps/inbeeldcamera';
+
+const KX = Math.cos((51 * Math.PI) / 180) * 111320; const KY = 110540;
+const p = (x, y) => [4 + x / KX, 51 + y / KY];
+const lijn = (id, a, b, extra = {}) => ({ id, geometrie: { type: 'LineString', coordinates: [p(...a), p(...b)] }, ...extra });
+const em = new Map([
+  ['hek', { id: 'hek', tekenwijze: 'lijn', categorie: 'Hekken', naam: 'Nadar' }],
+  ['cam', { id: 'cam', naam: 'Camera', eigenschappen: { tvcamera: { opstelling: 'statief' } } }],
+  ['cs', { id: 'cs', naam: 'Camerastelling 2 × 2 m · h 3,0 m', hoogte_m: 3, eigenschappen: { tags: ['camerastelling'] } }],
+  ['tent', { id: 'tent', naam: 'Tent', hoogte_m: 4.6 }], ['bak', { id: 'bak', naam: 'Bak', hoogte_m: 1 }],
+]);
+const inst = { afstand: 15, hoek: 25, partners: [{ id: 'eth', naam: 'Ethias', kleur: '#1D4ED8' }, { id: 'tel', naam: 'Telenet', kleur: '#FACC15' }] };
+const parcours = lijn('par', [0, 0], [100, 0], { velden: { parcours: { rol: 'parcours', hoofd: true } } });
+const hek = lijn('n1', [0, 4], [100, 4], { element_id: 'hek', velden: { parcours: { doeken: [{ p: 'eth', van: 20, tot: 40, zijde: 'parcours' }, { p: 'tel', van: 20, tot: 40, zijde: 'publiek' }] } } });
+const camera = (x, y, extra = {}) => ({ id: 'c1', naam: 'CAM 1', element_id: 'cam', geometrie: { type: 'Point', coordinates: p(x, y) }, parameters: { rot: 0 }, velden: { tvcamera: { lens: '14x' } }, ...extra });
+const vlak = (id, el, x0, y0, x1, y1) => ({ id, element_id: el, geometrie: { type: 'Polygon', coordinates: [[p(x0, y0), p(x1, y0), p(x1, y1), p(x0, y1), p(x0, y0)]] } });
+const beeld = (items) => { const r = parcoursRollen({ items, lagen: [], elementenMap: em, inst }); return cameraBeeld({ r, items, elementenMap: em }); };
+
+describe('inbeeldcamera', () => {
+  it('leest de camera met lens, hoogte en richting', () => {
+    const c = camerasVan([camera(30, -10)], em)[0];
+    expect(c).toMatchObject({ id: 'c1', lens: '14x', hoek: 50, bereik: 80, soort: 'los' });
+    expect(c.h).toBeCloseTo(1.45, 2); expect(c.richting).toBeCloseTo(0, 3);
+    const eigen = camerasVan([camera(30, -10, { velden: { tvcamera: { lens: '86x', richting: 90, hoek: 12, bereik: 40 } } })], em)[0];
+    expect(eigen).toMatchObject({ hoek: 12, bereik: 40, richtingEigen: true }); expect(eigen.richting).toBeCloseTo(90, 3);
+    const opStelling = camerasVan([{ id: 's', element_id: 'cs', geometrie: { type: 'Point', coordinates: p(0, 0) }, velden: { tvcamera: { lens: '86x' } } }], em)[0];
+    expect(opStelling.h).toBeCloseTo(4.45, 2); expect(lensBeeld('86x').bereik).toBe(250);
+  });
+  it('telt de doeken aan de kant van de camera die binnen de beeldhoek vallen', () => {
+    const b = beeld([parcours, hek, camera(30, -10)]);
+    expect(b.cams[0].inBeeld).toEqual({ eth: 10 }); // twee vakken van 5 m binnen 50°; de publiekskant kijkt weg
+    expect(b.perPartner).toEqual({ eth: 10 }); expect(b.totaal).toBe(10);
+    expect(beeld([parcours, hek, camera(30, 20, { parameters: { rot: 180 } })]).perPartner).toEqual({ tel: 10 }); // van de publiekskant
+    expect(beeld([parcours, hek, camera(30, -10, { parameters: { rot: 180 } })]).totaal).toBe(0); // kijkt weg
+  });
+  it('een tent neemt het beeld weg, een lage bak niet, en het kijkveld stopt op de tent', () => {
+    const vrij = beeld([parcours, hek, camera(30, -10)]);
+    const metTent = beeld([parcours, hek, camera(30, -10), vlak('t', 'tent', 20, -6, 40, -2)]);
+    expect(metTent.totaal).toBe(0);
+    const ver = (res) => Math.max(...res.cams[0].veld.coordinates[0].map((c) => (c[1] - 51) * KY));
+    // Een lage camera (lens op 1,45 m) kijkt niet over een nadar van 1,10 m: het veld stopt op de lijn (4 m).
+    expect(ver(vrij)).toBeCloseTo(4, 0); expect(ver(metTent)).toBeLessThan(-5.5);
+    // Een camera op een stelling van 3 m (lens op 4,45 m) filmt over de nadar heen.
+    const hoog = beeld([parcours, hek, { id: 's', element_id: 'cs', geometrie: { type: 'Point', coordinates: p(30, -10) }, parameters: { rot: 0 }, velden: { tvcamera: { lens: '14x' } } }]);
+    expect(Math.max(...hoog.cams[0].veld.coordinates[0].map((c) => (c[1] - 51) * KY))).toBeGreaterThan(60);
+    expect(beeld([parcours, hek, camera(30, -10), vlak('b', 'bak', 20, -8, 40, -7)]).totaal).toBe(10);
+    const f = cameraGeojson(vrij, 'c1');
+    expect(f.map((x) => x.properties.soort)).toEqual(['veld', 'camera']); expect(f[0].properties.gekozen).toBe(1);
+  });
+});

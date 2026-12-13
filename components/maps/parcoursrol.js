@@ -311,7 +311,7 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
       for (let v0 = d.van; v0 < d.tot - 0.01; v0 += VAK) {
         const v1 = Math.min(d.tot, v0 + VAK);
         const pts = [puntBij(a, v0 + 0.2), ...a.monsters.filter((x) => x.m > v0 + 0.3 && x.m < v1 - 0.3), puntBij(a, v1 - 0.2)].filter(Boolean);
-        if (pts.length > 1) doekStukken.push({ id: a.id, p: d.p, kleur: pt.kleur || '#1D4ED8', zijde: d.zijde, c: pts.map((x) => S.terug([x.p[0] + x.naar[0] * teken * 0.8, x.p[1] + x.naar[1] * teken * 0.8])) });
+        if (pts.length > 1) doekStukken.push({ id: a.id, p: d.p, kleur: pt.kleur || '#1D4ED8', zijde: d.zijde, len: v1 - v0, kijkt: [pts[0].naar[0] * teken, pts[0].naar[1] * teken], c: pts.map((x) => S.terug([x.p[0] + x.naar[0] * teken * 0.8, x.p[1] + x.naar[1] * teken * 0.8])) });
       }
     }
   }

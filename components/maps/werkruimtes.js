@@ -265,7 +265,7 @@ export function relevanteItems(wrId, { plan, items, lagenMap, elementenMap, modu
     if (res.hoofd) set.add(res.hoofd.id);
     for (const a of res.afsluitingen) set.add(a.id);
     for (const b of res.bruggen) set.add(b.id);
-    for (const it of items) if (rolVan(it)) set.add(it.id);
+    for (const it of items) if (rolVan(it) || it.velden?.tvcamera || it.velden?.stelling?.camera) set.add(it.id);
   } else if (wrId === 'water') {
     for (const it of items) if (it.velden?.water || /^water/.test(laagNaam(it))) set.add(it.id);
   } else if (wrId === 'tv') {

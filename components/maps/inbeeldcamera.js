@@ -1,0 +1,115 @@
+// Werkplek In beeld, stap 4: wat ziet elke camera. De camera's komen uit de TV-werkplek (een camera op het dek
+// van een gebouwde stelling, een camerastelling uit de bibliotheek of een losse camera). Per camera een kijkveld
+// van bovenaf dat stopt op wat hoog genoeg is, en de meters doek per partner die in beeld zijn.
+//   velden.tvcamera = { lens, opstelling, richting?, hoek?, bereik? }   richting in graden vanaf het noorden, met de klok mee
+// Alles in meter (oost, noord) rond de camera zelf.
+import { cameraPlek, stellingAnker } from './stellingbouw';
+
+export const LENS_HOOGTE = 1.45; // lens boven het dek of de grond (statief); handheld op de schouder 1,6 m
+const DOEL = 0.5; // hoogte waarop je een doek wil zien (midden van een doek op een nadar)
+// Per lens: de beeldhoek waarmee het kijkveld standaard getekend wordt en hoe ver de camera zinvol kijkt.
+export const LENS_BEELD = {
+  '100x': { hoek: 18, bereik: 300 }, '86x': { hoek: 20, bereik: 250 }, '24x': { hoek: 35, bereik: 150 }, '22x': { hoek: 35, bereik: 150 },
+  '14x': { hoek: 50, bereik: 80 }, '7x': { hoek: 60, bereik: 50 }, Groothoek: { hoek: 80, bereik: 40 }, 'Super slow motion': { hoek: 25, bereik: 200 }, Marshall: { hoek: 50, bereik: 30 },
+};
+export const lensBeeld = (lens) => LENS_BEELD[lens] || { hoek: 35, bereik: 120 };
+const graden = (r) => (((r * 180) / Math.PI) % 360 + 360) % 360;
+const stelsel = (ref) => { const k = Math.cos((ref[1] * Math.PI) / 180) * 111320; const ky = 110574; return { naar: (c) => [(c[0] - ref[0]) * k, (c[1] - ref[1]) * ky], terug: (p) => [ref[0] + p[0] / k, ref[1] + p[1] / ky] }; };
+
+// De camera's van het plan, met hun plek (lng, lat), hoogte van de lens en kijkrichting.
+export function camerasVan(items, elementenMap) {
+  const uit = [];
+  for (const it of items || []) {
+    if (it.verborgen || !it.geometrie) continue;
+    const el = it.element_id ? elementenMap?.get(it.element_id) : null;
+    const tv = { ...(el?.eigenschappen?.tvcamera || {}), ...(it.velden?.tvcamera || {}) };
+    const g = it.geometrie; let pos = null; let richting = null; let dek = 0; let soort = null;
+    if (it.velden?.stelling?.camera && g.type === 'LineString' && g.coordinates.length >= 2) {
+      let cp = null; try { cp = cameraPlek(it.velden.stelling); } catch { cp = null; }
+      if (!cp) continue;
+      const S = stelsel(g.coordinates[0]); const A = stellingAnker(g.coordinates.map(S.naar));
+      pos = S.terug(A.naarWereld(cp.W));
+      const d = [cp.dW[0] * Math.cos(A.a0) - cp.dW[1] * Math.sin(A.a0), cp.dW[0] * Math.sin(A.a0) + cp.dW[1] * Math.cos(A.a0)];
+      richting = graden(Math.atan2(d[0], d[1])); dek = Number(cp.h) || 0; soort = 'stelling';
+    } else if (el?.eigenschappen?.tvcamera || it.velden?.tvcamera || (el && ((el.eigenschappen?.tags || []).includes('camerastelling') || /camerastelling/i.test(el.naam || '')))) {
+      pos = g.type === 'Point' ? g.coordinates : g.type === 'Polygon' ? g.coordinates[0].slice(0, -1).reduce((t, c, _, a) => [t[0] + c[0] / a.length, t[1] + c[1] / a.length], [0, 0]) : g.coordinates[0];
+      richting = graden(((Number(it.parameters?.rot) || 0) * Math.PI) / 180);
+      dek = Number(el?.hoogte_m) || Number(/h\s*(\d+[,.]?\d*)/i.exec(el?.naam || '')?.[1]?.replace(',', '.')) || 0;
+      soort = el?.eigenschappen?.tvcamera && !((el.eigenschappen?.tags || []).includes('camerastelling')) ? 'los' : 'stelling';
+      if (soort === 'los') dek = 0;
+    } else continue;
+    const std = lensBeeld(tv.lens);
+    const lensH = dek + (tv.opstelling === 'los' ? 1.6 : LENS_HOOGTE);
+    uit.push({
+      id: it.id, naam: it.naam || el?.naam || 'Camera', lens: tv.lens || '', opstelling: tv.opstelling || (soort === 'los' ? 'los' : 'statief'), soort, dek, h: lensH, pos,
+      richting: Number.isFinite(Number(tv.richting)) && tv.richting !== '' && tv.richting != null ? graden((Number(tv.richting) * Math.PI) / 180) : richting, richtingEigen: tv.richting != null && tv.richting !== '',
+      hoek: Number(tv.hoek) > 0 ? Math.min(170, Number(tv.hoek)) : std.hoek, bereik: Number(tv.bereik) > 0 ? Number(tv.bereik) : std.bereik,
+    });
+  }
+  return uit.sort((a, b) => String(a.naam).localeCompare(String(b.naam), 'nl', { numeric: true }));
+}
+
+// Snijpunt van de straal o + t·d (t > 0) met het lijnstuk a–b: de afstand t, of null.
+function straalOp(o, d, a, b) {
+  const ex = b[0] - a[0]; const ey = b[1] - a[1]; const den = d[0] * ey - d[1] * ex;
+  if (Math.abs(den) < 1e-9) return null;
+  const t = ((a[0] - o[0]) * ey - (a[1] - o[1]) * ex) / den; const u = ((a[0] - o[0]) * d[1] - (a[1] - o[1]) * d[0]) / den;
+  return t > 0.05 && u >= 0 && u <= 1 ? t : null;
+}
+// De schaduw achter een obstakel op afstand t met hoogte H, voor een lens op hoogte hc die naar DOEL kijkt:
+// van t tot waar de zichtlijn weer over de bovenkant gaat (oneindig als het obstakel hoger is dan de lens).
+const schaduwTot = (t, H, hc) => (H >= hc - 0.05 ? Infinity : H <= DOEL ? t : (t * (hc - DOEL)) / (hc - H));
+
+// Wat elke camera ziet. r = het resultaat van parcoursRollen (afsluitingen met monsters, doekStukken, partners).
+export function cameraBeeld({ r, items, elementenMap, stralen = 48 }) {
+  const cams = camerasVan(items, elementenMap);
+  const perPartner = {}; const gezien = new Set();
+  const el = (it) => (it.element_id ? elementenMap?.get(it.element_id) : null);
+  const plat = (it, e) => (it?.velden?.vloer != null ? !!it.velden.vloer : !!(e?.eigenschappen?.vloer ?? e?.eigenschappen?.module));
+  const hoog = (it, e) => Number(it?.velden?.hoogte) || Number(e?.hoogte_m) || 0;
+  const camIds = new Set(cams.map((c) => c.id));
+  const objecten = (items || []).filter((it) => !it.verborgen && it.geometrie?.type === 'Polygon' && it.element_id && !camIds.has(it.id) && !plat(it, el(it)) && hoog(it, el(it)) >= 1).map((it) => ({ ring: it.geometrie.coordinates[0], H: hoog(it, el(it)) }));
+  for (const cam of cams) {
+    const S = stelsel(cam.pos); const R = cam.bereik;
+    // Obstakels binnen bereik: randen van hoge objecten en de afsluitingen (hoogte van hun drager).
+    const seg = [];
+    for (const o of objecten) { const p = o.ring.map(S.naar); if (!p.some((q) => Math.abs(q[0]) <= R && Math.abs(q[1]) <= R)) continue; for (let i = 1; i < p.length; i++) seg.push({ a: p[i - 1], b: p[i], H: o.H, id: null }); }
+    for (const a of r?.afsluitingen || []) {
+      const p = a.monsters.map((x) => S.naar(x.c)); const H = Number(a.regel?.hoogte) || 1.1;
+      for (let i = 1; i < p.length; i++) { if (Math.abs(p[i][0]) > R + 5 || Math.abs(p[i][1]) > R + 5) continue; if (Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) > 6) continue; seg.push({ a: p[i - 1], b: p[i], H, id: a.id }); }
+    }
+    const rad = (g) => (g * Math.PI) / 180;
+    // Kijkveld: per straal tot het eerste obstakel dat een lange schaduw werpt (5 m of meer), anders tot het bereik.
+    const ring = [cam.pos];
+    for (let k = 0; k <= stralen; k++) {
+      const a = rad(cam.richting - cam.hoek / 2 + (cam.hoek * k) / stralen); const d = [Math.sin(a), Math.cos(a)]; let eind = R;
+      for (const s of seg) { const t = straalOp([0, 0], d, s.a, s.b); if (t == null || t >= eind) continue; if (schaduwTot(t, s.H, cam.h) - t >= 5) eind = t; }
+      ring.push(S.terug([d[0] * eind, d[1] * eind]));
+    }
+    ring.push(cam.pos); cam.veld = { type: 'Polygon', coordinates: [ring] };
+    // Doeken in beeld: binnen hoek en bereik, de camera staat aan de kant waar het doek naar kijkt, en geen schaduw.
+    cam.inBeeld = {}; cam.totaal = 0; const dr = [Math.sin(rad(cam.richting)), Math.cos(rad(cam.richting))];
+    for (let i = 0; i < (r?.doekStukken || []).length; i++) {
+      const st = r.doekStukken[i]; const pts = st.c.map(S.naar); const m = [(pts[0][0] + pts[pts.length - 1][0]) / 2, (pts[0][1] + pts[pts.length - 1][1]) / 2];
+      const D = Math.hypot(m[0], m[1]); if (D > R || D < 0.5) continue;
+      const cos = (m[0] * dr[0] + m[1] * dr[1]) / D; if (cos < Math.cos(rad(cam.hoek / 2))) continue;
+      if (st.kijkt && -(m[0] * st.kijkt[0] + m[1] * st.kijkt[1]) <= 0) continue; // de camera staat achter het doek
+      const d = [m[0] / D, m[1] / D]; let dicht = false;
+      for (const s of seg) { if (s.id === st.id) continue; const t = straalOp([0, 0], d, s.a, s.b); if (t != null && t < D - 0.3 && schaduwTot(t, s.H, cam.h) > D) { dicht = true; break; } }
+      if (dicht) continue;
+      const len = st.len || 5; cam.inBeeld[st.p] = (cam.inBeeld[st.p] || 0) + len; cam.totaal += len;
+      if (!gezien.has(i)) { gezien.add(i); perPartner[st.p] = (perPartner[st.p] || 0) + len; }
+    }
+  }
+  return { cams, perPartner, totaal: Object.values(perPartner).reduce((t, x) => t + x, 0) };
+}
+
+// Kaartlaag: de kijkvelden en een naam bij elke camera.
+export function cameraGeojson(res, gekozenId = null) {
+  const f = [];
+  for (const c of res?.cams || []) {
+    f.push({ type: 'Feature', geometry: c.veld, properties: { soort: 'veld', gekozen: c.id === gekozenId ? 1 : 0 } });
+    f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: c.pos }, properties: { soort: 'camera', t: c.naam, gekozen: c.id === gekozenId ? 1 : 0 } });
+  }
+  return f;
+}

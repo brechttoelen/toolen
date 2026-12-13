@@ -2,7 +2,8 @@
 
 import { containerHoofd } from './containerbouw';
 import WaterOverzicht from './WaterOverzicht';
-import InBeeldPaneel, { InBeeldDetail } from './InBeeldPaneel';
+import InBeeldPaneel, { InBeeldDetail, InBeeldCamera } from './InBeeldPaneel';
+import { cameraBeeld, cameraGeojson } from './inbeeldcamera';
 import { parcoursRollen, inbeeldInst, inbeeldGeojson, rolVan as parcoursRolVan, doekTreffer, doekZet, doekVol } from './parcoursrol';
 import LeverPaneel from './LeverPaneel';
 import { leverNaarPlanning, moetNaarPlanning } from './leverPlanning';
@@ -2321,10 +2322,13 @@ export default function Editor({ planId }) {
   const tvRes = useMemo(() => (werkruimte === 'tv' ? tvTelling(items, elementenMap, geo.lengte) : null), [werkruimte, items, elementenMap]);
   // In beeld: parcours, afsluitingen, safetyzone en publiek uit de tekening (parcoursrol.js).
   const inbeeldRes = useMemo(() => { if (werkruimte !== 'inbeeld' || !plan) return null; try { return parcoursRollen({ items, lagen, elementenMap, inst: inbeeldInst(plan) }); } catch { return null; } }, [werkruimte, items, lagen, elementenMap, plan]);
+  // Wat elke camera ziet (inbeeldcamera.js): kijkveld en meters doek per partner.
+  const cameraRes = useMemo(() => { if (werkruimte !== 'inbeeld' || !plan) return null; try { return cameraBeeld({ r: inbeeldRes, items, elementenMap }); } catch { return null; } }, [werkruimte, inbeeldRes, items, elementenMap, plan]);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !kaartKlaar) return;
     const data = inbeeldRes ? inbeeldGeojson(inbeeldRes, items) : { type: 'FeatureCollection', features: [] };
+    if (cameraRes) data.features.unshift(...cameraGeojson(cameraRes, geselecteerd));
     if (map.getSource('fm-inbeeld')) { map.getSource('fm-inbeeld').setData(data); return; }
     // Arcering: een klein gestreept beeld per zone (safetyzone oranje, geen publiek grijs).
     const arcering = (naam, grond, streep) => {
@@ -2337,6 +2341,9 @@ export default function Editor({ planId }) {
     };
     try { arcering('fm-arc-safety', 'rgba(254,215,170,0.85)', 'rgba(194,65,12,0.9)'); arcering('fm-arc-geen', 'rgba(226,232,240,0.8)', 'rgba(71,85,105,0.9)'); } catch {}
     map.addSource('fm-inbeeld', { type: 'geojson', data });
+    // Kijkvelden van de camera's: de gekozen camera in de kleur van de werkplek, de andere donker en licht.
+    map.addLayer({ id: 'fm-inbeeld-veld', type: 'fill', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'veld'], paint: { 'fill-color': ['case', ['==', ['get', 'gekozen'], 1], '#B45309', '#0F172A'], 'fill-opacity': ['case', ['==', ['get', 'gekozen'], 1], 0.28, 0.1] } });
+    map.addLayer({ id: 'fm-inbeeld-veld-rand', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'veld'], paint: { 'line-color': ['case', ['==', ['get', 'gekozen'], 1], '#7C2D12', '#0F172A'], 'line-width': ['case', ['==', ['get', 'gekozen'], 1], 2, 1], 'line-opacity': 0.8 } });
     map.addLayer({ id: 'fm-inbeeld-geen', type: 'fill', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'geen'], paint: map.hasImage('fm-arc-geen') ? { 'fill-pattern': 'fm-arc-geen', 'fill-opacity': 0.85 } : { 'fill-color': '#64748B', 'fill-opacity': 0.35 } });
     map.addLayer({ id: 'fm-inbeeld-publiek', type: 'fill', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'publiek'], paint: { 'fill-color': '#4338CA', 'fill-opacity': 0.32 } });
     map.addLayer({ id: 'fm-inbeeld-safety', type: 'fill', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'safety'], paint: map.hasImage('fm-arc-safety') ? { 'fill-pattern': 'fm-arc-safety', 'fill-opacity': 0.9 } : { 'fill-color': '#EA580C', 'fill-opacity': 0.45 } });
@@ -2353,8 +2360,9 @@ export default function Editor({ planId }) {
     map.addLayer({ id: 'fm-inbeeld-voorstel', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'voorstel'], paint: { 'line-color': '#B45309', 'line-width': 4, 'line-dasharray': [2, 1.5] } });
     // Rijrichting langs het parcours en de meters vanaf de start.
     map.addLayer({ id: 'fm-inbeeld-richting', type: 'symbol', source: 'fm-inbeeld', filter: ['in', ['get', 'soort'], ['literal', ['parcours', 'voorstel']]], layout: { 'symbol-placement': 'line', 'symbol-spacing': 90, 'text-field': '›', 'text-size': 22, 'text-keep-upright': false, 'text-allow-overlap': true, 'text-ignore-placement': true, 'text-offset': [0, -0.08] }, paint: { 'text-color': '#7C2D12', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } });
+    map.addLayer({ id: 'fm-inbeeld-camera', type: 'symbol', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'camera'], layout: { 'text-field': ['get', 't'], 'text-size': 12, 'text-font': ['Noto Sans Bold'], 'text-offset': [0, 1.1], 'text-allow-overlap': false }, paint: { 'text-color': '#0F172A', 'text-halo-color': '#fff', 'text-halo-width': 2 } });
     map.addLayer({ id: 'fm-inbeeld-merk', type: 'symbol', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'merk'], layout: { 'text-field': ['get', 't'], 'text-size': 11, 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': false }, paint: { 'text-color': '#7C2D12', 'text-halo-color': '#fff', 'text-halo-width': 2 } });
-  }, [inbeeldRes, items, kaartKlaar]);
+  }, [inbeeldRes, cameraRes, geselecteerd, items, kaartKlaar]);
   // Penseel van In beeld: klik = een vak van 5 m, slepen = een stuk, Shift = beide kanten, opnieuw klikken = weghalen.
   const inbeeldRef = useRef(null); inbeeldRef.current = inbeeldRes;
   useEffect(() => { if (ibPenseel) ibLaatste.current = ibPenseel; }, [ibPenseel]);
@@ -5662,6 +5670,8 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
     if (!item || werkruimte === 'plan') return null;
     const el = item.element_id ? elementenMap.get(item.element_id) : null;
     if (werkruimte === 'inbeeld') {
+      const cam = cameraRes?.cams.find((c) => c.id === item.id);
+      if (cam) return <InBeeldCamera key={item.id} cam={cam} item={item} r={inbeeldRes} schrijven={schrijven} onWijzigItem={wijzigItem} />;
       const t = item.geometrie?.type;
       const hekachtig = /hek|nadar|heras|afsluit|barrier|\bnet\b|koord|drape/i.test(`${el?.naam || ''} ${el?.categorie || ''}`);
       if ((t === 'LineString' && (!item.element_id || hekachtig || parcoursRolVan(item) || inbeeldRes?.afsluitingen.some((a) => a.id === item.id))) || (t === 'Polygon' && (!item.element_id || parcoursRolVan(item)))) return <InBeeldDetail key={item.id} plan={plan} r={inbeeldRes} item={item} schrijven={schrijven} onWijzigItem={wijzigItem} />;
@@ -6212,7 +6222,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                   onKies={(g) => { setPlanGroep(g); setFocusLijst(g ? { ids: new Set(g.ids), label: g.label, planning: true } : null); if (g) { setGeselecteerd(null); setExtra([]); const set = new Set(g.ids); const k = geo.kader(items.filter((i) => set.has(i.id) && i.geometrie).map((i) => i.geometrie)); if (k && mapRef.current) mapRef.current.fitBounds(k, { padding: 80, maxZoom: 19, duration: 500 }); } }} />
               )}
               {tab === 'inbeeld' && werkruimte === 'inbeeld' && (
-                <InBeeldPaneel plan={plan} r={inbeeldRes} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart}
+                <InBeeldPaneel plan={plan} r={inbeeldRes} cams={cameraRes} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart}
                   gekozen={geselecteerd && !extra.length ? items.find((x) => x.id === geselecteerd) || null : null}
                   penseel={ibPenseel} onPenseel={(p) => { if (p) setGereedschap('selecteer'); setIbPenseel(p); }}
                   onWijzigItem={wijzigItem} />

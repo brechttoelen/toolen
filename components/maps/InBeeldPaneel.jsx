@@ -7,6 +7,8 @@ import { useState } from 'react';
 import Blok from './blok';
 import { Rij, Schakelaar, Gevaar } from './paneelstijl';
 import { bevestig } from './dialoog';
+import { LENZEN, OPSTELLINGEN } from './tvcamera';
+import { lensBeeld } from './inbeeldcamera';
 import { rolVan, inbeeldInst, INBEELD_STANDAARD, DRAGERS, DOEKEN, ZIJDEN, UIT_REDENEN, dragerRegel } from './parcoursrol';
 
 const PARTNER_KLEUREN = ['#1D4ED8', '#FACC15', '#0F766E', '#DC2626', '#7C3AED', '#EA580C', '#0891B2', '#111827'];
@@ -41,7 +43,7 @@ function RegelVelden({ regel, uit, onZet }) {
   );
 }
 
-export default function InBeeldPaneel({ plan, r, gekozen, schrijven, onPlan, onWijzigItem, onKiesItem, penseel = null, onPenseel = () => {} }) {
+export default function InBeeldPaneel({ plan, r, cams = null, gekozen, schrijven, onPlan, onWijzigItem, onKiesItem, penseel = null, onPenseel = () => {} }) {
   const inst = inbeeldInst(plan);
   const zetInst = (patch) => onPlan({ instellingen: { ...(plan?.instellingen || {}), inbeeld: { ...(plan?.instellingen?.inbeeld || {}), ...patch } } });
   const zetDrager = (k, patch) => zetInst({ dragers: { ...(inst.dragers || {}), [k]: { ...(inst.dragers?.[k] || {}), ...patch } } });
@@ -76,6 +78,7 @@ export default function InBeeldPaneel({ plan, r, gekozen, schrijven, onPlan, onW
           <Rij label="Bekleedbaar" sub={`${meter(r.bekleed.lijn)} lijn, per zijde geteld`} waarde={meter(r.bekleed.mag)} />
           <Rij label="Niet bekleden" waarde={meter(r.bekleed.niet)} />
           {r.partners.length > 0 && <Rij label="Gehangen" sub={`${meter(Math.max(0, r.bekleed.mag - r.gehangen))} vrij`} waarde={meter(r.gehangen)} />}
+          {r.partners.length > 0 && cams && cams.cams.length > 0 && <Rij label="In beeld" sub={`${cams.cams.length} ${cams.cams.length === 1 ? 'camera' : "camera's"}`} waarde={meter(cams.totaal)} />}
           <Rij label="Safetyzone" waarde={meter(r.safety)} />
           <Rij label="Kruisingen en bruggen" waarde={`${r.bruggen.length}`} />
           <Rij label="Publiek" waarde={meter(r.publiek)} />
@@ -88,7 +91,7 @@ export default function InBeeldPaneel({ plan, r, gekozen, schrijven, onPlan, onW
             const aan = penseel?.partner === x.id; const te = x.contract > 0 ? x.contract - x.gehangen : 0;
             return (
               <button key={x.id} type="button" className={`fm-ib-partner${aan ? ' aan' : ''}`} aria-pressed={aan} onClick={() => onPenseel(aan ? null : { partner: x.id })}>
-                <span className="kop"><b>{x.naam}</b><span>{x.contract > 0 ? `${meter(x.gehangen)} van ${meter(x.contract)}` : meter(x.gehangen)}</span></span>
+                <span className="kop"><b>{x.naam}</b><span>{x.contract > 0 ? `${meter(x.gehangen)} van ${meter(x.contract)}` : meter(x.gehangen)}{cams && cams.cams.length > 0 ? ` · ${meter(cams.perPartner[x.id] || 0)} in beeld` : ''}</span></span>
                 <span className="strook" style={{ background: x.kleur, color: letterOp(x.kleur) }}>{[0, 1, 2].map((i) => <i key={i}>{(x.naam || '').toUpperCase().slice(0, 9)}</i>)}</span>
                 {x.contract > 0 && <span className={`fm-label ${te > 0.5 ? 'let' : 'ok'}`}>{te > 0.5 ? `${meter(te)} te weinig` : x.gehangen - x.contract > 0.5 ? `Contract gehaald, ${meter(x.gehangen - x.contract)} extra` : 'Contract gehaald'}</span>}
               </button>
@@ -126,6 +129,11 @@ export default function InBeeldPaneel({ plan, r, gekozen, schrijven, onPlan, onW
               </div>
             </details>
           ))}
+        </Blok>
+      )}
+      {cams && cams.cams.length > 0 && (
+        <Blok titel="Camera's" teller={cams.cams.length} info="De camera's uit de werkplek TV. Het kijkveld op de kaart stopt op wat hoog genoeg is om het beeld af te snijden; een hoge camera kijkt over een nadar heen. In beeld = de meters doek die de camera ziet.">
+          {cams.cams.map((c) => <Rij key={c.id} label={c.naam} sub={[c.lens || null, `lens op ${kommaGetal(Math.round(c.h * 100) / 100)} m`].filter(Boolean).join(' · ')} waarde={r?.partners.length ? meter(c.totaal) : null} onKlik={() => onKiesItem(c.id)} />)}
         </Blok>
       )}
       {r?.hoofd && r.afsluitingen.length > 0 && (
@@ -225,6 +233,48 @@ export function InBeeldDetail({ plan, r, item, schrijven, onWijzigItem }) {
           <label className="fm-veld">Reden<select disabled={!schrijven} value={reden} onChange={(e) => setReden(e.target.value)}>{UIT_REDENEN.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
           <button type="button" className="fm-knop" disabled={!schrijven || !(getal(tot, NaN) > getal(van, NaN))} onClick={voegUit}>Stuk vrijlaten</button>
           {uit.length > 1 && <Gevaar uit={!schrijven} onKlik={() => zet({ uit: null })}>Alle stukken weer bekleden</Gevaar>}
+        </Blok>
+      )}
+    </div>
+  );
+}
+
+// Rechts bij een camera: type, opstelling, hoogte, richting, beeldhoek en bereik, en wat ze per partner in beeld heeft.
+export function InBeeldCamera({ cam, item, r, schrijven, onWijzigItem }) {
+  const tv = item.velden?.tvcamera || {};
+  const zet = (patch) => {
+    const n = { ...tv, ...patch };
+    for (const k of Object.keys(n)) if (n[k] == null || n[k] === '') delete n[k];
+    const velden = { ...(item.velden || {}) };
+    if (Object.keys(n).length) velden.tvcamera = n; else delete velden.tvcamera;
+    onWijzigItem(item.id, { velden });
+  };
+  const std = lensBeeld(cam.lens);
+  const veld = (label, sleutel, waarde, plaats, min, max) => (
+    <label className="fm-veld">{label}<input type="number" min={min} max={max} step="1" disabled={!schrijven} defaultValue={waarde ?? ''} placeholder={plaats} key={`${sleutel}${waarde ?? ''}`} onBlur={(e) => { const v = e.target.value === '' ? null : Math.max(min, Math.min(max, Number(e.target.value) || 0)); if ((v ?? null) !== (waarde ?? null)) zet({ [sleutel]: v }); }} /></label>
+  );
+  return (
+    <div className="fm-lijf">
+      <Blok titel="Camera" vast info="Dezelfde camera als in de werkplek TV: type en opstelling zijn gedeeld. Richting, beeldhoek en bereik bepalen het kijkveld op de kaart. Leeg = de richting van het item en de standaard van de lens.">
+        <label className="fm-veld">Type camera (lens)<select disabled={!schrijven} value={LENZEN.includes(cam.lens) ? cam.lens : ''} onChange={(e) => zet({ lens: e.target.value || null })}><option value="">Niet gekozen</option>{LENZEN.map((l) => <option key={l} value={l}>{l}</option>)}</select></label>
+        <div className="fm-veld"><span>Opstelling</span>
+          <div className="fm-segment" role="group" aria-label="Opstelling">
+            {[['statief', 'Statief'], ['los', 'Handheld'], ['kraan', 'Kraan']].filter(([k]) => OPSTELLINGEN.some(([o]) => o === k)).map(([k, t]) => <button key={k} type="button" disabled={!schrijven} className={cam.opstelling === k ? 'aan' : ''} onClick={() => zet({ opstelling: k })}>{t}</button>)}
+          </div>
+        </div>
+        <Rij label="Dek van de stelling" waarde={cam.dek > 0 ? `${kommaGetal(Math.round(cam.dek * 100) / 100)} m` : 'Op de grond'} />
+        <Rij label="Lens boven de grond" waarde={`${kommaGetal(Math.round(cam.h * 100) / 100)} m`} />
+      </Blok>
+      <Blok titel="Kijkveld" vast>
+        {veld('Richting (°, 0 = noord)', 'richting', tv.richting ?? null, `${Math.round(cam.richting)}`, 0, 359)}
+        <div className="fm-ib-vantot">
+          {veld('Beeldhoek (°)', 'hoek', tv.hoek ?? null, `${std.hoek}`, 2, 170)}
+          {veld('Bereik (m)', 'bereik', tv.bereik ?? null, `${std.bereik}`, 5, 1000)}
+        </div>
+      </Blok>
+      {r?.partners.length > 0 && (
+        <Blok titel="In beeld" vast teller={meter(cam.totaal)}>
+          {r.partners.map((x) => <Rij key={x.id} label={x.naam} waarde={meter(cam.inBeeld[x.id] || 0)} />)}
         </Blok>
       )}
     </div>
