@@ -39,6 +39,34 @@ export const lensBeeld = (lens) => {
 const graden = (r) => (((r * 180) / Math.PI) % 360 + 360) % 360;
 const stelsel = (ref) => { const k = Math.cos((ref[1] * Math.PI) / 180) * 111320; const ky = 110574; return { naar: (c) => [(c[0] - ref[0]) * k, (c[1] - ref[1]) * ky], terug: (p) => [ref[0] + p[0] / k, ref[1] + p[1] / ky] }; };
 
+// Staat een losse camera op het dek van een gebouwde stelling of brug? Dan de hoogte van het dek boven de grond op die
+// plek (hoogte uit de bouwer min de grond onder dat vak, tussen de hoeken in), anders null.
+export function dekOnder(items, pos, zelf = null) {
+  let best = null;
+  for (const it of items || []) {
+    if (it.verborgen || it.id === zelf || !isStellingBouw(it) || it.geometrie?.type !== 'LineString') continue;
+    const Si = stelsel(it.geometrie.coordinates[0]); const A = stellingAnker(it.geometrie.coordinates.map(Si.naar)); const k = Si.naar(pos);
+    let delen; try { delen = delenVan(it.velden.stelling); } catch { delen = []; }
+    for (const dl of delen) {
+      const M = stellingMaten(dl.d);
+      for (const [s2, v] of Object.entries(dl.d.vakken || {})) {
+        if (v.soort === 'toren') continue;
+        const [i, j] = uitSleutel(s2);
+        const h = HOEKEN.map(([u, w]) => { const q = A.naarWereld(dl.T([M.x(i + u), M.y(j + w)])); return [q[0], q[1], (Number(hoogteOp(v, u, w)) || 0) - (Number(grondHoek(v, u, w)) || 0)]; });
+        // Twee driehoeken; in de driehoek waar het punt ligt de hoogte tussen de hoeken in.
+        for (const [a, b, c] of [[h[0], h[1], h[2]], [h[0], h[2], h[3]]]) {
+          const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); if (Math.abs(d) < 1e-9) continue;
+          const l1 = ((b[1] - c[1]) * (k[0] - c[0]) + (c[0] - b[0]) * (k[1] - c[1])) / d; const l2 = ((c[1] - a[1]) * (k[0] - c[0]) + (a[0] - c[0]) * (k[1] - c[1])) / d; const l3 = 1 - l1 - l2;
+          if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue;
+          const dek = l1 * a[2] + l2 * b[2] + l3 * c[2];
+          if (dek > 0.05 && (!best || dek > best.dek)) best = { dek: Math.round(dek * 100) / 100, id: it.id, naam: it.naam || 'Stelling' };
+        }
+      }
+    }
+  }
+  return best;
+}
+
 // De camera's van het plan, met hun plek (lng, lat), hoogte van de lens en kijkrichting.
 export function camerasVan(items, elementenMap) {
   const uit = [];
@@ -46,7 +74,7 @@ export function camerasVan(items, elementenMap) {
     if (it.verborgen || !it.geometrie) continue;
     const el = it.element_id ? elementenMap?.get(it.element_id) : null;
     const tv = { ...(el?.eigenschappen?.tvcamera || {}), ...(it.velden?.tvcamera || {}) };
-    const g = it.geometrie; let pos = null; let richting = null; let dek = 0; let soort = null;
+    const g = it.geometrie; let pos = null; let richting = null; let dek = 0; let soort = null; let opStelling = null;
     if (it.velden?.stelling?.camera && g.type === 'LineString' && g.coordinates.length >= 2) {
       let cp = null; try { cp = cameraPlek(it.velden.stelling); } catch { cp = null; }
       if (!cp) continue;
@@ -60,11 +88,13 @@ export function camerasVan(items, elementenMap) {
       dek = Number(el?.hoogte_m) || Number(/h\s*(\d+[,.]?\d*)/i.exec(el?.naam || '')?.[1]?.replace(',', '.')) || 0;
       soort = el?.eigenschappen?.tvcamera && !((el.eigenschappen?.tags || []).includes('camerastelling')) ? 'los' : 'stelling';
       if (soort === 'los') dek = 0;
+      // Een losse camera of een statief op een brug: op het dek van die brug.
+      if (!dek) { const op = dekOnder(items, pos, it.id); if (op) { dek = op.dek; opStelling = op.naam; } }
     } else continue;
     const std = lensBeeld(tv.lens);
     const lensH = dek + (tv.opstelling === 'los' ? 1.6 : LENS_HOOGTE);
     uit.push({
-      id: it.id, naam: it.naam || el?.naam || 'Camera', lens: tv.lens || '', opstelling: tv.opstelling || (soort === 'los' ? 'los' : 'statief'), soort, dek, h: lensH, pos,
+      id: it.id, naam: it.naam || el?.naam || 'Camera', lens: tv.lens || '', opstelling: tv.opstelling || (soort === 'los' ? 'los' : 'statief'), soort, dek, opStelling, h: lensH, pos,
       richting: Number.isFinite(Number(tv.richting)) && tv.richting !== '' && tv.richting != null ? graden((Number(tv.richting) * Math.PI) / 180) : richting, richtingEigen: tv.richting != null && tv.richting !== '',
       hoek: Number(tv.hoek) > 0 ? Math.min(170, Number(tv.hoek)) : std.hoek, bereik: Number(tv.bereik) > 0 ? Number(tv.bereik) : std.bereik,
     });

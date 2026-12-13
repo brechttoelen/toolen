@@ -287,7 +287,7 @@ export function InBeeldCamera({ cam, item, r, schrijven, onWijzigItem, onBeeld =
             {[['statief', 'Statief'], ['los', 'Handheld'], ['kraan', 'Kraan']].filter(([k]) => OPSTELLINGEN.some(([o]) => o === k)).map(([k, t]) => <button key={k} type="button" disabled={!schrijven} className={cam.opstelling === k ? 'aan' : ''} onClick={() => zet({ opstelling: k })}>{t}</button>)}
           </div>
         </div>
-        <Rij label="Dek van de stelling" waarde={cam.dek > 0 ? `${kommaGetal(Math.round(cam.dek * 100) / 100)} m` : 'Op de grond'} />
+        <Rij label={cam.opStelling ? `Op ${cam.opStelling}` : 'Dek van de stelling'} waarde={cam.dek > 0 ? `${kommaGetal(Math.round(cam.dek * 100) / 100)} m` : 'Op de grond'} />
         <Rij label="Lens boven de grond" waarde={`${kommaGetal(Math.round(cam.h * 100) / 100)} m`} />
       </Blok>
       <Blok titel="Kijkveld" vast>

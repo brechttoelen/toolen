@@ -87,6 +87,20 @@ describe('inbeeldcamera', () => {
     expect(q[1][0]).toBeCloseTo(9.95, 5); expect(q[1][1]).toBeCloseTo(0.05, 5); // de hoek ligt op 5 cm van beide benen
     expect(q[2][0]).toBeCloseTo(9.95, 5); expect(q[2][1]).toBeCloseTo(10, 5);
   });
+  it('een losse camera op een brug staat op het dek van die brug', () => {
+    const { vakken, maten } = brugVakken({ breed: 2, doorgang: 2, hoogte: 2.81 });
+    const brug = { id: 'brug', naam: 'Brug 1', element_id: 'st', geometrie: { type: 'LineString', coordinates: [p(30, 20), p(31, 20)] }, velden: { stelling: { vakken, maten, leuningStandaard: 'stelling' } } };
+    const sc = cameraScene({ cam: { id: 'x', pos: p(30, -40), h: 3, richting: 0, hoek: 35, bereik: 150 }, r: { afsluitingen: [], doekStukken: [], partners: [], lijn: null }, items: [brug], elementenMap: new Map() });
+    // Het hoogste vlakke dek: het midden ervan in lng/lat.
+    const vlak = sc.stellingen[0].dekken.filter((d) => Math.max(...d.p.map((q) => q[2])) - Math.min(...d.p.map((q) => q[2])) < 0.01).sort((x, y) => y.p[0][2] - x.p[0][2])[0];
+    const mx = vlak.p.reduce((t, q) => t + q[0], 0) / 4; const my = vlak.p.reduce((t, q) => t + q[1], 0) / 4;
+    const cam = { id: 'h', element_id: 'cam', geometrie: { type: 'Point', coordinates: [p(30, -40)[0] + mx / KX, p(30, -40)[1] + my / 110574] }, velden: { tvcamera: { lens: '24x', opstelling: 'los' } } };
+    const c = camerasVan([brug, cam], em).find((x) => x.id === 'h');
+    expect(c.dek).toBeCloseTo(vlak.p[0][2], 1); expect(c.opStelling).toBe('Brug 1'); expect(c.h).toBeCloseTo(vlak.p[0][2] + 1.6, 1);
+    // Naast de brug: op de grond.
+    const ernaast = camerasVan([brug, { ...cam, geometrie: { type: 'Point', coordinates: p(30, 0) } }], em).find((x) => x.id === 'h');
+    expect(ernaast.dek).toBe(0); expect(ernaast.opStelling).toBe(null);
+  });
   it('tekent een brug uit de stellingbouwer: dek per vak, staanders en leuning', () => {
     const { vakken, maten } = brugVakken({ breed: 2, doorgang: 2, hoogte: 2.81 });
     const brug = { id: 'brug', naam: 'Brug 1', element_id: 'st', geometrie: { type: 'LineString', coordinates: [p(30, 20), p(31, 20)] }, velden: { stelling: { vakken, maten, leuningStandaard: 'stelling' } } };
