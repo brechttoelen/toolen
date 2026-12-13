@@ -97,7 +97,7 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       // modderig rijspoor, zand met bandensporen, asfalt of kale grond. Overal een textuur in de lengte (per 8 m).
       const spoorVan = (soort) => {
         const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d');
-        const kl = { gras: ['#8E8A5E', ['rgba(110, 84, 52, 0.35)', 'rgba(122, 132, 80, 0.35)', 'rgba(70, 56, 38, 0.3)'], 'rgba(84, 62, 38, 0.7)'], zand: ['#D9C59C', ['rgba(240, 226, 196, 0.5)', 'rgba(190, 168, 126, 0.4)', 'rgba(170, 146, 104, 0.3)'], 'rgba(176, 150, 108, 0.55)'], asfalt: ['#5E6166', ['rgba(90, 93, 98, 0.5)', 'rgba(110, 112, 116, 0.4)', 'rgba(70, 72, 76, 0.4)'], null], grond: ['#7D6646', ['rgba(100, 78, 50, 0.4)', 'rgba(120, 100, 70, 0.35)', 'rgba(70, 54, 36, 0.35)'], 'rgba(70, 52, 32, 0.6)'] }[soort] || null;
+        const kl = { gras: ['#8E8A5E', ['rgba(110, 84, 52, 0.35)', 'rgba(122, 132, 80, 0.35)', 'rgba(70, 56, 38, 0.3)'], 'rgba(84, 62, 38, 0.7)'], zand: ['#D6CEBF', ['rgba(236, 230, 218, 0.5)', 'rgba(196, 184, 160, 0.35)', 'rgba(180, 166, 140, 0.3)'], 'rgba(170, 152, 120, 0.35)'], asfalt: ['#5E6166', ['rgba(90, 93, 98, 0.5)', 'rgba(110, 112, 116, 0.4)', 'rgba(70, 72, 76, 0.4)'], null], grond: ['#7D6646', ['rgba(100, 78, 50, 0.4)', 'rgba(120, 100, 70, 0.35)', 'rgba(70, 54, 36, 0.35)'], 'rgba(70, 52, 32, 0.6)'] }[soort] || null;
         const [basis, vlekken, spoorKl] = kl || ['#8E8A5E', ['rgba(110, 84, 52, 0.35)'], null];
         x.fillStyle = basis; x.fillRect(0, 0, 128, 256);
         let zaad = 7; const rnd = () => { zaad = (zaad * 16807) % 2147483647; return zaad / 2147483647; };
@@ -110,9 +110,11 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
           x.strokeStyle = soort === 'zand' ? 'rgba(150, 124, 84, 0.5)' : 'rgba(55, 42, 28, 0.45)'; x.lineWidth = 1.2;
           for (const b of [50, 58, 64, 71, 79]) { x.beginPath(); x.moveTo(b, 0); for (let y = 0; y <= 256; y += 16) x.lineTo(b + Math.sin(y / 30 + b) * 2.5, y); x.stroke(); }
         }
+        // De randen lopen zacht over in de grond (geen harde lijn tussen lint en luchtfoto).
+        x.globalCompositeOperation = 'destination-in'; const rd = x.createLinearGradient(0, 0, 128, 0); rd.addColorStop(0, 'rgba(0,0,0,0)'); rd.addColorStop(0.08, 'rgba(0,0,0,1)'); rd.addColorStop(0.92, 'rgba(0,0,0,1)'); rd.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = rd; x.fillRect(0, 0, 128, 256); x.globalCompositeOperation = 'source-over';
         const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.wrapS = T.ClampToEdgeWrapping; tx.wrapT = T.RepeatWrapping; tx.anisotropy = 8; afval.push(tx);
         // Altijd boven de grond tekenen (geen grond die door het lint prikt).
-        return mat('#FFFFFF', { map: tx, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+        return mat('#FFFFFF', { map: tx, side: T.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       };
       const spoorMats = new Map(); const spoorMat = (k) => { if (!spoorMats.has(k)) spoorMats.set(k, spoorVan(k)); return spoorMats.get(k); };
       const DWARS = 4; // dwars op het lint 4 stroken, zodat het de grond ook in de breedte volgt
@@ -234,10 +236,20 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       }
       // Bomen en gebouwen uit het oppervlaktemodel: per vakje een blok tot de hoogte van de kruin of het dak.
       if (scene.opstand?.length) {
-        const bg = new T.BoxGeometry(1, 1, 1); afval.push(bg);
-        const im = new T.InstancedMesh(bg, mat('#74826A'), scene.opstand.length); const M2 = new T.Matrix4();
-        scene.opstand.forEach((o, i) => { M2.makeScale(o.stap, o.H, o.stap); M2.setPosition(o.x, o.z + o.H / 2, -o.y); im.setMatrixAt(i, M2); });
-        s3.add(im);
+        // Gebouwen als blok in steengrijs; bomen als kruin (een bol tot de gemeten hoogte) op een stam.
+        const geb = scene.opstand.filter((o) => !o.boom); const bom = scene.opstand.filter((o) => o.boom);
+        const M2 = new T.Matrix4();
+        if (geb.length) { const bg = new T.BoxGeometry(1, 1, 1); afval.push(bg); const im = new T.InstancedMesh(bg, mat('#B7B2A8'), geb.length); geb.forEach((o, i) => { M2.makeScale(o.stap, o.H, o.stap); M2.setPosition(o.x, o.z + o.H / 2, -o.y); im.setMatrixAt(i, M2); }); s3.add(im); }
+        if (bom.length) {
+          const kg = new T.IcosahedronGeometry(0.5, 1); afval.push(kg); const sg = new T.CylinderGeometry(0.12, 0.16, 1, 6); afval.push(sg);
+          const ik = new T.InstancedMesh(kg, mat('#556B3F'), bom.length); const is2 = new T.InstancedMesh(sg, mat('#5B4636'), bom.length);
+          bom.forEach((o, i) => {
+            const kr = Math.min(o.H * 0.6, o.stap * 1.3); const wob = 0.85 + ((Math.sin(o.x * 3.1 + o.y * 1.7) + 1) / 2) * 0.3;
+            M2.makeScale(o.stap * 1.25 * wob, kr, o.stap * 1.25 * wob); M2.setPosition(o.x, o.z + o.H - kr / 2, -o.y); ik.setMatrixAt(i, M2);
+            M2.makeScale(1, o.H - kr * 0.8, 1); M2.setPosition(o.x, o.z + (o.H - kr * 0.8) / 2, -o.y); is2.setMatrixAt(i, M2);
+          });
+          s3.add(ik); s3.add(is2);
+        }
       }
       // Bruggen en stellingen: dek per vak (vloer, helling), staanders en leuning, op de grond daar.
       if (scene.stellingen?.length) {
@@ -345,18 +357,28 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
         });
       }
       for (const md of scene.ledModules || []) { const bx = voeg(new T.BoxGeometry(1, 1.1, 1), mat('#1E3A8A')); bx.position.set(md.x, Zg(md.x, md.y) + 0.55, -md.y); bx.rotation.y = Math.atan2(md.r[1], md.r[0]); }
-      // Publiek achter de hekken: een romp en een hoofd per persoon, met wisselende kleren en lengtes (instanties).
+      // Publiek achter de hekken, zoals op de beelden van een cross: vooral donkere winterjassen, een broek, een hoofd en
+      // vaak een muts. Benen, romp, hoofd en muts als instanties met eigen kleur en lengte.
       if (scene.publiek?.length) {
-        const kleren = ['#1F2937', '#374151', '#7C2D12', '#1E3A8A', '#14532D', '#6B7280', '#9F1239', '#CA8A04'].map((k) => new T.Color(k));
-        const romp = new T.CylinderGeometry(0.17, 0.2, 1, 8); afval.push(romp); const kop = new T.SphereGeometry(0.11, 10, 8); afval.push(kop);
-        const mr = new T.MeshLambertMaterial({ color: '#FFFFFF' }); afval.push(mr);
-        const ir = new T.InstancedMesh(romp, mr, scene.publiek.length); const ih = new T.InstancedMesh(kop, huid, scene.publiek.length); const M = new T.Matrix4();
-        scene.publiek.forEach(([x, y, H, ci], i) => {
-          const z0 = Z(x, y); const lijf = H - 0.24;
-          M.makeScale(1, lijf, 1); M.setPosition(x, z0 + lijf / 2, -y); ir.setMatrixAt(i, M); ir.setColorAt(i, kleren[ci % kleren.length]);
-          M.makeScale(1, 1, 1); M.setPosition(x, z0 + lijf + 0.12, -y); ih.setMatrixAt(i, M);
+        const jas = ['#1F2933', '#111827', '#273449', '#3F3F46', '#4B3A2F', '#1E3A5F', '#2F3B2C', '#52525B', '#7F1D1D', '#B45309', '#E5E7EB', '#9D174D', '#CA8A04', '#0F766E'];
+        const kansJas = [14, 14, 12, 10, 8, 8, 7, 6, 4, 3, 4, 3, 4, 3]; const somK = kansJas.reduce((a, b2) => a + b2, 0);
+        const kiesJas = (k) => { let r0 = (k % 100) / 100 * somK; for (let q = 0; q < jas.length; q++) { r0 -= kansJas[q]; if (r0 < 0) return jas[q]; } return jas[0]; };
+        const muts = ['#B91C1C', '#111827', '#1D4ED8', '#F59E0B', '#E5E7EB', '#15803D'];
+        const nP = scene.publiek.length;
+        const been = new T.CylinderGeometry(0.15, 0.13, 1, 7); afval.push(been); const romp = new T.CylinderGeometry(0.2, 0.22, 1, 9); afval.push(romp);
+        const kop = new T.SphereGeometry(0.105, 10, 8); afval.push(kop); const mg = new T.SphereGeometry(0.115, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2); afval.push(mg);
+        const mr = new T.MeshLambertMaterial({ color: '#FFFFFF' }); afval.push(mr); const mm = new T.MeshLambertMaterial({ color: '#FFFFFF' }); afval.push(mm);
+        const ib2 = new T.InstancedMesh(been, mat('#1F2328'), nP); const ir = new T.InstancedMesh(romp, mr, nP); const ih = new T.InstancedMesh(kop, huid, nP);
+        const nM = scene.publiek.filter((q) => q[4]).length; const imu = nM ? new T.InstancedMesh(mg, mm, nM) : null; let km = 0;
+        const M = new T.Matrix4(); const C = new T.Color();
+        scene.publiek.forEach(([x, y, H, ci, mu], i) => {
+          const z0 = Z(x, y); const b0 = H * 0.47; const r0 = H * 0.36;
+          M.makeScale(1, b0, 1); M.setPosition(x, z0 + b0 / 2, -y); ib2.setMatrixAt(i, M);
+          M.makeScale(1, r0, 1); M.setPosition(x, z0 + b0 + r0 / 2, -y); ir.setMatrixAt(i, M); ir.setColorAt(i, C.set(kiesJas(ci)));
+          const kz = z0 + b0 + r0 + 0.11; M.makeScale(1, 1, 1); M.setPosition(x, kz, -y); ih.setMatrixAt(i, M);
+          if (mu && imu) { M.setPosition(x, kz + 0.02, -y); imu.setMatrixAt(km, M); imu.setColorAt(km, C.set(muts[ci % muts.length])); km += 1; }
         });
-        s3.add(ir); s3.add(ih);
+        s3.add(ib2); s3.add(ir); s3.add(ih); if (imu) s3.add(imu);
       }
       const camera = new T.PerspectiveCamera(30, b / h, 0.3, R * 3); camera.position.set(0, scene.h, 0);
       const teken = () => {

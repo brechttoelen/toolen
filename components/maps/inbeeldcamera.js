@@ -235,7 +235,9 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
         const x = -R + i * stap; const y = -R + j * stap; if (Math.hypot(x, y) < 10 || Math.hypot(x, y) > R) continue;
         const v = top.op(S.terug([x, y])); if (v == null) continue; const H = v - g0 - hz[j * n + i];
-        if (H > 2.5) scene.opstand.push({ x, y, z: hz[j * n + i], H: Math.min(H, 40), stap });
+        // Boom of gebouw: groen op de luchtfoto = boom; anders gebouw (in de winter zijn kale bomen grijs: lager dan 9 m ook boom).
+        const kl = foto ? foto.kleurOp(S.terug([x, y])) : null; const groen = kl && kl[1] >= kl[0] + 1 && kl[1] > kl[2] + 6;
+        if (H > 2.5) scene.opstand.push({ x, y, z: hz[j * n + i], H: Math.min(H, 40), stap, boom: groen || (!kl && H < 15) || (H < 9 && !groen && kl && Math.max(...kl) - Math.min(...kl) > 10) });
       }
     }
   }
@@ -274,7 +276,7 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
           const a = stuk[Math.max(0, i - 1)].q; const c = stuk[Math.min(stuk.length - 1, i + 1)].q; const L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; const n = [-(c[1] - a[1]) / L, (c[0] - a[0]) / L];
           bl.push(straal(stuk[i].q, n, 12)); br.push(straal(stuk[i].q, [-n[0], -n[1]], 12));
         }
-        const glad = (w, kant) => w.map((_, i) => { const raam = w.slice(Math.max(0, i - 2), i + 3).filter((v) => v < Infinity).sort((x, y) => x - y); return raam.length ? Math.max(1, raam[Math.floor(raam.length / 2)] - 0.1) : half(kant, stuk[i].m); });
+        const glad = (w, kant) => w.map((_, i) => { const raam = w.slice(Math.max(0, i - 2), i + 3).filter((v) => v < Infinity).sort((x, y) => x - y); const w0 = raam.length ? raam[Math.floor(raam.length / 2)] - 0.1 : null; return w0 != null && w0 <= 5 ? Math.max(1, w0) : Math.min(half(kant, stuk[i].m), w0 != null ? 5 : 3); });
         const gl = glad(bl, 'links'); const gr = glad(br, 'rechts');
         // De breedte nog eens uitmiddelen over 3 punten, zodat de rand niet springt.
         const zacht = (w) => w.map((_, i) => (w[Math.max(0, i - 1)] + w[i] + w[Math.min(w.length - 1, i + 1)]) / 3);
@@ -358,21 +360,25 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
     }
     return false;
   };
+  // De camera heeft vrije ruimte: niemand binnen 4 m van de lens, en niemand vlak voor de lens (binnen 15 m in de beeldhoek).
+  const kijkR = [Math.sin((cam.richting * Math.PI) / 180), Math.cos((cam.richting * Math.PI) / 180)];
+  const vrijVoorLens = (q) => { const D = Math.hypot(q[0], q[1]); if (D < 4) return true; if (D > 15) return false; return (q[0] * kijkR[0] + q[1] * kijkR[1]) / D > Math.cos(((cam.hoek / 2 + 8) * Math.PI) / 180); };
   const toeval = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
   const inRing = (q, ring) => { let inn = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i]; const b = ring[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < ((b[0] - a[0]) * (q[1] - a[1])) / (b[1] - a[1] || 1e-9) + a[0]) inn = !inn; } return inn; };
   // Vlakken Geen publiek (rol op het item), zoals bij de indeling van de zones.
   const verboden = (items || []).filter((x) => !x.verborgen && x.velden?.parcours?.rol === 'geenpubliek' && x.geometrie?.type === 'Polygon').map((x) => x.geometrie.coordinates[0].map(S.naar));
   for (const a of r?.afsluitingen || []) {
-    if (a.brug || a.publiekUit || a.drager === 'heras' || scene.publiek.length > 4000) continue;
+    if (a.brug || a.publiekUit || a.drager === 'heras' || scene.publiek.length > 9000) continue;
     for (const x of a.opLijn || []) {
       const c = S.naar(x.c); if (!binnen(c) || !x.naar) continue;
       const weg = [-x.naar[0], -x.naar[1]]; const t = [weg[1], -weg[0]];
       if (straal(c, weg, 8) < 8) continue;
-      for (const [rij, kans] of [[0.55, 0.8], [1.25, 0.4]]) for (const o of [-0.85, 0, 0.85]) {
+      // Dicht tegen elkaar zoals op de beelden van een cross: om de 0,5 m, drie rijen die naar achter dunner worden.
+      for (const [rij, kans] of [[0.42, 0.85], [0.95, 0.55], [1.5, 0.3]]) for (const o of [-1, -0.5, 0, 0.5, 1]) {
         const q = [c[0] + t[0] * o + weg[0] * rij, c[1] + t[1] * o + weg[1] * rij]; const v = toeval(q[0], q[1]);
-        if (v > kans || Math.hypot(q[0], q[1]) < 2 || opParcours(q) || scene.wagens.some((w) => Math.hypot(q[0] - w.x, q[1] - w.y) < w.L / 2 + 0.4) || verboden.some((v) => inRing(q, v)) || scene.objecten.some((ob) => inRing(q, ob.ring))) continue; // niet voor de lens
+        if (v > kans || vrijVoorLens(q) || opParcours(q) || scene.wagens.some((w) => Math.hypot(q[0] - w.x, q[1] - w.y) < w.L / 2 + 0.4) || verboden.some((v) => inRing(q, v)) || scene.objecten.some((ob) => inRing(q, ob.ring))) continue; // niet voor de lens
         const j = toeval(q[1], q[0]) - 0.5;
-        scene.publiek.push([q[0] + t[0] * j * 0.4, q[1] + t[1] * j * 0.4, 1.6 + toeval(q[0] + 1, q[1]) * 0.3, Math.floor(toeval(q[0], q[1] + 1) * 8)]);
+        scene.publiek.push([q[0] + t[0] * j * 0.2, q[1] + t[1] * j * 0.2, 1.6 + toeval(q[0] + 1, q[1]) * 0.28, Math.floor(toeval(q[0], q[1] + 1) * 100), toeval(q[0] + 2, q[1] + 3) < 0.4]);
       }
     }
   }
