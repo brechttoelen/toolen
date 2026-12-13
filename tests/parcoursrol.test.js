@@ -131,5 +131,10 @@ describe('parcoursrol', () => {
     const uit = parcoursRollen({ items: [parcours, over], lagen: [], elementenMap, inst: { afstand: 15, hoek: 25, dragers: { brug: { mag: false } } } });
     expect(uit.bekleed.mag).toBe(0); expect(uit.bekleed.niet).toBeCloseTo(24, 1);
     expect(inbeeldGeojson(b, [parcours]).features.some((f) => f.properties.soort === 'geen')).toBe(false);
+    // Een stelling als punt: met een doorgang maar zonder brug in de naam telt ze niet; een brug krijgt haar leuning uit de vakken.
+    const punt = (id, naam, x, y) => ({ id, naam, geometrie: { type: 'Point', coordinates: p(x, y) }, velden: { stelling: { vakken: { '0,0': { soort: 'vloer', doorgang: true }, '1,0': { soort: 'vloer' }, '2,0': { soort: 'vloer' }, '2,1': { soort: 'trap' } } } } });
+    const pp = parcoursRollen({ items: [parcours, punt('s', 'Stelling Cleaning station', 30, 2), punt('br', 'Brug 3', 60, 1)], lagen: [], elementenMap });
+    expect(pp.bruggen.map((x) => x.id)).toEqual(['br']);
+    expect(pp.bruggen[0].leuning).toBeCloseTo(2 * 3 * 2.07, 2);
   });
 });

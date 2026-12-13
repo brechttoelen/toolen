@@ -48,7 +48,14 @@ const STAP = 2.5; // monsters langs een hekkenlijn (een nadar is 2,5 m)
 const VAK = 5; // het parcours in vakken van 5 m, per kant
 const isHekStandaard = (el) => !!el && ((el.tekenwijze === 'lijn' && /hek|afsluit|barrier|nadar|heras/i.test(`${el.categorie || ''} ${el.naam || ''}`)) || el.eigenschappen?.drager === 'hek');
 // Een kabelbrug of kabelgoot is geen brug over het parcours.
-const heetBrug = (it, el) => { const n = `${it?.naam || ''} ${el?.naam || ''}`; return /brug/i.test(n) && !/kabel|goot/i.test(n); };
+const heetBrug = (it, el) => { const n = `${it?.naam || ''} ${el?.naam || ''}`; return /brug|tunnel|onderdoor|passerelle|overgang|kruising/i.test(n) && !/kabel|goot/i.test(n); };
+// Lengte en breedte van een stelling uit haar vakken (standaard 2,07 m per vak, st.maten voor halve vakken).
+function stellingMaat(st) {
+  const sleutels = Object.keys(st?.vakken || {}).map((k) => k.split(',').map(Number)).filter((k) => k.length === 2 && k.every(Number.isFinite));
+  if (!sleutels.length) return null;
+  const som = (as, maten) => { const v = sleutels.map((k) => k[as]); let t = 0; for (let i = Math.min(...v); i <= Math.max(...v); i++) t += Number(maten?.[i]) || 2.07; return t; };
+  return [som(0, st.maten?.x), som(1, st.maten?.y)];
+}
 const heeftDoorgang = (it) => Object.values(it?.velden?.stelling?.vakken || {}).some((v) => v?.doorgang);
 const isBrugStandaard = (it, el) => heetBrug(it, el) || heeftDoorgang(it);
 
@@ -210,13 +217,15 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
     const q = dichtste(P, c);
     if (!q || q.d > 12) continue;
     // Loopt het parcours door de voetafdruk? (bij een punt: binnen 3 m)
-    let kruist = !ring && q.d <= 3;
+    let kruist = false;
     if (ring) for (let m = q.m - 20; m <= q.m + 20 && !kruist; m += 1) kruist = inVlak(puntOp(P, m).p, ring);
     // Wat brug heet telt altijd; een stelling met een doorgang alleen als het parcours erdoor loopt.
     if (!heetBrug(it, el(it)) && isBrug === isBrugStandaard && !kruist) continue;
+    const sm = !ring ? stellingMaat(it.velden?.stelling) : null;
     // Leuning aan beide kanten: de omtrek min de twee korte kopse kanten.
     let leuning = 0;
     if (ring && ring.length > 3) { const z = []; for (let i = 1; i < ring.length; i++) z.push(Math.hypot(ring[i][0] - ring[i - 1][0], ring[i][1] - ring[i - 1][1])); const lang = z.filter((x) => x > 0.05); leuning = Math.max(0, lang.reduce((t, x) => t + x, 0) - 2 * Math.min(...lang)); }
+    if (sm) leuning = 2 * Math.max(sm[0], sm[1]);
     const trappen = Object.values(it.velden?.stelling?.vakken || {}).filter((v) => ['trap', 'vtrap', 'trapblok'].includes(v?.soort)).length;
     bruggen.push({ id: it.id, naam: it.naam || el(it)?.naam || 'Brug', m: q.m, kruist, leuning, trappen });
   }
