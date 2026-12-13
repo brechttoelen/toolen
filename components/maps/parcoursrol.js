@@ -141,16 +141,20 @@ export function doekTreffer(r, lngLat, tol = 3, rest = 'afsnijden') {
   let best = null;
   for (const a of r.afsluitingen) {
     if (!a.regel.mag) continue;
-    for (const x of a.monsters) { const d = Math.hypot(x.p[0] - k[0], x.p[1] - k[1]); if (d <= tol && (!best || d < best.d)) best = { d, a, x }; }
+    // Afstand tot de lijn zelf (niet tot een monster om de 2,5 m): diep ingezoomd klik je er anders naast.
+    const q = dichtste(a.ml, k); if (!q || q.d > tol || (best && q.d >= best.d)) continue;
+    let x = a.opLijn[0]; for (const y of a.opLijn) if (Math.abs(y.l - q.m) < Math.abs(x.l - q.m)) x = y;
+    if (Math.abs(x.l - q.m) > a.perMonster) continue; // dit stuk van de lijn ligt niet langs het parcours
+    best = { d: q.d, a, x, l: q.m };
   }
   if (!best) return null;
-  const { a, x } = best;
+  const { a, x, l } = best;
   const zijde = (k[0] - x.p[0]) * x.naar[0] + (k[1] - x.p[1]) * x.naar[1] >= 0 ? 'parcours' : 'publiek';
   if (!(a.regel.zijde === 'beide' || a.regel.zijde === zijde)) return { id: a.id, a, zijde, mag: false };
   if (a.uit.some((u) => x.m >= u.van && x.m <= u.tot)) return { id: a.id, a, zijde, mag: false };
   // In meter langs de lijn zelf: een lijn die om een bocht plooit, ligt twee keer langs dezelfde parcoursmeter.
   const begin = 0; const einde = Math.round(a.lengte * 100) / 100;
-  const n = Math.max(0, Math.floor(x.l / VAK)); const van = n * VAK; const tot = Math.min(einde, van + VAK);
+  const n = Math.max(0, Math.floor(Math.min(l, einde - 0.01) / VAK)); const van = n * VAK; const tot = Math.min(einde, van + VAK);
   if (rest === 'leeg' && tot - van < VAK - 0.05) return { id: a.id, a, zijde, mag: false };
   return { id: a.id, a, zijde, mag: true, vak: n, van, tot, begin, einde };
 }
