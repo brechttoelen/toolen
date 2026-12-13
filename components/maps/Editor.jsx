@@ -414,7 +414,7 @@ export default function Editor({ planId }) {
 
   // Altijd verse waarden in kaart- en Terra Draw-handlers.
   const st = useRef({});
-  st.current = { mijnWp, binnen, doekPenseel, brandPenseel, vasthouden, items, lagen, elementen, gereedschap, gekozenElement, elementRot, elementAantal, lijnStuks, plaatLeg, voertuigLeg, vakGat, setVakGat, plaatsFractie, actieveLaag, actieveFase, geselecteerd, schrijven, plan, fasen, snap, kalibratie, signZet, extra, plekItems, iso, vast, vastSel, vastMeer, werkruimte };
+  st.current = { mijnWp, binnen, doekPenseel, brandPenseel, ibPenseel, vasthouden, items, lagen, elementen, gereedschap, gekozenElement, elementRot, elementAantal, lijnStuks, plaatLeg, voertuigLeg, vakGat, setVakGat, plaatsFractie, actieveLaag, actieveFase, geselecteerd, schrijven, plan, fasen, snap, kalibratie, signZet, extra, plekItems, iso, vast, vastSel, vastMeer, werkruimte };
 
   const lagenMap = useMemo(() => new Map(lagen.map((l) => [l.id, l])), [lagen]);
   const [doeken, setDoeken] = useState([]);
@@ -2255,7 +2255,7 @@ export default function Editor({ planId }) {
         const s = st.current;
         // Met meerdere items geselecteerd of Ctrl/Shift ingedrukt (bijselecteren) geen kaartje: het dekt af wat je wil aanklikken.
         const bij = e.originalEvent?.ctrlKey || e.originalEvent?.metaKey || e.originalEvent?.shiftKey || (selectieRef.current || []).length > 1;
-        if (!s.schrijven || s.gereedschap !== 'selecteer' || s.brandPenseel || e.originalEvent?.buttons) { setZweef(null); licht(null); return; }
+        if (!s.schrijven || s.gereedschap !== 'selecteer' || s.brandPenseel || s.ibPenseel || e.originalEvent?.buttons) { setZweef(null); licht(null); return; }
         // Zelfde regel als selecteren (hit.js): wat oplicht, is wat je met een klik selecteert.
         const raak = hitOp(map, e.point, s.items); const id = raak?.id;
         if (!id || id === s.geselecteerd || (s.extra || []).includes(id)) { setZweef(null); licht(null); zetCursor(map, 'licht', id ? 'move' : ''); return; }
@@ -2373,7 +2373,12 @@ export default function Editor({ planId }) {
     const map = mapRef.current;
     if (!map || !kaartKlaar || !ibPenseel || !schrijven) return undefined;
     zetCursor(map, 'ibpenseel', 'cell');
-    try { tdRef.current?.setMode('static'); } catch {}
+    // Met het penseel selecteer of versleep je niets: de tekenlaag blijft vast, ook als iets anders haar weer aanzet.
+    const vast = () => { const td = tdRef.current; try { if (td && td.getMode() !== 'static') td.setMode('static'); } catch {} };
+    vast();
+    if (st.current.geselecteerd) { setGeselecteerd(null); setExtra([]); }
+    const houder = map.getContainer();
+    houder.addEventListener('pointerdown', vast, true); houder.addEventListener('mousedown', vast, true); houder.addEventListener('touchstart', vast, true);
     const rest = st.current.plan?.instellingen?.inbeeld?.rest || 'afsnijden';
     const partners = st.current.plan?.instellingen?.inbeeld?.partners || [];
     const pNaam = ibPenseel.partner ? partners.find((x) => x.id === ibPenseel.partner)?.naam || 'Partner' : 'Gom';
@@ -2385,7 +2390,7 @@ export default function Editor({ planId }) {
     const toon = (h0, h1, shift) => {
       const f = [];
       if (h0 && h0.mag && h1 && h1.mag && h0.id === h1.id) {
-        const b = bereikVan(h0, h1); const pts = h0.a.monsters.filter((x) => x.m >= b.van - 1.3 && x.m <= b.tot + 1.3).map((x) => x.c);
+        const b = bereikVan(h0, h1); const pts = h0.a.opLijn.filter((x) => x.l >= b.van - 1.3 && x.l <= b.tot + 1.3).map((x) => x.c);
         if (pts.length > 1) f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: pts }, properties: {} });
         setPenseelTip((t) => (t ? { ...t, kop: pNaam, tekst: `${Math.round(b.tot - b.van)} m · ${Math.max(1, Math.round((b.tot - b.van) / 5))} × 5 m · ${shift ? 'beide kanten' : h0.zijde === 'parcours' ? 'parcourskant' : 'publiekskant'}` } : t));
       }
@@ -2428,6 +2433,7 @@ export default function Editor({ planId }) {
     window.addEventListener('keydown', toets);
     return () => {
       map.off('mousedown', neer); map.off('mousemove', beweeg); map.off('mouseup', los); map.off('mouseout', uit); window.removeEventListener('keydown', toets);
+      houder.removeEventListener('pointerdown', vast, true); houder.removeEventListener('mousedown', vast, true); houder.removeEventListener('touchstart', vast, true);
       zetCursor(map, 'ibpenseel', ''); setPenseelTip(null); try { map.dragPan.enable(); } catch {}
       try { map.getSource('fm-ib-voorbeeld')?.setData({ type: 'FeatureCollection', features: [] }); } catch {}
       try { if (st.current.gereedschap === 'selecteer') { tdRef.current?.setMode('select'); if (st.current.geselecteerd) tdRef.current?.selectFeature(st.current.geselecteerd); } } catch {}
@@ -2863,7 +2869,7 @@ export default function Editor({ planId }) {
     const LG = ['fm-vulling', 'fm-patroon', 'fm-punt', 'fm-vloer', 'fm-lijn'];
     const klik = (e) => {
       const s = st.current;
-      if (s.iso || s.binnen || s.gereedschap !== 'selecteer' || e.originalEvent?.shiftKey || e.originalEvent?.altKey) return;
+      if (s.iso || s.binnen || s.ibPenseel || s.gereedschap !== 'selecteer' || e.originalEvent?.shiftKey || e.originalEvent?.altKey) return;
       if ((map._fmNegeerKlik || 0) > Date.now()) return;
       const lg = LG.filter((l) => map.getLayer(l)); if (!lg.length) return;
       if (map.queryRenderedFeatures(e.point, { layers: lg }).some((f) => f.properties?.id)) return; // raak: terra-draw kiest zelf
@@ -6293,6 +6299,12 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             <div className="fm-penseelbalk" role="status">
               <span><b>Evenwijdige kopie</b> · {ewKies.a == null ? 'klik op de lijn waar het stuk begint' : 'klik waar het stuk eindigt'} · Esc stopt</span>
               <button className="fm-knop klein" onClick={() => { setEwKies(null); setGereedschap('selecteer'); }}>Annuleren</button>
+            </div>
+          )}
+          {ibPenseel && werkruimte === 'inbeeld' && (
+            <div className="fm-penseelbalk" role="status">
+              <span><b>{ibPenseel.partner ? (plan?.instellingen?.inbeeld?.partners || []).find((x) => x.id === ibPenseel.partner)?.naam || 'Partner' : 'Gom'}</b> · klik = 5 m · sleep = een stuk · Shift = beide kanten · Esc stopt</span>
+              <button className="fm-knop klein" onClick={() => setIbPenseel(null)}>Klaar</button>
             </div>
           )}
           {brandPenseel && ['hek', 'vlag'].includes(brandPenseel.drager) && (

@@ -168,4 +168,16 @@ describe('parcoursrol', () => {
     expect(doekTreffer(r1, p(38, 3)).mag).toBe(false);
     expect(inbeeldCijfers(r1)).toContain('Gehangen 20 m');
   });
+  it('een lijn die terugplooit langs dezelfde parcoursmeters: een doek hangt op een plek', () => {
+    const inst = { afstand: 15, hoek: 25, partners: [{ id: 'eth', naam: 'Ethias', kleur: '#1D4ED8', contract: 30 }] };
+    // Heen op 4 m, 4 m opzij en terug op 8 m: beide benen liggen links langs parcoursmeter 0 tot 50.
+    const plooi = { id: 'u', element_id: 'hek', geometrie: { type: 'LineString', coordinates: [p(0, 4), p(50, 4), p(50, 8), p(0, 8)] } };
+    const r0 = parcoursRollen({ items: [parcours, plooi], lagen: [], elementenMap, inst });
+    const heen = doekTreffer(r0, p(12, 3.5)); const terug = doekTreffer(r0, p(12, 7.5));
+    expect(heen).toMatchObject({ id: 'u', van: 10, tot: 15 });
+    expect(terug).toMatchObject({ id: 'u', van: 90, tot: 95 });
+    const met = { ...plooi, velden: { parcours: { doeken: doekZet([], { partner: 'eth', van: heen.van, tot: heen.tot, zijden: ['parcours'] }) } } };
+    const r1 = parcoursRollen({ items: [parcours, met], lagen: [], elementenMap, inst });
+    expect(r1.gehangen).toBeCloseTo(5, 0); expect(r1.doekStukken).toHaveLength(1);
+  });
 });

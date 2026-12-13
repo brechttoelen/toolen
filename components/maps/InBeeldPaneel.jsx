@@ -217,7 +217,7 @@ export function InBeeldDetail({ plan, r, item, schrijven, onWijzigItem }) {
       {a && a.doeken.length > 0 && (
         <Blok titel="Doeken op deze lijn" vast teller={a.doeken.length} info="Wat er op deze lijn hangt, in meter langs het parcours. Hangen doe je met het penseel: kies links een partner en klik op de kaart.">
           {a.doeken.map((d, i) => (
-            <Rij key={`${d.p}-${d.zijde}-${d.van}-${i}`} label={r.partners.find((x) => x.id === d.p)?.naam || 'Onbekende partner'} sub={`${d.zijde === 'parcours' ? 'Parcourskant' : 'Publiekskant'} · ${Math.round(d.van)} tot ${Math.round(d.tot)} m`} waarde={meter(d.tot - d.van)} kind={schrijven ? <button type="button" className="fm-knop klein" aria-label={`Doek van ${Math.round(d.van)} tot ${Math.round(d.tot)} m weghalen`} onClick={() => zet({ doeken: a.doeken.filter((_, j) => j !== i) })}>Weg</button> : null} />
+            <Rij key={`${d.p}-${d.zijde}-${d.van}-${i}`} label={r.partners.find((x) => x.id === d.p)?.naam || 'Onbekende partner'} sub={`${d.zijde === 'parcours' ? 'Parcourskant' : 'Publiekskant'} · ${Math.round(d.van)} tot ${Math.round(d.tot)} m op de lijn`} waarde={meter(d.tot - d.van)} kind={schrijven ? <button type="button" className="fm-knop klein" aria-label={`Doek van ${Math.round(d.van)} tot ${Math.round(d.tot)} m weghalen`} onClick={() => zet({ doeken: a.doeken.filter((_, j) => j !== i) })}>Weg</button> : null} />
           ))}
         </Blok>
       )}

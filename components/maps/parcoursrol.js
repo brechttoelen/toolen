@@ -113,6 +113,12 @@ function stukken(vakken, gelijk = () => true) {
   return uit;
 }
 
+// Het punt op een afsluiting op l meter langs de lijn zelf, met de richting naar het parcours van het dichtste monster.
+function puntOpLijn(a, l) {
+  if (!a.opLijn?.length) return null;
+  let best = a.opLijn[0]; for (const x of a.opLijn) if (Math.abs(x.l - l) < Math.abs(best.l - l)) best = x;
+  return { l, p: puntOp(a.ml, Math.max(0, Math.min(a.lengte, l))).p, naar: best.naar };
+}
 // Het punt op een afsluiting bij parcoursmeter m (tussen twee monsters in), met de richting naar het parcours.
 function puntBij(a, m) {
   const ms = a.monsters; if (!ms.length) return null;
@@ -127,7 +133,8 @@ function verleng(rand, buur, m) {
   return { m, p: [rand.p[0] + (buur.p[0] - rand.p[0]) * t, rand.p[1] + (buur.p[1] - rand.p[1]) * t], naar: rand.naar };
 }
 // Waar klik je met het penseel: de dichtste afsluiting (binnen tol meter), de zijde (parcours of publiek) en het
-// vak van 5 m. Het raster begint aan het begin van de lijn (een naad); rest = 'leeg' laat een korter laatste vak weg.
+// vak van 5 m. Het raster begint aan het begin van de lijn (een naad) en telt in meter langs de lijn zelf;
+// rest = 'leeg' laat een korter laatste vak weg.
 export function doekTreffer(r, lngLat, tol = 3, rest = 'afsnijden') {
   if (!r?.hoofd || !r.lijn) return null;
   const S = stelsel(r.lijn.coordinates[0]); const k = S.naar(lngLat);
@@ -141,8 +148,9 @@ export function doekTreffer(r, lngLat, tol = 3, rest = 'afsnijden') {
   const zijde = (k[0] - x.p[0]) * x.naar[0] + (k[1] - x.p[1]) * x.naar[1] >= 0 ? 'parcours' : 'publiek';
   if (!(a.regel.zijde === 'beide' || a.regel.zijde === zijde)) return { id: a.id, a, zijde, mag: false };
   if (a.uit.some((u) => x.m >= u.van && x.m <= u.tot)) return { id: a.id, a, zijde, mag: false };
-  const begin = a.overStart ? 0 : a.monsters[0].m - a.perMonster / 2; const einde = a.overStart ? r.lengte : a.monsters[a.monsters.length - 1].m + a.perMonster / 2;
-  const n = Math.max(0, Math.floor((x.m - begin) / VAK)); const van = begin + n * VAK; const tot = Math.min(einde, van + VAK);
+  // In meter langs de lijn zelf: een lijn die om een bocht plooit, ligt twee keer langs dezelfde parcoursmeter.
+  const begin = 0; const einde = Math.round(a.lengte * 100) / 100;
+  const n = Math.max(0, Math.floor(x.l / VAK)); const van = n * VAK; const tot = Math.min(einde, van + VAK);
   if (rest === 'leeg' && tot - van < VAK - 0.05) return { id: a.id, a, zijde, mag: false };
   return { id: a.id, a, zijde, mag: true, vak: n, van, tot, begin, einde };
 }
@@ -219,7 +227,7 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
       if (!q || q.d > maxD || q.d < 0.2) continue;
       if (Math.abs(r[0] * q.r[0] + r[1] * q.r[1]) < maxHoek) continue;
       const qp = puntOp(P, q.m).p; const nl = Math.hypot(qp[0] - p[0], qp[1] - p[1]) || 1;
-      raak.push({ m: q.m, d: q.d, kant: q.kruis > 0 ? 'links' : 'rechts', c: S.terug(p), p, naar: [(qp[0] - p[0]) / nl, (qp[1] - p[1]) / nl] });
+      raak.push({ m: q.m, l: ((k + 0.5) * ml.L) / n, d: q.d, kant: q.kruis > 0 ? 'links' : 'rechts', c: S.terug(p), p, naar: [(qp[0] - p[0]) / nl, (qp[1] - p[1]) / nl] });
     }
     const langs = (raak.length * ml.L) / n;
     if (rol !== 'afsluiting' && (raak.length / n < 0.5 || langs < VAK)) continue;
@@ -235,7 +243,7 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
     const inUit = (m) => uit.some((u) => m >= u.van && m <= u.tot);
     const magM = regel.mag ? eigen.filter((x) => !inUit(x.m)).length * perMonster : 0;
     afsluitingen.push({ id: it.id, naam: it.naam || el(it)?.naam || 'Hekkenlijn', kant, van: b.van, tot: b.tot, overStart: b.overStart, lengte: ml.L, langs: eigen.length * perMonster, afstand: ds[Math.floor(ds.length / 2)], bron: rol === 'afsluiting' ? 'zelf' : 'vanzelf', publiekUit: it.velden?.parcours?.publiek === false, binnen: 0, buiten: 0,
-      monsters: [...eigen].sort((x, y) => x.m - y.m), perMonster, doeken: (Array.isArray(it.velden?.parcours?.doeken) ? it.velden.parcours.doeken : []).filter((d) => d && d.p && Number(d.tot) > Number(d.van) && ['parcours', 'publiek'].includes(d.zijde)),
+      monsters: [...eigen].sort((x, y) => x.m - y.m), opLijn: [...eigen].sort((x, y) => x.l - y.l), ml, perMonster, doeken: (Array.isArray(it.velden?.parcours?.doeken) ? it.velden.parcours.doeken : []).filter((d) => d && d.p && Number(d.tot) > Number(d.van) && ['parcours', 'publiek'].includes(d.zijde)),
       drager, regel, uit, magM, magZ: magM * (regel.zijde === 'beide' ? 2 : 1), nietM: eigen.length * perMonster - magM, uitLijnen: regel.mag ? uit.map((u) => eigen.filter((x) => x.m >= u.van && x.m <= u.tot).sort((x, y) => x.m - y.m).map((x) => x.c)).filter((c) => c.length > 1) : [] });
   }
   const perId = new Map(afsluitingen.map((a) => [a.id, a]));
@@ -303,14 +311,14 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
     a.hangt = 0;
     for (const d of a.doeken) {
       const pt = perPartner.get(d.p); if (!pt || !a.regel.mag || !(a.regel.zijde === 'beide' || a.regel.zijde === d.zijde)) continue;
-      const m = a.monsters.filter((x) => x.m >= d.van && x.m < d.tot && !a.uit.some((u) => x.m >= u.van && x.m <= u.tot)).length * a.perMonster;
+      const m = a.opLijn.filter((x) => x.l >= d.van && x.l < d.tot && !a.uit.some((u) => x.m >= u.van && x.m <= u.tot)).length * a.perMonster;
       if (!(m > 0)) continue;
       pt.gehangen += m; pt.stukken += 1; pt.perDoek[a.regel.doek] = (pt.perDoek[a.regel.doek] || 0) + m; a.hangt += m;
       // Voor de kaart: per 5 m een vakje (het ontwerp is opgemaakt per 5 m en wordt herhaald), 0,8 m naast de lijn.
       const teken = d.zijde === 'parcours' ? 1 : -1;
       for (let v0 = d.van; v0 < d.tot - 0.01; v0 += VAK) {
         const v1 = Math.min(d.tot, v0 + VAK);
-        const pts = [puntBij(a, v0 + 0.2), ...a.monsters.filter((x) => x.m > v0 + 0.3 && x.m < v1 - 0.3), puntBij(a, v1 - 0.2)].filter(Boolean);
+        const pts = [puntOpLijn(a, v0 + 0.2), ...a.opLijn.filter((x) => x.l > v0 + 0.3 && x.l < v1 - 0.3), puntOpLijn(a, v1 - 0.2)].filter(Boolean);
         if (pts.length > 1) doekStukken.push({ id: a.id, p: d.p, kleur: pt.kleur || '#1D4ED8', zijde: d.zijde, len: v1 - v0, kijkt: [pts[0].naar[0] * teken, pts[0].naar[1] * teken], c: pts.map((x) => S.terug([x.p[0] + x.naar[0] * teken * 0.8, x.p[1] + x.naar[1] * teken * 0.8])) });
       }
     }
