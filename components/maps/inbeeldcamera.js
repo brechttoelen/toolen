@@ -3,7 +3,7 @@
 // van bovenaf dat stopt op wat hoog genoeg is, en de meters doek per partner die in beeld zijn.
 //   velden.tvcamera = { lens, opstelling, richting?, hoek?, bereik? }   richting in graden vanaf het noorden, met de klok mee
 // Alles in meter (oost, noord) rond de camera zelf.
-import { cameraPlek, stellingAnker, delenVan, stellingMaten, hoogteOp, uitSleutel, buurAan, RAND, HOEKEN, leuningHoogte, MIN_VAL, PLATEN, isStellingBouw } from './stellingbouw';
+import { cameraPlek, stellingAnker, delenVan, stellingMaten, stellingAfgeleid, hoogteOp, grondHoek, uitSleutel, RAND, HOEKEN, RICHTING, leuningHoogte, PLATEN, isStellingBouw } from './stellingbouw';
 
 export const LENS_HOOGTE = 1.45; // lens boven het dek of de grond (statief); handheld op de schouder 1,6 m
 const DOEL = 0.5; // hoogte waarop je een doek wil zien (midden van een doek op een nadar)
@@ -223,34 +223,52 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
   }
   kandidaten.sort((x, y) => x.D - y.D);
   for (const k of [0, Math.floor(kandidaten.length / 3), Math.floor((2 * kandidaten.length) / 3)]) if (kandidaten[k] && !scene.renners.some((x) => x === kandidaten[k].p)) scene.renners.push(kandidaten[k].p);
-  // Bruggen en andere stellingen uit de stellingbouwer: per vak het dek op zijn hoogte (vloer, helling, trap),
-  // staanders op de hoeken en een leuning op elke open rand die hoger ligt dan 0,5 m.
+  // Bruggen en andere stellingen, zoals de stellingbouwer ze afleidt (stellingAfgeleid): het dek per vak op zijn hoogte,
+  // de staanders waar de bouwer ze zet (niet in een vrije doorgang), de leuningen zoals daar gekozen, de aanloopplaten
+  // en het passtuk tussen twee delen. Hoogtes in de bouwer gelden vanaf het nulpeil van de stelling (de laagste grond);
+  // dat nulpeil leggen we op het terrein uit het hoogtemodel.
   scene.stellingen = [];
   for (const it of items || []) {
     if (it.verborgen || it.id === cam.id || !isStellingBouw(it) || it.geometrie?.type !== 'LineString') continue;
     const st = it.velden.stelling; const Si = stelsel(it.geometrie.coordinates[0]); const A = stellingAnker(it.geometrie.coordinates.map(Si.naar));
     const naar = (q) => S.naar(Si.terug(A.naarWereld(q)));
     const plaat = (k) => (PLATEN.find((x) => x.k === k) || PLATEN[0]).kleur;
-    const dekken = []; const palen = new Map(); const leuning = []; let dichtbij = false;
     let delen; try { delen = delenVan(st); } catch { delen = []; }
+    // Nulpeil: terrein min de grondhoogte die de bouwer op die hoek kent, de mediaan over alle hoeken.
+    const peil = []; let dichtbij = false;
+    for (const dl of delen) { const M = stellingMaten(dl.d); for (const [s2, v] of Object.entries(dl.d.vakken || {})) { const [i, j] = uitSleutel(s2); for (const [u, w] of HOEKEN) { const q = naar(dl.T([M.x(i + u), M.y(j + w)])); if (binnen(q)) dichtbij = true; peil.push(z(q[0], q[1]) - (Number(grondHoek(v, u, w)) || 0)); } } }
+    if (!dichtbij || !peil.length) continue;
+    peil.sort((a, b) => a - b); const z0 = peil[Math.floor(peil.length / 2)];
+    const dekken = []; const palen = []; const leuning = [];
     for (const dl of delen) {
-      const M = stellingMaten(dl.d); const vakken = dl.d.vakken || {}; const lh = leuningHoogte(dl.d.leuningStandaard || st.leuningStandaard);
+      const M = stellingMaten(dl.d); const vakken = dl.d.vakken || {};
+      const P = (x, y, h) => { const q = naar(dl.T([x, y])); return [q[0], q[1], z0 + h]; };
+      let af = null; try { af = stellingAfgeleid(dl.d, { verbonden: dl.verbonden }); } catch { af = null; }
       for (const [s2, v] of Object.entries(vakken)) {
-        const [i, j] = uitSleutel(s2);
-        const hk = HOEKEN.map(([u, w]) => { const p = naar(dl.T([M.x(i + u), M.y(j + w)])); let h = 0; try { h = Number(hoogteOp(v, u, w)) || 0; } catch { h = Number(v.h) || 0; } return [p[0], p[1], h]; });
-        if (hk.some((q) => binnen(q))) dichtbij = true;
-        for (const q of hk) { const k = `${q[0].toFixed(2)},${q[1].toFixed(2)}`; if (!v.vrij && q[2] > 0.3) palen.set(k, { x: q[0], y: q[1], h: Math.max(palen.get(k)?.h || 0, q[2]) }); }
         if (v.soort === 'toren') continue;
-        dekken.push({ p: hk, kleur: plaat(v.plaat || st.plaat) });
-        for (let k = 0; k < 4; k++) {
-          let buur; try { buur = buurAan(vakken, i, j, k); } catch { buur = undefined; }
-          if (buur || dl.verbonden?.has(`${i},${j},${k}`)) continue;
-          const [a, b] = RAND[k]; if (Math.max(hk[a][2], hk[b][2]) < MIN_VAL) continue;
-          leuning.push({ a: hk[a], b: hk[b], H: lh });
-        }
+        const [i, j] = uitSleutel(s2);
+        dekken.push({ p: HOEKEN.map(([u, w]) => P(M.x(i + u), M.y(j + w), Number(hoogteOp(v, u, w)) || 0)), kleur: plaat(v.plaat || st.plaat) });
+      }
+      if (!af) continue;
+      for (const n of af.kn || []) { const q = P(M.x(n.i), M.y(n.j), 0); palen.push({ x: q[0], y: q[1], z0: z0 + (Number(n.g) || 0), z1: z0 + (Number(n.h) || 0) }); }
+      for (const r of af.randen || []) {
+        if (!r.leuning || r.k >= 4) continue;
+        const [a, b] = RAND[r.k]; const [ua, wa] = HOEKEN[a]; const [ub, wb] = HOEKEN[b];
+        leuning.push({ a: P(M.x(r.i + ua), M.y(r.j + wa), Number(r.ha) || 0), b: P(M.x(r.i + ub), M.y(r.j + wb), Number(r.hb) || 0), H: leuningHoogte(r.lsoort) });
+      }
+      for (const al of af.aanloop || []) {
+        if (al.k >= 4) continue;
+        const [a, b] = RAND[al.k]; const [ua, wa] = HOEKEN[a]; const [ub, wb] = HOEKEN[b]; const [dx, dy] = RICHTING[al.k]; const L = Number(al.L) || 0; if (!(L > 0)) continue;
+        const xa = M.x(al.i + ua); const ya = M.y(al.j + wa); const xb = M.x(al.i + ub); const yb = M.y(al.j + wb); const zt = Number(al.z) || 0; const zg = Number(al.g) || 0;
+        dekken.push({ p: [P(xa, ya, zt), P(xb, yb, zt), P(xb + dx * L, yb + dy * L, zg), P(xa + dx * L, ya + dy * L, zg)], kleur: plaat(st.plaat) });
+      }
+      if (dl.wig?.punten?.length >= 3) {
+        const wq = dl.wig.punten.map((q) => { const w2 = naar(q); return [w2[0], w2[1], z0 + (Number(dl.wig.h) || 0)]; });
+        dekken.push({ p: wq.length === 3 ? [...wq, wq[2]] : wq.slice(0, 4), kleur: plaat(st.plaat) });
+        for (const [q1, q2] of dl.wig.randen || []) { const a = naar(q1); const b = naar(q2); const h = z0 + (Number(dl.wig.h) || 0); leuning.push({ a: [a[0], a[1], h], b: [b[0], b[1], h], H: leuningHoogte(dl.wig.lsoort) }); }
       }
     }
-    if (dichtbij && dekken.length) scene.stellingen.push({ naam: it.naam || '', dekken, palen: [...palen.values()], leuning });
+    if (dekken.length) scene.stellingen.push({ naam: it.naam || '', z0, dekken, palen, leuning });
   }
   return scene;
 }

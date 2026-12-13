@@ -179,13 +179,14 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
         for (const st of scene.stellingen) {
           for (const d of st.dekken) {
             if (!perKleur.has(d.kleur)) perKleur.set(d.kleur, []); const lijst = perKleur.get(d.kleur);
-            const top = d.p.map((q) => [q[0], Zg(q[0], q[1]) + q[2], -q[1]]); const onder = top.map((q) => [q[0], q[1] - 0.15, q[2]]);
+            // De hoogtes komen absoluut uit de stellingbouwer (nulpeil van de stelling + hoogte van het dek).
+            const top = d.p.map((q) => [q[0], q[2], -q[1]]); const onder = top.map((q) => [q[0], q[1] - 0.15, q[2]]);
             lijst.push(top, onder);
             for (let k = 0; k < 4; k++) { const a = top[k]; const b = top[(k + 1) % 4]; const c = onder[(k + 1) % 4]; const e = onder[k]; lijst.push([a, b, c, e]); }
           }
-          for (const p of st.palen) staanders.push([p.x, Zg(p.x, p.y), -p.y, p.h]);
+          for (const p of st.palen) if (p.z1 - p.z0 > 0.05) staanders.push([p.x, p.z0, -p.y, p.z1 - p.z0]);
           for (const l of st.leuning) {
-            const za = Zg(l.a[0], l.a[1]) + l.a[2]; const zb = Zg(l.b[0], l.b[1]) + l.b[2];
+            const za = l.a[2]; const zb = l.b[2];
             const regels = l.H >= 1.2 ? [l.H / 3, (2 * l.H) / 3, l.H] : l.H >= 0.6 ? [l.H / 2, l.H] : [l.H];
             for (const h of regels) buizen.push([[l.a[0], za + h, -l.a[1]], [l.b[0], zb + h, -l.b[1]]]);
             staanders.push([l.a[0], za, -l.a[1], l.H, true], [l.b[0], zb, -l.b[1], l.H, true]);

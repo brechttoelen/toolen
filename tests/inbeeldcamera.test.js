@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parcoursRollen } from '../components/maps/parcoursrol';
-import { brugVakken } from '../components/maps/stellingbouw';
+import { brugVakken, stellingAfgeleid } from '../components/maps/stellingbouw';
 import { camerasVan, cameraBeeld, cameraGeojson, lensBeeld, cameraScene, verticaleHoek, naastLijn } from '../components/maps/inbeeldcamera';
 
 const KX = Math.cos((51 * Math.PI) / 180) * 111320; const KY = 110540;
@@ -77,9 +77,14 @@ describe('inbeeldcamera', () => {
     const sc = cameraScene({ cam, r: { afsluitingen: [], doekStukken: [], partners: [], lijn: null }, items: [brug], elementenMap: new Map() });
     expect(sc.stellingen).toHaveLength(1);
     const b = sc.stellingen[0];
-    expect(b.dekken.length).toBe(Object.values(vakken).filter((v) => v.soort !== 'toren').length);
+    // Precies wat de stellingbouwer afleidt: een dek per vak plus de aanloopplaten, zijn staanders en zijn leuningen
+    // (geen leuning over de op- en afgang van een helling).
+    const af = stellingAfgeleid({ vakken, maten, leuningStandaard: 'stelling' });
+    expect(b.dekken.length).toBe(Object.values(vakken).filter((v) => v.soort !== 'toren').length + af.aanloop.length);
+    expect(af.aanloop.length).toBeGreaterThan(0);
+    expect(b.palen.length).toBe(af.kn.length);
+    expect(b.leuning.length).toBe(af.randen.filter((r) => r.leuning && r.k < 4).length);
+    expect(b.leuning.every((l) => l.H === 1.3)).toBe(true);
     expect(Math.max(...b.dekken.flatMap((d) => d.p.map((q) => q[2])))).toBeGreaterThan(2.8);
-    expect(b.leuning.length).toBeGreaterThan(4); expect(b.leuning.every((l) => l.H === 1.3)).toBe(true);
-    expect(b.palen.length).toBeGreaterThan(4);
   });
 });
