@@ -185,11 +185,10 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
     for (let i = 1; i < pts.length; i++) { if (!binnen(pts[i]) || Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) > 6) continue; scene.hekken.push({ a: pts[i - 1], b: pts[i], H, drager: a.drager }); }
   }
   for (const d of r?.doekStukken || []) {
-    const pts = d.c.map(S.naar); if (!binnen(pts[0])) continue;
+    // Het doek hangt tegen het hek (6 cm ervoor) en volgt de lijn punt voor punt.
+    const k = d.kijkt || [0, 0]; const pts = (d.lijn || d.c).map(S.naar).map((q) => [q[0] + k[0] * 0.06, q[1] + k[1] * 0.06]); if (!binnen(pts[0])) continue;
     const a = r.afsluitingen.find((x) => x.id === d.id); const top = Math.max(0.5, Math.min((a?.regel?.hoogte || 1.1), a?.drager === 'heras' ? 2 : 3) - 0.08);
-    // Het vakje ligt op de kaart 0,8 m naast de lijn; in het beeld hangt het tegen het hek (6 cm ervoor).
-    const terug = d.kijkt ? [d.kijkt[0] * 0.74, d.kijkt[1] * 0.74] : [0, 0];
-    scene.doeken.push({ a: [pts[0][0] - terug[0], pts[0][1] - terug[1]], b: [pts[pts.length - 1][0] - terug[0], pts[pts.length - 1][1] - terug[1]], z0: 0.12, z1: top, kleur: d.kleur, naam: partner.get(d.p)?.naam || '', kijkt: d.kijkt || [0, 0] });
+    scene.doeken.push({ a: pts[0], b: pts[pts.length - 1], pts, z0: 0.12, z1: top, kleur: d.kleur, naam: partner.get(d.p)?.naam || '', kijkt: k });
   }
   for (const it of items || []) {
     if (it.verborgen || it.id === cam.id || it.geometrie?.type !== 'Polygon' || !it.element_id) continue;

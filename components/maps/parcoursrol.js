@@ -370,10 +370,11 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
         const v1 = Math.min(d.tot, v0 + VAK);
         const in0 = a.opLijn.filter((x) => x.l >= v0 - 0.01 && x.l < v1 + 0.01 && !a.uit.some((u) => x.m >= u.van && x.m <= u.tot));
         if (!in0.length) continue;
-        const pts = [puntOpLijn(a, v0 + 0.2), ...in0.filter((x) => x.l > v0 + 0.3 && x.l < v1 - 0.3), puntOpLijn(a, v1 - 0.2)].filter(Boolean);
+        // Het doek volgt de lijn zelf, om de 1,25 m een punt, van rand tot rand: vakken sluiten naadloos aan en buigen mee.
+        const nP = Math.max(1, Math.ceil((v1 - v0) / 1.25)); const pts = Array.from({ length: nP + 1 }, (_, k) => puntOpLijn(a, v0 + ((v1 - v0) * k) / nP)).filter(Boolean);
         if (pts.length < 2) continue;
         m += v1 - v0;
-        doekStukken.push({ id: a.id, p: d.p, kleur: pt.kleur || '#1D4ED8', zijde: d.zijde, len: v1 - v0, kijkt: [in0[0].naar[0] * teken, in0[0].naar[1] * teken], c: pts.map((x) => S.terug([x.p[0] + x.naar[0] * teken * 0.8, x.p[1] + x.naar[1] * teken * 0.8])) });
+        doekStukken.push({ id: a.id, p: d.p, kleur: pt.kleur || '#1D4ED8', zijde: d.zijde, len: v1 - v0, kijkt: [in0[0].naar[0] * teken, in0[0].naar[1] * teken], lijn: pts.map((x) => S.terug(x.p)), c: pts.map((x) => S.terug([x.p[0] + x.naar[0] * teken * 0.8, x.p[1] + x.naar[1] * teken * 0.8])) });
       }
       if (!(m > 0)) continue;
       pt.gehangen += m; pt.stukken += 1; pt.perDoek[a.regel.doek] = (pt.perDoek[a.regel.doek] || 0) + m; a.hangt += m;

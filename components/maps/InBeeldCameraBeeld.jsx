@@ -123,28 +123,29 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       const beelden = new Map();
       const beeldVan = (naam, kleur) => {
         const sleutel = `${kleur}|${naam}`; if (beelden.has(sleutel)) return beelden.get(sleutel);
-        const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d');
-        x.fillStyle = kleur || '#1D4ED8'; x.fillRect(0, 0, 512, 96); x.fillStyle = letterOp(kleur); x.textAlign = 'center'; x.textBaseline = 'middle';
-        let px = 58; x.font = `600 ${px}px "IBM Plex Sans", system-ui, sans-serif`; const t = (naam || '').toUpperCase();
-        while (px > 18 && x.measureText(t).width > 470) { px -= 4; x.font = `600 ${px}px "IBM Plex Sans", system-ui, sans-serif`; }
-        x.fillText(t, 256, 50);
-        const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4; afval.push(tx);
+        // Zoals op de echte doeken: de naam een paar keer na elkaar op 5 m, niet één uitgerekt woord.
+        const c = document.createElement('canvas'); c.width = 1024; c.height = 192; const x = c.getContext('2d');
+        x.fillStyle = kleur || '#1D4ED8'; x.fillRect(0, 0, 1024, 192); x.fillStyle = letterOp(kleur); x.textAlign = 'center'; x.textBaseline = 'middle';
+        let px = 96; x.font = `700 ${px}px "IBM Plex Sans", system-ui, sans-serif`; const t = String(naam || '');
+        while (px > 28 && x.measureText(t).width > 940) { px -= 6; x.font = `700 ${px}px "IBM Plex Sans", system-ui, sans-serif`; }
+        const n = Math.max(1, Math.min(6, Math.floor(1024 / (x.measureText(t).width + px * 1.1))));
+        for (let k = 0; k < n; k++) x.fillText(t, (1024 * (k + 0.5)) / n, 100);
+        const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8; afval.push(tx);
         const m = new T.MeshBasicMaterial({ map: tx }); afval.push(m); beelden.set(sleutel, m); return m;
       };
-      const ruggen = new Map(); const achterVan = (kleur) => { const k = kleur || '#1D4ED8'; if (!ruggen.has(k)) { const c = new T.Color(k); c.lerp(new T.Color('#FFFFFF'), 0.35); const m = new T.MeshBasicMaterial({ color: c }); afval.push(m); ruggen.set(k, m); } return ruggen.get(k); };
+      const ruggen = new Map(); const achterVan = (kleur) => { const k = kleur || '#1D4ED8'; if (!ruggen.has(k)) { const c = new T.Color(k); c.lerp(new T.Color('#FFFFFF'), 0.35); const m = new T.MeshBasicMaterial({ color: c, side: T.BackSide }); afval.push(m); ruggen.set(k, m); } return ruggen.get(k); };
       for (const d of scene.doeken) {
-        const dx = d.b[0] - d.a[0]; const dy = d.b[1] - d.a[1]; const L = Math.hypot(dx, dy); if (!(L > 0.3)) continue;
-        // Het doek hangt tegen het hek en helt mee: links en rechts op de hoogte van de grond daar.
-        const mesh = voeg(new T.PlaneGeometry(1, 1), beeldVan(d.naam, d.kleur));
-        // De achterkant van een doek is effen: je leest de naam alleen van voor.
-        const rug = voeg(new T.PlaneGeometry(1, 1), achterVan(d.kleur)); rug.matrixAutoUpdate = false;
-        const links = (d.kijkt[0] * dy - d.kijkt[1] * dx) > 0 ? d.a : d.b; const rechts = links === d.a ? d.b : d.a; // van voor gezien van links naar rechts, zodat de naam leesbaar staat
-        const zl = Z(links[0], links[1]); const zr = Z(rechts[0], rechts[1]); const Hd = d.z1 - d.z0;
-        mesh.matrixAutoUpdate = false;
-        mesh.matrix.makeBasis(new T.Vector3(rechts[0] - links[0], zr - zl, -(rechts[1] - links[1])), new T.Vector3(0, Hd, 0), new T.Vector3(d.kijkt[0], 0, -d.kijkt[1]));
-        rug.matrix.makeBasis(new T.Vector3(links[0] - rechts[0], zl - zr, -(links[1] - rechts[1])), new T.Vector3(0, Hd, 0), new T.Vector3(-d.kijkt[0], 0, d.kijkt[1]));
-        rug.matrix.setPosition((d.a[0] + d.b[0]) / 2 + d.kijkt[0] * 0.03, (zl + zr) / 2 + (d.z0 + d.z1) / 2, -((d.a[1] + d.b[1]) / 2 + d.kijkt[1] * 0.03));
-        mesh.matrix.setPosition((d.a[0] + d.b[0]) / 2 + d.kijkt[0] * 0.04, (zl + zr) / 2 + (d.z0 + d.z1) / 2, -((d.a[1] + d.b[1]) / 2 + d.kijkt[1] * 0.04));
+        // Een strook die de lijn van het hek volgt en met de grond meehelt: geen losse panelen. Van voor gezien loopt
+        // ze van links naar rechts, zodat de naam leesbaar staat; de achterkant is effen.
+        let pts = d.pts && d.pts.length > 1 ? d.pts : [d.a, d.b];
+        const dx = pts[pts.length - 1][0] - pts[0][0]; const dy = pts[pts.length - 1][1] - pts[0][1];
+        if ((d.kijkt[0] * dy - d.kijkt[1] * dx) <= 0) pts = [...pts].reverse();
+        const lengtes = [0]; for (let i = 1; i < pts.length; i++) lengtes.push(lengtes[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+        const L = lengtes[lengtes.length - 1]; if (!(L > 0.3)) continue;
+        const pos = []; const uv = []; const idx = [];
+        pts.forEach((q, i) => { const z = Z(q[0], q[1]); pos.push(q[0], z + d.z0, -q[1], q[0], z + d.z1, -q[1]); uv.push(lengtes[i] / L, 0, lengtes[i] / L, 1); if (i) { const o = (i - 1) * 2; idx.push(o, o + 2, o + 3, o, o + 3, o + 1); } });
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+        voeg(g, beeldVan(d.naam, d.kleur)); s3.add(new T.Mesh(g, achterVan(d.kleur)));
       }
       // Hoge objecten (tenten, containers, stellingen) als blokken op hun hoogte.
       const blokMat = mat('#F1F3F5'); const randMat = new T.LineBasicMaterial({ color: 0xAEB7C2 }); afval.push(randMat);
