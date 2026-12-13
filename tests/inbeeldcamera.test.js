@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parcoursRollen } from '../components/maps/parcoursrol';
+import { brugVakken } from '../components/maps/stellingbouw';
 import { camerasVan, cameraBeeld, cameraGeojson, lensBeeld, cameraScene, verticaleHoek, naastLijn } from '../components/maps/inbeeldcamera';
 
 const KX = Math.cos((51 * Math.PI) / 180) * 111320; const KY = 110540;
@@ -68,5 +69,17 @@ describe('inbeeldcamera', () => {
     expect(q[0][0]).toBeCloseTo(0, 5); expect(q[0][1]).toBeCloseTo(0.05, 5);
     expect(q[1][0]).toBeCloseTo(9.95, 5); expect(q[1][1]).toBeCloseTo(0.05, 5); // de hoek ligt op 5 cm van beide benen
     expect(q[2][0]).toBeCloseTo(9.95, 5); expect(q[2][1]).toBeCloseTo(10, 5);
+  });
+  it('tekent een brug uit de stellingbouwer: dek per vak, staanders en leuning', () => {
+    const { vakken, maten } = brugVakken({ breed: 2, doorgang: 2, hoogte: 2.81 });
+    const brug = { id: 'brug', naam: 'Brug 1', element_id: 'st', geometrie: { type: 'LineString', coordinates: [p(30, 20), p(31, 20)] }, velden: { stelling: { vakken, maten, leuningStandaard: 'stelling' } } };
+    const cam = { id: 'c', pos: p(30, -40), h: 3, richting: 0, hoek: 35, bereik: 150 };
+    const sc = cameraScene({ cam, r: { afsluitingen: [], doekStukken: [], partners: [], lijn: null }, items: [brug], elementenMap: new Map() });
+    expect(sc.stellingen).toHaveLength(1);
+    const b = sc.stellingen[0];
+    expect(b.dekken.length).toBe(Object.values(vakken).filter((v) => v.soort !== 'toren').length);
+    expect(Math.max(...b.dekken.flatMap((d) => d.p.map((q) => q[2])))).toBeGreaterThan(2.8);
+    expect(b.leuning.length).toBeGreaterThan(4); expect(b.leuning.every((l) => l.H === 1.3)).toBe(true);
+    expect(b.palen.length).toBeGreaterThan(4);
   });
 });

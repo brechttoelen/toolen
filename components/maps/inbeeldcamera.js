@@ -3,7 +3,7 @@
 // van bovenaf dat stopt op wat hoog genoeg is, en de meters doek per partner die in beeld zijn.
 //   velden.tvcamera = { lens, opstelling, richting?, hoek?, bereik? }   richting in graden vanaf het noorden, met de klok mee
 // Alles in meter (oost, noord) rond de camera zelf.
-import { cameraPlek, stellingAnker } from './stellingbouw';
+import { cameraPlek, stellingAnker, delenVan, stellingMaten, hoogteOp, uitSleutel, buurAan, RAND, HOEKEN, leuningHoogte, MIN_VAL, PLATEN, isStellingBouw } from './stellingbouw';
 
 export const LENS_HOOGTE = 1.45; // lens boven het dek of de grond (statief); handheld op de schouder 1,6 m
 const DOEL = 0.5; // hoogte waarop je een doek wil zien (midden van een doek op een nadar)
@@ -223,6 +223,35 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
   }
   kandidaten.sort((x, y) => x.D - y.D);
   for (const k of [0, Math.floor(kandidaten.length / 3), Math.floor((2 * kandidaten.length) / 3)]) if (kandidaten[k] && !scene.renners.some((x) => x === kandidaten[k].p)) scene.renners.push(kandidaten[k].p);
+  // Bruggen en andere stellingen uit de stellingbouwer: per vak het dek op zijn hoogte (vloer, helling, trap),
+  // staanders op de hoeken en een leuning op elke open rand die hoger ligt dan 0,5 m.
+  scene.stellingen = [];
+  for (const it of items || []) {
+    if (it.verborgen || it.id === cam.id || !isStellingBouw(it) || it.geometrie?.type !== 'LineString') continue;
+    const st = it.velden.stelling; const Si = stelsel(it.geometrie.coordinates[0]); const A = stellingAnker(it.geometrie.coordinates.map(Si.naar));
+    const naar = (q) => S.naar(Si.terug(A.naarWereld(q)));
+    const plaat = (k) => (PLATEN.find((x) => x.k === k) || PLATEN[0]).kleur;
+    const dekken = []; const palen = new Map(); const leuning = []; let dichtbij = false;
+    let delen; try { delen = delenVan(st); } catch { delen = []; }
+    for (const dl of delen) {
+      const M = stellingMaten(dl.d); const vakken = dl.d.vakken || {}; const lh = leuningHoogte(dl.d.leuningStandaard || st.leuningStandaard);
+      for (const [s2, v] of Object.entries(vakken)) {
+        const [i, j] = uitSleutel(s2);
+        const hk = HOEKEN.map(([u, w]) => { const p = naar(dl.T([M.x(i + u), M.y(j + w)])); let h = 0; try { h = Number(hoogteOp(v, u, w)) || 0; } catch { h = Number(v.h) || 0; } return [p[0], p[1], h]; });
+        if (hk.some((q) => binnen(q))) dichtbij = true;
+        for (const q of hk) { const k = `${q[0].toFixed(2)},${q[1].toFixed(2)}`; if (!v.vrij && q[2] > 0.3) palen.set(k, { x: q[0], y: q[1], h: Math.max(palen.get(k)?.h || 0, q[2]) }); }
+        if (v.soort === 'toren') continue;
+        dekken.push({ p: hk, kleur: plaat(v.plaat || st.plaat) });
+        for (let k = 0; k < 4; k++) {
+          let buur; try { buur = buurAan(vakken, i, j, k); } catch { buur = undefined; }
+          if (buur || dl.verbonden?.has(`${i},${j},${k}`)) continue;
+          const [a, b] = RAND[k]; if (Math.max(hk[a][2], hk[b][2]) < MIN_VAL) continue;
+          leuning.push({ a: hk[a], b: hk[b], H: lh });
+        }
+      }
+    }
+    if (dichtbij && dekken.length) scene.stellingen.push({ naam: it.naam || '', dekken, palen: [...palen.values()], leuning });
+  }
   return scene;
 }
 // Een lijn evenwijdig verschuiven naar de kant waar k naar wijst, met verstek in de knikken (hoogstens 3 keer de afstand).

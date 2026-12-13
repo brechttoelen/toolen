@@ -5,7 +5,7 @@
 // Alle cijfers komen uit parcoursrol.js.
 import { useState } from 'react';
 import Blok from './blok';
-import { Rij, Schakelaar, Gevaar } from './paneelstijl';
+import { Rij, Schakelaar, Gevaar, Chips } from './paneelstijl';
 import { bevestig } from './dialoog';
 import { sb, BUCKET, publiekeUrl, foutTekst } from './db';
 import { voorbeeldVan } from './branding';
@@ -45,7 +45,7 @@ function RegelVelden({ regel, uit, onZet }) {
   );
 }
 
-export default function InBeeldPaneel({ plan, r, cams = null, terrein = null, opstand = null, onInlezen = null, gekozen, schrijven, onPlan, onWijzigItem, onKiesItem, penseel = null, onPenseel = () => {} }) {
+export default function InBeeldPaneel({ plan, r, cams = null, terrein = null, opstand = null, onInlezen = null, kaart = {}, onKaart = () => {}, gekozen, schrijven, onPlan, onWijzigItem, onKiesItem, penseel = null, onPenseel = () => {} }) {
   const inst = inbeeldInst(plan);
   const zetInst = (patch) => onPlan({ instellingen: { ...(plan?.instellingen || {}), inbeeld: { ...(plan?.instellingen?.inbeeld || {}), ...patch } } });
   const zetDrager = (k, patch) => zetInst({ dragers: { ...(inst.dragers || {}), [k]: { ...(inst.dragers?.[k] || {}), ...patch } } });
@@ -89,6 +89,10 @@ export default function InBeeldPaneel({ plan, r, cams = null, terrein = null, op
         </Blok>
       )}
       {r?.hoofd && (
+        <>
+        <Blok titel="Op de kaart" vast info="Wat de kaart van deze werkplek toont. Het parcours, de afsluitingen, de doeken en het kijkveld van de gekozen camera staan er altijd op. Deze keuze geldt voor jou op dit toestel en verandert niets aan het plan.">
+          <Chips label="Op de kaart" opties={[{ k: 'zones', naam: 'Zones', aan: !!kaart.zones }, { k: 'velden', naam: 'Alle kijkvelden', aan: !!kaart.velden }, { k: 'meters', naam: 'Meters', aan: !!kaart.meters }, { k: 'richting', naam: 'Rijrichting', aan: !!kaart.richting }]} onWissel={(k, aan) => onKaart({ ...kaart, [k]: aan })} />
+        </Blok>
         <Blok titel="Parcours en zones" vast info="Parcours: de gekozen lijn. Afsluiting: een hekkenlijn die dichtbij en ongeveer evenwijdig loopt. Safetyzone: de strook tussen twee afsluitingen aan dezelfde kant. Publiek staat achter de buitenste afsluiting. Geen publiek: waar geen afsluiting staat, achter een tent, container of stelling, in een vlak Geen publiek, of achter een lijn waar je het uitzet.">
           <Rij label="Parcours" sub={[r.gesloten ? 'Gesloten' : null, r.varianten ? `${r.varianten} variant${r.varianten === 1 ? '' : 'en'}` : null].filter(Boolean).join(' · ') || null} waarde={meter(r.lengte)} onKlik={() => onKiesItem(r.hoofd.id)} />
           <Rij label="Afsluitingen" sub={r.afsluitingen.some((a) => a.bron === 'zelf') ? `${r.afsluitingen.filter((a) => a.bron === 'zelf').length} zelf gezet` : null} waarde={`${r.afsluitingen.length}`} />
@@ -101,6 +105,7 @@ export default function InBeeldPaneel({ plan, r, cams = null, terrein = null, op
           <Rij label="Publiek" waarde={meter(r.publiek)} />
           <Rij label="Geen publiek" sub={[r.geenPubliek.object ? `${meter(r.geenPubliek.object)} achter een object` : null, r.geenPubliek.getekend ? `${r.geenPubliek.getekend} getekend` : null].filter(Boolean).join(' · ') || null} waarde={meter(r.geenPubliek.totaal)} />
         </Blok>
+        </>
       )}
       {r?.hoofd && (
         <Blok titel="Partners" teller={r.partners.length || null} info="Kies een partner en klik op de kaart waar zijn doeken hangen. Elke lijn heeft een parcourskant en een publiekskant: je klikt aan de kant waar het doek moet hangen. Klik = 5 m, slepen = een stuk, Shift = beide kanten, nog eens klikken = weghalen. Een ontwerp is opgemaakt per 5 m en wordt achter elkaar herhaald.">

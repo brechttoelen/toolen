@@ -173,6 +173,43 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
         scene.opstand.forEach((o, i) => { M2.makeScale(o.stap, o.H, o.stap); M2.setPosition(o.x, o.z + o.H / 2, -o.y); im.setMatrixAt(i, M2); });
         s3.add(im);
       }
+      // Bruggen en stellingen: dek per vak (vloer, helling), staanders en leuning, op de grond daar.
+      if (scene.stellingen?.length) {
+        const perKleur = new Map(); const buizen = []; const staanders = [];
+        for (const st of scene.stellingen) {
+          for (const d of st.dekken) {
+            if (!perKleur.has(d.kleur)) perKleur.set(d.kleur, []); const lijst = perKleur.get(d.kleur);
+            const top = d.p.map((q) => [q[0], Zg(q[0], q[1]) + q[2], -q[1]]); const onder = top.map((q) => [q[0], q[1] - 0.15, q[2]]);
+            lijst.push(top, onder);
+            for (let k = 0; k < 4; k++) { const a = top[k]; const b = top[(k + 1) % 4]; const c = onder[(k + 1) % 4]; const e = onder[k]; lijst.push([a, b, c, e]); }
+          }
+          for (const p of st.palen) staanders.push([p.x, Zg(p.x, p.y), -p.y, p.h]);
+          for (const l of st.leuning) {
+            const za = Zg(l.a[0], l.a[1]) + l.a[2]; const zb = Zg(l.b[0], l.b[1]) + l.b[2];
+            const regels = l.H >= 1.2 ? [l.H / 3, (2 * l.H) / 3, l.H] : l.H >= 0.6 ? [l.H / 2, l.H] : [l.H];
+            for (const h of regels) buizen.push([[l.a[0], za + h, -l.a[1]], [l.b[0], zb + h, -l.b[1]]]);
+            staanders.push([l.a[0], za, -l.a[1], l.H, true], [l.b[0], zb, -l.b[1], l.H, true]);
+          }
+        }
+        for (const [kleur, vlakken] of perKleur) {
+          const pos = []; const idx = [];
+          for (const v of vlakken) { const o = pos.length / 3; v.forEach((q) => pos.push(q[0], q[1], q[2])); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+          const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+          voeg(g, mat(kleur, { side: T.DoubleSide }));
+        }
+        const metaal = mat('#A7B0BA'); const bg = new T.BoxGeometry(1, 1, 1); afval.push(bg);
+        if (staanders.length) {
+          const im = new T.InstancedMesh(bg, metaal, staanders.length); const M2 = new T.Matrix4();
+          // Staanders onder het dek (van de grond tot het dek) en de korte palen van de leuning (boven het dek).
+          staanders.forEach(([x, y, z, h], i) => { M2.makeScale(0.05, h, 0.05); M2.setPosition(x, y + h / 2, z); im.setMatrixAt(i, M2); });
+          s3.add(im);
+        }
+        if (buizen.length) {
+          const im = new T.InstancedMesh(bg, metaal, buizen.length); const M2 = new T.Matrix4();
+          buizen.forEach(([a, b], i) => { const d = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const L = d.length() || 0.01; const n = new T.Vector3(-d.z, 0, d.x).normalize().multiplyScalar(0.045); M2.makeBasis(d, new T.Vector3(0, 0.045, 0), n); M2.setPosition((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); im.setMatrixAt(i, M2); if (!(L > 0)) im.setMatrixAt(i, new T.Matrix4().makeScale(0, 0, 0)); });
+          s3.add(im);
+        }
+      }
       // Renners op ware lengte (1,75 m).
       const rm = mat('#1F2937');
       for (const q of scene.renners) {
