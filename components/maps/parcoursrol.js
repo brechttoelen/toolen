@@ -7,11 +7,12 @@
 //                     { publiek: false }                  achter deze afsluiting staat geen publiek
 // Zonder rol wordt een hekkenlijn vanzelf een afsluiting als ze dichtbij en ongeveer evenwijdig loopt.
 // Alles rekent in meter rond het eerste punt van het parcours (goed tot een paar km).
-import { isParcoursLaag } from './hekzijde';
 
 export const INBEELD_STANDAARD = { afstand: 15, hoek: 25 };
 export const inbeeldInst = (plan) => ({ ...INBEELD_STANDAARD, ...(plan?.instellingen?.inbeeld || {}) });
 export const rolVan = (it) => it?.velden?.parcours?.rol || null;
+// Een voorstel komt alleen uit een laag die echt naar het parcours heet; een laag met routes (aanrijroute, shuttle) telt niet.
+const isParcoursNaam = (l) => /parcours|omloop|wedstrijd|koers/i.test(l?.naam || '') && !/aanrij|shuttle|route|parking|omleiding/i.test(l?.naam || '');
 const STAP = 2.5; // monsters langs een hekkenlijn (een nadar is 2,5 m)
 const VAK = 5; // het parcours in vakken van 5 m, per kant
 const isHekStandaard = (el) => !!el && ((el.tekenwijze === 'lijn' && /hek|afsluit|barrier|nadar|heras/i.test(`${el.categorie || ''} ${el.naam || ''}`)) || el.eigenschappen?.drager === 'hek');
@@ -73,8 +74,8 @@ export function hoofdParcours(items, lagen) {
   const gekozen = lijnen.filter((x) => rolVan(x) === 'parcours');
   const hoofd = gekozen.find((x) => x.velden.parcours.hoofd) || gekozen[0];
   if (hoofd) return { item: hoofd, voorstel: false, varianten: gekozen.filter((x) => x.id !== hoofd.id) };
-  const ids = new Set((lagen || []).filter(isParcoursLaag).map((l) => l.id));
-  const uitLaag = lijnen.filter((x) => ids.has(x.laag_id) && !x.element_id);
+  const ids = new Set((lagen || []).filter(isParcoursNaam).map((l) => l.id));
+  const uitLaag = lijnen.filter((x) => ids.has(x.laag_id) && !x.element_id && !x.velden?.mob && !x.velden?.route && !x.velden?.stroom && !x.velden?.water && !x.velden?.tvkabel);
   if (!uitLaag.length) return { item: null, voorstel: false, varianten: [] };
   const lengte = (x) => { const s = stelsel(x.geometrie.coordinates[0]); return meetlat(x.geometrie.coordinates.map(s.naar)).L; };
   const langste = [...uitLaag].sort((a, b) => lengte(b) - lengte(a))[0];

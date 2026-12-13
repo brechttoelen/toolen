@@ -62,6 +62,8 @@ describe('parcoursrol', () => {
     const h = hoofdParcours(los, lagen);
     expect(h.item.id).toBe('lang'); expect(h.voorstel).toBe(true);
     expect(hoofdParcours([hek('n1', [0, 4], [100, 4])], lagen).item).toBe(null);
+    // Een laag met aanrijroutes is geen parcours.
+    expect(hoofdParcours([lijn('aanrij', [0, 0], [500, 0], { laag_id: 'R' })], [{ id: 'R', naam: 'Aanrijroutes' }]).item).toBe(null);
     const leeg = parcoursRollen({ items: [hek('n1', [0, 4], [100, 4])], lagen, elementenMap });
     expect(leeg.hoofd).toBe(null); expect(inbeeldCijfers(leeg)).toBe('Nog geen parcours gekozen');
   });
