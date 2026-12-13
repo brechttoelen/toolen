@@ -195,6 +195,7 @@ const PADEN = {
   "gps": "<path d=\"M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0\" /><path d=\"M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0\" /><path d=\"M12 2l0 2\" /><path d=\"M12 20l0 2\" /><path d=\"M20 12l2 0\" /><path d=\"M2 12l2 0\" />", // current-location
   "map": "<path d=\"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2\" />", // folder
   "bordes": "<path d=\"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10\" />", // rectangle
+  "vloer": "<path d=\"M3 12l9 -4.5l9 4.5l-9 4.5z\"/><path d=\"M3 12v2.5l9 4.5l9 -4.5v-2.5\"/><path d=\"M7.5 9.75l9 4.5\"/><path d=\"M16.5 9.75l-9 4.5\"/>", // eigen: dekplaat
   "vorm-recht": "<path d=\"M5 5h14v14h-14z\"/>", // eigen
   "vorm-schuin-2": "<path d=\"M5 5l14 14h-14z\"/>", // eigen
   "vorm-schuin-3": "<path d=\"M19 5v14h-14z\"/>", // eigen

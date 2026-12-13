@@ -183,7 +183,7 @@ const UITLEG = {
   bordes: 'Doorloopbordes van 0,73 m tussen twee voetgangerstrappen', trapblok: 'Trapblok: losse houten treden voor een laag dek (bv. 0,5 m)', tribune: 'Tribunevak met 2 treden', toren: 'Toren zonder dek: staanders, liggers en schoren tot de gekozen hoogte (los of als steuntoren naast een brug)',
   gom: 'Vakken weghalen (of rechtsklik op een vak)',
 };
-const BLOK_ICOON = { overspanning: 'overspanning', vloer: 'vlak', helling: 'helling', trap: 'trap', vtrap: 'trapop', bordes: 'bordes', tribune: 'tribune', toren: 'toren', trapblok: 'trapblok', gom: 'gom' };
+const BLOK_ICOON = { overspanning: 'overspanning', vloer: 'vloer', helling: 'helling', trap: 'trap', vtrap: 'trapop', bordes: 'bordes', tribune: 'tribune', toren: 'toren', trapblok: 'trapblok', gom: 'gom' };
 const GEREEDSCHAP = [
   ...SOORTEN.filter((s) => s.k !== 'bordes').flatMap((s) => (s.k === 'trap' ? [{ k: 'trap', naam: 'Rennerstrap', uitleg: UITLEG.trap }, { k: 'vtrap', naam: 'Voetg.trap', uitleg: UITLEG.vtrap }, { k: 'bordes', naam: 'Bordes', uitleg: UITLEG.bordes }] : [{ k: s.k, naam: s.kort, uitleg: UITLEG[s.k] }])),
   { k: 'overspanning', naam: 'Overspanning', uitleg: UITLEG.overspanning },
