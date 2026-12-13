@@ -125,6 +125,7 @@ import tekenhulp from './tekenhulp';
 const PdfDialoog = dynamic(() => import('./PdfDialoog'), { ssr: false });
 const Uitvoer = dynamic(() => import('./Uitvoer'), { ssr: false });
 const ConceptStudio = dynamic(() => import('./ConceptStudio'), { ssr: false });
+const InBeeldCameraBeeld = dynamic(() => import('./InBeeldCameraBeeld'), { ssr: false });
 const CadImport = dynamic(() => import('./CadImport'), { ssr: false });
 
 // Hoort een item bij dit binnenplan (gebouw, tent of container + verdieping)?
@@ -273,6 +274,7 @@ export default function Editor({ planId }) {
   const [penseelTip, setPenseelTip] = useState(null); // { x, y, tekst }
   const [ibPenseel, setIbPenseel] = useState(null); // { partner: id of null (gom) } · werkplek In beeld
   const ibLaatste = useRef(null);
+  const [ibBeeld, setIbBeeld] = useState(null); // id van de camera waarvan het camerabeeld open staat
   const [vasthouden, setVasthouden] = useState(false);
   // Eenvoudig (standaard) of uitgebreid, per browser onthouden.
   const [uitgebreid, setUitgebreidRaw] = useState(false);
@@ -5671,7 +5673,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
     const el = item.element_id ? elementenMap.get(item.element_id) : null;
     if (werkruimte === 'inbeeld') {
       const cam = cameraRes?.cams.find((c) => c.id === item.id);
-      if (cam) return <InBeeldCamera key={item.id} cam={cam} item={item} r={inbeeldRes} schrijven={schrijven} onWijzigItem={wijzigItem} />;
+      if (cam) return <InBeeldCamera key={item.id} cam={cam} item={item} r={inbeeldRes} schrijven={schrijven} onWijzigItem={wijzigItem} onBeeld={setIbBeeld} />;
       const t = item.geometrie?.type;
       const hekachtig = /hek|nadar|heras|afsluit|barrier|\bnet\b|koord|drape/i.test(`${el?.naam || ''} ${el?.categorie || ''}`);
       if ((t === 'LineString' && (!item.element_id || hekachtig || parcoursRolVan(item) || inbeeldRes?.afsluitingen.some((a) => a.id === item.id))) || (t === 'Polygon' && (!item.element_id || parcoursRolVan(item)))) return <InBeeldDetail key={item.id} plan={plan} r={inbeeldRes} item={item} schrijven={schrijven} onWijzigItem={wijzigItem} />;
@@ -6317,6 +6319,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             </div>
           )}
           <LaagChip lagen={lagen} actieveLaag={actieveLaag} items={items} schrijven={schrijven} onKies={setActieveLaag} onZicht={(id, z) => wijzigLaag(id, { zichtbaar: z })} onPaneel={() => { setVolScherm(false); setTab('lagen'); }} />
+          {ibBeeld && werkruimte === 'inbeeld' && cameraRes?.cams.length > 0 && <InBeeldCameraBeeld cams={cameraRes.cams} startId={ibBeeld} r={inbeeldRes} items={items} elementenMap={elementenMap} planNaam={plan?.naam || ''} onSluit={() => setIbBeeld(null)} />}
           {penseelTip && <div className="fm-penseeltip" style={{ left: penseelTip.x + 14, top: penseelTip.y + 14 }}><b>{penseelTip.kop}</b><span>{penseelTip.tekst}</span></div>}
           <Botsingen lijst={botsingen} onKies={losBotsingOp}
             naamVan={(it) => it?.naam || elementenMap.get(it?.element_id)?.naam || 'dit item'}

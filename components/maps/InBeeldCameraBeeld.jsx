@@ -1,0 +1,166 @@
+'use client';
+
+// Werkplek In beeld, stap 5: door de lens van een camera kijken. Een licht 3D-beeld (three.js) van wat binnen
+// bereik ligt: grond met raster, het parcours, de afsluitingen op hun hoogte, de doeken per 5 m in de kleur en met
+// de naam van de partner, hoge objecten als blokken en een paar renners op ware lengte. Draaien en zoomen hier is
+// alleen kijken: de camera op het plan verandert niet.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Icoon } from './iconen';
+import { cameraScene, verticaleHoek } from './inbeeldcamera';
+
+const letterOp = (hex) => { const h = String(hex || '').replace('#', ''); if (h.length !== 6) return '#FFFFFF'; const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#111827' : '#FFFFFF'; };
+const meter = (v) => `${Math.round(v).toLocaleString('nl-BE')} m`;
+const komma = (v) => Number(v).toLocaleString('nl-BE', { maximumFractionDigits: 2 });
+
+export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenMap, planNaam = '', onSluit }) {
+  const [id, setId] = useState(startId);
+  const cam = cams.find((c) => c.id === id) || cams[0];
+  const [zoom, setZoom] = useState(1);
+  const [draai, setDraai] = useState(0);
+  const [fout, setFout] = useState('');
+  const houder = useRef(null);
+  const drie = useRef(null); // { T, renderer, camera, scene3, teken }
+  const kijk = useRef({ zoom: 1, draai: 0 }); kijk.current = { zoom, draai };
+  const scene = useMemo(() => (cam ? cameraScene({ cam, r, items, elementenMap }) : null), [cam, r, items, elementenMap]);
+  const nr = cams.findIndex((c) => c.id === cam?.id);
+  const kies = (d) => { const n = cams[(nr + d + cams.length) % cams.length]; if (n) { setId(n.id); setZoom(1); setDraai(0); } };
+
+  useEffect(() => {
+    if (!scene || !houder.current) return undefined;
+    let weg = false; let opruim = () => {};
+    (async () => {
+      let T;
+      try { T = await import('three'); } catch { setFout('Het 3D-beeld kon niet geladen worden'); return; }
+      if (weg || !houder.current) return;
+      const vak = houder.current; const b = Math.max(320, vak.clientWidth); const h = Math.max(180, vak.clientHeight);
+      let renderer;
+      try { renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); } catch { setFout('Deze browser kan geen 3D tonen'); return; }
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(b, h, false);
+      renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%'; renderer.domElement.style.display = 'block';
+      vak.appendChild(renderer.domElement);
+      const R = (cam.bereik || 120) + 30; const lucht = new T.Color('#DCE7F2');
+      const s3 = new T.Scene(); s3.background = lucht; s3.fog = new T.Fog(lucht, R * 0.9, R * 2.4);
+      s3.add(new T.HemisphereLight(0xffffff, 0x9aa39a, 1.05));
+      const zon = new T.DirectionalLight(0xffffff, 1.2); zon.position.set(60, 120, 40); s3.add(zon);
+      const afval = [];
+      const mat = (kleur, extra = {}) => { const m = new T.MeshLambertMaterial({ color: kleur, ...extra }); afval.push(m); return m; };
+      const voeg = (geo, m) => { afval.push(geo); const mesh = new T.Mesh(geo, m); s3.add(mesh); return mesh; };
+      // Grond en raster van 5 m.
+      const grond = voeg(new T.PlaneGeometry(R * 4, R * 4), mat('#C9CEC4')); grond.rotation.x = -Math.PI / 2;
+      const raster = new T.GridHelper(Math.ceil((R * 2) / 5) * 5, Math.ceil((R * 2) / 5), 0xAEB4A8, 0xB9BFB3); raster.position.y = 0.01; s3.add(raster); afval.push(raster.geometry, raster.material);
+      // Parcours: een lint van 5 m breed op de grond.
+      for (const stuk of scene.parcours) {
+        const pos = []; const idx = [];
+        for (let i = 0; i < stuk.length; i++) {
+          const a = stuk[Math.max(0, i - 1)]; const c = stuk[Math.min(stuk.length - 1, i + 1)]; const L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
+          const n = [-(c[1] - a[1]) / L, (c[0] - a[0]) / L];
+          pos.push(stuk[i][0] + n[0] * 2.5, 0.02, -(stuk[i][1] + n[1] * 2.5), stuk[i][0] - n[0] * 2.5, 0.02, -(stuk[i][1] - n[1] * 2.5));
+          if (i) { const k = (i - 1) * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+        }
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+        voeg(g, mat('#E4DECB', { side: T.DoubleSide }));
+      }
+      // Hekken: één doos per stuk, als instanties.
+      if (scene.hekken.length) {
+        const g = new T.BoxGeometry(1, 1, 1); afval.push(g);
+        const im = new T.InstancedMesh(g, mat('#D7DBE0'), scene.hekken.length); const M = new T.Matrix4(); const Q = new T.Quaternion(); const Y = new T.Vector3(0, 1, 0);
+        scene.hekken.forEach((hk, i) => {
+          const dx = hk.b[0] - hk.a[0]; const dy = hk.b[1] - hk.a[1]; const L = Math.hypot(dx, dy) || 0.1;
+          Q.setFromAxisAngle(Y, Math.atan2(dy, dx));
+          M.compose(new T.Vector3((hk.a[0] + hk.b[0]) / 2, hk.H / 2, -(hk.a[1] + hk.b[1]) / 2), Q, new T.Vector3(L + 0.02, hk.H, 0.05));
+          im.setMatrixAt(i, M);
+        });
+        s3.add(im);
+      }
+      // Doeken: per vak van 5 m een vlak met de kleur en de naam van de partner.
+      const beelden = new Map();
+      const beeldVan = (naam, kleur) => {
+        const sleutel = `${kleur}|${naam}`; if (beelden.has(sleutel)) return beelden.get(sleutel);
+        const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d');
+        x.fillStyle = kleur || '#1D4ED8'; x.fillRect(0, 0, 512, 96); x.fillStyle = letterOp(kleur); x.textAlign = 'center'; x.textBaseline = 'middle';
+        let px = 58; x.font = `600 ${px}px "IBM Plex Sans", system-ui, sans-serif`; const t = (naam || '').toUpperCase();
+        while (px > 18 && x.measureText(t).width > 470) { px -= 4; x.font = `600 ${px}px "IBM Plex Sans", system-ui, sans-serif`; }
+        x.fillText(t, 256, 50);
+        const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4; afval.push(tx);
+        const m = new T.MeshBasicMaterial({ map: tx }); afval.push(m); beelden.set(sleutel, m); return m;
+      };
+      for (const d of scene.doeken) {
+        const dx = d.b[0] - d.a[0]; const dy = d.b[1] - d.a[1]; const L = Math.hypot(dx, dy); if (!(L > 0.3)) continue;
+        const mesh = voeg(new T.PlaneGeometry(L, d.z1 - d.z0), beeldVan(d.naam, d.kleur));
+        mesh.position.set((d.a[0] + d.b[0]) / 2 + d.kijkt[0] * 0.04, (d.z0 + d.z1) / 2, -((d.a[1] + d.b[1]) / 2 + d.kijkt[1] * 0.04));
+        mesh.rotation.y = Math.atan2(d.kijkt[0], -d.kijkt[1]);
+      }
+      // Hoge objecten (tenten, containers, stellingen) als blokken op hun hoogte.
+      const blokMat = mat('#F1F3F5'); const randMat = new T.LineBasicMaterial({ color: 0xAEB7C2 }); afval.push(randMat);
+      for (const o of scene.objecten) {
+        const vorm = new T.Shape(); o.ring.forEach((q, i) => (i ? vorm.lineTo(q[0], q[1]) : vorm.moveTo(q[0], q[1])));
+        const g = new T.ExtrudeGeometry(vorm, { depth: o.H, bevelEnabled: false }); g.rotateX(-Math.PI / 2);
+        voeg(g, blokMat);
+        const e = new T.EdgesGeometry(g); afval.push(e); s3.add(new T.LineSegments(e, randMat));
+      }
+      // Renners op ware lengte (1,75 m).
+      const rm = mat('#1F2937');
+      for (const q of scene.renners) {
+        const lijf = voeg(new T.CylinderGeometry(0.2, 0.22, 1.4, 10), rm); lijf.position.set(q[0], 0.7, -q[1]);
+        const hoofd = voeg(new T.SphereGeometry(0.14, 12, 10), rm); hoofd.position.set(q[0], 1.6, -q[1]);
+      }
+      const camera = new T.PerspectiveCamera(30, b / h, 0.3, R * 3); camera.position.set(0, scene.h, 0);
+      const teken = () => {
+        if (weg) return;
+        const { zoom: z, draai: dr } = kijk.current; const br = ((scene.richting + dr) * Math.PI) / 180; const ver = Math.max(15, Math.min(60, R * 0.25));
+        camera.fov = verticaleHoek(Math.max(1.5, scene.hoek / z), camera.aspect); camera.updateProjectionMatrix();
+        camera.lookAt(Math.sin(br) * ver, 0.8, -Math.cos(br) * ver);
+        renderer.render(s3, camera);
+      };
+      const maat = () => { if (weg || !houder.current) return; const w = Math.max(320, vak.clientWidth); const hh = Math.max(180, vak.clientHeight); renderer.setSize(w, hh, false); camera.aspect = w / hh; teken(); };
+      const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(maat) : null; ro?.observe(vak);
+      drie.current = { renderer, teken }; teken();
+      opruim = () => { ro?.disconnect(); for (const x of afval) { try { x.dispose?.(); } catch {} } try { renderer.dispose(); renderer.domElement.remove(); } catch {} drie.current = null; };
+      if (weg) opruim();
+    })();
+    return () => { weg = true; opruim(); };
+  }, [scene]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { drie.current?.teken(); }, [zoom, draai]);
+
+  // Slepen = draaien, scrollen = zoomen (alleen kijken).
+  const sleep = useRef(null);
+  const neer = (e) => { sleep.current = { x: e.clientX, d: draai }; e.currentTarget.setPointerCapture?.(e.pointerId); };
+  const beweeg = (e) => { if (!sleep.current || !cam) return; const b = houder.current?.clientWidth || 800; setDraai(sleep.current.d - ((e.clientX - sleep.current.x) / b) * (cam.hoek / zoom)); };
+  const los = () => { sleep.current = null; };
+  const wiel = (e) => setZoom((z) => Math.max(1, Math.min(12, z * (e.deltaY < 0 ? 1.1 : 1 / 1.1))));
+  const bewaar = () => {
+    const c = drie.current?.renderer?.domElement; if (!c) return;
+    drie.current.teken();
+    c.toBlob((blob) => { if (!blob) return; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Camerabeeld ${[planNaam, cam.naam].filter(Boolean).join(' ')}.png`.replace(/[\\/:*?"<>|]/g, ' '); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }, 'image/png');
+  };
+  useEffect(() => { const t = (e) => { if (e.key === 'Escape') onSluit(); if (e.key === 'ArrowRight' && !/INPUT|SELECT/.test(e.target?.tagName || '')) kies(1); if (e.key === 'ArrowLeft' && !/INPUT|SELECT/.test(e.target?.tagName || '')) kies(-1); }; window.addEventListener('keydown', t); return () => window.removeEventListener('keydown', t); }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!cam) return null;
+  const partners = (r?.partners || []).filter((x) => (cam.inBeeld?.[x.id] || 0) > 0);
+  return (
+    <div className="fm-ws fm-ib-beeld" role="dialog" aria-label={`Camerabeeld van ${cam.naam}`}>
+      <div className="fm-ws-kop">
+        <button type="button" className="fm-knop" onClick={onSluit}><Icoon naam="terug" maat={14} /> Terug naar de kaart</button>
+        <strong>Camerabeeld · {cam.naam}</strong>
+        <span className="fm-sub">{[cam.lens || null, `Lens op ${komma(Math.round(cam.h * 100) / 100)} m`, `Beeldhoek ${komma(Math.round((cam.hoek / zoom) * 10) / 10)}°`].filter(Boolean).join(' · ')}</span>
+        <span style={{ flex: 1 }} />
+        <button type="button" className="fm-knop" aria-label="Vorige camera" onClick={() => kies(-1)}><Icoon naam="chevronlinks" maat={14} /></button>
+        <select aria-label="Camera" value={cam.id} onChange={(e) => { setId(e.target.value); setZoom(1); setDraai(0); }}>{cams.map((c) => <option key={c.id} value={c.id}>{c.naam}</option>)}</select>
+        <button type="button" className="fm-knop" aria-label="Volgende camera" onClick={() => kies(1)}><Icoon naam="chevronrechts" maat={14} /></button>
+        <label className="fm-ib-zoom">Zoom<input type="range" min="1" max="12" step="0.1" value={zoom} onChange={(e) => setZoom(Number(e.target.value))} /><b>{komma(Math.round(zoom * 10) / 10)}×</b></label>
+        <button type="button" className="fm-knop" onClick={() => { setZoom(1); setDraai(0); }}>Beginstand</button>
+        <button type="button" className="fm-knop zwart" onClick={bewaar}><Icoon naam="fotocamera" maat={14} /> Beeld bewaren als PNG</button>
+      </div>
+      <div className="fm-ib-beeldvak">
+        <div className="fm-ib-kader" ref={houder} onPointerDown={neer} onPointerMove={beweeg} onPointerUp={los} onPointerCancel={los} onWheel={wiel}>
+          {fout && <div className="fm-ib-fout">{fout}</div>}
+        </div>
+      </div>
+      <div className="fm-ib-voet">
+        <span>Slepen = draaien · scrollen = zoomen · pijltoetsen = volgende camera · dit beeld wijzigt de camera niet</span>
+        <span style={{ flex: 1 }} />
+        {partners.length > 0 ? partners.map((x) => <span key={x.id} className="p"><b>{x.naam}</b> {meter(cam.inBeeld[x.id])}</span>) : <span>Geen doeken in beeld</span>}
+      </div>
+    </div>
+  );
+}

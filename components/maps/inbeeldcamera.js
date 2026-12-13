@@ -115,3 +115,52 @@ export function cameraGeojson(res, gekozenId = null) {
   }
   return f;
 }
+
+// Stap 5: wat er in het camerabeeld getekend wordt, in meter rond de camera (x = oost, y = noord, z = hoogte).
+// Alleen wat binnen het bereik ligt (met wat marge), zodat het beeld licht blijft.
+export function cameraScene({ cam, r, items, elementenMap }) {
+  const S = stelsel(cam.pos); const R = cam.bereik + 30; const binnen = (q) => Math.hypot(q[0], q[1]) <= R;
+  const el = (it) => (it.element_id ? elementenMap?.get(it.element_id) : null);
+  const plat = (it, e) => (it?.velden?.vloer != null ? !!it.velden.vloer : !!(e?.eigenschappen?.vloer ?? e?.eigenschappen?.module));
+  const hoog = (it, e) => Number(it?.velden?.hoogte) || Number(e?.hoogte_m) || 0;
+  const scene = { parcours: [], hekken: [], doeken: [], objecten: [], renners: [], h: cam.h, richting: cam.richting, hoek: cam.hoek };
+  // Het parcours als lint; stukken buiten bereik vallen weg.
+  if (r?.lijn) {
+    let stuk = [];
+    for (const c of r.lijn.coordinates) { const q = S.naar(c); if (binnen(q)) stuk.push(q); else { if (stuk.length > 1) scene.parcours.push(stuk); stuk = []; } }
+    if (stuk.length > 1) scene.parcours.push(stuk);
+  }
+  const partner = new Map((r?.partners || []).map((x) => [x.id, x]));
+  for (const a of r?.afsluitingen || []) {
+    const pts = a.monsters.map((x) => S.naar(x.c)); const H = a.drager === 'heras' ? 2 : a.drager === 'schuin' ? 0.95 : a.drager === 'drape' ? 3 : 1.1;
+    for (let i = 1; i < pts.length; i++) { if (!binnen(pts[i]) || Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) > 6) continue; scene.hekken.push({ a: pts[i - 1], b: pts[i], H, drager: a.drager }); }
+  }
+  for (const d of r?.doekStukken || []) {
+    const pts = d.c.map(S.naar); if (!binnen(pts[0])) continue;
+    const a = r.afsluitingen.find((x) => x.id === d.id); const top = Math.max(0.5, Math.min((a?.regel?.hoogte || 1.1), a?.drager === 'heras' ? 2 : 3) - 0.08);
+    // Het vakje ligt op de kaart 0,8 m naast de lijn; in het beeld hangt het tegen het hek (6 cm ervoor).
+    const terug = d.kijkt ? [d.kijkt[0] * 0.74, d.kijkt[1] * 0.74] : [0, 0];
+    scene.doeken.push({ a: [pts[0][0] - terug[0], pts[0][1] - terug[1]], b: [pts[pts.length - 1][0] - terug[0], pts[pts.length - 1][1] - terug[1]], z0: 0.12, z1: top, kleur: d.kleur, naam: partner.get(d.p)?.naam || '', kijkt: d.kijkt || [0, 0] });
+  }
+  for (const it of items || []) {
+    if (it.verborgen || it.id === cam.id || it.geometrie?.type !== 'Polygon' || !it.element_id) continue;
+    const e = el(it); const H = hoog(it, e); if (plat(it, e) || H < 0.5) continue;
+    const ring = it.geometrie.coordinates[0].map(S.naar); if (!ring.some(binnen)) continue;
+    scene.objecten.push({ ring, H: Math.min(H, 30), naam: it.naam || e?.naam || '' });
+  }
+  // Drie renners op het parcours waar de camera naar kijkt, op ware lengte (1,75 m).
+  const dr = [Math.sin((cam.richting * Math.PI) / 180), Math.cos((cam.richting * Math.PI) / 180)]; const kandidaten = [];
+  for (const stuk of scene.parcours) for (let i = 1; i < stuk.length; i++) {
+    const L = Math.hypot(stuk[i][0] - stuk[i - 1][0], stuk[i][1] - stuk[i - 1][1]); const n = Math.max(1, Math.round(L / 5));
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n; const m = [stuk[i - 1][0] + (stuk[i][0] - stuk[i - 1][0]) * t, stuk[i - 1][1] + (stuk[i][1] - stuk[i - 1][1]) * t]; const D = Math.hypot(m[0], m[1]);
+      if (D < 8 || D > cam.bereik) continue;
+      if ((m[0] * dr[0] + m[1] * dr[1]) / D > Math.cos((cam.hoek * Math.PI) / 360)) kandidaten.push({ p: m, D });
+    }
+  }
+  kandidaten.sort((x, y) => x.D - y.D);
+  for (const k of [0, Math.floor(kandidaten.length / 3), Math.floor((2 * kandidaten.length) / 3)]) if (kandidaten[k] && !scene.renners.some((x) => x === kandidaten[k].p)) scene.renners.push(kandidaten[k].p);
+  return scene;
+}
+// Verticale beeldhoek (graden) van een 16:9-beeld bij een horizontale hoek.
+export const verticaleHoek = (hor, verhouding = 16 / 9) => (2 * Math.atan(Math.tan((hor * Math.PI) / 360) / verhouding) * 180) / Math.PI;

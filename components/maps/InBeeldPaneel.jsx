@@ -240,7 +240,7 @@ export function InBeeldDetail({ plan, r, item, schrijven, onWijzigItem }) {
 }
 
 // Rechts bij een camera: type, opstelling, hoogte, richting, beeldhoek en bereik, en wat ze per partner in beeld heeft.
-export function InBeeldCamera({ cam, item, r, schrijven, onWijzigItem }) {
+export function InBeeldCamera({ cam, item, r, schrijven, onWijzigItem, onBeeld = null }) {
   const tv = item.velden?.tvcamera || {};
   const zet = (patch) => {
     const n = { ...tv, ...patch };
@@ -275,6 +275,11 @@ export function InBeeldCamera({ cam, item, r, schrijven, onWijzigItem }) {
       {r?.partners.length > 0 && (
         <Blok titel="In beeld" vast teller={meter(cam.totaal)}>
           {r.partners.map((x) => <Rij key={x.id} label={x.naam} waarde={meter(cam.inBeeld[x.id] || 0)} />)}
+        </Blok>
+      )}
+      {onBeeld && (
+        <Blok titel="Camerabeeld" vast info="Door de lens van deze camera kijken: het parcours, de afsluitingen met hun doeken en wat ervoor staat. Draaien en zoomen in het beeld verandert de camera niet.">
+          <button type="button" className="fm-knop zwart" onClick={() => onBeeld(cam.id)}>Camerabeeld openen</button>
         </Blok>
       )}
     </div>

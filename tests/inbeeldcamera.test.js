@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parcoursRollen } from '../components/maps/parcoursrol';
-import { camerasVan, cameraBeeld, cameraGeojson, lensBeeld } from '../components/maps/inbeeldcamera';
+import { camerasVan, cameraBeeld, cameraGeojson, lensBeeld, cameraScene, verticaleHoek } from '../components/maps/inbeeldcamera';
 
 const KX = Math.cos((51 * Math.PI) / 180) * 111320; const KY = 110540;
 const p = (x, y) => [4 + x / KX, 51 + y / KY];
@@ -48,5 +48,18 @@ describe('inbeeldcamera', () => {
     expect(beeld([parcours, hek, camera(30, -10), vlak('b', 'bak', 20, -8, 40, -7)]).totaal).toBe(10);
     const f = cameraGeojson(vrij, 'c1');
     expect(f.map((x) => x.properties.soort)).toEqual(['veld', 'camera']); expect(f[0].properties.gekozen).toBe(1);
+  });
+  it('maakt de scene voor het camerabeeld: parcours, hekken, doeken, objecten en renners binnen bereik', () => {
+    const items = [parcours, hek, camera(30, -10), vlak('t', 'tent', 60, 8, 70, 18), vlak('ver', 'tent', 900, 0, 910, 10)];
+    const r = parcoursRollen({ items, lagen: [], elementenMap: em, inst });
+    const cam = camerasVan(items, em)[0];
+    const s = cameraScene({ cam, r, items, elementenMap: em });
+    expect(s.parcours.length).toBe(1); expect(s.hekken.length).toBeGreaterThan(20);
+    expect(s.doeken).toHaveLength(8); expect(s.doeken[0]).toMatchObject({ naam: 'Ethias', kleur: '#1D4ED8' });
+    // Het doek hangt tegen het hek op 4 m ten noorden van het parcours, dus 14 m voor de camera (die op -10 staat).
+    expect(s.doeken[0].a[1]).toBeGreaterThan(13.8); expect(s.doeken[0].a[1]).toBeLessThan(14.1);
+    expect(s.objecten).toHaveLength(1); expect(s.objecten[0].H).toBeCloseTo(4.6, 2);
+    expect(s.renners.length).toBeGreaterThan(0); expect(s.h).toBeCloseTo(1.45, 2);
+    expect(verticaleHoek(50)).toBeCloseTo(29.4, 0);
   });
 });

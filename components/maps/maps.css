@@ -4464,3 +4464,16 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 .fm-ib-partner .fm-label { align-self: flex-start; }
 .fm-ib-partnerveld { display: flex; flex-direction: column; gap: 10px; margin: 0 12px; }
 .fm-ib-partnerveld input[type="color"] { width: 100%; height: 34px; padding: 2px; box-sizing: border-box; }
+
+/* In beeld, stap 5: het camerabeeld. Donker vak met het beeld in 16:9, kop zoals de bouwers. */
+.fm-ib-beeld .fm-ws-kop { flex-wrap: wrap; row-gap: 8px; }
+.fm-ib-beeld .fm-ws-kop select { height: 34px; min-width: 160px; }
+.fm-ib-zoom { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--fm-grijs); }
+.fm-ib-zoom input { width: 140px; }
+.fm-ib-zoom b { min-width: 36px; color: var(--fm-zwart); font-variant-numeric: tabular-nums; }
+.fm-ib-beeldvak { flex: 1; min-height: 0; background: #1F2937; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.fm-ib-kader { position: relative; aspect-ratio: 16 / 9; max-width: 100%; max-height: 100%; height: 100%; background: #DCE7F2; border: 1px solid #000; overflow: hidden; cursor: grab; touch-action: none; }
+.fm-ib-kader:active { cursor: grabbing; }
+.fm-ib-fout { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--fm-zwart); }
+.fm-ib-voet { display: flex; align-items: center; gap: 16px; padding: 8px 16px; border-top: 1px solid var(--fm-rand); font-size: 12px; color: var(--fm-grijs); flex-wrap: wrap; }
+.fm-ib-voet .p b { color: var(--fm-zwart); }
