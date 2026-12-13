@@ -89,6 +89,11 @@ describe('inbeeldcamera', () => {
     const ys = s.publiek.map((q) => q[1] - 10); // terug naar het stelsel van het parcours (camera op y = -10)
     expect(ys.some((y) => y < -3)).toBe(true);
     expect(ys.some((y) => y > -3 && y < 15)).toBe(false); // niet op de twee doorgangen, niet in de strook ertussen
+    // Een vlak Geen publiek ten zuiden van het parcours (rond de camera): daar staat niemand meer.
+    const geen = { ...vlak('g', null, 20, -12, 80, -3.2), velden: { parcours: { rol: 'geenpubliek' } } }; delete geen.element_id;
+    const s2 = cameraScene({ cam: camerasVan(items, em)[0], r, items: [...items, geen], elementenMap: em });
+    expect(s2.publiek.some((q) => q[0] > -30 && q[0] < 30 && q[1] - 10 < -3)).toBe(false);
+    expect(s2.publiek.length).toBeGreaterThan(0);
   });
   it('verschuift een doek in een bocht loodrecht op de lijn, met verstek', () => {
     // Haakse bocht: naar het oosten en dan naar het noorden; het doek hangt aan de binnenkant (noordwest).

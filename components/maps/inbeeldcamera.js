@@ -305,6 +305,8 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
   };
   const toeval = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
   const inRing = (q, ring) => { let inn = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i]; const b = ring[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < ((b[0] - a[0]) * (q[1] - a[1])) / (b[1] - a[1] || 1e-9) + a[0]) inn = !inn; } return inn; };
+  // Vlakken Geen publiek (rol op het item), zoals bij de indeling van de zones.
+  const verboden = (items || []).filter((x) => !x.verborgen && x.velden?.parcours?.rol === 'geenpubliek' && x.geometrie?.type === 'Polygon').map((x) => x.geometrie.coordinates[0].map(S.naar));
   for (const a of r?.afsluitingen || []) {
     if (a.brug || a.publiekUit || a.drager === 'heras' || scene.publiek.length > 4000) continue;
     for (const x of a.opLijn || []) {
@@ -313,7 +315,7 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
       if (straal(c, weg, 8) < 8) continue;
       for (const [rij, kans] of [[0.55, 0.8], [1.25, 0.4]]) for (const o of [-0.85, 0, 0.85]) {
         const q = [c[0] + t[0] * o + weg[0] * rij, c[1] + t[1] * o + weg[1] * rij]; const v = toeval(q[0], q[1]);
-        if (v > kans || Math.hypot(q[0], q[1]) < 2 || opParcours(q) || scene.objecten.some((ob) => inRing(q, ob.ring))) continue; // niet voor de lens
+        if (v > kans || Math.hypot(q[0], q[1]) < 2 || opParcours(q) || verboden.some((v) => inRing(q, v)) || scene.objecten.some((ob) => inRing(q, ob.ring))) continue; // niet voor de lens
         const j = toeval(q[1], q[0]) - 0.5;
         scene.publiek.push([q[0] + t[0] * j * 0.4, q[1] + t[1] * j * 0.4, 1.6 + toeval(q[0] + 1, q[1]) * 0.3, Math.floor(toeval(q[0], q[1] + 1) * 8)]);
       }
