@@ -211,4 +211,16 @@ describe('parcoursrol', () => {
     expect(doekenVan([na], id).huidig).toHaveLength(1);
     expect(metDoeken(na, id, []).velden.parcours).toBeUndefined();
   });
+  it('een haarspeld binnen één vak: het doek wordt gesplitst en hangt telkens aan de parcourskant', () => {
+    const inst = { afstand: 15, hoek: 25, partners: [{ id: 'eth', naam: 'Ethias', kleur: '#1D4ED8' }] };
+    // Het hek loopt naar het oosten (parcours rechts, ten zuiden) en keert op 12 m om naar het westen (parcours links).
+    const haar = { id: 'h', element_id: 'hek', geometrie: { type: 'LineString', coordinates: [p(0, 4), p(12, 4), p(0, 5)] }, velden: { parcours: { doeken: [{ p: 'eth', van: 10, tot: 15, zijde: 'parcours' }] } } };
+    const r = parcoursRollen({ items: [parcours, haar], lagen: [], elementenMap, inst });
+    const st = r.doekStukken.filter((d) => d.id === 'h');
+    expect(st.length).toBe(2);
+    // Eerste stuk (oostwaarts): parcours rechts van de lijn; tweede (westwaarts): links. Beide wijzen naar het zuiden.
+    expect(st[0].zk).toBe(1); expect(st[1].zk).toBe(-1);
+    expect(st.every((d) => d.kijkt[1] < -0.9)).toBe(true);
+    expect(st[0].len + st[1].len).toBeCloseTo(5, 5);
+  });
 });

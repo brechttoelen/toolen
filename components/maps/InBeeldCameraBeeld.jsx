@@ -150,7 +150,9 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
         let pts = d.pts && d.pts.length > 1 ? d.pts : [d.a, d.b];
         const dx = pts[pts.length - 1][0] - pts[0][0]; const dy = pts[pts.length - 1][1] - pts[0][1];
         let basis = d.basis && d.basis.length === pts.length ? d.basis : null;
-        if ((d.kijkt[0] * dy - d.kijkt[1] * dx) <= 0) { pts = [...pts].reverse(); if (basis) basis = [...basis].reverse(); }
+        // Van op het parcours gezien van links naar rechts: zk = aan welke kant van de punten het parcours ligt (in een bocht
+        // niet de rechte van begin naar einde, die kan dan omklappen).
+        if (d.zk ? d.zk < 0 : (d.kijkt[0] * dy - d.kijkt[1] * dx) <= 0) { pts = [...pts].reverse(); if (basis) basis = [...basis].reverse(); }
         const lengtes = [0]; for (let i = 1; i < pts.length; i++) lengtes.push(lengtes[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
         const L = lengtes[lengtes.length - 1]; if (!(L > 0.3)) continue;
         const pos = []; const uv = []; const idx = [];

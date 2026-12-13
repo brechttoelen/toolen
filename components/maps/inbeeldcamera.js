@@ -203,7 +203,7 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
     const k = d.kijkt || [0, 0]; const ruw = (d.lijn || d.c).map(S.naar); if (!binnen(ruw[0]) && !binnen(ruw[ruw.length - 1])) continue;
     const pts = naastLijn(ruw, k, 0.05);
     const a = r.afsluitingen.find((x) => x.id === d.id); const top = Math.max(0.5, Math.min((a?.regel?.hoogte || 1.1), a?.drager === 'heras' ? 2 : 3) - 0.08);
-    scene.doeken.push({ brug: a?.brug || null, hs: d.hs || null, a: pts[0], b: pts[pts.length - 1], pts, z0: a?.brug ? 0.1 : 0.12, z1: a?.brug ? 1.05 : top, kleur: d.kleur, naam: partner.get(d.p)?.naam || '', beeld: partner.get(d.p)?.beeld || null, kijkt: k });
+    scene.doeken.push({ zk: d.zk || 0, brug: a?.brug || null, hs: d.hs || null, a: pts[0], b: pts[pts.length - 1], pts, z0: a?.brug ? 0.1 : 0.12, z1: a?.brug ? 1.05 : top, kleur: d.kleur, naam: partner.get(d.p)?.naam || '', beeld: partner.get(d.p)?.beeld || null, kijkt: k });
   }
   for (const it of items || []) {
     if (it.verborgen || it.id === cam.id || it.geometrie?.type !== 'Polygon' || !it.element_id) continue;

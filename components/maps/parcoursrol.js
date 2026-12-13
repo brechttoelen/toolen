@@ -240,8 +240,9 @@ export function hoofdParcours(items, lagen) {
   return { item: langste, voorstel: true, varianten: uitLaag.filter((x) => x.id !== langste.id) };
 }
 
-// Aan welke kant van de lijn (in de tekenrichting) het doek hangt: 1 = rechts, -1 = links (voor de verschuiving op de kaart).
-function zijKant(pts, k) { const a = pts[0]; const b = pts[pts.length - 1]; const dx = b[0] - a[0]; const dy = b[1] - a[1]; return dy * k[0] - dx * k[1] >= 0 ? 1 : -1; }
+// De richting naar de parcourskant op het eerste stuk van het doek (links = 1, rechts = -1 van de lijn): in een bocht
+// telt de lijn op die plek, niet de rechte van begin naar einde. zk op het doek: 1 = rechts, -1 = links (kaart, camerabeeld).
+function kantNormaal(pts, zl) { const a = pts[0]; const b = pts[1] || pts[0]; const dx = b[0] - a[0]; const dy = b[1] - a[1]; const L = Math.hypot(dx, dy) || 1; return [(-dy / L) * zl, (dx / L) * zl]; }
 // Hoogte van het dek onder een leuning van een brug op l meter langs die leuning.
 function opHoogte(a, l) { const s = a.ml.som; const h = a.hoogtes; for (let i = 1; i < s.length; i++) if (l <= s[i] + 1e-6) { const t = s[i] > s[i - 1] ? (l - s[i - 1]) / (s[i] - s[i - 1]) : 0; return (h[i - 1] ?? 0) + ((h[i] ?? 0) - (h[i - 1] ?? 0)) * Math.max(0, Math.min(1, t)); } return h[h.length - 1] ?? 0; }
 
@@ -340,7 +341,9 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
       if (!q || q.d > maxD || q.d < 0.2) continue;
       if (Math.abs(r[0] * q.r[0] + r[1] * q.r[1]) < maxHoek) continue;
       const qp = puntOp(P, q.m).p; const nl = Math.hypot(qp[0] - p[0], qp[1] - p[1]) || 1;
-      raak.push({ m: q.m, l: ((k + 0.5) * ml.L) / n, d: q.d, kant: q.kruis > 0 ? 'links' : 'rechts', c: S.terug(p), p, naar: [(qp[0] - p[0]) / nl, (qp[1] - p[1]) / nl] });
+      const naar = [(qp[0] - p[0]) / nl, (qp[1] - p[1]) / nl];
+      // zl: ligt het parcours links (1) of rechts (-1) van de lijn, in haar eigen richting op deze plek.
+      raak.push({ m: q.m, l: ((k + 0.5) * ml.L) / n, d: q.d, kant: q.kruis > 0 ? 'links' : 'rechts', c: S.terug(p), p, naar, zl: r[0] * naar[1] - r[1] * naar[0] >= 0 ? 1 : -1 });
     }
     const langs = (raak.length * ml.L) / n;
     if (rol !== 'afsluiting' && (raak.length / n < 0.5 || langs < VAK)) continue;
@@ -439,7 +442,19 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
         const pts = lijnL.map((l) => puntOpLijn(a, l)).filter(Boolean);
         if (pts.length < 2) continue;
         m += v1 - v0;
-        doekStukken.push({ id: a.id, p: d.p, kleur: pt.kleur || '#1D4ED8', zijde: d.zijde, len: v1 - v0, kijkt: [in0[0].naar[0] * teken, in0[0].naar[1] * teken], lijn: pts.map((x) => S.terug(x.p)), zk: zijKant(pts.map((x) => x.p), [in0[0].naar[0] * teken, in0[0].naar[1] * teken]), hs: a.hoogtes ? lijnL.map((l) => opHoogte(a, l)) : null, c: pts.map((x) => S.terug([x.p[0] + x.naar[0] * teken * 0.8, x.p[1] + x.naar[1] * teken * 0.8])) });
+        // Aan welke kant van de lijn ligt het parcours, op elk punt (het dichtste meetpunt): in een haarspeld die binnen
+        // dit vak omkeert, wisselt dat. Daar splitsen we het doek, zodat elk stuk aan zijn eigen parcourskant hangt.
+        const zlVan = (l) => { let b = a.opLijn[0]; for (const y of a.opLijn) if (Math.abs(y.l - l) < Math.abs(b.l - l)) b = y; return b.zl || 1; };
+        const zls = lijnL.map(zlVan); const hs = a.hoogtes ? lijnL.map((l) => opHoogte(a, l)) : null;
+        let i0 = 0;
+        for (let i = 1; i <= pts.length; i++) {
+          if (i < pts.length && zls[i] === zls[i0]) continue;
+          const e = Math.min(pts.length - 1, i); const sub = pts.slice(i0, e + 1); if (sub.length >= 2) {
+            const zl = zls[i0]; const len = lijnL[e] - lijnL[i0];
+            doekStukken.push({ id: a.id, p: d.p, kleur: pt.kleur || '#1D4ED8', zijde: d.zijde, len, lijn: sub.map((x) => S.terug(x.p)), zk: -zl, kijkt: kantNormaal(sub.map((x) => x.p), zl), hs: hs ? hs.slice(i0, e + 1) : null, c: sub.map((x) => S.terug([x.p[0] + x.naar[0] * teken * 0.8, x.p[1] + x.naar[1] * teken * 0.8])) });
+          }
+          i0 = e;
+        }
       }
       if (!(m > 0)) continue;
       pt.gehangen += m; pt.stukken += 1; pt.perDoek[a.regel.doek] = (pt.perDoek[a.regel.doek] || 0) + m; a.hangt += m;
