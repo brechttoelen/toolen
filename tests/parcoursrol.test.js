@@ -70,7 +70,8 @@ describe('parcoursrol', () => {
   it('vindt een brug bij het parcours en maakt de kaartlaag', () => {
     const brug = { id: 'b', naam: 'Rennersbrug', geometrie: { type: 'Point', coordinates: p(50, 3) } };
     const ver = { id: 'b2', naam: 'Voetgangersbrug', geometrie: { type: 'Point', coordinates: p(50, 80) } };
-    const b = parcoursRollen({ items: [...items, brug, ver], lagen: [], elementenMap });
+    const kabel = { id: 'k', naam: 'Kabelbrug 3 kanalen', geometrie: { type: 'Point', coordinates: p(30, 0) } };
+    const b = parcoursRollen({ items: [...items, brug, ver, kabel], lagen: [], elementenMap });
     expect(b.bruggen.map((x) => x.id)).toEqual(['b']);
     expect(Math.round(b.bruggen[0].m)).toBe(50);
     const g = inbeeldGeojson(r, items);

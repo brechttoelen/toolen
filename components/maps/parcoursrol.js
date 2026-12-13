@@ -16,7 +16,8 @@ const isParcoursNaam = (l) => /parcours|omloop|wedstrijd|koers/i.test(l?.naam ||
 const STAP = 2.5; // monsters langs een hekkenlijn (een nadar is 2,5 m)
 const VAK = 5; // het parcours in vakken van 5 m, per kant
 const isHekStandaard = (el) => !!el && ((el.tekenwijze === 'lijn' && /hek|afsluit|barrier|nadar|heras/i.test(`${el.categorie || ''} ${el.naam || ''}`)) || el.eigenschappen?.drager === 'hek');
-const isBrugStandaard = (it, el) => /brug/i.test(`${it?.naam || ''} ${el?.naam || ''}`) || Object.values(it?.velden?.stelling?.vakken || {}).some((v) => v?.doorgang);
+// Een kabelbrug of kabelgoot is geen brug over het parcours.
+const isBrugStandaard = (it, el) => { const n = `${it?.naam || ''} ${el?.naam || ''}`; return (/brug/i.test(n) && !/kabel|goot/i.test(n)) || Object.values(it?.velden?.stelling?.vakken || {}).some((v) => v?.doorgang); };
 
 function stelsel(ref) {
   const k = Math.cos((ref[1] * Math.PI) / 180) * 111320; const ky = 110540;
