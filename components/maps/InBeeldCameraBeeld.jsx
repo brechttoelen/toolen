@@ -40,8 +40,8 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       vak.appendChild(renderer.domElement);
       const R = (cam.bereik || 120) + 30; const lucht = new T.Color('#DCE7F2');
       const s3 = new T.Scene(); s3.background = lucht; s3.fog = new T.Fog(lucht, R * 0.9, R * 2.4);
-      s3.add(new T.HemisphereLight(0xffffff, 0x9aa39a, 1.05));
-      const zon = new T.DirectionalLight(0xffffff, 1.2); zon.position.set(60, 120, 40); s3.add(zon);
+      s3.add(new T.HemisphereLight(0xffffff, 0xb8bfb6, 2.6));
+      const zon = new T.DirectionalLight(0xffffff, 1.6); zon.position.set(60, 120, 40); s3.add(zon);
       const afval = [];
       const mat = (kleur, extra = {}) => { const m = new T.MeshLambertMaterial({ color: kleur, ...extra }); afval.push(m); return m; };
       const voeg = (geo, m) => { afval.push(geo); const mesh = new T.Mesh(geo, m); s3.add(mesh); return mesh; };
@@ -63,7 +63,7 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       // Hekken: één doos per stuk, als instanties.
       if (scene.hekken.length) {
         const g = new T.BoxGeometry(1, 1, 1); afval.push(g);
-        const im = new T.InstancedMesh(g, mat('#D7DBE0'), scene.hekken.length); const M = new T.Matrix4(); const Q = new T.Quaternion(); const Y = new T.Vector3(0, 1, 0);
+        const im = new T.InstancedMesh(g, mat('#E5E7EB'), scene.hekken.length); const M = new T.Matrix4(); const Q = new T.Quaternion(); const Y = new T.Vector3(0, 1, 0);
         scene.hekken.forEach((hk, i) => {
           const dx = hk.b[0] - hk.a[0]; const dy = hk.b[1] - hk.a[1]; const L = Math.hypot(dx, dy) || 0.1;
           Q.setFromAxisAngle(Y, Math.atan2(dy, dx));
