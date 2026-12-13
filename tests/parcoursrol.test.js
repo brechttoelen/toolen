@@ -223,4 +223,35 @@ describe('parcoursrol', () => {
     expect(st.every((d) => d.kijkt[1] < -0.9)).toBe(true);
     expect(st[0].len + st[1].len).toBeCloseTo(5, 5);
   });
+  it('een doek kan tot in de hoek hangen, ook waar het parcours zelf de bocht maakt', () => {
+    const inst = { afstand: 15, hoek: 25, partners: [{ id: 'eth', naam: 'Ethias', kleur: '#1D4ED8' }] };
+    const bocht = lijn('pb', [0, 0], [50, 0], { velden: { parcours: { rol: 'parcours', hoofd: true } } });
+    bocht.geometrie.coordinates.push(p(50, -50));
+    const buiten = { id: 'b', element_id: 'hek', geometrie: { type: 'LineString', coordinates: [p(0, 4), p(54, 4), p(54, -50)] } };
+    const r = parcoursRollen({ items: [bocht, buiten], lagen: [], elementenMap, inst });
+    // Vlak na de hoek, op het been naar het zuiden: het dichtste punt is de bochtpunt van het parcours.
+    expect(doekTreffer(r, p(54, 2), 3)).toMatchObject({ id: 'b', mag: true });
+    expect(doekTreffer(r, p(52, 4), 3)).toMatchObject({ id: 'b', mag: true });
+    // Het hek loopt voorbij de bochtpunt van het parcours (dat er schuin van wegdraait): de laatste meters zijn dwars
+    // op het dichtste stuk parcours, maar liggen in het verlengde van wat wel langs het parcours ligt.
+    const schuin = lijn('ps', [30, 55], [0, 40], { velden: { parcours: { rol: 'parcours', hoofd: true } } });
+    schuin.geometrie.coordinates.push(p(0, 0));
+    const langs = hek('l', [-5, 0], [-5, 46]);
+    const r2 = parcoursRollen({ items: [schuin, langs], lagen: [], elementenMap, inst });
+    expect(doekTreffer(r2, p(-5, 44.5), 3)).toMatchObject({ id: 'l', mag: true });
+  });
+  it('in een smalle tong tussen twee doorgangen hangt elk been aan zijn eigen kant', () => {
+    const inst = { afstand: 15, hoek: 25, partners: [{ id: 'eth', naam: 'Ethias', kleur: '#1D4ED8' }] };
+    const heen = lijn('pu', [0, 0], [100, 0], { velden: { parcours: { rol: 'parcours', hoofd: true } } });
+    heen.geometrie.coordinates.push(p(100, 20), p(0, 20));
+    // Tong: been A op 8 m (naar het oosten), been B op 9,5 m (terug naar het westen). Been B ligt dichter bij de
+    // heenweg (9,5 m) dan bij de terugweg (10,5 m), maar kijkt door been A heen: het hoort bij de terugweg.
+    const tong = { id: 't', element_id: 'hek', geometrie: { type: 'LineString', coordinates: [p(10, 8), p(80, 8), p(80, 9.5), p(10, 9.5)] }, velden: { parcours: { doeken: [{ p: 'eth', van: 10, tot: 15, zijde: 'parcours' }, { p: 'eth', van: 80, tot: 85, zijde: 'parcours' }] } } };
+    const r = parcoursRollen({ items: [heen, tong], lagen: [], elementenMap, inst });
+    const st = r.doekStukken.filter((d) => d.id === 't');
+    const a = st.filter((d) => d.lijn[0][1] < 51 + 8.5 / KY); const b = st.filter((d) => d.lijn[0][1] > 51 + 9 / KY);
+    expect(a.length).toBeGreaterThan(0); expect(b.length).toBeGreaterThan(0);
+    expect(a.every((d) => d.kijkt[1] < -0.9)).toBe(true); // been A naar de heenweg (zuid)
+    expect(b.every((d) => d.kijkt[1] > 0.9)).toBe(true); // been B naar de terugweg (noord)
+  });
 });

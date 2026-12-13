@@ -328,22 +328,67 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
   const vakken = new Map();
   const zet = (kant, i, id, d) => { const k = `${kant}:${i}`; if (!vakken.has(k)) vakken.set(k, new Map()); const m = vakken.get(k); if (!m.has(id) || d < m.get(id)) m.set(id, d); };
   const afsluitingen = [];
+  // Alle hekkenlijnen als muurtjes (rooster van 10 m): een doek kijkt niet door een ander hek heen naar het parcours.
+  // Zo hangt in een smalle tong tussen twee doorgangen elk been aan zijn eigen kant, niet aan de kant van het dichtste stuk.
+  const ROOSTER = 10; const muren = new Map();
+  for (const it of items || []) {
+    if (it.id === hoofd.id || it.verborgen || it.geometrie?.type !== 'LineString') continue;
+    const rl = rolVan(it); if (rl === 'parcours' || rl === 'geen' || (rl !== 'afsluiting' && !isHek(el(it)))) continue;
+    const pts = it.geometrie.coordinates.map(S.naar);
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1]; const b = pts[i];
+      for (let ix = Math.floor(Math.min(a[0], b[0]) / ROOSTER); ix <= Math.floor(Math.max(a[0], b[0]) / ROOSTER); ix++)
+        for (let iy = Math.floor(Math.min(a[1], b[1]) / ROOSTER); iy <= Math.floor(Math.max(a[1], b[1]) / ROOSTER); iy++) { const k = `${ix},${iy}`; if (!muren.has(k)) muren.set(k, []); muren.get(k).push([a, b]); }
+    }
+  }
+  const geblokt = (a, b) => {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!(L > 0.6)) return false; const gezien = new Set();
+    for (let ix = Math.floor(Math.min(a[0], b[0]) / ROOSTER); ix <= Math.floor(Math.max(a[0], b[0]) / ROOSTER); ix++)
+      for (let iy = Math.floor(Math.min(a[1], b[1]) / ROOSTER); iy <= Math.floor(Math.max(a[1], b[1]) / ROOSTER); iy++) {
+        for (const m of muren.get(`${ix},${iy}`) || []) {
+          if (gezien.has(m)) continue; gezien.add(m);
+          const [c, d] = m; const rx = b[0] - a[0]; const ry = b[1] - a[1]; const sx = d[0] - c[0]; const sy = d[1] - c[1];
+          const n = rx * sy - ry * sx; if (Math.abs(n) < 1e-9) continue;
+          const t = ((c[0] - a[0]) * sy - (c[1] - a[1]) * sx) / n; const u = ((c[0] - a[0]) * ry - (c[1] - a[1]) * rx) / n;
+          if (u >= 0 && u <= 1 && t * L > 0.3 && (1 - t) * L > 0.3) return true;
+        }
+      }
+    return false;
+  };
   for (const it of [...(items || []), ...brugLeuningen(items, el)]) {
     if (it.id === hoofd.id || it.verborgen || it.geometrie?.type !== 'LineString' || rolVan(it) === 'parcours') continue;
     const rol = rolVan(it);
     if (rol === 'geen' || (rol !== 'afsluiting' && !isHek(el(it)))) continue;
     const ml = meetlat(it.geometrie.coordinates.map(S.naar));
     if (!(ml.L > 0.5)) continue;
-    const n = Math.max(1, Math.round(ml.L / STAP)); const raak = [];
+    const n = Math.max(1, Math.round(ml.L / STAP)); const raak = []; const los = [];
     for (let k = 0; k < n; k++) {
       const { p, r } = puntOp(ml, ((k + 0.5) * ml.L) / n);
-      const q = dichtste(P, p);
-      if (!q || q.d > maxD || q.d < 0.2) continue;
-      if (Math.abs(r[0] * q.r[0] + r[1] * q.r[1]) < maxHoek) continue;
-      const qp = puntOp(P, q.m).p; const nl = Math.hypot(qp[0] - p[0], qp[1] - p[1]) || 1;
+      let q = dichtste(P, p);
+      if (!q) continue;
+      let qp = puntOp(P, q.m).p;
+      // Staat er een ander hek tussen deze plek en het dichtste stuk parcours? Zoek dan het parcours aan de andere kant.
+      if (q.d <= maxD && !it._brug && geblokt(p, qp)) {
+        const links = r[0] * (qp[1] - p[1]) - r[1] * (qp[0] - p[0]) > 0; const o = links ? [r[1], -r[0]] : [-r[1], r[0]];
+        for (const sAf of [q.d, q.d * 2, maxD]) {
+          const q2 = dichtste(P, [p[0] + o[0] * sAf, p[1] + o[1] * sAf]); if (!q2) continue;
+          const qp2 = puntOp(P, q2.m).p; const links2 = r[0] * (qp2[1] - p[1]) - r[1] * (qp2[0] - p[0]) > 0;
+          if (links2 === links || geblokt(p, qp2)) continue;
+          q = { ...q2, d: Math.hypot(qp2[0] - p[0], qp2[1] - p[1]), kruis: q2.r[0] * (p[1] - qp2[1]) - q2.r[1] * (p[0] - qp2[0]) }; qp = qp2; break;
+        }
+      }
+      if (q.d > maxD || q.d < 0.2) continue;
+      // Dwars op het parcours (bv. in de hoek): onthouden; tot 5 m naast een stuk dat wel langs het parcours ligt telt
+      // het mee, zodat een doek tot in de hoek kan hangen.
+      if (Math.abs(r[0] * q.r[0] + r[1] * q.r[1]) < maxHoek) { los.push({ l: ((k + 0.5) * ml.L) / n, d: q.d, c: S.terug(p), p }); continue; }
+      const nl = Math.hypot(qp[0] - p[0], qp[1] - p[1]) || 1;
       const naar = [(qp[0] - p[0]) / nl, (qp[1] - p[1]) / nl];
       // zl: ligt het parcours links (1) of rechts (-1) van de lijn, in haar eigen richting op deze plek.
       raak.push({ m: q.m, l: ((k + 0.5) * ml.L) / n, d: q.d, kant: q.kruis > 0 ? 'links' : 'rechts', c: S.terug(p), p, naar, zl: r[0] * naar[1] - r[1] * naar[0] >= 0 ? 1 : -1 });
+    }
+    if (raak.length) for (const x of los) {
+      let b = raak[0]; for (const y of raak) if (Math.abs(y.l - x.l) < Math.abs(b.l - x.l)) b = y;
+      if (Math.abs(b.l - x.l) <= VAK) raak.push({ ...x, m: b.m, kant: b.kant, naar: b.naar, zl: b.zl, hoek: true });
     }
     const langs = (raak.length * ml.L) / n;
     if (rol !== 'afsluiting' && (raak.length / n < 0.5 || langs < VAK)) continue;
