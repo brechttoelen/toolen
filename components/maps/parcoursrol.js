@@ -113,6 +113,58 @@ function stukken(vakken, gelijk = () => true) {
   return uit;
 }
 
+// Het punt op een afsluiting bij parcoursmeter m (tussen twee monsters in), met de richting naar het parcours.
+function puntBij(a, m) {
+  const ms = a.monsters; if (!ms.length) return null;
+  if (m <= ms[0].m) return verleng(ms[0], ms[1], m); if (m >= ms[ms.length - 1].m) return verleng(ms[ms.length - 1], ms[ms.length - 2], m);
+  for (let i = 1; i < ms.length; i++) if (ms[i].m >= m) { const a0 = ms[i - 1]; const a1 = ms[i]; const t = (m - a0.m) / ((a1.m - a0.m) || 1); return { m, p: [a0.p[0] + (a1.p[0] - a0.p[0]) * t, a0.p[1] + (a1.p[1] - a0.p[1]) * t], naar: a0.naar }; }
+  return null;
+}
+// Voorbij het eerste of laatste monster: een halve stap verder in dezelfde richting (hoogstens 1,5 m).
+function verleng(rand, buur, m) {
+  if (!buur || buur.m === rand.m) return { m, p: rand.p, naar: rand.naar };
+  const t = Math.max(-0.6, Math.min(0.6, (m - rand.m) / (buur.m - rand.m)));
+  return { m, p: [rand.p[0] + (buur.p[0] - rand.p[0]) * t, rand.p[1] + (buur.p[1] - rand.p[1]) * t], naar: rand.naar };
+}
+// Waar klik je met het penseel: de dichtste afsluiting (binnen tol meter), de zijde (parcours of publiek) en het
+// vak van 5 m. Het raster begint aan het begin van de lijn (een naad); rest = 'leeg' laat een korter laatste vak weg.
+export function doekTreffer(r, lngLat, tol = 3, rest = 'afsnijden') {
+  if (!r?.hoofd || !r.lijn) return null;
+  const S = stelsel(r.lijn.coordinates[0]); const k = S.naar(lngLat);
+  let best = null;
+  for (const a of r.afsluitingen) {
+    if (!a.regel.mag) continue;
+    for (const x of a.monsters) { const d = Math.hypot(x.p[0] - k[0], x.p[1] - k[1]); if (d <= tol && (!best || d < best.d)) best = { d, a, x }; }
+  }
+  if (!best) return null;
+  const { a, x } = best;
+  const zijde = (k[0] - x.p[0]) * x.naar[0] + (k[1] - x.p[1]) * x.naar[1] >= 0 ? 'parcours' : 'publiek';
+  if (!(a.regel.zijde === 'beide' || a.regel.zijde === zijde)) return { id: a.id, a, zijde, mag: false };
+  if (a.uit.some((u) => x.m >= u.van && x.m <= u.tot)) return { id: a.id, a, zijde, mag: false };
+  const begin = a.overStart ? 0 : a.monsters[0].m - a.perMonster / 2; const einde = a.overStart ? r.lengte : a.monsters[a.monsters.length - 1].m + a.perMonster / 2;
+  const n = Math.max(0, Math.floor((x.m - begin) / VAK)); const van = begin + n * VAK; const tot = Math.min(einde, van + VAK);
+  if (rest === 'leeg' && tot - van < VAK - 0.05) return { id: a.id, a, zijde, mag: false };
+  return { id: a.id, a, zijde, mag: true, vak: n, van, tot, begin, einde };
+}
+// De doeken van een lijn na het zetten van een partner (of null = weghalen) op [van, tot] aan de gegeven zijden.
+export function doekZet(doeken, { partner, van, tot, zijden }) {
+  const uit = [];
+  for (const d of doeken || []) {
+    if (!zijden.includes(d.zijde) || d.tot <= van + 0.01 || d.van >= tot - 0.01) { uit.push({ ...d }); continue; }
+    if (d.van < van - 0.01) uit.push({ ...d, tot: van });
+    if (d.tot > tot + 0.01) uit.push({ ...d, van: tot });
+  }
+  if (partner) for (const z of zijden) uit.push({ p: partner, van, tot, zijde: z });
+  // Stukken van dezelfde partner aan dezelfde zijde die aansluiten, samennemen.
+  uit.sort((a, b) => (a.zijde === b.zijde ? a.van - b.van : a.zijde < b.zijde ? -1 : 1));
+  const samen = [];
+  for (const d of uit) { const l = samen[samen.length - 1]; if (l && l.zijde === d.zijde && l.p === d.p && Math.abs(l.tot - d.van) < 0.05) l.tot = d.tot; else samen.push({ p: d.p, van: Math.round(d.van * 100) / 100, tot: Math.round(d.tot * 100) / 100, zijde: d.zijde }); }
+  for (const d of samen) d.tot = Math.round(d.tot * 100) / 100;
+  return samen;
+}
+// Hangt op [van, tot] aan deze zijde al overal deze partner?
+export const doekVol = (doeken, { partner, van, tot, zijde }) => (doeken || []).some((d) => d.p === partner && d.zijde === zijde && d.van <= van + 0.05 && d.tot >= tot - 0.05);
+
 // De lijn die het parcours is: zelf gekozen (hoofd), anders de eerste lijn met rol parcours, anders een voorstel
 // uit een laag die naar het parcours genoemd is (dat moet de gebruiker nog bevestigen).
 export function hoofdParcours(items, lagen) {
@@ -129,7 +181,7 @@ export function hoofdParcours(items, lagen) {
 }
 
 export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STANDAARD, isHek = isHekStandaard, isBrug = isBrugStandaard, hoogteVan = hoogteStandaard }) {
-  const leeg = { hoofd: null, voorstel: false, varianten: 0, lengte: 0, afsluitingen: [], safety: 0, publiek: 0, geenPubliek: { totaal: 0, afgeleid: 0, object: 0, getekend: 0, stukken: [] }, bruggen: [], banden: { safety: [], publiek: [], geen: [] }, lijn: null, bekleed: { mag: 0, lijn: 0, niet: 0, perSoort: [] }, gesloten: false, merken: [] };
+  const leeg = { hoofd: null, voorstel: false, varianten: 0, lengte: 0, afsluitingen: [], safety: 0, publiek: 0, geenPubliek: { totaal: 0, afgeleid: 0, object: 0, getekend: 0, stukken: [] }, bruggen: [], banden: { safety: [], publiek: [], geen: [] }, lijn: null, partners: [], doekStukken: [], gehangen: 0, bekleed: { mag: 0, lijn: 0, niet: 0, perSoort: [] }, gesloten: false, merken: [] };
   const { item: hoofd, voorstel, varianten } = hoofdParcours(items, lagen);
   if (!hoofd) return leeg;
   const S = stelsel(hoofd.geometrie.coordinates[0]);
@@ -166,7 +218,8 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
       const q = dichtste(P, p);
       if (!q || q.d > maxD || q.d < 0.2) continue;
       if (Math.abs(r[0] * q.r[0] + r[1] * q.r[1]) < maxHoek) continue;
-      raak.push({ m: q.m, d: q.d, kant: q.kruis > 0 ? 'links' : 'rechts', c: S.terug(p) });
+      const qp = puntOp(P, q.m).p; const nl = Math.hypot(qp[0] - p[0], qp[1] - p[1]) || 1;
+      raak.push({ m: q.m, d: q.d, kant: q.kruis > 0 ? 'links' : 'rechts', c: S.terug(p), p, naar: [(qp[0] - p[0]) / nl, (qp[1] - p[1]) / nl] });
     }
     const langs = (raak.length * ml.L) / n;
     if (rol !== 'afsluiting' && (raak.length / n < 0.5 || langs < VAK)) continue;
@@ -182,6 +235,7 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
     const inUit = (m) => uit.some((u) => m >= u.van && m <= u.tot);
     const magM = regel.mag ? eigen.filter((x) => !inUit(x.m)).length * perMonster : 0;
     afsluitingen.push({ id: it.id, naam: it.naam || el(it)?.naam || 'Hekkenlijn', kant, van: b.van, tot: b.tot, overStart: b.overStart, lengte: ml.L, langs: eigen.length * perMonster, afstand: ds[Math.floor(ds.length / 2)], bron: rol === 'afsluiting' ? 'zelf' : 'vanzelf', publiekUit: it.velden?.parcours?.publiek === false, binnen: 0, buiten: 0,
+      monsters: [...eigen].sort((x, y) => x.m - y.m), perMonster, doeken: (Array.isArray(it.velden?.parcours?.doeken) ? it.velden.parcours.doeken : []).filter((d) => d && d.p && Number(d.tot) > Number(d.van) && ['parcours', 'publiek'].includes(d.zijde)),
       drager, regel, uit, magM, magZ: magM * (regel.zijde === 'beide' ? 2 : 1), nietM: eigen.length * perMonster - magM, uitLijnen: regel.mag ? uit.map((u) => eigen.filter((x) => x.m >= u.van && x.m <= u.tot).sort((x, y) => x.m - y.m).map((x) => x.c)).filter((c) => c.length > 1) : [] });
   }
   const perId = new Map(afsluitingen.map((a) => [a.id, a]));
@@ -241,6 +295,26 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
     const ring = [...ene, ...andere.reverse()]; ring.push(ring[0]);
     return { type: 'Polygon', coordinates: [ring] };
   };
+  // Stap 3: wat er per partner hangt. Een doek telt waar de lijn bekleed mag worden, aan een zijde die mag, buiten de vrijgelaten stukken.
+  const partners = (Array.isArray(inst.partners) ? inst.partners : []).map((x) => ({ ...x, contract: Number(x.contract) || 0, gehangen: 0, stukken: 0, perDoek: {} }));
+  const perPartner = new Map(partners.map((x) => [x.id, x]));
+  const doekStukken = [];
+  for (const a of afsluitingen) {
+    a.hangt = 0;
+    for (const d of a.doeken) {
+      const pt = perPartner.get(d.p); if (!pt || !a.regel.mag || !(a.regel.zijde === 'beide' || a.regel.zijde === d.zijde)) continue;
+      const m = a.monsters.filter((x) => x.m >= d.van && x.m < d.tot && !a.uit.some((u) => x.m >= u.van && x.m <= u.tot)).length * a.perMonster;
+      if (!(m > 0)) continue;
+      pt.gehangen += m; pt.stukken += 1; pt.perDoek[a.regel.doek] = (pt.perDoek[a.regel.doek] || 0) + m; a.hangt += m;
+      // Voor de kaart: per 5 m een vakje (het ontwerp is opgemaakt per 5 m en wordt herhaald), 0,8 m naast de lijn.
+      const teken = d.zijde === 'parcours' ? 1 : -1;
+      for (let v0 = d.van; v0 < d.tot - 0.01; v0 += VAK) {
+        const v1 = Math.min(d.tot, v0 + VAK);
+        const pts = [puntBij(a, v0 + 0.2), ...a.monsters.filter((x) => x.m > v0 + 0.3 && x.m < v1 - 0.3), puntBij(a, v1 - 0.2)].filter(Boolean);
+        if (pts.length > 1) doekStukken.push({ id: a.id, p: d.p, kleur: pt.kleur || '#1D4ED8', zijde: d.zijde, c: pts.map((x) => S.terug([x.p[0] + x.naar[0] * teken * 0.8, x.p[1] + x.naar[1] * teken * 0.8])) });
+      }
+    }
+  }
   const safetyS = perKant(safetyV); const publiekS = perKant(publiekV);
   const brugRegel = dragerRegel(inst, 'brug'); const brugM = bruggen.reduce((t, b) => t + b.leuning, 0);
   // Geen publiek achter een lijn, een vlak of een object: als band voor de kaart (zonder afsluiting is er geen afstand).
@@ -256,7 +330,7 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
       publiek: publiekS.map((s) => ({ ...s, geometrie: band(s.kant, s.van, Math.min(s.tot, P.L), s.buiten + 0.5, s.buiten + 3.5) })),
       geen: geenS.map((s) => ({ ...s, geometrie: band(s.kant, s.van, Math.min(s.tot, P.L), s.buiten + 0.5, s.buiten + 3.5) })),
     },
-    lijn: hoofd.geometrie, gesloten,
+    lijn: hoofd.geometrie, gesloten, partners, doekStukken, gehangen: partners.reduce((t, x) => t + x.gehangen, 0),
     bekleed: {
       // mag = meter doek (een lijn die aan beide zijden bekleed mag worden telt twee keer); lijn = meter hek.
       mag: afsluitingen.reduce((t, a) => t + a.magZ, 0) + (brugRegel.mag ? brugM * (brugRegel.zijde === 'beide' ? 2 : 1) : 0), lijn: afsluitingen.reduce((t, a) => t + a.magM, 0) + (brugRegel.mag ? brugM : 0), niet: afsluitingen.reduce((t, a) => t + a.nietM, 0) + (brugRegel.mag ? 0 : brugM),
@@ -281,6 +355,7 @@ export function inbeeldGeojson(r, items) {
     f.push({ type: 'Feature', geometry: it.geometrie, properties: { soort: 'afsluiting', id: a.id, mag: a.regel.mag ? 1 : 0 } });
     for (const c of a.uitLijnen) f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: c }, properties: { soort: 'uit' } });
   }
+  for (const d of r.doekStukken || []) f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: d.c }, properties: { soort: 'doek', kleur: d.kleur } });
   for (const m of r.merken || []) f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: m.c }, properties: { soort: 'merk', t: `${m.m.toLocaleString('nl-BE')} m` } });
   f.push({ type: 'Feature', geometry: r.lijn, properties: { soort: r.voorstel ? 'voorstel' : 'parcours' } });
   return { type: 'FeatureCollection', features: f };
@@ -289,5 +364,5 @@ export function inbeeldGeojson(r, items) {
 export function inbeeldCijfers(r) {
   if (!r?.hoofd) return 'Nog geen parcours gekozen';
   const m = (v) => `${Math.round(v).toLocaleString('nl-BE')} m`;
-  return [`Parcours ${m(r.lengte)}`, `${r.afsluitingen.length} afsluiting${r.afsluitingen.length === 1 ? '' : 'en'}`, `Bekleedbaar ${m(r.bekleed.mag)}`, `Safetyzone ${m(r.safety)}`, `Publiek ${m(r.publiek)}`].join(' · ');
+  return [`Parcours ${m(r.lengte)}`, `${r.afsluitingen.length} afsluiting${r.afsluitingen.length === 1 ? '' : 'en'}`, `Bekleedbaar ${m(r.bekleed.mag)}`, ...(r.partners.length ? [`Gehangen ${m(r.gehangen)}`] : []), `Safetyzone ${m(r.safety)}`, `Publiek ${m(r.publiek)}`].join(' · ');
 }

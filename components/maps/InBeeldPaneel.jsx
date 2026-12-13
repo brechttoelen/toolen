@@ -6,7 +6,12 @@
 import { useState } from 'react';
 import Blok from './blok';
 import { Rij, Schakelaar, Gevaar } from './paneelstijl';
+import { bevestig } from './dialoog';
 import { rolVan, inbeeldInst, INBEELD_STANDAARD, DRAGERS, DOEKEN, ZIJDEN, UIT_REDENEN, dragerRegel } from './parcoursrol';
+
+const PARTNER_KLEUREN = ['#1D4ED8', '#FACC15', '#0F766E', '#DC2626', '#7C3AED', '#EA580C', '#0891B2', '#111827'];
+// Donkere of lichte letters op de kleur van een partner.
+const letterOp = (hex) => { const h = String(hex || '').replace('#', ''); if (h.length !== 6) return '#FFFFFF'; const [rr, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); return (rr * 299 + g * 587 + b * 114) / 1000 > 150 ? '#111827' : '#FFFFFF'; };
 
 const meter = (v) => `${Math.round(v).toLocaleString('nl-BE')} m`;
 const SOORT = { parcours: 'Parcoursafsluiting', publiek: 'Publieksafsluiting', afsluiting: 'Afsluiting' };
@@ -36,11 +41,17 @@ function RegelVelden({ regel, uit, onZet }) {
   );
 }
 
-export default function InBeeldPaneel({ plan, r, gekozen, schrijven, onPlan, onWijzigItem, onKiesItem }) {
+export default function InBeeldPaneel({ plan, r, gekozen, schrijven, onPlan, onWijzigItem, onKiesItem, penseel = null, onPenseel = () => {} }) {
   const inst = inbeeldInst(plan);
   const zetInst = (patch) => onPlan({ instellingen: { ...(plan?.instellingen || {}), inbeeld: { ...(plan?.instellingen?.inbeeld || {}), ...patch } } });
   const zetDrager = (k, patch) => zetInst({ dragers: { ...(inst.dragers || {}), [k]: { ...(inst.dragers?.[k] || {}), ...patch } } });
   const lijnGekozen = gekozen?.geometrie?.type === 'LineString';
+  const partners = Array.isArray(inst.partners) ? inst.partners : [];
+  const zetPartners = (lijst) => zetInst({ partners: lijst });
+  const zetPartner = (id, patch) => zetPartners(partners.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+  const nieuwePartner = () => { const id = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; zetPartners([...partners, { id, naam: `Partner ${partners.length + 1}`, kleur: PARTNER_KLEUREN[partners.length % PARTNER_KLEUREN.length], contract: 0 }]); onPenseel({ partner: id }); };
+  const wegPartner = async (x) => { if (!(await bevestig(`"${x.naam}" weghalen uit de partners? De doeken die op het plan hangen blijven bewaard, maar tellen en tonen niet meer.`, { ok: 'Weghalen', gevaar: true }))) return; zetPartners(partners.filter((y) => y.id !== x.id)); if (penseel?.partner === x.id) onPenseel(null); };
+  const actief = penseel?.partner ? partners.find((x) => x.id === penseel.partner) : null;
 
   return (
     <div className="fm-lijf">
@@ -64,10 +75,44 @@ export default function InBeeldPaneel({ plan, r, gekozen, schrijven, onPlan, onW
           <Rij label="Afsluitingen" sub={r.afsluitingen.some((a) => a.bron === 'zelf') ? `${r.afsluitingen.filter((a) => a.bron === 'zelf').length} zelf gezet` : null} waarde={`${r.afsluitingen.length}`} />
           <Rij label="Bekleedbaar" sub={`${meter(r.bekleed.lijn)} lijn, per zijde geteld`} waarde={meter(r.bekleed.mag)} />
           <Rij label="Niet bekleden" waarde={meter(r.bekleed.niet)} />
+          {r.partners.length > 0 && <Rij label="Gehangen" sub={`${meter(Math.max(0, r.bekleed.mag - r.gehangen))} vrij`} waarde={meter(r.gehangen)} />}
           <Rij label="Safetyzone" waarde={meter(r.safety)} />
           <Rij label="Kruisingen en bruggen" waarde={`${r.bruggen.length}`} />
           <Rij label="Publiek" waarde={meter(r.publiek)} />
           <Rij label="Geen publiek" sub={[r.geenPubliek.object ? `${meter(r.geenPubliek.object)} achter een object` : null, r.geenPubliek.getekend ? `${r.geenPubliek.getekend} getekend` : null].filter(Boolean).join(' · ') || null} waarde={meter(r.geenPubliek.totaal)} />
+        </Blok>
+      )}
+      {r?.hoofd && (
+        <Blok titel="Partners" teller={r.partners.length || null} info="Kies een partner en klik op de kaart waar zijn doeken hangen. Elke lijn heeft een parcourskant en een publiekskant: je klikt aan de kant waar het doek moet hangen. Klik = 5 m, slepen = een stuk, Shift = beide kanten, nog eens klikken = weghalen. Een ontwerp is opgemaakt per 5 m en wordt achter elkaar herhaald.">
+          {r.partners.map((x) => {
+            const aan = penseel?.partner === x.id; const te = x.contract > 0 ? x.contract - x.gehangen : 0;
+            return (
+              <button key={x.id} type="button" className={`fm-ib-partner${aan ? ' aan' : ''}`} aria-pressed={aan} onClick={() => onPenseel(aan ? null : { partner: x.id })}>
+                <span className="kop"><b>{x.naam}</b><span>{x.contract > 0 ? `${meter(x.gehangen)} van ${meter(x.contract)}` : meter(x.gehangen)}</span></span>
+                <span className="strook" style={{ background: x.kleur, color: letterOp(x.kleur) }}>{[0, 1, 2].map((i) => <i key={i}>{(x.naam || '').toUpperCase().slice(0, 9)}</i>)}</span>
+                {x.contract > 0 && <span className={`fm-label ${te > 0.5 ? 'let' : 'ok'}`}>{te > 0.5 ? `${meter(te)} te weinig` : x.gehangen - x.contract > 0.5 ? `Contract gehaald, ${meter(x.gehangen - x.contract)} extra` : 'Contract gehaald'}</span>}
+              </button>
+            );
+          })}
+          {actief && schrijven && (
+            <div className="fm-ib-partnerveld">
+              <label className="fm-veld">Naam<input type="text" maxLength={40} defaultValue={actief.naam} key={`n${actief.id}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== actief.naam) zetPartner(actief.id, { naam: v }); }} /></label>
+              <div className="fm-ib-vantot">
+                <label className="fm-veld">Kleur<input type="color" value={actief.kleur || '#1D4ED8'} onChange={(e) => zetPartner(actief.id, { kleur: e.target.value })} /></label>
+                <label className="fm-veld">Contract (m)<input type="number" min="0" step="5" defaultValue={actief.contract || ''} key={`c${actief.id}${actief.contract}`} onBlur={(e) => { const v = Math.max(0, Number(e.target.value) || 0); if (v !== (Number(actief.contract) || 0)) zetPartner(actief.id, { contract: v }); }} /></label>
+              </div>
+              <Gevaar onKlik={() => wegPartner(actief)}>Partner weghalen</Gevaar>
+            </div>
+          )}
+          <div className="fm-knoprij">
+            <button type="button" className="fm-knop" disabled={!schrijven} onClick={nieuwePartner}>Partner toevoegen</button>
+            <button type="button" className={`fm-knop${penseel && !penseel.partner ? ' zwart' : ''}`} disabled={!schrijven} aria-pressed={!!penseel && !penseel.partner} onClick={() => onPenseel(penseel && !penseel.partner ? null : { partner: null })}>Gom</button>
+          </div>
+          <div className="fm-veld"><span>Rest korter dan 5 m</span>
+            <div className="fm-segment" role="group" aria-label="Rest korter dan 5 m">
+              {[['afsnijden', 'Afsnijden'], ['leeg', 'Leeg laten']].map(([k, t]) => <button key={k} type="button" disabled={!schrijven} className={(inst.rest || 'afsnijden') === k ? 'aan' : ''} onClick={() => zetInst({ rest: k })}>{t}</button>)}
+            </div>
+          </div>
         </Blok>
       )}
       {r?.hoofd && r.bekleed.perSoort.length > 0 && (
@@ -159,6 +204,13 @@ export function InBeeldDetail({ plan, r, item, schrijven, onWijzigItem }) {
           {a.regel.mag && <RegelVelden regel={a.regel} uit={!schrijven} onZet={zetBekleed} />}
           <Rij label="Bekleedbaar op deze lijn" sub={a.regel.mag && a.regel.zijde === 'beide' ? 'Beide zijden' : null} waarde={meter(a.magZ)} />
           {a.regel.eigen && <button type="button" className="fm-knop" disabled={!schrijven} onClick={() => zet({ bekleed: null })}>Terug naar de regel van de soort</button>}
+        </Blok>
+      )}
+      {a && a.doeken.length > 0 && (
+        <Blok titel="Doeken op deze lijn" vast teller={a.doeken.length} info="Wat er op deze lijn hangt, in meter langs het parcours. Hangen doe je met het penseel: kies links een partner en klik op de kaart.">
+          {a.doeken.map((d, i) => (
+            <Rij key={`${d.p}-${d.zijde}-${d.van}-${i}`} label={r.partners.find((x) => x.id === d.p)?.naam || 'Onbekende partner'} sub={`${d.zijde === 'parcours' ? 'Parcourskant' : 'Publiekskant'} · ${Math.round(d.van)} tot ${Math.round(d.tot)} m`} waarde={meter(d.tot - d.van)} kind={schrijven ? <button type="button" className="fm-knop klein" aria-label={`Doek van ${Math.round(d.van)} tot ${Math.round(d.tot)} m weghalen`} onClick={() => zet({ doeken: a.doeken.filter((_, j) => j !== i) })}>Weg</button> : null} />
+          ))}
         </Blok>
       )}
       {a && a.regel.mag && (

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parcoursRollen, hoofdParcours, inbeeldGeojson, inbeeldCijfers, dragerSoort, dragerRegel } from '../components/maps/parcoursrol';
+import { parcoursRollen, hoofdParcours, inbeeldGeojson, inbeeldCijfers, dragerSoort, dragerRegel, doekTreffer, doekZet, doekVol } from '../components/maps/parcoursrol';
 
 // Een recht parcours van 100 m naar het oosten rond (4.0, 51.0); noord = links van de rijrichting.
 const KX = Math.cos((51 * Math.PI) / 180) * 111320; const KY = 110540;
@@ -139,5 +139,33 @@ describe('parcoursrol', () => {
     const uitSjabloon = parcoursRollen({ items: [parcours, { ...punt('s', 'Stelling Cleaning station', 30, 2), element_id: 'rb' }, { ...punt('zn', '', 70, 1), element_id: 'rb' }], lagen: [], elementenMap: sjabloon });
     expect(uitSjabloon.bruggen.map((x) => x.id)).toEqual(['zn']);
     expect(pp.bruggen[0].leuning).toBeCloseTo(2 * 3 * 2.07, 2);
+  });
+  it('bekleden: klik = vak van 5 m aan de juiste zijde, zetten, vervangen en weghalen', () => {
+    const inst = { afstand: 15, hoek: 25, partners: [{ id: 'eth', naam: 'Ethias', kleur: '#1D4ED8', contract: 30 }, { id: 'tel', naam: 'Telenet', kleur: '#FACC15', contract: 100 }] };
+    const basis = [parcours, hek('n1', [0, 4], [100, 4])];
+    const r0 = parcoursRollen({ items: basis, lagen: [], elementenMap, inst });
+    const t1 = doekTreffer(r0, p(22, 3)); // net aan de parcourskant van de lijn op 4 m
+    expect(t1).toMatchObject({ id: 'n1', zijde: 'parcours', mag: true, van: 20, tot: 25 });
+    expect(doekTreffer(r0, p(22, 5)).zijde).toBe('publiek');
+    expect(doekTreffer(r0, p(22, 20))).toBe(null);
+    let d = doekZet([], { partner: 'eth', van: 20, tot: 25, zijden: ['parcours'] });
+    d = doekZet(d, { partner: 'eth', van: 25, tot: 40, zijden: ['parcours'] });
+    expect(d).toEqual([{ p: 'eth', van: 20, tot: 40, zijde: 'parcours' }]);
+    expect(doekVol(d, { partner: 'eth', van: 30, tot: 35, zijde: 'parcours' })).toBe(true);
+    d = doekZet(d, { partner: 'tel', van: 30, tot: 35, zijden: ['parcours', 'publiek'] });
+    expect(d).toEqual([{ p: 'eth', van: 20, tot: 30, zijde: 'parcours' }, { p: 'tel', van: 30, tot: 35, zijde: 'parcours' }, { p: 'eth', van: 35, tot: 40, zijde: 'parcours' }, { p: 'tel', van: 30, tot: 35, zijde: 'publiek' }]);
+    const met = [parcours, hek('n1', [0, 4], [100, 4], { velden: { parcours: { doeken: d, uit: [{ van: 36, tot: 40, reden: 'Doorgang' }] } } })];
+    const r1 = parcoursRollen({ items: met, lagen: [], elementenMap, inst });
+    const eth = r1.partners.find((x) => x.id === 'eth'); const tel = r1.partners.find((x) => x.id === 'tel');
+    expect(eth.gehangen).toBeCloseTo(10, 3); // 20–30; het stuk 35–40 valt in de doorgang (monsters per 2,5 m)
+    expect(tel.gehangen).toBeCloseTo(10, 3); expect(tel.perDoek.spandoek).toBeCloseTo(10, 3);
+    expect(r1.gehangen).toBeCloseTo(20, 3);
+    expect(inbeeldGeojson(r1, met).features.filter((f) => f.properties.soort === 'doek').length).toBeGreaterThanOrEqual(4);
+    expect(doekZet(d, { partner: null, van: 0, tot: 100, zijden: ['parcours', 'publiek'] })).toEqual([]);
+    // Een zijde die niet mag, of een vrijgelaten stuk: geen vak.
+    const enkel = parcoursRollen({ items: basis, lagen: [], elementenMap, inst: { ...inst, dragers: { nadar: { zijde: 'parcours' } } } });
+    expect(doekTreffer(enkel, p(22, 5)).mag).toBe(false);
+    expect(doekTreffer(r1, p(38, 3)).mag).toBe(false);
+    expect(inbeeldCijfers(r1)).toContain('Gehangen 20 m');
   });
 });

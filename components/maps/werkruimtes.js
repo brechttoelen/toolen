@@ -230,7 +230,8 @@ export const WERKRUIMTES = [
     // in het paneel; de rest volgt uit de tekening (parcoursrol.js). Dragers, bekleden en camerabeeld komen later.
     id: 'inbeeld', accent: '#B45309', icoon: 'oog', naam: 'In beeld', beta: true, kleur: '#B45309', toets: '9', tab: 'inbeeld',
     tools: [{ id: 'selecteer' }, { id: 'inbeeldparcours', scheiding: true, naam: 'Parcours', icoon: 'route', paneel: 'inbeeld', uitleg: 'Parcours, afsluitingen, safetyzone en publiek' },
-      { id: 'geenpubliek', naam: 'Geen publiek', icoon: 'vlak', vlak: { gereedschap: 'vlak', naam: 'Geen publiek', stijl: { kleur: '#475569', streep: 'streep', dikte: 2, vuldekking: 0.18, label: true }, velden: { parcours: { rol: 'geenpubliek' } }, laag: /^geen publiek$/i, laagNaam: 'Geen publiek', laagKleur: '#475569' }, uitleg: 'Teken het vlak waar geen publiek mag staan (klik de hoeken, dubbelklik om te sluiten)' },
+      { id: 'bekleden', scheiding: true, naam: 'Bekleden', icoon: 'penseel', actie: 'ibPenseel', uitleg: 'Kies links een partner en klik op de kaart waar zijn doeken hangen' },
+      { id: 'geenpubliek', scheiding: true, naam: 'Geen publiek', icoon: 'vlak', vlak: { gereedschap: 'vlak', naam: 'Geen publiek', stijl: { kleur: '#475569', streep: 'streep', dikte: 2, vuldekking: 0.18, label: true }, velden: { parcours: { rol: 'geenpubliek' } }, laag: /^geen publiek$/i, laagNaam: 'Geen publiek', laagKleur: '#475569' }, uitleg: 'Teken het vlak waar geen publiek mag staan (klik de hoeken, dubbelklik om te sluiten)' },
       { id: 'meten', naam: 'Meten', scheiding: true }],
     exports: [],
   },

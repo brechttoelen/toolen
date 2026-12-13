@@ -3,7 +3,7 @@
 import { containerHoofd } from './containerbouw';
 import WaterOverzicht from './WaterOverzicht';
 import InBeeldPaneel, { InBeeldDetail } from './InBeeldPaneel';
-import { parcoursRollen, inbeeldInst, inbeeldGeojson, rolVan as parcoursRolVan } from './parcoursrol';
+import { parcoursRollen, inbeeldInst, inbeeldGeojson, rolVan as parcoursRolVan, doekTreffer, doekZet, doekVol } from './parcoursrol';
 import LeverPaneel from './LeverPaneel';
 import { leverNaarPlanning, moetNaarPlanning } from './leverPlanning';
 import { leverLijst, leverpuntVan, koppel, ontkoppel, maakLeverpunt, nieuweLevering, voegPlekkenSamen, leveringenOp, wijzigLeverpunt, leverGeojson, leverKader, leverancierVoorstel, leverSamenvatting, leverTitel, LEVER_KLEUR, isOpPlek, OP_PLEK, voegRittenSamen } from './leverpunten';
@@ -270,6 +270,8 @@ export default function Editor({ planId }) {
   const naarToewijzen = () => { window.location.href = `/maps/${planId}/fiche?tab=leveranciers&weergave=toewijzen`; };
   const [brandPenseel, setBrandPenseel] = useState(null); // { id: ontwerp of null (gom), drager } · werkruimte Branding
   const [penseelTip, setPenseelTip] = useState(null); // { x, y, tekst }
+  const [ibPenseel, setIbPenseel] = useState(null); // { partner: id of null (gom) } · werkplek In beeld
+  const ibLaatste = useRef(null);
   const [vasthouden, setVasthouden] = useState(false);
   // Eenvoudig (standaard) of uitgebreid, per browser onthouden.
   const [uitgebreid, setUitgebreidRaw] = useState(false);
@@ -2343,6 +2345,9 @@ export default function Editor({ planId }) {
     map.addLayer({ id: 'fm-inbeeld-afsluiting', type: 'line', source: 'fm-inbeeld', filter: ['all', ['==', ['get', 'soort'], 'afsluiting'], ['==', ['get', 'mag'], 1]], paint: { 'line-color': '#0F172A', 'line-width': 3 } });
     // Niet bekleden: de hele lijn (soort mag niet) of een uitgesloten stuk, grijs gestreept.
     map.addLayer({ id: 'fm-inbeeld-niet', type: 'line', source: 'fm-inbeeld', filter: ['any', ['all', ['==', ['get', 'soort'], 'afsluiting'], ['==', ['get', 'mag'], 0]], ['==', ['get', 'soort'], 'uit']], paint: { 'line-color': '#64748B', 'line-width': 3, 'line-dasharray': [1.2, 1.2] } });
+    // Doeken per partner: per 5 m een vakje in de kleur van de partner, naast de lijn aan de juiste zijde.
+    map.addLayer({ id: 'fm-inbeeld-doek-rand', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'doek'], paint: { 'line-color': '#0F172A', 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 3, 19, 9, 22, 20] } });
+    map.addLayer({ id: 'fm-inbeeld-doek', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'doek'], paint: { 'line-color': ['get', 'kleur'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 2, 19, 7, 22, 17] } });
     map.addLayer({ id: 'fm-inbeeld-parcours-wit', type: 'line', source: 'fm-inbeeld', filter: ['in', ['get', 'soort'], ['literal', ['parcours', 'voorstel']]], paint: { 'line-color': '#FFFFFF', 'line-width': 7 } });
     map.addLayer({ id: 'fm-inbeeld-parcours', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'parcours'], paint: { 'line-color': '#B45309', 'line-width': 4 } });
     map.addLayer({ id: 'fm-inbeeld-voorstel', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'voorstel'], paint: { 'line-color': '#B45309', 'line-width': 4, 'line-dasharray': [2, 1.5] } });
@@ -2350,6 +2355,74 @@ export default function Editor({ planId }) {
     map.addLayer({ id: 'fm-inbeeld-richting', type: 'symbol', source: 'fm-inbeeld', filter: ['in', ['get', 'soort'], ['literal', ['parcours', 'voorstel']]], layout: { 'symbol-placement': 'line', 'symbol-spacing': 90, 'text-field': '›', 'text-size': 22, 'text-keep-upright': false, 'text-allow-overlap': true, 'text-ignore-placement': true, 'text-offset': [0, -0.08] }, paint: { 'text-color': '#7C2D12', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } });
     map.addLayer({ id: 'fm-inbeeld-merk', type: 'symbol', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'merk'], layout: { 'text-field': ['get', 't'], 'text-size': 11, 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': false }, paint: { 'text-color': '#7C2D12', 'text-halo-color': '#fff', 'text-halo-width': 2 } });
   }, [inbeeldRes, items, kaartKlaar]);
+  // Penseel van In beeld: klik = een vak van 5 m, slepen = een stuk, Shift = beide kanten, opnieuw klikken = weghalen.
+  const inbeeldRef = useRef(null); inbeeldRef.current = inbeeldRes;
+  useEffect(() => { if (ibPenseel) ibLaatste.current = ibPenseel; }, [ibPenseel]);
+  useEffect(() => { if (ibPenseel && (werkruimte !== 'inbeeld' || gereedschap !== 'selecteer')) setIbPenseel(null); }, [werkruimte, gereedschap]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !kaartKlaar || !ibPenseel || !schrijven) return undefined;
+    zetCursor(map, 'ibpenseel', 'cell');
+    try { tdRef.current?.setMode('static'); } catch {}
+    const rest = st.current.plan?.instellingen?.inbeeld?.rest || 'afsnijden';
+    const partners = st.current.plan?.instellingen?.inbeeld?.partners || [];
+    const pNaam = ibPenseel.partner ? partners.find((x) => x.id === ibPenseel.partner)?.naam || 'Partner' : 'Gom';
+    // Hoe ver je naast de lijn mag klikken: 14 px, in meter op deze zoom (minstens 1,5 m).
+    const tol = () => { const c = map.getCenter(); const mpp = (156543.03392 * Math.cos((c.lat * Math.PI) / 180)) / 2 ** map.getZoom(); return Math.max(1.5, 14 * mpp * (512 / 256) / 2); };
+    const zoek = (e) => doekTreffer(inbeeldRef.current, [e.lngLat.lng, e.lngLat.lat], tol(), rest);
+    let start = null; // { h, shift }
+    const bereikVan = (h0, h1) => ({ van: Math.min(h0.van, h1.van), tot: Math.max(h0.tot, h1.tot) });
+    const toon = (h0, h1, shift) => {
+      const f = [];
+      if (h0 && h0.mag && h1 && h1.mag && h0.id === h1.id) {
+        const b = bereikVan(h0, h1); const pts = h0.a.monsters.filter((x) => x.m >= b.van - 1.3 && x.m <= b.tot + 1.3).map((x) => x.c);
+        if (pts.length > 1) f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: pts }, properties: {} });
+        setPenseelTip((t) => (t ? { ...t, kop: pNaam, tekst: `${Math.round(b.tot - b.van)} m · ${Math.max(1, Math.round((b.tot - b.van) / 5))} × 5 m · ${shift ? 'beide kanten' : h0.zijde === 'parcours' ? 'parcourskant' : 'publiekskant'}` } : t));
+      }
+      const data = { type: 'FeatureCollection', features: f };
+      if (map.getSource('fm-ib-voorbeeld')) map.getSource('fm-ib-voorbeeld').setData(data);
+      else { map.addSource('fm-ib-voorbeeld', { type: 'geojson', data }); map.addLayer({ id: 'fm-ib-voorbeeld', type: 'line', source: 'fm-ib-voorbeeld', paint: { 'line-color': '#B45309', 'line-width': 14, 'line-opacity': 0.45 } }); }
+    };
+    const neer = (e) => {
+      if (e.originalEvent.button !== 0) return;
+      const h = zoek(e); if (!h) return;
+      e.preventDefault();
+      if (!h.mag) { setMelding(h.zijde === 'parcours' ? 'Hier mag aan de parcourskant niet bekleed worden' : 'Hier mag aan de publiekskant niet bekleed worden'); return; }
+      map.dragPan.disable(); start = { h, shift: !!e.originalEvent.shiftKey }; toon(h, h, start.shift);
+    };
+    const beweeg = (e) => {
+      const h = zoek(e);
+      setPenseelTip(h ? { x: e.point.x, y: e.point.y, kop: pNaam, tekst: h.mag ? `${h.zijde === 'parcours' ? 'Parcourskant' : 'Publiekskant'} · klik = 5 m · sleep = een stuk` : 'Hier mag niet bekleed worden' } : null);
+      if (start) toon(start.h, h && h.mag && h.id === start.h.id && h.zijde === start.h.zijde ? h : start.h, start.shift || !!e.originalEvent.shiftKey);
+      else toon(h, h, !!e.originalEvent.shiftKey);
+    };
+    const los = (e) => {
+      if (!start) return;
+      const s0 = start; start = null; map.dragPan.enable();
+      const h = zoek(e); const eind = h && h.mag && h.id === s0.h.id && h.zijde === s0.h.zijde ? h : s0.h;
+      const b = bereikVan(s0.h, eind); const zijden = s0.shift || e.originalEvent.shiftKey ? ['parcours', 'publiek'].filter((z) => s0.h.a.regel.zijde === 'beide' || s0.h.a.regel.zijde === z) : [s0.h.zijde];
+      const it = st.current.items.find((x) => x.id === s0.h.id); if (!it) return;
+      const huidig = Array.isArray(it.velden?.parcours?.doeken) ? it.velden.parcours.doeken : [];
+      // Een enkele klik op een vak waar deze partner al hangt, haalt het weg; slepen zet altijd.
+      const enkel = eind.vak === s0.h.vak;
+      const weg = !ibPenseel.partner || (enkel && zijden.every((z) => doekVol(huidig, { partner: ibPenseel.partner, van: b.van, tot: b.tot, zijde: z })));
+      const doeken = doekZet(huidig, { partner: weg ? null : ibPenseel.partner, van: b.van, tot: b.tot, zijden });
+      const parcours = { ...(it.velden?.parcours || {}) }; if (doeken.length) parcours.doeken = doeken; else delete parcours.doeken;
+      const velden = { ...(it.velden || {}) }; if (Object.keys(parcours).length) velden.parcours = parcours; else delete velden.parcours;
+      pasToe(it, { ...it, velden });
+      toon(null, null, false);
+    };
+    const uit = () => setPenseelTip(null);
+    const toets = (e) => { if (e.key === 'Escape' || (e.key === 'Enter' && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target?.tagName || ''))) setIbPenseel(null); };
+    map.on('mousedown', neer); map.on('mousemove', beweeg); map.on('mouseup', los); map.on('mouseout', uit);
+    window.addEventListener('keydown', toets);
+    return () => {
+      map.off('mousedown', neer); map.off('mousemove', beweeg); map.off('mouseup', los); map.off('mouseout', uit); window.removeEventListener('keydown', toets);
+      zetCursor(map, 'ibpenseel', ''); setPenseelTip(null); try { map.dragPan.enable(); } catch {}
+      try { map.getSource('fm-ib-voorbeeld')?.setData({ type: 'FeatureCollection', features: [] }); } catch {}
+      try { if (st.current.gereedschap === 'selecteer') { tdRef.current?.setMode('select'); if (st.current.geselecteerd) tdRef.current?.selectFeature(st.current.geselecteerd); } } catch {}
+    };
+  }, [ibPenseel, kaartKlaar, schrijven, pasToe]); // eslint-disable-line react-hooks/exhaustive-deps
   const verkeerRes = useMemo(() => {
     if (werkruimte !== 'sign' || signModus !== 'verkeer' || !plan) return null;
     const l = verkeerStuklijst(items, instVerkeer(plan));
@@ -5213,6 +5286,7 @@ export default function Editor({ planId }) {
     if (t.actie === 'signZet') return signZet === true;
     if (t.actie === 'verkeerZet') return typeof signZet === 'string';
     if (t.actie === 'brandPenseel') return !!brandPenseel;
+    if (t.actie === 'ibPenseel') return !!ibPenseel;
     if (t.lijn) return gereedschap === (t.lijn.langsWeg ? 'route' : 'lijn') && voorinstelRef.current?.naam === t.lijn.naam;
     if (t.element) return gereedschap === 'element' && !!gekozenElement && t.element(gekozenElement);
     if (t.punt) return gereedschap === 'punt' && voorinstelRef.current?.naam === t.punt.naam;
@@ -5244,6 +5318,13 @@ export default function Editor({ planId }) {
     }
     if (t.actie === 'signZet') { setTab('sign'); setSignZet((v) => !v); return; }
     if (t.actie === 'verkeerZet') { setTab('sign'); setSignZet((v) => (typeof v === 'string' ? false : 'C3')); return; }
+    if (t.actie === 'ibPenseel') {
+      setTab('inbeeld');
+      if (ibPenseel) setIbPenseel(null);
+      else if (ibLaatste.current && (plan?.instellingen?.inbeeld?.partners || []).some((x) => x.id === ibLaatste.current.partner)) { setGereedschap('selecteer'); setIbPenseel(ibLaatste.current); }
+      else setMelding('Kies links een partner: daarmee klik je op de kaart waar zijn doeken hangen.');
+      return;
+    }
     if (t.actie === 'brandPenseel') {
       setTab('branding');
       if (brandPenseel) setBrandPenseel(null);
@@ -6133,6 +6214,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               {tab === 'inbeeld' && werkruimte === 'inbeeld' && (
                 <InBeeldPaneel plan={plan} r={inbeeldRes} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart}
                   gekozen={geselecteerd && !extra.length ? items.find((x) => x.id === geselecteerd) || null : null}
+                  penseel={ibPenseel} onPenseel={(p) => { if (p) setGereedschap('selecteer'); setIbPenseel(p); }}
                   onWijzigItem={wijzigItem} />
               )}
               {tab === 'water' && <WaterOverzicht plan={plan} items={items} vast={vastHier} elementenMap={elementenMap} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} />}
