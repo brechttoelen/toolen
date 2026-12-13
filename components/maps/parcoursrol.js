@@ -48,7 +48,9 @@ const STAP = 2.5; // monsters langs een hekkenlijn (een nadar is 2,5 m)
 const VAK = 5; // het parcours in vakken van 5 m, per kant
 const isHekStandaard = (el) => !!el && ((el.tekenwijze === 'lijn' && /hek|afsluit|barrier|nadar|heras/i.test(`${el.categorie || ''} ${el.naam || ''}`)) || el.eigenschappen?.drager === 'hek');
 // Een kabelbrug of kabelgoot is geen brug over het parcours.
-const heetBrug = (it, el) => { const n = `${it?.naam || ''} ${el?.naam || ''}`; return /brug|tunnel|onderdoor|passerelle|overgang|kruising/i.test(n) && !/kabel|goot/i.test(n); };
+// De eigen naam van het item beslist; alleen zonder eigen naam telt de naam van het element (een stelling uit een
+// brugsjabloon die "Cleaning station" heet, is geen brug).
+const heetBrug = (it, el) => { const n = (it?.naam || '').trim() || el?.naam || ''; return /brug|tunnel|onderdoor|passerelle|overgang|kruising/i.test(n) && !/kabel|goot/i.test(n); };
 // Lengte en breedte van een stelling uit haar vakken (standaard 2,07 m per vak, st.maten voor halve vakken).
 function stellingMaat(st) {
   const sleutels = Object.keys(st?.vakken || {}).map((k) => k.split(',').map(Number)).filter((k) => k.length === 2 && k.every(Number.isFinite));

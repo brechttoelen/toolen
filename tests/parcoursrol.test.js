@@ -135,6 +135,9 @@ describe('parcoursrol', () => {
     const punt = (id, naam, x, y) => ({ id, naam, geometrie: { type: 'Point', coordinates: p(x, y) }, velden: { stelling: { vakken: { '0,0': { soort: 'vloer', doorgang: true }, '1,0': { soort: 'vloer' }, '2,0': { soort: 'vloer' }, '2,1': { soort: 'trap' } } } } });
     const pp = parcoursRollen({ items: [parcours, punt('s', 'Stelling Cleaning station', 30, 2), punt('br', 'Brug 3', 60, 1)], lagen: [], elementenMap });
     expect(pp.bruggen.map((x) => x.id)).toEqual(['br']);
+    const sjabloon = new Map([...elementenMap, ['rb', { id: 'rb', naam: 'Rennersbrug 4,14 m' }]]);
+    const uitSjabloon = parcoursRollen({ items: [parcours, { ...punt('s', 'Stelling Cleaning station', 30, 2), element_id: 'rb' }, { ...punt('zn', '', 70, 1), element_id: 'rb' }], lagen: [], elementenMap: sjabloon });
+    expect(uitSjabloon.bruggen.map((x) => x.id)).toEqual(['zn']);
     expect(pp.bruggen[0].leuning).toBeCloseTo(2 * 3 * 2.07, 2);
   });
 });
