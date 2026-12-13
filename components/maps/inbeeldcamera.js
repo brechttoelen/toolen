@@ -62,7 +62,9 @@ function straalOp(o, d, a, b) {
 const schaduwTot = (t, H, hc) => (H >= hc - 0.05 ? Infinity : H <= DOEL ? t : (t * (hc - DOEL)) / (hc - H));
 
 // Wat elke camera ziet. r = het resultaat van parcoursRollen (afsluitingen met monsters, doekStukken, partners).
-export function cameraBeeld({ r, items, elementenMap, stralen = 48 }) {
+// grond = { op(lngLat) → meter } uit hoogte.js (of null = vlakke grond): dan telt het terrein mee. Een heuvel
+// tussen de lens en het doek neemt het zicht weg, en een hek op een helling staat hoger of lager dan de camera.
+export function cameraBeeld({ r, items, elementenMap, stralen = 48, grond = null }) {
   const cams = camerasVan(items, elementenMap);
   const perPartner = {}; const gezien = new Set();
   const el = (it) => (it.element_id ? elementenMap?.get(it.element_id) : null);
@@ -72,6 +74,16 @@ export function cameraBeeld({ r, items, elementenMap, stralen = 48 }) {
   const objecten = (items || []).filter((it) => !it.verborgen && it.geometrie?.type === 'Polygon' && it.element_id && !camIds.has(it.id) && !plat(it, el(it)) && hoog(it, el(it)) >= 1).map((it) => ({ ring: it.geometrie.coordinates[0], H: hoog(it, el(it)) }));
   for (const cam of cams) {
     const S = stelsel(cam.pos); const R = cam.bereik;
+    // Hoogte van de grond tegenover de voet van de camera (0 zonder hoogtemodel of buiten het raster).
+    const g0 = grond ? grond.op(cam.pos) : null; cam.grond = g0;
+    const G = g0 == null ? () => 0 : (q) => { const v = grond.op(S.terug(q)); return v == null ? 0 : v - g0; };
+    // Is een doel op afstand D in richting d, op hoogte Zt, te zien? Niet als een obstakel of het terrein boven de zichtlijn komt.
+    const dicht = (d, D, Zt, eigen = null) => {
+      const lijn = (t) => cam.h + ((Zt - cam.h) * t) / D;
+      for (const s of seg) { if (eigen && s.id === eigen) continue; const t = straalOp([0, 0], d, s.a, s.b); if (t == null || t >= D - 0.3) continue; if ((g0 == null ? 0 : G([d[0] * t, d[1] * t])) + s.H > lijn(t) + (s.H >= cam.h - 0.05 && g0 == null ? -1e9 : 0)) return true; }
+      if (g0 != null) for (let t = 3; t < D - 3; t += 3) if (G([d[0] * t, d[1] * t]) > lijn(t) + 0.15) return true;
+      return false;
+    };
     // Obstakels binnen bereik: randen van hoge objecten en de afsluitingen (hoogte van hun drager).
     const seg = [];
     for (const o of objecten) { const p = o.ring.map(S.naar); if (!p.some((q) => Math.abs(q[0]) <= R && Math.abs(q[1]) <= R)) continue; for (let i = 1; i < p.length; i++) seg.push({ a: p[i - 1], b: p[i], H: o.H, id: null }); }
@@ -85,7 +97,21 @@ export function cameraBeeld({ r, items, elementenMap, stralen = 48 }) {
     const ring = [cam.pos];
     for (let k = 0; k <= stralen; k++) {
       const a = rad(cam.richting - cam.hoek / 2 + (cam.hoek * k) / stralen); const d = [Math.sin(a), Math.cos(a)]; let eind = R;
-      for (const s of seg) { const t = straalOp([0, 0], d, s.a, s.b); if (t == null || t >= eind) continue; if (schaduwTot(t, s.H, cam.h) - t >= 20) eind = t; }
+      for (const s of seg) {
+        const t = straalOp([0, 0], d, s.a, s.b); if (t == null || t >= eind) continue;
+        if (g0 == null) { if (schaduwTot(t, s.H, cam.h) - t >= 20) eind = t; continue; }
+        // Met terrein: is de grond 20 m achter het obstakel nog te zien over de bovenkant?
+        const D = t + 20; const Zt = G([d[0] * D, d[1] * D]) + DOEL; if (G([d[0] * t, d[1] * t]) + s.H > cam.h + ((Zt - cam.h) * t) / D) eind = t;
+      }
+      // Het terrein zelf: het veld stopt waar de grond 20 m aan een stuk achter een helling verdwijnt.
+      if (g0 != null) {
+        let horizon = -Infinity; let weg = 0; let sinds = 0;
+        for (let t = 3; t <= eind; t += 3) {
+          const z = G([d[0] * t, d[1] * t]); const zicht = (z + DOEL - cam.h) / t;
+          if (zicht < horizon - 1e-6) { if (!weg) sinds = t; weg += 3; if (weg >= 20) { eind = sinds; break; } } else weg = 0;
+          horizon = Math.max(horizon, (z - cam.h) / t);
+        }
+      }
       ring.push(S.terug([d[0] * eind, d[1] * eind]));
     }
     ring.push(cam.pos); cam.veld = { type: 'Polygon', coordinates: [ring] };
@@ -96,9 +122,7 @@ export function cameraBeeld({ r, items, elementenMap, stralen = 48 }) {
       const D = Math.hypot(m[0], m[1]); if (D > R || D < 0.5) continue;
       const cos = (m[0] * dr[0] + m[1] * dr[1]) / D; if (cos < Math.cos(rad(cam.hoek / 2))) continue;
       if (st.kijkt && -(m[0] * st.kijkt[0] + m[1] * st.kijkt[1]) <= 0) continue; // de camera staat achter het doek
-      const d = [m[0] / D, m[1] / D]; let dicht = false;
-      for (const s of seg) { if (s.id === st.id) continue; const t = straalOp([0, 0], d, s.a, s.b); if (t != null && t < D - 0.3 && schaduwTot(t, s.H, cam.h) > D) { dicht = true; break; } }
-      if (dicht) continue;
+      if (dicht([m[0] / D, m[1] / D], D, G(m) + DOEL, st.id)) continue;
       const len = st.len || 5; cam.inBeeld[st.p] = (cam.inBeeld[st.p] || 0) + len; cam.totaal += len;
       if (!gezien.has(i)) { gezien.add(i); perPartner[st.p] = (perPartner[st.p] || 0) + len; }
     }
@@ -118,12 +142,20 @@ export function cameraGeojson(res, gekozenId = null) {
 
 // Stap 5: wat er in het camerabeeld getekend wordt, in meter rond de camera (x = oost, y = noord, z = hoogte).
 // Alleen wat binnen het bereik ligt (met wat marge), zodat het beeld licht blijft.
-export function cameraScene({ cam, r, items, elementenMap }) {
+export function cameraScene({ cam, r, items, elementenMap, grond = null }) {
   const S = stelsel(cam.pos); const R = cam.bereik + 30; const binnen = (q) => Math.hypot(q[0], q[1]) <= R;
   const el = (it) => (it.element_id ? elementenMap?.get(it.element_id) : null);
   const plat = (it, e) => (it?.velden?.vloer != null ? !!it.velden.vloer : !!(e?.eigenschappen?.vloer ?? e?.eigenschappen?.module));
   const hoog = (it, e) => Number(it?.velden?.hoogte) || Number(e?.hoogte_m) || 0;
-  const scene = { parcours: [], hekken: [], doeken: [], objecten: [], renners: [], h: cam.h, richting: cam.richting, hoek: cam.hoek };
+  // De grond tegenover de voet van de camera: z(x, y) in meter (0 zonder hoogtemodel), en een raster voor het beeld.
+  const g0 = grond ? grond.op(cam.pos) : null;
+  const z = g0 == null ? () => 0 : (x, y) => { const v = grond.op(S.terug([x, y])); return v == null ? 0 : v - g0; };
+  const scene = { parcours: [], hekken: [], doeken: [], objecten: [], renners: [], h: cam.h, richting: cam.richting, hoek: cam.hoek, z, terrein: null };
+  if (g0 != null) {
+    const stap = R > 200 ? 5 : R > 100 ? 4 : 3; const n = Math.ceil((R * 2) / stap) + 1; const hz = new Float32Array(n * n); let min = Infinity; let max = -Infinity;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const v = z(-R + i * stap, -R + j * stap); hz[j * n + i] = v; if (v < min) min = v; if (v > max) max = v; }
+    scene.terrein = { n, stap, R, z: hz, min, max };
+  }
   // Het parcours als lint; stukken buiten bereik vallen weg.
   if (r?.lijn) {
     let stuk = [];

@@ -43,7 +43,7 @@ function RegelVelden({ regel, uit, onZet }) {
   );
 }
 
-export default function InBeeldPaneel({ plan, r, cams = null, gekozen, schrijven, onPlan, onWijzigItem, onKiesItem, penseel = null, onPenseel = () => {} }) {
+export default function InBeeldPaneel({ plan, r, cams = null, terrein = null, gekozen, schrijven, onPlan, onWijzigItem, onKiesItem, penseel = null, onPenseel = () => {} }) {
   const inst = inbeeldInst(plan);
   const zetInst = (patch) => onPlan({ instellingen: { ...(plan?.instellingen || {}), inbeeld: { ...(plan?.instellingen?.inbeeld || {}), ...patch } } });
   const zetDrager = (k, patch) => zetInst({ dragers: { ...(inst.dragers || {}), [k]: { ...(inst.dragers?.[k] || {}), ...patch } } });
@@ -132,7 +132,9 @@ export default function InBeeldPaneel({ plan, r, cams = null, gekozen, schrijven
         </Blok>
       )}
       {cams && cams.cams.length > 0 && (
-        <Blok titel="Camera's" teller={cams.cams.length} info="De camera's uit de werkplek TV. Het kijkveld op de kaart stopt op wat hoog genoeg is om het beeld af te snijden; een hoge camera kijkt over een nadar heen. In beeld = de meters doek die de camera ziet.">
+        <Blok titel="Camera's" teller={cams.cams.length} info="De camera's uit de werkplek TV. Het kijkveld op de kaart stopt op wat hoog genoeg is om het beeld af te snijden; een hoge camera kijkt over een nadar heen. In beeld = de meters doek die de camera ziet. Met terrein telt de hoogte van de grond mee (Digitaal Hoogtemodel Vlaanderen, raster van 1 m): een heuvel of een helling kan het zicht wegnemen. Buiten Vlaanderen en Brussel is er geen hoogte en rekent alles op vlakke grond.">
+          <Schakelaar label="Terrein meerekenen" aan={inst.terrein !== false} uit={!schrijven} onWissel={(v) => zetInst({ terrein: v })} />
+          {inst.terrein !== false && <Rij label="Hoogte van de grond" waarde={terrein?.status === 'ok' ? `${kommaGetal(Math.round(terrein.min * 10) / 10)} tot ${kommaGetal(Math.round(terrein.max * 10) / 10)} m` : terrein?.status === 'laden' ? 'Laden' : 'Geen hoogte hier'} />}
           {cams.cams.map((c) => <Rij key={c.id} label={c.naam} sub={[c.lens || null, `lens op ${kommaGetal(Math.round(c.h * 100) / 100)} m`].filter(Boolean).join(' · ')} waarde={r?.partners.length ? meter(c.totaal) : null} onKlik={() => onKiesItem(c.id)} />)}
         </Blok>
       )}

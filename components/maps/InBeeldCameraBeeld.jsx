@@ -12,7 +12,7 @@ const letterOp = (hex) => { const h = String(hex || '').replace('#', ''); if (h.
 const meter = (v) => `${Math.round(v).toLocaleString('nl-BE')} m`;
 const komma = (v) => Number(v).toLocaleString('nl-BE', { maximumFractionDigits: 2 });
 
-export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenMap, planNaam = '', onSluit }) {
+export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenMap, grond = null, planNaam = '', onSluit }) {
   const [id, setId] = useState(startId);
   const cam = cams.find((c) => c.id === id) || cams[0];
   const [zoom, setZoom] = useState(1);
@@ -21,7 +21,7 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
   const houder = useRef(null);
   const drie = useRef(null); // { T, renderer, camera, scene3, teken }
   const kijk = useRef({ zoom: 1, draai: 0 }); kijk.current = { zoom, draai };
-  const scene = useMemo(() => (cam ? cameraScene({ cam, r, items, elementenMap }) : null), [cam, r, items, elementenMap]);
+  const scene = useMemo(() => (cam ? cameraScene({ cam, r, items, elementenMap, grond }) : null), [cam, r, items, elementenMap, grond]);
   const nr = cams.findIndex((c) => c.id === cam?.id);
   const kies = (d) => { const n = cams[(nr + d + cams.length) % cams.length]; if (n) { setId(n.id); setZoom(1); setDraai(0); } };
 
@@ -46,15 +46,28 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       const mat = (kleur, extra = {}) => { const m = new T.MeshLambertMaterial({ color: kleur, ...extra }); afval.push(m); return m; };
       const voeg = (geo, m) => { afval.push(geo); const mesh = new T.Mesh(geo, m); s3.add(mesh); return mesh; };
       // Grond en raster van 5 m.
-      const grond = voeg(new T.PlaneGeometry(R * 4, R * 4), mat('#8F9470')); grond.rotation.x = -Math.PI / 2;
-      const raster = new T.GridHelper(Math.ceil((R * 2) / 5) * 5, Math.ceil((R * 2) / 5), 0x7F8562, 0x868B68); raster.position.y = 0.01; s3.add(raster); afval.push(raster.geometry, raster.material);
+      const Z = scene.z; const tr = scene.terrein;
+      const vlak = voeg(new T.PlaneGeometry(R * 4, R * 4), mat('#8F9470')); vlak.rotation.x = -Math.PI / 2;
+      if (tr) {
+        // Het terrein uit het hoogtemodel: een raster van punten rond de camera, elk op zijn hoogte tegenover de voet van de camera.
+        const g = new T.PlaneGeometry(tr.R * 2, tr.R * 2, tr.n - 1, tr.n - 1); g.rotateX(-Math.PI / 2);
+        const pos = g.attributes.position;
+        for (let k = 0; k < pos.count; k++) { const i = Math.max(0, Math.min(tr.n - 1, Math.round((pos.getX(k) + tr.R) / tr.stap))); const j = Math.max(0, Math.min(tr.n - 1, Math.round((-pos.getZ(k) + tr.R) / tr.stap))); pos.setY(k, tr.z[j * tr.n + i]); }
+        g.computeVertexNormals(); voeg(g, mat('#8F9470'));
+        vlak.position.y = tr.min - 0.4;
+      } else {
+        const raster = new T.GridHelper(Math.ceil((R * 2) / 5) * 5, Math.ceil((R * 2) / 5), 0x7F8562, 0x868B68); raster.position.y = 0.01; s3.add(raster); afval.push(raster.geometry, raster.material);
+      }
       // Parcours: een lint van 5 m breed op de grond.
-      for (const stuk of scene.parcours) {
+      for (const ruw of scene.parcours) {
+        // Met terrein om de 3 m een punt, zodat het lint de helling volgt.
+        const stuk = !tr ? ruw : ruw.flatMap((q, i) => { if (!i) return [q]; const a = ruw[i - 1]; const n = Math.max(1, Math.ceil(Math.hypot(q[0] - a[0], q[1] - a[1]) / 3)); return Array.from({ length: n }, (_, k) => [a[0] + ((q[0] - a[0]) * (k + 1)) / n, a[1] + ((q[1] - a[1]) * (k + 1)) / n]); });
         const pos = []; const idx = [];
         for (let i = 0; i < stuk.length; i++) {
           const a = stuk[Math.max(0, i - 1)]; const c = stuk[Math.min(stuk.length - 1, i + 1)]; const L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
           const n = [-(c[1] - a[1]) / L, (c[0] - a[0]) / L];
-          pos.push(stuk[i][0] + n[0] * 2.5, 0.02, -(stuk[i][1] + n[1] * 2.5), stuk[i][0] - n[0] * 2.5, 0.02, -(stuk[i][1] - n[1] * 2.5));
+          const l = [stuk[i][0] + n[0] * 2.5, stuk[i][1] + n[1] * 2.5]; const rr = [stuk[i][0] - n[0] * 2.5, stuk[i][1] - n[1] * 2.5]; const lift = tr ? 0.08 : 0.02;
+          pos.push(l[0], Z(l[0], l[1]) + lift, -l[1], rr[0], Z(rr[0], rr[1]) + lift, -rr[1]);
           if (i) { const k = (i - 1) * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
         }
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
@@ -92,7 +105,7 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
         lijst.forEach((hk, i) => {
           const dx = hk.b[0] - hk.a[0]; const dy = hk.b[1] - hk.a[1]; const L = Math.hypot(dx, dy) || 0.1; const H = soort === 'net' ? Math.min(hk.H, 1) : hk.H;
           Q.setFromAxisAngle(Y, Math.atan2(dy, dx));
-          M.compose(new T.Vector3((hk.a[0] + hk.b[0]) / 2, H / 2 + (soort === 'net' ? 0.1 : 0), -(hk.a[1] + hk.b[1]) / 2), Q, new T.Vector3(L, H, 1));
+          M.compose(new T.Vector3((hk.a[0] + hk.b[0]) / 2, (Z(hk.a[0], hk.a[1]) + Z(hk.b[0], hk.b[1])) / 2 + H / 2 + (soort === 'net' ? 0.1 : 0), -(hk.a[1] + hk.b[1]) / 2), Q, new T.Vector3(L, H, 1));
           im.setMatrixAt(i, M);
         });
         im.renderOrder = soort === 'net' ? 2 : 1; s3.add(im);
@@ -100,7 +113,7 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
           // Houten palen waar het net aan hangt.
           const pg = new T.CylinderGeometry(0.045, 0.045, 1.25, 8); afval.push(pg);
           const palen = new T.InstancedMesh(pg, mat('#9A7B55'), lijst.length);
-          lijst.forEach((hk, i) => { M.compose(new T.Vector3(hk.a[0], 0.625, -hk.a[1]), new T.Quaternion(), new T.Vector3(1, 1, 1)); palen.setMatrixAt(i, M); });
+          lijst.forEach((hk, i) => { M.compose(new T.Vector3(hk.a[0], Z(hk.a[0], hk.a[1]) + 0.625, -hk.a[1]), new T.Quaternion(), new T.Vector3(1, 1, 1)); palen.setMatrixAt(i, M); });
           s3.add(palen);
         }
       }
@@ -119,7 +132,7 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       for (const d of scene.doeken) {
         const dx = d.b[0] - d.a[0]; const dy = d.b[1] - d.a[1]; const L = Math.hypot(dx, dy); if (!(L > 0.3)) continue;
         const mesh = voeg(new T.PlaneGeometry(L, d.z1 - d.z0), beeldVan(d.naam, d.kleur));
-        mesh.position.set((d.a[0] + d.b[0]) / 2 + d.kijkt[0] * 0.04, (d.z0 + d.z1) / 2, -((d.a[1] + d.b[1]) / 2 + d.kijkt[1] * 0.04));
+        mesh.position.set((d.a[0] + d.b[0]) / 2 + d.kijkt[0] * 0.04, Z((d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2) + (d.z0 + d.z1) / 2, -((d.a[1] + d.b[1]) / 2 + d.kijkt[1] * 0.04));
         mesh.rotation.y = Math.atan2(d.kijkt[0], -d.kijkt[1]);
       }
       // Hoge objecten (tenten, containers, stellingen) als blokken op hun hoogte.
@@ -127,21 +140,22 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       for (const o of scene.objecten) {
         const vorm = new T.Shape(); o.ring.forEach((q, i) => (i ? vorm.lineTo(q[0], q[1]) : vorm.moveTo(q[0], q[1])));
         const g = new T.ExtrudeGeometry(vorm, { depth: o.H, bevelEnabled: false }); g.rotateX(-Math.PI / 2);
+        if (tr) g.translate(0, Math.min(...o.ring.map((q) => Z(q[0], q[1]))), 0);
         voeg(g, blokMat);
         const e = new T.EdgesGeometry(g); afval.push(e); s3.add(new T.LineSegments(e, randMat));
       }
       // Renners op ware lengte (1,75 m).
       const rm = mat('#1F2937');
       for (const q of scene.renners) {
-        const lijf = voeg(new T.CylinderGeometry(0.2, 0.22, 1.4, 10), rm); lijf.position.set(q[0], 0.7, -q[1]);
-        const hoofd = voeg(new T.SphereGeometry(0.14, 12, 10), rm); hoofd.position.set(q[0], 1.6, -q[1]);
+        const lijf = voeg(new T.CylinderGeometry(0.2, 0.22, 1.4, 10), rm); lijf.position.set(q[0], Z(q[0], q[1]) + 0.7, -q[1]);
+        const hoofd = voeg(new T.SphereGeometry(0.14, 12, 10), rm); hoofd.position.set(q[0], Z(q[0], q[1]) + 1.6, -q[1]);
       }
       const camera = new T.PerspectiveCamera(30, b / h, 0.3, R * 3); camera.position.set(0, scene.h, 0);
       const teken = () => {
         if (weg) return;
         const { zoom: z, draai: dr } = kijk.current; const br = ((scene.richting + dr) * Math.PI) / 180; const ver = Math.max(15, Math.min(60, R * 0.25));
         camera.fov = verticaleHoek(Math.max(1.5, scene.hoek / z), camera.aspect); camera.updateProjectionMatrix();
-        camera.lookAt(Math.sin(br) * ver, 0.8, -Math.cos(br) * ver);
+        camera.lookAt(Math.sin(br) * ver, Z(Math.sin(br) * ver, Math.cos(br) * ver) + 0.8, -Math.cos(br) * ver);
         renderer.render(s3, camera);
       };
       const maat = () => { if (weg || !houder.current) return; const w = Math.max(320, vak.clientWidth); const hh = Math.max(180, vak.clientHeight); renderer.setSize(w, hh, false); camera.aspect = w / hh; teken(); };
@@ -174,7 +188,7 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       <div className="fm-ws-kop">
         <button type="button" className="fm-knop" onClick={onSluit}><Icoon naam="terug" maat={14} /> Terug naar de kaart</button>
         <strong>Camerabeeld · {cam.naam}</strong>
-        <span className="fm-sub">{[cam.lens || null, `Lens op ${komma(Math.round(cam.h * 100) / 100)} m`, `Beeldhoek ${komma(Math.round((cam.hoek / zoom) * 10) / 10)}°`].filter(Boolean).join(' · ')}</span>
+        <span className="fm-sub">{[cam.lens || null, `Lens op ${komma(Math.round(cam.h * 100) / 100)} m`, `Beeldhoek ${komma(Math.round((cam.hoek / zoom) * 10) / 10)}°`, scene?.terrein ? `Terrein ${komma(Math.round(scene.terrein.min * 10) / 10)} tot ${komma(Math.round(scene.terrein.max * 10) / 10)} m tegenover de camera` : null].filter(Boolean).join(' · ')}</span>
         <span style={{ flex: 1 }} />
         <button type="button" className="fm-knop" aria-label="Vorige camera" onClick={() => kies(-1)}><Icoon naam="chevronlinks" maat={14} /></button>
         <select aria-label="Camera" value={cam.id} onChange={(e) => { setId(e.target.value); setZoom(1); setDraai(0); }}>{cams.map((c) => <option key={c.id} value={c.id}>{c.naam}</option>)}</select>

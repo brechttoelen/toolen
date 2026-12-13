@@ -4,6 +4,7 @@ import { containerHoofd } from './containerbouw';
 import WaterOverzicht from './WaterOverzicht';
 import InBeeldPaneel, { InBeeldDetail, InBeeldCamera } from './InBeeldPaneel';
 import { cameraBeeld, cameraGeojson } from './inbeeldcamera';
+import { bboxRond, haalGrond } from './hoogte';
 import { parcoursRollen, inbeeldInst, inbeeldGeojson, rolVan as parcoursRolVan, doekTreffer, doekZet, doekVol } from './parcoursrol';
 import LeverPaneel from './LeverPaneel';
 import { leverNaarPlanning, moetNaarPlanning } from './leverPlanning';
@@ -2323,9 +2324,11 @@ export default function Editor({ planId }) {
   const brandingRes = useMemo(() => (werkruimte === 'branding' ? brandingTelling(items, elementenMap) : null), [werkruimte, items, elementenMap]);
   const tvRes = useMemo(() => (werkruimte === 'tv' ? tvTelling(items, elementenMap, geo.lengte) : null), [werkruimte, items, elementenMap]);
   // In beeld: parcours, afsluitingen, safetyzone en publiek uit de tekening (parcoursrol.js).
+  // Terreinhoogte rond het parcours (Digitaal Hoogtemodel Vlaanderen), één keer per vak opgehaald.
+  const [ibGrond, setIbGrond] = useState(null); // { sleutel, status: 'laden' | 'ok' | 'geen', grond, min, max }
   const inbeeldRes = useMemo(() => { if (werkruimte !== 'inbeeld' || !plan) return null; try { return parcoursRollen({ items, lagen, elementenMap, inst: inbeeldInst(plan) }); } catch { return null; } }, [werkruimte, items, lagen, elementenMap, plan]);
   // Wat elke camera ziet (inbeeldcamera.js): kijkveld en meters doek per partner.
-  const cameraRes = useMemo(() => { if (werkruimte !== 'inbeeld' || !plan) return null; try { return cameraBeeld({ r: inbeeldRes, items, elementenMap }); } catch { return null; } }, [werkruimte, inbeeldRes, items, elementenMap, plan]);
+  const cameraRes = useMemo(() => { if (werkruimte !== 'inbeeld' || !plan) return null; try { return cameraBeeld({ r: inbeeldRes, items, elementenMap, grond: ibGrond?.grond || null }); } catch { return null; } }, [werkruimte, inbeeldRes, items, elementenMap, plan, ibGrond]);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !kaartKlaar) return;
@@ -2367,6 +2370,18 @@ export default function Editor({ planId }) {
   }, [inbeeldRes, cameraRes, geselecteerd, items, kaartKlaar]);
   // Penseel van In beeld: klik = een vak van 5 m, slepen = een stuk, Shift = beide kanten, opnieuw klikken = weghalen.
   const inbeeldRef = useRef(null); inbeeldRef.current = inbeeldRes;
+  const ibTerreinAan = plan?.instellingen?.inbeeld?.terrein !== false;
+  const ibVak = useMemo(() => { if (werkruimte !== 'inbeeld' || !ibTerreinAan || !inbeeldRes?.lijn) return null; const b = bboxRond(inbeeldRes.lijn.coordinates, 250); return b ? b.map((x) => Math.round(x * 2000) / 2000) : null; }, [werkruimte, ibTerreinAan, inbeeldRes?.lijn]);
+  const ibVakSleutel = ibVak ? ibVak.join(',') : '';
+  useEffect(() => {
+    if (!ibVakSleutel) { setIbGrond(null); return undefined; }
+    const ac = new AbortController(); let weg = false;
+    setIbGrond((g) => (g?.sleutel === ibVakSleutel ? g : { sleutel: ibVakSleutel, status: 'laden', grond: null }));
+    haalGrond(ibVakSleutel.split(',').map(Number), { signal: ac.signal })
+      .then((grond) => { if (!weg) setIbGrond(grond ? { sleutel: ibVakSleutel, status: 'ok', grond, min: grond.min, max: grond.max } : { sleutel: ibVakSleutel, status: 'geen', grond: null }); })
+      .catch(() => { if (!weg) setIbGrond({ sleutel: ibVakSleutel, status: 'geen', grond: null }); });
+    return () => { weg = true; ac.abort(); };
+  }, [ibVakSleutel]);
   useEffect(() => { if (ibPenseel) ibLaatste.current = ibPenseel; }, [ibPenseel]);
   useEffect(() => { if (ibPenseel && (werkruimte !== 'inbeeld' || gereedschap !== 'selecteer')) setIbPenseel(null); }, [werkruimte, gereedschap]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -6230,7 +6245,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                   onKies={(g) => { setPlanGroep(g); setFocusLijst(g ? { ids: new Set(g.ids), label: g.label, planning: true } : null); if (g) { setGeselecteerd(null); setExtra([]); const set = new Set(g.ids); const k = geo.kader(items.filter((i) => set.has(i.id) && i.geometrie).map((i) => i.geometrie)); if (k && mapRef.current) mapRef.current.fitBounds(k, { padding: 80, maxZoom: 19, duration: 500 }); } }} />
               )}
               {tab === 'inbeeld' && werkruimte === 'inbeeld' && (
-                <InBeeldPaneel plan={plan} r={inbeeldRes} cams={cameraRes} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart}
+                <InBeeldPaneel plan={plan} r={inbeeldRes} cams={cameraRes} terrein={ibGrond} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart}
                   gekozen={geselecteerd && !extra.length ? items.find((x) => x.id === geselecteerd) || null : null}
                   penseel={ibPenseel} onPenseel={(p) => { if (p) setGereedschap('selecteer'); setIbPenseel(p); }}
                   onWijzigItem={wijzigItem} />
@@ -6331,7 +6346,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             </div>
           )}
           <LaagChip lagen={lagen} actieveLaag={actieveLaag} items={items} schrijven={schrijven} onKies={setActieveLaag} onZicht={(id, z) => wijzigLaag(id, { zichtbaar: z })} onPaneel={() => { setVolScherm(false); setTab('lagen'); }} />
-          {ibBeeld && werkruimte === 'inbeeld' && cameraRes?.cams.length > 0 && <InBeeldCameraBeeld cams={cameraRes.cams} startId={ibBeeld} r={inbeeldRes} items={items} elementenMap={elementenMap} planNaam={plan?.naam || ''} onSluit={() => setIbBeeld(null)} />}
+          {ibBeeld && werkruimte === 'inbeeld' && cameraRes?.cams.length > 0 && <InBeeldCameraBeeld cams={cameraRes.cams} startId={ibBeeld} r={inbeeldRes} items={items} elementenMap={elementenMap} grond={ibGrond?.grond || null} planNaam={plan?.naam || ''} onSluit={() => setIbBeeld(null)} />}
           {penseelTip && <div className="fm-penseeltip" style={{ left: penseelTip.x + 14, top: penseelTip.y + 14 }}><b>{penseelTip.kop}</b><span>{penseelTip.tekst}</span></div>}
           <Botsingen lijst={botsingen} onKies={losBotsingOp}
             naamVan={(it) => it?.naam || elementenMap.get(it?.element_id)?.naam || 'dit item'}
