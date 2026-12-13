@@ -2,8 +2,8 @@
 
 import { containerHoofd } from './containerbouw';
 import WaterOverzicht from './WaterOverzicht';
-import InBeeldPaneel from './InBeeldPaneel';
-import { parcoursRollen, inbeeldInst, inbeeldGeojson } from './parcoursrol';
+import InBeeldPaneel, { InBeeldDetail } from './InBeeldPaneel';
+import { parcoursRollen, inbeeldInst, inbeeldGeojson, rolVan as parcoursRolVan } from './parcoursrol';
 import LeverPaneel from './LeverPaneel';
 import { leverNaarPlanning, moetNaarPlanning } from './leverPlanning';
 import { leverLijst, leverpuntVan, koppel, ontkoppel, maakLeverpunt, nieuweLevering, voegPlekkenSamen, leveringenOp, wijzigLeverpunt, leverGeojson, leverKader, leverancierVoorstel, leverSamenvatting, leverTitel, LEVER_KLEUR, isOpPlek, OP_PLEK, voegRittenSamen } from './leverpunten';
@@ -2329,10 +2329,15 @@ export default function Editor({ planId }) {
     map.addLayer({ id: 'fm-inbeeld-safety', type: 'fill', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'safety'], paint: { 'fill-color': '#EA580C', 'fill-opacity': 0.45 } });
     map.addLayer({ id: 'fm-inbeeld-safety-rand', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'safety'], paint: { 'line-color': '#7C2D12', 'line-width': 1 } });
     map.addLayer({ id: 'fm-inbeeld-afsluiting-wit', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'afsluiting'], paint: { 'line-color': '#FFFFFF', 'line-width': 6 } });
-    map.addLayer({ id: 'fm-inbeeld-afsluiting', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'afsluiting'], paint: { 'line-color': '#0F172A', 'line-width': 3 } });
+    map.addLayer({ id: 'fm-inbeeld-afsluiting', type: 'line', source: 'fm-inbeeld', filter: ['all', ['==', ['get', 'soort'], 'afsluiting'], ['==', ['get', 'mag'], 1]], paint: { 'line-color': '#0F172A', 'line-width': 3 } });
+    // Niet bekleden: de hele lijn (soort mag niet) of een uitgesloten stuk, grijs gestreept.
+    map.addLayer({ id: 'fm-inbeeld-niet', type: 'line', source: 'fm-inbeeld', filter: ['any', ['all', ['==', ['get', 'soort'], 'afsluiting'], ['==', ['get', 'mag'], 0]], ['==', ['get', 'soort'], 'uit']], paint: { 'line-color': '#64748B', 'line-width': 3, 'line-dasharray': [1.2, 1.2] } });
     map.addLayer({ id: 'fm-inbeeld-parcours-wit', type: 'line', source: 'fm-inbeeld', filter: ['in', ['get', 'soort'], ['literal', ['parcours', 'voorstel']]], paint: { 'line-color': '#FFFFFF', 'line-width': 7 } });
     map.addLayer({ id: 'fm-inbeeld-parcours', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'parcours'], paint: { 'line-color': '#B45309', 'line-width': 4 } });
     map.addLayer({ id: 'fm-inbeeld-voorstel', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'voorstel'], paint: { 'line-color': '#B45309', 'line-width': 4, 'line-dasharray': [2, 1.5] } });
+    // Rijrichting langs het parcours en de meters vanaf de start.
+    map.addLayer({ id: 'fm-inbeeld-richting', type: 'symbol', source: 'fm-inbeeld', filter: ['in', ['get', 'soort'], ['literal', ['parcours', 'voorstel']]], layout: { 'symbol-placement': 'line', 'symbol-spacing': 90, 'text-field': '›', 'text-size': 22, 'text-keep-upright': false, 'text-allow-overlap': true, 'text-ignore-placement': true, 'text-offset': [0, -0.08] }, paint: { 'text-color': '#7C2D12', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } });
+    map.addLayer({ id: 'fm-inbeeld-merk', type: 'symbol', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'merk'], layout: { 'text-field': ['get', 't'], 'text-size': 11, 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': false }, paint: { 'text-color': '#7C2D12', 'text-halo-color': '#fff', 'text-halo-width': 2 } });
   }, [inbeeldRes, items, kaartKlaar]);
   const verkeerRes = useMemo(() => {
     if (werkruimte !== 'sign' || signModus !== 'verkeer' || !plan) return null;
@@ -5564,6 +5569,12 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
   const wrDetail = (() => {
     if (!item || werkruimte === 'plan') return null;
     const el = item.element_id ? elementenMap.get(item.element_id) : null;
+    if (werkruimte === 'inbeeld') {
+      const t = item.geometrie?.type;
+      const hekachtig = /hek|nadar|heras|afsluit|barrier|\bnet\b|koord|drape/i.test(`${el?.naam || ''} ${el?.categorie || ''}`);
+      if ((t === 'LineString' && (!item.element_id || hekachtig || parcoursRolVan(item) || inbeeldRes?.afsluitingen.some((a) => a.id === item.id))) || (t === 'Polygon' && (!item.element_id || parcoursRolVan(item)))) return <InBeeldDetail key={item.id} plan={plan} r={inbeeldRes} item={item} schrijven={schrijven} onWijzigItem={wijzigItem} />;
+      return null;
+    }
     if (werkruimte === 'sign' && isVerkeer(item)) return <VerkeerDetail plan={plan} items={items} item={item} schrijven={schrijven} onWijzigItem={(id, patch) => wijzigItem(id, patch)} onKiesItem={kiesItemOpKaart} />;
     if (werkruimte === 'sign' && isSign(item)) return <SignPuntDetail plan={plan} items={items} punt={item} schrijven={schrijven} onWijzigItem={(id, patch) => wijzigItem(id, patch)} onKiesItem={kiesItemOpKaart} nav compact={false} />;
     if (werkruimte === 'stroom' && (stroomVan(item, el).rol || wrFocus?.has(item.id))) return <StroomDetail item={item} el={el} stroom={stroomRes} items={items} elementenMap={elementenMap} vast={vastHier} schrijven={schrijven} onKiesItem={kiesItemOpKaart} onKabel={tekenKabel} onZet={(patch) => wijzigItem(item.id, { velden: { ...(item.velden || {}), stroom: { ...(item.velden?.stroom || {}), ...patch } } })} />;
@@ -6111,7 +6122,6 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               {tab === 'inbeeld' && werkruimte === 'inbeeld' && (
                 <InBeeldPaneel plan={plan} r={inbeeldRes} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart}
                   gekozen={geselecteerd && !extra.length ? items.find((x) => x.id === geselecteerd) || null : null}
-                  elNaam={(() => { const it = geselecteerd ? items.find((x) => x.id === geselecteerd) : null; return it?.element_id ? elementenMap.get(it.element_id)?.naam : null; })()}
                   onWijzigItem={wijzigItem} />
               )}
               {tab === 'water' && <WaterOverzicht plan={plan} items={items} vast={vastHier} elementenMap={elementenMap} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} />}

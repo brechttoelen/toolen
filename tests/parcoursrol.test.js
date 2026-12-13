@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parcoursRollen, hoofdParcours, inbeeldGeojson, inbeeldCijfers } from '../components/maps/parcoursrol';
+import { parcoursRollen, hoofdParcours, inbeeldGeojson, inbeeldCijfers, dragerSoort, dragerRegel } from '../components/maps/parcoursrol';
 
 // Een recht parcours van 100 m naar het oosten rond (4.0, 51.0); noord = links van de rijrichting.
 const KX = Math.cos((51 * Math.PI) / 180) * 111320; const KY = 110540;
@@ -78,6 +78,43 @@ describe('parcoursrol', () => {
     const soorten = g.features.map((f) => f.properties.soort);
     expect(soorten.filter((s) => s === 'afsluiting')).toHaveLength(3);
     expect(soorten).toContain('safety'); expect(soorten).toContain('publiek'); expect(soorten[soorten.length - 1]).toBe('parcours');
-    expect(inbeeldCijfers(r)).toBe('Parcours 100 m · 3 afsluitingen · Safetyzone 40 m · Publiek 150 m');
+    expect(inbeeldCijfers(r)).toBe('Parcours 100 m · 3 afsluitingen · Bekleedbaar 190 m · Safetyzone 40 m · Publiek 150 m');
+  });
+  it('dragers: regel per soort, afwijken per lijn en stukken uitsluiten', () => {
+    expect(dragerSoort({}, { naam: 'Dranghek 2,5 m' })).toBe('nadar');
+    expect(dragerSoort({}, { naam: 'Schuine nadar' })).toBe('schuin');
+    expect(dragerSoort({}, { naam: 'Herashek 3,5 m' })).toBe('heras');
+    expect(dragerSoort({}, { naam: 'Paal en net (palen max 2 m)' })).toBe('net');
+    expect(dragerRegel({ dragers: { nadar: { mag: false } } }, 'nadar').mag).toBe(false);
+    expect(r.bekleed.mag).toBeCloseTo(190, 3); expect(r.bekleed.niet).toBeCloseTo(0, 3);
+    expect(r.bekleed.perSoort).toEqual([expect.objectContaining({ k: 'nadar', lijnen: 3, meter: expect.closeTo(190, 3) })]);
+    const met = [parcours, hek('n1', [0, 4], [100, 4], { velden: { parcours: { uit: [{ van: 20, tot: 40, reden: 'Nooduitgang' }] } } }), hek('z1', [0, -4], [50, -4], { velden: { parcours: { bekleed: { mag: false } } } })];
+    const b = parcoursRollen({ items: met, lagen: [], elementenMap });
+    expect(b.bekleed.mag).toBeCloseTo(80, 3); expect(b.bekleed.niet).toBeCloseTo(70, 3);
+    expect(b.afsluitingen.find((a) => a.id === 'n1').uitLijnen).toHaveLength(1);
+    const uit = parcoursRollen({ items: met, lagen: [], elementenMap, inst: { afstand: 15, hoek: 25, dragers: { nadar: { mag: false } } } });
+    expect(uit.bekleed.mag).toBe(0);
+    expect(inbeeldGeojson(b, met).features.filter((f) => f.properties.soort === 'uit')).toHaveLength(1);
+  });
+  it('geen publiek achter een hoge tent, wel achter een vloer', () => {
+    const vlak = (id, el) => ({ id, element_id: el, geometrie: { type: 'Polygon', coordinates: [[p(30, 5), p(60, 5), p(60, 20), p(30, 20), p(30, 5)]] } });
+    const em = new Map([['hek', HEK], ['tent', { id: 'tent', naam: 'Tent 10 × 15', hoogte_m: 4.6 }], ['vloer', { id: 'vloer', naam: 'Rijplaten', hoogte_m: 0.02, eigenschappen: { vloer: true } }]]);
+    const metTent = parcoursRollen({ items: [parcours, hek('n1', [0, 4], [100, 4]), vlak('t', 'tent')], lagen: [], elementenMap: em });
+    expect(metTent.publiek).toBe(70); expect(metTent.geenPubliek.object).toBe(30);
+    const metVloer = parcoursRollen({ items: [parcours, hek('n1', [0, 4], [100, 4]), vlak('v', 'vloer')], lagen: [], elementenMap: em });
+    expect(metVloer.publiek).toBe(100);
+  });
+  it('een lijn over start en finish van een gesloten parcours', () => {
+    const ring = { id: 'par', velden: { parcours: { rol: 'parcours', hoofd: true } }, geometrie: { type: 'LineString', coordinates: [p(0, 0), p(100, 0), p(100, 100), p(0, 100), p(0, 1)] } };
+    const over = { id: 'h', element_id: 'hek', geometrie: { type: 'LineString', coordinates: [p(-4, 80), p(-4, 0)] } };
+    const kort = { id: 'h2', element_id: 'hek', geometrie: { type: 'LineString', coordinates: [p(0, -4), p(20, -4)] } };
+    const g = parcoursRollen({ items: [ring, over, kort], lagen: [], elementenMap });
+    expect(g.gesloten).toBe(true);
+    expect(g.afsluitingen.find((a) => a.id === 'h').overStart).toBe(false);
+    const samen = { id: 'h3', element_id: 'hek', velden: { parcours: { rol: 'afsluiting' } }, geometrie: { type: 'LineString', coordinates: [p(-4, 30), p(-4, -4), p(30, -4)] } };
+    const g2 = parcoursRollen({ items: [ring, samen], lagen: [], elementenMap });
+    const a = g2.afsluitingen[0];
+    expect(a.overStart).toBe(true); expect(a.van).toBeGreaterThan(300); expect(a.tot).toBeLessThan(40);
+    expect(g2.merken.length).toBeGreaterThan(2);
   });
 });
