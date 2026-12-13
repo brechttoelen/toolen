@@ -5,7 +5,7 @@ import WaterOverzicht from './WaterOverzicht';
 import InBeeldPaneel, { InBeeldDetail, InBeeldCamera } from './InBeeldPaneel';
 import { cameraBeeld, cameraGeojson } from './inbeeldcamera';
 import { bboxRond, haalGrond } from './hoogte';
-import { parcoursRollen, inbeeldInst, inbeeldGeojson, rolVan as parcoursRolVan, doekTreffer, doekZet, doekVol, verdelingInlezen } from './parcoursrol';
+import { parcoursRollen, inbeeldInst, inbeeldGeojson, rolVan as parcoursRolVan, doekTreffer, doekZet, doekVol, verdelingInlezen, doekenVan, metDoeken } from './parcoursrol';
 import LeverPaneel from './LeverPaneel';
 import { leverNaarPlanning, moetNaarPlanning } from './leverPlanning';
 import { leverLijst, leverpuntVan, koppel, ontkoppel, maakLeverpunt, nieuweLevering, voegPlekkenSamen, leveringenOp, wijzigLeverpunt, leverGeojson, leverKader, leverancierVoorstel, leverSamenvatting, leverTitel, LEVER_KLEUR, isOpPlek, OP_PLEK, voegRittenSamen } from './leverpunten';
@@ -2372,8 +2372,9 @@ export default function Editor({ planId }) {
     // Niet bekleden: de hele lijn (soort mag niet) of een uitgesloten stuk, grijs gestreept.
     map.addLayer({ id: 'fm-inbeeld-niet', type: 'line', source: 'fm-inbeeld', filter: ['any', ['all', ['==', ['get', 'soort'], 'afsluiting'], ['==', ['get', 'mag'], 0]], ['==', ['get', 'soort'], 'uit']], paint: { 'line-color': '#64748B', 'line-width': 1.5, 'line-dasharray': [2, 2] } });
     // Doeken per partner: per 5 m een vakje in de kleur van de partner, naast de lijn aan de juiste zijde.
-    map.addLayer({ id: 'fm-inbeeld-doek-rand', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'doek'], paint: { 'line-color': '#0F172A', 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 3, 19, 9, 22, 20] } });
-    map.addLayer({ id: 'fm-inbeeld-doek', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'doek'], paint: { 'line-color': ['get', 'kleur'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 2, 19, 7, 22, 17] } });
+    map.addLayer({ id: 'fm-inbeeld-doek-rand', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'doek'], paint: { 'line-color': '#0F172A', 'line-opacity': 0.55, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 2.6, 18, 4.4, 20, 7, 22, 11], 'line-offset': ['interpolate', ['linear'], ['zoom'], 15, ['*', ['get', 'zk'], 1.5], 18, ['*', ['get', 'zk'], 2.4], 20, ['*', ['get', 'zk'], 3.7], 22, ['*', ['get', 'zk'], 5.7]] } });
+    // Het doek ligt op de lijn van het hek, een halve breedte opzij naar de parcourskant (zk = welke kant).
+    map.addLayer({ id: 'fm-inbeeld-doek', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'doek'], paint: { 'line-color': ['get', 'kleur'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 1.8, 18, 3.4, 20, 5.8, 22, 9.8], 'line-offset': ['interpolate', ['linear'], ['zoom'], 15, ['*', ['get', 'zk'], 1.5], 18, ['*', ['get', 'zk'], 2.4], 20, ['*', ['get', 'zk'], 3.7], 22, ['*', ['get', 'zk'], 5.7]] } });
     map.addLayer({ id: 'fm-inbeeld-parcours-wit', type: 'line', source: 'fm-inbeeld', filter: ['in', ['get', 'soort'], ['literal', ['parcours', 'voorstel']]], paint: { 'line-color': '#FFFFFF', 'line-width': 5, 'line-opacity': 0.85 } });
     map.addLayer({ id: 'fm-inbeeld-parcours', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'parcours'], paint: { 'line-color': '#B45309', 'line-width': 2.5 } });
     map.addLayer({ id: 'fm-inbeeld-voorstel', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'voorstel'], paint: { 'line-color': '#B45309', 'line-width': 4, 'line-dasharray': [2, 1.5] } });
@@ -2394,7 +2395,10 @@ export default function Editor({ planId }) {
     if (!res.items.length) { setMelding('Geen enkele zone ligt langs een afsluiting die bekleed mag worden'); return; }
     if (!(await bevestig(`${res.zones} van de ${res.zones + res.niet} zones inlezen op ${res.items.length} hekkenlijnen, samen ${Math.round(res.meter).toLocaleString('nl-BE')} m doek? Wat er op die vakken aan de parcourskant hangt, wordt vervangen.`, { ok: 'Inlezen' }))) return;
     await wijzigPlanRef.current?.({ instellingen: { ...(s.plan?.instellingen || {}), inbeeld: { ...inst, partners: res.partners } } });
-    for (const x of res.items) { const it = st.current.items.find((y) => y.id === x.id); if (!it) continue; const parcours = { ...(it.velden?.parcours || {}) }; if (x.doeken.length) parcours.doeken = x.doeken; else delete parcours.doeken; pasToeRef.current?.(it, { ...it, velden: { ...(it.velden || {}), parcours } }); }
+    // Per item verzamelen: een brug met meerdere leuningen krijgt alles in één keer.
+    const voor = new Map(); const na = new Map();
+    for (const x of res.items) { const basis = String(x.id).split('~')[0]; const it = na.get(basis) || st.current.items.find((y) => y.id === basis); if (!it) continue; if (!voor.has(basis)) voor.set(basis, it); na.set(basis, metDoeken(it, x.id, x.doeken)); }
+    for (const [basis, it] of na) pasToeRef.current?.(voor.get(basis), it);
     setMelding(`${res.zones} zones ingelezen${res.niet ? `, ${res.niet} niet geplaatst` : ''}`);
   };
   const ibTerreinAan = plan?.instellingen?.inbeeld?.terrein !== false;
@@ -2446,7 +2450,7 @@ export default function Editor({ planId }) {
       }
       const data = { type: 'FeatureCollection', features: f };
       if (map.getSource('fm-ib-voorbeeld')) map.getSource('fm-ib-voorbeeld').setData(data);
-      else { map.addSource('fm-ib-voorbeeld', { type: 'geojson', data }); map.addLayer({ id: 'fm-ib-voorbeeld', type: 'line', source: 'fm-ib-voorbeeld', paint: { 'line-color': '#B45309', 'line-width': 14, 'line-opacity': 0.45 } }); }
+      else { map.addSource('fm-ib-voorbeeld', { type: 'geojson', data }); map.addLayer({ id: 'fm-ib-voorbeeld', type: 'line', source: 'fm-ib-voorbeeld', paint: { 'line-color': '#B45309', 'line-width': 8, 'line-opacity': 0.5 } }); }
     };
     const neer = (e) => {
       if (e.originalEvent.button !== 0) return;
@@ -2465,16 +2469,13 @@ export default function Editor({ planId }) {
       if (!start) return;
       const s0 = start; start = null; map.dragPan.enable();
       const h = zoek(e); const eind = h && h.mag && h.id === s0.h.id && h.zijde === s0.h.zijde ? h : s0.h;
-      const b = bereikVan(s0.h, eind); const zijden = s0.shift || e.originalEvent.shiftKey ? ['parcours', 'publiek'].filter((z) => s0.h.a.regel.zijde === 'beide' || s0.h.a.regel.zijde === z) : [s0.h.zijde];
-      const it = st.current.items.find((x) => x.id === s0.h.id); if (!it) return;
-      const huidig = Array.isArray(it.velden?.parcours?.doeken) ? it.velden.parcours.doeken : [];
+      const b = bereikVan(s0.h, eind); const zijden = ['parcours'];
+      const gevonden = doekenVan(st.current.items, s0.h.id); if (!gevonden) return; const { it, huidig } = gevonden;
       // Een enkele klik op een vak waar deze partner al hangt, haalt het weg; slepen zet altijd.
       const enkel = eind.vak === s0.h.vak;
       const weg = !ibPenseel.partner || (enkel && zijden.every((z) => doekVol(huidig, { partner: ibPenseel.partner, van: b.van, tot: b.tot, zijde: z })));
       const doeken = doekZet(huidig, { partner: weg ? null : ibPenseel.partner, van: b.van, tot: b.tot, zijden });
-      const parcours = { ...(it.velden?.parcours || {}) }; if (doeken.length) parcours.doeken = doeken; else delete parcours.doeken;
-      const velden = { ...(it.velden || {}) }; if (Object.keys(parcours).length) velden.parcours = parcours; else delete velden.parcours;
-      pasToe(it, { ...it, velden });
+      pasToe(it, metDoeken(it, s0.h.id, doeken));
       toon(null, null, false);
     };
     const uit = () => setPenseelTip(null);
@@ -6353,7 +6354,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
           )}
           {ibPenseel && werkruimte === 'inbeeld' && (
             <div className="fm-penseelbalk" role="status">
-              <span><b>{ibPenseel.partner ? (plan?.instellingen?.inbeeld?.partners || []).find((x) => x.id === ibPenseel.partner)?.naam || 'Partner' : 'Gom'}</b> · klik = 5 m · sleep = een stuk · Shift = beide kanten · Esc stopt</span>
+              <span><b>{ibPenseel.partner ? (plan?.instellingen?.inbeeld?.partners || []).find((x) => x.id === ibPenseel.partner)?.naam || 'Partner' : 'Gom'}</b> · klik = 5 m · sleep = een stuk · Esc stopt</span>
               <button className="fm-knop klein" onClick={() => setIbPenseel(null)}>Klaar</button>
             </div>
           )}

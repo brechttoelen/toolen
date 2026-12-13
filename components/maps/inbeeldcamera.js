@@ -92,6 +92,7 @@ export function cameraBeeld({ r, items, elementenMap, stralen = 48, grond = null
     const seg = [];
     for (const o of objecten) { const p = o.ring.map(S.naar); if (!p.some((q) => Math.abs(q[0]) <= R && Math.abs(q[1]) <= R)) continue; for (let i = 1; i < p.length; i++) seg.push({ a: p[i - 1], b: p[i], H: o.H, id: null }); }
     for (const a of r?.afsluitingen || []) {
+      if (a.brug) continue; // een leuning op een brugdek is geen obstakel op de grond
       const p = a.monsters.map((x) => S.naar(x.c)); const H = Number(a.regel?.hoogte) || 1.1;
       for (let i = 1; i < p.length; i++) { if (Math.abs(p[i][0]) > R + 5 || Math.abs(p[i][1]) > R + 5) continue; if (Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) > 6) continue; seg.push({ a: p[i - 1], b: p[i], H, id: a.id }); }
     }
@@ -184,6 +185,7 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
   // zo snijdt een bocht niet af en hangen de doeken er precies voor.
   const perId = new Map((items || []).map((it) => [it.id, it]));
   for (const a of r?.afsluitingen || []) {
+    if (a.brug) continue; // de leuning van een brug tekent de stelling zelf
     const it = perId.get(a.id); const H = a.drager === 'heras' ? 2 : a.drager === 'schuin' ? 0.95 : a.drager === 'drape' ? 3 : 1.1;
     const lijn = it?.geometrie?.type === 'LineString' ? it.geometrie.coordinates.map(S.naar) : a.monsters.map((x) => S.naar(x.c));
     for (let i = 1; i < lijn.length; i++) {
@@ -201,7 +203,7 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
     const k = d.kijkt || [0, 0]; const ruw = (d.lijn || d.c).map(S.naar); if (!binnen(ruw[0]) && !binnen(ruw[ruw.length - 1])) continue;
     const pts = naastLijn(ruw, k, 0.05);
     const a = r.afsluitingen.find((x) => x.id === d.id); const top = Math.max(0.5, Math.min((a?.regel?.hoogte || 1.1), a?.drager === 'heras' ? 2 : 3) - 0.08);
-    scene.doeken.push({ a: pts[0], b: pts[pts.length - 1], pts, z0: 0.12, z1: top, kleur: d.kleur, naam: partner.get(d.p)?.naam || '', beeld: partner.get(d.p)?.beeld || null, kijkt: k });
+    scene.doeken.push({ brug: a?.brug || null, hs: d.hs || null, a: pts[0], b: pts[pts.length - 1], pts, z0: a?.brug ? 0.1 : 0.12, z1: a?.brug ? 1.05 : top, kleur: d.kleur, naam: partner.get(d.p)?.naam || '', beeld: partner.get(d.p)?.beeld || null, kijkt: k });
   }
   for (const it of items || []) {
     if (it.verborgen || it.id === cam.id || it.geometrie?.type !== 'Polygon' || !it.element_id) continue;
@@ -268,8 +270,10 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
         for (const [q1, q2] of dl.wig.randen || []) { const a = naar(q1); const b = naar(q2); const h = z0 + (Number(dl.wig.h) || 0); leuning.push({ a: [a[0], a[1], h], b: [b[0], b[1], h], H: leuningHoogte(dl.wig.lsoort) }); }
       }
     }
-    if (dekken.length) scene.stellingen.push({ naam: it.naam || '', z0, dekken, palen, leuning });
+    if (dekken.length) scene.stellingen.push({ id: it.id, naam: it.naam || '', z0, dekken, palen, leuning });
   }
+  // Doeken op de leuning van een brug: op het dek (nulpeil van de stelling + hoogte van het dek op die plek).
+  for (const d of scene.doeken) { if (!d.brug || !d.hs) continue; const st = scene.stellingen.find((x) => x.id === d.brug); if (st) d.basis = d.hs.map((h) => st.z0 + h); }
   return scene;
 }
 // Een lijn evenwijdig verschuiven naar de kant waar k naar wijst, met verstek in de knikken (hoogstens 3 keer de afstand).

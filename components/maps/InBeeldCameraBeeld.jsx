@@ -149,11 +149,12 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
         // ze van links naar rechts, zodat de naam leesbaar staat; de achterkant is effen.
         let pts = d.pts && d.pts.length > 1 ? d.pts : [d.a, d.b];
         const dx = pts[pts.length - 1][0] - pts[0][0]; const dy = pts[pts.length - 1][1] - pts[0][1];
-        if ((d.kijkt[0] * dy - d.kijkt[1] * dx) <= 0) pts = [...pts].reverse();
+        let basis = d.basis && d.basis.length === pts.length ? d.basis : null;
+        if ((d.kijkt[0] * dy - d.kijkt[1] * dx) <= 0) { pts = [...pts].reverse(); if (basis) basis = [...basis].reverse(); }
         const lengtes = [0]; for (let i = 1; i < pts.length; i++) lengtes.push(lengtes[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
         const L = lengtes[lengtes.length - 1]; if (!(L > 0.3)) continue;
         const pos = []; const uv = []; const idx = [];
-        pts.forEach((q, i) => { const z = Zg(q[0], q[1]); pos.push(q[0], z + d.z0, -q[1], q[0], z + d.z1, -q[1]); uv.push(lengtes[i] / L, 0, lengtes[i] / L, 1); if (i) { const o = (i - 1) * 2; idx.push(o, o + 2, o + 3, o, o + 3, o + 1); } });
+        pts.forEach((q, i) => { const z = basis ? basis[i] : Zg(q[0], q[1]); pos.push(q[0], z + d.z0, -q[1], q[0], z + d.z1, -q[1]); uv.push(lengtes[i] / L, 0, lengtes[i] / L, 1); if (i) { const o = (i - 1) * 2; idx.push(o, o + 2, o + 3, o, o + 3, o + 1); } });
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
         voeg(g, beeldVan(d.naam, d.kleur, d.beeld)); s3.add(new T.Mesh(g, achterVan(d.kleur)));
       }

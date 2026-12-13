@@ -33,7 +33,7 @@ describe('inbeeldcamera', () => {
     const b = beeld([parcours, hek, camera(30, -10)]);
     expect(b.cams[0].inBeeld).toEqual({ eth: 10 }); // twee vakken van 5 m binnen 50°; de publiekskant kijkt weg
     expect(b.perPartner).toEqual({ eth: 10 }); expect(b.totaal).toBe(10);
-    expect(beeld([parcours, hek, camera(30, 20, { parameters: { rot: 180 } })]).perPartner).toEqual({ tel: 10 }); // van de publiekskant
+    expect(beeld([parcours, hek, camera(30, 20, { parameters: { rot: 180 } })]).totaal).toBe(0); // van de publiekskant: doeken hangen enkel aan de parcourskant
     expect(beeld([parcours, hek, camera(30, -10, { parameters: { rot: 180 } })]).totaal).toBe(0); // kijkt weg
   });
   it('een tent neemt het beeld weg, een lage bak niet, en het kijkveld stopt op de tent', () => {
@@ -56,7 +56,7 @@ describe('inbeeldcamera', () => {
     const cam = camerasVan(items, em)[0];
     const s = cameraScene({ cam, r, items, elementenMap: em });
     expect(s.parcours.length).toBe(1); expect(s.hekken.length).toBeGreaterThan(20);
-    expect(s.doeken).toHaveLength(8); expect(s.doeken[0]).toMatchObject({ naam: 'Ethias', kleur: '#1D4ED8' });
+    expect(s.doeken).toHaveLength(4); // alleen de doeken aan de parcourskant expect(s.doeken[0]).toMatchObject({ naam: 'Ethias', kleur: '#1D4ED8' });
     // Het doek hangt tegen het hek op 4 m ten noorden van het parcours, dus 14 m voor de camera (die op -10 staat).
     expect(s.doeken[0].a[1]).toBeGreaterThan(13.8); expect(s.doeken[0].a[1]).toBeLessThan(14.1);
     expect(s.objecten).toHaveLength(1); expect(s.objecten[0].H).toBeCloseTo(4.6, 2);

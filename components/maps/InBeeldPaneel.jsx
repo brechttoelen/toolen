@@ -11,7 +11,7 @@ import { sb, BUCKET, publiekeUrl, foutTekst } from './db';
 import { voorbeeldVan } from './branding';
 import { LENZEN, OPSTELLINGEN } from './tvcamera';
 import { lensBeeld } from './inbeeldcamera';
-import { rolVan, inbeeldInst, INBEELD_STANDAARD, DRAGERS, DOEKEN, ZIJDEN, UIT_REDENEN, dragerRegel } from './parcoursrol';
+import { rolVan, inbeeldInst, INBEELD_STANDAARD, DRAGERS, DOEKEN, UIT_REDENEN, dragerRegel } from './parcoursrol';
 
 const PARTNER_KLEUREN = ['#1D4ED8', '#FACC15', '#0F766E', '#DC2626', '#7C3AED', '#EA580C', '#0891B2', '#111827'];
 // Donkere of lichte letters op de kleur van een partner.
@@ -34,11 +34,6 @@ function zetParcours(it, patch, onWijzigItem) {
 function RegelVelden({ regel, uit, onZet }) {
   return (
     <>
-      <div className="fm-veld"><span>Zijde</span>
-        <div className="fm-segment" role="group" aria-label="Zijde">
-          {ZIJDEN.map(([k, t]) => <button key={k} type="button" disabled={uit} className={regel.zijde === k ? 'aan' : ''} onClick={() => onZet({ zijde: k })}>{t}</button>)}
-        </div>
-      </div>
       <label className="fm-veld">Soort doek<select disabled={uit} value={regel.doek} onChange={(e) => onZet({ doek: e.target.value })}>{DOEKEN.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
       <label className="fm-veld">Hoogte van het doek (m)<input type="number" min="0.2" max="6" step="0.05" disabled={uit} defaultValue={regel.hoogte} key={`h${regel.hoogte}`} onBlur={(e) => { const v = getal(e.target.value, regel.hoogte); if (v !== regel.hoogte) onZet({ hoogte: v }); }} /></label>
     </>
@@ -96,7 +91,7 @@ export default function InBeeldPaneel({ plan, r, cams = null, terrein = null, op
         <Blok titel="Parcours en zones" vast info="Parcours: de gekozen lijn. Afsluiting: een hekkenlijn die dichtbij en ongeveer evenwijdig loopt. Safetyzone: de strook tussen twee afsluitingen aan dezelfde kant. Publiek staat achter de buitenste afsluiting. Geen publiek: waar geen afsluiting staat, achter een tent, container of stelling, in een vlak Geen publiek, of achter een lijn waar je het uitzet.">
           <Rij label="Parcours" sub={[r.gesloten ? 'Gesloten' : null, r.varianten ? `${r.varianten} variant${r.varianten === 1 ? '' : 'en'}` : null].filter(Boolean).join(' · ') || null} waarde={meter(r.lengte)} onKlik={() => onKiesItem(r.hoofd.id)} />
           <Rij label="Afsluitingen" sub={r.afsluitingen.some((a) => a.bron === 'zelf') ? `${r.afsluitingen.filter((a) => a.bron === 'zelf').length} zelf gezet` : null} waarde={`${r.afsluitingen.length}`} />
-          <Rij label="Bekleedbaar" sub={`${meter(r.bekleed.lijn)} lijn, per zijde geteld`} waarde={meter(r.bekleed.mag)} />
+          <Rij label="Bekleedbaar" sub="aan de parcourskant" waarde={meter(r.bekleed.mag)} />
           <Rij label="Niet bekleden" waarde={meter(r.bekleed.niet)} />
           {r.partners.length > 0 && <Rij label="Gehangen" sub={`${meter(Math.max(0, r.bekleed.mag - r.gehangen))} vrij`} waarde={meter(r.gehangen)} />}
           {r.partners.length > 0 && cams && cams.cams.length > 0 && <Rij label="In beeld" sub={`${cams.cams.length} ${cams.cams.length === 1 ? 'camera' : "camera's"}`} waarde={meter(cams.totaal)} />}
@@ -108,7 +103,7 @@ export default function InBeeldPaneel({ plan, r, cams = null, terrein = null, op
         </>
       )}
       {r?.hoofd && (
-        <Blok titel="Partners" teller={r.partners.length || null} info="Kies een partner en klik op de kaart waar zijn doeken hangen. Elke lijn heeft een parcourskant en een publiekskant: je klikt aan de kant waar het doek moet hangen. Klik = 5 m, slepen = een stuk, Shift = beide kanten, nog eens klikken = weghalen. Een ontwerp is opgemaakt per 5 m en wordt achter elkaar herhaald.">
+        <Blok titel="Partners" teller={r.partners.length || null} info="Kies een partner en klik op de kaart waar zijn doeken hangen. Doeken hangen altijd aan de parcourskant van een hek of van de leuning van een brug. Klik = 5 m, slepen = een stuk, nog eens klikken = weghalen. Een ontwerp is opgemaakt per 5 m en wordt achter elkaar herhaald.">
           {r.partners.map((x) => {
             const aan = penseel?.partner === x.id; const te = x.contract > 0 ? x.contract - x.gehangen : 0;
             return (

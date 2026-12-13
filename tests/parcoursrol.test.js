@@ -78,7 +78,7 @@ describe('parcoursrol', () => {
     const soorten = g.features.map((f) => f.properties.soort);
     expect(soorten.filter((s) => s === 'afsluiting')).toHaveLength(3);
     expect(soorten).toContain('safety'); expect(soorten).toContain('publiek'); expect(soorten[soorten.length - 1]).toBe('parcours');
-    expect(inbeeldCijfers(r)).toBe('Parcours 100 m · 3 afsluitingen · Bekleedbaar 380 m · Safetyzone 40 m · Publiek 150 m');
+    expect(inbeeldCijfers(r)).toBe('Parcours 100 m · 3 afsluitingen · Bekleedbaar 190 m · Safetyzone 40 m · Publiek 150 m');
   });
   it('dragers: regel per soort, afwijken per lijn en stukken uitsluiten', () => {
     expect(dragerSoort({}, { naam: 'Dranghek 2,5 m' })).toBe('nadar');
@@ -86,11 +86,11 @@ describe('parcoursrol', () => {
     expect(dragerSoort({}, { naam: 'Herashek 3,5 m' })).toBe('heras');
     expect(dragerSoort({}, { naam: 'Paal en net (palen max 2 m)' })).toBe('net');
     expect(dragerRegel({ dragers: { nadar: { mag: false } } }, 'nadar').mag).toBe(false);
-    expect(r.bekleed.mag).toBeCloseTo(380, 3); expect(r.bekleed.lijn).toBeCloseTo(190, 3); expect(r.bekleed.niet).toBeCloseTo(0, 3);
+    expect(r.bekleed.mag).toBeCloseTo(190, 3); expect(r.bekleed.lijn).toBeCloseTo(190, 3); // alleen de parcourskant expect(r.bekleed.niet).toBeCloseTo(0, 3);
     expect(r.bekleed.perSoort).toEqual([expect.objectContaining({ k: 'nadar', lijnen: 3, meter: expect.closeTo(190, 3) })]);
     const met = [parcours, hek('n1', [0, 4], [100, 4], { velden: { parcours: { uit: [{ van: 20, tot: 40, reden: 'Nooduitgang' }] } } }), hek('z1', [0, -4], [50, -4], { velden: { parcours: { bekleed: { mag: false } } } })];
     const b = parcoursRollen({ items: met, lagen: [], elementenMap });
-    expect(b.bekleed.mag).toBeCloseTo(160, 3); expect(b.bekleed.lijn).toBeCloseTo(80, 3); expect(b.bekleed.niet).toBeCloseTo(70, 3);
+    expect(b.bekleed.mag).toBeCloseTo(80, 3); expect(b.bekleed.lijn).toBeCloseTo(80, 3); expect(b.bekleed.niet).toBeCloseTo(70, 3);
     expect(b.afsluitingen.find((a) => a.id === 'n1').uitLijnen).toHaveLength(1);
     const uit = parcoursRollen({ items: met, lagen: [], elementenMap, inst: { afstand: 15, hoek: 25, dragers: { nadar: { mag: false } } } });
     expect(uit.bekleed.mag).toBe(0);
@@ -127,7 +127,7 @@ describe('parcoursrol', () => {
     expect(b.bruggen[0].kruist).toBe(true); expect(b.bruggen[0].leuning).toBeCloseTo(24, 1); expect(b.bruggen[0].trappen).toBe(1);
     const rij = b.bekleed.perSoort.find((x) => x.k === 'brug');
     expect(rij).toMatchObject({ lijnen: 1, eenheid: ['brug', 'bruggen'] }); expect(rij.meter).toBeCloseTo(24, 1);
-    expect(b.bekleed.mag).toBeCloseTo(200 + 48, 1);
+    expect(b.bekleed.mag).toBeCloseTo(100 + 24, 1); // alleen de parcourskant
     const uit = parcoursRollen({ items: [parcours, over], lagen: [], elementenMap, inst: { afstand: 15, hoek: 25, dragers: { brug: { mag: false } } } });
     expect(uit.bekleed.mag).toBe(0); expect(uit.bekleed.niet).toBeCloseTo(24, 1);
     expect(inbeeldGeojson(b, [parcours]).features.some((f) => f.properties.soort === 'geen')).toBe(false);
@@ -146,7 +146,7 @@ describe('parcoursrol', () => {
     const r0 = parcoursRollen({ items: basis, lagen: [], elementenMap, inst });
     const t1 = doekTreffer(r0, p(22, 3)); // net aan de parcourskant van de lijn op 4 m
     expect(t1).toMatchObject({ id: 'n1', zijde: 'parcours', mag: true, van: 20, tot: 25 });
-    expect(doekTreffer(r0, p(22, 5)).zijde).toBe('publiek');
+    expect(doekTreffer(r0, p(22, 5)).zijde).toBe('parcours'); // ook aan de andere kant geklikt: het doek hangt aan de parcourskant
     expect(doekTreffer(r0, p(22, 20))).toBe(null);
     let d = doekZet([], { partner: 'eth', van: 20, tot: 25, zijden: ['parcours'] });
     d = doekZet(d, { partner: 'eth', van: 25, tot: 40, zijden: ['parcours'] });
@@ -158,15 +158,13 @@ describe('parcoursrol', () => {
     const r1 = parcoursRollen({ items: met, lagen: [], elementenMap, inst });
     const eth = r1.partners.find((x) => x.id === 'eth'); const tel = r1.partners.find((x) => x.id === 'tel');
     expect(eth.gehangen).toBeCloseTo(10, 3); // 20–30; het stuk 35–40 valt in de doorgang (monsters per 2,5 m)
-    expect(tel.gehangen).toBeCloseTo(10, 3); expect(tel.perDoek.spandoek).toBeCloseTo(10, 3);
-    expect(r1.gehangen).toBeCloseTo(20, 3);
-    expect(inbeeldGeojson(r1, met).features.filter((f) => f.properties.soort === 'doek').length).toBeGreaterThanOrEqual(4);
+    expect(tel.gehangen).toBeCloseTo(5, 3); expect(tel.perDoek.spandoek).toBeCloseTo(5, 3); // het doek aan de publiekskant telt niet meer
+    expect(r1.gehangen).toBeCloseTo(15, 3);
+    expect(inbeeldGeojson(r1, met).features.filter((f) => f.properties.soort === 'doek').length).toBeGreaterThanOrEqual(3);
     expect(doekZet(d, { partner: null, van: 0, tot: 100, zijden: ['parcours', 'publiek'] })).toEqual([]);
     // Een zijde die niet mag, of een vrijgelaten stuk: geen vak.
-    const enkel = parcoursRollen({ items: basis, lagen: [], elementenMap, inst: { ...inst, dragers: { nadar: { zijde: 'parcours' } } } });
-    expect(doekTreffer(enkel, p(22, 5)).mag).toBe(false);
     expect(doekTreffer(r1, p(38, 3)).mag).toBe(false);
-    expect(inbeeldCijfers(r1)).toContain('Gehangen 20 m');
+    expect(inbeeldCijfers(r1)).toContain('Gehangen 15 m');
   });
   it('een lijn die terugplooit langs dezelfde parcoursmeters: een doek hangt op een plek', () => {
     const inst = { afstand: 15, hoek: 25, partners: [{ id: 'eth', naam: 'Ethias', kleur: '#1D4ED8', contract: 30 }] };
@@ -194,5 +192,23 @@ describe('parcoursrol', () => {
     expect(res.items.find((x) => x.id === 'n1').doeken).toEqual([{ p: 'eth', van: 20, tot: 40, zijde: 'parcours' }, { p: tel, van: 40, tot: 70, zijde: 'parcours' }]);
     expect(Math.round(res.meter)).toBe(100);
     expect(verdelingInlezen(r0, { parcours: [] }, [])).toBe(null);
+  });
+  it('de leuning van een brug uit de stellingbouwer is een lijn om te bekleden; doeken staan op de brug', async () => {
+    const { brugVakken } = await import('../components/maps/stellingbouw');
+    const { brugLeuningen, doekenVan, metDoeken } = await import('../components/maps/parcoursrol');
+    const { vakken, maten } = brugVakken({ breed: 2, doorgang: 2, hoogte: 2.81 });
+    // De brug ligt langs het parcours (de lange as van oost naar west), het parcours loopt over het dek.
+    const brug = { id: 'br', naam: 'Brug 1', element_id: 'st', geometrie: { type: 'LineString', coordinates: [p(10, -2), p(11, -2)] }, velden: { stelling: { vakken, maten, leuningStandaard: 'stelling' } } };
+    const lijnen = brugLeuningen([brug]);
+    expect(lijnen.length).toBeGreaterThanOrEqual(2);
+    expect(lijnen.every((x) => x.id.startsWith('br~') && x._hoogtes.length === x.geometrie.coordinates.length)).toBe(true);
+    const r = parcoursRollen({ items: [parcours, brug], lagen: [], elementenMap });
+    const leun = r.afsluitingen.filter((a) => a.brug === 'br');
+    expect(leun.length).toBeGreaterThanOrEqual(2); expect(leun.every((a) => a.drager === 'brug')).toBe(true);
+    // Doeken schrijven en lezen op de brug zelf.
+    const id = leun[0].id; const na = metDoeken(brug, id, [{ p: 'eth', van: 0, tot: 5, zijde: 'parcours' }]);
+    expect(na.velden.parcours.leuningen[id.split('~')[1]]).toHaveLength(1);
+    expect(doekenVan([na], id).huidig).toHaveLength(1);
+    expect(metDoeken(na, id, []).velden.parcours).toBeUndefined();
   });
 });

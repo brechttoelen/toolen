@@ -1,3 +1,4 @@
+import { stellingAnker, delenVan, stellingMaten, stellingAfgeleid, RAND, HOEKEN } from './stellingbouw';
 // Werkplek In beeld, stap 1: wat is het parcours, welke lijnen sluiten het af, waar ligt de safetyzone en waar
 // staat publiek. De rol hangt aan het item zelf (velden.parcours), niet aan de naam van de laag:
 //   velden.parcours = { rol: 'parcours', hoofd?: true }   de lijn is (een) parcours
@@ -30,9 +31,10 @@ export const DRAGERS = [
   { k: 'ander', naam: 'Andere afsluiting', test: null, hoogte: 1, doek: 'spandoek', zijde: 'beide', mag: true },
 ];
 export const dragerSoort = (it, el) => { const n = `${el?.naam || ''} ${it?.naam || ''}`; return (DRAGERS.find((d) => d.test && d.test.test(n)) || DRAGERS[DRAGERS.length - 1]).k; };
-export const dragerRegel = (inst, k) => { const d = DRAGERS.find((x) => x.k === k) || DRAGERS[DRAGERS.length - 1]; const eigen = inst?.dragers?.[k] || {}; return { mag: eigen.mag ?? d.mag, zijde: eigen.zijde || d.zijde, doek: eigen.doek || d.doek, hoogte: Number(eigen.hoogte) > 0 ? Number(eigen.hoogte) : d.hoogte }; };
+// Spandoeken hangen altijd aan de parcourskant (afspraak 13-12-2026); een oude keuze voor publiek of beide telt niet meer.
+export const dragerRegel = (inst, k) => { const d = DRAGERS.find((x) => x.k === k) || DRAGERS[DRAGERS.length - 1]; const eigen = inst?.dragers?.[k] || {}; return { mag: eigen.mag ?? d.mag, zijde: 'parcours', doek: eigen.doek || d.doek, hoogte: Number(eigen.hoogte) > 0 ? Number(eigen.hoogte) : d.hoogte }; };
 // Wat geldt voor deze lijn: de regel van haar soort, met wat op de lijn zelf gezet is erover.
-export const lijnRegel = (it, inst, k) => { const b = dragerRegel(inst, k); const e = it?.velden?.parcours?.bekleed || {}; return { mag: e.mag ?? b.mag, zijde: e.zijde || b.zijde, doek: e.doek || b.doek, hoogte: Number(e.hoogte) > 0 ? Number(e.hoogte) : b.hoogte, eigen: Object.keys(e).length > 0 }; };
+export const lijnRegel = (it, inst, k) => { const b = dragerRegel(inst, k); const e = it?.velden?.parcours?.bekleed || {}; return { mag: e.mag ?? b.mag, zijde: 'parcours', doek: e.doek || b.doek, hoogte: Number(e.hoogte) > 0 ? Number(e.hoogte) : b.hoogte, eigen: Object.keys(e).length > 0 }; };
 const overlap = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
 // Van en tot langs het parcours; op een gesloten parcours kan een lijn over start en finish lopen.
 function bereik(ms, L, gesloten) {
@@ -149,8 +151,7 @@ export function doekTreffer(r, lngLat, tol = 3, rest = 'afsnijden') {
   }
   if (!best) return null;
   const { a, x, l } = best;
-  const zijde = (k[0] - x.p[0]) * x.naar[0] + (k[1] - x.p[1]) * x.naar[1] >= 0 ? 'parcours' : 'publiek';
-  if (!(a.regel.zijde === 'beide' || a.regel.zijde === zijde)) return { id: a.id, a, zijde, mag: false };
+  const zijde = 'parcours'; // aan welke kant van de lijn je ook klikt: het doek hangt aan de parcourskant
   if (a.uit.some((u) => x.m >= u.van && x.m <= u.tot)) return { id: a.id, a, zijde, mag: false };
   // In meter langs de lijn zelf: een lijn die om een bocht plooit, ligt twee keer langs dezelfde parcoursmeter.
   const begin = 0; const einde = Math.round(a.lengte * 100) / 100;
@@ -239,6 +240,67 @@ export function hoofdParcours(items, lagen) {
   return { item: langste, voorstel: true, varianten: uitLaag.filter((x) => x.id !== langste.id) };
 }
 
+// Aan welke kant van de lijn (in de tekenrichting) het doek hangt: 1 = rechts, -1 = links (voor de verschuiving op de kaart).
+function zijKant(pts, k) { const a = pts[0]; const b = pts[pts.length - 1]; const dx = b[0] - a[0]; const dy = b[1] - a[1]; return dy * k[0] - dx * k[1] >= 0 ? 1 : -1; }
+// Hoogte van het dek onder een leuning van een brug op l meter langs die leuning.
+function opHoogte(a, l) { const s = a.ml.som; const h = a.hoogtes; for (let i = 1; i < s.length; i++) if (l <= s[i] + 1e-6) { const t = s[i] > s[i - 1] ? (l - s[i - 1]) / (s[i] - s[i - 1]) : 0; return (h[i - 1] ?? 0) + ((h[i] ?? 0) - (h[i - 1] ?? 0)) * Math.max(0, Math.min(1, t)); } return h[h.length - 1] ?? 0; }
+
+// De leuningen van een brug uit de stellingbouwer als lijnen waarop je doeken kan hangen: de randen met een leuning
+// (stellingAfgeleid) en het passtuk tussen delen, aan elkaar geregen zolang ze ongeveer rechtdoor lopen.
+// id = brug-id + '~' + sleutel; de doeken staan op de brug in velden.parcours.leuningen[sleutel].
+export function brugLeuningen(items, el = () => null) {
+  const uit = [];
+  for (const it of items || []) {
+    if (it.verborgen || it.geometrie?.type !== 'LineString' || !it.velden?.stelling?.vakken || !heetBrug(it, el(it))) continue;
+    const st = it.velden.stelling; const Si = stelsel(it.geometrie.coordinates[0]); const A = stellingAnker(it.geometrie.coordinates.map(Si.naar));
+    let delen; try { delen = delenVan(st); } catch { continue; }
+    const seg = [];
+    for (const dl of delen) {
+      const M = stellingMaten(dl.d); let af; try { af = stellingAfgeleid(dl.d, { verbonden: dl.verbonden }); } catch { continue; }
+      const W = (i, j, c) => A.naarWereld(dl.T([M.x(i + HOEKEN[c][0]), M.y(j + HOEKEN[c][1])]));
+      for (const r of af.randen || []) { if (!r.leuning || r.k >= 4) continue; const [ca, cb] = RAND[r.k]; seg.push({ a: W(r.i, r.j, ca), b: W(r.i, r.j, cb), ha: Number(r.ha) || 0, hb: Number(r.hb) || 0, s: `${dl.id}:${r.s}` }); }
+      (dl.wig?.randen || []).forEach(([q1, q2], n) => seg.push({ a: A.naarWereld(q1), b: A.naarWereld(q2), ha: Number(dl.wig.h) || 0, hb: Number(dl.wig.h) || 0, s: `${dl.id}:wig${n}` }));
+    }
+    const gelijk = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.08;
+    const recht = (u, v) => { const lu = Math.hypot(u[0], u[1]); const lv = Math.hypot(v[0], v[1]); return lu > 0 && lv > 0 && (u[0] * v[0] + u[1] * v[1]) / (lu * lv) > 0.8; };
+    const vrij = new Set(seg.map((_, i) => i));
+    while (vrij.size) {
+      const i0 = vrij.values().next().value; vrij.delete(i0);
+      const k = [{ p: seg[i0].a, h: seg[i0].ha }, { p: seg[i0].b, h: seg[i0].hb }]; const sleutels = [seg[i0].s];
+      let groei = true;
+      while (groei) {
+        groei = false;
+        for (const i of vrij) {
+          const g = seg[i]; const e = k[k.length - 1].p; const vo = k[k.length - 2].p; const b = k[0].p; const na = k[1].p;
+          const rEind = [e[0] - vo[0], e[1] - vo[1]]; const rBegin = [na[0] - b[0], na[1] - b[1]];
+          if (gelijk(g.a, e) && recht(rEind, [g.b[0] - g.a[0], g.b[1] - g.a[1]])) k.push({ p: g.b, h: g.hb });
+          else if (gelijk(g.b, e) && recht(rEind, [g.a[0] - g.b[0], g.a[1] - g.b[1]])) k.push({ p: g.a, h: g.ha });
+          else if (gelijk(g.b, b) && recht([g.b[0] - g.a[0], g.b[1] - g.a[1]], rBegin)) k.unshift({ p: g.a, h: g.ha });
+          else if (gelijk(g.a, b) && recht([g.a[0] - g.b[0], g.a[1] - g.b[1]], rBegin)) k.unshift({ p: g.b, h: g.hb });
+          else continue;
+          sleutels.push(g.s); vrij.delete(i); groei = true; break;
+        }
+      }
+      const sleutel = sleutels.sort()[0];
+      uit.push({ id: `${it.id}~${sleutel}`, naam: `${it.naam || 'Brug'} · leuning`, element_id: it.element_id, geometrie: { type: 'LineString', coordinates: k.map((x) => Si.terug(x.p)) }, velden: { parcours: { rol: 'afsluiting', doeken: it.velden?.parcours?.leuningen?.[sleutel] || [] } }, _brug: it.id, _sleutel: sleutel, _hoogtes: k.map((x) => x.h) });
+    }
+  }
+  return uit;
+}
+// Doeken van een lijn lezen en schrijven; een leuning van een brug (id met ~) bewaart ze op de brug zelf.
+export function doekenVan(items, id) {
+  const [basis, sleutel] = String(id).split('~'); const it = (items || []).find((x) => x.id === basis); if (!it) return null;
+  const lijst = sleutel ? it.velden?.parcours?.leuningen?.[sleutel] : it.velden?.parcours?.doeken;
+  return { it, huidig: Array.isArray(lijst) ? lijst : [] };
+}
+export function metDoeken(it, id, doeken) {
+  const sleutel = String(id).split('~')[1]; const parcours = { ...(it.velden?.parcours || {}) };
+  if (sleutel) { const l = { ...(parcours.leuningen || {}) }; if (doeken.length) l[sleutel] = doeken; else delete l[sleutel]; if (Object.keys(l).length) parcours.leuningen = l; else delete parcours.leuningen; }
+  else if (doeken.length) parcours.doeken = doeken; else delete parcours.doeken;
+  const velden = { ...(it.velden || {}) }; if (Object.keys(parcours).length) velden.parcours = parcours; else delete velden.parcours;
+  return { ...it, velden };
+}
+
 export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STANDAARD, isHek = isHekStandaard, isBrug = isBrugStandaard, hoogteVan = hoogteStandaard }) {
   const leeg = { hoofd: null, voorstel: false, varianten: 0, lengte: 0, afsluitingen: [], safety: 0, publiek: 0, geenPubliek: { totaal: 0, afgeleid: 0, object: 0, getekend: 0, stukken: [] }, bruggen: [], banden: { safety: [], publiek: [], geen: [] }, lijn: null, partners: [], doekStukken: [], gehangen: 0, bekleed: { mag: 0, lijn: 0, niet: 0, perSoort: [] }, gesloten: false, merken: [] };
   const { item: hoofd, voorstel, varianten } = hoofdParcours(items, lagen);
@@ -265,7 +327,7 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
   const vakken = new Map();
   const zet = (kant, i, id, d) => { const k = `${kant}:${i}`; if (!vakken.has(k)) vakken.set(k, new Map()); const m = vakken.get(k); if (!m.has(id) || d < m.get(id)) m.set(id, d); };
   const afsluitingen = [];
-  for (const it of items || []) {
+  for (const it of [...(items || []), ...brugLeuningen(items, el)]) {
     if (it.id === hoofd.id || it.verborgen || it.geometrie?.type !== 'LineString' || rolVan(it) === 'parcours') continue;
     const rol = rolVan(it);
     if (rol === 'geen' || (rol !== 'afsluiting' && !isHek(el(it)))) continue;
@@ -288,13 +350,13 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
     for (const x of eigen) zet(kant, Math.min(Math.floor(x.m / VAK), nVak - 1), it.id, x.d);
     const ds = eigen.map((x) => x.d).sort((a, b) => a - b);
     const b = bereik(eigen.map((x) => x.m), P.L, gesloten);
-    const drager = dragerSoort(it, el(it)); const regel = lijnRegel(it, inst, drager);
+    const drager = it._brug ? 'brug' : dragerSoort(it, el(it)); const regel = lijnRegel(it, inst, drager);
     const uit = (Array.isArray(it.velden?.parcours?.uit) ? it.velden.parcours.uit : []).filter((u) => Number(u.tot) > Number(u.van));
     const perMonster = ml.L / n;
     const inUit = (m) => uit.some((u) => m >= u.van && m <= u.tot);
     const magM = regel.mag ? eigen.filter((x) => !inUit(x.m)).length * perMonster : 0;
-    afsluitingen.push({ id: it.id, naam: it.naam || el(it)?.naam || 'Hekkenlijn', kant, van: b.van, tot: b.tot, overStart: b.overStart, lengte: ml.L, langs: eigen.length * perMonster, afstand: ds[Math.floor(ds.length / 2)], bron: rol === 'afsluiting' ? 'zelf' : 'vanzelf', publiekUit: it.velden?.parcours?.publiek === false, binnen: 0, buiten: 0,
-      monsters: [...eigen].sort((x, y) => x.m - y.m), opLijn: [...eigen].sort((x, y) => x.l - y.l), ml, perMonster, doeken: (Array.isArray(it.velden?.parcours?.doeken) ? it.velden.parcours.doeken : []).filter((d) => d && d.p && Number(d.tot) > Number(d.van) && ['parcours', 'publiek'].includes(d.zijde)),
+    afsluitingen.push({ id: it.id, naam: it.naam || el(it)?.naam || 'Hekkenlijn', kant, van: b.van, tot: b.tot, overStart: b.overStart, lengte: ml.L, langs: eigen.length * perMonster, afstand: ds[Math.floor(ds.length / 2)], bron: it._brug ? 'brug' : rol === 'afsluiting' ? 'zelf' : 'vanzelf', geometrie: it.geometrie, brug: it._brug || null, sleutel: it._sleutel || null, hoogtes: it._hoogtes || null, publiekUit: it.velden?.parcours?.publiek === false, binnen: 0, buiten: 0,
+      monsters: [...eigen].sort((x, y) => x.m - y.m), opLijn: [...eigen].sort((x, y) => x.l - y.l), ml, perMonster, doeken: (Array.isArray(it.velden?.parcours?.doeken) ? it.velden.parcours.doeken : []).filter((d) => d && d.p && Number(d.tot) > Number(d.van) && d.zijde === 'parcours'),
       drager, regel, uit, magM, magZ: magM * (regel.zijde === 'beide' ? 2 : 1), nietM: eigen.length * perMonster - magM, uitLijnen: regel.mag ? uit.map((u) => eigen.filter((x) => x.m >= u.van && x.m <= u.tot).sort((x, y) => x.m - y.m).map((x) => x.c)).filter((c) => c.length > 1) : [] });
   }
   const perId = new Map(afsluitingen.map((a) => [a.id, a]));
@@ -377,14 +439,16 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
         const pts = lijnL.map((l) => puntOpLijn(a, l)).filter(Boolean);
         if (pts.length < 2) continue;
         m += v1 - v0;
-        doekStukken.push({ id: a.id, p: d.p, kleur: pt.kleur || '#1D4ED8', zijde: d.zijde, len: v1 - v0, kijkt: [in0[0].naar[0] * teken, in0[0].naar[1] * teken], lijn: pts.map((x) => S.terug(x.p)), c: pts.map((x) => S.terug([x.p[0] + x.naar[0] * teken * 0.8, x.p[1] + x.naar[1] * teken * 0.8])) });
+        doekStukken.push({ id: a.id, p: d.p, kleur: pt.kleur || '#1D4ED8', zijde: d.zijde, len: v1 - v0, kijkt: [in0[0].naar[0] * teken, in0[0].naar[1] * teken], lijn: pts.map((x) => S.terug(x.p)), zk: zijKant(pts.map((x) => x.p), [in0[0].naar[0] * teken, in0[0].naar[1] * teken]), hs: a.hoogtes ? lijnL.map((l) => opHoogte(a, l)) : null, c: pts.map((x) => S.terug([x.p[0] + x.naar[0] * teken * 0.8, x.p[1] + x.naar[1] * teken * 0.8])) });
       }
       if (!(m > 0)) continue;
       pt.gehangen += m; pt.stukken += 1; pt.perDoek[a.regel.doek] = (pt.perDoek[a.regel.doek] || 0) + m; a.hangt += m;
     }
   }
   const safetyS = perKant(safetyV); const publiekS = perKant(publiekV);
-  const brugRegel = dragerRegel(inst, 'brug'); const brugM = bruggen.reduce((t, b) => t + b.leuning, 0);
+  const brugRegel = dragerRegel(inst, 'brug'); const echteBrug = afsluitingen.filter((a) => a.drager === 'brug');
+  // De leuningen uit de stellingbouwer tellen als afsluiting; alleen bruggen zonder bouwer krijgen nog de schatting.
+  const brugM = bruggen.filter((b) => !echteBrug.some((a) => a.brug === b.id)).reduce((t, b) => t + b.leuning, 0);
   // Geen publiek achter een lijn, een vlak of een object: als band voor de kaart (zonder afsluiting is er geen afstand).
   const geenS = perKant(geenV.filter((v) => v.reden !== 'afsluiting'));
   return {
@@ -402,7 +466,7 @@ export function parcoursRollen({ items, lagen, elementenMap, inst = INBEELD_STAN
     bekleed: {
       // mag = meter doek (een lijn die aan beide zijden bekleed mag worden telt twee keer); lijn = meter hek.
       mag: afsluitingen.reduce((t, a) => t + a.magZ, 0) + (brugRegel.mag ? brugM * (brugRegel.zijde === 'beide' ? 2 : 1) : 0), lijn: afsluitingen.reduce((t, a) => t + a.magM, 0) + (brugRegel.mag ? brugM : 0), niet: afsluitingen.reduce((t, a) => t + a.nietM, 0) + (brugRegel.mag ? 0 : brugM),
-      perSoort: [...DRAGERS.filter((d) => d.k !== 'brug').map((d) => { const l = afsluitingen.filter((a) => a.drager === d.k); return { k: d.k, naam: d.naam, lijnen: l.length, eenheid: ['lijn', 'lijnen'], meter: l.reduce((t, a) => t + a.langs, 0), regel: dragerRegel(inst, d.k) }; }), { k: 'brug', naam: 'Brugleuning', lijnen: bruggen.filter((b) => b.leuning > 0).length, eenheid: ['brug', 'bruggen'], meter: brugM, regel: brugRegel }].filter((x) => x.lijnen > 0),
+      perSoort: [...DRAGERS.filter((d) => d.k !== 'brug').map((d) => { const l = afsluitingen.filter((a) => a.drager === d.k); return { k: d.k, naam: d.naam, lijnen: l.length, eenheid: ['lijn', 'lijnen'], meter: l.reduce((t, a) => t + a.langs, 0), regel: dragerRegel(inst, d.k) }; }), { k: 'brug', naam: 'Brugleuning', lijnen: bruggen.filter((b) => b.leuning > 0).length, eenheid: ['brug', 'bruggen'], meter: brugM + echteBrug.reduce((t, a) => t + a.langs, 0), regel: brugRegel }].filter((x) => x.lijnen > 0),
     },
     // Meters langs het parcours voor de kaart: om de 100 m, bij een lang parcours om de 250 of 500 m.
     merken: (() => { const st = P.L > 6000 ? 500 : P.L > 2500 ? 250 : 100; const uit2 = []; for (let m = st; m < P.L - st / 4; m += st) uit2.push({ m, c: S.terug(puntOp(P, m).p) }); return uit2; })(),
@@ -419,11 +483,11 @@ export function inbeeldGeojson(r, items) {
   for (const s of r.banden.safety) f.push({ type: 'Feature', geometry: s.geometrie, properties: { soort: 'safety' } });
   const perId = new Map((items || []).map((x) => [x.id, x]));
   for (const a of r.afsluitingen) {
-    const it = perId.get(a.id); if (!it) continue;
-    f.push({ type: 'Feature', geometry: it.geometrie, properties: { soort: 'afsluiting', id: a.id, mag: a.regel.mag ? 1 : 0 } });
+    const g = perId.get(a.id)?.geometrie || a.geometrie; if (!g) continue;
+    f.push({ type: 'Feature', geometry: g, properties: { soort: 'afsluiting', id: a.id, mag: a.regel.mag ? 1 : 0 } });
     for (const c of a.uitLijnen) f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: c }, properties: { soort: 'uit' } });
   }
-  for (const d of r.doekStukken || []) f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: d.c }, properties: { soort: 'doek', kleur: d.kleur } });
+  for (const d of r.doekStukken || []) f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: d.lijn || d.c }, properties: { soort: 'doek', kleur: d.kleur, zk: d.zk || 1 } });
   for (const m of r.merken || []) f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: m.c }, properties: { soort: 'merk', t: `${m.m.toLocaleString('nl-BE')} m` } });
   f.push({ type: 'Feature', geometry: r.lijn, properties: { soort: r.voorstel ? 'voorstel' : 'parcours' } });
   return { type: 'FeatureCollection', features: f };
