@@ -325,7 +325,7 @@ export default function slimSlepen(ctx) {
       const ITEMLAGEN = ['fm-sign', 'fm-punt', 'fm-tekst', 'fm-lijn-vol', 'fm-lijn-streep', 'fm-lijn-stip', 'fm-lijn-streeppunt', 'fm-stuk-vulling', 'fm-stuk-lijn-vol', 'fm-vulling', 'fm-patroon', 'fm-vloer', 'fm-vloer-lijn'];
       const omlaag = (e) => {
         const s2 = st.current;
-        if (s2.gereedschap !== 'selecteer' || e.originalEvent.button !== 0 || e.originalEvent.shiftKey || s2.doekPenseel || s2.brandPenseel) return;
+        if (s2.gereedschap !== 'selecteer' || e.originalEvent.button !== 0 || e.originalEvent.shiftKey || s2.doekPenseel || s2.brandPenseel || s2.ibPenseel) return;
         let ids = selectieRef.current;
         // Een groep beweegt altijd als geheel (buiten "Groep bewerken"), ook als maar een deel geselecteerd is.
         if (!s2.iso) { const gr = new Set(s2.items.filter((x) => ids.includes(x.id) && x.groep_id).map((x) => x.groep_id)); if (gr.size) ids = [...ids, ...s2.items.filter((x) => x.groep_id && gr.has(x.groep_id) && !ids.includes(x.id)).map((x) => x.id)]; }
@@ -735,7 +735,7 @@ export default function slimSlepen(ctx) {
       // Klik op een lege plek (geen item, geen greep): alles deselecteren, in één keer.
       const klikLeeg = (e) => {
         const s2 = st.current;
-        if (s2.gereedschap !== 'selecteer' || s2.doekPenseel || s2.brandPenseel) return;
+        if (s2.gereedschap !== 'selecteer' || s2.doekPenseel || s2.brandPenseel || s2.ibPenseel) return;
         if (e.originalEvent.shiftKey || e.originalEvent.ctrlKey || e.originalEvent.metaKey) {
           // Shift/Ctrl/Cmd + klik: item (of zijn groep) bij de selectie of eruit.
           const it = hitOp(map, e.point, s2.items);

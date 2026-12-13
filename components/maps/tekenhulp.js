@@ -205,7 +205,7 @@ export default function tekenhulp(ctx) {
     const neer = (e) => {
       const g = st.current.gereedschap;
       if (e.originalEvent.button !== 0) return;
-      if (g === 'verleng' || g === 'knip') return;
+      if (g === 'verleng' || g === 'knip' || st.current.ibPenseel) return;
       const lasso = g === 'lasso';
       // Ingebed naast de planning: gewoon klikken kiest een item en slepen verschuift de kaart; een lus enkel met Shift.
       if (lasso && klikKies && !e.originalEvent.shiftKey) return;
