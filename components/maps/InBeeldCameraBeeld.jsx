@@ -49,6 +49,8 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       const voeg = (geo, m) => { afval.push(geo); const mesh = new T.Mesh(geo, m); s3.add(mesh); return mesh; };
       // Grond en raster van 5 m.
       const Z = scene.z; const tr = scene.terrein;
+      // Onder hekken en doeken een over 2 m afgevlakte grond: een nadar staat strak, ook als het hoogtemodel per meter wat hobbelt.
+      const Zg = tr ? (x, y) => (2 * Z(x, y) + Z(x + 2, y) + Z(x - 2, y) + Z(x, y + 2) + Z(x, y - 2)) / 6 : Z;
       const vlak = voeg(new T.PlaneGeometry(R * 4, R * 4), mat('#8F9470')); vlak.rotation.x = -Math.PI / 2;
       if (tr) {
         // Het terrein uit het hoogtemodel: een raster van punten rond de camera, elk op zijn hoogte tegenover de voet van de camera.
@@ -107,7 +109,7 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
         lijst.forEach((hk, i) => {
           const dx = hk.b[0] - hk.a[0]; const dy = hk.b[1] - hk.a[1]; const L = Math.hypot(dx, dy) || 0.1; const H = soort === 'net' ? Math.min(hk.H, 1) : hk.H;
           // Het hek helt mee met de grond: de onderkant loopt van de hoogte bij het begin naar die bij het einde.
-          const za = Z(hk.a[0], hk.a[1]); const zb = Z(hk.b[0], hk.b[1]);
+          const za = Zg(hk.a[0], hk.a[1]); const zb = Zg(hk.b[0], hk.b[1]);
           M.makeBasis(new T.Vector3(dx, zb - za, -dy), new T.Vector3(0, H, 0), new T.Vector3(dy / L, 0, dx / L));
           M.setPosition((hk.a[0] + hk.b[0]) / 2, (za + zb) / 2 + H / 2 + (soort === 'net' ? 0.1 : 0), -(hk.a[1] + hk.b[1]) / 2);
           im.setMatrixAt(i, M);
@@ -117,7 +119,7 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
           // Houten palen waar het net aan hangt.
           const pg = new T.CylinderGeometry(0.045, 0.045, 1.25, 8); afval.push(pg);
           const palen = new T.InstancedMesh(pg, mat('#9A7B55'), lijst.length);
-          lijst.forEach((hk, i) => { M.compose(new T.Vector3(hk.a[0], Z(hk.a[0], hk.a[1]) + 0.625, -hk.a[1]), new T.Quaternion(), new T.Vector3(1, 1, 1)); palen.setMatrixAt(i, M); });
+          lijst.forEach((hk, i) => { M.compose(new T.Vector3(hk.a[0], Zg(hk.a[0], hk.a[1]) + 0.625, -hk.a[1]), new T.Quaternion(), new T.Vector3(1, 1, 1)); palen.setMatrixAt(i, M); });
           s3.add(palen);
         }
       }
@@ -151,7 +153,7 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
         const lengtes = [0]; for (let i = 1; i < pts.length; i++) lengtes.push(lengtes[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
         const L = lengtes[lengtes.length - 1]; if (!(L > 0.3)) continue;
         const pos = []; const uv = []; const idx = [];
-        pts.forEach((q, i) => { const z = Z(q[0], q[1]); pos.push(q[0], z + d.z0, -q[1], q[0], z + d.z1, -q[1]); uv.push(lengtes[i] / L, 0, lengtes[i] / L, 1); if (i) { const o = (i - 1) * 2; idx.push(o, o + 2, o + 3, o, o + 3, o + 1); } });
+        pts.forEach((q, i) => { const z = Zg(q[0], q[1]); pos.push(q[0], z + d.z0, -q[1], q[0], z + d.z1, -q[1]); uv.push(lengtes[i] / L, 0, lengtes[i] / L, 1); if (i) { const o = (i - 1) * 2; idx.push(o, o + 2, o + 3, o, o + 3, o + 1); } });
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
         voeg(g, beeldVan(d.naam, d.kleur, d.beeld)); s3.add(new T.Mesh(g, achterVan(d.kleur)));
       }
