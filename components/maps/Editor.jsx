@@ -2,6 +2,8 @@
 
 import { containerHoofd } from './containerbouw';
 import WaterOverzicht from './WaterOverzicht';
+import InBeeldPaneel from './InBeeldPaneel';
+import { parcoursRollen, inbeeldInst, inbeeldGeojson } from './parcoursrol';
 import LeverPaneel from './LeverPaneel';
 import { leverNaarPlanning, moetNaarPlanning } from './leverPlanning';
 import { leverLijst, leverpuntVan, koppel, ontkoppel, maakLeverpunt, nieuweLevering, voegPlekkenSamen, leveringenOp, wijzigLeverpunt, leverGeojson, leverKader, leverancierVoorstel, leverSamenvatting, leverTitel, LEVER_KLEUR, isOpPlek, OP_PLEK, voegRittenSamen } from './leverpunten';
@@ -2315,6 +2317,23 @@ export default function Editor({ planId }) {
   const veiligRes = useMemo(() => (werkruimte === 'veiligheid' && plan ? (() => { try { return tentChecklist({ plan, items, elementenMap, opDeGrond, afstand: afstandTussen }); } catch { return null; } })() : null), [werkruimte, plan, items, elementenMap]);
   const brandingRes = useMemo(() => (werkruimte === 'branding' ? brandingTelling(items, elementenMap) : null), [werkruimte, items, elementenMap]);
   const tvRes = useMemo(() => (werkruimte === 'tv' ? tvTelling(items, elementenMap, geo.lengte) : null), [werkruimte, items, elementenMap]);
+  // In beeld: parcours, afsluitingen, safetyzone en publiek uit de tekening (parcoursrol.js).
+  const inbeeldRes = useMemo(() => { if (werkruimte !== 'inbeeld' || !plan) return null; try { return parcoursRollen({ items, lagen, elementenMap, inst: inbeeldInst(plan) }); } catch { return null; } }, [werkruimte, items, lagen, elementenMap, plan]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !kaartKlaar) return;
+    const data = inbeeldRes ? inbeeldGeojson(inbeeldRes, items) : { type: 'FeatureCollection', features: [] };
+    if (map.getSource('fm-inbeeld')) { map.getSource('fm-inbeeld').setData(data); return; }
+    map.addSource('fm-inbeeld', { type: 'geojson', data });
+    map.addLayer({ id: 'fm-inbeeld-publiek', type: 'fill', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'publiek'], paint: { 'fill-color': '#4338CA', 'fill-opacity': 0.32 } });
+    map.addLayer({ id: 'fm-inbeeld-safety', type: 'fill', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'safety'], paint: { 'fill-color': '#EA580C', 'fill-opacity': 0.45 } });
+    map.addLayer({ id: 'fm-inbeeld-safety-rand', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'safety'], paint: { 'line-color': '#7C2D12', 'line-width': 1 } });
+    map.addLayer({ id: 'fm-inbeeld-afsluiting-wit', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'afsluiting'], paint: { 'line-color': '#FFFFFF', 'line-width': 6 } });
+    map.addLayer({ id: 'fm-inbeeld-afsluiting', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'afsluiting'], paint: { 'line-color': '#0F172A', 'line-width': 3 } });
+    map.addLayer({ id: 'fm-inbeeld-parcours-wit', type: 'line', source: 'fm-inbeeld', filter: ['in', ['get', 'soort'], ['literal', ['parcours', 'voorstel']]], paint: { 'line-color': '#FFFFFF', 'line-width': 7 } });
+    map.addLayer({ id: 'fm-inbeeld-parcours', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'parcours'], paint: { 'line-color': '#B45309', 'line-width': 4 } });
+    map.addLayer({ id: 'fm-inbeeld-voorstel', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'voorstel'], paint: { 'line-color': '#B45309', 'line-width': 4, 'line-dasharray': [2, 1.5] } });
+  }, [inbeeldRes, items, kaartKlaar]);
   const verkeerRes = useMemo(() => {
     if (werkruimte !== 'sign' || signModus !== 'verkeer' || !plan) return null;
     const l = verkeerStuklijst(items, instVerkeer(plan));
@@ -5554,7 +5573,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
     }
     return null;
   })();
-  const cijfers = plan ? kerncijfers(werkruimte, { items, stroom: stroomRes, sign: signRes, veilig: veiligRes, verkeer: verkeerRes, branding: brandingRes, tv: tvRes }) : '';
+  const cijfers = plan ? kerncijfers(werkruimte, { items, stroom: stroomRes, sign: signRes, veilig: veiligRes, verkeer: verkeerRes, branding: brandingRes, tv: tvRes, inbeeld: inbeeldRes }) : '';
 
   const paneelOpen = !volScherm && tab;
   const eigenschappenOpen = !volScherm && !!item;
@@ -6088,6 +6107,12 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               {tab === 'planning' && werkruimte === 'planning' && (
                 <PlanningWerkplek planning={planningD} items={items} elementenMap={elementenMap} std={levStd} gekozen={planGroep}
                   onKies={(g) => { setPlanGroep(g); setFocusLijst(g ? { ids: new Set(g.ids), label: g.label, planning: true } : null); if (g) { setGeselecteerd(null); setExtra([]); const set = new Set(g.ids); const k = geo.kader(items.filter((i) => set.has(i.id) && i.geometrie).map((i) => i.geometrie)); if (k && mapRef.current) mapRef.current.fitBounds(k, { padding: 80, maxZoom: 19, duration: 500 }); } }} />
+              )}
+              {tab === 'inbeeld' && werkruimte === 'inbeeld' && (
+                <InBeeldPaneel plan={plan} r={inbeeldRes} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart}
+                  gekozen={geselecteerd && !extra.length ? items.find((x) => x.id === geselecteerd) || null : null}
+                  elNaam={(() => { const it = geselecteerd ? items.find((x) => x.id === geselecteerd) : null; return it?.element_id ? elementenMap.get(it.element_id)?.naam : null; })()}
+                  onWijzigItem={wijzigItem} />
               )}
               {tab === 'water' && <WaterOverzicht plan={plan} items={items} vast={vastHier} elementenMap={elementenMap} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} />}
               {tab === 'branding' && (

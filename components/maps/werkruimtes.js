@@ -12,6 +12,7 @@ import { isVerkeer } from './verkeer';
 import { dragerVan, brandingCijfers } from './branding';
 import { isKabelcam } from './kabelcam';
 import { isMobItem, geldtOp } from './mobiliteit';
+import { parcoursRollen, inbeeldInst, inbeeldCijfers, rolVan } from './parcoursrol';
 
 export const WR_SLEUTEL = 'fm-werkruimte';
 // Module uit het pakket die een werkruimte nodig heeft (Plan heeft er geen nodig).
@@ -224,6 +225,13 @@ export const WERKRUIMTES = [
     tools: [{ id: 'selecteer' }, { id: 'meten', naam: 'Meten', scheiding: true }],
     exports: [],
   },
+  {
+    // In beeld, stap 1: het parcours en zijn zones (afsluitingen, safetyzone, publiek). Wat het parcours is kies je
+    // in het paneel; de rest volgt uit de tekening (parcoursrol.js). Dragers, bekleden en camerabeeld komen later.
+    id: 'inbeeld', accent: '#B45309', icoon: 'oog', naam: 'In beeld', beta: true, kleur: '#B45309', toets: '9', tab: 'inbeeld',
+    tools: [{ id: 'selecteer' }, { id: 'meten', naam: 'Meten', scheiding: true }],
+    exports: [],
+  },
 ];
 export const werkruimteOp = (id) => WERKRUIMTES.find((w) => w.id === id) || WERKRUIMTES[0];
 
@@ -249,6 +257,12 @@ export function relevanteItems(wrId, { plan, items, lagenMap, elementenMap, modu
     for (const it of items) if (stroomVan(it, el(it)).rol || /stroom|elektr/.test(laagNaam(it)) || /kabelgoot|kabelbrug/i.test(el(it)?.naam || '')) set.add(it.id);
   } else if (wrId === 'branding') {
     for (const it of items) if (dragerVan(el(it)) || /branding|doek|sponsor/.test(laagNaam(it))) set.add(it.id);
+  } else if (wrId === 'inbeeld') {
+    const res = parcoursRollen({ items, lagen: [...lagenMap.values()], elementenMap, inst: inbeeldInst(plan) });
+    if (res.hoofd) set.add(res.hoofd.id);
+    for (const a of res.afsluitingen) set.add(a.id);
+    for (const b of res.bruggen) set.add(b.id);
+    for (const it of items) if (rolVan(it)) set.add(it.id);
   } else if (wrId === 'water') {
     for (const it of items) if (it.velden?.water || /^water/.test(laagNaam(it))) set.add(it.id);
   } else if (wrId === 'tv') {
@@ -280,7 +294,8 @@ export function tvTelling(items, elementenMap, lengte) {
   return { cam, stel, kraan, kabel: Math.round(kabel), wagens };
 }
 
-export function kerncijfers(wrId, { items, stroom, sign, veilig, verkeer, branding, tv }) {
+export function kerncijfers(wrId, { items, stroom, sign, veilig, verkeer, branding, tv, inbeeld }) {
+  if (wrId === 'inbeeld') return inbeeldCijfers(inbeeld);
   if (wrId === 'tv' && tv) return [`${tv.cam} camera's`, `${tv.stel} camerastelling${tv.stel === 1 ? '' : 'en'}`, tv.kraan ? `${tv.kraan} kra${tv.kraan === 1 ? 'an' : 'nen'}` : null, `${tv.kabel} m kabelweg`, tv.wagens ? `${tv.wagens} in de compound` : null].filter(Boolean).join(' · ');
   if (wrId === 'branding') return brandingCijfers(branding);
   if (wrId === 'sign' && verkeer) return [`${verkeer.punten} borden`, `${verkeer.e1} E1`, `${verkeer.nadars} nadars`, verkeer.controleren ? `${verkeer.controleren} te controleren` : null].filter(Boolean).join(' · ');
