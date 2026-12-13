@@ -18,13 +18,14 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
   const cam = cams.find((c) => c.id === id) || cams[0];
   const [zoom, setZoom] = useState(1);
   const [draai, setDraai] = useState(0);
+  const [kantel, setKantel] = useState(0); // omhoog of omlaag pannen, in graden tegenover de beginstand
   const [fout, setFout] = useState('');
   const houder = useRef(null);
   const drie = useRef(null); // { T, renderer, camera, scene3, teken }
-  const kijk = useRef({ zoom: 1, draai: 0 }); kijk.current = { zoom, draai };
+  const kijk = useRef({ zoom: 1, draai: 0, kantel: 0 }); kijk.current = { zoom, draai, kantel };
   const scene = useMemo(() => (cam ? cameraScene({ cam, r, items, elementenMap, grond, top }) : null), [cam, r, items, elementenMap, grond, top]);
   const nr = cams.findIndex((c) => c.id === cam?.id);
-  const kies = (d) => { const n = cams[(nr + d + cams.length) % cams.length]; if (n) { setId(n.id); setZoom(1); setDraai(0); } };
+  const kies = (d) => { const n = cams[(nr + d + cams.length) % cams.length]; if (n) { setId(n.id); setZoom(1); setDraai(0); setKantel(0); } };
 
   useEffect(() => {
     if (!scene || !houder.current) return undefined;
@@ -179,9 +180,11 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       const camera = new T.PerspectiveCamera(30, b / h, 0.3, R * 3); camera.position.set(0, scene.h, 0);
       const teken = () => {
         if (weg) return;
-        const { zoom: z, draai: dr } = kijk.current; const br = ((scene.richting + dr) * Math.PI) / 180; const ver = Math.max(15, Math.min(60, R * 0.25));
+        const { zoom: z, draai: dr, kantel: kt } = kijk.current; const br = ((scene.richting + dr) * Math.PI) / 180; const ver = Math.max(15, Math.min(60, R * 0.25));
         camera.fov = verticaleHoek(Math.max(1.5, scene.hoek / z), camera.aspect); camera.updateProjectionMatrix();
-        camera.lookAt(Math.sin(br) * ver, Z(Math.sin(br) * ver, Math.cos(br) * ver) + 0.8, -Math.cos(br) * ver);
+        // Beginstand: richten op het parcours op afstand ver; kantelen draait de lens omhoog of omlaag zoals een echte kop.
+        const basis = Math.atan2(Z(Math.sin(br) * ver, Math.cos(br) * ver) + 0.8 - scene.h, ver); const hoek = Math.max(-1.2, Math.min(0.6, basis + (kt * Math.PI) / 180));
+        camera.lookAt(Math.sin(br) * ver, scene.h + Math.tan(hoek) * ver, -Math.cos(br) * ver);
         renderer.render(s3, camera);
       };
       const maat = () => { if (weg || !houder.current) return; const w = Math.max(320, vak.clientWidth); const hh = Math.max(180, vak.clientHeight); renderer.setSize(w, hh, false); camera.aspect = w / hh; teken(); };
@@ -192,12 +195,13 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
     })();
     return () => { weg = true; opruim(); };
   }, [scene]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { drie.current?.teken(); }, [zoom, draai]);
+  useEffect(() => { drie.current?.teken(); }, [zoom, draai, kantel]);
 
   // Slepen = draaien, scrollen = zoomen (alleen kijken).
   const sleep = useRef(null);
-  const neer = (e) => { sleep.current = { x: e.clientX, d: draai }; e.currentTarget.setPointerCapture?.(e.pointerId); };
-  const beweeg = (e) => { if (!sleep.current || !cam) return; const b = houder.current?.clientWidth || 800; setDraai(sleep.current.d - ((e.clientX - sleep.current.x) / b) * (cam.hoek / zoom)); };
+  const neer = (e) => { sleep.current = { x: e.clientX, y: e.clientY, d: draai, k: kantel }; e.currentTarget.setPointerCapture?.(e.pointerId); };
+  // Slepen links en rechts = pannen, omhoog en omlaag = kantelen (de muis neemt het beeld mee, zoals bij een kaart).
+  const beweeg = (e) => { if (!sleep.current || !cam) return; const b = houder.current?.clientWidth || 800; const h = houder.current?.clientHeight || 450; setDraai(sleep.current.d - ((e.clientX - sleep.current.x) / b) * (cam.hoek / zoom)); setKantel(Math.max(-60, Math.min(35, sleep.current.k + ((e.clientY - sleep.current.y) / h) * (verticaleHoek(cam.hoek / zoom))))); };
   const los = () => { sleep.current = null; };
   const wiel = (e) => setZoom((z) => Math.max(1, Math.min(12, z * (e.deltaY < 0 ? 1.1 : 1 / 1.1))));
   const bewaar = () => {
@@ -217,10 +221,10 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
         <span className="fm-sub">{[cam.lens || null, `Lens op ${komma(Math.round(cam.h * 100) / 100)} m`, `Beeldhoek ${komma(Math.round((cam.hoek / zoom) * 10) / 10)}°`, scene?.terrein ? `Terrein ${komma(Math.round(scene.terrein.min * 10) / 10)} tot ${komma(Math.round(scene.terrein.max * 10) / 10)} m tegenover de camera` : null, scene?.opstand ? `Bomen en gebouwen: ${scene.opstand.length} vakjes` : null].filter(Boolean).join(' · ')}</span>
         <span style={{ flex: 1 }} />
         <button type="button" className="fm-knop" aria-label="Vorige camera" onClick={() => kies(-1)}><Icoon naam="chevronlinks" maat={14} /></button>
-        <select aria-label="Camera" value={cam.id} onChange={(e) => { setId(e.target.value); setZoom(1); setDraai(0); }}>{cams.map((c) => <option key={c.id} value={c.id}>{c.naam}</option>)}</select>
+        <select aria-label="Camera" value={cam.id} onChange={(e) => { setId(e.target.value); setZoom(1); setDraai(0); setKantel(0); }}>{cams.map((c) => <option key={c.id} value={c.id}>{c.naam}</option>)}</select>
         <button type="button" className="fm-knop" aria-label="Volgende camera" onClick={() => kies(1)}><Icoon naam="chevronrechts" maat={14} /></button>
         <label className="fm-ib-zoom">Zoom<input type="range" min="1" max="12" step="0.1" value={zoom} onChange={(e) => setZoom(Number(e.target.value))} /><b>{komma(Math.round(zoom * 10) / 10)}×</b></label>
-        <button type="button" className="fm-knop" onClick={() => { setZoom(1); setDraai(0); }}>Beginstand</button>
+        <button type="button" className="fm-knop" onClick={() => { setZoom(1); setDraai(0); setKantel(0); }}>Beginstand</button>
         <button type="button" className="fm-knop zwart" onClick={bewaar}><Icoon naam="fotocamera" maat={14} /> Beeld bewaren als PNG</button>
       </div>
       <div className="fm-ib-beeldvak">
@@ -229,7 +233,7 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
         </div>
       </div>
       <div className="fm-ib-voet">
-        <span>Slepen = draaien · scrollen = zoomen · pijltoetsen = volgende camera · dit beeld wijzigt de camera niet</span>
+        <span>Slepen = pannen en kantelen · scrollen = zoomen · pijltoetsen = volgende camera · dit beeld wijzigt de camera niet</span>
         <span style={{ flex: 1 }} />
         {partners.length > 0 ? partners.map((x) => <span key={x.id} className="p"><b>{x.naam}</b> {meter(cam.inBeeld[x.id])}</span>) : <span>Geen doeken in beeld</span>}
       </div>

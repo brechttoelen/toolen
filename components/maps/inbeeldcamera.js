@@ -180,13 +180,26 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
     if (stuk.length > 1) scene.parcours.push(stuk);
   }
   const partner = new Map((r?.partners || []).map((x) => [x.id, x]));
+  // De hekken op de echte lijn van het item, knikpunt voor knikpunt, in stukken van hoogstens 2,5 m (een nadar):
+  // zo snijdt een bocht niet af en hangen de doeken er precies voor.
+  const perId = new Map((items || []).map((it) => [it.id, it]));
   for (const a of r?.afsluitingen || []) {
-    const pts = a.monsters.map((x) => S.naar(x.c)); const H = a.drager === 'heras' ? 2 : a.drager === 'schuin' ? 0.95 : a.drager === 'drape' ? 3 : 1.1;
-    for (let i = 1; i < pts.length; i++) { if (!binnen(pts[i]) || Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) > 6) continue; scene.hekken.push({ a: pts[i - 1], b: pts[i], H, drager: a.drager }); }
+    const it = perId.get(a.id); const H = a.drager === 'heras' ? 2 : a.drager === 'schuin' ? 0.95 : a.drager === 'drape' ? 3 : 1.1;
+    const lijn = it?.geometrie?.type === 'LineString' ? it.geometrie.coordinates.map(S.naar) : a.monsters.map((x) => S.naar(x.c));
+    for (let i = 1; i < lijn.length; i++) {
+      const p0 = lijn[i - 1]; const p1 = lijn[i]; const L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (!(L > 0.05)) continue;
+      const n = Math.max(1, Math.ceil(L / 2.5));
+      for (let k = 0; k < n; k++) {
+        const q0 = [p0[0] + ((p1[0] - p0[0]) * k) / n, p0[1] + ((p1[1] - p0[1]) * k) / n]; const q1 = [p0[0] + ((p1[0] - p0[0]) * (k + 1)) / n, p0[1] + ((p1[1] - p0[1]) * (k + 1)) / n];
+        if (binnen(q0) || binnen(q1)) scene.hekken.push({ a: q0, b: q1, H, drager: a.drager });
+      }
+    }
   }
   for (const d of r?.doekStukken || []) {
     // Het doek hangt tegen het hek (6 cm ervoor) en volgt de lijn punt voor punt.
-    const k = d.kijkt || [0, 0]; const pts = (d.lijn || d.c).map(S.naar).map((q) => [q[0] + k[0] * 0.06, q[1] + k[1] * 0.06]); if (!binnen(pts[0])) continue;
+    // In een bocht schuift elk punt loodrecht op de lijn daar (verstek), niet allemaal in één richting.
+    const k = d.kijkt || [0, 0]; const ruw = (d.lijn || d.c).map(S.naar); if (!binnen(ruw[0]) && !binnen(ruw[ruw.length - 1])) continue;
+    const pts = naastLijn(ruw, k, 0.05);
     const a = r.afsluitingen.find((x) => x.id === d.id); const top = Math.max(0.5, Math.min((a?.regel?.hoogte || 1.1), a?.drager === 'heras' ? 2 : 3) - 0.08);
     scene.doeken.push({ a: pts[0], b: pts[pts.length - 1], pts, z0: 0.12, z1: top, kleur: d.kleur, naam: partner.get(d.p)?.naam || '', beeld: partner.get(d.p)?.beeld || null, kijkt: k });
   }
@@ -211,6 +224,18 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
   kandidaten.sort((x, y) => x.D - y.D);
   for (const k of [0, Math.floor(kandidaten.length / 3), Math.floor((2 * kandidaten.length) / 3)]) if (kandidaten[k] && !scene.renners.some((x) => x === kandidaten[k].p)) scene.renners.push(kandidaten[k].p);
   return scene;
+}
+// Een lijn evenwijdig verschuiven naar de kant waar k naar wijst, met verstek in de knikken (hoogstens 3 keer de afstand).
+export function naastLijn(pts, k, afst) {
+  if (pts.length < 2) return pts.map((q) => [q[0] + k[0] * afst, q[1] + k[1] * afst]);
+  const nrm = (a, b) => { const dx = b[0] - a[0]; const dy = b[1] - a[1]; const L = Math.hypot(dx, dy) || 1; return [-dy / L, dx / L]; };
+  const n0 = nrm(pts[0], pts[1]); const kant = n0[0] * k[0] + n0[1] * k[1] >= 0 ? 1 : -1;
+  return pts.map((q, i) => {
+    const na = i > 0 ? nrm(pts[i - 1], q) : null; const nb = i < pts.length - 1 ? nrm(q, pts[i + 1]) : null;
+    let m = na && nb ? [na[0] + nb[0], na[1] + nb[1]] : (na || nb); const ml = Math.hypot(m[0], m[1]); if (!(ml > 1e-6)) m = na || nb; else m = [m[0] / ml, m[1] / ml];
+    const cos = na && nb ? Math.max(1 / 3, m[0] * na[0] + m[1] * na[1]) : 1;
+    return [q[0] + (m[0] * kant * afst) / cos, q[1] + (m[1] * kant * afst) / cos];
+  });
 }
 // Verticale beeldhoek (graden) van een 16:9-beeld bij een horizontale hoek.
 export const verticaleHoek = (hor, verhouding = 16 / 9) => (2 * Math.atan(Math.tan((hor * Math.PI) / 360) / verhouding) * 180) / Math.PI;

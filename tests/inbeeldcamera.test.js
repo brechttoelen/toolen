@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parcoursRollen } from '../components/maps/parcoursrol';
-import { camerasVan, cameraBeeld, cameraGeojson, lensBeeld, cameraScene, verticaleHoek } from '../components/maps/inbeeldcamera';
+import { camerasVan, cameraBeeld, cameraGeojson, lensBeeld, cameraScene, verticaleHoek, naastLijn } from '../components/maps/inbeeldcamera';
 
 const KX = Math.cos((51 * Math.PI) / 180) * 111320; const KY = 110540;
 const p = (x, y) => [4 + x / KX, 51 + y / KY];
@@ -61,5 +61,12 @@ describe('inbeeldcamera', () => {
     expect(s.objecten).toHaveLength(1); expect(s.objecten[0].H).toBeCloseTo(4.6, 2);
     expect(s.renners.length).toBeGreaterThan(0); expect(s.h).toBeCloseTo(1.45, 2);
     expect(verticaleHoek(50)).toBeCloseTo(29.4, 0);
+  });
+  it('verschuift een doek in een bocht loodrecht op de lijn, met verstek', () => {
+    // Haakse bocht: naar het oosten en dan naar het noorden; het doek hangt aan de binnenkant (noordwest).
+    const q = naastLijn([[0, 0], [10, 0], [10, 10]], [-0.7, 0.7], 0.05);
+    expect(q[0][0]).toBeCloseTo(0, 5); expect(q[0][1]).toBeCloseTo(0.05, 5);
+    expect(q[1][0]).toBeCloseTo(9.95, 5); expect(q[1][1]).toBeCloseTo(0.05, 5); // de hoek ligt op 5 cm van beide benen
+    expect(q[2][0]).toBeCloseTo(9.95, 5); expect(q[2][1]).toBeCloseTo(10, 5);
   });
 });
