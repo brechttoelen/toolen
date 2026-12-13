@@ -38,7 +38,7 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(b, h, false);
       renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%'; renderer.domElement.style.display = 'block';
       vak.appendChild(renderer.domElement);
-      const R = (cam.bereik || 120) + 30; const lucht = new T.Color('#DCE7F2');
+      const R = (cam.bereik || 120) + 30; const lucht = new T.Color('#D5E0EC');
       const s3 = new T.Scene(); s3.background = lucht; s3.fog = new T.Fog(lucht, R * 0.9, R * 2.4);
       s3.add(new T.HemisphereLight(0xffffff, 0xb8bfb6, 2.6));
       const zon = new T.DirectionalLight(0xffffff, 1.6); zon.position.set(60, 120, 40); s3.add(zon);
@@ -46,8 +46,8 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       const mat = (kleur, extra = {}) => { const m = new T.MeshLambertMaterial({ color: kleur, ...extra }); afval.push(m); return m; };
       const voeg = (geo, m) => { afval.push(geo); const mesh = new T.Mesh(geo, m); s3.add(mesh); return mesh; };
       // Grond en raster van 5 m.
-      const grond = voeg(new T.PlaneGeometry(R * 4, R * 4), mat('#C9CEC4')); grond.rotation.x = -Math.PI / 2;
-      const raster = new T.GridHelper(Math.ceil((R * 2) / 5) * 5, Math.ceil((R * 2) / 5), 0xAEB4A8, 0xB9BFB3); raster.position.y = 0.01; s3.add(raster); afval.push(raster.geometry, raster.material);
+      const grond = voeg(new T.PlaneGeometry(R * 4, R * 4), mat('#8F9470')); grond.rotation.x = -Math.PI / 2;
+      const raster = new T.GridHelper(Math.ceil((R * 2) / 5) * 5, Math.ceil((R * 2) / 5), 0x7F8562, 0x868B68); raster.position.y = 0.01; s3.add(raster); afval.push(raster.geometry, raster.material);
       // Parcours: een lint van 5 m breed op de grond.
       for (const stuk of scene.parcours) {
         const pos = []; const idx = [];
@@ -58,19 +58,51 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
           if (i) { const k = (i - 1) * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
         }
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-        voeg(g, mat('#E4DECB', { side: T.DoubleSide }));
+        voeg(g, mat('#B3A27E', { side: T.DoubleSide }));
       }
-      // Hekken: één doos per stuk, als instanties.
-      if (scene.hekken.length) {
-        const g = new T.BoxGeometry(1, 1, 1); afval.push(g);
-        const im = new T.InstancedMesh(g, mat('#E5E7EB'), scene.hekken.length); const M = new T.Matrix4(); const Q = new T.Quaternion(); const Y = new T.Vector3(0, 1, 0);
-        scene.hekken.forEach((hk, i) => {
-          const dx = hk.b[0] - hk.a[0]; const dy = hk.b[1] - hk.a[1]; const L = Math.hypot(dx, dy) || 0.1;
+      // Afsluitingen naar de echte beelden van het parcours: een dranghek is een doorkijkhek met spijlen, paal en
+      // net is oranje net op houten palen, een heras een hoog gaashek. Eén vlak per stuk, als instanties per soort.
+      const hekBeeld = (soort) => {
+        const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); x.clearRect(0, 0, 256, 128);
+        if (soort === 'net') {
+          x.fillStyle = 'rgba(240, 74, 46, 0.86)'; x.fillRect(0, 0, 256, 128); x.strokeStyle = 'rgba(190, 40, 20, 0.55)'; x.lineWidth = 1;
+          for (let i = 0; i <= 256; i += 6) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 128); x.stroke(); }
+          for (let k = 0; k <= 128; k += 6) { x.beginPath(); x.moveTo(0, k); x.lineTo(256, k); x.stroke(); }
+        } else if (soort === 'heras') {
+          x.strokeStyle = '#9AA3AE'; x.lineWidth = 2; for (let i = 4; i <= 252; i += 14) { x.beginPath(); x.moveTo(i, 4); x.lineTo(i, 124); x.stroke(); }
+          x.lineWidth = 1.5; for (let k = 10; k <= 118; k += 18) { x.beginPath(); x.moveTo(4, k); x.lineTo(252, k); x.stroke(); }
+          x.lineWidth = 6; x.strokeRect(4, 4, 248, 120);
+        } else {
+          // Dranghek van 2,5 m: buisframe met ronde hoeken en verticale spijlen, verzinkt.
+          x.strokeStyle = '#B4BBC4'; x.lineWidth = 3; for (let i = 20; i <= 236; i += 13.5) { x.beginPath(); x.moveTo(i, 8); x.lineTo(i, 104); x.stroke(); }
+          x.lineWidth = 7; x.lineJoin = 'round'; x.beginPath(); x.moveTo(10, 124); x.lineTo(10, 16); x.quadraticCurveTo(10, 6, 20, 6); x.lineTo(236, 6); x.quadraticCurveTo(246, 6, 246, 16); x.lineTo(246, 124); x.stroke();
+          x.beginPath(); x.moveTo(10, 104); x.lineTo(246, 104); x.stroke();
+        }
+        const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8; afval.push(tx);
+        const m = new T.MeshBasicMaterial({ map: tx, transparent: true, alphaTest: soort === 'net' ? 0 : 0.35, side: T.DoubleSide, depthWrite: soort !== 'net' }); afval.push(m); return m;
+      };
+      const soortVan = (d) => (d === 'net' || d === 'koord' ? 'net' : d === 'heras' || d === 'drape' ? 'heras' : 'hek');
+      const perSoort = { hek: [], net: [], heras: [] };
+      for (const hk of scene.hekken) perSoort[soortVan(hk.drager)].push(hk);
+      const Y = new T.Vector3(0, 1, 0);
+      for (const [soort, lijst] of Object.entries(perSoort)) {
+        if (!lijst.length) continue;
+        const g = new T.PlaneGeometry(1, 1); afval.push(g);
+        const im = new T.InstancedMesh(g, hekBeeld(soort), lijst.length); const M = new T.Matrix4(); const Q = new T.Quaternion();
+        lijst.forEach((hk, i) => {
+          const dx = hk.b[0] - hk.a[0]; const dy = hk.b[1] - hk.a[1]; const L = Math.hypot(dx, dy) || 0.1; const H = soort === 'net' ? Math.min(hk.H, 1) : hk.H;
           Q.setFromAxisAngle(Y, Math.atan2(dy, dx));
-          M.compose(new T.Vector3((hk.a[0] + hk.b[0]) / 2, hk.H / 2, -(hk.a[1] + hk.b[1]) / 2), Q, new T.Vector3(L + 0.02, hk.H, 0.05));
+          M.compose(new T.Vector3((hk.a[0] + hk.b[0]) / 2, H / 2 + (soort === 'net' ? 0.1 : 0), -(hk.a[1] + hk.b[1]) / 2), Q, new T.Vector3(L, H, 1));
           im.setMatrixAt(i, M);
         });
-        s3.add(im);
+        im.renderOrder = soort === 'net' ? 2 : 1; s3.add(im);
+        if (soort === 'net') {
+          // Houten palen waar het net aan hangt.
+          const pg = new T.CylinderGeometry(0.045, 0.045, 1.25, 8); afval.push(pg);
+          const palen = new T.InstancedMesh(pg, mat('#9A7B55'), lijst.length);
+          lijst.forEach((hk, i) => { M.compose(new T.Vector3(hk.a[0], 0.625, -hk.a[1]), new T.Quaternion(), new T.Vector3(1, 1, 1)); palen.setMatrixAt(i, M); });
+          s3.add(palen);
+        }
       }
       // Doeken: per vak van 5 m een vlak met de kleur en de naam van de partner.
       const beelden = new Map();
