@@ -6,7 +6,7 @@
 // alleen kijken: de camera op het plan verandert niet.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icoon } from './iconen';
-import { cameraScene, verticaleHoek } from './inbeeldcamera';
+import { cameraScene, verticaleHoek, hoekBijZoom, lensBeeld } from './inbeeldcamera';
 import { publiekeUrl } from './db';
 
 const letterOp = (hex) => { const h = String(hex || '').replace('#', ''); if (h.length !== 6) return '#FFFFFF'; const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#111827' : '#FFFFFF'; };
@@ -22,6 +22,9 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
   const [fout, setFout] = useState('');
   const houder = useRef(null);
   const drie = useRef(null); // { T, renderer, camera, scene3, teken }
+  // De zoom loopt van groothoek tot tele, zoals bij de echte lens (een eigen beeldhoek telt als groothoek).
+  const teleHoek = cam ? Math.min(cam.hoek, lensBeeld(cam.lens).tele || cam.hoek) : 1;
+  const zoomMax = cam ? Math.max(1, Math.min(200, Math.tan((cam.hoek * Math.PI) / 360) / Math.tan((teleHoek * Math.PI) / 360))) : 1;
   const kijk = useRef({ zoom: 1, draai: 0, kantel: 0 }); kijk.current = { zoom, draai, kantel };
   const scene = useMemo(() => (cam ? cameraScene({ cam, r, items, elementenMap, grond, top }) : null), [cam, r, items, elementenMap, grond, top]);
   const nr = cams.findIndex((c) => c.id === cam?.id);
@@ -224,7 +227,7 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       const teken = () => {
         if (weg) return;
         const { zoom: z, draai: dr, kantel: kt } = kijk.current; const br = ((scene.richting + dr) * Math.PI) / 180; const ver = Math.max(15, Math.min(60, R * 0.25));
-        camera.fov = verticaleHoek(Math.max(1.5, scene.hoek / z), camera.aspect); camera.updateProjectionMatrix();
+        camera.fov = verticaleHoek(Math.max(0.3, hoekBijZoom(scene.hoek, z)), camera.aspect); camera.updateProjectionMatrix();
         // Beginstand: richten op het parcours op afstand ver; kantelen draait de lens omhoog of omlaag zoals een echte kop.
         const basis = Math.atan2(Z(Math.sin(br) * ver, Math.cos(br) * ver) + 0.8 - scene.h, ver); const hoek = Math.max(-1.2, Math.min(0.6, basis + (kt * Math.PI) / 180));
         camera.lookAt(Math.sin(br) * ver, scene.h + Math.tan(hoek) * ver, -Math.cos(br) * ver);
@@ -244,9 +247,9 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
   const sleep = useRef(null);
   const neer = (e) => { sleep.current = { x: e.clientX, y: e.clientY, d: draai, k: kantel }; e.currentTarget.setPointerCapture?.(e.pointerId); };
   // Slepen links en rechts = pannen, omhoog en omlaag = kantelen (de muis neemt het beeld mee, zoals bij een kaart).
-  const beweeg = (e) => { if (!sleep.current || !cam) return; const b = houder.current?.clientWidth || 800; const h = houder.current?.clientHeight || 450; setDraai(sleep.current.d - ((e.clientX - sleep.current.x) / b) * (cam.hoek / zoom)); setKantel(Math.max(-60, Math.min(35, sleep.current.k + ((e.clientY - sleep.current.y) / h) * (verticaleHoek(cam.hoek / zoom))))); };
+  const beweeg = (e) => { if (!sleep.current || !cam) return; const b = houder.current?.clientWidth || 800; const h = houder.current?.clientHeight || 450; setDraai(sleep.current.d - ((e.clientX - sleep.current.x) / b) * hoekBijZoom(cam.hoek, zoom)); setKantel(Math.max(-60, Math.min(35, sleep.current.k + ((e.clientY - sleep.current.y) / h) * (verticaleHoek(hoekBijZoom(cam.hoek, zoom)))))); };
   const los = () => { sleep.current = null; };
-  const wiel = (e) => setZoom((z) => Math.max(1, Math.min(12, z * (e.deltaY < 0 ? 1.1 : 1 / 1.1))));
+  const wiel = (e) => setZoom((z) => Math.max(1, Math.min(zoomMax, z * (e.deltaY < 0 ? 1.15 : 1 / 1.15))));
   const bewaar = () => {
     const c = drie.current?.renderer?.domElement; if (!c) return;
     drie.current.teken();
@@ -261,12 +264,12 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       <div className="fm-ws-kop">
         <button type="button" className="fm-knop" onClick={onSluit}><Icoon naam="terug" maat={14} /> Terug naar de kaart</button>
         <strong>Camerabeeld · {cam.naam}</strong>
-        <span className="fm-sub">{[cam.lens || null, `Lens op ${komma(Math.round(cam.h * 100) / 100)} m`, `Beeldhoek ${komma(Math.round((cam.hoek / zoom) * 10) / 10)}°`, scene?.terrein ? `Terrein ${komma(Math.round(scene.terrein.min * 10) / 10)} tot ${komma(Math.round(scene.terrein.max * 10) / 10)} m tegenover de camera` : null, scene?.opstand ? `Bomen en gebouwen: ${scene.opstand.length} vakjes` : null].filter(Boolean).join(' · ')}</span>
+        <span className="fm-sub">{[cam.lens || null, `Lens op ${komma(Math.round(cam.h * 100) / 100)} m`, `Beeldhoek ${komma(Math.round(hoekBijZoom(cam.hoek, zoom) * 10) / 10)}°`, scene?.terrein ? `Terrein ${komma(Math.round(scene.terrein.min * 10) / 10)} tot ${komma(Math.round(scene.terrein.max * 10) / 10)} m tegenover de camera` : null, scene?.opstand ? `Bomen en gebouwen: ${scene.opstand.length} vakjes` : null].filter(Boolean).join(' · ')}</span>
         <span style={{ flex: 1 }} />
         <button type="button" className="fm-knop" aria-label="Vorige camera" onClick={() => kies(-1)}><Icoon naam="chevronlinks" maat={14} /></button>
         <select aria-label="Camera" value={cam.id} onChange={(e) => { setId(e.target.value); setZoom(1); setDraai(0); setKantel(0); }}>{cams.map((c) => <option key={c.id} value={c.id}>{c.naam}</option>)}</select>
         <button type="button" className="fm-knop" aria-label="Volgende camera" onClick={() => kies(1)}><Icoon naam="chevronrechts" maat={14} /></button>
-        <label className="fm-ib-zoom">Zoom<input type="range" min="1" max="12" step="0.1" value={zoom} onChange={(e) => setZoom(Number(e.target.value))} /><b>{komma(Math.round(zoom * 10) / 10)}×</b></label>
+        <label className="fm-ib-zoom">Zoom<input type="range" min="0" max="1" step="0.001" disabled={zoomMax <= 1.001} value={zoomMax > 1.001 ? Math.log(zoom) / Math.log(zoomMax) : 0} onChange={(e) => setZoom(Math.max(1, Math.min(zoomMax, Math.exp(Number(e.target.value) * Math.log(zoomMax)))))} /><b>{komma(Math.round(zoom * 10) / 10)}×</b></label>
         <button type="button" className="fm-knop" onClick={() => { setZoom(1); setDraai(0); setKantel(0); }}>Beginstand</button>
         <button type="button" className="fm-knop zwart" onClick={bewaar}><Icoon naam="fotocamera" maat={14} /> Beeld bewaren als PNG</button>
       </div>

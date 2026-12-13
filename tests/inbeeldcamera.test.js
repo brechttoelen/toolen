@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parcoursRollen } from '../components/maps/parcoursrol';
 import { brugVakken, stellingAfgeleid } from '../components/maps/stellingbouw';
-import { camerasVan, cameraBeeld, cameraGeojson, lensBeeld, cameraScene, verticaleHoek, naastLijn } from '../components/maps/inbeeldcamera';
+import { hoekBijZoom, camerasVan, cameraBeeld, cameraGeojson, lensBeeld, cameraScene, verticaleHoek, naastLijn } from '../components/maps/inbeeldcamera';
 
 const KX = Math.cos((51 * Math.PI) / 180) * 111320; const KY = 110540;
 const p = (x, y) => [4 + x / KX, 51 + y / KY];
@@ -22,17 +22,18 @@ const beeld = (items) => { const r = parcoursRollen({ items, lagen: [], elemente
 describe('inbeeldcamera', () => {
   it('leest de camera met lens, hoogte en richting', () => {
     const c = camerasVan([camera(30, -10)], em)[0];
-    expect(c).toMatchObject({ id: 'c1', lens: '14x', hoek: 50, bereik: 80, soort: 'los' });
+    expect(c).toMatchObject({ id: 'c1', lens: '14x', hoek: 96.3, bereik: 80, soort: 'los' });
     expect(c.h).toBeCloseTo(1.45, 2); expect(c.richting).toBeCloseTo(0, 3);
     const eigen = camerasVan([camera(30, -10, { velden: { tvcamera: { lens: '86x', richting: 90, hoek: 12, bereik: 40 } } })], em)[0];
     expect(eigen).toMatchObject({ hoek: 12, bereik: 40, richtingEigen: true }); expect(eigen.richting).toBeCloseTo(90, 3);
     const opStelling = camerasVan([{ id: 's', element_id: 'cs', geometrie: { type: 'Point', coordinates: p(0, 0) }, velden: { tvcamera: { lens: '86x' } } }], em)[0];
-    expect(opStelling.h).toBeCloseTo(4.45, 2); expect(lensBeeld('86x').bereik).toBe(250); expect(lensBeeld('96x')).toEqual({ hoek: 20, bereik: 250 }); expect(lensBeeld('12x').hoek).toBe(50);
+    expect(opStelling.h).toBeCloseTo(4.45, 2); expect(lensBeeld('86x').bereik).toBe(250); expect(lensBeeld('96x')).toMatchObject({ hoek: 54.6, zoom: 96, bereik: 250, schatting: true }); expect(lensBeeld('96x').tele).toBeCloseTo(0.62, 2); expect(lensBeeld('12x').hoek).toBe(96.3);
+    expect(lensBeeld('14x')).toMatchObject({ hoek: 96.3, tele: 9.1, zoom: 14 }); expect(hoekBijZoom(96.3, 14)).toBeCloseTo(9.1, 1); expect(hoekBijZoom(54.6, 1)).toBeCloseTo(54.6, 5);
   });
   it('telt de doeken aan de kant van de camera die binnen de beeldhoek vallen', () => {
     const b = beeld([parcours, hek, camera(30, -10)]);
-    expect(b.cams[0].inBeeld).toEqual({ eth: 10 }); // twee vakken van 5 m binnen 50°; de publiekskant kijkt weg
-    expect(b.perPartner).toEqual({ eth: 10 }); expect(b.totaal).toBe(10);
+    expect(b.cams[0].inBeeld).toEqual({ eth: 20 }); // vier vakken van 5 m binnen 96° (14x in groothoek); de publiekskant kijkt weg
+    expect(b.perPartner).toEqual({ eth: 20 }); expect(b.totaal).toBe(20);
     expect(beeld([parcours, hek, camera(30, 20, { parameters: { rot: 180 } })]).totaal).toBe(0); // van de publiekskant: doeken hangen enkel aan de parcourskant
     expect(beeld([parcours, hek, camera(30, -10, { parameters: { rot: 180 } })]).totaal).toBe(0); // kijkt weg
   });
@@ -46,7 +47,7 @@ describe('inbeeldcamera', () => {
     // Een camera op een stelling van 3 m (lens op 4,45 m) filmt over de nadar heen.
     const hoog = beeld([parcours, hek, { id: 's', element_id: 'cs', geometrie: { type: 'Point', coordinates: p(30, -10) }, parameters: { rot: 0 }, velden: { tvcamera: { lens: '14x' } } }]);
     expect(Math.max(...hoog.cams[0].veld.coordinates[0].map((c) => (c[1] - 51) * KY))).toBeGreaterThan(60);
-    expect(beeld([parcours, hek, camera(30, -10), vlak('b', 'bak', 20, -8, 40, -7)]).totaal).toBe(10);
+    expect(beeld([parcours, hek, camera(30, -10), vlak('b', 'bak', 20, -8, 40, -7)]).totaal).toBe(20);
     const f = cameraGeojson(vrij, 'c1');
     expect(f.map((x) => x.properties.soort)).toEqual(['veld', 'camera']); expect(f[0].properties.gekozen).toBe(1);
   });

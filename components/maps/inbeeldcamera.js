@@ -8,12 +8,34 @@ import { cameraPlek, stellingAnker, delenVan, stellingMaten, stellingAfgeleid, h
 export const LENS_HOOGTE = 1.45; // lens boven het dek of de grond (statief); handheld op de schouder 1,6 m
 const DOEL = 0.5; // hoogte waarop je een doek wil zien (midden van een doek op een nadar)
 // Per lens: de beeldhoek waarmee het kijkveld standaard getekend wordt en hoe ver de camera zinvol kijkt.
+// Horizontale beeldhoek (16:9, 2/3"-camera) in de groothoek- en telestand, uit de fabrieksgegevens; zoom = verhouding.
+// hoek = groothoek: wat de camera kan tonen (kijkveld en "in beeld"); het camerabeeld zoomt van hoek tot tele.
+// bereik = tot waar een doek nog leesbaar in beeld komt: een eigen schatting, geen fabrieksgegeven.
+//  14x  Canon HJ14ex4.3B / CJ14ex4.3B (4,3–60 mm): 96,3° tot 9,1°
+//  22x  Canon HJ22ex7.6B (7,6–168 mm): 64,5° tot 3,3° (berekend uit de brandpuntsafstand)
+//  24x  Canon HJ24ex7.5B / CJ24ex7.5B (7,5–180 mm): 65,2° tot 3,1°
+//  86x  Canon UJ86x9.3B / XJ86x9.3B (9,3–800 mm): 54,6° tot 0,69°
+//  100x Canon XJ100x9.3B (9,3–930 mm): 54,6° tot 0,59°
+//  Marshall CV504 met de 4,0 mm-lens (M12): 78,8° (Marshall; B&H vermeldt 85°), geen zoom
+// 7x, Groothoek en Super slow motion: geen vaste lens bekend, eigen schatting.
 export const LENS_BEELD = {
-  '100x': { hoek: 18, bereik: 300 }, '86x': { hoek: 20, bereik: 250 }, '24x': { hoek: 35, bereik: 150 }, '22x': { hoek: 35, bereik: 150 },
-  '14x': { hoek: 50, bereik: 80 }, '7x': { hoek: 60, bereik: 50 }, Groothoek: { hoek: 80, bereik: 40 }, 'Super slow motion': { hoek: 25, bereik: 200 }, Marshall: { hoek: 50, bereik: 30 },
+  '100x': { hoek: 54.6, tele: 0.59, zoom: 100, bereik: 300 }, '86x': { hoek: 54.6, tele: 0.69, zoom: 86, bereik: 250 },
+  '24x': { hoek: 65.2, tele: 3.1, zoom: 24, bereik: 150 }, '22x': { hoek: 64.5, tele: 3.3, zoom: 22, bereik: 150 },
+  '14x': { hoek: 96.3, tele: 9.1, zoom: 14, bereik: 80 }, '7x': { hoek: 60, tele: 9.2, zoom: 7, bereik: 50, schatting: true },
+  Groothoek: { hoek: 80, tele: 80, zoom: 1, bereik: 40, schatting: true }, 'Super slow motion': { hoek: 54.6, tele: 0.69, zoom: 86, bereik: 200, schatting: true },
+  Marshall: { hoek: 78.8, tele: 78.8, zoom: 1, bereik: 30 },
 };
-// Een lens die niet in de lijst staat (bv. 96x): op haar zoomfactor.
-export const lensBeeld = (lens) => { if (LENS_BEELD[lens]) return LENS_BEELD[lens]; const x = Number(/(\d+)\s*x/i.exec(lens || '')?.[1]); if (x >= 60) return { hoek: 20, bereik: 250 }; if (x >= 20) return { hoek: 35, bereik: 150 }; if (x >= 10) return { hoek: 50, bereik: 80 }; if (x > 0) return { hoek: 60, bereik: 50 }; return { hoek: 35, bereik: 120 }; };
+// Beeldhoek bij een zoomfactor: de brandpuntsafstand schaalt mee, de hoek volgt de tangens (niet hoek / zoom).
+export const hoekBijZoom = (hoek, z) => (2 * Math.atan(Math.tan(((Number(hoek) || 1) * Math.PI) / 360) / Math.max(1, Number(z) || 1)) * 180) / Math.PI;
+// Een lens die niet in de lijst staat (bv. 96x): een kastlens (60x en meer) begint op 54,6°, een draagbare lens van
+// 20x en meer op 65°, kleiner op 96°; de telestand volgt uit de zoomfactor.
+export const lensBeeld = (lens) => {
+  if (LENS_BEELD[lens]) return LENS_BEELD[lens];
+  const x = Number(/(\d+)\s*x/i.exec(lens || '')?.[1]);
+  if (!(x > 1)) return { hoek: 50, tele: 50, zoom: 1, bereik: 80, schatting: true };
+  const hoek = x >= 60 ? 54.6 : x >= 20 ? 65.2 : 96.3;
+  return { hoek, tele: Math.round(hoekBijZoom(hoek, x) * 100) / 100, zoom: x, bereik: x >= 60 ? 250 : x >= 20 ? 150 : 80, schatting: true };
+};
 const graden = (r) => (((r * 180) / Math.PI) % 360 + 360) % 360;
 const stelsel = (ref) => { const k = Math.cos((ref[1] * Math.PI) / 180) * 111320; const ky = 110574; return { naar: (c) => [(c[0] - ref[0]) * k, (c[1] - ref[1]) * ky], terug: (p) => [ref[0] + p[0] / k, ref[1] + p[1] / ky] }; };
 
