@@ -2,7 +2,7 @@
 
 // Werkplek In beeld, stap 5: door de lens van een camera kijken. Een licht 3D-beeld (three.js) van wat binnen
 // bereik ligt: grond met raster, het parcours, de afsluitingen op hun hoogte, de doeken per 5 m in de kleur en met
-// de naam van de partner, hoge objecten als blokken en een paar renners op ware lengte. Draaien en zoomen hier is
+// de naam van de partner, hoge objecten als blokken, publiek achter de hekken en een paar renners op de fiets. Draaien en zoomen hier is
 // alleen kijken: de camera op het plan verandert niet.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icoon } from './iconen';
@@ -65,20 +65,34 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       } else {
         const raster = new T.GridHelper(Math.ceil((R * 2) / 5) * 5, Math.ceil((R * 2) / 5), 0x7F8562, 0x868B68); raster.position.y = 0.01; s3.add(raster); afval.push(raster.geometry, raster.material);
       }
-      // Parcours: een lint van 5 m breed op de grond.
+      // Parcours: een lint van hek tot hek op de grond, als vertrapt gras met modder en rijsporen in de lengte.
+      const spoor = (() => {
+        const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d');
+        x.fillStyle = '#8E8A5E'; x.fillRect(0, 0, 128, 256);
+        let zaad = 7; const rnd = () => { zaad = (zaad * 16807) % 2147483647; return zaad / 2147483647; };
+        for (let i = 0; i < 1400; i++) { const v = rnd(); x.fillStyle = v < 0.45 ? 'rgba(110, 84, 52, 0.35)' : v < 0.8 ? 'rgba(122, 132, 80, 0.35)' : 'rgba(70, 56, 38, 0.3)'; x.fillRect(rnd() * 128, rnd() * 256, 2 + rnd() * 5, 2 + rnd() * 9); }
+        // Het rijspoor: een donkere, modderige baan in het midden, met een paar fijne bandensporen.
+        const gr = x.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, 'rgba(92, 70, 44, 0)'); gr.addColorStop(0.3, 'rgba(92, 70, 44, 0.55)'); gr.addColorStop(0.5, 'rgba(84, 62, 38, 0.7)'); gr.addColorStop(0.7, 'rgba(92, 70, 44, 0.55)'); gr.addColorStop(1, 'rgba(92, 70, 44, 0)');
+        x.fillStyle = gr; x.fillRect(0, 0, 128, 256);
+        x.strokeStyle = 'rgba(55, 42, 28, 0.45)'; x.lineWidth = 1.2;
+        for (const b of [50, 58, 64, 71, 79]) { x.beginPath(); x.moveTo(b, 0); for (let y = 0; y <= 256; y += 16) x.lineTo(b + Math.sin(y / 30 + b) * 2.5, y); x.stroke(); }
+        const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.wrapS = T.ClampToEdgeWrapping; tx.wrapT = T.RepeatWrapping; tx.anisotropy = 8; afval.push(tx); return tx;
+      })();
+      const spoorMat = mat('#FFFFFF', { map: spoor, side: T.DoubleSide });
       for (const ruw of scene.parcours) {
         // Met terrein om de 3 m een punt, zodat het lint de helling volgt.
         const stuk = !tr ? ruw : ruw.flatMap((q, i) => { if (!i) return [q]; const a = ruw[i - 1]; const n = Math.max(1, Math.ceil(Math.hypot(q[0] - a[0], q[1] - a[1]) / 3)); return Array.from({ length: n }, (_, k) => { const t = (k + 1) / n; return [a[0] + (q[0] - a[0]) * t, a[1] + (q[1] - a[1]) * t, (a[2] ?? 2.5) + ((q[2] ?? 2.5) - (a[2] ?? 2.5)) * t, (a[3] ?? 2.5) + ((q[3] ?? 2.5) - (a[3] ?? 2.5)) * t]; }); });
-        const pos = []; const idx = [];
+        const pos = []; const idx = []; const uv = []; let v = 0;
         for (let i = 0; i < stuk.length; i++) {
+          if (i) v += Math.hypot(stuk[i][0] - stuk[i - 1][0], stuk[i][1] - stuk[i - 1][1]) / 8; uv.push(0, v, 1, v);
           const a = stuk[Math.max(0, i - 1)]; const c = stuk[Math.min(stuk.length - 1, i + 1)]; const L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
           const n = [-(c[1] - a[1]) / L, (c[0] - a[0]) / L];
           const l = [stuk[i][0] + n[0] * (stuk[i][2] ?? 2.5), stuk[i][1] + n[1] * (stuk[i][2] ?? 2.5)]; const rr = [stuk[i][0] - n[0] * (stuk[i][3] ?? 2.5), stuk[i][1] - n[1] * (stuk[i][3] ?? 2.5)]; const lift = tr ? 0.08 : 0.02;
           pos.push(l[0], Z(l[0], l[1]) + lift, -l[1], rr[0], Z(rr[0], rr[1]) + lift, -rr[1]);
           if (i) { const k = (i - 1) * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
         }
-        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-        voeg(g, mat('#B3A27E', { side: T.DoubleSide }));
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+        voeg(g, spoorMat);
       }
       // Afsluitingen naar de echte beelden van het parcours: een dranghek is een doorkijkhek met spijlen, paal en
       // net is oranje net op houten palen, een heras een hoog gaashek. Eén vlak per stuk, als instanties per soort.
@@ -217,11 +231,43 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
           s3.add(im);
         }
       }
-      // Renners op ware lengte (1,75 m).
-      const rm = mat('#1F2937');
-      for (const q of scene.renners) {
-        const lijf = voeg(new T.CylinderGeometry(0.2, 0.22, 1.4, 10), rm); lijf.position.set(q[0], Z(q[0], q[1]) + 0.7, -q[1]);
-        const hoofd = voeg(new T.SphereGeometry(0.14, 12, 10), rm); hoofd.position.set(q[0], Z(q[0], q[1]) + 1.6, -q[1]);
+      // Renners op ware lengte: een crossfiets (wielen van 0,68 m, wielbasis 1,04 m) met een renner in koersshirt,
+      // in de rijrichting van het parcours. Eén groep per renner; de geometrieën worden gedeeld.
+      const huid = mat('#D9A882'); const zwart = mat('#1F2328'); const band = mat('#2B2B2B'); const kader = mat('#9CA3AF');
+      const wielG = new T.TorusGeometry(0.34, 0.028, 6, 24); afval.push(wielG);
+      const buis = new T.CylinderGeometry(1, 1, 1, 8); afval.push(buis); const bol = new T.SphereGeometry(1, 12, 10); afval.push(bol);
+      const OP = new T.Vector3(0, 1, 0);
+      const staaf = (groep, a, b, r, m) => { const A = new T.Vector3(...a); const B = new T.Vector3(...b); const d = B.clone().sub(A); const L = d.length() || 0.01; const me = new T.Mesh(buis, m); me.scale.set(r, L, r); me.position.copy(A).add(B).multiplyScalar(0.5); me.quaternion.setFromUnitVectors(OP, d.normalize()); groep.add(me); };
+      const shirts = ['#C8102E', '#0057B8', '#F2C100', '#00843D', '#E5E7EB', '#FF6A13'];
+      scene.renners.forEach((q, n) => {
+        const gp = new T.Group(); const shirt = mat(shirts[n % shirts.length]);
+        for (const xw of [-0.52, 0.52]) { const w = new T.Mesh(wielG, band); w.position.set(xw, 0.34, 0); gp.add(w); }
+        // Kader: achternaaf, trapas, zadel, balhoofd, voornaaf (x vooruit, y omhoog, z opzij).
+        const AN = [-0.52, 0.34, 0]; const TA = [-0.02, 0.3, 0]; const ZA = [-0.16, 0.86, 0]; const BH = [0.4, 0.84, 0]; const VN = [0.52, 0.34, 0];
+        for (const [a, b] of [[AN, TA], [TA, ZA], [ZA, AN], [ZA, BH], [TA, BH], [BH, VN]]) staaf(gp, a, b, 0.018, kader);
+        staaf(gp, [0.4, 0.9, -0.22], [0.4, 0.9, 0.22], 0.014, zwart);
+        // Renner, licht voorovergebogen: heup, schouder, hoofd met helm, armen naar het stuur, benen op de pedalen.
+        const HP = [-0.14, 0.98, 0]; const SC = [0.26, 1.34, 0];
+        staaf(gp, HP, SC, 0.15, shirt);
+        for (const z of [-0.17, 0.17]) staaf(gp, [0.26, 1.32, z], [0.4, 0.92, z * 1.2], 0.045, huid);
+        staaf(gp, [-0.14, 0.98, 0.1], [0.12, 0.66, 0.11], 0.07, zwart); staaf(gp, [0.12, 0.66, 0.11], [0.06, 0.24, 0.11], 0.05, huid);
+        staaf(gp, [-0.14, 0.98, -0.1], [0.0, 0.74, -0.11], 0.07, zwart); staaf(gp, [0.0, 0.74, -0.11], [-0.12, 0.36, -0.11], 0.05, huid);
+        const hd = new T.Mesh(bol, huid); hd.scale.setScalar(0.11); hd.position.set(0.4, 1.48, 0); gp.add(hd);
+        const hm = new T.Mesh(bol, shirt); hm.scale.set(0.15, 0.09, 0.12); hm.position.set(0.38, 1.56, 0); gp.add(hm);
+        gp.position.set(q[0], Z(q[0], q[1]), -q[1]); gp.rotation.y = Math.atan2(q[3] ?? 0, q[2] ?? 1); s3.add(gp);
+      });
+      // Publiek achter de hekken: een romp en een hoofd per persoon, met wisselende kleren en lengtes (instanties).
+      if (scene.publiek?.length) {
+        const kleren = ['#1F2937', '#374151', '#7C2D12', '#1E3A8A', '#14532D', '#6B7280', '#9F1239', '#CA8A04'].map((k) => new T.Color(k));
+        const romp = new T.CylinderGeometry(0.17, 0.2, 1, 8); afval.push(romp); const kop = new T.SphereGeometry(0.11, 10, 8); afval.push(kop);
+        const mr = new T.MeshLambertMaterial({ color: '#FFFFFF' }); afval.push(mr);
+        const ir = new T.InstancedMesh(romp, mr, scene.publiek.length); const ih = new T.InstancedMesh(kop, huid, scene.publiek.length); const M = new T.Matrix4();
+        scene.publiek.forEach(([x, y, H, ci], i) => {
+          const z0 = Z(x, y); const lijf = H - 0.24;
+          M.makeScale(1, lijf, 1); M.setPosition(x, z0 + lijf / 2, -y); ir.setMatrixAt(i, M); ir.setColorAt(i, kleren[ci % kleren.length]);
+          M.makeScale(1, 1, 1); M.setPosition(x, z0 + lijf + 0.12, -y); ih.setMatrixAt(i, M);
+        });
+        s3.add(ir); s3.add(ih);
       }
       const camera = new T.PerspectiveCamera(30, b / h, 0.3, R * 3); camera.position.set(0, scene.h, 0);
       const teken = () => {

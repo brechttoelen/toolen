@@ -177,7 +177,17 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
   // De grond tegenover de voet van de camera: z(x, y) in meter (0 zonder hoogtemodel), en een raster voor het beeld.
   const g0 = grond ? grond.op(cam.pos) : null;
   const z = g0 == null ? () => 0 : (x, y) => { const v = grond.op(S.terug([x, y])); return v == null ? 0 : v - g0; };
-  const scene = { parcours: [], hekken: [], doeken: [], objecten: [], renners: [], h: cam.h, richting: cam.richting, hoek: cam.hoek, z, terrein: null };
+  const scene = { parcours: [], hekken: [], doeken: [], objecten: [], renners: [], publiek: [], h: cam.h, richting: cam.richting, hoek: cam.hoek, z, terrein: null };
+  // Afstand van p in richting n tot het eerste hek (Infinity als er binnen max meter geen staat).
+  const straal = (p, n, max) => {
+    let best = Infinity;
+    for (const h of scene.hekken) {
+      const sx = h.b[0] - h.a[0]; const sy = h.b[1] - h.a[1]; const d = n[0] * sy - n[1] * sx; if (Math.abs(d) < 1e-9) continue;
+      const t = ((h.a[0] - p[0]) * sy - (h.a[1] - p[1]) * sx) / d; const u = ((h.a[0] - p[0]) * n[1] - (h.a[1] - p[1]) * n[0]) / d;
+      if (u >= 0 && u <= 1 && t > 0.2 && t < max && t < best) best = t;
+    }
+    return best;
+  };
   if (g0 != null) {
     const stap = R > 200 ? 5 : R > 100 ? 4 : 3; const n = Math.ceil((R * 2) / stap) + 1; const hz = new Float32Array(n * n); let min = Infinity; let max = -Infinity;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const v = z(-R + i * stap, -R + j * stap); hz[j * n + i] = v; if (v < min) min = v; if (v > max) max = v; }
@@ -191,16 +201,6 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
         if (H > 2.5) scene.opstand.push({ x, y, z: hz[j * n + i], H: Math.min(H, 40), stap });
       }
     }
-  }
-  // Het parcours als lint; stukken buiten bereik vallen weg.
-  if (r?.lijn) {
-    // Breedte links en rechts uit de binnenste afsluiting op die parcoursmeter (2,5 m als er geen staat).
-    const rand = new Map();
-    for (const a of r.afsluitingen || []) for (const x of a.monsters) { const k = `${a.kant}:${Math.floor(x.m / 5)}`; if (!rand.has(k) || x.d < rand.get(k)) rand.set(k, x.d); }
-    const half = (kant, m) => { const d = rand.get(`${kant}:${Math.floor(m / 5)}`); return d == null ? 2.5 : Math.max(1.2, Math.min(8, d - 0.15)); };
-    let stuk = []; let m = 0; let vorige = null;
-    for (const c of r.lijn.coordinates) { const q = S.naar(c); if (vorige) m += Math.hypot(q[0] - vorige[0], q[1] - vorige[1]); vorige = q; if (binnen(q)) stuk.push([q[0], q[1], half('links', m), half('rechts', m)]); else { if (stuk.length > 1) scene.parcours.push(stuk); stuk = []; } }
-    if (stuk.length > 1) scene.parcours.push(stuk);
   }
   const partner = new Map((r?.partners || []).map((x) => [x.id, x]));
   // De hekken op de echte lijn van het item, knikpunt voor knikpunt, in stukken van hoogstens 2,5 m (een nadar):
@@ -219,6 +219,33 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
       }
     }
   }
+  // Het parcours als lint tussen de twee dichtste hekkenlijnen: om de 1,5 m een dwarslijn naar links en rechts tot het
+  // eerste hek (hoogstens 12 m). Waar er geen hek staat, de breedte van de buren (of de afstand uit de monsters, 2,5 m).
+  if (r?.lijn) {
+    const rand = new Map();
+    for (const a of r.afsluitingen || []) for (const x of a.monsters) { const k = `${a.kant}:${Math.floor(x.m / 5)}`; if (!rand.has(k) || x.d < rand.get(k)) rand.set(k, x.d); }
+    const half = (kant, m) => { const d = rand.get(`${kant}:${Math.floor(m / 5)}`); return d == null ? 2.5 : Math.max(1.2, Math.min(8, d - 0.15)); };
+    const ruwe = r.lijn.coordinates.map(S.naar); const dicht = []; let m = 0;
+    for (let i = 0; i < ruwe.length; i++) {
+      if (i) { const a = ruwe[i - 1]; const b = ruwe[i]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); const n = Math.max(1, Math.ceil(L / 1.5)); for (let k = 1; k <= n; k++) dicht.push({ q: [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n], m: m + (L * k) / n }); m += L; } else dicht.push({ q: ruwe[0], m: 0 });
+    }
+    let stuk = [];
+    const sluit = () => {
+      if (stuk.length > 1) {
+        const bl = []; const br = [];
+        for (let i = 0; i < stuk.length; i++) {
+          const a = stuk[Math.max(0, i - 1)].q; const c = stuk[Math.min(stuk.length - 1, i + 1)].q; const L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; const n = [-(c[1] - a[1]) / L, (c[0] - a[0]) / L];
+          bl.push(straal(stuk[i].q, n, 12)); br.push(straal(stuk[i].q, [-n[0], -n[1]], 12));
+        }
+        const glad = (w, kant) => w.map((_, i) => { const raam = w.slice(Math.max(0, i - 2), i + 3).filter((v) => v < Infinity).sort((x, y) => x - y); return raam.length ? Math.max(1, raam[Math.floor(raam.length / 2)] - 0.1) : half(kant, stuk[i].m); });
+        const gl = glad(bl, 'links'); const gr = glad(br, 'rechts');
+        scene.parcours.push(stuk.map((x, i) => [x.q[0], x.q[1], gl[i], gr[i]]));
+      }
+      stuk = [];
+    };
+    for (const x of dicht) { if (binnen(x.q)) stuk.push(x); else sluit(); }
+    sluit();
+  }
   for (const d of r?.doekStukken || []) {
     // Het doek hangt tegen het hek (6 cm ervoor) en volgt de lijn punt voor punt.
     // In een bocht schuift elk punt loodrecht op de lijn daar (verstek), niet allemaal in één richting.
@@ -233,6 +260,25 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
     const ring = it.geometrie.coordinates[0].map(S.naar); if (!ring.some(binnen)) continue;
     scene.objecten.push({ ring, H: Math.min(H, 30), naam: it.naam || e?.naam || '' });
   }
+  // Publiek aan de andere kant van de afsluiting, tegen het hek, in één of twee rijen. Niet waar er binnen 3 m achter het hek
+  // nog een hek staat (safetyzone of smalle tong: dan staat het publiek achter het volgende hek), niet in een tent of
+  // container, niet waar het publiek op de lijn uit staat. Vast patroon uit de plek, zodat het beeld niet verspringt.
+  const toeval = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const inRing = (q, ring) => { let inn = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i]; const b = ring[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < ((b[0] - a[0]) * (q[1] - a[1])) / (b[1] - a[1] || 1e-9) + a[0]) inn = !inn; } return inn; };
+  for (const a of r?.afsluitingen || []) {
+    if (a.brug || a.publiekUit || a.drager === 'heras' || scene.publiek.length > 4000) continue;
+    for (const x of a.opLijn || []) {
+      const c = S.naar(x.c); if (!binnen(c) || !x.naar) continue;
+      const weg = [-x.naar[0], -x.naar[1]]; const t = [weg[1], -weg[0]];
+      if (straal(c, weg, 3) < 3) continue;
+      for (const [rij, kans] of [[0.55, 0.8], [1.25, 0.4]]) for (const o of [-0.85, 0, 0.85]) {
+        const q = [c[0] + t[0] * o + weg[0] * rij, c[1] + t[1] * o + weg[1] * rij]; const v = toeval(q[0], q[1]);
+        if (v > kans || Math.hypot(q[0], q[1]) < 2 || scene.objecten.some((ob) => inRing(q, ob.ring))) continue; // niet voor de lens
+        const j = toeval(q[1], q[0]) - 0.5;
+        scene.publiek.push([q[0] + t[0] * j * 0.4, q[1] + t[1] * j * 0.4, 1.6 + toeval(q[0] + 1, q[1]) * 0.3, Math.floor(toeval(q[0], q[1] + 1) * 8)]);
+      }
+    }
+  }
   // Drie renners op het parcours waar de camera naar kijkt, op ware lengte (1,75 m).
   const dr = [Math.sin((cam.richting * Math.PI) / 180), Math.cos((cam.richting * Math.PI) / 180)]; const kandidaten = [];
   // Niet dichter dan waar een renner nog ruim in het beeld past (een lange lens ziet dichtbij alleen een stuk rug).
@@ -242,7 +288,7 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
     for (let k = 0; k < n; k++) {
       const t = (k + 0.5) / n; const m = [stuk[i - 1][0] + (stuk[i][0] - stuk[i - 1][0]) * t, stuk[i - 1][1] + (stuk[i][1] - stuk[i - 1][1]) * t]; const D = Math.hypot(m[0], m[1]);
       if (D < dichtbij || D > cam.bereik) continue;
-      if ((m[0] * dr[0] + m[1] * dr[1]) / D > Math.cos((cam.hoek * Math.PI) / 360)) kandidaten.push({ p: m, D });
+      const rl = L || 1; if ((m[0] * dr[0] + m[1] * dr[1]) / D > Math.cos((cam.hoek * Math.PI) / 360)) kandidaten.push({ p: [m[0], m[1], (stuk[i][0] - stuk[i - 1][0]) / rl, (stuk[i][1] - stuk[i - 1][1]) / rl], D });
     }
   }
   kandidaten.sort((x, y) => x.D - y.D);

@@ -64,6 +64,22 @@ describe('inbeeldcamera', () => {
     expect(s.renners.length).toBeGreaterThan(0); expect(s.h).toBeCloseTo(1.45, 2);
     expect(verticaleHoek(50)).toBeCloseTo(29.4, 0);
   });
+  it('legt het parcours tussen de twee dichtste hekken, zet publiek achter het buitenste hek en renners in de rijrichting', () => {
+    // Noord: hek op 4 m en een tweede op 6 m (safetyzone); zuid: hek op 3 m. Camera 10 m ten zuiden van het parcours.
+    const zuid = lijn('z1', [0, -3], [100, -3], { element_id: 'hek' }); const n2 = lijn('n2', [0, 6], [100, 6], { element_id: 'hek' });
+    const items = [parcours, hek, n2, zuid, camera(30, -10)];
+    const r = parcoursRollen({ items, lagen: [], elementenMap: em, inst });
+    const s = cameraScene({ cam: camerasVan(items, em)[0], r, items, elementenMap: em });
+    const midden = s.parcours[0][Math.floor(s.parcours[0].length / 2)];
+    expect(midden[2]).toBeCloseTo(3.9, 1); expect(midden[3]).toBeCloseTo(2.9, 1); // links (noord) tot 4 m, rechts (zuid) tot 3 m
+    // In camerastelsel ligt het parcours op y = 10: het hek op 4 m op 14, de tweede lijn op 16, het zuidhek op 7.
+    const ys = s.publiek.map((q) => q[1]);
+    expect(ys.length).toBeGreaterThan(20);
+    expect(ys.some((y) => y > 14.2 && y < 15.8)).toBe(false); // niet in de safetyzone
+    expect(ys.some((y) => y > 16.2)).toBe(true); expect(ys.some((y) => y < 6.8)).toBe(true);
+    expect(ys.every((y) => (y > 16.2 && y < 18) || (y < 6.8 && y > 5))).toBe(true);
+    expect(s.renners.every((q) => Math.abs(q[2]) > 0.99)).toBe(true); // rijrichting langs het parcours (oost)
+  });
   it('verschuift een doek in een bocht loodrecht op de lijn, met verstek', () => {
     // Haakse bocht: naar het oosten en dan naar het noorden; het doek hangt aan de binnenkant (noordwest).
     const q = naastLijn([[0, 0], [10, 0], [10, 10]], [-0.7, 0.7], 0.05);
