@@ -131,14 +131,19 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
         const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4; afval.push(tx);
         const m = new T.MeshBasicMaterial({ map: tx }); afval.push(m); beelden.set(sleutel, m); return m;
       };
+      const ruggen = new Map(); const achterVan = (kleur) => { const k = kleur || '#1D4ED8'; if (!ruggen.has(k)) { const c = new T.Color(k); c.lerp(new T.Color('#FFFFFF'), 0.35); const m = new T.MeshBasicMaterial({ color: c }); afval.push(m); ruggen.set(k, m); } return ruggen.get(k); };
       for (const d of scene.doeken) {
         const dx = d.b[0] - d.a[0]; const dy = d.b[1] - d.a[1]; const L = Math.hypot(dx, dy); if (!(L > 0.3)) continue;
         // Het doek hangt tegen het hek en helt mee: links en rechts op de hoogte van de grond daar.
-        const mesh = voeg(new T.PlaneGeometry(1, 1), beeldVan(d.naam, d.kleur)); mesh.material.side = T.DoubleSide;
+        const mesh = voeg(new T.PlaneGeometry(1, 1), beeldVan(d.naam, d.kleur));
+        // De achterkant van een doek is effen: je leest de naam alleen van voor.
+        const rug = voeg(new T.PlaneGeometry(1, 1), achterVan(d.kleur)); rug.matrixAutoUpdate = false;
         const links = (d.kijkt[0] * dy - d.kijkt[1] * dx) > 0 ? d.a : d.b; const rechts = links === d.a ? d.b : d.a; // van voor gezien van links naar rechts, zodat de naam leesbaar staat
         const zl = Z(links[0], links[1]); const zr = Z(rechts[0], rechts[1]); const Hd = d.z1 - d.z0;
         mesh.matrixAutoUpdate = false;
         mesh.matrix.makeBasis(new T.Vector3(rechts[0] - links[0], zr - zl, -(rechts[1] - links[1])), new T.Vector3(0, Hd, 0), new T.Vector3(d.kijkt[0], 0, -d.kijkt[1]));
+        rug.matrix.makeBasis(new T.Vector3(links[0] - rechts[0], zl - zr, -(links[1] - rechts[1])), new T.Vector3(0, Hd, 0), new T.Vector3(-d.kijkt[0], 0, d.kijkt[1]));
+        rug.matrix.setPosition((d.a[0] + d.b[0]) / 2 + d.kijkt[0] * 0.03, (zl + zr) / 2 + (d.z0 + d.z1) / 2, -((d.a[1] + d.b[1]) / 2 + d.kijkt[1] * 0.03));
         mesh.matrix.setPosition((d.a[0] + d.b[0]) / 2 + d.kijkt[0] * 0.04, (zl + zr) / 2 + (d.z0 + d.z1) / 2, -((d.a[1] + d.b[1]) / 2 + d.kijkt[1] * 0.04));
       }
       // Hoge objecten (tenten, containers, stellingen) als blokken op hun hoogte.

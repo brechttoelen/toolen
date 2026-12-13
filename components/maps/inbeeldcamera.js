@@ -199,11 +199,13 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
   }
   // Drie renners op het parcours waar de camera naar kijkt, op ware lengte (1,75 m).
   const dr = [Math.sin((cam.richting * Math.PI) / 180), Math.cos((cam.richting * Math.PI) / 180)]; const kandidaten = [];
+  // Niet dichter dan waar een renner nog ruim in het beeld past (een lange lens ziet dichtbij alleen een stuk rug).
+  const dichtbij = Math.max(8, 2.2 / Math.tan((verticaleHoek(cam.hoek) * Math.PI) / 360));
   for (const stuk of scene.parcours) for (let i = 1; i < stuk.length; i++) {
     const L = Math.hypot(stuk[i][0] - stuk[i - 1][0], stuk[i][1] - stuk[i - 1][1]); const n = Math.max(1, Math.round(L / 5));
     for (let k = 0; k < n; k++) {
       const t = (k + 0.5) / n; const m = [stuk[i - 1][0] + (stuk[i][0] - stuk[i - 1][0]) * t, stuk[i - 1][1] + (stuk[i][1] - stuk[i - 1][1]) * t]; const D = Math.hypot(m[0], m[1]);
-      if (D < 8 || D > cam.bereik) continue;
+      if (D < dichtbij || D > cam.bereik) continue;
       if ((m[0] * dr[0] + m[1] * dr[1]) / D > Math.cos((cam.hoek * Math.PI) / 360)) kandidaten.push({ p: m, D });
     }
   }
