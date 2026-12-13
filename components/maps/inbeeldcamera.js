@@ -290,9 +290,19 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
     const ring = it.geometrie.coordinates[0].map(S.naar); if (!ring.some(binnen)) continue;
     scene.objecten.push({ ring, H: Math.min(H, 30), naam: it.naam || e?.naam || '' });
   }
-  // Publiek aan de andere kant van de afsluiting, tegen het hek, in één of twee rijen. Niet waar er binnen 3 m achter het hek
-  // nog een hek staat (safetyzone of smalle tong: dan staat het publiek achter het volgende hek), niet in een tent of
-  // container, niet waar het publiek op de lijn uit staat. Vast patroon uit de plek, zodat het beeld niet verspringt.
+  // Publiek aan de andere kant van de afsluiting, tegen het hek, in één of twee rijen. Niet waar er binnen 8 m achter het hek
+  // nog een hek staat (safetyzone, tong of strook tussen twee doorgangen: daar kan geen publiek bij), nooit op het
+  // parcours, niet in een tent of container, niet waar het publiek op de lijn uit staat. Vast patroon uit de plek.
+  // Ligt q op het lint van het parcours (met 0,5 m marge)? Per stuk het dichtste lijnstuk, links of rechts ervan.
+  const opParcours = (q) => {
+    for (const st of scene.parcours) for (let i = 1; i < st.length; i++) {
+      const a = st[i - 1]; const b = st[i]; const dx = b[0] - a[0]; const dy = b[1] - a[1]; const l2 = dx * dx + dy * dy; if (!(l2 > 0)) continue;
+      const t = ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l2; if (t < -0.05 || t > 1.05) continue;
+      const L = Math.sqrt(l2); const zij = (dx * (q[1] - a[1]) - dy * (q[0] - a[0])) / L; const h = zij > 0 ? a[2] + (b[2] - a[2]) * Math.max(0, Math.min(1, t)) : a[3] + (b[3] - a[3]) * Math.max(0, Math.min(1, t));
+      if (Math.abs(zij) < h + 0.5) return true;
+    }
+    return false;
+  };
   const toeval = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
   const inRing = (q, ring) => { let inn = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i]; const b = ring[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < ((b[0] - a[0]) * (q[1] - a[1])) / (b[1] - a[1] || 1e-9) + a[0]) inn = !inn; } return inn; };
   for (const a of r?.afsluitingen || []) {
@@ -300,10 +310,10 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
     for (const x of a.opLijn || []) {
       const c = S.naar(x.c); if (!binnen(c) || !x.naar) continue;
       const weg = [-x.naar[0], -x.naar[1]]; const t = [weg[1], -weg[0]];
-      if (straal(c, weg, 3) < 3) continue;
+      if (straal(c, weg, 8) < 8) continue;
       for (const [rij, kans] of [[0.55, 0.8], [1.25, 0.4]]) for (const o of [-0.85, 0, 0.85]) {
         const q = [c[0] + t[0] * o + weg[0] * rij, c[1] + t[1] * o + weg[1] * rij]; const v = toeval(q[0], q[1]);
-        if (v > kans || Math.hypot(q[0], q[1]) < 2 || scene.objecten.some((ob) => inRing(q, ob.ring))) continue; // niet voor de lens
+        if (v > kans || Math.hypot(q[0], q[1]) < 2 || opParcours(q) || scene.objecten.some((ob) => inRing(q, ob.ring))) continue; // niet voor de lens
         const j = toeval(q[1], q[0]) - 0.5;
         scene.publiek.push([q[0] + t[0] * j * 0.4, q[1] + t[1] * j * 0.4, 1.6 + toeval(q[0] + 1, q[1]) * 0.3, Math.floor(toeval(q[0], q[1] + 1) * 8)]);
       }

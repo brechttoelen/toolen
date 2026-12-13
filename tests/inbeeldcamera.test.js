@@ -80,6 +80,16 @@ describe('inbeeldcamera', () => {
     expect(ys.every((y) => (y > 16.2 && y < 18) || (y < 6.8 && y > 5))).toBe(true);
     expect(s.renners.every((q) => Math.abs(q[2]) > 0.99)).toBe(true); // rijrichting langs het parcours (oost)
   });
+  it('zet geen publiek tussen twee doorgangen van het parcours en nooit op het parcours', () => {
+    const heen = lijn('pu', [0, 0], [100, 0], { velden: { parcours: { rol: 'parcours', hoofd: true } } }); heen.geometrie.coordinates.push(p(100, 12), p(0, 12));
+    const hekken = [lijn('a', [0, -3], [95, -3], { element_id: 'hek' }), lijn('b', [0, 3], [95, 3], { element_id: 'hek' }), lijn('c', [0, 9], [95, 9], { element_id: 'hek' }), lijn('d', [0, 15], [95, 15], { element_id: 'hek' })];
+    const items = [heen, ...hekken, camera(50, -10)];
+    const r = parcoursRollen({ items, lagen: [], elementenMap: em, inst });
+    const s = cameraScene({ cam: camerasVan(items, em)[0], r, items, elementenMap: em });
+    const ys = s.publiek.map((q) => q[1] - 10); // terug naar het stelsel van het parcours (camera op y = -10)
+    expect(ys.some((y) => y < -3)).toBe(true);
+    expect(ys.some((y) => y > -3 && y < 15)).toBe(false); // niet op de twee doorgangen, niet in de strook ertussen
+  });
   it('verschuift een doek in een bocht loodrecht op de lijn, met verstek', () => {
     // Haakse bocht: naar het oosten en dan naar het noorden; het doek hangt aan de binnenkant (noordwest).
     const q = naastLijn([[0, 0], [10, 0], [10, 10]], [-0.7, 0.7], 0.05);
