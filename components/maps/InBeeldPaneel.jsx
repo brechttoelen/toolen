@@ -62,7 +62,7 @@ export default function InBeeldPaneel({ plan, r, gekozen, schrijven, onPlan, onW
         <Blok titel="Parcours en zones" vast info="Parcours: de gekozen lijn. Afsluiting: een hekkenlijn die dichtbij en ongeveer evenwijdig loopt. Safetyzone: de strook tussen twee afsluitingen aan dezelfde kant. Publiek staat achter de buitenste afsluiting. Geen publiek: waar geen afsluiting staat, achter een tent, container of stelling, in een vlak Geen publiek, of achter een lijn waar je het uitzet.">
           <Rij label="Parcours" sub={[r.gesloten ? 'Gesloten' : null, r.varianten ? `${r.varianten} variant${r.varianten === 1 ? '' : 'en'}` : null].filter(Boolean).join(' · ') || null} waarde={meter(r.lengte)} onKlik={() => onKiesItem(r.hoofd.id)} />
           <Rij label="Afsluitingen" sub={r.afsluitingen.some((a) => a.bron === 'zelf') ? `${r.afsluitingen.filter((a) => a.bron === 'zelf').length} zelf gezet` : null} waarde={`${r.afsluitingen.length}`} />
-          <Rij label="Bekleedbaar" waarde={meter(r.bekleed.mag)} />
+          <Rij label="Bekleedbaar" sub={`${meter(r.bekleed.lijn)} lijn, per zijde geteld`} waarde={meter(r.bekleed.mag)} />
           <Rij label="Niet bekleden" waarde={meter(r.bekleed.niet)} />
           <Rij label="Safetyzone" waarde={meter(r.safety)} />
           <Rij label="Kruisingen en bruggen" waarde={`${r.bruggen.length}`} />
@@ -71,10 +71,10 @@ export default function InBeeldPaneel({ plan, r, gekozen, schrijven, onPlan, onW
         </Blok>
       )}
       {r?.hoofd && r.bekleed.perSoort.length > 0 && (
-        <Blok titel="Dragers" teller={r.bekleed.perSoort.length} info="Per soort afsluiting: mag ze bekleed worden, aan welke zijde, met welk doek en hoe hoog. Dit geldt voor elke lijn van die soort; per lijn kan je er rechts van afwijken.">
+        <Blok titel="Dragers" teller={r.bekleed.perSoort.length} info="Per soort afsluiting: mag ze bekleed worden, aan welke zijde, met welk doek en hoe hoog. Dit geldt voor elke lijn van die soort; per lijn kan je er rechts van afwijken. Brugleuning: de leuning aan beide kanten van elke brug over het parcours.">
           {r.bekleed.perSoort.map((d) => (
             <details key={d.k} className="fm-ib-drager">
-              <summary><span className="n">{d.naam}</span><span className="s">{d.lijnen} {d.lijnen === 1 ? 'lijn' : 'lijnen'} · {meter(d.meter)}</span><span className={`fm-label ${d.regel.mag ? 'ok' : ''}`}>{d.regel.mag ? 'Mag' : 'Niet'}</span></summary>
+              <summary><span className="n">{d.naam}</span><span className="s">{d.lijnen} {d.eenheid[d.lijnen === 1 ? 0 : 1]} · {meter(d.meter)}</span><span className={`fm-label ${d.regel.mag ? 'ok' : ''}`}>{d.regel.mag ? 'Mag' : 'Niet'}</span></summary>
               <div className="in">
                 <Schakelaar label="Mag bekleed worden" aan={d.regel.mag} uit={!schrijven} onWissel={(v) => zetDrager(d.k, { mag: v })} />
                 {d.regel.mag && <RegelVelden regel={d.regel} uit={!schrijven} onZet={(patch) => zetDrager(d.k, patch)} />}
@@ -90,7 +90,7 @@ export default function InBeeldPaneel({ plan, r, gekozen, schrijven, onPlan, onW
       )}
       {r?.hoofd && r.bruggen.length > 0 && (
         <Blok titel="Kruisingen en bruggen" teller={r.bruggen.length} open={false}>
-          {r.bruggen.map((b) => <Rij key={b.id} label={b.naam} waarde={`Op ${Math.round(b.m)} m`} onKlik={() => onKiesItem(b.id)} />)}
+          {r.bruggen.map((b) => <Rij key={b.id} label={b.naam} sub={[b.leuning > 0 ? `${meter(b.leuning)} leuning` : null, b.trappen ? `${b.trappen} ${b.trappen === 1 ? 'trapvak' : 'trapvakken'}` : null].filter(Boolean).join(' · ') || null} waarde={`Op ${Math.round(b.m)} m`} onKlik={() => onKiesItem(b.id)} />)}
         </Blok>
       )}
       <Blok titel="Herkennen" open={false} info="Een hekkenlijn telt als afsluiting als ze binnen de zoekafstand van het parcours ligt en er ongeveer evenwijdig mee loopt.">
@@ -157,7 +157,7 @@ export function InBeeldDetail({ plan, r, item, schrijven, onWijzigItem }) {
         <Blok titel="Bekleden" vast teller={DRAGERS.find((d) => d.k === a.drager)?.naam} info="Standaard geldt de regel van de soort drager uit het linkerpaneel. Wat je hier zet, geldt alleen voor deze lijn.">
           <Schakelaar label="Mag bekleed worden" aan={a.regel.mag} uit={!schrijven} onWissel={(v) => zetBekleed({ mag: v })} />
           {a.regel.mag && <RegelVelden regel={a.regel} uit={!schrijven} onZet={zetBekleed} />}
-          <Rij label="Bekleedbaar op deze lijn" waarde={meter(a.magM)} />
+          <Rij label="Bekleedbaar op deze lijn" sub={a.regel.mag && a.regel.zijde === 'beide' ? 'Beide zijden' : null} waarde={meter(a.magZ)} />
           {a.regel.eigen && <button type="button" className="fm-knop" disabled={!schrijven} onClick={() => zet({ bekleed: null })}>Terug naar de regel van de soort</button>}
         </Blok>
       )}

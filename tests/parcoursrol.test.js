@@ -78,7 +78,7 @@ describe('parcoursrol', () => {
     const soorten = g.features.map((f) => f.properties.soort);
     expect(soorten.filter((s) => s === 'afsluiting')).toHaveLength(3);
     expect(soorten).toContain('safety'); expect(soorten).toContain('publiek'); expect(soorten[soorten.length - 1]).toBe('parcours');
-    expect(inbeeldCijfers(r)).toBe('Parcours 100 m · 3 afsluitingen · Bekleedbaar 190 m · Safetyzone 40 m · Publiek 150 m');
+    expect(inbeeldCijfers(r)).toBe('Parcours 100 m · 3 afsluitingen · Bekleedbaar 380 m · Safetyzone 40 m · Publiek 150 m');
   });
   it('dragers: regel per soort, afwijken per lijn en stukken uitsluiten', () => {
     expect(dragerSoort({}, { naam: 'Dranghek 2,5 m' })).toBe('nadar');
@@ -86,11 +86,11 @@ describe('parcoursrol', () => {
     expect(dragerSoort({}, { naam: 'Herashek 3,5 m' })).toBe('heras');
     expect(dragerSoort({}, { naam: 'Paal en net (palen max 2 m)' })).toBe('net');
     expect(dragerRegel({ dragers: { nadar: { mag: false } } }, 'nadar').mag).toBe(false);
-    expect(r.bekleed.mag).toBeCloseTo(190, 3); expect(r.bekleed.niet).toBeCloseTo(0, 3);
+    expect(r.bekleed.mag).toBeCloseTo(380, 3); expect(r.bekleed.lijn).toBeCloseTo(190, 3); expect(r.bekleed.niet).toBeCloseTo(0, 3);
     expect(r.bekleed.perSoort).toEqual([expect.objectContaining({ k: 'nadar', lijnen: 3, meter: expect.closeTo(190, 3) })]);
     const met = [parcours, hek('n1', [0, 4], [100, 4], { velden: { parcours: { uit: [{ van: 20, tot: 40, reden: 'Nooduitgang' }] } } }), hek('z1', [0, -4], [50, -4], { velden: { parcours: { bekleed: { mag: false } } } })];
     const b = parcoursRollen({ items: met, lagen: [], elementenMap });
-    expect(b.bekleed.mag).toBeCloseTo(80, 3); expect(b.bekleed.niet).toBeCloseTo(70, 3);
+    expect(b.bekleed.mag).toBeCloseTo(160, 3); expect(b.bekleed.lijn).toBeCloseTo(80, 3); expect(b.bekleed.niet).toBeCloseTo(70, 3);
     expect(b.afsluitingen.find((a) => a.id === 'n1').uitLijnen).toHaveLength(1);
     const uit = parcoursRollen({ items: met, lagen: [], elementenMap, inst: { afstand: 15, hoek: 25, dragers: { nadar: { mag: false } } } });
     expect(uit.bekleed.mag).toBe(0);
@@ -116,5 +116,20 @@ describe('parcoursrol', () => {
     const a = g2.afsluitingen[0];
     expect(a.overStart).toBe(true); expect(a.van).toBeGreaterThan(300); expect(a.tot).toBeLessThan(40);
     expect(g2.merken.length).toBeGreaterThan(2);
+  });
+  it('bruggen: een stelling met een doorgang telt alleen als het parcours erdoor loopt; leuning als drager', () => {
+    const vlak = (id, x0, y0, x1, y1, extra = {}) => ({ id, geometrie: { type: 'Polygon', coordinates: [[p(x0, y0), p(x1, y0), p(x1, y1), p(x0, y1), p(x0, y0)]] }, ...extra });
+    const doorgang = { stelling: { vakken: { '0,0': { soort: 'vloer', doorgang: true }, '1,0': { soort: 'trap' } } } };
+    const over = vlak('over', 48, -6, 52, 6, { naam: 'Rennersbrug', velden: doorgang }); // dwars over het parcours, 4 × 12 m
+    const naast = vlak('naast', 20, 3, 24, 9, { naam: 'Stelling Cleaning station', velden: doorgang }); // staat ernaast
+    const b = parcoursRollen({ items: [parcours, hek('n1', [0, 4], [100, 4]), over, naast], lagen: [], elementenMap });
+    expect(b.bruggen.map((x) => x.id)).toEqual(['over']);
+    expect(b.bruggen[0].kruist).toBe(true); expect(b.bruggen[0].leuning).toBeCloseTo(24, 1); expect(b.bruggen[0].trappen).toBe(1);
+    const rij = b.bekleed.perSoort.find((x) => x.k === 'brug');
+    expect(rij).toMatchObject({ lijnen: 1, eenheid: ['brug', 'bruggen'] }); expect(rij.meter).toBeCloseTo(24, 1);
+    expect(b.bekleed.mag).toBeCloseTo(200 + 48, 1);
+    const uit = parcoursRollen({ items: [parcours, over], lagen: [], elementenMap, inst: { afstand: 15, hoek: 25, dragers: { brug: { mag: false } } } });
+    expect(uit.bekleed.mag).toBe(0); expect(uit.bekleed.niet).toBeCloseTo(24, 1);
+    expect(inbeeldGeojson(b, [parcours]).features.some((f) => f.properties.soort === 'geen')).toBe(false);
   });
 });

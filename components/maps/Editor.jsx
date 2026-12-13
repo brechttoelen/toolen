@@ -2324,9 +2324,20 @@ export default function Editor({ planId }) {
     if (!map || !kaartKlaar) return;
     const data = inbeeldRes ? inbeeldGeojson(inbeeldRes, items) : { type: 'FeatureCollection', features: [] };
     if (map.getSource('fm-inbeeld')) { map.getSource('fm-inbeeld').setData(data); return; }
+    // Arcering: een klein gestreept beeld per zone (safetyzone oranje, geen publiek grijs).
+    const arcering = (naam, grond, streep) => {
+      if (map.hasImage(naam)) return;
+      const c = document.createElement('canvas'); c.width = 16; c.height = 16; const x = c.getContext('2d');
+      x.fillStyle = grond; x.fillRect(0, 0, 16, 16); x.strokeStyle = streep; x.lineWidth = 3; x.beginPath();
+      for (const o of [-16, 0, 16]) { x.moveTo(o - 2, 18); x.lineTo(o + 18, -2); }
+      x.stroke();
+      map.addImage(naam, x.getImageData(0, 0, 16, 16));
+    };
+    try { arcering('fm-arc-safety', 'rgba(254,215,170,0.85)', 'rgba(194,65,12,0.9)'); arcering('fm-arc-geen', 'rgba(226,232,240,0.8)', 'rgba(71,85,105,0.9)'); } catch {}
     map.addSource('fm-inbeeld', { type: 'geojson', data });
+    map.addLayer({ id: 'fm-inbeeld-geen', type: 'fill', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'geen'], paint: map.hasImage('fm-arc-geen') ? { 'fill-pattern': 'fm-arc-geen', 'fill-opacity': 0.85 } : { 'fill-color': '#64748B', 'fill-opacity': 0.35 } });
     map.addLayer({ id: 'fm-inbeeld-publiek', type: 'fill', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'publiek'], paint: { 'fill-color': '#4338CA', 'fill-opacity': 0.32 } });
-    map.addLayer({ id: 'fm-inbeeld-safety', type: 'fill', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'safety'], paint: { 'fill-color': '#EA580C', 'fill-opacity': 0.45 } });
+    map.addLayer({ id: 'fm-inbeeld-safety', type: 'fill', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'safety'], paint: map.hasImage('fm-arc-safety') ? { 'fill-pattern': 'fm-arc-safety', 'fill-opacity': 0.9 } : { 'fill-color': '#EA580C', 'fill-opacity': 0.45 } });
     map.addLayer({ id: 'fm-inbeeld-safety-rand', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'safety'], paint: { 'line-color': '#7C2D12', 'line-width': 1 } });
     map.addLayer({ id: 'fm-inbeeld-afsluiting-wit', type: 'line', source: 'fm-inbeeld', filter: ['==', ['get', 'soort'], 'afsluiting'], paint: { 'line-color': '#FFFFFF', 'line-width': 6 } });
     map.addLayer({ id: 'fm-inbeeld-afsluiting', type: 'line', source: 'fm-inbeeld', filter: ['all', ['==', ['get', 'soort'], 'afsluiting'], ['==', ['get', 'mag'], 1]], paint: { 'line-color': '#0F172A', 'line-width': 3 } });
