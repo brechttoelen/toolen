@@ -80,7 +80,7 @@ export function cameraBeeld({ r, items, elementenMap, stralen = 48, grond = null
     const g0 = grond ? grond.op(cam.pos) : null; cam.grond = g0;
     const G = g0 == null ? () => 0 : (q) => { const v = grond.op(S.terug(q)); return v == null ? 0 : v - g0; };
     // Het oppervlak: de grond, of de kruin of het dak waar die meer dan 2,5 m hoger ligt (niet vlak bij de camera zelf).
-    const O = g0 == null || !top ? G : (q) => { const g = G(q); if (Math.hypot(q[0], q[1]) < 6) return g; const v = top.op(S.terug(q)); return v != null && v - g0 - g > 2.5 ? v - g0 : g; };
+    const O = g0 == null || !top ? G : (q) => { const g = G(q); if (Math.hypot(q[0], q[1]) < 10) return g; const v = top.op(S.terug(q)); return v != null && v - g0 - g > 2.5 ? v - g0 : g; };
     // Is een doel op afstand D in richting d, op hoogte Zt, te zien? Niet als een obstakel of het terrein boven de zichtlijn komt.
     const dicht = (d, D, Zt, eigen = null) => {
       const lijn = (t) => cam.h + ((Zt - cam.h) * t) / D;
@@ -163,7 +163,7 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
     if (top) {
       scene.opstand = [];
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-        const x = -R + i * stap; const y = -R + j * stap; if (Math.hypot(x, y) < 6 || Math.hypot(x, y) > R) continue;
+        const x = -R + i * stap; const y = -R + j * stap; if (Math.hypot(x, y) < 10 || Math.hypot(x, y) > R) continue;
         const v = top.op(S.terug([x, y])); if (v == null) continue; const H = v - g0 - hz[j * n + i];
         if (H > 2.5) scene.opstand.push({ x, y, z: hz[j * n + i], H: Math.min(H, 40), stap });
       }
