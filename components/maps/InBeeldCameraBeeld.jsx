@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icoon } from './iconen';
 import { cameraScene, verticaleHoek } from './inbeeldcamera';
+import { publiekeUrl } from './db';
 
 const letterOp = (hex) => { const h = String(hex || '').replace('#', ''); if (h.length !== 6) return '#FFFFFF'; const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#111827' : '#FFFFFF'; };
 const meter = (v) => `${Math.round(v).toLocaleString('nl-BE')} m`;
@@ -121,8 +122,14 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
       }
       // Doeken: per vak van 5 m een vlak met de kleur en de naam van de partner.
       const beelden = new Map();
-      const beeldVan = (naam, kleur) => {
-        const sleutel = `${kleur}|${naam}`; if (beelden.has(sleutel)) return beelden.get(sleutel);
+      const beeldVan = (naam, kleur, beeld) => {
+        const sleutel = `${kleur}|${naam}|${beeld || ''}`; if (beelden.has(sleutel)) return beelden.get(sleutel);
+        if (beeld) {
+          // Het echte ontwerp van 5 m van de partner; tot het geladen is de kleur van de partner.
+          const m0 = new T.MeshBasicMaterial({ color: kleur || '#1D4ED8' }); afval.push(m0); beelden.set(sleutel, m0);
+          new T.TextureLoader().load(publiekeUrl(beeld), (tx0) => { if (weg) { tx0.dispose(); return; } tx0.colorSpace = T.SRGBColorSpace; tx0.anisotropy = 8; afval.push(tx0); m0.map = tx0; m0.color.set('#FFFFFF'); m0.needsUpdate = true; drie.current?.teken(); });
+          return m0;
+        }
         // Zoals op de echte doeken: de naam een paar keer na elkaar op 5 m, niet één uitgerekt woord.
         const c = document.createElement('canvas'); c.width = 1024; c.height = 192; const x = c.getContext('2d');
         x.fillStyle = kleur || '#1D4ED8'; x.fillRect(0, 0, 1024, 192); x.fillStyle = letterOp(kleur); x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -145,7 +152,7 @@ export default function InBeeldCameraBeeld({ cams, startId, r, items, elementenM
         const pos = []; const uv = []; const idx = [];
         pts.forEach((q, i) => { const z = Z(q[0], q[1]); pos.push(q[0], z + d.z0, -q[1], q[0], z + d.z1, -q[1]); uv.push(lengtes[i] / L, 0, lengtes[i] / L, 1); if (i) { const o = (i - 1) * 2; idx.push(o, o + 2, o + 3, o, o + 3, o + 1); } });
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-        voeg(g, beeldVan(d.naam, d.kleur)); s3.add(new T.Mesh(g, achterVan(d.kleur)));
+        voeg(g, beeldVan(d.naam, d.kleur, d.beeld)); s3.add(new T.Mesh(g, achterVan(d.kleur)));
       }
       // Hoge objecten (tenten, containers, stellingen) als blokken op hun hoogte.
       const blokMat = mat('#F1F3F5'); const randMat = new T.LineBasicMaterial({ color: 0xAEB7C2 }); afval.push(randMat);

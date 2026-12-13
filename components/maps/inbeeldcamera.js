@@ -188,7 +188,7 @@ export function cameraScene({ cam, r, items, elementenMap, grond = null, top = n
     // Het doek hangt tegen het hek (6 cm ervoor) en volgt de lijn punt voor punt.
     const k = d.kijkt || [0, 0]; const pts = (d.lijn || d.c).map(S.naar).map((q) => [q[0] + k[0] * 0.06, q[1] + k[1] * 0.06]); if (!binnen(pts[0])) continue;
     const a = r.afsluitingen.find((x) => x.id === d.id); const top = Math.max(0.5, Math.min((a?.regel?.hoogte || 1.1), a?.drager === 'heras' ? 2 : 3) - 0.08);
-    scene.doeken.push({ a: pts[0], b: pts[pts.length - 1], pts, z0: 0.12, z1: top, kleur: d.kleur, naam: partner.get(d.p)?.naam || '', kijkt: k });
+    scene.doeken.push({ a: pts[0], b: pts[pts.length - 1], pts, z0: 0.12, z1: top, kleur: d.kleur, naam: partner.get(d.p)?.naam || '', beeld: partner.get(d.p)?.beeld || null, kijkt: k });
   }
   for (const it of items || []) {
     if (it.verborgen || it.id === cam.id || it.geometrie?.type !== 'Polygon' || !it.element_id) continue;

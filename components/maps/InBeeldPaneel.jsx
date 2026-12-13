@@ -7,6 +7,8 @@ import { useState } from 'react';
 import Blok from './blok';
 import { Rij, Schakelaar, Gevaar } from './paneelstijl';
 import { bevestig } from './dialoog';
+import { sb, BUCKET, publiekeUrl, foutTekst } from './db';
+import { voorbeeldVan } from './branding';
 import { LENZEN, OPSTELLINGEN } from './tvcamera';
 import { lensBeeld } from './inbeeldcamera';
 import { rolVan, inbeeldInst, INBEELD_STANDAARD, DRAGERS, DOEKEN, ZIJDEN, UIT_REDENEN, dragerRegel } from './parcoursrol';
@@ -52,6 +54,21 @@ export default function InBeeldPaneel({ plan, r, cams = null, terrein = null, op
   const zetPartners = (lijst) => zetInst({ partners: lijst });
   const zetPartner = (id, patch) => zetPartners(partners.map((x) => (x.id === id ? { ...x, ...patch } : x)));
   const nieuwePartner = () => { const id = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; zetPartners([...partners, { id, naam: `Partner ${partners.length + 1}`, kleur: PARTNER_KLEUREN[partners.length % PARTNER_KLEUREN.length], contract: 0 }]); onPenseel({ partner: id }); };
+  // Het ontwerp van een partner: een beeld van één doek van 5 m (jpg, png of pdf), dat zich herhaalt langs het hek.
+  const [ontwerpBezig, setOntwerpBezig] = useState('');
+  const zetOntwerp = async (x, f) => {
+    if (!f) return;
+    setOntwerpBezig('Ontwerp inlezen');
+    try {
+      const v = await voorbeeldVan(f);
+      const basis = `ontwerpen/${plan.id}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+      const a = await sb().storage.from(BUCKET).upload(`${basis}.${ext}`, f, { contentType: f.type || undefined }); if (a.error) throw a.error;
+      const b = await sb().storage.from(BUCKET).upload(`${basis}-beeld.jpg`, v.blob, { contentType: 'image/jpeg' }); if (b.error) throw b.error;
+      zetPartner(x.id, { beeld: `${basis}-beeld.jpg`, bestand: `${basis}.${ext}`, bestandsnaam: f.name, verhouding: Math.round(v.verhouding * 100) / 100 });
+      setOntwerpBezig('');
+    } catch (e) { setOntwerpBezig(foutTekst(e) || e?.message || 'Het ontwerp kon niet bewaard worden'); }
+  };
   const wegPartner = async (x) => { if (!(await bevestig(`"${x.naam}" weghalen uit de partners? De doeken die op het plan hangen blijven bewaard, maar tellen en tonen niet meer.`, { ok: 'Weghalen', gevaar: true }))) return; zetPartners(partners.filter((y) => y.id !== x.id)); if (penseel?.partner === x.id) onPenseel(null); };
   const actief = penseel?.partner ? partners.find((x) => x.id === penseel.partner) : null;
 
@@ -92,7 +109,7 @@ export default function InBeeldPaneel({ plan, r, cams = null, terrein = null, op
             return (
               <button key={x.id} type="button" className={`fm-ib-partner${aan ? ' aan' : ''}`} aria-pressed={aan} onClick={() => onPenseel(aan ? null : { partner: x.id })}>
                 <span className="kop"><b>{x.naam}</b><span>{x.contract > 0 ? `${meter(x.gehangen)} van ${meter(x.contract)}` : meter(x.gehangen)}{cams && cams.cams.length > 0 ? ` · ${meter(cams.perPartner[x.id] || 0)} in beeld` : ''}</span></span>
-                <span className="strook" style={{ background: x.kleur, color: letterOp(x.kleur) }}>{[0, 1, 2].map((i) => <i key={i}>{(x.naam || '').toUpperCase().slice(0, 9)}</i>)}</span>
+                {x.beeld ? <span className="strook beeld" style={{ backgroundImage: `url("${publiekeUrl(x.beeld)}")` }} /> : <span className="strook" style={{ background: x.kleur, color: letterOp(x.kleur) }}>{[0, 1, 2].map((i) => <i key={i}>{(x.naam || '').toUpperCase().slice(0, 9)}</i>)}</span>}
                 {x.contract > 0 && <span className={`fm-label ${te > 0.5 ? 'let' : 'ok'}`}>{te > 0.5 ? `${meter(te)} te weinig` : x.gehangen - x.contract > 0.5 ? `Contract gehaald, ${meter(x.gehangen - x.contract)} extra` : 'Contract gehaald'}</span>}
               </button>
             );
@@ -104,6 +121,9 @@ export default function InBeeldPaneel({ plan, r, cams = null, terrein = null, op
                 <label className="fm-veld">Kleur<input type="color" value={actief.kleur || '#1D4ED8'} onChange={(e) => zetPartner(actief.id, { kleur: e.target.value })} /></label>
                 <label className="fm-veld">Contract (m)<input type="number" min="0" step="5" defaultValue={actief.contract || ''} key={`c${actief.id}${actief.contract}`} onBlur={(e) => { const v = Math.max(0, Number(e.target.value) || 0); if (v !== (Number(actief.contract) || 0)) zetPartner(actief.id, { contract: v }); }} /></label>
               </div>
+              <label className="fm-knop" title="Het ontwerp van één doek van 5 m: jpg, png of pdf. Het herhaalt zich langs het hek en staat zo in het camerabeeld.">{actief.beeld ? 'Ander ontwerp van 5 m' : 'Ontwerp van 5 m'}<input type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; zetOntwerp(actief, f); }} /></label>
+              {ontwerpBezig && <p className="fm-sub" role="status">{ontwerpBezig}</p>}
+              {actief.beeld && <button type="button" className="fm-knop" onClick={() => zetPartner(actief.id, { beeld: null, bestand: null, bestandsnaam: null, verhouding: null })}>Ontwerp weghalen</button>}
               <Gevaar onKlik={() => wegPartner(actief)}>Partner weghalen</Gevaar>
             </div>
           )}
