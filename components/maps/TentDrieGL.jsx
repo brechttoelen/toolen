@@ -294,7 +294,7 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
           const ao = new GTAOPass(wr.scene, cam, w, h); ao.blendIntensity = 0.85; ao.updateGtaoMaterial({ radius: 0.7, distanceExponent: 1.2, thickness: 1.2, scale: 1.1, samples: 12, screenSpaceRadius: false }); ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
           comp.addPass(ao); comp.addPass(new OutputPass()); nabew = comp;
         } catch { nabew = null; }
-        let raf = 0; const teken = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (ctl.update()) teken(); if (nabew) { try { nabew.render(); api.current?.naTeken?.(); return; } catch { nabew = null; } } rend.render(wr.scene, cam); api.current?.naTeken?.(); }); };
+        let raf = 0; const teken = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (ctl.update()) teken(); const over = () => { const ms = api.current?.matenScene; if (ms?.children.length) { rend.autoClear = false; rend.render(ms, cam); rend.autoClear = true; } api.current?.naTeken?.(); }; if (nabew) { try { nabew.render(); over(); return; } catch { nabew = null; } } rend.render(wr.scene, cam); over(); }); }; // maten apart erover: buiten de schaduw in de hoeken (AO), anders donkere vegen
         ctl.addEventListener('change', teken);
         ro = new ResizeObserver(() => { const W = el.clientWidth || 600; const H = el.clientHeight || 400; rend.setSize(W, H); nabew?.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); teken(); }); ro.observe(el);
         const tl = new T.TextureLoader(); tl.setCrossOrigin('anonymous'); const tex = new Map();
@@ -392,10 +392,10 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
   const [maten, setMaten] = useState({ aan: false, buiten: true, doorgang: true }); const matenRef = useRef(null);
   useEffect(() => {
     const a = api.current; if (!klaar || !a) return undefined; let weg = false;
-    const ruim = () => { if (a.maten) { a.scene.remove(a.maten); a.maten.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); a.maten = null; } a.naTeken = null; if (matenRef.current) matenRef.current.innerHTML = ''; };
+    const ruim = () => { if (a.maten) { a.matenScene?.remove(a.maten); a.maten.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); a.maten = null; } a.naTeken = null; if (matenRef.current) matenRef.current.innerHTML = ''; };
     ruim();
     if (maten.aan && a.groep) import('./maten3d').then(({ matenGroep }) => {
-      if (weg || !api.current) return; ruim(); a.maten = matenGroep(a.T, a.groep, maten); a.scene.add(a.maten);
+      if (weg || !api.current) return; ruim(); a.maten = matenGroep(a.T, a.groep, maten); if (!a.matenScene) a.matenScene = new a.T.Scene(); a.matenScene.add(a.maten);
       // Labels als HTML boven het beeld; na elke render op hun plek gezet.
       const doos = matenRef.current; const lab = a.maten.userData.labels || [];
       const els = lab.map((l) => { const e = document.createElement('span'); e.className = `fm-wz-maat${l.licht ? ' licht' : ''}`; e.textContent = l.tekst; doos?.appendChild(e); return e; });
