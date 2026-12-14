@@ -18,3 +18,14 @@ describe('constructies voor de deellink', () => {
     expect(constructieLeverancier({}, { categorie: 'Truss' }, { instellingen: { leveranciers: { Truss: 'Uit plan' } } })).toBe('Uit plan');
   });
 });
+
+import { constructiesVan as cv2 } from '../components/maps/constructies';
+import { describe as d2, it as t2, expect as e2 } from 'vitest';
+d2('containeropstelling als één constructie', () => {
+  t2('drie units in één groep geven één rij', () => {
+    const el = { id: 'e', naam: 'Zeecontainer 40 ft', categorie: 'Units en containers', tekenwijze: 'schaal', breedte_m: 12.19, diepte_m: 2.44 };
+    const em = new Map([['e', el]]);
+    const items = ['a', 'b', 'c'].map((id, k) => ({ id, element_id: 'e', groep_id: 'g', parameters: { midden: [3, 51] }, velden: { verdieping: k ? 1 : 0 }, created_at: `2026-01-0${k + 1}` }));
+    e2(cv2(items, em).length).toBe(1);
+  });
+});

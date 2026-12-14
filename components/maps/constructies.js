@@ -4,7 +4,7 @@
 import { isTrussBouw, trussStukken, trussTypeVoor, trussTelling } from './trussbouw';
 import { isStellingBouw } from './stellingbouw';
 import { isTentBouw, tentMaten, TENTTYPES, tentGroep as tentenSamen } from './tentbouw';
-import { isContainerDeel, isAutoEl } from './containerbouw';
+import { isContainerDeel, isAutoEl, containerHoofd } from './containerbouw';
 import { isWand, isVrij } from './framewand';
 import { herkomstVan } from './stijl';
 
@@ -30,6 +30,8 @@ export function constructiesVan(items, elementenMap, plan = null) {
   const uit = [];
   for (const it of items || []) {
     const el = elementenMap.get(it.element_id); const soort = constructieSoort(it, el); if (!soort) continue;
+    // Een containeropstelling (groep) telt één keer: enkel het hoofd, de 3D en het plan tonen de hele groep.
+    if (soort === 'unit' && it.groep_id && containerHoofd(it, items, elementenMap).id !== it.id) continue;
     uit.push({ it, el, soort, leverancier: constructieLeverancier(it, el, plan), naam: String(it.velden?.naam || it.naam || el?.naam || '') });
   }
   return uit.sort((a, b) => SOORTEN.findIndex((s) => s[0] === a.soort) - SOORTEN.findIndex((s) => s[0] === b.soort) || a.naam.localeCompare(b.naam, 'nl', { numeric: true }));

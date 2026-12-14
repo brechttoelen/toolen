@@ -32,6 +32,7 @@ import { Icoon } from './iconen';
 import { voedingLijnen, doorlusGroepen } from './stroom';
 import { naarGeojsonVa, zorgVoorVaIconen, vaKaartLagen } from './vasteAansluitingen';
 import { leesBeeld } from './camerabeeld';
+import { containerHoofd } from './containerbouw';
 import OntwerpDuimen, { ontwerpenVan } from './OntwerpDuimen';
 import { heeft3d, Mini3D, Knop3D, Groot3D } from './drie3d';
 import { RenderKnoppen } from './renders';
@@ -225,6 +226,9 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
     return (data?.items || []).filter((i) => !vIt.has(i.id) && (i.element_id ? !vEl.has(i.element_id) : !vSo.has(i.soort)) && (!fase || !i.fase_ids?.length || i.fase_ids.includes(fase)));
   }, [data]);
   const itemsRef = useRef(items); itemsRef.current = items;
+  const emRef = useRef(elementenMap); emRef.current = elementenMap;
+  // Een containeropstelling (units, trap en wagen in één groep) is één geheel, zoals in de editor: altijd hetzelfde kaartje.
+  const hoofdId = (id) => { if (!id) return id; const it = (itemsRef.current || []).find((x) => x.id === id); return it?.groep_id ? containerHoofd(it, itemsRef.current || [], emRef.current || new Map()).id : id; };
   const mobAanRef = useRef(false);
   // Deellink "Stroom": stroompunten met per punt het dossier.
   const sd = null; // de oude stroomweergave in het plan is weg: stroom deel je met het onderdeel Stroom
@@ -327,13 +331,13 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
       // Zoals in de editor: ruime zone met de vinger, voorrang voor punten en lijnen boven grote vlakken.
       const it0 = hitOp(map, e.point, itemsRef.current || [], { stellingEerst: true });
       if (mobAanRef.current) { setGekozen(null); setMobKlik((k) => ({ id: it0?.id || null, n: k.n + 1 })); return; } // de mobiliteitsinfo volgt de klik
-      setGekozen(it0?.id || null);
+      setGekozen(hoofdId(it0?.id) || null);
     });
     map.on('mousemove', (e) => {
       if (Date.now() - tikOp < 1200) return;
       const hits = map.queryRenderedFeatures(e.point, { layers: lagenIds.filter((l) => map.getLayer(l)) });
       map.getCanvas().style.cursor = hits.length ? 'pointer' : '';
-      const id = hits[0]?.properties?.id || null;
+      const id = hoofdId(hits[0]?.properties?.id || null);
       if (map.getLayer('fm-binnen') && map.queryRenderedFeatures(e.point, { layers: ['fm-binnen', 'fm-binnen-hit'] }).length) map.getCanvas().style.cursor = 'pointer';
       setZweef((z) => (!id ? null : z?.id === id && Math.abs(z.x - e.point.x) < 2 && Math.abs(z.y - e.point.y) < 2 ? z : { id, x: e.point.x, y: e.point.y }));
     });
