@@ -389,7 +389,7 @@ export function Zicht({ stukken, doeken = [], doekMap = new Map(), selDoek = nul
   );
 }
 
-export function TrussZicht({ it, el, doeken = [], groot = false }) {
+export function TrussZicht({ it, el, doeken = [], groot = false, zonderDoek = false }) {
   zetTrussType(trussTypeVoor(el, it.velden?.truss));
   const pts = wandPunten(it); const st = trussStukken(pts, it);
   // Groot (bekijken over het hele scherm): slepen = draaien, rechts slepen = verschuiven, scrollen = zoomen.
@@ -397,7 +397,7 @@ export function TrussZicht({ it, el, doeken = [], groot = false }) {
   // Met WebGL: dezelfde echte 3D als de tent- en stellingbouwer (klein = een foto ervan).
   const [gl, setGl] = useState(false); useEffect(() => { setGl(webglKan()); }, []);
   const dm = useMemo(() => new Map(doeken.map((d) => [d.id, d])), [doeken]);
-  const prims = useMemo(() => (gl ? trussPrims(st, it.velden?.truss?.doeken || [], dm, /zwart/i.test(el?.naam || '')) : null), [gl, it, el, dm]); // eslint-disable-line react-hooks/exhaustive-deps
+  const prims = useMemo(() => (gl ? trussPrims(st, zonderDoek ? [] : it.velden?.truss?.doeken || [], dm, /zwart/i.test(el?.naam || '')) : null), [gl, it, el, dm, zonderDoek]); // eslint-disable-line react-hooks/exhaustive-deps
   // Kijkhoek: schuin op de voorkant van de truss. Een vaste hoek keek bij een portaal dat op de kaart in een andere
   // richting ligt soms recht op de zijkant, en dan leek het één paal met een doek ernaast. De lange liggende stukken
   // bepalen de richting; de camera staat er loodrecht op, 25° gedraaid.
