@@ -154,7 +154,7 @@ function zichtMetMaten(doc, T, rend, scene, groep, zicht, vak, { eenheid, hoogte
 }
 
 // soort: 'tent' | 'stelling'. maakGroep(T) → Promise<THREE.Group>. kenmerken: [[label, waarde]] voor het titelblok.
-export async function bouwerPdf({ titel, sub = '', soort = 'tent', maakGroep, hoogtes = [], kenmerken = [], eenheid = soort === 'stelling' ? 'mm' : 'm', namen = {}, snede = null, bestand }) {
+export async function bouwerPdf({ titel, sub = '', soort = 'tent', maakGroep, hoogtes = [], kenmerken = [], eenheid = soort === 'stelling' ? 'mm' : 'm', namen = {}, snede = null, bestand, doc: verder = null, bewaar = true }) {
   const T = await import('three');
   const rend = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); rend.setPixelRatio(1); rend.outputColorSpace = T.SRGBColorSpace; rend.shadowMap.enabled = true; rend.shadowMap.type = T.PCFSoftShadowMap;
   try {
@@ -168,7 +168,8 @@ export async function bouwerPdf({ titel, sub = '', soort = 'tent', maakGroep, ho
     rend.setSize(1800, 1200, false); rend.render(w3.scene, cam); const drie = rend.domElement.toDataURL('image/jpeg', 0.9);
     // Zichten: witte achtergrond, zacht licht, zonder grond.
     w3.scene.remove(w3.grond); w3.scene.background = new T.Color('#ffffff'); rend.shadowMap.enabled = false; rend.toneMapping = T.NoToneMapping;
-    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3', compress: true });
+    // verder = een document waar deze bladen achteraan bij komen (alle plannen in één PDF); bewaar = false geeft het document terug.
+    const doc = verder || new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3', compress: true }); if (verder) doc.addPage('a3', 'landscape');
     const W = 420; const H = 297; const M = 12;
     const kop = (blad) => {
       doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(14, 26, 51); doc.text(titel, M, M + 6);
@@ -204,8 +205,8 @@ export async function bouwerPdf({ titel, sub = '', soort = 'tent', maakGroep, ho
       zichtMetMaten(doc, T, rend, w3.scene, groep, kop1, { x: M, y: y3, w: cw2, h: hoog * 0.5 - 6 }, { eenheid, hoogtes, titel: naam(kop1) });
       zichtMetMaten(doc, T, rend, w3.scene, groep, kop2, { x: M + cw2 + 10, y: y3, w: cw2, h: hoog * 0.5 - 6 }, { eenheid, hoogtes, titel: naam(kop2) });
       w3.scene.traverse((o) => { o.geometry?.dispose?.(); });
-      doc.save(bestand || `${titel.replace(/[^\w\- ]+/g, '').trim() || 'bouwer'}.pdf`);
-      return;
+      if (bewaar) doc.save(bestand || `${titel.replace(/[^\w\- ]+/g, '').trim() || 'bouwer'}.pdf`);
+      return doc;
     }
     // Blad 1: 3D links, grondplan rechts, kenmerken onder de 3D.
     kop(1);
@@ -222,6 +223,7 @@ export async function bouwerPdf({ titel, sub = '', soort = 'tent', maakGroep, ho
     const vakken = [['voor', 0, 0], ['achter', 1, 0], ['links', 0, 1], ['rechts', 1, 1]];
     for (const [z, i, j] of vakken) zichtMetMaten(doc, T, rend, w3.scene, groep, z, { x: M + i * (cw + 10), y: top + j * (ch + 8), w: cw, h: ch }, { eenheid, hoogtes, titel: namen[z] || { voor: 'Vooraanzicht', achter: 'Achteraanzicht', links: 'Linkerzijde', rechts: 'Rechterzijde' }[z] });
     w3.scene.traverse((o) => { o.geometry?.dispose?.(); });
-    doc.save(bestand || `${titel.replace(/[^\w\- ]+/g, '').trim() || 'bouwer'}.pdf`);
+    if (bewaar) doc.save(bestand || `${titel.replace(/[^\w\- ]+/g, '').trim() || 'bouwer'}.pdf`);
+    return doc;
   } finally { rend.dispose(); }
 }

@@ -51,7 +51,7 @@ export function constructieMaten(c) {
 }
 
 // Plannen-PDF (3D, grondplan en de vier aanzichten met maten), zoals in de bouwer.
-export async function constructiePdf(c, { items = [], elementenMap = new Map(), metDoek = true, bestand } = {}) {
+export async function constructiePdf(c, { items = [], elementenMap = new Map(), metDoek = true, bestand, doc = null, bewaar = true } = {}) {
   const { it, el, soort } = c; const naam = c.naam || el?.naam || 'Constructie';
   const sub = [el?.naam, c.leverancier].filter(Boolean).join(' · ');
   const [{ bouwerPdf }, gl] = await Promise.all([import('./bouwerPdf'), import('./TentDrieGL')]);
@@ -61,27 +61,27 @@ export async function constructiePdf(c, { items = [], elementenMap = new Map(), 
     const TY = trussTypeVoor(el, it.velden?.truss); zetTrussType(TY);
     const st = trussStukken(wandPunten(it), it); const prims = trussPrims(st, metDoek ? it.velden?.truss?.doeken || [] : [], doekMap, /zwart/i.test(el?.naam || ''));
     const tel = trussTelling(st, TY); const hoog = Math.max(0, ...st.map((x) => (x.op ? x.a[2] + x.L : x.a[2])));
-    return bouwerPdf({ soort: 'truss', titel: naam, sub, bestand, maakGroep: (T) => gl.tentGroep(T, prims), hoogtes: [...new Set(st.filter((x) => !x.op).map((x) => Math.round((x.a[2] + (TY.B || 0.29)) * 100) / 100))],
+    return bouwerPdf({ doc, bewaar, soort: 'truss', titel: naam, sub, bestand, maakGroep: (T) => gl.tentGroep(T, prims), hoogtes: [...new Set(st.filter((x) => !x.op).map((x) => Math.round((x.a[2] + (TY.B || 0.29)) * 100) / 100))],
       kenmerken: [['Soort', TY.naam], ['Gewicht', `± ${tel.kg} kg`], ['Stukken', st.length], ['Hoogte', `${getal(hoog)} m`], ['Baseplates', tel.voet]] });
   }
   if (soort === 'tent') {
     const { tentTeken } = await import('./TentStudio');
     const groep = tentenSamen(it, el, items, elementenMap); const m = tentMaten(it, el);
     const { prims } = tentTeken({ it, el, tent: it.velden?.tent, groep, items, doekMap: elementenMap, vloer: !!it.velden?.vloer });
-    return bouwerPdf({ soort: 'tent', titel: naam, sub, bestand, maakGroep: (T) => gl.tentGroep(T, prims), hoogtes: [m.zijH, m.nok], snede: Math.min(1.2, m.zijH * 0.5),
+    return bouwerPdf({ doc, bewaar, soort: 'tent', titel: naam, sub, bestand, maakGroep: (T) => gl.tentGroep(T, prims), hoogtes: [m.zijH, m.nok], snede: Math.min(1.2, m.zijH * 0.5),
       namen: { voor: 'Linkerzijde', achter: 'Rechterzijde', links: 'Voorgevel', rechts: 'Achtergevel' },
       kenmerken: [['Type', TENTTYPES.find((x) => x.k === m.type)?.naam || 'Tent'], ['Afmeting', `${getal(m.L)} × ${getal(m.B)} m`], ['Zijwand', `${getal(m.zijH)} m`], ['Nok', `${getal(m.nok)} m`]] });
   }
   if (soort === 'unit') {
     const { unitGroep, containerPrims } = await import('./containerbouw'); const { publiekeUrl } = await import('./db');
     const groep = unitGroep(it, el, items, elementenMap); const pr = containerPrims(groep, null, { doekMap, url: publiekeUrl });
-    return bouwerPdf({ soort: 'container', titel: naam, sub, bestand, maakGroep: (T) => gl.tentGroep(T, pr), hoogtes: [...new Set(groep.filter((x) => !x.trap && !x.auto).map((x) => Math.round((x.z0 + x.H) * 100) / 100))],
+    return bouwerPdf({ doc, bewaar, soort: 'container', titel: naam, sub, bestand, maakGroep: (T) => gl.tentGroep(T, pr), hoogtes: [...new Set(groep.filter((x) => !x.trap && !x.auto).map((x) => Math.round((x.z0 + x.H) * 100) / 100))],
       kenmerken: [['Units', groep.filter((x) => !x.trap && !x.auto).length]] });
   }
   if (soort === 'stelling') {
     const { stellingGroep } = await import('./StellingDrieGL');
     const st = isStellingBouw(it) ? it.velden.stelling : el.eigenschappen?.stelling3d;
-    return bouwerPdf({ soort: 'stelling', titel: naam, sub, bestand, maakGroep: (T) => stellingGroep(T, st, doekMap), kenmerken: [] });
+    return bouwerPdf({ doc, bewaar, soort: 'stelling', titel: naam, sub, bestand, maakGroep: (T) => stellingGroep(T, st, doekMap), kenmerken: [] });
   }
   throw new Error('Voor deze constructie is er nog geen PDF.');
 }

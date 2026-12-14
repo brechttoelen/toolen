@@ -21,7 +21,7 @@ const midden = (g) => {
 export default function DeelConstructies({ token, deel }) {
   const [d, setD] = useState(undefined);
   const [open3d, setOpen3d] = useState(null); const [gekozen, setGekozen] = useState(null);
-  const [bezig, setBezig] = useState(null); const [fout, setFout] = useState('');
+  const [bezig, setBezig] = useState(null); const [fout, setFout] = useState(''); const [keuze, setKeuze] = useState(false);
   useEffect(() => { sb().schema('maps').rpc('deel_link_lezen', { p_token: token, p_deel: deel }).then(({ data }) => setD(data || null), () => setD(null)); }, [token, deel]);
   const elementenMap = useMemo(() => new Map(metTekeningen(d?.elementen || []).map((e) => [e.id, e])), [d]);
   const inst = d?.constructies || {}; const tonen = { ...TONEN_STD, ...(inst.tonen || {}) };
@@ -40,10 +40,22 @@ export default function DeelConstructies({ token, deel }) {
   if (d === undefined) return <div className="dl-st"><div className="dl-stlinks"><SkeletRijen rijen={6} kolommen={[34, '1fr', 110]} /></div></div>;
   if (!d) return <div className="dl-st"><div className="dl-stlinks"><p className="dl-stleeg">Dit onderdeel is niet beschikbaar.</p></div></div>;
 
-  const pdf = async (lijstPdf) => {
-    if (bezig) return; setFout('');
+  const bestandNaam = (t) => String(t || '').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim() || 'Plannen';
+  const bewaarBlob = (blob, naam) => { const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = naam; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); };
+  // wijze: 'los' = één PDF per constructie (gewone download), 'een' = alles in één PDF, 'zip' = elk apart in een zip.
+  const pdf = async (lijstPdf, wijze = 'los') => {
+    if (bezig) return; setFout(''); setKeuze(false);
+    const opt = { items: d.items || [], elementenMap }; const titel = bestandNaam(`${d.plan?.naam || 'Plan'} constructies`);
     try {
-      for (let i = 0; i < lijstPdf.length; i++) { setBezig({ tekst: lijstPdf[i].naam, tel: `${i + 1} van ${lijstPdf.length}` }); await constructiePdf(lijstPdf[i], { items: d.items || [], elementenMap }); }
+      let doc = null; const zip = wijze === 'zip' ? new (await import('jszip')).default() : null;
+      for (let i = 0; i < lijstPdf.length; i++) {
+        setBezig({ tekst: lijstPdf[i].naam, tel: `${i + 1} van ${lijstPdf.length}` });
+        if (wijze === 'een') doc = await constructiePdf(lijstPdf[i], { ...opt, doc, bewaar: false });
+        else if (zip) { const dd = await constructiePdf(lijstPdf[i], { ...opt, bewaar: false }); zip.file(`${String(i + 1).padStart(2, '0')} ${bestandNaam(lijstPdf[i].naam)}.pdf`, dd.output('arraybuffer')); }
+        else await constructiePdf(lijstPdf[i], opt);
+      }
+      if (doc) doc.save(`${titel}.pdf`);
+      if (zip) { setBezig({ tekst: 'Zip maken', tel: '' }); bewaarBlob(await zip.generateAsync({ type: 'blob' }), `${titel}.zip`); }
     } catch (e) { setFout(`De PDF lukte niet: ${e?.message || e}`); } finally { setBezig(null); }
   };
   // Naam met het gebouw erbij (in de PDF en de 3D), als de constructie in een binnenplan staat.
@@ -56,7 +68,13 @@ export default function DeelConstructies({ token, deel }) {
       <div className="dl-stlinks">
         <div className="dl-stkop">
           <div className="titel"><h1>Constructies</h1><span>{lijst.length} {lijst.length === 1 ? 'constructie' : 'constructies'}</span></div>
-          {metPdf && lijst.length > 0 && <div className="knoppen"><span style={{ flex: 1 }} /><button type="button" className="dl-stknop" disabled={!!bezig} onClick={() => pdf(lijst.map(metHost))}>Alle plannen (PDF)</button></div>}
+          {metPdf && lijst.length > 0 && <div className="knoppen"><span style={{ flex: 1 }} /><button type="button" className={`dl-stknop${keuze ? ' aan' : ''}`} aria-expanded={keuze} disabled={!!bezig} onClick={() => setKeuze((k) => !k)}>Alle plannen (PDF)</button></div>}
+          {keuze && metPdf && (
+            <div className="dl-cs-keuze" role="group" aria-label="Alle plannen downloaden">
+              <button type="button" className="dl-stknop" onClick={() => pdf(lijst.map(metHost), 'een')}>Alles in één PDF</button>
+              <button type="button" className="dl-stknop" onClick={() => pdf(lijst.map(metHost), 'zip')}>Elk apart, in een zip</button>
+            </div>
+          )}
           {bezig && <div className="dl-stlaad" role="status" aria-live="polite"><div className="regel"><b>PDF maken</b><span className="wat">{bezig.tekst}</span><span className="u">{bezig.tel}</span></div></div>}
           {fout && <div className="dl-stbewaar" role="alert">{fout}</div>}
         </div>
