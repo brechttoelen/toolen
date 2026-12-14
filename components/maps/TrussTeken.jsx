@@ -202,14 +202,15 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
       await doekenPdfVlak({ doeken: lijst, titel: String(it.velden?.naam || it.naam || el?.naam || 'Truss'), sub: [el?.naam, el?.leverancier].filter(Boolean).join(' · '), maakGroep: (T) => tentGroep(T, prims) });
     } catch (e) { window.alert(`De PDF lukte niet: ${e?.message || e}`); } finally { setDoekPdfBezig(false); }
   };
-  const maakPdf = async () => {
+  const maakPdf = async (metDoek = true) => {
     if (pdfBezig) return; setPdfBezig(true);
     try {
       const [{ bouwerPdf }, { tentGroep }] = await Promise.all([import('./bouwerPdf'), import('./TentDrieGL')]);
-      const prims = trussPrims(stukken, doekenNu, doekMap, zwart); const lig = stukken.filter((x) => !x.op).map((x) => x.a[2] + TRUSS_B);
-      await bouwerPdf({ soort: 'truss', titel: String(it.velden?.naam || it.naam || el?.naam || 'Truss'), sub: [el?.naam, el?.leverancier].filter(Boolean).join(' · '), maakGroep: (T) => tentGroep(T, prims),
+      const prims = trussPrims(stukken, metDoek ? doekenNu : [], doekMap, zwart); const lig = stukken.filter((x) => !x.op).map((x) => x.a[2] + TRUSS_B);
+      const titelT = String(it.velden?.naam || it.naam || el?.naam || 'Truss');
+      await bouwerPdf({ soort: 'truss', titel: titelT, sub: [el?.naam, el?.leverancier, !metDoek && doekenNu.length ? 'Zonder doek' : null].filter(Boolean).join(' · '), bestand: metDoek ? undefined : `${titelT.replace(/[^\w\- ]+/g, '').trim() || 'Truss'} zonder doek.pdf`, maakGroep: (T) => tentGroep(T, prims),
         hoogtes: [...new Set(lig.map((z) => Math.round(z * 100) / 100))],
-        kenmerken: [['Soort', TY.naam], ['Gewicht', `± ${telling.kg} kg`], ['Stukken', stukken.length], ['Truss', `${getal(metr)} m`], ['Hoogte', `${getal(totH)} m`], ['Hoekstukken', telling.hoek], ['Baseplates', telling.voet], ['Doeken', doekenNu.length], ...(el?.leverancier ? [['Leverancier', el.leverancier]] : [])] });
+        kenmerken: [['Soort', TY.naam], ['Gewicht', `± ${telling.kg} kg`], ['Stukken', stukken.length], ['Truss', `${getal(metr)} m`], ['Hoogte', `${getal(totH)} m`], ['Hoekstukken', telling.hoek], ['Baseplates', telling.voet], ...(metDoek ? [['Doeken', doekenNu.length]] : []), ...(el?.leverancier ? [['Leverancier', el.leverancier]] : [])] });
     } catch (e) { window.alert(`De PDF lukte niet: ${e?.message || e}`); } finally { setPdfBezig(false); }
   };
   // Maatvelden volgen de keuze meter of millimeter (menu Meer); het aantal vakken blijft een aantal.
@@ -229,7 +230,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
         <span style={{ flex: 1 }} />
         {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Ongedaan (Ctrl + Z)" aria-label="Ongedaan" onClick={terug}><Icoon naam="ongedaan" maat={14} /></button>}
         {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}><Icoon naam="opnieuw" maat={14} /></button>}
-        <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en de vier aanzichten met maten', bezig: pdfBezig, uit: !stukken.length, onKlik: maakPdf }, { naam: 'Doeken voor de drukker', sub: 'Genummerde doeken met maten in mm', bezig: doekPdfBezig, uit: !doekenNu.length, onKlik: maakDoekPdf }]} />
+        <Documenten documenten={[{ naam: 'Plannen', sub: '3D, grondplan en de vier aanzichten met maten', bezig: pdfBezig, uit: !stukken.length, onKlik: () => maakPdf(true) }, ...(doekenNu.length ? [{ naam: 'Plannen zonder doek', sub: 'Dezelfde plannen, enkel de truss', bezig: pdfBezig, uit: !stukken.length, onKlik: () => maakPdf(false) }] : []), { naam: 'Doeken voor de drukker', sub: 'Genummerde doeken met maten in mm', bezig: doekPdfBezig, uit: !doekenNu.length, onKlik: maakDoekPdf }]} />
         <Meer toetsen={[['Ctrl + A', 'Alles kiezen'], ['Shift + klik', 'Doek over de hele lijn'], ['Ctrl + C / V', 'Opmaak van een doek overnemen'], ['Delete', 'Doek of stuk weghalen'], ['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Shift + Z', 'Opnieuw'], ['Esc', 'Selectie opheffen of sluiten']]}><EenheidKeuze /></Meer>
       </div>
       <div className="fm-ws-lijf">
@@ -258,7 +259,8 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
             {meldingen.length === 0 && <div className="fm-sub">Geen meldingen.</div>}
             {meldingen.map((m, k) => <button key={k} type="button" className={`fm-melding ${m.soort === 'fout' ? 'fout' : ''}`} style={{ textAlign: 'left', border: 0, cursor: 'pointer', width: '100%' }} onClick={() => { naarStap('bouwen'); setSel([...new Set(stukken.filter((x) => m.ids.includes(x.id)).map((x) => x.lijn))]); }}>{m.tekst}</button>)}
             {doekLijst.filter((d) => !d.voor && !d.achter).length > 0 && <div className="fm-melding">{doekLijst.filter((d) => !d.voor && !d.achter).length} {doekLijst.filter((d) => !d.voor && !d.achter).length === 1 ? 'doek heeft' : 'doeken hebben'} nog geen ontwerp.</div>}
-            <button className="fm-knop" disabled={pdfBezig || !stukken.length} onClick={maakPdf}>{pdfBezig ? 'PDF maken…' : 'PDF met 3D, grondplan en aanzichten'}</button>
+            <button className="fm-knop" disabled={pdfBezig || !stukken.length} onClick={() => maakPdf(true)}>{pdfBezig ? 'PDF maken…' : 'PDF met 3D, grondplan en aanzichten'}</button>
+            {doekenNu.length > 0 && <button className="fm-knop" disabled={pdfBezig || !stukken.length} onClick={() => maakPdf(false)}>PDF zonder doek</button>}
           </>}
           {start?.omgezet && !opgeslagen && <div className="fm-melding" style={{ marginTop: 8 }}>Deze truss komt uit de oude bouwer en is omgezet naar lijnen. Kijk na of alles klopt; pas bij je eerste wijziging wordt hij zo bewaard.</div>}
         </aside>

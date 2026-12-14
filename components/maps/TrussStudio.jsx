@@ -128,7 +128,7 @@ export function trussPrims(stukken, doeken = [], doekMap = new Map(), zwart = fa
       const ont = dk[kant] ? doekMap.get(dk[kant]) : null; const src = ont?.eigenschappen?.beeld ? publiekeUrl(ont.eigenschappen.beeld) : null;
       // Gezien van die kant: links boven, rechts boven, links onder.
       const [l, r] = f > 0 ? [s0, s1] : [s1, s0];
-      uit.push({ k: 'vlak', w: [P(l, z1), P(r, z1), P(r, z0), P(l, z0)], vul: ont ? ont.eigenschappen?.kleur || '#0F766E' : '#F3F4F6', rand: null, op: 1, data: {} });
+      uit.push({ k: 'vlak', w: [P(l, z1), P(r, z1), P(r, z0), P(l, z0)], vul: ont ? ont.eigenschappen?.kleur || '#0F766E' : '#F3F4F6', rand: '#9CA3AF', op: 1, data: {} }); // met rand: een wit doek zonder ontwerp blijft zichtbaar in de aanzichten
       if (src) {
         // Zoals in Bouwen (DoekBeeld): vullen, passend of herhalen. De verhouding van het ontwerp kent de 3D
         // pas als het beeld geladen is (plaats). x = meter van links zoals je ernaar kijkt, y = van boven.
