@@ -1481,15 +1481,8 @@ export function naarGeojson(items, lagenMap, elementenMap, { verborgenLagen = ne
   }
   // Lichtmasten die aan staan: lichtvlek onder alles (zie licht.js).
   if (onderVormen.length) vormen = [...onderVormen, ...vormen];
-  // Verdiepingen: label "+1" op gestapelde units; bij een filter wordt de rest gedimd.
+  // Verdiepingen: bij een filter wordt de rest gedimd (geen +1-label meer op de kaart).
   const verd = new Map(lijst.filter((x) => verdVan(x) > 0).map((x) => [x.id, verdVan(x)]));
-  for (const it of lijst) {
-    const v = verd.get(it.id);
-    if (!v || it.verborgen || !it.geometrie || it.geometrie.type === 'Point' || (verdieping != null && v !== verdieping)) continue;
-    // Niet als de unit zelf niet getekend wordt: verborgen laag, andere fase of verborgen soort element.
-    if ((it.laag_id && verborgenLagen.has(it.laag_id)) || (actieveFase && it.fase_ids?.length && !it.fase_ids.includes(actieveFase)) || (it.element_id && verbergEl.has(it.element_id))) continue;
-    try { labels.push({ type: 'Feature', id: `${it.id}#verd`, geometry: turf.centroid(it.geometrie).geometry, properties: { id: it.id, soort: 'verdieping', label: `+${v}` } }); } catch {}
-  }
   vormen.push(...naVormen);
   if (verdieping != null || focus) {
     // Gedimd: kopieën (gecachet per feature, zodat ook die stabiel blijven voor de kaartbron); de cache zelf blijft onaangeroerd.
@@ -2009,9 +2002,6 @@ export function kaartLagen(lat = 51) {
     { id: 'fm-label-doek', type: 'symbol', source: 'fm-labels', minzoom: 18, filter: ['==', ['get', 'soort'], 'doeknaam'],
       layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 'label'], 'text-size': ['get', 'tekstgrootte'], 'text-font': ['Noto Sans Bold'], 'text-offset': [0, 1.1], 'text-allow-overlap': true },
       paint: { 'text-color': '#ffffff', 'text-halo-color': ['get', 'kleur'], 'text-halo-width': 2.2 } },
-    { id: 'fm-label-verd', type: 'symbol', source: 'fm-labels', minzoom: 15, filter: ['==', ['get', 'soort'], 'verdieping'],
-      layout: { 'text-field': ['get', 'label'], 'text-size': 13, 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true, 'text-ignore-placement': true },
-      paint: { 'text-color': '#ffffff', 'text-halo-color': '#1D4ED8', 'text-halo-width': 3 } },
     // Afstand op de hulplijnen: regelmatig langs de lijn, hoe verder ingezoomd hoe vaker.
     { id: 'fm-label-hulp', type: 'symbol', source: 'fm-labels', minzoom: 20.5, filter: ['==', ['get', 'soort'], 'hulpmaat'],
       layout: { 'symbol-placement': 'line', 'symbol-spacing': 220, 'text-field': ['get', 'label'], 'text-size': 10, 'text-font': ['Noto Sans Bold'], 'text-keep-upright': true, 'text-padding': 4 },
