@@ -9,6 +9,7 @@ import Blok from './blok';
 import Info from './info';
 import { Rij, Knoppen, Gevaar, Schakelaar, Samenvatting } from './paneelstijl';
 import TerugKnop from './TerugKnop';
+import { ElementIcoon } from './BibliotheekPaneel';
 import { Documenten, Meer, EenheidKeuze, Maatveld, Eenheid } from './bouwerkop';
 import { zetKlembord, klembord } from './klembord';
 import { useBouwerSchild, schildProps } from './bouwerschild';
@@ -365,9 +366,9 @@ export default function ConceptStudio({ midden, items, elementen, elementenMap, 
   const kaart = (e) => (
     <button key={e.id} type="button" draggable={schrijven} className="fm-cb-kaart" title={`${e.naam} · sleep op het plan of in de 3D`}
       onDragStart={(ev) => { lijstSleep.current = { el: e }; ev.dataTransfer.setData('text/fm-concept', e.id); ev.dataTransfer.effectAllowed = 'copy'; }}>
-      <svg width="76" height="40" aria-hidden="true"><rect x="4" y="4" width="68" height="32" rx="3" fill={KLEUR_2D[tab]} stroke="#6B7280" /></svg>
-      <b>{e.naam}</b>
-      <small>{Number(e.breedte_m) ? `${Number(e.breedte_m).toLocaleString('nl-BE')} × ${Number(e.diepte_m).toLocaleString('nl-BE')} m` : ''}</small>
+      <span className="ic" aria-hidden="true"><ElementIcoon el={e} maat={44} /></span>
+      <span className="tekst"><b>{e.naam}</b>
+        <small>{[Number(e.breedte_m) ? `${Number(e.breedte_m).toLocaleString('nl-BE')} × ${Number(e.diepte_m).toLocaleString('nl-BE')} m` : '', e.leverancier].filter(Boolean).join(' · ')}</small></span>
     </button>
   );
 
