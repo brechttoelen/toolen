@@ -437,15 +437,15 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
   const doekLijst = t0.doeken || [];
   const doekMapT = useMemo(() => new Map(ontwerpen.map((d) => [d.id, d])), [ontwerpen]);
   const drieP = useMemo(() => (gl && beeld ? trussPrims(stukken, doekLijst, doekMapT, zwart) : null), [gl, beeld, it, doekMapT, zwart]); // eslint-disable-line react-hooks/exhaustive-deps
-  const maakPdf = async () => {
+  const maakPdf = async (metDoek = true) => {
     if (pdfBezig) return; setPdfBezig(true);
     try {
       const [{ bouwerPdf }, { tentGroep }] = await Promise.all([import('./bouwerPdf'), import('./TentDrieGL')]);
-      const prims = trussPrims(stukken, doekLijst, doekMapT, zwart); const tel = trussTelling(stukken.map((x) => ({ ...x, e: eindVan(x) })), TY);
+      const prims = trussPrims(stukken, metDoek ? doekLijst : [], doekMapT, zwart); const tel = trussTelling(stukken.map((x) => ({ ...x, e: eindVan(x) })), TY);
       const hoog = Math.max(0, ...stukken.map((x) => (x.op ? x.a[2] + x.L : x.a[2]) + B2)); const lig = stukken.filter((x) => !x.op).map((x) => x.a[2] + TRUSS_B);
-      await bouwerPdf({ soort: 'truss', titel: String(it.velden?.naam || it.naam || el?.naam || 'Truss'), sub: [el?.naam, el?.leverancier].filter(Boolean).join(' · '), maakGroep: (T) => tentGroep(T, prims),
+      await bouwerPdf({ soort: 'truss', titel: String(it.velden?.naam || it.naam || el?.naam || 'Truss'), sub: [el?.naam, el?.leverancier, !metDoek && doekLijst.length ? 'zonder doek' : null].filter(Boolean).join(' · '), bestand: !metDoek ? `${String(it.velden?.naam || it.naam || el?.naam || 'Truss').replace(/[^\w\- ]+/g, '').trim() || 'Truss'} zonder doek.pdf` : undefined, maakGroep: (T) => tentGroep(T, prims),
         hoogtes: [...new Set(lig.map((z) => Math.round(z * 100) / 100))],
-        kenmerken: [['Soort', TY.naam], ['Gewicht', `± ${tel.kg} kg`], ['Stukken', stukken.length], ['Truss', `${getal(stukken.reduce((a, x) => a + x.L, 0))} m`], ['Hoogte', `${getal(hoog)} m`], ['Hoekstukken', tel.hoek], ['Baseplates', tel.voet], ['Doeken', doekLijst.length], ...(el?.leverancier ? [['Leverancier', el.leverancier]] : [])] });
+        kenmerken: [['Soort', TY.naam], ['Gewicht', `± ${tel.kg} kg`], ['Stukken', stukken.length], ['Truss', `${getal(stukken.reduce((a, x) => a + x.L, 0))} m`], ['Hoogte', `${getal(hoog)} m`], ['Hoekstukken', tel.hoek], ['Baseplates', tel.voet], ...(metDoek ? [['Doeken', doekLijst.length]] : []), ...(el?.leverancier ? [['Leverancier', el.leverancier]] : [])] });
     } catch (e) { window.alert(`De PDF lukte niet: ${e?.message || e}`); } finally { setPdfBezig(false); }
   };
   const ankerVoor = (lijst) => {
@@ -694,7 +694,8 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
         <span className="fm-sub">{stukken.length} stukken · {getal(metr)} m truss · {getal(totH)} m hoog</span>
         {gl && <div className="fm-segment" role="group" aria-label="Weergave"><button type="button" className={!beeld ? 'aan' : ''} onClick={() => setBeeld(false)}>Bouwen</button><button type="button" className={beeld ? 'aan' : ''} title="Echte 3D met licht en schaduw (bekijken)" onClick={() => setBeeld(true)}>3D-beeld</button></div>}
         <span style={{ flex: 1 }} />
-        <button className="fm-knop klein" disabled={pdfBezig || !stukken.length} title="Eén PDF met de 3D-weergave, het grondplan en de vier aanzichten met maatlijnen" onClick={maakPdf}>{pdfBezig ? 'PDF maken…' : 'PDF'}</button>
+        <button className="fm-knop klein" disabled={pdfBezig || !stukken.length} title="Eén PDF met de 3D-weergave, het grondplan en de vier aanzichten met maatlijnen" onClick={() => maakPdf(true)}>{pdfBezig ? 'PDF maken…' : 'PDF'}</button>
+        {doekLijst.length > 0 && <button className="fm-knop klein" disabled={pdfBezig || !stukken.length} title="Dezelfde PDF, maar enkel de truss: zonder doeken" onClick={() => maakPdf(false)}>PDF zonder doek</button>}
         {schrijven && <button className="fm-knop klein" disabled={!terugL.current.length} title="Terug (Ctrl + Z)" aria-label="Terug" onClick={terug}><Icoon naam="ongedaan" maat={14} /></button>}
         {schrijven && <button className="fm-knop klein" disabled={!vooruitL.current.length} title="Opnieuw (Ctrl + Shift + Z)" aria-label="Opnieuw" onClick={opnieuw}><Icoon naam="opnieuw" maat={14} /></button>}
         {schrijven && stukken.length > 0 && <button className="fm-knop klein" onClick={() => { if (window.confirm('Alle stukken weghalen?')) { bewaar([]); setSel([]); } }}>Alles leeg</button>}
