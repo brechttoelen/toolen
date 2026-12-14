@@ -22,6 +22,7 @@ import {
   rijMetOnderdelen, pdfVerouderd, pdfOnderdelen, laagIdsVan, isLinkWerkplek,
 } from './ontvangers';
 import { leverLijst, perLeverancier, zonderLev, leverLabel, wanneerTekst as wanneerLever } from './leverpunten';
+import { constructiesVan, SOORTEN as CONSTR_SOORTEN, TONEN as CONSTR_TONEN, TONEN_STD as CONSTR_STD } from './constructies';
 import { mobBerekening, mobKeuzeItems, heeftMobKeuze, MOB_SOORTEN } from './mobiliteit';
 
 const RECHTEN = [
@@ -508,6 +509,7 @@ export default function Delen({
         const knop = (aanStaat, tekst, doe, extraKlasse = '') => <button className={`${aanStaat ? 'aan' : ''} ${extraKlasse}`} aria-pressed={aanStaat} onClick={doe} disabled={!schrijven}>{tekst}</button>;
         const toggles = (lijst) => <div className="fm-dl-toggles">{lijst.filter(Boolean).map(([aanStaat, tekst, doe]) => <span key={tekst}>{knop(aanStaat, tekst, doe)}</span>)}</div>;
         const heeft = (soort, wp) => onderdelen.some((x) => x.soort === soort && (!wp || x.werkplek === wp));
+        const constrAlle = constructiesVan(items || [], elementenMap || new Map(), plan);
         return (
           <div className="fm-dl-scherm">
             <div className="fm-dl-schermkop">
@@ -545,6 +547,7 @@ export default function Delen({
                     {heeftModule('fiche') && !heeft('locaties') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'locaties', naam: 'Locaties' })}><Icoon naam="plus" maat={14} /> Locaties</button>}
                     {heeftModule('fiche') && !heeft('contacten') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'contacten', naam: 'Contacten', contacten: {} })}><Icoon naam="plus" maat={14} /> Contacten</button>}
                     {heeftModule('fiche') && !heeft('stroom') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'stroom', naam: 'Stroom' })}><Icoon naam="plus" maat={14} /> Stroom</button>}
+                    {constrAlle.length > 0 && !heeft('constructies') && <button onClick={() => { const ln = String(link?.opties?.leverancier || link?.naam || '').toLowerCase(); const lev = [...new Set(constrAlle.map((c) => c.leverancier).filter(Boolean))].find((l) => l.toLowerCase() === ln || ln.includes(l.toLowerCase())); voegToe({ id: nieuwId(), soort: 'constructies', naam: 'Constructies', ...(lev ? { leveranciers: [lev] } : {}) }); }}><Icoon naam="plus" maat={14} /> Constructies</button>}
                     {leverLijst(plan).length > 0 && !heeft('leverplan') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'leverplan', naam: 'Leverplan', leverancier: perLeverancier(leverLijst(plan)).find((g) => g.naam.toLowerCase() === String(link?.naam || '').trim().toLowerCase())?.naam })}><Icoon naam="plus" maat={14} /> Leverplan</button>}
                   </div>
                 )}
@@ -750,6 +753,39 @@ export default function Delen({
                     })()}
                   </>
                 )}
+                {d?.soort === 'constructies' && (() => {
+                  // Constructies: voor wie (leveranciers), welke soorten, wat de link toont en per constructie aan of uit.
+                  const levs = [...new Set(constrAlle.map((c) => c.leverancier).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'nl'));
+                  const wie = Array.isArray(d.leveranciers) ? d.leveranciers : []; const soorten = Array.isArray(d.soorten) ? d.soorten : [];
+                  const zonder = Array.isArray(d.zonder) ? d.zonder : []; const tonen = { ...CONSTR_STD, ...(d.tonen || {}) };
+                  const aanwezig = CONSTR_SOORTEN.filter(([k]) => constrAlle.some((c) => c.soort === k));
+                  const lijst = constrAlle.filter((c) => (!wie.length || wie.includes(c.leverancier)) && (!soorten.length || soorten.includes(c.soort)));
+                  const wissel = (l, k) => (l.includes(k) ? l.filter((x) => x !== k) : [...l, k]);
+                  return (
+                    <>
+                      <b className="fm-dl-h">Constructies instellen</b>
+                      <span className="fm-dl-k">Voor wie</span>
+                      {toggles([[!wie.length, 'Iedereen', () => zetDeel({ leveranciers: undefined })], ...levs.map((l) => [wie.includes(l), l, () => { const n = wissel(wie, l); zetDeel({ leveranciers: n.length ? n : undefined }); }])])}
+                      <span className="fm-dl-k">Soorten</span>
+                      {toggles([[!soorten.length, 'Alle soorten', () => zetDeel({ soorten: undefined })], ...aanwezig.map(([k, n]) => [soorten.includes(k), n, () => { const l = wissel(soorten, k); zetDeel({ soorten: l.length ? l : undefined }); }])])}
+                      <span className="fm-dl-k">Tonen</span>
+                      {toggles(CONSTR_TONEN.map(([k, n]) => [!!tonen[k], n, () => zetDeel({ tonen: { ...(d.tonen || {}), [k]: !tonen[k] } })]))}
+                      <span className="fm-dl-k">Constructies</span>
+                      <div className="fm-dl-punten">
+                        {lijst.map((c) => {
+                          const aan = !zonder.includes(c.it.id);
+                          return (
+                            <label key={c.it.id}>
+                              <input type="checkbox" checked={aan} disabled={!schrijven} onChange={() => { const n = aan ? [...zonder, c.it.id] : zonder.filter((x) => x !== c.it.id); zetDeel({ zonder: n.length ? n : undefined }); }} />
+                              <b>{CONSTR_SOORTEN.find((s) => s[0] === c.soort)?.[1] || ''}</b><span className="nm">{c.naam}</span><span className="lev">{c.leverancier}</span>
+                            </label>
+                          );
+                        })}
+                        {!lijst.length && <p className="fm-sub">Geen constructies voor deze keuze.</p>}
+                      </div>
+                    </>
+                  );
+                })()}
                 {d?.soort === 'contacten' && (
                   <>
                     <b className="fm-dl-h">Contacten instellen</b>

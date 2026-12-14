@@ -33,7 +33,8 @@ const getalTekst = (n) => (n == null || n === '' ? '' : Number(n).toLocaleString
 // De kaart: luchtfoto in grijs, bolletjes erop. punten = [{ c: [lng, lat], t: 'A' of '3', groot }], lijnen = [[van, naar]].
 // Deelt de link ook het plan (vol), dan staat het plan erop zoals in de focusmodus: wat bij focus hoort scherp, de
 // rest gedimd. De vaste aansluitingen (vast) staan er altijd allemaal op.
-function Kaart({ plan, punten, lijnen = [], sleutel, onKies = null, vol = null, vast = [], focus = null, onVast = null, vastGekozen = null }) {
+// Ook gebruikt door het onderdeel Constructies (leegTekst = wat er staat zonder punten).
+export function Kaart({ plan, punten, lijnen = [], sleutel, onKies = null, vol = null, vast = [], focus = null, onVast = null, vastGekozen = null, leegTekst = 'Niets van dit stroompunt staat op de kaart.' }) {
   const gast = useRef(null); const k = useRef(null); const [fout, setFout] = useState(false);
   const beeld = useRef(null);
   const nu = useRef(null); nu.current = { punten, lijnen, vol, vast, focus, onKies, onVast, vastGekozen };
@@ -92,7 +93,7 @@ function Kaart({ plan, punten, lijnen = [], sleutel, onKies = null, vol = null, 
     else if (cs.length) { const b = cs.reduce((a, c) => [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[2], c[0]), Math.max(a[3], c[1])], [Infinity, Infinity, -Infinity, -Infinity]); x.map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 60, maxZoom: 19, duration: 0 }); }
   };
   useEffect(() => { teken(); }, [sleutel, vol, focus, vastGekozen, vast]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <div className="dl-stkaart" ref={gast}>{fout && <span className="stand">De kaart kon niet laden.</span>}{!fout && !punten.length && <span className="stand">Niets van dit stroompunt staat op de kaart.</span>}</div>;
+  return <div className="dl-stkaart" ref={gast}>{fout && <span className="stand">De kaart kon niet laden.</span>}{!fout && !punten.length && <span className="stand">{leegTekst}</span>}</div>;
 }
 
 export default function DeelStroom({ token, deel, wie = '', laadPlan = null, onKaart = null }) {

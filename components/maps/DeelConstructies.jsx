@@ -1,0 +1,79 @@
+'use client';
+
+// Onderdeel Constructies van een deellink: truss, tenten, stellingen en bruggen, units en wanden van de gekozen
+// leveranciers. Links de lijst (soort, maten, 3D en plannen per constructie), rechts het kaartje met de nummers.
+// Zelfde opbouw als het onderdeel Stroom.
+import { useEffect, useMemo, useState } from 'react';
+import { sb } from './db';
+import { metTekeningen } from './tekeningen';
+import { Kaart } from '../fiche/DeelStroom';
+import { Groot3D, Mini3D } from './drie3d';
+import { SkeletRijen } from '../Skelet';
+import { constructiesVan, constructieMaten, constructiePdf, SOORTEN, TONEN_STD } from './constructies';
+import '../fiche/fiche.css';
+
+const midden = (g) => {
+  if (!g) return null;
+  const pts = g.type === 'Point' ? [g.coordinates] : g.type === 'LineString' ? g.coordinates : g.type === 'Polygon' ? g.coordinates[0] : [];
+  if (!pts.length) return null; return [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length];
+};
+
+export default function DeelConstructies({ token, deel }) {
+  const [d, setD] = useState(undefined);
+  const [open3d, setOpen3d] = useState(null); const [gekozen, setGekozen] = useState(null);
+  const [bezig, setBezig] = useState(null); const [fout, setFout] = useState('');
+  useEffect(() => { sb().schema('maps').rpc('deel_link_lezen', { p_token: token, p_deel: deel }).then(({ data }) => setD(data || null), () => setD(null)); }, [token, deel]);
+  const elementenMap = useMemo(() => new Map(metTekeningen(d?.elementen || []).map((e) => [e.id, e])), [d]);
+  const inst = d?.constructies || {}; const tonen = { ...TONEN_STD, ...(inst.tonen || {}) };
+  const lijst = useMemo(() => {
+    if (!d) return [];
+    const soorten = Array.isArray(inst.soorten) && inst.soorten.length ? inst.soorten : null;
+    return constructiesVan(d.items || [], elementenMap, d.plan).filter((c) => !soorten || soorten.includes(c.soort));
+  }, [d, elementenMap]); // eslint-disable-line react-hooks/exhaustive-deps
+  const vol = useMemo(() => (d ? { items: lijst.map((c) => c.it), lagenMap: new Map((d.lagen || []).map((l) => [l.id, l])), elementenMap } : null), [d, lijst, elementenMap]);
+  const punten = useMemo(() => lijst.map((c, i) => { const m = midden(c.it.geometrie); return m ? { id: c.it.id, c: m, t: String(i + 1), titel: c.naam, groot: c.it.id === gekozen } : null; }).filter(Boolean), [lijst, gekozen]);
+
+  if (d === undefined) return <div className="dl-st"><div className="dl-stlinks"><SkeletRijen rijen={6} kolommen={[34, '1fr', 110]} /></div></div>;
+  if (!d) return <div className="dl-st"><div className="dl-stlinks"><p className="dl-stleeg">Dit onderdeel is niet beschikbaar.</p></div></div>;
+
+  const pdf = async (lijstPdf) => {
+    if (bezig) return; setFout('');
+    try {
+      for (let i = 0; i < lijstPdf.length; i++) { setBezig({ tekst: lijstPdf[i].naam, tel: `${i + 1} van ${lijstPdf.length}` }); await constructiePdf(lijstPdf[i], { items: d.items || [], elementenMap }); }
+    } catch (e) { setFout(`De PDF lukte niet: ${e?.message || e}`); } finally { setBezig(null); }
+  };
+  const met3d = tonen.drie; const metPdf = tonen.plannen; const c3 = open3d ? lijst.find((c) => c.it.id === open3d) : null;
+  const plannenVan = (id) => (d.stellingplannen || []).filter((x) => x.item_id === id);
+
+  return (
+    <div className="dl-st">
+      <div className="dl-stlinks">
+        <div className="dl-stkop">
+          <div className="titel"><h1>Constructies</h1><span>{lijst.length} {lijst.length === 1 ? 'constructie' : 'constructies'}</span></div>
+          {metPdf && lijst.length > 0 && <div className="knoppen"><span style={{ flex: 1 }} /><button type="button" className="dl-stknop" disabled={!!bezig} onClick={() => pdf(lijst)}>Alle plannen (PDF)</button></div>}
+          {bezig && <div className="dl-stlaad" role="status" aria-live="polite"><div className="regel"><b>PDF maken</b><span className="wat">{bezig.tekst}</span><span className="u">{bezig.tel}</span></div></div>}
+          {fout && <div className="dl-stbewaar" role="alert">{fout}</div>}
+        </div>
+        {!lijst.length && <p className="dl-stleeg">Er zijn (nog) geen constructies in deze link.</p>}
+        {lijst.map((c, i) => (
+          <div key={c.it.id} className={`dl-cs-rij${gekozen === c.it.id ? ' aan' : ''}`}>
+            <button type="button" className="nr" aria-label={`${c.naam} op de kaart`} onClick={() => setGekozen(c.it.id)}>{i + 1}</button>
+            <div className="beeld" aria-hidden="true"><Mini3D it={c.it} el={c.el} elementenMap={elementenMap} items={d.items || []} /></div>
+            <div className="midden">
+              <b>{c.naam}</b>
+              <span>{[SOORTEN.find((s) => s[0] === c.soort)?.[1], c.el?.naam !== c.naam ? c.el?.naam : null, constructieMaten(c)].filter(Boolean).join(' · ')}</span>
+              {Array.isArray(c.it.velden?.truss?.doeken) && c.it.velden.truss.doeken.length > 0 && <span>{c.it.velden.truss.doeken.length} {c.it.velden.truss.doeken.length === 1 ? 'doek' : 'doeken'}</span>}
+            </div>
+            <div className="knoppen">
+              {met3d && <button type="button" className="dl-stknop" onClick={() => setOpen3d(c.it.id)}>3D</button>}
+              {metPdf && <button type="button" className="dl-stknop" disabled={!!bezig} onClick={() => pdf([c])}>Plannen</button>}
+            </div>
+          </div>
+        ))}
+        <p className="dl-stleeg" style={{ fontSize: 12 }}>Indicatief · de plannen van de leverancier zijn bindend.</p>
+      </div>
+      {tonen.kaart && <div className="dl-strechts"><Kaart plan={d.plan} punten={punten} vol={vol} onKies={(id) => setGekozen(id)} sleutel={`${lijst.length}|${gekozen || ''}`} leegTekst="Geen constructies op de kaart." /></div>}
+      {c3 && <Groot3D it={c3.it} el={c3.el} elementenMap={elementenMap} items={d.items || []} naam={c3.naam} plannen={plannenVan(c3.it.id)} onSluit={() => setOpen3d(null)} />}
+    </div>
+  );
+}
