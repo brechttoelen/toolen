@@ -28,7 +28,8 @@ export default function DeelConstructies({ token, deel }) {
   const lijst = useMemo(() => {
     if (!d) return [];
     const soorten = Array.isArray(inst.soorten) && inst.soorten.length ? inst.soorten : null;
-    return constructiesVan(d.items || [], elementenMap, d.plan).filter((c) => !soorten || soorten.includes(c.soort));
+    // Een constructie in een binnenplan waarvan het gebouw weg is (prullenbak), hoort niet in de link.
+    return constructiesVan(d.items || [], elementenMap, d.plan).filter((c) => (!soorten || soorten.includes(c.soort)) && (!c.it.velden?.binnen?.host || d.hosts?.[c.it.velden.binnen.host]));
   }, [d, elementenMap]); // eslint-disable-line react-hooks/exhaustive-deps
   // Een constructie in een binnenplan: de naam en de plaats van het gebouw (op de kaart staat het gebouw).
   const host = (c) => { const h = c.it.velden?.binnen?.host; return h ? d?.hosts?.[h] || null : null; };
