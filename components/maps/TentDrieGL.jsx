@@ -266,7 +266,7 @@ export function tentFoto(prims, sleutel, { b = 640, h = 360, hoek = 32, kantel =
 // sleepVrij(fase, data, grond, hit) = een stuk met data.sleep vrij verslepen over de grond (containerbouwer):
 //   fase 'beweeg' | 'los'; grond = [x, y] in meters (zelfde assen als de prims); hit = data onder de muis (zonder het versleepte stuk).
 // dropVrij(fase, grond, hit) = iets uit het palet over de grond slepen ('over') of loslaten ('los'). bevries = standpunt niet aanpassen.
-export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter = null, gekozen = null, hoek = 32, kantel = 24, onOver = null, sleepVrij = null, dropVrij = null, bevries = false, tip = '', markOp = 0.4 }) {
+export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter = null, gekozen = null, hoek = 32, kantel = 24, onOver = null, sleepVrij = null, dropVrij = null, bevries = false, tip = '', markOp = 0.4, matenKnop = false }) {
   const stand = useRef([hoek, kantel]); // de gevraagde kijkhoek, ook voor de knop Passend
   const ref = useRef(null); const api = useRef(null); const [klaar, setKlaar] = useState(false); const [fout, setFout] = useState('');
   useEffect(() => {
@@ -388,6 +388,16 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
     if (lijst.length) { a.mark = gloed(a.T, lijst, '#2563EB', markOp); a.scene.add(a.mark); }
     a.teken();
   }, [klaar, prims, gekozen, markOp]);
+  // Maten (knop rechtsboven): maatlijnen op de constructie, buiten en doorgang apart aan of uit.
+  const [maten, setMaten] = useState({ aan: false, buiten: true, doorgang: true });
+  useEffect(() => {
+    const a = api.current; if (!klaar || !a) return undefined; let weg = false;
+    const ruim = () => { if (a.maten) { a.scene.remove(a.maten); a.maten.traverse((o) => { o.geometry?.dispose?.(); o.material?.map?.dispose?.(); o.material?.dispose?.(); }); a.maten = null; } };
+    ruim();
+    if (maten.aan && a.groep) import('./maten3d').then(({ matenGroep }) => { if (weg || !api.current) return; ruim(); a.maten = matenGroep(a.T, a.groep, maten); a.scene.add(a.maten); a.teken(); });
+    else a.teken();
+    return () => { weg = true; };
+  }, [klaar, prims, maten]);
   const zoom = (f) => { const a = api.current; if (!a) return; const d = a.cam.position.clone().sub(a.ctl.target).multiplyScalar(f); a.cam.position.copy(a.ctl.target).add(d); a.ctl.update(); a.teken(); };
   return (
     <div ref={ref} className="fm-wz fm-wz-gl" data-klaar={klaar ? '1' : '0'}
@@ -395,6 +405,16 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
       onDragLeave={drop || dropVrij ? () => { if (dropVrij) dropVrijRef.current?.('weg', null, null); else overRef.current?.(null); } : undefined}
       onDrop={dropVrij ? (e) => { e.preventDefault(); const h = pick(e); dropVrijRef.current?.('los', grond(e), h?.data || null); } : drop ? (e) => { e.preventDefault(); overRef.current?.(null); const h = pick(e); if (h?.data) dropRef.current?.({ seg: h.data.seg || null, pan: h.data.pan != null ? Number(h.data.pan) : null, dak: h.data.dak ?? null, frame: !!h.data.frame }, e.dataTransfer.getData('text/fm-tent') || e.dataTransfer.getData('text/fm-doek'), h.data); } : undefined}>
       {fout && <div className="fm-sub" style={{ padding: 12 }}>3D kon niet starten: {fout}</div>}
+      {matenKnop && (
+        <div className="fm-wz-maten" onPointerDown={(e) => e.stopPropagation()}>
+          <button type="button" className={maten.aan ? 'aan' : ''} aria-pressed={maten.aan} onClick={() => setMaten((m) => ({ ...m, aan: !m.aan }))}><Icoon naam="liniaal" maat={16} /> Maten</button>
+          {maten.aan && (
+            <div className="fm-chips">
+              {[['buiten', 'Buiten'], ['doorgang', 'Doorgang']].map(([k, n]) => <button key={k} type="button" className={maten[k] ? 'aan' : ''} aria-pressed={maten[k]} onClick={() => setMaten((m) => ({ ...m, [k]: !m[k] }))}>{n}</button>)}
+            </div>
+          )}
+        </div>
+      )}
       <div className="fm-wz-zoom" onPointerDown={(e) => e.stopPropagation()}>
         <button type="button" aria-label="Inzoomen" onClick={() => zoom(0.75)}><Icoon naam="plus" maat={14} /></button>
         <button type="button" aria-label="Uitzoomen" onClick={() => zoom(1 / 0.75)}><Icoon naam="min" maat={14} /></button>

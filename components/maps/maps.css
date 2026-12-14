@@ -4484,3 +4484,12 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 .fm-sb-insp .fm-sb-label { flex: 0 0 100%; color: var(--fm-grijs, #667085); }
 .fm-sb-insp .fm-sb-rij > input:not([type="checkbox"]):not([type="radio"]), .fm-sb-insp .fm-sb-rij > select { flex: 1 1 72px; width: auto !important; min-width: 64px; }
 .fm-sb-insp .fm-sb-rij > .fm-segment { flex: 0 1 auto; flex-wrap: wrap; }
+
+/* 3D-weergave: knop Maten rechtsboven, met keuze Buiten en Doorgang. */
+.fm-wz-maten { position: absolute; right: 10px; top: 10px; z-index: 2; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.fm-wz-maten > button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid #D1D5DB; background: #fff; color: #0E1A33; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.fm-wz-maten > button.aan { background: #0E1A33; color: #fff; border-color: #0E1A33; }
+.fm-wz-maten .fm-chips { display: flex; gap: 4px; background: #fff; border: 1px solid #E3E8EF; padding: 6px; }
+.fm-wz-maten .fm-chips button { border: 1px solid #C9D2DE; background: #fff; padding: 4px 8px; font: inherit; font-size: 13px; cursor: pointer; }
+.fm-wz-maten .fm-chips button.aan { background: #0E1A33; color: #fff; border-color: #0E1A33; }
+@media (pointer: coarse) { .fm-wz-maten > button { min-height: 44px; } .fm-wz-maten .fm-chips button { min-height: 40px; } }

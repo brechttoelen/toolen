@@ -404,7 +404,7 @@ export function TrussZicht({ it, el, doeken = [], groot = false }) {
   const lang = st.filter((x) => !x.op).sort((a, b) => b.L - a.L)[0];
   const hoekCam = lang ? (((lang.r * 180) / Math.PI + 25) % 360 + 360) % 360 : 32;
   if (prims && st.length) {
-    if (groot) return <DrieGL prims={prims} hoek={hoekCam} />;
+    if (groot) return <DrieGL prims={prims} hoek={hoekCam} matenKnop />;
     return <TentFotoBeeld prims={prims} hoek={hoekCam} sleutel={JSON.stringify([it.velden?.truss, el?.id])} terugval={<Zicht stukken={st} doeken={it.velden?.truss?.doeken || []} doekMap={dm} zwart={/zwart/i.test(el?.naam || '')} hoek={35} kantel={22} mini />} />;
   }
   return <Zicht stukken={st} doeken={it.velden?.truss?.doeken || []} doekMap={new Map(doeken.map((d) => [d.id, d]))} zwart={/zwart/i.test(el?.naam || '')} hoek={stand ? stand[0] : 35} kantel={stand ? stand[1] : 24} mini={!groot} vast={groot && !!stand} zoom={groot ? zoom : 1}
