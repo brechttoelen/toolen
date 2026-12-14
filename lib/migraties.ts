@@ -111,4 +111,5 @@ export const MIGRATIES: { naam: string; handmatig?: boolean; vervangen?: boolean
   { naam: "0108_deel_contacten_firmafunctie" },
   { naam: "0109_deel_constructies" },
   { naam: "0110_deel_constructies_instellingen" },
+  { naam: "0111_deel_constructies_binnen" },
 ];

@@ -34,7 +34,7 @@ const getalTekst = (n) => (n == null || n === '' ? '' : Number(n).toLocaleString
 // Deelt de link ook het plan (vol), dan staat het plan erop zoals in de focusmodus: wat bij focus hoort scherp, de
 // rest gedimd. De vaste aansluitingen (vast) staan er altijd allemaal op.
 // Ook gebruikt door het onderdeel Constructies (leegTekst = wat er staat zonder punten).
-export function Kaart({ plan, punten, lijnen = [], sleutel, onKies = null, vol = null, vast = [], focus = null, onVast = null, vastGekozen = null, leegTekst = 'Niets van dit stroompunt staat op de kaart.' }) {
+export function Kaart({ plan, punten, lijnen = [], sleutel, onKies = null, vol = null, vast = [], focus = null, onVast = null, vastGekozen = null, leegTekst = 'Niets van dit stroompunt staat op de kaart.', naar = null }) {
   const gast = useRef(null); const k = useRef(null); const [fout, setFout] = useState(false);
   const beeld = useRef(null);
   const nu = useRef(null); nu.current = { punten, lijnen, vol, vast, focus, onKies, onVast, vastGekozen };
@@ -92,7 +92,9 @@ export function Kaart({ plan, punten, lijnen = [], sleutel, onKies = null, vol =
     if (cs.length === 1) x.map.jumpTo({ center: cs[0], zoom: 18 });
     else if (cs.length) { const b = cs.reduce((a, c) => [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[2], c[0]), Math.max(a[3], c[1])], [Infinity, Infinity, -Infinity, -Infinity]); x.map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 60, maxZoom: 19, duration: 0 }); }
   };
-  useEffect(() => { teken(); }, [sleutel, vol, focus, vastGekozen, vast]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { teken(); }, [sleutel, vol, focus, vastGekozen, vast, naar ? punten : null]); // eslint-disable-line react-hooks/exhaustive-deps
+  // naar = [lng, lat]: inzoomen op dat punt (bv. de gekozen constructie in de lijst).
+  useEffect(() => { const x = k.current; if (!x || !naar) return; x.klaar.then(() => { if (k.current === x) x.map.flyTo({ center: naar, zoom: Math.max(x.map.getZoom(), 19), duration: 600 }); }); }, [naar?.[0], naar?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div className="dl-stkaart" ref={gast}>{fout && <span className="stand">De kaart kon niet laden.</span>}{!fout && !punten.length && <span className="stand">{leegTekst}</span>}</div>;
 }
 

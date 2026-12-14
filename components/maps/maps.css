@@ -4495,7 +4495,7 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 @media (pointer: coarse) { .fm-wz-maten > button { min-height: 44px; } .fm-wz-maten .fm-chips button { min-height: 40px; } }
 
 /* Deellink, onderdeel Constructies: een rij per constructie (nummer, 3D-foto, soort en maten, knoppen). */
-.dl-cs-rij { display: grid; grid-template-columns: 34px 96px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 18px; border-bottom: 1px solid #EEF0F3; }
+.dl-cs-rij { cursor: pointer; display: grid; grid-template-columns: 34px 96px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 18px; border-bottom: 1px solid #EEF0F3; }
 .dl-cs-rij.aan { background: #EEF3FF; }
 .dl-cs-rij .nr { all: unset; box-sizing: border-box; width: 26px; height: 26px; background: #022056; color: #fff; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .dl-cs-rij .nr:focus-visible { outline: 3px solid #9CCBF5; }
