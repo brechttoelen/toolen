@@ -4506,3 +4506,6 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 .dl-cs-rij .midden span { color: #5B6472; font-size: 12px; }
 .dl-cs-rij .knoppen { display: flex; gap: 6px; }
 @media (max-width: 760px) { .dl-cs-rij { grid-template-columns: 34px minmax(0, 1fr); } .dl-cs-rij .beeld { display: none; } .dl-cs-rij .knoppen { grid-column: 2; } }
+.fm-wz-maatlaag { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+.fm-wz-maat { position: absolute; left: 0; top: 0; background: #2563EB; color: #fff; font-size: 12.5px; font-weight: 600; padding: 2px 7px; white-space: nowrap; }
+.fm-wz-maat.licht { background: #fff; color: #0E1A33; border: 1px solid #2563EB; }

@@ -294,7 +294,7 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
           const ao = new GTAOPass(wr.scene, cam, w, h); ao.blendIntensity = 0.85; ao.updateGtaoMaterial({ radius: 0.7, distanceExponent: 1.2, thickness: 1.2, scale: 1.1, samples: 12, screenSpaceRadius: false }); ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
           comp.addPass(ao); comp.addPass(new OutputPass()); nabew = comp;
         } catch { nabew = null; }
-        let raf = 0; const teken = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (ctl.update()) teken(); if (nabew) { try { nabew.render(); return; } catch { nabew = null; } } rend.render(wr.scene, cam); }); };
+        let raf = 0; const teken = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (ctl.update()) teken(); if (nabew) { try { nabew.render(); api.current?.naTeken?.(); return; } catch { nabew = null; } } rend.render(wr.scene, cam); api.current?.naTeken?.(); }); };
         ctl.addEventListener('change', teken);
         ro = new ResizeObserver(() => { const W = el.clientWidth || 600; const H = el.clientHeight || 400; rend.setSize(W, H); nabew?.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); teken(); }); ro.observe(el);
         const tl = new T.TextureLoader(); tl.setCrossOrigin('anonymous'); const tex = new Map();
@@ -389,12 +389,20 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
     a.teken();
   }, [klaar, prims, gekozen, markOp]);
   // Maten (knop rechtsboven): maatlijnen op de constructie, buiten en doorgang apart aan of uit.
-  const [maten, setMaten] = useState({ aan: false, buiten: true, doorgang: true });
+  const [maten, setMaten] = useState({ aan: false, buiten: true, doorgang: true }); const matenRef = useRef(null);
   useEffect(() => {
     const a = api.current; if (!klaar || !a) return undefined; let weg = false;
-    const ruim = () => { if (a.maten) { a.scene.remove(a.maten); a.maten.traverse((o) => { o.geometry?.dispose?.(); o.material?.map?.dispose?.(); o.material?.dispose?.(); }); a.maten = null; } };
+    const ruim = () => { if (a.maten) { a.scene.remove(a.maten); a.maten.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); a.maten = null; } a.naTeken = null; if (matenRef.current) matenRef.current.innerHTML = ''; };
     ruim();
-    if (maten.aan && a.groep) import('./maten3d').then(({ matenGroep }) => { if (weg || !api.current) return; ruim(); a.maten = matenGroep(a.T, a.groep, maten); a.scene.add(a.maten); a.teken(); });
+    if (maten.aan && a.groep) import('./maten3d').then(({ matenGroep }) => {
+      if (weg || !api.current) return; ruim(); a.maten = matenGroep(a.T, a.groep, maten); a.scene.add(a.maten);
+      // Labels als HTML boven het beeld; na elke render op hun plek gezet.
+      const doos = matenRef.current; const lab = a.maten.userData.labels || [];
+      const els = lab.map((l) => { const e = document.createElement('span'); e.className = `fm-wz-maat${l.licht ? ' licht' : ''}`; e.textContent = l.tekst; doos?.appendChild(e); return e; });
+      const v = new a.T.Vector3();
+      a.naTeken = () => { const W = a.rend.domElement.clientWidth; const H = a.rend.domElement.clientHeight; lab.forEach((l, k) => { v.copy(l.p).project(a.cam); const zie = v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2; els[k].style.display = zie ? '' : 'none'; els[k].style.transform = `translate(${((v.x + 1) / 2) * W}px, ${((1 - v.y) / 2) * H}px) translate(-50%, -50%)`; }); };
+      a.teken();
+    });
     else a.teken();
     return () => { weg = true; };
   }, [klaar, prims, maten]);
@@ -405,6 +413,7 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
       onDragLeave={drop || dropVrij ? () => { if (dropVrij) dropVrijRef.current?.('weg', null, null); else overRef.current?.(null); } : undefined}
       onDrop={dropVrij ? (e) => { e.preventDefault(); const h = pick(e); dropVrijRef.current?.('los', grond(e), h?.data || null); } : drop ? (e) => { e.preventDefault(); overRef.current?.(null); const h = pick(e); if (h?.data) dropRef.current?.({ seg: h.data.seg || null, pan: h.data.pan != null ? Number(h.data.pan) : null, dak: h.data.dak ?? null, frame: !!h.data.frame }, e.dataTransfer.getData('text/fm-tent') || e.dataTransfer.getData('text/fm-doek'), h.data); } : undefined}>
       {fout && <div className="fm-sub" style={{ padding: 12 }}>3D kon niet starten: {fout}</div>}
+      {matenKnop && <div ref={matenRef} className="fm-wz-maatlaag" aria-hidden="true" />}
       {matenKnop && (
         <div className="fm-wz-maten" onPointerDown={(e) => e.stopPropagation()}>
           <button type="button" className={maten.aan ? 'aan' : ''} aria-pressed={maten.aan} onClick={() => setMaten((m) => ({ ...m, aan: !m.aan }))}><Icoon naam="liniaal" maat={16} /> Maten</button>

@@ -2,7 +2,8 @@
 // doorgang (vrije breedte tussen de poten en vrije hoogte eronder). De lange zijde van boven gezien is de breedte, ook
 // als de constructie schuin op het plan staat. Wereld van three.js: y omhoog, de grond op y = 0.
 //
-// metingen(T, groep) rekent (zonder three-lijnen, testbaar); matenGroep(T, groep, opties) tekent ze.
+// metingen(T, groep) rekent (zonder three-lijnen, testbaar); matenGroep(T, groep, opties) tekent de lijnen en geeft de
+// labels (punt + tekst) in userData.labels: die staan als HTML boven het beeld, scherp en zonder schaduw.
 
 const komma = (v) => `${(Math.round(v * 100) / 100).toFixed(2).replace('.', ',')} m`;
 
@@ -55,20 +56,8 @@ export function metingen(T, groep) {
   return { u, w, u0, u1, w0, w1, y0, y1, breedte: u1 - u0, diepte: w1 - w0, hoogte: y1 - y0, doorgang };
 }
 
-// Label als sprite: witte tekst op blauw, altijd leesbaar (geen diepte).
-function label(T, tekst, maat, licht = false) {
-  const c = document.createElement('canvas'); const x = c.getContext('2d'); const f = 44; x.font = `600 ${f}px 'IBM Plex Sans', system-ui, sans-serif`;
-  const bw = Math.ceil(x.measureText(tekst).width) + 28; c.width = bw; c.height = f + 24;
-  x.font = `600 ${f}px 'IBM Plex Sans', system-ui, sans-serif`;
-  x.fillStyle = licht ? '#FFFFFF' : '#2563EB'; x.fillRect(0, 0, c.width, c.height); if (licht) { x.strokeStyle = '#2563EB'; x.lineWidth = 4; x.strokeRect(2, 2, c.width - 4, c.height - 4); }
-  x.fillStyle = licht ? '#0E1A33' : '#FFFFFF'; x.textBaseline = 'middle'; x.fillText(tekst, 14, c.height / 2 + 2);
-  const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace;
-  const sp = new T.Sprite(new T.SpriteMaterial({ map: tx, depthTest: false, depthWrite: false })); sp.renderOrder = 1001;
-  sp.scale.set((maat * c.width) / c.height, maat, 1); return sp;
-}
-
 export function matenGroep(T, groep, { buiten = true, doorgang = true } = {}) {
-  const m = metingen(T, groep); const g = new T.Group(); g.name = 'maten'; if (!m) return g;
+  const m = metingen(T, groep); const g = new T.Group(); g.name = 'maten'; g.userData.labels = []; if (!m) return g;
   const R = Math.max(m.breedte, m.diepte, m.hoogte); const off = Math.max(0.25, R * 0.06); const tik = off * 0.4; const maat = Math.max(0.16, R * 0.035);
   const lijnMat = new T.LineBasicMaterial({ color: '#2563EB', depthTest: false, depthWrite: false });
   const stip = new T.LineDashedMaterial({ color: '#2563EB', dashSize: maat * 0.5, gapSize: maat * 0.35, depthTest: false, depthWrite: false });
@@ -77,7 +66,7 @@ export function matenGroep(T, groep, { buiten = true, doorgang = true } = {}) {
   const lijn = (a, b, mat = lijnMat) => { const l = new T.Line(new T.BufferGeometry().setFromPoints([a, b]), mat); if (mat === stip) l.computeLineDistances(); l.renderOrder = 1000; g.add(l); };
   const maatlijn = (a, b, dir, tekst, licht = false) => {
     lijn(a, b); lijn(a.clone().addScaledVector(dir, -tik), a.clone().addScaledVector(dir, tik)); lijn(b.clone().addScaledVector(dir, -tik), b.clone().addScaledVector(dir, tik));
-    const sp = label(T, tekst, maat, licht); sp.position.copy(a).add(b).multiplyScalar(0.5); g.add(sp);
+    g.userData.labels.push({ p: a.clone().add(b).multiplyScalar(0.5), tekst, licht });
   };
   const omhoog = new T.Vector3(0, 1, 0); const zij = P(0, 1, 0).sub(P(0, 0, 0)).normalize();
   if (buiten) {
@@ -91,7 +80,7 @@ export function matenGroep(T, groep, { buiten = true, doorgang = true } = {}) {
     if (d.h != null) {
       const um = (d.a + d.b) / 2; lijn(P(um, wm, m.y0), P(um, wm, d.h), stip);
       lijn(P(um - tik, wm, d.h), P(um + tik, wm, d.h));
-      const sp = label(T, `Vrije hoogte ${komma(d.h - m.y0)}`, maat, true); sp.position.copy(P(um, wm, (m.y0 + d.h) / 2)); g.add(sp);
+      g.userData.labels.push({ p: P(um, wm, (m.y0 + d.h) / 2), tekst: `Vrije hoogte ${komma(d.h - m.y0)}`, licht: true });
     }
   }
   return g;
