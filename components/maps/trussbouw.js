@@ -65,7 +65,7 @@ export function trussStukken(pts, it) {
     const p = A.naarWereld(s.p || [0, 0]); const r = A.a0 + ((Number(s.r) || 0) * Math.PI) / 180; const z = Number(s.z) || 0; const L = Number(s.L) || 1;
     const a = [p[0], p[1], z];
     const e = s.op ? [p[0], p[1], z + L] : [p[0] + Math.cos(r) * L, p[1] + Math.sin(r) * L, z];
-    return { i, id: s.id, L, a, e, r, op: !!s.op };
+    return { i, id: s.id, L, a, e, r, op: !!s.op, geenVoet: !!s.geenVoet };
   });
 }
 export function naarTrussOpslag(pts, stukken) {
@@ -73,7 +73,7 @@ export function naarTrussOpslag(pts, stukken) {
   return stukken.map((s) => {
     const p = A.naarLokaal(s.a);
     const r = (((((s.r - A.a0) * 180) / Math.PI) % 360) + 360) % 360;
-    return { id: s.id || Math.random().toString(36).slice(2, 9), L: s.L, p: [r3(p[0]), r3(p[1])], z: r3(s.a[2]), r: Math.round(r * 10) / 10, op: !!s.op };
+    return { id: s.id || Math.random().toString(36).slice(2, 9), L: s.L, p: [r3(p[0]), r3(p[1])], z: r3(s.a[2]), r: Math.round(r * 10) / 10, op: !!s.op, ...(s.geenVoet ? { geenVoet: true } : {}) };
   });
 }
 
@@ -111,8 +111,11 @@ export function trussKnopen(stukken, B = TRUSS_B) {
     uit.push({ p: g.p, stukken: g.leden.map((x) => x.s.i), richtingen: g.leden.map((x) => x.uit), hoek: true });
   }
   for (const k of uit) { k.armen = k.richtingen.length; k.soort = hoekSoort(k.richtingen); k.voet = k.p[2] < H + 0.01 && k.richtingen.some((r) => r[2] < -0.5) && !k.richtingen.some((r) => r[2] > 0.5); } // blok op de vloer met een poot erop // geen stuk onder het blok (dat stuk wijst met zijn uiteinde omhoog)
+  // Geen baseplate waar je ze weghaalde (bv. een T-voet van liggende truss: de voet draagt zelf).
+  const geen = new Set(stukken.filter((s) => s.geenVoet).map((s) => s.i));
+  for (const k of uit) if (k.voet && k.stukken.some((i) => geen.has(i))) k.voet = false;
   // Baseplates onder staande stukken op de vloer (ook als er geen hoek is).
-  for (const s of stukken) if (s.op && s.a[2] < 0.01 && !uit.some((k) => k.voet && Math.hypot(k.p[0] - s.a[0], k.p[1] - s.a[1]) < 0.05)) uit.push({ p: [s.a[0], s.a[1], s.a[2]], stukken: [s.i], richtingen: [[0, 0, -1]], hoek: false, voet: true, armen: 1 });
+  for (const s of stukken) if (s.op && !s.geenVoet && s.a[2] < 0.01 && !uit.some((k) => k.voet && Math.hypot(k.p[0] - s.a[0], k.p[1] - s.a[1]) < 0.05)) uit.push({ p: [s.a[0], s.a[1], s.a[2]], stukken: [s.i], richtingen: [[0, 0, -1]], hoek: false, voet: true, armen: 1 });
   return uit;
 }
 // Naam van een hoekblok uit de richtingen van de stukken (zoals de verhuurders ze noemen).

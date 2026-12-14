@@ -13,7 +13,7 @@ import { useBouwerSchild, schildProps } from './bouwerschild';
 import { DoekKnop, DoekTegels } from './doekkiezer';
 import Info from './info';
 import Blok from './blok';
-import { KiesRij } from './paneelstijl';
+import { KiesRij, Schakelaar } from './paneelstijl';
 import { PLAATSINGEN, STARTEN } from './doekbeeld';
 import { wandPunten } from './WandStudio';
 import { webglKan } from './StellingStudio';
@@ -41,7 +41,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
   const M = rasterMaten(R, B);
   const naarW = (p, Rx = R) => { const w = A.naarWereld([Rx.o[0] + p[0], Rx.o[1] + p[1]]); return [w[0], w[1], p[2]]; };
   const richtW = (a) => (a === 'x' ? [Math.cos(A.a0), Math.sin(A.a0), 0] : a === 'y' ? [-Math.sin(A.a0), Math.cos(A.a0), 0] : [0, 0, 1]);
-  const wereld = (Rx, Bx = B) => rasterStukken(Rx, Bx, lengtes).map((s, i) => ({ ...s, i, a: naarW(s.a, Rx), r: A.a0 + s.r }));
+  const wereld = (Rx, Bx = B) => rasterStukken(Rx, Bx, lengtes).map((s, i) => ({ ...s, i, a: naarW(s.a, Rx), r: A.a0 + s.r, geenVoet: !!(s.op && (Rx.geenVoet || []).includes(s.lijn)) }));
   const stukken = useMemo(() => wereld(R), [it, start]); // eslint-disable-line react-hooks/exhaustive-deps
   const doekenNu = useMemo(() => rasterDoeken(R, doekLijst, B, lengtes), [it, start]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -311,6 +311,13 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
                   <button className="fm-knop klein" style={{ color: '#B4123A' }} title="Wissen (Delete)" onClick={weg}>Weg</button>
                 </div>
               )}
+              {(() => {
+                // Baseplate onder de gekozen poot(en) op de vloer: weg te halen, bv. bij een T-voet van liggende truss.
+                const poten = sel.filter((k) => { const e = uitSleutel(k); return e.a === 'z' && e.q[2] === 0; });
+                if (!poten.length || poten.length !== sel.length) return null;
+                const gv = R.geenVoet || []; const aan = !poten.every((k) => gv.includes(k));
+                return <Schakelaar label="Baseplate" aan={aan} uit={!schrijven} onWissel={(v) => bewaar({ ...R, geenVoet: v ? gv.filter((k) => !poten.includes(k)) : [...new Set([...gv, ...poten])] })} />;
+              })()}
               {!rij && sel.some((k) => uitSleutel(k).a !== 'z') && <span className="fm-sub">Voor een doek: kies één of meer liggers op één rij (niet op de vloer).</span>}
             </>
           )}
