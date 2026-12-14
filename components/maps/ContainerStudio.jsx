@@ -74,7 +74,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
   const [melding, setMelding] = useState(''); useEffect(() => { if (!melding) return undefined; const t = setTimeout(() => setMelding(''), 4000); return () => clearTimeout(t); }, [melding]);
   const g = groep.find((x) => x.it.id === sel) || groep[0];
   const units = useMemo(() => elementen.filter((e) => e.actief !== false && !e.plan_id && (isUnitEl(e) || isTrapEl(e) || isAutoEl(e))).sort((a, b) => String(a.leverancier || '').localeCompare(String(b.leverancier || ''), 'nl') || Number(isTrapEl(a)) - Number(isTrapEl(b)) || a.naam.localeCompare(b.naam, 'nl')), [elementen]);
-  const [nieuw, setNieuw] = useState(el?.id || '');
+  const [nieuw, setNieuw] = useState(el?.id || ''); const [zoekU, setZoekU] = useState('');
   const elNieuw = units.find((e) => e.id === nieuw) || null;
   const A = kader0 ? unitAssen({ parameters: kader0 }) : unitAssen(it);
 
@@ -218,7 +218,6 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
       hoogtes: [...new Set(groep.filter((x) => !x.trap && !x.auto).map((x) => Math.round((x.z0 + x.H) * 100) / 100))],
       kenmerken: [['Units', groep.filter((x) => !x.trap && !x.auto).length], ['Trappen', groep.filter((x) => x.trap).length], ['Hoog', hoog], ['Stroom', `± ${getal(kw)} kW`]] });
   };
-  const levs = [...new Set(units.map((e) => e.leverancier || ''))];
 
   return createPortal(
     <div className="fm fm-ws" role="dialog" aria-label="Containerbouwer" {...schildProps}>
@@ -240,21 +239,29 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
             <div className="fm-kop">Branding <Info>Kies een ontwerp en klik in het 3D-beeld op een wand: het doek komt op die zijde. Weghalen doe je rechts bij de zijde (Geen doek).</Info></div>
             <DoekTegels strook doeken={doeken} waarde={ontw || null} planId={it.plan_id} schrijven={schrijven} metGeen={false} onKies={(id) => setOntw(id || '')} />
           </>}
-          {stap !== 'branding' && schrijven && levs.map((lev) => (
-            <div key={lev}>
-              <div className="fm-kop">{lev || 'Units'}</div>
-              <div className="fm-cb-lijst">
-                {units.filter((e) => (e.leverancier || '') === lev).map((e) => (
-                  <button key={e.id} type="button" draggable className={`fm-cb-kaart${nieuw === e.id ? ' aan' : ''}`} title={`${e.naam} · sleep op het plan`}
-                    onClick={() => setNieuw(e.id)} onDragStart={(ev) => { lijstSleep.current = e; setNieuw(e.id); ev.dataTransfer.setData('text/fm-unit', e.id); ev.dataTransfer.effectAllowed = 'copy'; }} onDragEnd={() => { lijstSleep.current = null; setSleep(null); }}>
-                    <UnitDuim el={e} />
-                    <b>{kortNaam(e)}</b>
-                    <small>{isTrapEl(e) ? 'Trap' : maatTekst(e, eenheid)}</small>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
+          {stap !== 'branding' && schrijven && <>
+            <input className="fm-in" placeholder="Zoeken…" aria-label="Units zoeken" value={zoekU} onChange={(e) => setZoekU(e.target.value)} style={{ width: '100%', marginBottom: 8 }} />
+            {/* Per soort (niet per leverancier): containers en units op lengte, dan trappen en wagens. De leverancier staat bij elke rij. */}
+            {[['Containers en units', (e) => isUnitEl(e)], ['Trappen', (e) => isTrapEl(e)], ['Wagens', (e) => isAutoEl(e)]].map(([kop, past]) => {
+              const z = zoekU.trim().toLowerCase();
+              const l = units.filter((e) => past(e) && (!z || `${e.naam} ${e.leverancier || ''}`.toLowerCase().includes(z))).sort((a, b) => (Number(a.breedte_m) || 0) - (Number(b.breedte_m) || 0) || a.naam.localeCompare(b.naam, 'nl'));
+              if (!l.length) return null;
+              return (
+                <div key={kop}>
+                  <div className="fm-kop">{kop}</div>
+                  <div className="fm-cb-lijst">
+                    {l.map((e) => (
+                      <button key={e.id} type="button" draggable className={`fm-cb-kaart${nieuw === e.id ? ' aan' : ''}`} title={`${e.naam} · sleep op het plan`}
+                        onClick={() => setNieuw(e.id)} onDragStart={(ev) => { lijstSleep.current = e; setNieuw(e.id); ev.dataTransfer.setData('text/fm-unit', e.id); ev.dataTransfer.effectAllowed = 'copy'; }} onDragEnd={() => { lijstSleep.current = null; setSleep(null); }}>
+                        <span className="ic" aria-hidden="true"><UnitDuim el={e} w={48} h={36} /></span>
+                        <span className="tekst"><b>{e.naam}</b><small>{[isTrapEl(e) ? 'Trap' : maatTekst(e, eenheid), e.leverancier].filter(Boolean).join(' · ')}</small></span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </>}
         </aside>
         <div className="fm-ws-zicht">
           {zicht === 'plan' ? (
