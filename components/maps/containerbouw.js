@@ -286,7 +286,12 @@ export function containerTelling(groep) {
 
 // 3D: elke unit een doos met hoekstijlen en een dak; open zijden van schakelunits zonder wand; trappen met bordes.
 // Uitzicht per leverancier: Rob Units = blauw kader en crème golfplaat, Warsco = antraciet kader en lichte sandwichpanelen.
+// Zeecontainer: gegolfde stalen wanden (ribben om de 28 cm), het frame in dezelfde kleur, hoekstukken en aan de kopse
+// kant de deuren met vier sluitstangen. Kleur: eigenschappen.kleur van het element, zwart als de naam dat zegt, anders blauw.
+export const isZeeEl = (el) => /zeecontainer|shipping ?container|dry ?van/i.test(el?.naam || '');
+const donkerder = (hex, f = 0.72) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '#2B2F33'; const n = parseInt(m[1], 16); const c = (v) => Math.round(v * f).toString(16).padStart(2, '0'); return `#${c((n >> 16) & 255)}${c((n >> 8) & 255)}${c(n & 255)}`; };
 export function unitStijl(el) {
+  if (isZeeEl(el)) { const kl = el?.eigenschappen?.kleur || (/zwart|black/i.test(el?.naam || '') ? '#25282C' : '#2457A6'); return { zee: true, kader: donkerder(kl, 0.8), paneel: kl, naad: kl, naadAf: 0.28 }; }
   if (/algeco/i.test(el?.leverancier || '')) return { kader: '#AEB3B8', boven: '#C8102E', paneel: '#F0F1EF', naad: '#D3D6D9', naadAf: 1.0 };
   if (/rob/i.test(el?.leverancier || '')) return { kader: '#1F5FB8', paneel: '#ECE6D3', naad: '#D6CFB9', naadAf: 0.12 };
   return { kader: '#3A4046', paneel: '#E4E3DD', naad: '#C9C8C1', naadAf: 1.1 };
@@ -378,7 +383,28 @@ export function containerPrims(groep, gekozen = null, opties = {}) {
       const a = [a0[0] - n[0] * 0.03, a0[1] - n[1] * 0.03]; const b = [b0[0] - n[0] * 0.03, b0[1] - n[1] * 0.03];
       vlak([[a[0], a[1], za], [b[0], b[1], za], [b[0], b[1], zb], [a[0], a[1], zb]], pan2, 1, { ...data, zijde: zijdeVan[z] || z }); // zijde: voor branding door op de wand te klikken
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]); const nr = Math.max(1, Math.round(l / st.naadAf));
+      if (st.zee) {
+        // Gegolfde wand: ribben van 13 cm breed en 4 cm diep, om de 28 cm, in de kleur van de wand (het licht maakt het reliëf).
+        const langsX = Math.abs(n[1]) > 0.5; const dRib = langsX ? [0.13, 0.04] : [0.04, 0.13]; const kl = br.kleur || pan;
+        for (let k = 0; k < nr; k++) { const f = (k + 0.5) / nr; const q = [a[0] + (b[0] - a[0]) * f + n[0] * 0.02, a[1] + (b[1] - a[1]) * f + n[1] * 0.02]; balk([q[0], q[1], za + 0.02], [q[0], q[1], zb - 0.02], dRib, kl); }
+        continue;
+      }
       for (let k = 1; k < nr; k++) { const f = k / nr; const q = [a[0] + (b[0] - a[0]) * f + n[0] * 0.005, a[1] + (b[1] - a[1]) * f + n[1] * 0.005]; balk([q[0], q[1], za], [q[0], q[1], zb], [st.naadAf < 0.5 ? 0.035 : 0.02, st.naadAf < 0.5 ? 0.02 : 0.012], st.naad, { mat: 'mat' }); }
+    }
+    if (st.zee) {
+      // Hoekstukken (corner castings) en de deuren aan de kopse kant: middennaad en vier verzinkte sluitstangen met hendels.
+      for (const [x, y] of [[x0 + h, y0 + h], [x1 - h, y0 + h], [x1 - h, y1 - h], [x0 + h, y1 - h]]) for (const zz of [z0 + 0.09, z1 - 0.09]) prims.push({ k: 'doos', p: mp([x, y, zz]), s: [0.19, 0.19, 0.18], kl: '#2B2F33' });
+      const langX = x1 - x0 >= y1 - y0; const dz = langX ? 'R' : 'A';
+      if (!open.has(dz) && !glasZ.has(dz)) {
+        const [a0, b0, n] = W[dz]; const Wd = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]); const u = [(b0[0] - a0[0]) / Wd, (b0[1] - a0[1]) / Wd];
+        const Pt = (f, uit) => [a0[0] + u[0] * Wd * f + n[0] * uit, a0[1] + u[1] * Wd * f + n[1] * uit];
+        const dS = langX ? [0.035, 0.035] : [0.035, 0.035];
+        const m = Pt(0.5, 0.05); balk([m[0], m[1], za], [m[0], m[1], zb], langX ? [0.05, 0.03] : [0.03, 0.05], '#1F2226');
+        for (const f of [0.14, 0.34, 0.66, 0.86]) {
+          const q = Pt(f, 0.08); balk([q[0], q[1], za + 0.04], [q[0], q[1], zb - 0.04], dS, '#C9CDD2');
+          const hz = za + 0.95; const q2 = Pt(f + (f < 0.5 ? 0.06 : -0.06), 0.1); balk([q[0], q[1], hz], [q2[0], q2[1], hz], [0.03, 0.03], '#C9CDD2');
+        }
+      }
     }
     // Deuren en ramen (vast per unit, zoals de leverancier ze levert).
     if (g.T) for (const o of g.it?.velden?.gevel || g.el?.eigenschappen?.gevel || []) {
