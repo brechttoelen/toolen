@@ -277,6 +277,9 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: window.innerWidth < 640 ? 80 : 140 }), 'bottom-left');
     map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: true, showAccuracyCircle: true, positionOptions: { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 } }), 'bottom-right');
     // Startbeeld van de link (zoals de afzender het instelde), anders alles in beeld.
+    // Vastgezet kader: binnen de grens in- en uitzoomen en schuiven, niet verder.
+    const gr = data.link?.opties?.grens;
+    if (Array.isArray(gr) && gr.length === 4 && gr.every((v) => Number.isFinite(Number(v)))) map.setMaxBounds([[Number(gr[0]), Number(gr[1])], [Number(gr[2]), Number(gr[3])]]);
     const sb = data.link?.opties?.beeld;
     const bw = bewaard.current?.beeld;
     if (bw && Array.isArray(bw.c)) map.jumpTo({ center: bw.c, zoom: Number(bw.z) || 16, bearing: Number(bw.b) || 0 });

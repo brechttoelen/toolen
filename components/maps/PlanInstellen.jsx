@@ -13,6 +13,7 @@ import { kader as bbox } from './geo';
 import { basisStijl, registreerProtocollen, zetOndergrond, klapBronvermeldingIn } from './ondergronden';
 import { kaartLagen, naarGeojson, zorgVoorPatronen } from './stijl';
 import { zoekPast } from '../ZoekVeld';
+import { Schakelaar } from './paneelstijl';
 
 const ZONDER = 'Zonder map';
 const ONDERGRONDEN = [['luchtfoto', 'Luchtfoto'], ['stratenkaart', 'Stratenkaart'], ['lijntekening', 'Lijntekening']];
@@ -49,6 +50,8 @@ export default function PlanInstellen({ plan, lagen, items, elementenMap, ontvan
   const [elKiezer, setElKiezer] = useState(false);
   const [elQ, setElQ] = useState('');
   const [uit, setUit] = useState(() => (waarde.beeld ? 'zelf' : 'parcours'));
+  const [vast, setVast] = useState(() => Array.isArray(waarde.grens));
+  const kaderRef = useRef(null);
   const [ond, setOnd] = useState(waarde.ondergrond || (plan.basiskaart === 'stratenkaart' ? 'stratenkaart' : plan.basiskaart === 'lijntekening' ? 'lijntekening' : 'luchtfoto'));
   const [inst, setInst] = useState(() => ({ papier: 'A3', orientatie: 'liggend', titelblok: true, legende: true, maten: false, dimmen: 0, dpi: 200, ...(waarde.inst || {}) }));
   const zetInst = (p) => setInst((i) => ({ ...i, ...p }));
@@ -128,11 +131,18 @@ export default function PlanInstellen({ plan, lagen, items, elementenMap, ontvan
     let beeld;
     if (uit === 'nu' && zicht?.beeld?.c) beeld = zicht.beeld;
     else if (uit === 'zelf' && map) { const c = map.getCenter(); beeld = { c: [c.lng, c.lat], z: map.getZoom(), b: map.getBearing() }; }
-    const { fase: _f, ...rest } = waarde;
+    // Vastgezet: de grens is het gestippelde kader op de kaart (west, zuid, oost, noord); daarbuiten kan de ontvanger niet.
+    let grens;
+    if (vast && map && kaderRef.current) {
+      const kr = kaderRef.current.getBoundingClientRect(); const mr = map.getContainer().getBoundingClientRect();
+      const hk = [[kr.left, kr.top], [kr.right, kr.top], [kr.right, kr.bottom], [kr.left, kr.bottom]].map(([x, y]) => map.unproject([x - mr.left, y - mr.top]));
+      grens = [Math.min(...hk.map((q) => q.lng)), Math.min(...hk.map((q) => q.lat)), Math.max(...hk.map((q) => q.lng)), Math.max(...hk.map((q) => q.lat))];
+    }
+    const { fase: _f, grens: _g, ...rest } = waarde;
     onBewaar({
       ...rest, naam: naam.trim() || waarde.naam || 'Plan', ...keuze,
       verberg_elementen: verbergEl.length ? verbergEl : undefined,
-      beeld, ondergrond: ond,
+      beeld, ondergrond: ond, grens,
       inst: { ...(waarde.inst || {}), ...inst, ondergrond: inst.ondergrond || (ond === 'stratenkaart' ? 'lijntekening' : ond), schaal: null, centrum: undefined },
     });
     onSluit();
@@ -220,6 +230,7 @@ export default function PlanInstellen({ plan, lagen, items, elementenMap, ontvan
                   <button key={k} className={`pi-kaartje ${seg(uit === k)}`} aria-pressed={uit === k} onClick={() => setUit(k)}><b>{n}</b><span>{s}</span></button>
                 ))}
               </div>
+              <Schakelaar label="Kaart vastzetten op het kader" aan={vast} onWissel={setVast} />
               <div className="pi-groep"><b>Ondergrond</b>
                 <div className="pi-seg">{ONDERGRONDEN.map(([k, n]) => <button key={k} className={seg(ond === k)} aria-pressed={ond === k} onClick={() => setOnd(k)}>{n}</button>)}</div>
               </div>
@@ -242,7 +253,7 @@ export default function PlanInstellen({ plan, lagen, items, elementenMap, ontvan
         </aside>
         <div className="pi-kaart">
           <div ref={vakRef} style={{ position: 'absolute', inset: 0 }} />
-          <div className="pi-kader" aria-hidden><span>Wat ze eerst zien</span></div>
+          <div ref={kaderRef} className="pi-kader" aria-hidden><span>{vast ? 'Vast kader: hierbuiten kunnen ze niet' : 'Wat ze eerst zien'}</span></div>
         </div>
       </div>
     </div>
