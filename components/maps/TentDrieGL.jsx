@@ -130,8 +130,8 @@ function bouw(T, prims, laad) {
   const netMat = (soort = 'lak', kl = '#C8CDD2') => {
     const k = `${soort}|${kl}`; if (netMats.has(k)) return netMats.get(k);
     const z = T.DoubleSide; let m;
-    if (soort === 'lak') m = new T.MeshPhysicalMaterial({ color: kl, metalness: 0.55, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.4, side: z });
-    else if (soort === 'glas') m = new T.MeshPhysicalMaterial({ color: kl || '#0B1220', metalness: 0.2, roughness: 0.04, clearcoat: 1, envMapIntensity: 2.2, transparent: true, opacity: 0.88, side: z });
+    if (soort === 'lak') m = new T.MeshPhysicalMaterial({ color: kl, metalness: 0.25, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.2, side: z });
+    else if (soort === 'glas') m = new T.MeshPhysicalMaterial({ color: kl || '#0B1220', metalness: 0.2, roughness: 0.04, clearcoat: 1, envMapIntensity: 1.8, side: z }); // getint glas, niet doorzichtig: geen holle wagen
     else if (soort === 'licht') m = new T.MeshStandardMaterial({ color: kl, emissive: kl, emissiveIntensity: 0.9, roughness: 0.2, side: z });
     else if (soort === 'velg') m = new T.MeshStandardMaterial({ color: kl, metalness: 0.85, roughness: 0.28, envMapIntensity: 1.5, side: z });
     else if (soort === 'rubber') m = new T.MeshStandardMaterial({ color: kl, metalness: 0, roughness: 0.92, side: z });

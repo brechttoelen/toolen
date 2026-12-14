@@ -290,8 +290,8 @@ export function containerTelling(groep) {
 // kant de deuren met vier sluitstangen. Kleur: eigenschappen.kleur van het element, zwart als de naam dat zegt, anders blauw.
 export const isZeeEl = (el) => /zeecontainer|shipping ?container|dry ?van/i.test(el?.naam || '');
 const donkerder = (hex, f = 0.72) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '#2B2F33'; const n = parseInt(m[1], 16); const c = (v) => Math.round(v * f).toString(16).padStart(2, '0'); return `#${c((n >> 16) & 255)}${c((n >> 8) & 255)}${c(n & 255)}`; };
-export function unitStijl(el) {
-  if (isZeeEl(el)) { const kl = el?.eigenschappen?.kleur || (/zwart|black/i.test(el?.naam || '') ? '#25282C' : '#2457A6'); return { zee: true, kader: donkerder(kl, 0.8), paneel: kl, naad: kl, naadAf: 0.28 }; }
+export function unitStijl(el, eigenKleur = null) {
+  if (isZeeEl(el)) { const kl = eigenKleur || el?.eigenschappen?.kleur || (/zwart|black/i.test(el?.naam || '') ? '#25282C' : '#2457A6'); return { zee: true, kader: donkerder(kl, 0.8), paneel: kl, naad: kl, naadAf: 0.28 }; }
   if (/algeco/i.test(el?.leverancier || '')) return { kader: '#AEB3B8', boven: '#C8102E', paneel: '#F0F1EF', naad: '#D3D6D9', naadAf: 1.0 };
   if (/rob/i.test(el?.leverancier || '')) return { kader: '#1F5FB8', paneel: '#ECE6D3', naad: '#D6CFB9', naadAf: 0.12 };
   return { kader: '#3A4046', paneel: '#E4E3DD', naad: '#C9C8C1', naadAf: 1.1 };
@@ -318,7 +318,8 @@ export function containerPrims(groep, gekozen = null, opties = {}) {
       // Trap onder een vrije hoek: in zijn eigen kader (klimt naar +x), geen leuning aan de kant waar een unit tegen staat.
       naar = ([x, y, z]) => { const q = g0.T([x, y]); return [q[0], q[1], z]; };
       const tegenFn = (y, k) => { const m = g0.T([g0.Lu / 2, k ? g0.Bu + 0.1 : -0.1]); return groep.some((o) => !o.trap && !o.auto && o.hk && puntBij(m, o.hk) < 0.2); };
-      trapPrims({ ...g0, x0: 0, y0: 0, x1: g0.Lu, y1: g0.Bu }, { vlak, balk, GALVA, ROOSTER, data: { unit: g0.it.id, sleep: true }, tegenFn });
+      const kop = g0.T([g0.Lu + 0.1, g0.Bu / 2]); const kopTegen = groep.some((o) => !o.trap && !o.auto && o.hk && puntBij(kop, o.hk) < 0.2);
+      trapPrims({ ...g0, x0: 0, y0: 0, x1: g0.Lu, y1: g0.Bu }, { vlak, balk, GALVA, ROOSTER, data: { unit: g0.it.id, sleep: true }, tegenFn, kopTegen });
       continue;
     }
     const vrij = g0.vrij && !g0.trap && g0.T;
@@ -332,11 +333,15 @@ export function containerPrims(groep, gekozen = null, opties = {}) {
       // De trap wordt langs zijn lange as getekend (u van laag naar bordes, w dwars) en daarna in het kader gezet.
       const M = ([u, w, z]) => { const u2 = terug ? (langY ? y0 + y1 : x0 + x1) - u : u; return langY ? [w, u2, z] : [u2, w, z]; };
       const g2 = langY ? { ...g, x0: y0, x1: y1, y0: x0, y1: x1 } : g;
-      trapPrims(g2, { vlak: (w, ...r) => vlak(w.map(M), ...r), balk: (a, b, ...r) => balk(M(a), M(b), ...r), GALVA, ROOSTER, data, groep: langY ? groep.map((u) => ({ ...u, x0: u.y0, x1: u.y1, y0: u.x0, y1: u.x1 })) : groep });
+      // Kop van het bordes in het echte kader: staat daar een unit tegen, dan is dat de doorgang (geen leuning).
+      const kopTegen = groep.some((o) => { if (o.trap || o.auto) return false; if (langY) { const yk = terug ? y0 : y1; return Math.abs((terug ? o.y1 : o.y0) - yk) < 0.12 && Math.min(o.x1, x1) - Math.max(o.x0, x0) > 0.3; } const xk = terug ? x0 : x1; return Math.abs((terug ? o.x1 : o.x0) - xk) < 0.12 && Math.min(o.y1, y1) - Math.max(o.y0, y0) > 0.3; });
+      trapPrims(g2, { vlak: (w, ...r) => vlak(w.map(M), ...r), balk: (a, b, ...r) => balk(M(a), M(b), ...r), GALVA, ROOSTER, data, groep: langY ? groep.map((u) => ({ ...u, x0: u.y0, x1: u.y1, y0: u.x0, y1: u.x1 })) : groep, kopTegen });
       continue;
     }
-    const H = g.H; const z1 = z0 + H; const aan = gekozen === g.it.id; const st = unitStijl(g.el);
-    const pan = aan ? '#D3E2F5' : st.paneel; const KADER2 = st.kader;
+    const H = g.H; const z1 = z0 + H; const aan = gekozen === g.it.id; const st = unitStijl(g.el, g.it?.velden?.branding?.kleur);
+    // Eigen kleur van de unit: wanden, kader, hoekstijlen en dak (bij een zeecontainer het kader een tint donkerder, zoals echt).
+    const eigenKl = g.it?.velden?.branding?.kleur || null;
+    const pan = aan ? '#D3E2F5' : st.paneel; const KADER2 = eigenKl ? (st.zee ? donkerder(eigenKl, 0.85) : eigenKl) : st.kader; const DAK2 = eigenKl || (st.zee ? st.kader : DAK);
     const open = new Set(vrij ? [] : openInGroep(g));
     const P = 0.16; const h = P / 2; // hoekstijl 16 × 16 cm
     const ONDER = 0.2; const BOVEN = 0.24; // onder- en bovenframe
@@ -346,9 +351,9 @@ export function containerPrims(groep, gekozen = null, opties = {}) {
     for (const [x, y] of [[x0 + h, y0 + h], [x1 - h, y0 + h], [x1 - h, y1 - h], [x0 + h, y1 - h]]) balk([x, y, z0], [x, y, z1], [P, P], KADER2);
     // Onder- en bovenframe rondom (bij een open schakelzijde ook: het frame blijft).
     const rand = [[[x0, y0 + h], [x1, y0 + h], 'V'], [[x1 - h, y0], [x1 - h, y1], 'R'], [[x1, y1 - h], [x0, y1 - h], 'A'], [[x0 + h, y1], [x0 + h, y0], 'L']];
-    for (const [a, b] of rand) { balk([a[0], a[1], z0 + ONDER / 2], [b[0], b[1], z0 + ONDER / 2], [P, ONDER], KADER2); balk([a[0], a[1], z1 - BOVEN / 2], [b[0], b[1], z1 - BOVEN / 2], [P, BOVEN], st.boven || KADER2); }
+    for (const [a, b] of rand) { balk([a[0], a[1], z0 + ONDER / 2], [b[0], b[1], z0 + ONDER / 2], [P, ONDER], KADER2); balk([a[0], a[1], z1 - BOVEN / 2], [b[0], b[1], z1 - BOVEN / 2], [P, BOVEN], eigenKl ? KADER2 : st.boven || KADER2); }
     // Dak: iets onder de bovenrand, met een lichte goot.
-    vlak([[x0 + P, y0 + P, z1 - 0.06], [x1 - P, y0 + P, z1 - 0.06], [x1 - P, y1 - P, z1 - 0.06], [x0 + P, y1 - P, z1 - 0.06]], DAK, 1, dataDak);
+    vlak([[x0 + P, y0 + P, z1 - 0.06], [x1 - P, y0 + P, z1 - 0.06], [x1 - P, y1 - P, z1 - 0.06], [x0 + P, y1 - P, z1 - 0.06]], DAK2, 1, dataDak);
     // Vloer binnen (zichtbaar bij open zijden).
     vlak([[x0 + P, y0 + P, z0 + ONDER], [x1 - P, y0 + P, z0 + ONDER], [x1 - P, y1 - P, z0 + ONDER], [x0 + P, y1 - P, z0 + ONDER]], '#7C7A73', 1, data);
     // Wandpanelen tussen de frames, met de verticale naden van de sandwichpanelen (± 1,1 m).
@@ -510,19 +515,20 @@ export function containerPrims(groep, gekozen = null, opties = {}) {
 // Wagen: gladde carrosserie uit doorsneden (silhouet per model), ruiten, zwevend dak, lichtbalken, wielen met velgen.
 // Sleutelprofielen: [plaats langs de lengte (0 = achter), onderkant, gordellijn, dak, breedte (deel van de halve breedte)] in m voor een wagen van 1,66 m hoog.
 const AUTO_SILHOUET = {
-  suv: [[0, 0.42, 0.62, 0.62, 0.8], [0.02, 0.35, 0.8, 0.8, 0.92], [0.06, 0.31, 0.9, 0.93, 0.98], [0.12, 0.29, 0.95, 1.32, 1], [0.19, 0.28, 0.96, 1.58, 1], [0.32, 0.27, 0.97, 1.65, 1],
-    [0.55, 0.27, 0.98, 1.66, 1], [0.66, 0.28, 0.99, 1.55, 1], [0.77, 0.3, 1.0, 1.08, 1], [0.87, 0.31, 0.97, 1.0, 0.99], [0.95, 0.33, 0.9, 0.92, 0.96], [0.985, 0.37, 0.78, 0.78, 0.9], [1, 0.42, 0.62, 0.62, 0.82]],
+  // SUV (Leapmotor C10): bijna rechte achterklep, lange vlakke daklijn, steile voorruit, korte vlakke motorkap, stompe neus.
+  suv: [[0, 0.45, 0.8, 0.8, 0.86], [0.015, 0.36, 0.97, 0.97, 0.94], [0.04, 0.32, 1.05, 1.2, 0.98], [0.08, 0.3, 1.05, 1.56, 0.99], [0.13, 0.29, 1.05, 1.65, 1], [0.3, 0.28, 1.05, 1.68, 1],
+    [0.6, 0.28, 1.05, 1.67, 1], [0.68, 0.29, 1.05, 1.58, 1], [0.78, 0.3, 1.05, 1.05, 1], [0.87, 0.31, 0.99, 1.05, 1], [0.95, 0.33, 0.95, 0.96, 0.98], [0.985, 0.38, 0.86, 0.86, 0.93], [1, 0.44, 0.74, 0.74, 0.86]],
   stad: [[0, 0.4, 0.66, 0.66, 0.84], [0.02, 0.34, 0.88, 0.9, 0.94], [0.06, 0.3, 0.92, 1.42, 0.99], [0.12, 0.28, 0.93, 1.62, 1], [0.5, 0.27, 0.95, 1.65, 1],
     [0.62, 0.28, 0.96, 1.56, 1], [0.76, 0.3, 0.98, 1.06, 1], [0.86, 0.31, 0.93, 0.96, 0.98], [0.95, 0.34, 0.84, 0.86, 0.94], [0.985, 0.38, 0.72, 0.72, 0.88], [1, 0.42, 0.6, 0.6, 0.8]],
 };
-const KLEUR_AUTO = { T03: '#D9DEE3', B10: '#A7B6C2', C10: '#5B6B78' };
+const KLEUR_AUTO = { T03: '#D9DEE3', B10: '#A7B6C2', C10: '#E4E6E8' };
 function autoPrims(g, { net, data, aan }) {
   const { x0, y0, x1, y1 } = g; const z0 = g.z0 || 0;
   const langX = x1 - x0 >= y1 - y0; const L = langX ? x1 - x0 : y1 - y0; const B = langX ? y1 - y0 : x1 - x0;
   const sz = Math.max(1.2, Number(g.H) || 1.66) / 1.66; const hb = B / 2;
   const P = (u, w, z) => (langX ? [x0 + u, y0 + hb + w, z0 + z] : [x0 + hb + w, y0 + u, z0 + z]); // u langs (voorkant = +), w vanaf de as
   const variant = String(g.el?.eigenschappen?.variant || g.el?.naam || '');
-  const LAK = aan ? '#93C5FD' : g.el?.eigenschappen?.kleur_3d || KLEUR_AUTO[(variant.match(/[A-Z]\d{2}/) || [])[0]] || '#C8CDD2';
+  const LAK = aan ? '#93C5FD' : g.it?.velden?.branding?.kleur || g.el?.eigenschappen?.kleur_3d || KLEUR_AUTO[(variant.match(/[A-Z]\d{2}/) || [])[0]] || '#C8CDD2';
   const sleutels = /T03/.test(variant) || L < 4 ? AUTO_SILHOUET.stad : AUTO_SILHOUET.suv;
   // Stations: dichter bij de uiteinden; waarden lineair tussen de sleutels en daarna twee keer uitgevlakt.
   const N = 34; const fs = Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos((Math.PI * i) / (N - 1)));
@@ -548,18 +554,19 @@ function autoPrims(g, { net, data, aan }) {
         const basis = G.pos.length;
         for (const R of [ringen[i], ringen[i + 1]]) for (let k = a; k <= b; k++) G.pos.push(P(R.u, s * R.r[k][0], R.r[k][1]));
         const n = b - a + 1;
-        for (let k = 0; k < n - 1; k++) G.idx.push(basis + k, basis + n + k, basis + n + k + 1, basis + k, basis + n + k + 1, basis + k + 1);
+        // Gespiegelde kant: omgekeerde draairichting, zodat beide flanken naar buiten wijzen (anders valt één kant weg in de AO- en schaduwpas).
+        for (let k = 0; k < n - 1; k++) { const A = basis + k; const B2 = basis + n + k; const C = basis + n + k + 1; const D = basis + k + 1; if (s < 0) G.idx.push(A, B2, C, A, C, D); else G.idx.push(A, C, B2, A, D, C); }
       }
     }
     for (const G of groepen.values()) net(G.pos, G.idx, G.kl, G.soort, data);
   };
   strook(0, 1, () => ['kunststof', '#1F2329']); // dorpel en onderbumper
   strook(1, 4, () => ['lak', LAK]);
-  strook(4, 6, (r1, r2) => (r1.kas + r2.kas > 0.6 ? ['glas', '#0E1520'] : ['lak', LAK]));
+  strook(4, 6, (r1, r2) => (r1.kas + r2.kas > 0.9 ? ['glas', '#0E1520'] : ['lak', LAK]));
   // Dak: motorkap en koffer in lak, de overgangen (voor- en achterruit) in glas, het dak zelf in lak of de dakkleur.
   const DAK = g.el?.eigenschappen?.kleur_dak || LAK;
   strook(6, M - 1, (r1, r2) => {
-    if (r1.kas <= 0.05 && r2.kas <= 0.05) return ['lak', LAK];
+    if (r1.kas <= 0.06 && r2.kas <= 0.06) return ['lak', LAK];
     if (r1.kas >= 0.95 && r2.kas >= 0.95) return DAK === LAK ? ['lak', LAK] : ['kunststof', DAK];
     return ['glas', '#0E1520'];
   });
@@ -582,6 +589,24 @@ function autoPrims(g, { net, data, aan }) {
     const pos = [P(u, w0, z), P(u, w1, z + 0.02), P(u, w1, z + 0.12), P(u, w0, z + 0.1), P(u - 0.12, w0, z + 0.02), P(u - 0.1, w1, z + 0.04), P(u - 0.1, w1, z + 0.11), P(u - 0.12, w0, z + 0.09)];
     net(pos, [0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1, 3, 2, 6, 3, 6, 7, 1, 5, 6, 1, 6, 2], LAK, 'lak'); };
   spiegel(-1); spiegel(1);
+  // Kleine doos (als mesh) voor details: dakrails, deurnaden, handgrepen, zwarte dorpelbekleding.
+  const blok = (u0, u1, w0, w1, z0b, z1b, kl, soort = 'kunststof') => { const c = [[u0, w0, z0b], [u1, w0, z0b], [u1, w1, z0b], [u0, w1, z0b], [u0, w0, z1b], [u1, w0, z1b], [u1, w1, z1b], [u0, w1, z1b]].map(([u, w, z]) => P(u, w, z));
+    net(c, [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7], kl, soort, data); };
+  if (sleutels === AUTO_SILHOUET.suv) {
+    const zt = 1.68 * sz; // dakrails, laag en zwart
+    for (const s of [-1, 1]) blok(0.2 * L, 0.58 * L, s * hb * 0.64, s * hb * 0.69, zt - 0.03, zt + 0.012, '#15181C');
+  }
+  const zBelt = (sleutels === AUTO_SILHOUET.suv ? 1.05 : 0.95) * sz;
+  for (const s of [-1, 1]) {
+    const w = s * (hb + 0.003);
+    // Deurnaden (voor- en achterdeur) en verzonken handgrepen.
+    for (const f of [0.38, 0.6, 0.79]) blok(f * L - 0.006, f * L + 0.006, w, w + s * 0.002, 0.42 * sz, zBelt - 0.03, '#2A2E33');
+    for (const f of [0.45, 0.67]) blok(f * L, f * L + 0.2, w, w + s * 0.006, zBelt - 0.1, zBelt - 0.075, '#3A3F45');
+    // Zwarte dorpelbekleding tussen de wielen.
+    blok(0.25 * L, 0.72 * L, w, w + s * 0.01, 0.3 * sz, 0.4 * sz, '#16191D');
+  }
+  // Doorlopende achterlichtbalk.
+  { const R = ringen[1]; const w = R.r[3][0] * 0.9; const z = 0.98 * sz; net([P(R.u - 0.01, -w, z), P(R.u - 0.01, w, z), P(R.u - 0.01, w, z + 0.04), P(R.u - 0.01, -w, z + 0.04)], [0, 1, 2, 0, 2, 3], '#DC2626', 'licht'); }
   // Wielen: band (gladde torus-doorsnede), velg met vijf spaken, naaf; zwarte wielkastrand op de flank.
   const R0 = (/T03/.test(variant) ? 0.3 : 0.355) * sz; const S = 28; const bw = 0.23;
   for (const f of [0.17, 0.8]) {
@@ -609,7 +634,7 @@ function autoPrims(g, { net, data, aan }) {
 }
 
 // Buitentrap met bordes (gegalvaniseerd): trap langs x van x0 tot het bordes, bordes van 1,4 m tegen x1.
-function trapPrims(g, { vlak, balk, GALVA, ROOSTER, data, groep = [], tegenFn = null }) {
+function trapPrims(g, { vlak, balk, GALVA, ROOSTER, data, groep = [], tegenFn = null, kopTegen = false }) {
   const { x0, y0, x1, y1 } = g;
   // De kant tegen de units krijgt geen leuning.
   const tegen = tegenFn || ((y, k) => groep.some((o) => !o.trap && Math.abs((k ? o.y0 : o.y1) - y) < 0.12 && Math.min(o.x1, x1) - Math.max(o.x0, x0) > 0.3)); const z0 = g.z0 || 0; const H = Math.max(1, g.H || 3.2); const ztop = z0 + H;
@@ -639,6 +664,13 @@ function trapPrims(g, { vlak, balk, GALVA, ROOSTER, data, groep = [], tegenFn = 
     balk([xs, y, ztop + LH], [x1, y, ztop + LH], [0.045, 0.045], GALVA); balk([xs, y, ztop + LH * 0.5], [x1, y, ztop + LH * 0.5], [0.03, 0.03], GALVA);
     balk([x1 - 0.03, y, ztop], [x1 - 0.03, y, ztop + LH], [0.04, 0.04], GALVA);
     balk([xs, y, ztop + 0.05], [x1, y, ztop + 0.05], [0.01, 0.1], GALVA); // schopplint
+  }
+  // Kop van het bordes: ook een leuning, tenzij daar een unit tegen staat (dan is dat de doorgang).
+  if (!kopTegen) {
+    const x = x1 - 0.03; const ya = y0 + 0.03; const yb = y1 - 0.03;
+    for (const yy of [ya, (ya + yb) / 2, yb]) balk([x, yy, ztop], [x, yy, ztop + LH], [0.04, 0.04], GALVA);
+    balk([x, ya, ztop + LH], [x, yb, ztop + LH], [0.045, 0.045], GALVA); balk([x, ya, ztop + LH * 0.5], [x, yb, ztop + LH * 0.5], [0.03, 0.03], GALVA);
+    balk([x, ya, ztop + 0.05], [x, yb, ztop + 0.05], [0.01, 0.1], GALVA);
   }
 }
 

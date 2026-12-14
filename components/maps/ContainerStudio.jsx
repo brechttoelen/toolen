@@ -293,6 +293,19 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
               {ZIJDEN.map(([z, n]) => { const p = plekNaastG(g, elNieuw, z); const te = z === 'O' && g.v + 2 > stapelMax(g.el); return <button key={z} type="button" className="fm-knop klein" title={`${kortNaam(elNieuw)} ${n.toLowerCase()}`} disabled={!p || !vrij(p) || te} onClick={() => plaats(elNieuw, p)}>{n}</button>; })}
             </div>}
             {vrijBoven && <Schakelaar label="Dakterras met balustrade" aan={terras} onWissel={(aan) => onActie('unit-terras', { _it: g.it.id, aan })} />}
+            {!g.trap && stap !== 'nakijken' && (() => {
+              // Kleur van de hele unit (wanden, kader, hoekstijlen, dak) of van de wagen.
+              const br = g.it.velden?.branding || {}; const zet = (w) => onActie('unit-branding', { _it: g.it.id, branding: { ...br, ...w } });
+              const std = g.auto ? (g.el?.eigenschappen?.kleur_3d || g.el?.eigenschappen?.kleur || '#E4E6E8') : (unitStijl(g.el).paneel || '#E4E3DD');
+              return (
+                <Blok titel="Kleur" open={!!br.kleur} key={`kl-${g.it.id}`}>
+                  <label className="fm-veld">{g.auto ? 'Lak' : 'Kleur unit'}
+                    <input type="color" className="fm-cb-kleur" value={br.kleur || std} onChange={(e) => zet({ kleur: e.target.value })} />
+                  </label>
+                  {br.kleur && <button type="button" className="fm-knop vol" onClick={() => zet({ kleur: null })}>Standaardkleur</button>}
+                </Blok>
+              );
+            })()}
             {bovenste && trap && <div className="fm-cb-zijden">
               {[['V', 'Voor'], ['A', 'Achter'], ['L', 'Kop links'], ['R', 'Kop rechts']].map(([z, n]) => <button key={z} type="button" className={`fm-knop klein${trapZijde === z ? ' zwart' : ''}`} onClick={() => setTrapZijde(z)}>Trap {n.toLowerCase()}</button>)}
               {(trapZijde === 'L' || trapZijde === 'R' ? [['V', 'bordes voor'], ['A', 'bordes achter']] : [['L', 'links'], ['R', 'rechts']]).map(([k, n]) => { const p = plekTrap(g, trap, trapZijde, k); return <button key={k} type="button" className="fm-knop klein" disabled={!vrij(p)} onClick={() => plaats(trap, p, p.q || 0)}>{trapZijde === 'L' || trapZijde === 'R' ? `Plaatsen, ${n}` : `Trap ${n}`}</button>; })}
@@ -301,10 +314,6 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
               const br = g.it.velden?.branding || {}; const zet = (w) => onActie('unit-branding', { _it: g.it.id, branding: { ...br, ...w } });
               return (
                 stap === 'nakijken' ? null : <Blok titel="Branding" open={stap === 'branding' || Object.values(br).some(Boolean)} key={`br-${stap}`}>
-                  <label className="fm-sub" style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '6px 0' }}>Kleur wanden
-                    <input type="color" value={br.kleur || '#E4E3DD'} onChange={(e) => zet({ kleur: e.target.value })} />
-                    {br.kleur && <button type="button" className="fm-knop klein" onClick={() => zet({ kleur: null })}>Standaard</button>}
-                  </label>
                   {[['V', 'Voor', g.Lu], ['A', 'Achter', g.Lu], ['L', 'Links', g.Bu], ['R', 'Rechts', g.Bu]].map(([z, n, m]) => (
                     <label key={z} className="fm-veld">{n} · {maat(m, eenheid)}
                       <select value={br[z] || ''} onChange={(e) => zet({ [z]: e.target.value || null })}>
