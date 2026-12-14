@@ -1,3 +1,22 @@
+// Draait de groep rond de verticale as zodat de kleinste omhullende rechthoek van boven recht staat, met de lange
+// zijde langs x. Hoeken per graad; enkel een deel van de punten (hoogstens 4000) om het snel te houden.
+export function rechtZetten(T, groep) {
+  groep.updateMatrixWorld(true); const pts = []; const v = new T.Vector3();
+  groep.traverse((o) => { const a = o.isMesh && o.geometry?.attributes?.position; if (!a) return; const stap = Math.max(1, Math.floor(a.count / 400)); for (let i = 0; i < a.count; i += stap) { v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); pts.push([v.x, v.z]); } });
+  const p2 = pts.length > 4000 ? pts.filter((_, i) => i % Math.ceil(pts.length / 4000) === 0) : pts; if (p2.length < 3) return 0;
+  let best = null;
+  for (let g = 0; g < 180; g += 1) {
+    const r = (g * Math.PI) / 180; const c = Math.cos(r); const s = Math.sin(r); let x0 = Infinity; let x1 = -Infinity; let z0 = Infinity; let z1 = -Infinity;
+    for (const [x, z] of p2) { const xr = x * c - z * s; const zr = x * s + z * c; if (xr < x0) x0 = xr; if (xr > x1) x1 = xr; if (zr < z0) z0 = zr; if (zr > z1) z1 = zr; }
+    const opp = (x1 - x0) * (z1 - z0); if (!best || opp < best.opp - 1e-6) best = { g, opp, lx: x1 - x0, lz: z1 - z0 };
+  }
+  // Rotatie met hoek g rond y (van boven gezien); als de lange zijde dan langs z ligt, nog 90° erbij.
+  let hoek = best.g + (best.lz > best.lx + 1e-6 ? 90 : 0); if (hoek > 90) hoek -= 180;
+  if (Math.abs(hoek) < 0.5) return 0;
+  groep.rotation.y += (-hoek * Math.PI) / 180; groep.updateMatrixWorld(true);
+  return hoek;
+}
+
 // Eén nette PDF van een bouwer (tent of stelling): blad 1 met de 3D-weergave en het grondplan, blad 2 met de vier
 // aanzichten. Alles komt uit dezelfde 3D-scène als in de bouwer: orthografische zichten met maatlijnen die uit de
 // staanders (palen, spanten, stellingstaanders) volgen, plus de belangrijkste hoogtes.
@@ -140,6 +159,9 @@ export async function bouwerPdf({ titel, sub = '', soort = 'tent', maakGroep, ho
   const rend = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); rend.setPixelRatio(1); rend.outputColorSpace = T.SRGBColorSpace; rend.shadowMap.enabled = true; rend.shadowMap.type = T.PCFSoftShadowMap;
   try {
     const groep = await maakGroep(T);
+    // Altijd de langste zijde horizontaal: de constructie zo draaien dat haar kleinste omhullende rechthoek (van boven)
+    // recht staat en de lange kant langs x loopt. Zo staat een schuin geplaatste truss recht op het grondplan.
+    rechtZetten(T, groep);
     // 3D: met grond en schaduw.
     const w3 = wereld(T); for (const o of w3.scene.children.filter((x) => x.name === 'raster')) w3.scene.remove(o); /* geen raster op papier */ if (soort !== 'stelling') { const { sfeer } = await import('./TentDrieGL'); await sfeer(T, rend, w3); } w3.scene.add(groep); const { c, r } = omkader(T, w3, groep); if (soort !== 'stelling') { const { zonLaag } = await import('./TentDrieGL'); zonLaag(w3, c, r); }
     const cam = new T.PerspectiveCamera(32, 1.5, 0.1, 2000); standpunt(cam, c, r, 32, 24, 0.66);
