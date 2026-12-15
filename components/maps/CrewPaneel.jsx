@@ -25,64 +25,97 @@ function Bezetting({ bezet, nodig }) {
   return <span style={{ color: kleur, fontWeight: 600, whiteSpace: 'nowrap' }}>{bezet}/{nodig}</span>;
 }
 
+function Balk({ bezet, nodig }) {
+  const pct = nodig ? Math.min(100, Math.round((bezet / nodig) * 100)) : 0;
+  const kleur = bezet >= nodig && nodig ? '#067647' : bezet > 0 ? ORANJE : '#C4CAD4';
+  return <span style={{ display: 'block', height: 4, background: '#EEF0F3', marginTop: 6 }}><span style={{ display: 'block', height: 4, width: `${pct}%`, background: kleur }} /></span>;
+}
+const linkKnop = { border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 12, fontWeight: 600, color: '#0E7490', cursor: 'pointer' };
+
 export function CrewOverzicht({ plan, items, lagen, actieveLaag, schrijven, onKiesLaag, onNieuweZone, onHernoemZone, onKiesItem, onWijzigItem }) {
   const klembord = useKlembord();
   const r = useMemo(() => crewOverzicht(items, lagen), [items, lagen]);
   const inst = crewInst(plan);
+  // Standaard dicht, behalve de actieve zone; zelf open- of dichtklappen wordt onthouden zolang het paneel open is.
   const [open, setOpen] = useState({});
-  const blok = (g) => {
-    const z = g.zone; const id = z?.id || 'los'; const dicht = open[id] === false;
-    const post = (it) => {
-      const slots = it.velden.post.slots || [];
-      const bezet = slots.reduce((t, s) => t + (Number(slotStand(it, s.id)?.bezet) || 0), 0);
-      const nodig = slots.reduce((t, s) => t + (Number(s.aantal) || 0), 0);
-      const vlag = slots.some((s) => slotStand(it, s.id)?.gewijzigd_na_verzenden);
-      return (
-        <div key={it.id} role="button" tabIndex={0} onClick={() => onKiesItem(it.id)} onKeyDown={(e) => { if (e.key === 'Enter') onKiesItem(it.id); }}
-          style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 8, padding: '8px 12px', borderTop: '1px solid #EEF0F3', cursor: 'pointer', borderLeft: vlag ? `3px solid ${ORANJE}` : undefined }}>
-          <span style={{ minWidth: 0 }}>
-            <b style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.naam || 'Post zonder naam'}</b>
-            <span style={{ color: G, fontSize: 12 }}>{it.velden.post.taak || 'Geen taak'} · {slots.length} {slots.length === 1 ? 'tijdvak' : 'tijdvakken'}{vlag ? ' · gewijzigd na verzenden' : ''}</span>
-          </span>
-          <Bezetting bezet={bezet} nodig={nodig} />
-        </div>
-      );
-    };
+  const isOpen = (id, actief) => (id in open ? open[id] : actief);
+  const nieuweZone = () => { const n = window.prompt('Naam van de nieuwe zone', `Zone ${r.zones.length + 1}`); if (n && n.trim()) onNieuweZone(n.trim(), CREW_KLEUREN[r.zones.length % CREW_KLEUREN.length]); };
+
+  const post = (it) => {
+    const slots = it.velden.post.slots || [];
+    const bezet = slots.reduce((t, s) => t + (Number(slotStand(it, s.id)?.bezet) || 0), 0);
+    const nodig = slots.reduce((t, s) => t + (Number(s.aantal) || 0), 0);
+    const vlag = slots.some((s) => slotStand(it, s.id)?.gewijzigd_na_verzenden);
+    const dagen = [...new Set(slots.map((s) => s.dag).filter(Boolean))].sort();
     return (
-      <div key={id} style={{ background: '#fff', borderTop: `1px solid ${L}` }}>
-        <div style={{ ...kop, background: z && z.id === actieveLaag ? '#E0F2FE' : kop.background }}>
-          <button type="button" aria-label={dicht ? 'Openklappen' : 'Dichtklappen'} onClick={() => setOpen((o) => ({ ...o, [id]: dicht }))} style={{ border: 0, background: 'none', cursor: 'pointer', padding: 0, color: G, width: 14 }}>{dicht ? '▸' : '▾'}</button>
-          {z && <span style={{ width: 10, height: 10, background: z.kleur || '#686D76', flex: 'none' }} />}
-          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#101828' }}>{z ? z.naam : 'Buiten een zone'}</span>
-          <Bezetting bezet={g.bezet} nodig={g.nodig} />
-          {z && schrijven && <button type="button" title="Nieuwe posten komen in deze zone" onClick={() => onKiesLaag(z.id)} style={{ ...knop, height: 24, padding: '0 8px', fontSize: 11.5, background: z.id === actieveLaag ? '#0E7490' : '#fff', color: z.id === actieveLaag ? '#fff' : '#101828' }}>{z.id === actieveLaag ? 'Actief' : 'Kies'}</button>}
-          {z && schrijven && klembord?.slots?.length > 0 && g.posten.length > 0 && <button type="button" title={`${kortKlembord(klembord)} toevoegen aan alle ${g.posten.length} posten van deze zone`} onClick={() => { if (!window.confirm(`${kortKlembord(klembord)} toevoegen aan alle ${g.posten.length} posten van ${z.naam}?`)) return; for (const it of g.posten) onWijzigItem(it.id, { velden: { ...(it.velden || {}), post: plakBezetting(it, klembord, false) } }); }} style={{ ...knop, height: 24, padding: '0 8px', fontSize: 11.5 }}>Plak</button>}
-          {z && schrijven && <button type="button" title="Zone hernoemen" onClick={() => { const n = window.prompt('Naam van de zone', z.naam); if (n && n.trim() && n.trim() !== z.naam) onHernoemZone(z.id, n.trim()); }} style={{ ...knop, height: 24, padding: '0 8px', fontSize: 11.5 }}>Naam</button>}
-        </div>
-        {!dicht && g.posten.map(post)}
-        {!dicht && !g.posten.length && <div style={{ padding: '8px 12px', color: G, borderTop: '1px solid #EEF0F3' }}>Nog geen posten.</div>}
+      <div key={it.id} role="button" tabIndex={0} onClick={() => onKiesItem(it.id)} onKeyDown={(e) => { if (e.key === 'Enter') onKiesItem(it.id); }}
+        style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 8, padding: '7px 12px 7px 30px', borderTop: '1px solid #EEF0F3', cursor: 'pointer', background: '#fff', boxShadow: vlag ? `inset 3px 0 0 ${ORANJE}` : undefined }}>
+        <span style={{ minWidth: 0 }}>
+          <span style={{ display: 'block', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.naam || 'Post zonder naam'}</span>
+          <span style={{ display: 'block', color: G, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {it.velden.post.taak || 'Geen taak'} · {slots.length ? (dagen.length <= 3 ? dagen.map(dagLabel).join(', ') : `${dagen.length} dagen`) : 'geen tijdvak'}{vlag ? ' · gewijzigd na verzenden' : ''}
+          </span>
+        </span>
+        <Bezetting bezet={bezet} nodig={nodig} />
       </div>
     );
   };
-  const gekoppeld = inst.event_naam;
+
+  const blok = (g) => {
+    const z = g.zone; const id = z?.id || 'los'; const actief = !!z && z.id === actieveLaag; const uit = isOpen(id, actief);
+    return (
+      <div key={id} style={{ borderTop: `1px solid ${L}`, background: actief ? '#F0F9FF' : '#fff', boxShadow: actief ? 'inset 3px 0 0 #0E7490' : undefined }}>
+        <div style={{ padding: '10px 12px' }}>
+          <div role="button" tabIndex={0} onClick={() => setOpen((o) => ({ ...o, [id]: !uit }))} onKeyDown={(e) => { if (e.key === 'Enter') setOpen((o) => ({ ...o, [id]: !uit })); }}
+            style={{ display: 'grid', gridTemplateColumns: '12px 12px minmax(0,1fr) auto', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+            <span style={{ color: G, fontSize: 10 }}>{uit ? '▼' : '▶'}</span>
+            <span style={{ width: 12, height: 12, background: z?.kleur || '#C4CAD4' }} />
+            <b style={{ fontSize: 14, lineHeight: 1.3, wordBreak: 'break-word' }}>{z ? z.naam : 'Buiten een zone'}</b>
+            <Bezetting bezet={g.bezet} nodig={g.nodig} />
+          </div>
+          <div style={{ paddingLeft: 40 }}>
+            <Balk bezet={g.bezet} nodig={g.nodig} />
+            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', marginTop: 6, fontSize: 12, color: G }}>
+              <span>{g.posten.length} {g.posten.length === 1 ? 'post' : 'posten'}</span>
+              {actief && <span style={{ color: '#0E7490', fontWeight: 600 }}>Nieuwe posten komen hier</span>}
+              {z && schrijven && !actief && <button type="button" style={linkKnop} onClick={() => onKiesLaag(z.id)}>Hier posten zetten</button>}
+              {z && schrijven && klembord?.slots?.length > 0 && g.posten.length > 0 && <button type="button" style={linkKnop} title={`${kortKlembord(klembord)} toevoegen aan alle posten van deze zone`} onClick={() => { if (!window.confirm(`${kortKlembord(klembord)} toevoegen aan alle ${g.posten.length} posten van ${z.naam}?`)) return; for (const it of g.posten) onWijzigItem(it.id, { velden: { ...(it.velden || {}), post: plakBezetting(it, klembord, false) } }); }}>Bezetting plakken</button>}
+              {z && schrijven && <button type="button" style={linkKnop} onClick={() => { const n = window.prompt('Naam van de zone', z.naam); if (n && n.trim() && n.trim() !== z.naam) onHernoemZone(z.id, n.trim()); }}>Hernoemen</button>}
+            </div>
+          </div>
+        </div>
+        {uit && g.posten.map(post)}
+        {uit && !g.posten.length && <div style={{ padding: '7px 12px 9px 40px', color: G, borderTop: '1px solid #EEF0F3', background: '#fff' }}>Nog geen posten.</div>}
+      </div>
+    );
+  };
+
+  const tijd = inst.gesynct_op ? new Date(inst.gesynct_op).toLocaleString('nl-BE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', color: '#101828', fontSize: 13 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 12, flexWrap: 'wrap' }}>
-        <b style={{ fontSize: 15 }}>Crew</b>
-        <span style={{ color: G }}>{r.posten} posten · <Bezetting bezet={r.bezet} nodig={r.nodig} /> stewards</span>
+      <div style={{ padding: '12px 12px 10px' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+          <b style={{ fontSize: 16 }}>Crew</b>
+          <span style={{ flex: 1 }} />
+          <span style={{ color: G }}>{r.posten} posten · <Bezetting bezet={r.bezet} nodig={r.nodig} /> stewards</span>
+        </div>
+        <Balk bezet={r.bezet} nodig={r.nodig} />
+        <div style={{ marginTop: 8, fontSize: 12, color: G, display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span style={{ width: 8, height: 8, borderRadius: 4, background: inst.event_naam ? '#067647' : '#C4CAD4', flex: 'none' }} />
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={inst.event_naam || ''}>
+            {inst.event_naam ? `Crewdesk: ${inst.event_naam}` : 'Nog niet gekoppeld aan Crewdesk (koppel via de kaartpagina van het event)'}
+          </span>
+          {tijd && <span style={{ flex: 'none' }}>· {tijd}</span>}
+        </div>
       </div>
-      <div style={{ padding: '0 12px 12px', color: G }}>
-        {gekoppeld
-          ? <>Gekoppeld aan <b style={{ color: '#101828' }}>{inst.event_naam}</b> in Crewdesk{inst.gesynct_op ? ` · laatst bijgewerkt ${new Date(inst.gesynct_op).toLocaleString('nl-BE', { dateStyle: 'short', timeStyle: 'short' })}` : ''}.</>
-          : <>Nog niet gekoppeld. Koppel dit plan in Crewdesk (event, planning, kaart) om de posten als shifts in te plannen.</>}
+      {r.gewijzigd > 0 && <div style={{ margin: '0 12px 10px', padding: '8px 10px', background: '#FFFAEB', borderLeft: `3px solid ${ORANJE}`, fontSize: 12 }}>{r.gewijzigd} {r.gewijzigd === 1 ? 'tijdvak werd' : 'tijdvakken werden'} gewijzigd na verzenden. De vrijwilligers moeten opnieuw bevestigen.</div>}
+      <div style={{ ...kop, borderTop: `1px solid ${L}` }}>
+        <span style={{ flex: 1 }}>Zones</span>
+        {schrijven && <button type="button" style={{ ...linkKnop, fontSize: 12 }} onClick={nieuweZone}>+ Nieuwe zone</button>}
       </div>
-      {r.gewijzigd > 0 && <div style={{ margin: '0 12px 12px', padding: '8px 10px', background: '#FFFAEB', borderLeft: `3px solid ${ORANJE}` }}>{r.gewijzigd} {r.gewijzigd === 1 ? 'tijdvak werd' : 'tijdvakken werden'} gewijzigd na verzenden. De vrijwilligers moeten opnieuw bevestigen.</div>}
       {r.zones.map(blok)}
       {r.los.posten.length > 0 && blok(r.los)}
-      {schrijven && <div style={{ padding: 12, borderTop: `1px solid ${L}`, display: 'flex', gap: 8 }}>
-        <button type="button" style={knop} onClick={() => { const n = window.prompt('Naam van de nieuwe zone', `Zone ${r.zones.length + 1}`); if (n && n.trim()) onNieuweZone(n.trim(), CREW_KLEUREN[r.zones.length % CREW_KLEUREN.length]); }}>Nieuwe zone</button>
-      </div>}
-      <div style={{ padding: '0 12px 12px', color: G, fontSize: 12 }}>Kies een zone en zet met Post een punt op de kaart. Elke zone wordt een locatie in Crewdesk, elk tijdvak een shift.</div>
+      {!r.zones.length && <div style={{ padding: 12, color: G, borderTop: `1px solid ${L}` }}>Nog geen zones. Maak een zone en zet met Post een punt op de kaart. Elke zone wordt een locatie in Crewdesk, elk tijdvak een shift.</div>}
     </div>
   );
 }
