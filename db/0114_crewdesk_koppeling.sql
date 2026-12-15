@@ -110,7 +110,7 @@ begin
   select * into v_plan from maps.plannen where id = p_plan and organisatie_id = v_org and verwijderd_op is null;
   if v_plan.id is null then raise exception 'Plan niet gevonden.' using errcode = 'P0002'; end if;
   return jsonb_build_object(
-    'plan', jsonb_build_object('id', v_plan.id, 'naam', v_plan.naam, 'van', v_plan.wedstrijd_van, 'tot', v_plan.wedstrijd_tot),
+    'plan', jsonb_build_object('id', v_plan.id, 'naam', v_plan.naam, 'van', v_plan.wedstrijd_van, 'tot', v_plan.wedstrijd_tot, 'crew', v_plan.instellingen -> 'crew'),
     'zones', coalesce((select jsonb_agg(jsonb_build_object('id', l.id, 'naam', l.naam, 'kleur', l.kleur) order by l.volgorde)
                          from maps.lagen l where l.plan_id = p_plan and l.map = 'Crew'), '[]'::jsonb),
     'posten', coalesce((select jsonb_agg(jsonb_build_object(
@@ -138,12 +138,13 @@ begin
      where id = p_plan and (instellingen -> 'crew') is distinct from (p_data -> 'instellingen');
   end if;
   for r in select * from jsonb_array_elements(coalesce(p_data -> 'posten', '[]'::jsonb)) loop
+    -- Met een post: enkel als niemand hem intussen in Toolen wijzigde (anders volgt het bij de volgende synchronisatie).
     update maps.items i
-       -- De post enkel overschrijven als niemand hem intussen in Toolen wijzigde (anders bij de volgende synchronisatie).
-       set velden = case when r ? 'post' and i.updated_at = (r ->> 'gewijzigd')::timestamptz then jsonb_set(coalesce(i.velden, '{}'::jsonb), '{post}', r -> 'post', true) else coalesce(i.velden, '{}'::jsonb) end
+       set velden = case when r ? 'post' then jsonb_set(coalesce(i.velden, '{}'::jsonb), '{post}', r -> 'post', true) else coalesce(i.velden, '{}'::jsonb) end
                     || jsonb_build_object('crewdesk', r -> 'crewdesk'),
            bewerkt_door = null
      where i.id = (r ->> 'id')::uuid and i.plan_id = p_plan and i.velden ? 'post'
+       and (not r ? 'post' or i.updated_at = (r ->> 'gewijzigd')::timestamptz)
        and ((r ? 'post' and (i.velden -> 'post') is distinct from (r -> 'post')) or (i.velden -> 'crewdesk') is distinct from (r -> 'crewdesk'));
     if found then n := n + 1; end if;
   end loop;
