@@ -1,7 +1,7 @@
 -- Koppeling met Crewdesk: stewardposten op de kaart, bezetting per tijdvak, inplannen in Crewdesk.
 --
 -- Een post is een punt met velden.post = { taak_id, taak, instructie, slots: [{ id, dag, van, tot, aantal, toch_wijzigen }] }.
--- Crewdesk schrijft velden.crewdesk (stand per tijdvak: shift, bezet, verzonden) en plan.instellingen.crewdesk
+-- Crewdesk schrijft velden.crewdesk (stand per tijdvak: shift, bezet, verzonden) en plan.instellingen.crew
 -- (takenlijst, laatste synchronisatie). Crewdesk spreekt de databank aan via drie functies met een sleutel;
 -- hier staat enkel de hash van die sleutel.
 
