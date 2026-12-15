@@ -2,7 +2,7 @@
 
 import { containerHoofd } from './containerbouw';
 import WaterOverzicht from './WaterOverzicht';
-import { CrewOverzicht, CrewDetail } from './CrewPaneel';
+import { CrewOverzicht, CrewDetail, ZoneChip } from './CrewPaneel';
 import { crewOverzicht, isPost as isCrewPost, CREW_MAP, CREW_KLEUREN, nieuwSlotId } from './crew';
 import InBeeldPaneel, { InBeeldDetail, InBeeldCamera } from './InBeeldPaneel';
 import { cameraBeeld, cameraGeojson } from './inbeeldcamera';
@@ -5339,6 +5339,7 @@ export default function Editor({ planId }) {
   };
   const zetClaim = (wrId, claim) => wijzigPlan({ instellingen: { ...(st.current.plan?.instellingen || {}), claims: { ...(st.current.plan?.instellingen?.claims || {}), [wrId]: claim } } });
   kiesWerkruimteRef.current = kiesWerkruimte;
+  const kiesWrToolRef = useRef(null);
   const verkeerModus = werkruimte === 'sign' && signModus === 'verkeer';
   const mobModus = werkruimte === 'sign' && ['parkeren', 'shuttle', 'fiets'].includes(signModus);
   // Knop Lagen in Mobiliteit: de lagen van de map Mobiliteit (of met MOB vooraan), om snel te wisselen.
@@ -5377,6 +5378,12 @@ export default function Editor({ planId }) {
     if (t.vlak) return gereedschap === (t.vlak.gereedschap || 'rechthoek') && voorinstelRef.current?.velden?.mob?.soort === t.vlak.velden?.mob?.soort;
     return gereedschap === t.id;
   };
+  // In de werkplek Crew is de actieve laag altijd een zone (als er een is).
+  useEffect(() => {
+    if (werkruimte !== 'crew') return;
+    const zones = lagen.filter((l) => l.map === CREW_MAP);
+    if (zones.length && !zones.some((l) => l.id === actieveLaag)) { setActieveLaag(zones[0].id); st.current.actieveLaag = zones[0].id; }
+  }, [werkruimte, lagen, actieveLaag]);
   const kiesWrTool = (t, y) => {
     setWrUitklap(null); setUitklap(null);
     if (t.overzicht) { if (tab === 'sign' && mobRechts) setTab(null); else { setTab('sign'); setMobRechts(true); } return; }
@@ -5454,6 +5461,7 @@ export default function Editor({ planId }) {
     const gr = GROEPEN.find((x) => x.tools.includes(t.id));
     if (gr) setLaatsteTool((l) => ({ ...l, [gr.id]: t.id }));
   };
+  kiesWrToolRef.current = kiesWrTool;
   const kiesMobZone = (id) => {
     setMobRechts(true); setMobInstel(null);
                     setMobZone(id); if (!id) return;
@@ -6316,7 +6324,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                   penseel={ibPenseel} onPenseel={(p) => { if (p) setGereedschap('selecteer'); setIbPenseel(p); }}
                   onWijzigItem={wijzigItem} />
               )}
-              {tab === 'crew' && <CrewOverzicht plan={plan} items={items} lagen={lagen} actieveLaag={actieveLaag} schrijven={schrijven} onKiesItem={kiesItemOpKaart} onWijzigItem={wijzigItem}
+              {tab === 'crew' && <CrewOverzicht plan={plan} items={items} lagen={lagen} actieveLaag={actieveLaag} schrijven={schrijven} onKiesItem={kiesItemOpKaart} onWijzigItem={wijzigItem} onPost={() => kiesWrToolRef.current?.(werkruimteOp('crew').tools.find((t) => t.id === 'post'))}
                 onKiesLaag={(id) => { setActieveLaag(id); st.current.actieveLaag = id; const lg = lagen.find((x) => x.id === id); if (lg && !lg.zichtbaar) setEigenZicht((e) => { const n = { ...e, [id]: true }; bewaarLaagZicht(planId, n); return n; }); }}
                 onHernoemZone={(id, naam) => wijzigLaag(id, { naam })}
                 onNieuweZone={(naam, kleur) => zorgLaag(/^$/, naam, kleur, (id) => { setActieveLaag(id); st.current.actieveLaag = id; setMelding(`Zone ${naam} is actief: nieuwe posten komen erin.`); }, CREW_MAP, true)} />}
@@ -6415,7 +6423,8 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               <button className="fm-knop klein zwart" onClick={() => setDoekPenseel(null)}>Klaar</button>
             </div>
           )}
-          <LaagChip lagen={lagen} actieveLaag={actieveLaag} items={items} schrijven={schrijven} onKies={setActieveLaag} onZicht={(id, z) => wijzigLaag(id, { zichtbaar: z })} onPaneel={() => { setVolScherm(false); setTab('lagen'); }} />
+          {werkruimte === 'crew' ? <ZoneChip lagen={lagen} items={items} actieveLaag={actieveLaag} onKies={(id) => { setActieveLaag(id); st.current.actieveLaag = id; }} onNieuw={schrijven ? () => kiesWrToolRef.current?.({ id: 'crewzone', actie: 'crewZone' }) : null} />
+          : <LaagChip lagen={lagen} actieveLaag={actieveLaag} items={items} schrijven={schrijven} onKies={setActieveLaag} onZicht={(id, z) => wijzigLaag(id, { zichtbaar: z })} onPaneel={() => { setVolScherm(false); setTab('lagen'); }} />}
           {ibBeeld && werkruimte === 'inbeeld' && cameraRes?.cams.length > 0 && <InBeeldCameraBeeld cams={cameraRes.cams} startId={ibBeeld} r={inbeeldRes} items={items} elementenMap={elementenMap} grond={ibGrond?.grond || null} top={ibTop?.grond || null} planNaam={plan?.naam || ''} onSluit={() => setIbBeeld(null)} />}
           {penseelTip && <div className="fm-penseeltip" style={{ left: penseelTip.x + 14, top: penseelTip.y + 14 }}><b>{penseelTip.kop}</b><span>{penseelTip.tekst}</span></div>}
           <Botsingen lijst={botsingen} onKies={losBotsingOp}

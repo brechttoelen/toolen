@@ -3,6 +3,8 @@
 // Werkplek Crew: links de zones met hun posten en bezetting, rechts het detail van één post (taak, tijdvakken, instructie).
 // De planning zelf gebeurt in Crewdesk; hier staat waar elke post is en hoeveel stewards wanneer nodig zijn.
 import { useMemo, useState, useSyncExternalStore } from 'react';
+import { Icoon } from './iconen';
+import { useSluitBuiten } from './dialoog';
 import { CREWDESK_URL, NAAM_STATUS, naamTekst, dagSoort, leesKlembord, plakBezetting, volgKlembord, zetKlembord, CREW_KLEUREN, crewInst, crewOverzicht, dagLabel, dagGeldig, nieuwSlotId, normTijd, overNacht, planDagen, slotLabel, slotStand, slotVast } from './crew';
 
 const G = '#5B6472'; const L = '#E4E7EC'; const ROOD = '#B42318'; const ORANJE = '#B54708';
@@ -27,95 +29,146 @@ function Bezetting({ bezet, nodig }) {
 
 function Balk({ bezet, nodig }) {
   const pct = nodig ? Math.min(100, Math.round((bezet / nodig) * 100)) : 0;
-  const kleur = bezet >= nodig && nodig ? '#067647' : bezet > 0 ? ORANJE : '#C4CAD4';
-  return <span style={{ display: 'block', height: 4, background: '#EEF0F3', marginTop: 6 }}><span style={{ display: 'block', height: 4, width: `${pct}%`, background: kleur }} /></span>;
+  const kleur = bezet >= nodig && nodig ? '#067647' : bezet > 0 ? ORANJE : ROOD;
+  return <span style={{ display: 'block', height: 4, background: '#EEF0F3' }}><span style={{ display: 'block', height: 4, width: `${pct}%`, background: kleur }} /></span>;
 }
-const linkKnop = { border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 12, fontWeight: 600, color: '#0E7490', cursor: 'pointer' };
+const keuze = { height: 34, border: '1px solid #C4CAD4', padding: '0 8px', font: 'inherit', color: '#101828', background: '#fff', minWidth: 0 };
+const telZone = (g) => `${g.bezet}/${g.nodig}`;
 
-export function CrewOverzicht({ plan, items, lagen, actieveLaag, schrijven, onKiesLaag, onNieuweZone, onHernoemZone, onKiesItem, onWijzigItem }) {
+// Dagkeuze: alle dagen, alle opbouwdagen, dan per dag (enkel dagen met tijdvakken, plus de wedstrijddagen).
+function dagOpties(plan, posten) {
+  const met = new Set(posten.flatMap((it) => (it.velden.post.slots || []).map((x) => x.dag)).filter(dagGeldig));
+  const alle = [...new Set([...planDagen(plan).filter((d) => dagSoort(plan, d) === 'wedstrijd'), ...met])].sort();
+  const groep = (soort) => alle.filter((d) => (dagSoort(plan, d) || 'wedstrijd') === soort);
+  return { opbouw: groep('opbouw'), wedstrijd: groep('wedstrijd'), afbouw: groep('afbouw') };
+}
+
+// Paneel links (werkplek Crew): zone en dag kiezen, dan de posten met hun tijdvakken en bezetting.
+// De gekozen zone is de actieve laag: daar komen nieuwe posten (ook te zien en te wisselen met de zoneknop op de kaart).
+export function CrewOverzicht({ plan, items, lagen, actieveLaag, schrijven, onKiesLaag, onNieuweZone, onHernoemZone, onKiesItem, onWijzigItem, onPost }) {
   const klembord = useKlembord();
   const r = useMemo(() => crewOverzicht(items, lagen), [items, lagen]);
-  const inst = crewInst(plan);
-  // Standaard dicht, behalve de actieve zone; zelf open- of dichtklappen wordt onthouden zolang het paneel open is.
-  const [open, setOpen] = useState({});
-  const isOpen = (id, actief) => (id in open ? open[id] : actief);
-  const nieuweZone = () => { const n = window.prompt('Naam van de nieuwe zone', `Zone ${r.zones.length + 1}`); if (n && n.trim()) onNieuweZone(n.trim(), CREW_KLEUREN[r.zones.length % CREW_KLEUREN.length]); };
+  const [dag, setDag] = useState('alle');
+  const [menu, setMenu] = useState(false);
+  const [los, setLos] = useState(false);
+  const g = (los && r.los.posten.length ? r.los : null) || r.zones.find((x) => x.zone.id === actieveLaag) || r.zones[0] || (r.los.posten.length ? r.los : null);
+  const zoneId = g ? g.zone?.id || 'los' : '';
+  const alleP = [...r.zones.flatMap((x) => x.posten), ...r.los.posten];
+  const dagen = useMemo(() => dagOpties(plan, alleP), [plan, items]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pastDag = (x) => dag === 'alle' || (dag === 'opbouw' ? dagSoort(plan, x.dag) === 'opbouw' : x.dag === dag);
+  const posten = (g?.posten || []).map((it) => ({ it, slots: (it.velden.post.slots || []).filter(pastDag).sort((a, b) => `${a.dag}${a.van}`.localeCompare(`${b.dag}${b.van}`)) }))
+    .filter((p) => dag === 'alle' || p.slots.length);
+  let bezet = 0; let nodig = 0;
+  for (const p of posten) for (const x of p.slots) { nodig += Number(x.aantal) || 0; bezet += Number(slotStand(p.it, x.id)?.bezet) || 0; }
+  const nieuweZone = () => { setMenu(false); const n = window.prompt('Naam van de nieuwe zone', `Zone ${r.zones.length + 1}`); if (n && n.trim()) onNieuweZone(n.trim(), CREW_KLEUREN[r.zones.length % CREW_KLEUREN.length]); };
+  const dagNaam = dag === 'alle' ? 'alle dagen' : dag === 'opbouw' ? 'opbouwdagen' : dagLabel(dag);
+  const menuKnop = { display: 'block', width: '100%', textAlign: 'left', border: 0, background: 'none', padding: '8px 12px', font: 'inherit', cursor: 'pointer' };
 
-  const post = (it) => {
-    const slots = it.velden.post.slots || [];
-    const bezet = slots.reduce((t, s) => t + (Number(slotStand(it, s.id)?.bezet) || 0), 0);
-    const nodig = slots.reduce((t, s) => t + (Number(s.aantal) || 0), 0);
-    const vlag = slots.some((s) => slotStand(it, s.id)?.gewijzigd_na_verzenden);
-    const dagen = [...new Set(slots.map((s) => s.dag).filter(Boolean))].sort();
-    return (
-      <div key={it.id} role="button" tabIndex={0} onClick={() => onKiesItem(it.id)} onKeyDown={(e) => { if (e.key === 'Enter') onKiesItem(it.id); }}
-        style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 8, padding: '7px 12px 7px 30px', borderTop: '1px solid #EEF0F3', cursor: 'pointer', background: '#fff', boxShadow: vlag ? `inset 3px 0 0 ${ORANJE}` : undefined }}>
-        <span style={{ minWidth: 0 }}>
-          <span style={{ display: 'block', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.naam || 'Post zonder naam'}</span>
-          <span style={{ display: 'block', color: G, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {it.velden.post.taak || 'Geen taak'} · {slots.length ? (dagen.length <= 3 ? dagen.map(dagLabel).join(', ') : `${dagen.length} dagen`) : 'geen tijdvak'}{vlag ? ' · gewijzigd na verzenden' : ''}
-          </span>
-        </span>
-        <Bezetting bezet={bezet} nodig={nodig} />
-      </div>
-    );
-  };
-
-  const blok = (g) => {
-    const z = g.zone; const id = z?.id || 'los'; const actief = !!z && z.id === actieveLaag; const uit = isOpen(id, actief);
-    return (
-      <div key={id} style={{ borderTop: `1px solid ${L}`, background: actief ? '#F0F9FF' : '#fff', boxShadow: actief ? 'inset 3px 0 0 #0E7490' : undefined }}>
-        <div style={{ padding: '10px 12px' }}>
-          <div role="button" tabIndex={0} onClick={() => setOpen((o) => ({ ...o, [id]: !uit }))} onKeyDown={(e) => { if (e.key === 'Enter') setOpen((o) => ({ ...o, [id]: !uit })); }}
-            style={{ display: 'grid', gridTemplateColumns: '12px 12px minmax(0,1fr) auto', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-            <span style={{ color: G, fontSize: 10 }}>{uit ? '▼' : '▶'}</span>
-            <span style={{ width: 12, height: 12, background: z?.kleur || '#C4CAD4' }} />
-            <b style={{ fontSize: 14, lineHeight: 1.3, wordBreak: 'break-word' }}>{z ? z.naam : 'Buiten een zone'}</b>
-            <Bezetting bezet={g.bezet} nodig={g.nodig} />
-          </div>
-          <div style={{ paddingLeft: 40 }}>
-            <Balk bezet={g.bezet} nodig={g.nodig} />
-            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', marginTop: 6, fontSize: 12, color: G }}>
-              <span>{g.posten.length} {g.posten.length === 1 ? 'post' : 'posten'}</span>
-              {actief && <span style={{ color: '#0E7490', fontWeight: 600 }}>Nieuwe posten komen hier</span>}
-              {z && schrijven && !actief && <button type="button" style={linkKnop} onClick={() => onKiesLaag(z.id)}>Hier posten zetten</button>}
-              {z && schrijven && klembord?.slots?.length > 0 && g.posten.length > 0 && <button type="button" style={linkKnop} title={`${kortKlembord(klembord)} toevoegen aan alle posten van deze zone`} onClick={() => { if (!window.confirm(`${kortKlembord(klembord)} toevoegen aan alle ${g.posten.length} posten van ${z.naam}?`)) return; for (const it of g.posten) onWijzigItem(it.id, { velden: { ...(it.velden || {}), post: plakBezetting(it, klembord, false) } }); }}>Bezetting plakken</button>}
-              {z && schrijven && <button type="button" style={linkKnop} onClick={() => { const n = window.prompt('Naam van de zone', z.naam); if (n && n.trim() && n.trim() !== z.naam) onHernoemZone(z.id, n.trim()); }}>Hernoemen</button>}
-            </div>
-          </div>
-        </div>
-        {uit && g.posten.map(post)}
-        {uit && !g.posten.length && <div style={{ padding: '7px 12px 9px 40px', color: G, borderTop: '1px solid #EEF0F3', background: '#fff' }}>Nog geen posten.</div>}
-      </div>
-    );
-  };
-
-  const tijd = inst.gesynct_op ? new Date(inst.gesynct_op).toLocaleString('nl-BE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', color: '#101828', fontSize: 13 }}>
-      <div style={{ padding: '12px 12px 10px' }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-          <b style={{ fontSize: 16 }}>Crew</b>
+    <div style={{ display: 'flex', flexDirection: 'column', color: '#101828', fontSize: 13, minHeight: '100%' }}>
+      <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8, borderBottom: `1px solid ${L}` }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+          <b style={{ fontSize: 15 }}>Crew</b>
+          <span style={{ color: G }}>{r.posten} posten</span>
           <span style={{ flex: 1 }} />
-          <span style={{ color: G }}>{r.posten} posten · <Bezetting bezet={r.bezet} nodig={r.nodig} /> stewards</span>
+          <span title="Stewards ingepland in het hele plan"><Bezetting bezet={r.bezet} nodig={r.nodig} /></span>
         </div>
-        <Balk bezet={r.bezet} nodig={r.nodig} />
-        <div style={{ marginTop: 8, fontSize: 12, color: G, display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ width: 8, height: 8, borderRadius: 4, background: inst.event_naam ? '#067647' : '#C4CAD4', flex: 'none' }} />
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={inst.event_naam || ''}>
-            {inst.event_naam ? `Crewdesk: ${inst.event_naam}` : 'Nog niet gekoppeld aan Crewdesk (koppel via de kaartpagina van het event)'}
-          </span>
-          {tijd && <span style={{ flex: 'none' }}>· {tijd}</span>}
+        {!r.zones.length && !r.los.posten.length ? (
+          <div style={{ color: G }}>Nog geen zones. Maak een zone en zet met Post een punt op de kaart. Elke zone wordt een locatie in Crewdesk, elk tijdvak een shift.
+            {schrijven && <div style={{ marginTop: 8 }}><button type="button" style={knop} onClick={nieuweZone}>Nieuwe zone</button></div>}
+          </div>
+        ) : (
+          <>
+            <div style={{ display: 'flex', gap: 6, position: 'relative' }}>
+              <select aria-label="Zone" value={zoneId} onChange={(e) => { const v = e.target.value; setLos(v === 'los'); if (v !== 'los') onKiesLaag(v); }} style={{ ...keuze, flex: 1, fontWeight: 600 }}>
+                {r.zones.map((x) => <option key={x.zone.id} value={x.zone.id}>{x.zone.naam}  ·  {telZone(x)}</option>)}
+                {r.los.posten.length > 0 && <option value="los">Buiten een zone  ·  {telZone(r.los)}</option>}
+              </select>
+              {schrijven && <button type="button" data-menuknop aria-label="Zone: nieuwe zone, hernoemen, bezetting plakken" onClick={() => setMenu((m) => !m)} style={{ ...keuze, width: 34, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icoon naam="meer" maat={16} /></button>}
+              {menu && (
+                <div className="fm-menu" style={{ position: 'absolute', right: 0, top: 38, zIndex: 5, minWidth: 210 }} onClick={() => setMenu(false)}>
+                  <button type="button" style={menuKnop} onClick={nieuweZone}>Nieuwe zone</button>
+                  {g?.zone && <button type="button" style={menuKnop} onClick={() => { const n = window.prompt('Naam van de zone', g.zone.naam); if (n && n.trim() && n.trim() !== g.zone.naam) onHernoemZone(g.zone.id, n.trim()); }}>Zone hernoemen</button>}
+                  {g?.zone && klembord?.slots?.length > 0 && g.posten.length > 0 && <button type="button" style={menuKnop} onClick={() => { if (!window.confirm(`${kortKlembord(klembord)} toevoegen aan alle ${g.posten.length} posten van ${g.zone.naam}?`)) return; for (const it of g.posten) onWijzigItem(it.id, { velden: { ...(it.velden || {}), post: plakBezetting(it, klembord, false) } }); }}>Bezetting plakken op alle posten</button>}
+                </div>
+              )}
+            </div>
+            <select aria-label="Dag" value={dag} onChange={(e) => setDag(e.target.value)} style={keuze}>
+              <option value="alle">Alle dagen</option>
+              {dagen.opbouw.length > 0 && <option value="opbouw">Alle opbouwdagen</option>}
+              {[['opbouw', 'Opbouw'], ['wedstrijd', 'Wedstrijd'], ['afbouw', 'Afbouw']].map(([k, n]) => dagen[k].length > 0 && <optgroup key={k} label={n}>{dagen[k].map((d) => <option key={d} value={d}>{dagLabel(d)}</option>)}</optgroup>)}
+            </select>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: G }}>
+              <span style={{ flex: 1 }}>{posten.length} {posten.length === 1 ? 'post' : 'posten'}, {dagNaam}</span><Bezetting bezet={bezet} nodig={nodig} />
+            </div>
+            <Balk bezet={bezet} nodig={nodig} />
+          </>
+        )}
+      </div>
+      {r.gewijzigd > 0 && <div style={{ margin: 12, marginBottom: 0, padding: '8px 10px', background: '#FFFAEB', borderLeft: `3px solid ${ORANJE}`, fontSize: 12 }}>{r.gewijzigd} {r.gewijzigd === 1 ? 'tijdvak werd' : 'tijdvakken werden'} gewijzigd na verzenden. De vrijwilligers moeten opnieuw bevestigen.</div>}
+      <div style={{ flex: 1 }}>
+        {posten.map(({ it, slots }) => {
+          let pb = 0; let pn = 0; for (const x of slots) { pn += Number(x.aantal) || 0; pb += Number(slotStand(it, x.id)?.bezet) || 0; }
+          const vlag = slots.some((x) => slotStand(it, x.id)?.gewijzigd_na_verzenden);
+          return (
+            <div key={it.id} role="button" tabIndex={0} onClick={() => onKiesItem(it.id)} onKeyDown={(e) => { if (e.key === 'Enter') onKiesItem(it.id); }}
+              style={{ padding: '9px 12px', borderBottom: '1px solid #EEF0F3', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 5, boxShadow: vlag ? `inset 3px 0 0 ${ORANJE}` : undefined }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                <span style={{ fontWeight: 600, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.naam || 'Post zonder naam'}</span>
+                {pn > 0 ? <Bezetting bezet={pb} nodig={pn} /> : null}
+              </div>
+              <span style={{ fontSize: 12, color: G }}>{it.velden.post.taak || 'Geen taak'}{vlag ? ' · gewijzigd na verzenden' : ''}</span>
+              {slots.map((x) => { const st = slotStand(it, x.id); const b = Number(st?.bezet) || 0; const n = Number(x.aantal) || 0; return (
+                <div key={x.id} style={{ display: 'grid', gridTemplateColumns: '62px minmax(0, 1fr) auto', gap: 8, alignItems: 'baseline', fontSize: 12, background: '#F6F7F9', padding: '5px 8px' }}>
+                  <span style={{ color: G }}>{dagLabel(x.dag).replace(/\.$/, '')}</span>
+                  <span style={{ fontWeight: 600 }}>{x.van || '?'}-{x.tot || '?'}{overNacht(x) ? ' (+1)' : ''}</span>
+                  <span style={{ fontWeight: 700, color: !st ? G : b >= n ? '#067647' : b > 0 ? ORANJE : ROOD }}>{st ? `${b}/${n}` : n}</span>
+                </div>
+              ); })}
+              {!slots.length && <span style={{ fontSize: 12, color: G }}>Nog geen tijdvak</span>}
+            </div>
+          );
+        })}
+        {g && !posten.length && <div style={{ padding: '20px 12px', color: G, textAlign: 'center' }}>{dag === 'alle' ? 'Nog geen posten in deze zone.' : `Geen posten met een tijdvak op ${dagNaam}.`}</div>}
+      </div>
+      {schrijven && g?.zone && <div style={{ position: 'sticky', bottom: 0, padding: 12, borderTop: `1px solid ${L}`, background: '#fff' }}>
+        <button type="button" onClick={onPost} style={{ ...knop, width: '100%', height: 38, background: '#0E7490', borderColor: '#0E7490', color: '#fff' }}>Post zetten in {g.zone.naam}</button>
+      </div>}
+    </div>
+  );
+}
+
+// Op de kaart in de werkplek Crew, in de plaats van de laagknop: welke zone actief is (daar komen nieuwe posten).
+export function ZoneChip({ lagen, items, actieveLaag, onKies, onNieuw }) {
+  const [open, setOpen] = useState(false);
+  useSluitBuiten(open, () => setOpen(false));
+  const r = useMemo(() => crewOverzicht(items, lagen), [items, lagen]);
+  const g = r.zones.find((x) => x.zone.id === actieveLaag);
+  return (
+    <div className="fm-laagchip" onPointerDown={(e) => e.stopPropagation()}>
+      {open && (
+        <div className="fm-menu fm-laagchip-lijst" role="menu">
+          <div className="kop">Nieuwe posten komen in zone …</div>
+          <div className="lijst">
+            {r.zones.map((x) => (
+              <div key={x.zone.id} className={`rij${x.zone.id === actieveLaag ? ' aan' : ''}`}>
+                <button className="naam" onClick={() => { onKies(x.zone.id); setOpen(false); }}>
+                  <i style={{ background: x.zone.kleur }} /><span>{x.zone.naam}</span><small>{x.bezet}/{x.nodig}</small>
+                  {x.zone.id === actieveLaag && <b aria-label="actief"><Icoon naam="vink" maat={14} /></b>}
+                </button>
+              </div>
+            ))}
+          </div>
+          {onNieuw && <button className="alles" onClick={() => { setOpen(false); onNieuw(); }}>Nieuwe zone</button>}
         </div>
-      </div>
-      {r.gewijzigd > 0 && <div style={{ margin: '0 12px 10px', padding: '8px 10px', background: '#FFFAEB', borderLeft: `3px solid ${ORANJE}`, fontSize: 12 }}>{r.gewijzigd} {r.gewijzigd === 1 ? 'tijdvak werd' : 'tijdvakken werden'} gewijzigd na verzenden. De vrijwilligers moeten opnieuw bevestigen.</div>}
-      <div style={{ ...kop, borderTop: `1px solid ${L}` }}>
-        <span style={{ flex: 1 }}>Zones</span>
-        {schrijven && <button type="button" style={{ ...linkKnop, fontSize: 12 }} onClick={nieuweZone}>+ Nieuwe zone</button>}
-      </div>
-      {r.zones.map(blok)}
-      {r.los.posten.length > 0 && blok(r.los)}
-      {!r.zones.length && <div style={{ padding: 12, color: G, borderTop: `1px solid ${L}` }}>Nog geen zones. Maak een zone en zet met Post een punt op de kaart. Elke zone wordt een locatie in Crewdesk, elk tijdvak een shift.</div>}
+      )}
+      <button data-menuknop className={`knop${g ? '' : ' let'}`} style={{ borderColor: g ? '#0E7490' : undefined, borderWidth: 2 }} onClick={() => setOpen((o) => !o)} title="Actieve zone: hier komen nieuwe posten. Klik om te wisselen.">
+        <Icoon naam="gebruiker" maat={14} />
+        <i style={{ background: g?.zone.kleur || '#686D76' }} />
+        <span className="label"><small>Zone</small><span className="naam">{g ? g.zone.naam : 'Kies een zone'}</span></span>
+        {g && <small style={{ color: G }}>{g.bezet}/{g.nodig}</small>}
+        <span aria-hidden="true" className="pijl"><Icoon naam="chevronomlaag" maat={14} /></span>
+      </button>
     </div>
   );
 }
