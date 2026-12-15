@@ -3,7 +3,7 @@
 // Werkplek Crew: links de zones met hun posten en bezetting, rechts het detail van één post (taak, tijdvakken, instructie).
 // De planning zelf gebeurt in Crewdesk; hier staat waar elke post is en hoeveel stewards wanneer nodig zijn.
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { dagSoort, leesKlembord, plakBezetting, volgKlembord, zetKlembord, CREW_KLEUREN, crewInst, crewOverzicht, dagLabel, dagGeldig, nieuwSlotId, normTijd, overNacht, planDagen, slotLabel, slotStand, slotVast } from './crew';
+import { CREWDESK_URL, NAAM_STATUS, naamTekst, dagSoort, leesKlembord, plakBezetting, volgKlembord, zetKlembord, CREW_KLEUREN, crewInst, crewOverzicht, dagLabel, dagGeldig, nieuwSlotId, normTijd, overNacht, planDagen, slotLabel, slotStand, slotVast } from './crew';
 
 const G = '#5B6472'; const L = '#E4E7EC'; const ROOD = '#B42318'; const ORANJE = '#B54708';
 const kop = { padding: '8px 12px', background: '#F1F3F6', fontSize: 11.5, fontWeight: 600, color: G, display: 'flex', alignItems: 'center', gap: 8 };
@@ -187,6 +187,15 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem }) {
               <label style={label}>Aantal
                 <input style={veld} inputMode="numeric" disabled={vast} defaultValue={s.aantal || ''} key={`a${s.id}${s.aantal}`} onBlur={(e) => { const v = Math.max(1, Math.min(500, parseInt(e.target.value, 10) || 0)); if (v && v !== s.aantal) zetSlot(s.id, { aantal: v }); else e.target.value = s.aantal || ''; }} /></label>
             </div>
+            {st?.namen?.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 6px' }}>
+                {st.namen.map((x, k) => { const ns = NAAM_STATUS[x.s] || NAAM_STATUS.ingepland; return (
+                  <span key={k} title={`${ns.naam}${x.g ? ` · ${x.g}` : ''}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '2px 7px', background: '#F1F3F6', fontSize: 12, textDecoration: x.s === 'geweigerd' ? 'line-through' : undefined }}>
+                    <span style={{ width: 7, height: 7, borderRadius: 4, background: ns.kleur, flex: 'none' }} />{naamTekst(x)}
+                  </span>
+                ); })}
+              </div>
+            )}
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12, color: G }}>
               {st ? <span><Bezetting bezet={Number(st.bezet) || 0} nodig={Number(s.aantal) || 0} /> ingepland in Crewdesk</span> : <span>Nog niet in Crewdesk</span>}
               {overNacht(s) && <span>· loopt door tot de volgende dag</span>}
@@ -194,6 +203,7 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem }) {
               {s.toch_wijzigen && <span style={{ color: ORANJE, fontWeight: 600 }}>· wordt gewijzigd na verzenden</span>}
               {st?.gewijzigd_na_verzenden && <span style={{ color: ORANJE, fontWeight: 600 }}>· gewijzigd na verzenden, wacht op nieuwe bevestiging</span>}
               <span style={{ flex: 1 }} />
+              {st?.shift_id && crewInst(plan).event_id && <a href={`${CREWDESK_URL}/admin/events/${crewInst(plan).event_id}/shifts/${st.shift_id}`} target="_blank" rel="noreferrer" style={{ fontSize: 12, fontWeight: 600, color: '#0E7490' }}>Openen in Crewdesk</a>}
               {schrijven && slotVast(item, s) && <button type="button" style={{ ...knop, height: 26, fontSize: 12 }} onClick={() => toch(s)}>Toch wijzigen</button>}
               {schrijven && !slotVast(item, s) && <button type="button" style={{ ...knop, height: 26, fontSize: 12, color: ROOD }} onClick={() => weg(s)}>Verwijderen</button>}
             </div>

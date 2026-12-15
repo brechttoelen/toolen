@@ -102,3 +102,14 @@ export function dagSoort(plan, d) {
   if (d > lijst[lijst.length - 1]) return 'afbouw';
   return Array.isArray(w) && w.length && !w.includes(d) ? '' : 'wedstrijd';
 }
+
+// Namen uit Crewdesk (voornaam en initiaal) per tijdvak, met hun status.
+export const NAAM_STATUS = {
+  bevestigd: { naam: 'bevestigd', kleur: '#067647', donker: '#4ADE80' },
+  uitgenodigd: { naam: 'uitgenodigd', kleur: '#B54708', donker: '#FBBF24' },
+  ingepland: { naam: 'ingepland', kleur: '#5B6472', donker: '#D6D6D3' },
+  geweigerd: { naam: 'geweigerd', kleur: '#B42318', donker: '#F87171' },
+  groep: { naam: 'groep', kleur: '#1D4ED8', donker: '#93C5FD' },
+};
+export const naamTekst = (x) => (x.s === 'groep' ? `${x.n} (${x.aantal || 0})` : x.n);
+export const CREWDESK_URL = 'https://crewdesk.flcs.app';

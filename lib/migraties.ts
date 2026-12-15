@@ -115,4 +115,5 @@ export const MIGRATIES: { naam: string; handmatig?: boolean; vervangen?: boolean
   { naam: "0112_deel_grens" },
   { naam: "0113_deel_containergroep" },
   { naam: "0114_crewdesk_koppeling" },
+  { naam: "0115_deel_zonder_crewdesk" },
 ];
