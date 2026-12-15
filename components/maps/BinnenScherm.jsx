@@ -11,7 +11,8 @@ import { createPortal } from 'react-dom';
 import { metTekening } from './tekeningen';
 import { laadDxf, planTransform } from './onderlegger';
 import { publiekeUrl } from './db';
-import { getOrganisatie } from './merk';
+import { getOrganisatie, heeftModule } from './merk';
+import { CrewDetail } from './CrewPaneel';
 import BibliotheekPaneel, { ElementIcoon } from './BibliotheekPaneel';
 import { magModule } from './modules';
 import { vraagTekst, useSluitBuiten } from './dialoog';
@@ -641,7 +642,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
   useEffect(() => { if (modus !== 'kabel' && kabelVan) setKabelVan(null); }, [modus]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tekenKlik = async (p, dubbel) => {
-    if (modus.startsWith('punt:')) { const t = PUNT[modus.slice(5)] || PUNT.punt; maakTeken('punt', { geometrie: { type: 'Point', coordinates: p }, midden: p, rot: null }, { kleur: t.kleur, velden: { punt: { type: t.k } }, huis: t.vast }); return; }
+    if (modus.startsWith('punt:')) { const t = PUNT[modus.slice(5)] || PUNT.punt; maakTeken('punt', { geometrie: { type: 'Point', coordinates: p }, midden: p, rot: null }, { kleur: t.kleur, velden: { punt: { type: t.k }, ...(t.crew ? { post: { taak: 'Steward', slots: [] } } : {}) }, huis: t.vast, ...(t.crew ? { naam: 'Post', stijl: { icoon: 'f-persoon', label: true } } : {}) }); return; }
     if (modus === 'tekst') { const t = await vraagTekst('Tekst', ''); if (t) maakTeken('tekst', { geometrie: { type: 'Point', coordinates: p }, midden: p, rot: null }, { naam: t }); else setModus(null); return; }
     if (modus === 'cirkel') {
       if (!punten.length) { setPunten([p]); return; }
@@ -2348,7 +2349,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
             <div className="fm-teken">
               <section>
                 <h3>Punten</h3>
-                {PUNT_TYPES.filter((t) => !['invoer', 'stroom', 'stekker'].includes(t.k)).map((t) => tekenRij({ key: t.k, aan: modus === `punt:${t.k}`, ic: <svg width="22" height="22" aria-hidden="true"><PuntSymbool type={t.k} x={11} y={11} /></svg>, naam: t.naam, onClick: () => startModus(`punt:${t.k}`) }))}
+                {PUNT_TYPES.filter((t) => !['invoer', 'stroom', 'stekker'].includes(t.k) && (!t.crew || heeftModule('crewdesk'))).map((t) => tekenRij({ key: t.k, aan: modus === `punt:${t.k}`, ic: <svg width="22" height="22" aria-hidden="true"><PuntSymbool type={t.k} x={11} y={11} /></svg>, naam: t.naam, onClick: () => startModus(`punt:${t.k}`) }))}
               </section>
             </div>
           )}
@@ -2662,7 +2663,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
               )}
               {puntMenu && (
                 <div style={schrijven ? { top: menuTop, left: 8 } : undefined} className="fm-menu fm-bs-puntmenu" onClick={() => setPuntMenu(false)}>
-                  {PUNT_TYPES.map((t) => <button key={t.k} onClick={() => startModus(`punt:${t.k}`)}><svg width="22" height="22" aria-hidden="true"><PuntSymbool type={t.k} x={11} y={11} /></svg>{t.naam}</button>)}
+                  {PUNT_TYPES.filter((t) => !t.crew || heeftModule('crewdesk')).map((t) => <button key={t.k} onClick={() => startModus(`punt:${t.k}`)}><svg width="22" height="22" aria-hidden="true"><PuntSymbool type={t.k} x={11} y={11} /></svg>{t.naam}</button>)}
                 </div>
               )}
               {!schrijven && leesTool === 'meet' && <MeetPaneel taal={taal} punten={meetPts} setPunten={setMeetPts} vlak={meetVlak} setVlak={setMeetVlak} uitleg={vpUitleg.meet} onSluit={() => kiesLeesTool('meet')}
@@ -2780,7 +2781,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
                   <div className="fm-kop">Item</div>
                   {een && (!een.element_id || een.velden?.punt) && !een.velden?.meubel && (
                     <>
-                      {een.velden?.punt && (
+                      {een.velden?.punt && !een.velden?.post && (
                         <label className="fm-veld">Soort punt
                           <select value={een.velden.punt.type} onChange={(e) => { const t = PUNT[e.target.value]; const metEl = t.k === 'stekker' && stekkerEl; const sv = t.k === 'invoer' ? { stroom: { ...(een.velden.stroom || {}), rol: 'kast', invoer: true } } : t.k === 'stroom' ? { stroom: { ...(een.velden.stroom || {}), rol: 'bron', cosphi: een.velden.stroom?.cosphi ?? 1 } } : een.velden.stroom?.invoer ? { stroom: null } : {}; onWijzig(een.id, { soort: metEl ? 'element' : 'punt', element_id: metEl ? stekkerEl.id : null, stijl: { ...(een.stijl || {}), kleur: t.kleur }, velden: { ...een.velden, ...sv, punt: { type: t.k }, binnen: { ...een.velden.binnen, huis: !!t.vast } } }); }}>
                             {PUNT_TYPES.map((t) => <option key={t.k} value={t.k}>{t.naam}</option>)}
@@ -2794,6 +2795,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
                       {(een.soort === 'tekst' || een.soort !== 'punt') && (
                         <label className="fm-veld">{een.soort === 'tekst' ? 'Tekst' : 'Naam'}<input key={`nm${een.id}`} defaultValue={een.naam || ''} onBlur={(e) => { const v = e.target.value.trim(); if (v !== (een.naam || '')) onWijzig(een.id, { naam: v || null }); }} onKeyDown={enterBlur} /></label>
                       )}
+                      {een.velden?.post && <div style={{ margin: '0 -12px' }}><CrewDetail key={een.id} plan={planInfo} item={een} schrijven={schrijven} onWijzigItem={onWijzig} /></div>}
                       {!een.velden?.punt && opmaakKaart(een)}
                       {getekend(een) && een.soort !== 'tekst' && zijdenKaart(een)}
                       {een.soort !== 'tekst' && !een.velden?.punt && vormKaart(een)}

@@ -15,6 +15,8 @@ export const PUNT_TYPES = [
   { k: 'data', naam: 'Netwerk / internet', kort: 'Netwerk', kleur: '#7C3AED' },
   { k: 'brand', naam: 'Brandblusser', kleur: '#DC2626' },
   { k: 'ehbo', naam: 'EHBO', kleur: '#16A34A' },
+  // Stewardpost voor Crewdesk (koppeling crewdesk): tijdvakken en taak zoals in de werkplek Crew.
+  { k: 'post', naam: 'Stewardpost (Crewdesk)', kort: 'Stewardpost', kleur: '#0E7490', crew: true },
 ];
 export const PUNT = Object.fromEntries(PUNT_TYPES.map((t) => [t.k, t]));
 
@@ -46,7 +48,7 @@ export function PuntSymbool({ type = 'punt', x, y, aan = false, kleur }) {
   if (type === 'ehbo') return (
     <g>{ring}<circle cx={x} cy={y} r={r} fill={k} /><path d={`M${x - 1.6} ${y - 5}h3.2v3.4h3.4v3.2h-3.4v3.4h-3.2v-3.4h-3.4v-3.2h3.4z`} fill="#fff" /></g>
   );
-  if (type === 'renner') return (
+  if (type === 'renner' || type === 'post') return (
     <g>{ring}<circle cx={x} cy={y} r={r} fill={k} /><circle cx={x} cy={y - 2.6} r={2.3} fill="#fff" /><path d={`M${x - 4.6} ${y + 5.2}C${x - 4.6} ${y + 0.6} ${x + 4.6} ${y + 0.6} ${x + 4.6} ${y + 5.2}Z`} fill="#fff" /></g>
   );
   return <g>{ring}<circle cx={x} cy={y} r={6} fill={k} /></g>;

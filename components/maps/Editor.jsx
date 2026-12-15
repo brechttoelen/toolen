@@ -6694,7 +6694,10 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 } : null}
                 autoPdf={!!binnenScherm.pdf} onPdfKlaar={() => setBinnenScherm((b) => (b ? { host: b.host, verd: b.verd } : b))}
                 onNieuweVerdieping={async () => { const t = await vraagTekst('Naam van de verdieping', vs.length === 1 ? '1e verdieping' : `${vs.length}e verdieping`); if (!t) return; const id = nieuwId().slice(0, 8); wijzigItem(host.id, { velden: { ...(host.velden || {}), binnenplan: { ...(host.velden?.binnenplan || {}), verdiepingen: [...vs, { id, naam: t }] } } }); setBinnenScherm({ host: host.id, verd: id }); }}
-                onMaak={(it) => { const n = maakItem({ laag_id: host.laag_id || actieveLaag, ...it }); tdRef.current?.addFeatures([tdFeature(n)]); return n; }}
+                onMaak={(it) => {
+                  // Een stewardpost komt in de actieve zone (map Crew), anders de eerste zone.
+                  const zone = it.velden?.post ? (lagen.find((l) => l.id === actieveLaag && l.map === CREW_MAP) || lagen.find((l) => l.map === CREW_MAP)) : null;
+                  const n = maakItem({ laag_id: zone?.id || host.laag_id || actieveLaag, ...it }); tdRef.current?.addFeatures([tdFeature(n)]); return n; }}
                 onWijzig={(id, patch) => wijzigItem(id, patch)}
                 onVerwijder={(ids) => verwijderItems(ids)}
                 onMaakElement={async (rij) => { const { data, error } = await maps().from('bibliotheek').insert({ actief: true, ...rij }).select().single(); if (error) { setFout(foutTekst(error)); return null; } setElementen((e) => [...e, data]); return data; }}
