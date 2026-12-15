@@ -113,3 +113,13 @@ export const NAAM_STATUS = {
 };
 export const naamTekst = (x) => (x.s === 'groep' ? `${x.n} (${x.aantal || 0})` : x.n);
 export const CREWDESK_URL = 'https://crewdesk.flcs.app';
+
+// Dagnummer zoals de dagkeuze bovenaan (dagen sinds 1970); heeft de post een tijdvak op die dag?
+export const dagNummer = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 : null; };
+export function postOpDag(it, nr) {
+  for (const s of it?.velden?.post?.slots || []) {
+    const d = dagNummer(s.dag);
+    if (d === nr || (d === nr - 1 && overNacht(s))) return true;
+  }
+  return false;
+}

@@ -3,7 +3,7 @@
 import { containerHoofd } from './containerbouw';
 import WaterOverzicht from './WaterOverzicht';
 import { CrewOverzicht, CrewDetail, ZoneChip } from './CrewPaneel';
-import { crewOverzicht, isPost as isCrewPost, CREW_MAP, CREW_KLEUREN, nieuwSlotId } from './crew';
+import { crewOverzicht, isPost as isCrewPost, CREW_MAP, CREW_KLEUREN, nieuwSlotId, postOpDag } from './crew';
 import InBeeldPaneel, { InBeeldDetail, InBeeldCamera } from './InBeeldPaneel';
 import { cameraBeeld, cameraGeojson } from './inbeeldcamera';
 import { bboxRond, haalGrond } from './hoogte';
@@ -2650,6 +2650,8 @@ export default function Editor({ planId }) {
     }
     // Stand op een dag: wat er nog niet staat of al weg is, verdwijnt; wat niet gepland is, dimt.
     if (standNr != null && levens) zichtbaar = zichtbaar.filter((x) => !itemsMap.has(x.id) || staatOp(levens.get(x.id), standNr));
+    // Stewardposten op een dag: enkel posten met een tijdvak op die dag (een nachtshift ook de dag erna). Wat geselecteerd is, blijft staan.
+    if (standNr != null) zichtbaar = zichtbaar.filter((x) => !x.velden?.post || x.id === geselecteerd || postOpDag(x, standNr));
     // Focus: geïsoleerde groep, of de items van de werkruimte (de rest gedimd, blijft selecteerbaar).
     let focus = iso ? new Set(items.filter((x) => x.groep_id === iso).map((x) => x.id)) : binnen ? new Set(basisItems.filter((x) => x.id !== binnen.host).map((x) => x.id)) : null;
     // Een open leverpunt: zijn elementen scherp, de rest van het plan gedimd.
@@ -6339,7 +6341,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                   penseel={ibPenseel} onPenseel={(p) => { if (p) setGereedschap('selecteer'); setIbPenseel(p); }}
                   onWijzigItem={wijzigItem} />
               )}
-              {tab === 'crew' && <CrewOverzicht plan={plan} items={items} lagen={lagen} actieveLaag={actieveLaag} schrijven={schrijven} onKiesItem={kiesItemOpKaart} onWijzigItem={wijzigItem} onPost={() => kiesWrToolRef.current?.(werkruimteOp('crew').tools.find((t) => t.id === 'post'))}
+              {tab === 'crew' && <CrewOverzicht plan={plan} items={items} lagen={lagen} actieveLaag={actieveLaag} schrijven={schrijven} onKiesItem={kiesItemOpKaart} onWijzigItem={wijzigItem} onPost={() => kiesWrToolRef.current?.(werkruimteOp('crew').tools.find((t) => t.id === 'post'))} kaartDag={standNr != null ? new Date(standNr * 864e5).toISOString().slice(0, 10) : null}
                 onKiesLaag={(id) => { setActieveLaag(id); st.current.actieveLaag = id; const lg = lagen.find((x) => x.id === id); if (lg && !lg.zichtbaar) setEigenZicht((e) => { const n = { ...e, [id]: true }; bewaarLaagZicht(planId, n); return n; }); }}
                 onHernoemZone={(id, naam) => wijzigLaag(id, { naam })}
                 onNieuweZone={(naam, kleur) => zorgLaag(/^$/, naam, kleur, (id) => { setActieveLaag(id); st.current.actieveLaag = id; setMelding(`Zone ${naam} is actief: nieuwe posten komen erin.`); }, CREW_MAP, true)} />}

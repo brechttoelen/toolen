@@ -45,10 +45,12 @@ function dagOpties(plan, posten) {
 
 // Paneel links (werkplek Crew): zone en dag kiezen, dan de posten met hun tijdvakken en bezetting.
 // De gekozen zone is de actieve laag: daar komen nieuwe posten (ook te zien en te wisselen met de zoneknop op de kaart).
-export function CrewOverzicht({ plan, items, lagen, actieveLaag, schrijven, onKiesLaag, onNieuweZone, onHernoemZone, onKiesItem, onWijzigItem, onPost }) {
+export function CrewOverzicht({ plan, items, lagen, actieveLaag, schrijven, onKiesLaag, onNieuweZone, onHernoemZone, onKiesItem, onWijzigItem, onPost, kaartDag = null }) {
   const klembord = useKlembord();
   const r = useMemo(() => crewOverzicht(items, lagen), [items, lagen]);
-  const [dag, setDag] = useState('alle');
+  // Geen eigen keuze: de dag die bovenaan voor de kaart gekozen is (anders alle dagen).
+  const [eigenDag, setDag] = useState(null);
+  const dag = eigenDag || kaartDag || 'alle';
   const [menu, setMenu] = useState(false);
   const [los, setLos] = useState(false);
   const g = (los && r.los.posten.length ? r.los : null) || r.zones.find((x) => x.zone.id === actieveLaag) || r.zones[0] || (r.los.posten.length ? r.los : null);
@@ -95,6 +97,7 @@ export function CrewOverzicht({ plan, items, lagen, actieveLaag, schrijven, onKi
             </div>
             <select aria-label="Dag" value={dag} onChange={(e) => setDag(e.target.value)} style={keuze}>
               <option value="alle">Alle dagen</option>
+              {kaartDag && !dagen.opbouw.includes(kaartDag) && !dagen.wedstrijd.includes(kaartDag) && !dagen.afbouw.includes(kaartDag) && <option value={kaartDag}>{dagLabel(kaartDag)}</option>}
               {dagen.opbouw.length > 0 && <option value="opbouw">Alle opbouwdagen</option>}
               {[['opbouw', 'Opbouw'], ['wedstrijd', 'Wedstrijd'], ['afbouw', 'Afbouw']].map(([k, n]) => dagen[k].length > 0 && <optgroup key={k} label={n}>{dagen[k].map((d) => <option key={d} value={d}>{dagLabel(d)}</option>)}</optgroup>)}
             </select>
