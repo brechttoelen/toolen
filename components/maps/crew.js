@@ -34,6 +34,9 @@ export const slotLabel = (s) => `${dagLabel(s.dag)} ${s.van || '?'}-${s.tot || '
 
 // Dagen van het plan (wedstrijd van/tot), om een tijdvak snel op een dag te zetten.
 export function planDagen(plan) {
+  // Gekoppeld: alle dagen van het event in Crewdesk (opbouw, wedstrijd, afbouw).
+  const cd = crewInst(plan).dagen;
+  if (Array.isArray(cd) && cd.length) return cd.filter(dagGeldig);
   const v = plan?.wedstrijd_van; const t = plan?.wedstrijd_tot || v;
   if (!dagGeldig(v)) return [];
   const uit = []; const d = new Date(`${v}T12:00:00Z`); const eind = new Date(`${dagGeldig(t) ? t : v}T12:00:00Z`);
@@ -88,4 +91,14 @@ export function plakBezetting(item, k, vervang) {
   const er = new Set(blijft.map(sleutel));
   const nieuw = k.slots.filter((s) => !er.has(sleutel(s))).map((s) => ({ ...s, id: nieuwSlotId() }));
   return { ...post, ...(k.taak || k.taak_id ? { taak_id: k.taak_id, taak: k.taak } : {}), slots: [...blijft, ...nieuw] };
+}
+
+// Opbouw, wedstrijd of afbouw (volgens de wedstrijddagen uit Crewdesk, anders die van het plan).
+export function dagSoort(plan, d) {
+  const w = crewInst(plan).wedstrijd;
+  const lijst = Array.isArray(w) && w.length ? [...w].sort() : (dagGeldig(plan?.wedstrijd_van) ? [plan.wedstrijd_van, plan.wedstrijd_tot || plan.wedstrijd_van] : []);
+  if (!lijst.length || !dagGeldig(d)) return '';
+  if (d < lijst[0]) return 'opbouw';
+  if (d > lijst[lijst.length - 1]) return 'afbouw';
+  return Array.isArray(w) && w.length && !w.includes(d) ? '' : 'wedstrijd';
 }

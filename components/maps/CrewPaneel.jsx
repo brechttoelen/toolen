@@ -3,7 +3,7 @@
 // Werkplek Crew: links de zones met hun posten en bezetting, rechts het detail van één post (taak, tijdvakken, instructie).
 // De planning zelf gebeurt in Crewdesk; hier staat waar elke post is en hoeveel stewards wanneer nodig zijn.
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { leesKlembord, plakBezetting, volgKlembord, zetKlembord, CREW_KLEUREN, crewInst, crewOverzicht, dagLabel, dagGeldig, nieuwSlotId, normTijd, overNacht, planDagen, slotLabel, slotStand, slotVast } from './crew';
+import { dagSoort, leesKlembord, plakBezetting, volgKlembord, zetKlembord, CREW_KLEUREN, crewInst, crewOverzicht, dagLabel, dagGeldig, nieuwSlotId, normTijd, overNacht, planDagen, slotLabel, slotStand, slotVast } from './crew';
 
 const G = '#5B6472'; const L = '#E4E7EC'; const ROOD = '#B42318'; const ORANJE = '#B54708';
 const kop = { padding: '8px 12px', background: '#F1F3F6', fontSize: 11.5, fontWeight: 600, color: G, display: 'flex', alignItems: 'center', gap: 8 };
@@ -94,6 +94,7 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem }) {
   const slots = post.slots || [];
   const taken = crewInst(plan).taken || [];
   const dagen = planDagen(plan);
+  const [vrij, setVrij] = useState({});
   const zet = (patch) => onWijzigItem(item.id, { velden: { ...(item.velden || {}), post: { ...post, ...patch } } });
   const zetSlot = (id, patch) => zet({ slots: slots.map((s) => (s.id === id ? { ...s, ...patch } : s)) });
   const nieuw = () => {
@@ -133,8 +134,17 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem }) {
           <div key={s.id} style={{ padding: '10px 12px', borderTop: '1px solid #EEF0F3', borderLeft: st?.gewijzigd_na_verzenden ? `3px solid ${ORANJE}` : undefined, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr 0.8fr', gap: 6 }}>
               <label style={label}>Dag
-                {dagen.length && (!s.dag || dagen.includes(s.dag))
-                  ? <select style={veld} disabled={vast} value={s.dag || ''} onChange={(e) => zetSlot(s.id, { dag: e.target.value })}><option value="">Kies</option>{dagen.map((d) => <option key={d} value={d}>{dagLabel(d)}</option>)}</select>
+                {dagen.length && (!s.dag || dagen.includes(s.dag)) && !vrij[s.id]
+                  ? <select style={veld} disabled={vast} value={s.dag || ''} onChange={(e) => { if (e.target.value === '__ander') { setVrij((v) => ({ ...v, [s.id]: true })); return; } zetSlot(s.id, { dag: e.target.value }); }}>
+                      <option value="">Kies</option>
+                      {['opbouw', 'wedstrijd', '', 'afbouw'].map((soort) => {
+                        const lijst = dagen.filter((d) => dagSoort(plan, d) === soort);
+                        if (!lijst.length) return null;
+                        const opties = lijst.map((d) => <option key={d} value={d}>{dagLabel(d)}</option>);
+                        return soort ? <optgroup key={soort} label={soort[0].toUpperCase() + soort.slice(1)}>{opties}</optgroup> : opties;
+                      })}
+                      <option value="__ander">Andere dag…</option>
+                    </select>
                   : <input style={veld} type="date" disabled={vast} defaultValue={s.dag || ''} key={`d${s.id}${s.dag}`} onBlur={(e) => { if (dagGeldig(e.target.value) && e.target.value !== s.dag) zetSlot(s.id, { dag: e.target.value }); }} />}
               </label>
               <label style={label}>Van
