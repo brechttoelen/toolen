@@ -4,7 +4,7 @@
 // De planning zelf gebeurt in Crewdesk; hier staat waar elke post is en hoeveel stewards wanneer nodig zijn.
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Icoon } from './iconen';
-import { useSluitBuiten } from './dialoog';
+import { useSluitBuiten, vraagTekst, bevestig } from './dialoog';
 import { CREWDESK_URL, NAAM_STATUS, naamTekst, dagSoort, leesKlembord, plakBezetting, volgKlembord, zetKlembord, CREW_KLEUREN, crewInst, crewOverzicht, dagLabel, dagGeldig, nieuwSlotId, normTijd, overNacht, planDagen, slotLabel, slotStand, slotVast } from './crew';
 
 const G = '#5B6472'; const L = '#E4E7EC'; const ROOD = '#B42318'; const ORANJE = '#B54708';
@@ -60,7 +60,7 @@ export function CrewOverzicht({ plan, items, lagen, actieveLaag, schrijven, onKi
     .filter((p) => dag === 'alle' || p.slots.length);
   let bezet = 0; let nodig = 0;
   for (const p of posten) for (const x of p.slots) { nodig += Number(x.aantal) || 0; bezet += Number(slotStand(p.it, x.id)?.bezet) || 0; }
-  const nieuweZone = () => { setMenu(false); const n = window.prompt('Naam van de nieuwe zone', `Zone ${r.zones.length + 1}`); if (n && n.trim()) onNieuweZone(n.trim(), CREW_KLEUREN[r.zones.length % CREW_KLEUREN.length]); };
+  const nieuweZone = async () => { setMenu(false); const n = await vraagTekst('Naam van de nieuwe zone', `Zone ${r.zones.length + 1}`, { titel: 'Nieuwe zone', ok: 'Maken' }); if (n && n.trim()) onNieuweZone(n.trim(), CREW_KLEUREN[r.zones.length % CREW_KLEUREN.length]); };
   const dagNaam = dag === 'alle' ? 'alle dagen' : dag === 'opbouw' ? 'opbouwdagen' : dagLabel(dag);
   const menuKnop = { display: 'block', width: '100%', textAlign: 'left', border: 0, background: 'none', padding: '8px 12px', font: 'inherit', cursor: 'pointer' };
 
@@ -88,8 +88,8 @@ export function CrewOverzicht({ plan, items, lagen, actieveLaag, schrijven, onKi
               {menu && (
                 <div className="fm-menu" style={{ position: 'absolute', right: 0, top: 38, zIndex: 5, minWidth: 210 }} onClick={() => setMenu(false)}>
                   <button type="button" style={menuKnop} onClick={nieuweZone}>Nieuwe zone</button>
-                  {g?.zone && <button type="button" style={menuKnop} onClick={() => { const n = window.prompt('Naam van de zone', g.zone.naam); if (n && n.trim() && n.trim() !== g.zone.naam) onHernoemZone(g.zone.id, n.trim()); }}>Zone hernoemen</button>}
-                  {g?.zone && klembord?.slots?.length > 0 && g.posten.length > 0 && <button type="button" style={menuKnop} onClick={() => { if (!window.confirm(`${kortKlembord(klembord)} toevoegen aan alle ${g.posten.length} posten van ${g.zone.naam}?`)) return; for (const it of g.posten) onWijzigItem(it.id, { velden: { ...(it.velden || {}), post: plakBezetting(it, klembord, false) } }); }}>Bezetting plakken op alle posten</button>}
+                  {g?.zone && <button type="button" style={menuKnop} onClick={async () => { const n = await vraagTekst('Naam van de zone', g.zone.naam, { titel: 'Zone hernoemen', ok: 'Bewaren' }); if (n && n.trim() && n.trim() !== g.zone.naam) onHernoemZone(g.zone.id, n.trim()); }}>Zone hernoemen</button>}
+                  {g?.zone && klembord?.slots?.length > 0 && g.posten.length > 0 && <button type="button" style={menuKnop} onClick={async () => { if (!(await bevestig(`${kortKlembord(klembord)} toevoegen aan alle ${g.posten.length} posten van ${g.zone.naam}?`, { titel: 'Bezetting plakken', ok: 'Plakken' }))) return; for (const it of g.posten) onWijzigItem(it.id, { velden: { ...(it.velden || {}), post: plakBezetting(it, klembord, false) } }); }}>Bezetting plakken op alle posten</button>}
                 </div>
               )}
             </div>
@@ -187,14 +187,14 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem }) {
     const vorige = slots[slots.length - 1];
     zet({ slots: [...slots, { id: nieuwSlotId(), dag: vorige?.dag || dagen[0] || '', van: vorige?.van || '08:00', tot: vorige?.tot || '17:00', aantal: vorige?.aantal || 1 }] });
   };
-  const weg = (s) => {
+  const weg = async (s) => {
     const st = slotStand(item, s.id);
     if (slotVast(item, s)) return;
-    if (st?.bezet && !window.confirm(`Op dit tijdvak staan ${st.bezet} ${st.bezet === 1 ? 'vrijwilliger' : 'vrijwilligers'} ingepland. Toch verwijderen? Crewdesk behoudt de shift en zet er een vlag op.`)) return;
+    if (st?.bezet && !(await bevestig(`Op dit tijdvak staan ${st.bezet} ${st.bezet === 1 ? 'vrijwilliger' : 'vrijwilligers'} ingepland. Crewdesk behoudt de shift en zet er een vlag op.`, { titel: 'Tijdvak verwijderen', ok: 'Verwijderen', gevaar: true }))) return;
     zet({ slots: slots.filter((x) => x.id !== s.id) });
   };
-  const toch = (s) => {
-    if (!window.confirm('Dit tijdvak is al verzonden naar de vrijwilligers. Wijzig je dag, uren of aantal, dan moeten ze opnieuw bevestigen en krijgt de shift in Crewdesk een vlag. Toch wijzigen?')) return;
+  const toch = async (s) => {
+    if (!(await bevestig('Dit tijdvak is al verzonden naar de vrijwilligers. Wijzig je dag, uren of aantal, dan moeten ze opnieuw bevestigen en krijgt de shift in Crewdesk een vlag.', { titel: 'Toch wijzigen?', ok: 'Toch wijzigen', gevaar: true }))) return;
     zetSlot(s.id, { toch_wijzigen: true });
   };
   return (
@@ -271,7 +271,7 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem }) {
       {schrijven && klembord?.slots?.length > 0 && klembord.van !== undefined && <div style={{ padding: '0 12px 12px', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <span style={{ color: G, fontSize: 12, flexBasis: '100%' }}>Gekopieerd: {kortKlembord(klembord)}{klembord.taak ? ` (${klembord.taak})` : ''}</span>
         <button type="button" style={knop} onClick={() => zet(plakBezetting(item, klembord, false))}>Plakken erbij</button>
-        <button type="button" style={knop} onClick={() => { const vast = slots.filter((x) => slotVast(item, x)).length; if (slots.length && !window.confirm(`De ${slots.length - vast} tijdvakken van deze post vervangen${vast ? ` (${vast} verzonden blijven staan)` : ''}?`)) return; zet(plakBezetting(item, klembord, true)); }}>Plakken in plaats van</button>
+        <button type="button" style={knop} onClick={async () => { const vast = slots.filter((x) => slotVast(item, x)).length; if (slots.length && !(await bevestig(`De ${slots.length - vast} tijdvakken van deze post vervangen${vast ? ` (${vast} verzonden blijven staan)` : ''}?`, { titel: 'Bezetting plakken', ok: 'Vervangen' }))) return; zet(plakBezetting(item, klembord, true)); }}>Plakken in plaats van</button>
       </div>}
       {slots.length > 0 && <div style={{ padding: '0 12px 12px', color: G, fontSize: 12 }}>{slots.map(slotLabel).join(' · ')}</div>}
     </div>

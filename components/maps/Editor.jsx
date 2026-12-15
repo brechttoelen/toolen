@@ -5408,8 +5408,9 @@ export default function Editor({ planId }) {
       return;
     }
     if (t.actie === 'crewZone') {
-      const n = window.prompt('Naam van de nieuwe zone', `Zone ${lagen.filter((l) => l.map === CREW_MAP).length + 1}`);
+      vraagTekst('Naam van de nieuwe zone', `Zone ${lagen.filter((l) => l.map === CREW_MAP).length + 1}`, { titel: 'Nieuwe zone', ok: 'Maken' }).then((n) => {
       if (n && n.trim()) zorgLaag(/^$/, n.trim(), CREW_KLEUREN[lagen.filter((l) => l.map === CREW_MAP).length % CREW_KLEUREN.length], (id) => { setActieveLaag(id); st.current.actieveLaag = id; setTab('crew'); setMelding(`Zone ${n.trim()} is actief: nieuwe posten komen erin.`); }, CREW_MAP, true);
+      });
       return;
     }
     if (t.actie === 'signZet') { setTab('sign'); setSignZet((v) => !v); return; }
