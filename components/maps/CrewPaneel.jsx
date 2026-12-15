@@ -104,11 +104,11 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem }) {
       <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <label style={label}>Naam van de post
           <input style={veld} disabled={!schrijven} defaultValue={item.naam || ''} key={`n${item.id}${item.naam}`} onBlur={(e) => { const v = e.target.value.trim(); if ((item.naam || '') !== v) onWijzigItem(item.id, { naam: v || null }); }} /></label>
-        <label style={label}>Taak in Crewdesk
+        <label style={label}>Taak in Crewdesk{!taken.length && ' (de lijst verschijnt zodra het plan in Crewdesk gekoppeld is)'}
           {taken.length
             ? <select style={veld} disabled={!schrijven} value={post.taak_id || ''} onChange={(e) => { const t = taken.find((x) => x.id === e.target.value); zet({ taak_id: t?.id || null, taak: t?.naam || null }); }}>
                 <option value="">Kies een taak</option>
-                {taken.map((t) => <option key={t.id} value={t.id}>{t.naam}</option>)}
+                {taken.map((t) => <option key={t.id} value={t.id}>{t.ouder ? `\u00A0\u00A0\u00A0${t.naam}` : t.naam}</option>)}
               </select>
             : <input style={veld} disabled={!schrijven} placeholder="Steward" defaultValue={post.taak || ''} key={`t${item.id}${post.taak}`} onBlur={(e) => { const v = e.target.value.trim(); if ((post.taak || '') !== v) zet({ taak: v || null }); }} />}
         </label>
