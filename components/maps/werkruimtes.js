@@ -241,6 +241,8 @@ export const WERKRUIMTES = [
     id: 'crew', accent: '#0E7490', icoon: 'gebruiker', naam: 'Crew', beta: true, kleur: '#0E7490', toets: '0', tab: 'crew',
     tools: [
       { id: 'selecteer' },
+      { id: 'crewzones', scheiding: true, naam: 'Zones', icoon: 'lagen', paneel: 'crew', uitleg: 'Zones en posten met hun bezetting' },
+      { id: 'crewzone', naam: 'Nieuwe zone', icoon: 'plus', actie: 'crewZone', uitleg: 'Een nieuwe zone maken; nieuwe posten komen erin' },
       { id: 'post', scheiding: true, naam: 'Post', icoon: 'gebruiker', punt: { naam: 'Post', stijl: { kleur: '#0E7490', icoon: 'f-persoon', label: true }, velden: { post: { taak: 'Steward', slots: [] } }, inMap: CREW_MAP, laagNaam: 'Zone 1', laagKleur: '#0E7490' }, uitleg: 'Klik waar de post staat · ze komt in de actieve zone · rechts vul je taak en bezetting in' },
       { id: 'meten', naam: 'Meten', scheiding: true },
     ],

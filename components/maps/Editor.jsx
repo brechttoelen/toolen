@@ -3,7 +3,7 @@
 import { containerHoofd } from './containerbouw';
 import WaterOverzicht from './WaterOverzicht';
 import { CrewOverzicht, CrewDetail } from './CrewPaneel';
-import { crewOverzicht, isPost as isCrewPost, CREW_MAP } from './crew';
+import { crewOverzicht, isPost as isCrewPost, CREW_MAP, CREW_KLEUREN } from './crew';
 import InBeeldPaneel, { InBeeldDetail, InBeeldCamera } from './InBeeldPaneel';
 import { cameraBeeld, cameraGeojson } from './inbeeldcamera';
 import { bboxRond, haalGrond } from './hoogte';
@@ -5359,6 +5359,7 @@ export default function Editor({ planId }) {
     if (t.actie === 'laag') return actieveLaag === t.laagId;
     if (t.lagenMenu) return wrUitklap?.id === t.id;
     if (t.menu) return t.menu.some((x) => wrToolActief(x)) || (tab === 'wrlijst' && t.menu.some((x) => x.id === wrLijst?.id));
+    if (t.actie === 'crewZone') return false;
     if (t.actie === 'signZet') return signZet === true;
     if (t.actie === 'verkeerZet') return typeof signZet === 'string';
     if (t.actie === 'brandPenseel') return !!brandPenseel;
@@ -5390,6 +5391,11 @@ export default function Editor({ planId }) {
           setMelding(standaard ? `${cfg.soort} komt weer in de standaardlaag ${lg.naam}.` : `${cfg.soort} komt voortaan in laag ${lg.naam}.`);
         }
       }
+      return;
+    }
+    if (t.actie === 'crewZone') {
+      const n = window.prompt('Naam van de nieuwe zone', `Zone ${lagen.filter((l) => l.map === CREW_MAP).length + 1}`);
+      if (n && n.trim()) zorgLaag(/^$/, n.trim(), CREW_KLEUREN[lagen.filter((l) => l.map === CREW_MAP).length % CREW_KLEUREN.length], (id) => { setActieveLaag(id); st.current.actieveLaag = id; setTab('crew'); setMelding(`Zone ${n.trim()} is actief: nieuwe posten komen erin.`); }, CREW_MAP, true);
       return;
     }
     if (t.actie === 'signZet') { setTab('sign'); setSignZet((v) => !v); return; }
