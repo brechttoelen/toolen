@@ -123,7 +123,7 @@ begin
 end $$;
 
 -- Crewdesk schrijft terug: takenlijst en status in het plan, per post de bezetting (als Crewdesk ze wijzigde) en de stand.
--- p_data = { instellingen: {...}, posten: [{ id, post?: {...}, crewdesk: {...} }] }
+-- p_data = { instellingen: {...}, posten: [{ id, gewijzigd, post?: {...}, crewdesk: {...} }] }
 create or replace function maps.crewdesk_schrijven(p_sleutel text, p_plan uuid, p_data jsonb)
 returns jsonb language plpgsql security definer set search_path to ''
 as $$
@@ -139,7 +139,8 @@ begin
   end if;
   for r in select * from jsonb_array_elements(coalesce(p_data -> 'posten', '[]'::jsonb)) loop
     update maps.items i
-       set velden = case when r ? 'post' then jsonb_set(coalesce(i.velden, '{}'::jsonb), '{post}', r -> 'post', true) else coalesce(i.velden, '{}'::jsonb) end
+       -- De post enkel overschrijven als niemand hem intussen in Toolen wijzigde (anders bij de volgende synchronisatie).
+       set velden = case when r ? 'post' and i.updated_at = (r ->> 'gewijzigd')::timestamptz then jsonb_set(coalesce(i.velden, '{}'::jsonb), '{post}', r -> 'post', true) else coalesce(i.velden, '{}'::jsonb) end
                     || jsonb_build_object('crewdesk', r -> 'crewdesk'),
            bewerkt_door = null
      where i.id = (r ->> 'id')::uuid and i.plan_id = p_plan and i.velden ? 'post'
