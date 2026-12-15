@@ -2,8 +2,8 @@
 
 // Werkplek Crew: links de zones met hun posten en bezetting, rechts het detail van één post (taak, tijdvakken, instructie).
 // De planning zelf gebeurt in Crewdesk; hier staat waar elke post is en hoeveel stewards wanneer nodig zijn.
-import { useMemo, useState } from 'react';
-import { CREW_KLEUREN, crewInst, crewOverzicht, dagLabel, dagGeldig, nieuwSlotId, normTijd, overNacht, planDagen, slotLabel, slotStand, slotVast } from './crew';
+import { useMemo, useState, useSyncExternalStore } from 'react';
+import { leesKlembord, plakBezetting, volgKlembord, zetKlembord, CREW_KLEUREN, crewInst, crewOverzicht, dagLabel, dagGeldig, nieuwSlotId, normTijd, overNacht, planDagen, slotLabel, slotStand, slotVast } from './crew';
 
 const G = '#5B6472'; const L = '#E4E7EC'; const ROOD = '#B42318'; const ORANJE = '#B54708';
 const kop = { padding: '8px 12px', background: '#F1F3F6', fontSize: 11.5, fontWeight: 600, color: G, display: 'flex', alignItems: 'center', gap: 8 };
@@ -11,13 +11,22 @@ const veld = { height: 32, border: '1px solid #C4CAD4', padding: '0 8px', font: 
 const knop = { height: 32, padding: '0 12px', border: '1px solid #C4CAD4', background: '#fff', font: 'inherit', fontWeight: 600, cursor: 'pointer' };
 const label = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: G };
 
+// Het klembord staat in localStorage (ook over plannen heen); als tekst gevolgd zodat de snapshot stabiel is.
+const klembordTekst = () => { try { return localStorage.getItem('fm-crew-klembord') || ''; } catch { return ''; } };
+function useKlembord() {
+  const t = useSyncExternalStore((f) => volgKlembord(f), klembordTekst, () => '');
+  return useMemo(() => (t ? leesKlembord() : null), [t]);
+}
+const kortKlembord = (k) => `${k.slots.length} ${k.slots.length === 1 ? 'tijdvak' : 'tijdvakken'} van ${k.van}`;
+
 function Bezetting({ bezet, nodig }) {
   if (!nodig) return <span style={{ color: G }}>geen bezetting</span>;
   const kleur = bezet >= nodig ? '#067647' : bezet > 0 ? ORANJE : G;
   return <span style={{ color: kleur, fontWeight: 600, whiteSpace: 'nowrap' }}>{bezet}/{nodig}</span>;
 }
 
-export function CrewOverzicht({ plan, items, lagen, actieveLaag, schrijven, onKiesLaag, onNieuweZone, onHernoemZone, onKiesItem }) {
+export function CrewOverzicht({ plan, items, lagen, actieveLaag, schrijven, onKiesLaag, onNieuweZone, onHernoemZone, onKiesItem, onWijzigItem }) {
+  const klembord = useKlembord();
   const r = useMemo(() => crewOverzicht(items, lagen), [items, lagen]);
   const inst = crewInst(plan);
   const [open, setOpen] = useState({});
@@ -47,6 +56,7 @@ export function CrewOverzicht({ plan, items, lagen, actieveLaag, schrijven, onKi
           <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#101828' }}>{z ? z.naam : 'Buiten een zone'}</span>
           <Bezetting bezet={g.bezet} nodig={g.nodig} />
           {z && schrijven && <button type="button" title="Nieuwe posten komen in deze zone" onClick={() => onKiesLaag(z.id)} style={{ ...knop, height: 24, padding: '0 8px', fontSize: 11.5, background: z.id === actieveLaag ? '#0E7490' : '#fff', color: z.id === actieveLaag ? '#fff' : '#101828' }}>{z.id === actieveLaag ? 'Actief' : 'Kies'}</button>}
+          {z && schrijven && klembord?.slots?.length > 0 && g.posten.length > 0 && <button type="button" title={`${kortKlembord(klembord)} toevoegen aan alle ${g.posten.length} posten van deze zone`} onClick={() => { if (!window.confirm(`${kortKlembord(klembord)} toevoegen aan alle ${g.posten.length} posten van ${z.naam}?`)) return; for (const it of g.posten) onWijzigItem(it.id, { velden: { ...(it.velden || {}), post: plakBezetting(it, klembord, false) } }); }} style={{ ...knop, height: 24, padding: '0 8px', fontSize: 11.5 }}>Plak</button>}
           {z && schrijven && <button type="button" title="Zone hernoemen" onClick={() => { const n = window.prompt('Naam van de zone', z.naam); if (n && n.trim() && n.trim() !== z.naam) onHernoemZone(z.id, n.trim()); }} style={{ ...knop, height: 24, padding: '0 8px', fontSize: 11.5 }}>Naam</button>}
         </div>
         {!dicht && g.posten.map(post)}
@@ -79,6 +89,7 @@ export function CrewOverzicht({ plan, items, lagen, actieveLaag, schrijven, onKi
 
 // Detail van één post (rechts).
 export function CrewDetail({ plan, item, schrijven, onWijzigItem }) {
+  const klembord = useKlembord();
   const post = item.velden?.post || {};
   const slots = post.slots || [];
   const taken = crewInst(plan).taken || [];
@@ -147,7 +158,15 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem }) {
         );
       })}
       {!slots.length && <div style={{ padding: '8px 12px', color: G, borderTop: '1px solid #EEF0F3' }}>Nog geen tijdvak. Voeg er een toe: per tijdvak maakt Crewdesk een shift.</div>}
-      {schrijven && <div style={{ padding: 12, borderTop: `1px solid ${L}` }}><button type="button" style={knop} onClick={nieuw}>Tijdvak toevoegen</button></div>}
+      {schrijven && <div style={{ padding: 12, borderTop: `1px solid ${L}`, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button type="button" style={knop} onClick={nieuw}>Tijdvak toevoegen</button>
+        <button type="button" style={knop} disabled={!slots.length} title="Tijdvakken en taak kopiëren om ze op een andere post te plakken" onClick={() => zetKlembord(item)}>Kopieer bezetting</button>
+      </div>}
+      {schrijven && klembord?.slots?.length > 0 && klembord.van !== undefined && <div style={{ padding: '0 12px 12px', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <span style={{ color: G, fontSize: 12, flexBasis: '100%' }}>Gekopieerd: {kortKlembord(klembord)}{klembord.taak ? ` (${klembord.taak})` : ''}</span>
+        <button type="button" style={knop} onClick={() => zet(plakBezetting(item, klembord, false))}>Plakken erbij</button>
+        <button type="button" style={knop} onClick={() => { const vast = slots.filter((x) => slotVast(item, x)).length; if (slots.length && !window.confirm(`De ${slots.length - vast} tijdvakken van deze post vervangen${vast ? ` (${vast} verzonden blijven staan)` : ''}?`)) return; zet(plakBezetting(item, klembord, true)); }}>Plakken in plaats van</button>
+      </div>}
       {slots.length > 0 && <div style={{ padding: '0 12px 12px', color: G, fontSize: 12 }}>{slots.map(slotLabel).join(' · ')}</div>}
     </div>
   );

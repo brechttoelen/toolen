@@ -6303,7 +6303,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                   penseel={ibPenseel} onPenseel={(p) => { if (p) setGereedschap('selecteer'); setIbPenseel(p); }}
                   onWijzigItem={wijzigItem} />
               )}
-              {tab === 'crew' && <CrewOverzicht plan={plan} items={items} lagen={lagen} actieveLaag={actieveLaag} schrijven={schrijven} onKiesItem={kiesItemOpKaart}
+              {tab === 'crew' && <CrewOverzicht plan={plan} items={items} lagen={lagen} actieveLaag={actieveLaag} schrijven={schrijven} onKiesItem={kiesItemOpKaart} onWijzigItem={wijzigItem}
                 onKiesLaag={(id) => { setActieveLaag(id); st.current.actieveLaag = id; const lg = lagen.find((x) => x.id === id); if (lg && !lg.zichtbaar) setEigenZicht((e) => { const n = { ...e, [id]: true }; bewaarLaagZicht(planId, n); return n; }); }}
                 onHernoemZone={(id, naam) => wijzigLaag(id, { naam })}
                 onNieuweZone={(naam, kleur) => zorgLaag(/^$/, naam, kleur, (id) => { setActieveLaag(id); st.current.actieveLaag = id; setMelding(`Zone ${naam} is actief: nieuwe posten komen erin.`); }, CREW_MAP, true)} />}

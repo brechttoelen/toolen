@@ -68,3 +68,24 @@ export function crewCijfers(r) {
   if (!r) return '';
   return [`${r.posten} posten`, `${r.bezet}/${r.nodig} stewards`, r.verzonden ? `${r.verzonden} tijdvakken verzonden` : null, r.gewijzigd ? `${r.gewijzigd} gewijzigd na verzenden` : null].filter(Boolean).join(' · ');
 }
+
+// Klembord voor de bezetting: tijdvakken (en taak) van een post kopiëren naar andere posten, zonder het punt zelf.
+const KLEMBORD = 'fm-crew-klembord';
+export function leesKlembord() { try { return JSON.parse(localStorage.getItem(KLEMBORD) || 'null'); } catch { return null; } }
+export function zetKlembord(item) {
+  const post = item?.velden?.post || {};
+  const k = { van: item.naam || 'Post', taak_id: post.taak_id || null, taak: post.taak || null, slots: (post.slots || []).map(({ dag, van, tot, aantal }) => ({ dag, van, tot, aantal })) };
+  try { localStorage.setItem(KLEMBORD, JSON.stringify(k)); window.dispatchEvent(new Event(KLEMBORD)); } catch {}
+  return k;
+}
+export function volgKlembord(f) { const h = () => f(leesKlembord()); window.addEventListener(KLEMBORD, h); window.addEventListener('storage', h); return () => { window.removeEventListener(KLEMBORD, h); window.removeEventListener('storage', h); }; }
+// Nieuwe post-inhoud na plakken. Vervangen houdt verzonden tijdvakken (die liggen vast); gelijke tijdvakken komen er niet dubbel bij.
+export function plakBezetting(item, k, vervang) {
+  const post = item.velden?.post || {};
+  const oud = post.slots || [];
+  const blijft = vervang ? oud.filter((s) => slotVast(item, s)) : oud;
+  const sleutel = (s) => `${s.dag}|${s.van}|${s.tot}`;
+  const er = new Set(blijft.map(sleutel));
+  const nieuw = k.slots.filter((s) => !er.has(sleutel(s))).map((s) => ({ ...s, id: nieuwSlotId() }));
+  return { ...post, ...(k.taak || k.taak_id ? { taak_id: k.taak_id, taak: k.taak } : {}), slots: [...blijft, ...nieuw] };
+}
