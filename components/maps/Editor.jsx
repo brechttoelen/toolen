@@ -116,7 +116,7 @@ import SelectieInfo from './SelectieInfo';
 import BinnenPreview from './BinnenPreview';
 import BinnenScherm from './BinnenScherm';
 import HulpMenu from './HulpMenu';
-import slimSlepen, { vastItem, zetVasteLagen } from './slimSlepen';
+import slimSlepen, { vastItem, zetVasteLagen, zetEnkelPosten } from './slimSlepen';
 import terraDrawStart from './terraDrawStart';
 import elementPlaatsen from './elementPlaatsen';
 import vakSlepen from './vakSlepen';
@@ -445,6 +445,7 @@ export default function Editor({ planId }) {
   const verborgenLagen = useMemo(() => new Set(lagen.filter((l) => !l.zichtbaar).map((l) => l.id)), [lagen]);
   const vergrendeldeLagen = useMemo(() => new Set(lagen.filter((l) => l.vergrendeld).map((l) => l.id)), [lagen]);
   zetVasteLagen(lagen);
+  zetEnkelPosten(werkruimte === 'crew');
   const item = items.find((i) => i.id === geselecteerd) || null;
 
   // ---------- Laden ----------

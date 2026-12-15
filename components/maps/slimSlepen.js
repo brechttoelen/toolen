@@ -13,8 +13,10 @@ import { nieuwId } from './gereedschap';
 import { hitOp } from './hit';
 
 // Vast = het item zelf vergrendeld, of zijn laag (of de map met die laag) vergrendeld.
-const vastLagen = { lagen: [] };
-export const vastItem = (it) => !!it?.vergrendeld || (!!it?.laag_id && vastLagen.lagen.some((l) => l.id === it.laag_id && l.vergrendeld));
+// In de werkplek Crew ligt alles vast behalve de stewardposten (zetEnkelPosten).
+const vastLagen = { lagen: [], enkelPosten: false };
+export const vastItem = (it) => !!it?.vergrendeld || (vastLagen.enkelPosten && !!it && !it.velden?.post) || (!!it?.laag_id && vastLagen.lagen.some((l) => l.id === it.laag_id && l.vergrendeld));
+export const zetEnkelPosten = (aan) => { vastLagen.enkelPosten = !!aan; };
 export const zetVasteLagen = (lagen) => { vastLagen.lagen = lagen || []; };
 
 export default function slimSlepen(ctx) {
