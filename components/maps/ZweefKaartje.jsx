@@ -10,6 +10,7 @@ import { BordVoorbeeld } from './bord';
 import { attestStatus } from './attesten';
 import { heeft3d, Mini3D } from './drie3d';
 import { tvCamTekst } from './tvcamera';
+import { dagLabel, overNacht, slotStand } from './crew';
 
 export default function ZweefKaartje({ zweef, items, elementenMap, lagenMap, plan }) {
   const zi = items.find((x) => x.id === zweef.id);
@@ -39,6 +40,31 @@ export default function ZweefKaartje({ zweef, items, elementenMap, lagenMap, pla
       {isSign(zi) && (zi.velden.sign.rijen || []).length > 0 && (() => { const ins = instSign(plan); return <BordVoorbeeld rijen={zi.velden.sign.rijen} bestMap={new Map(ins.bestemmingen.map((x) => [x.id, x]))} inst={ins} breedte={ins.bord === 'staand' ? 110 : 186} />; })()}
       {isSign(zi) && !(zi.velden.sign.rijen || []).length && <span>Nog geen panelen</span>}
       {zi.velden?.functie && <span className="functie">{zi.velden.functie}</span>}
+      {zi.velden?.post && (() => {
+        // Stewardpost: taak en per tijdvak dag, uren en bezetting uit Crewdesk.
+        const post = zi.velden.post; const slots = [...(post.slots || [])].sort((a, b) => `${a.dag}${a.van}`.localeCompare(`${b.dag}${b.van}`));
+        const nodig = slots.reduce((t, x) => t + (Number(x.aantal) || 0), 0); const bezet = slots.reduce((t, x) => t + (Number(slotStand(zi, x.id)?.bezet) || 0), 0);
+        return (
+          <>
+            <span className="functie">{post.taak || 'Stewardpost'}{nodig ? ` · ${bezet}/${nodig} ingepland` : ''}</span>
+            {slots.length > 0 && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'auto auto auto', columnGap: 10, rowGap: 1, margin: '3px 0', fontSize: 11 }}>
+                {slots.slice(0, 12).map((x) => {
+                  const st = slotStand(zi, x.id); const b = Number(st?.bezet) || 0; const n = Number(x.aantal) || 0;
+                  return [
+                    <span key={`${x.id}d`} style={{ color: '#A3A3A0' }}>{dagLabel(x.dag)}</span>,
+                    <span key={`${x.id}t`} style={{ color: '#fff' }}>{x.van || '?'}-{x.tot || '?'}{overNacht(x) ? ' (+1)' : ''}</span>,
+                    <span key={`${x.id}b`} style={{ textAlign: 'right', fontWeight: 600, color: !st ? '#A3A3A0' : b >= n ? '#4ADE80' : b > 0 ? '#FBBF24' : '#F87171' }}>{st ? `${b}/${n}` : n}{st?.verzonden ? ' ✓' : ''}</span>,
+                  ];
+                })}
+              </div>
+            )}
+            {slots.length > 12 && <span>en nog {slots.length - 12} tijdvakken</span>}
+            {!slots.length && <span>Nog geen tijdvakken</span>}
+            {post.instructie && <span style={{ fontStyle: 'italic' }}>{post.instructie.length > 90 ? `${post.instructie.slice(0, 90)}…` : post.instructie}</span>}
+          </>
+        );
+      })()}
       {tvCamTekst(zi, el) && <span className="functie">{tvCamTekst(zi, el)}</span>}
       {el && zi.naam && zi.naam !== el.naam && <span>{el.naam}</span>}
       {extra && <span>{extra}</span>}
