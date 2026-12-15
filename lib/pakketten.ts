@@ -18,6 +18,7 @@ export const MODULES: { id: string; naam: string; uitleg: string }[] = [
 export const KOPPELINGEN: { id: string; naam: string }[] = [
   { id: "stock", naam: "Stock (Publitool)" },
   { id: "gridlab", naam: "GridLab" },
+  { id: "crewdesk", naam: "Crewdesk (stewards)" },
 ];
 
 export const PAKKETTEN: { id: string; naam: string; plaatsen: number; lezers: number; modules: string[] }[] = [

@@ -13,10 +13,11 @@ import { dragerVan, brandingCijfers } from './branding';
 import { isKabelcam } from './kabelcam';
 import { isMobItem, geldtOp } from './mobiliteit';
 import { parcoursRollen, inbeeldInst, inbeeldCijfers, rolVan } from './parcoursrol';
+import { isPost, crewCijfers, CREW_MAP } from './crew';
 
 export const WR_SLEUTEL = 'fm-werkruimte';
 // Module uit het pakket die een werkruimte nodig heeft (Plan heeft er geen nodig).
-export const WR_MODULE = { sign: 'signalisatie', stroom: 'stroom', veiligheid: 'veiligheid', branding: 'branding', planning: 'fiche' };
+export const WR_MODULE = { sign: 'signalisatie', stroom: 'stroom', veiligheid: 'veiligheid', branding: 'branding', planning: 'fiche', crew: 'crewdesk' };
 
 // Gereedschap van een werkruimte. Soorten:
 //   { id }                       bestaand gereedschap uit gereedschap.js (selecteer, route, meten, vast …)
@@ -235,6 +236,16 @@ export const WERKRUIMTES = [
       { id: 'meten', naam: 'Meten', scheiding: true }],
     exports: [],
   },
+  {
+    // Crew: stewardposten per zone met hun bezetting; Crewdesk maakt er shifts van (zie crew.js).
+    id: 'crew', accent: '#0E7490', icoon: 'gebruiker', naam: 'Crew', beta: true, kleur: '#0E7490', toets: '0', tab: 'crew',
+    tools: [
+      { id: 'selecteer' },
+      { id: 'post', scheiding: true, naam: 'Post', icoon: 'gebruiker', punt: { naam: 'Post', stijl: { kleur: '#0E7490', icoon: 'f-persoon', label: true }, velden: { post: { taak: 'Steward', slots: [] } }, inMap: CREW_MAP, laagNaam: 'Zone 1', laagKleur: '#0E7490' }, uitleg: 'Klik waar de post staat · ze komt in de actieve zone · rechts vul je taak en bezetting in' },
+      { id: 'meten', naam: 'Meten', scheiding: true },
+    ],
+    exports: [],
+  },
 ];
 export const werkruimteOp = (id) => WERKRUIMTES.find((w) => w.id === id) || WERKRUIMTES[0];
 
@@ -266,6 +277,8 @@ export function relevanteItems(wrId, { plan, items, lagenMap, elementenMap, modu
     for (const a of res.afsluitingen) set.add(a.id);
     for (const b of res.bruggen) set.add(b.id);
     for (const it of items) if (rolVan(it) || it.velden?.tvcamera || it.velden?.stelling?.camera) set.add(it.id);
+  } else if (wrId === 'crew') {
+    for (const it of items) if (isPost(it)) set.add(it.id);
   } else if (wrId === 'water') {
     for (const it of items) if (it.velden?.water || /^water/.test(laagNaam(it))) set.add(it.id);
   } else if (wrId === 'tv') {
@@ -297,7 +310,8 @@ export function tvTelling(items, elementenMap, lengte) {
   return { cam, stel, kraan, kabel: Math.round(kabel), wagens };
 }
 
-export function kerncijfers(wrId, { items, stroom, sign, veilig, verkeer, branding, tv, inbeeld }) {
+export function kerncijfers(wrId, { items, stroom, sign, veilig, verkeer, branding, tv, inbeeld, crew }) {
+  if (wrId === 'crew') return crewCijfers(crew);
   if (wrId === 'inbeeld') return inbeeldCijfers(inbeeld);
   if (wrId === 'tv' && tv) return [`${tv.cam} camera's`, `${tv.stel} camerastelling${tv.stel === 1 ? '' : 'en'}`, tv.kraan ? `${tv.kraan} kra${tv.kraan === 1 ? 'an' : 'nen'}` : null, `${tv.kabel} m kabelweg`, tv.wagens ? `${tv.wagens} in de compound` : null].filter(Boolean).join(' · ');
   if (wrId === 'branding') return brandingCijfers(branding);

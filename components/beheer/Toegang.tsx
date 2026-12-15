@@ -43,6 +43,7 @@ export const WERKPLEKKEN: { id: string; naam: string; module: string | null }[] 
   { id: "veiligheid", naam: "Veiligheid", module: "veiligheid" },
   { id: "branding", naam: "Branding", module: "branding" },
   { id: "tv", naam: "TV", module: null },
+  { id: "crew", naam: "Crew", module: "crewdesk" },
 ];
 export const werkplekNamen = (ids: string[] | null) => (ids?.length ? ids.map((id) => WERKPLEKKEN.find((w) => w.id === id)?.naam || id).join(", ") : null);
 

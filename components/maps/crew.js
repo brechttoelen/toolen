@@ -1,0 +1,70 @@
+// Crew: stewardposten voor Crewdesk. Een post is een punt met velden.post; de zones zijn de lagen in de map Crew.
+// Crewdesk leest de posten, maakt er shifts van en schrijft velden.crewdesk terug (stand per tijdvak).
+// Is een tijdvak verzonden naar de vrijwilligers, dan liggen dag, uren en aantal vast tot iemand "Toch wijzigen" kiest.
+
+export const CREW_MAP = 'Crew';
+export const CREW_KLEUREN = ['#0E7490', '#7C3AED', '#C2410C', '#15803D', '#BE185D', '#1D4ED8', '#A16207', '#475569'];
+
+export const isPost = (it) => !!it?.velden?.post && it.geometrie?.type === 'Point';
+export const crewZones = (lagen) => lagen.filter((l) => l.map === CREW_MAP).sort((a, b) => (a.volgorde ?? 0) - (b.volgorde ?? 0));
+export const crewInst = (plan) => plan?.instellingen?.crew || {};
+
+export const nieuwSlotId = () => (globalThis.crypto?.randomUUID?.() || `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
+
+// Stand van één tijdvak zoals Crewdesk ze terugschreef.
+export const slotStand = (it, slotId) => it?.velden?.crewdesk?.slots?.[slotId] || null;
+export const slotVast = (it, slot) => !!slotStand(it, slot.id)?.verzonden && !slot.toch_wijzigen;
+
+const pad = (n) => String(n).padStart(2, '0');
+export const tijdGeldig = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t || '');
+export const dagGeldig = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
+export function normTijd(v) {
+  const m = String(v || '').trim().match(/^(\d{1,2})(?:[:.hu]?(\d{2}))?$/i);
+  if (!m) return null;
+  const h = Number(m[1]); const mi = Number(m[2] || 0);
+  return h < 24 && mi < 60 ? `${pad(h)}:${pad(mi)}` : null;
+}
+export const overNacht = (s) => tijdGeldig(s.van) && tijdGeldig(s.tot) && s.tot <= s.van;
+export function dagLabel(d) {
+  if (!dagGeldig(d)) return 'Geen dag';
+  const dt = new Date(`${d}T12:00:00Z`);
+  return dt.toLocaleDateString('nl-BE', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
+export const slotLabel = (s) => `${dagLabel(s.dag)} ${s.van || '?'}-${s.tot || '?'}${overNacht(s) ? ' (+1)' : ''}`;
+
+// Dagen van het plan (wedstrijd van/tot), om een tijdvak snel op een dag te zetten.
+export function planDagen(plan) {
+  const v = plan?.wedstrijd_van; const t = plan?.wedstrijd_tot || v;
+  if (!dagGeldig(v)) return [];
+  const uit = []; const d = new Date(`${v}T12:00:00Z`); const eind = new Date(`${dagGeldig(t) ? t : v}T12:00:00Z`);
+  while (d <= eind && uit.length < 31) { uit.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 1); }
+  return uit;
+}
+
+// Overzicht per zone: posten, tijdvakken, nodig en bezet (bezet komt uit Crewdesk).
+export function crewOverzicht(items, lagen) {
+  const zones = crewZones(lagen);
+  const perZone = new Map(zones.map((z) => [z.id, { zone: z, posten: [], nodig: 0, bezet: 0 }]));
+  const los = { zone: null, posten: [], nodig: 0, bezet: 0 };
+  let nodig = 0; let bezet = 0; let verzonden = 0; let gewijzigd = 0; let posten = 0;
+  for (const it of items) {
+    if (!isPost(it)) continue;
+    posten += 1;
+    const g = perZone.get(it.laag_id) || los;
+    g.posten.push(it);
+    for (const s of it.velden.post.slots || []) {
+      const st = slotStand(it, s.id);
+      const n = Number(s.aantal) || 0; const b = Number(st?.bezet) || 0;
+      g.nodig += n; g.bezet += b; nodig += n; bezet += b;
+      if (st?.verzonden) verzonden += 1;
+      if (st?.gewijzigd_na_verzenden) gewijzigd += 1;
+    }
+  }
+  for (const g of [...perZone.values(), los]) g.posten.sort((a, b) => (a.naam || '').localeCompare(b.naam || '', 'nl', { numeric: true }));
+  return { zones: [...perZone.values()], los, posten, nodig, bezet, verzonden, gewijzigd };
+}
+
+export function crewCijfers(r) {
+  if (!r) return '';
+  return [`${r.posten} posten`, `${r.bezet}/${r.nodig} stewards`, r.verzonden ? `${r.verzonden} tijdvakken verzonden` : null, r.gewijzigd ? `${r.gewijzigd} gewijzigd na verzenden` : null].filter(Boolean).join(' · ');
+}

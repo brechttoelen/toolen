@@ -2,6 +2,8 @@
 
 import { containerHoofd } from './containerbouw';
 import WaterOverzicht from './WaterOverzicht';
+import { CrewOverzicht, CrewDetail } from './CrewPaneel';
+import { crewOverzicht, isPost as isCrewPost, CREW_MAP } from './crew';
 import InBeeldPaneel, { InBeeldDetail, InBeeldCamera } from './InBeeldPaneel';
 import { cameraBeeld, cameraGeojson } from './inbeeldcamera';
 import { bboxRond, haalGrond } from './hoogte';
@@ -1230,7 +1232,7 @@ export default function Editor({ planId }) {
     const vi = voorinstelRef.current;
     if (vi && !it.element_id && ['punt', 'lijn', 'vlak', 'rechthoek'].includes(it.soort) && ['punt', 'lijn', 'vlak', 'rechthoek', 'route'].includes(st.current.gereedschap)) {
       const actL = st.current.lagen.find((x) => x.id === st.current.actieveLaag);
-      const l = vi.laag ? (actL && vi.laag.test(actL.naam) ? actL : st.current.lagen.find((x) => vi.laag.test(x.naam))) : null;
+      const l = vi.inMap ? (actL?.map === vi.inMap ? actL : st.current.lagen.find((x) => x.map === vi.inMap)) : vi.laag ? (actL && vi.laag.test(actL.naam) ? actL : st.current.lagen.find((x) => vi.laag.test(x.naam))) : null;
       it = { naam: vi.naam ?? it.naam, ...it, stijl: { ...(vi.stijl || {}), ...(it.stijl || {}) }, velden: { ...(it.velden || {}), ...(vi.velden || {}) }, ...(l ? { laag_id: l.id } : {}) };
     }
     const vol = {
@@ -2323,6 +2325,7 @@ export default function Editor({ planId }) {
   const veiligRes = useMemo(() => (werkruimte === 'veiligheid' && plan ? (() => { try { return tentChecklist({ plan, items, elementenMap, opDeGrond, afstand: afstandTussen }); } catch { return null; } })() : null), [werkruimte, plan, items, elementenMap]);
   const brandingRes = useMemo(() => (werkruimte === 'branding' ? brandingTelling(items, elementenMap) : null), [werkruimte, items, elementenMap]);
   const tvRes = useMemo(() => (werkruimte === 'tv' ? tvTelling(items, elementenMap, geo.lengte) : null), [werkruimte, items, elementenMap]);
+  const crewRes = useMemo(() => (werkruimte === 'crew' ? crewOverzicht(items, lagen) : null), [werkruimte, items, lagen]);
   // In beeld: parcours, afsluitingen, safetyzone en publiek uit de tekening (parcoursrol.js).
   // Terreinhoogte rond het parcours (Digitaal Hoogtemodel Vlaanderen), één keer per vak opgehaald.
   // Wat de kaart van In beeld toont (per toestel, niet in het plan): standaard rustig.
@@ -3013,12 +3016,13 @@ export default function Editor({ planId }) {
 
   // ---------- Signalisatie ----------
   // Laag opzoeken of aanmaken (Signalisatie, Verkeer); geeft het laag-id via de callback.
-  const zorgLaag = useCallback((test, naam, kleur, klaar) => {
+  const zorgLaag = useCallback((test, naam, kleur, klaar, map = null, altijdNieuw = false) => {
     const s2 = st.current;
-    const laag = s2.lagen.find((l) => test.test(l.naam));
+    // Met een map (bv. Crew): de actieve laag als ze in die map zit, anders de eerste laag van de map.
+    const laag = altijdNieuw ? null : map ? (s2.lagen.find((l) => l.id === s2.actieveLaag && l.map === map) || s2.lagen.find((l) => l.map === map)) : s2.lagen.find((l) => test.test(l.naam));
     if (laag) { klaar(laag.id); return; }
     // Een MOB-laag komt in de map Mobiliteit (bij de andere).
-    const inMap = /^mob\b/i.test(naam) ? 'Mobiliteit' : null;
+    const inMap = map || (/^mob\b/i.test(naam) ? 'Mobiliteit' : null);
     maps().from('lagen').insert({ plan_id: s2.plan.id, naam, kleur, volgorde: s2.lagen.length, ...(inMap ? { map: inMap } : {}) }).select().single().then(({ data, error }) => {
       if (error) { setFout(foutTekst(error)); return; }
       // De live-melding kan vóór het antwoord binnenkomen: niet dubbel toevoegen.
@@ -5227,7 +5231,7 @@ export default function Editor({ planId }) {
       const doel = e.target;
       if (document.querySelector('.fm-bs-tekenvel, .fm-ws')) return; // de tekenaar van het binnenplan heeft eigen sneltoetsen
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalet(true); return; }
-      if (e.altKey && !e.ctrlKey && !e.metaKey && /^Digit[1-9]$/.test(e.code)) { const w = WERKRUIMTES[Number(e.code.slice(5)) - 1]; if (w) { e.preventDefault(); kiesWerkruimteRef.current?.(w.id); } return; }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && /^Digit[0-9]$/.test(e.code)) { const w = WERKRUIMTES.find((x) => x.toets === e.code.slice(5)); if (w) { e.preventDefault(); kiesWerkruimteRef.current?.(w.id); } return; }
       if (doel && (doel.tagName === 'INPUT' || doel.tagName === 'TEXTAREA' || doel.tagName === 'SELECT' || doel.isContentEditable)) return;
       const s = st.current;
       const ctrl = e.ctrlKey || e.metaKey;
@@ -5406,7 +5410,14 @@ export default function Editor({ planId }) {
     }
     setSignZet(false); setBrandPenseel(null);
     // Punt, lijn of vlak met vooringevulde naam, stijl en velden; met laagNaam komt het in die laag (aangemaakt als ze er nog niet is).
-    const metLaag = (cfg, start) => { if (cfg.laagNaam) zorgLaag(cfg.laag, cfg.laagNaam, cfg.laagKleur || '#686D76', start); else start(); };
+    const metLaag = (cfg, start) => {
+      if (!cfg.laagNaam) { start(); return; }
+      zorgLaag(cfg.laag || /^$/, cfg.laagNaam, cfg.laagKleur || '#686D76', (id) => {
+        // Een laag in een eigen map (Crew): die wordt de actieve laag, dan komt het punt erin.
+        if (cfg.inMap && st.current.actieveLaag !== id) { setActieveLaag(id); st.current.actieveLaag = id; }
+        start();
+      }, cfg.inMap || null);
+    };
     if (t.punt) { metLaag(t.punt, () => { voorinstelRef.current = { ...t.punt }; setGereedschap('punt'); if (t.uitleg) setMelding(t.uitleg); }); return; }
     if (t.vlak) { metLaag(t.vlak, () => { voorinstelRef.current = { ...t.vlak }; setGereedschap(t.vlak.gereedschap || 'rechthoek'); if (t.uitleg) setMelding(t.uitleg); }); return; }
     if (t.lijn) {
@@ -5741,6 +5752,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
       if ((t === 'LineString' && (!item.element_id || hekachtig || parcoursRolVan(item) || inbeeldRes?.afsluitingen.some((a) => a.id === item.id))) || (t === 'Polygon' && (!item.element_id || parcoursRolVan(item)))) return <InBeeldDetail key={item.id} plan={plan} r={inbeeldRes} item={item} schrijven={schrijven} onWijzigItem={wijzigItem} />;
       return null;
     }
+    if (werkruimte === 'crew') return isCrewPost(item) ? <CrewDetail key={item.id} plan={plan} item={item} schrijven={schrijven} onWijzigItem={wijzigItem} /> : null;
     if (werkruimte === 'sign' && isVerkeer(item)) return <VerkeerDetail plan={plan} items={items} item={item} schrijven={schrijven} onWijzigItem={(id, patch) => wijzigItem(id, patch)} onKiesItem={kiesItemOpKaart} />;
     if (werkruimte === 'sign' && isSign(item)) return <SignPuntDetail plan={plan} items={items} punt={item} schrijven={schrijven} onWijzigItem={(id, patch) => wijzigItem(id, patch)} onKiesItem={kiesItemOpKaart} nav compact={false} />;
     if (werkruimte === 'stroom' && (stroomVan(item, el).rol || wrFocus?.has(item.id))) return <StroomDetail item={item} el={el} stroom={stroomRes} items={items} elementenMap={elementenMap} vast={vastHier} schrijven={schrijven} onKiesItem={kiesItemOpKaart} onKabel={tekenKabel} onZet={(patch) => wijzigItem(item.id, { velden: { ...(item.velden || {}), stroom: { ...(item.velden?.stroom || {}), ...patch } } })} />;
@@ -5750,7 +5762,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
     }
     return null;
   })();
-  const cijfers = plan ? kerncijfers(werkruimte, { items, stroom: stroomRes, sign: signRes, veilig: veiligRes, verkeer: verkeerRes, branding: brandingRes, tv: tvRes, inbeeld: inbeeldRes }) : '';
+  const cijfers = plan ? kerncijfers(werkruimte, { items, stroom: stroomRes, sign: signRes, veilig: veiligRes, verkeer: verkeerRes, branding: brandingRes, tv: tvRes, inbeeld: inbeeldRes, crew: crewRes }) : '';
 
   const paneelOpen = !volScherm && tab;
   const eigenschappenOpen = !volScherm && !!item;
@@ -6291,6 +6303,10 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                   penseel={ibPenseel} onPenseel={(p) => { if (p) setGereedschap('selecteer'); setIbPenseel(p); }}
                   onWijzigItem={wijzigItem} />
               )}
+              {tab === 'crew' && <CrewOverzicht plan={plan} items={items} lagen={lagen} actieveLaag={actieveLaag} schrijven={schrijven} onKiesItem={kiesItemOpKaart}
+                onKiesLaag={(id) => { setActieveLaag(id); st.current.actieveLaag = id; const lg = lagen.find((x) => x.id === id); if (lg && !lg.zichtbaar) setEigenZicht((e) => { const n = { ...e, [id]: true }; bewaarLaagZicht(planId, n); return n; }); }}
+                onHernoemZone={(id, naam) => wijzigLaag(id, { naam })}
+                onNieuweZone={(naam, kleur) => zorgLaag(/^$/, naam, kleur, (id) => { setActieveLaag(id); st.current.actieveLaag = id; setMelding(`Zone ${naam} is actief: nieuwe posten komen erin.`); }, CREW_MAP, true)} />}
               {tab === 'water' && <WaterOverzicht plan={plan} items={items} vast={vastHier} elementenMap={elementenMap} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} />}
               {tab === 'branding' && (
                 <BrandingPaneel plan={plan} items={items} doeken={doeken} elementenMap={elementenMap} schrijven={schrijven} beheerder={profiel?.role === 'admin'}

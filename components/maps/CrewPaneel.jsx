@@ -1,0 +1,154 @@
+'use client';
+
+// Werkplek Crew: links de zones met hun posten en bezetting, rechts het detail van één post (taak, tijdvakken, instructie).
+// De planning zelf gebeurt in Crewdesk; hier staat waar elke post is en hoeveel stewards wanneer nodig zijn.
+import { useMemo, useState } from 'react';
+import { CREW_KLEUREN, crewInst, crewOverzicht, dagLabel, dagGeldig, nieuwSlotId, normTijd, overNacht, planDagen, slotLabel, slotStand, slotVast } from './crew';
+
+const G = '#5B6472'; const L = '#E4E7EC'; const ROOD = '#B42318'; const ORANJE = '#B54708';
+const kop = { padding: '8px 12px', background: '#F1F3F6', fontSize: 11.5, fontWeight: 600, color: G, display: 'flex', alignItems: 'center', gap: 8 };
+const veld = { height: 32, border: '1px solid #C4CAD4', padding: '0 8px', font: 'inherit', background: '#fff', width: '100%', boxSizing: 'border-box' };
+const knop = { height: 32, padding: '0 12px', border: '1px solid #C4CAD4', background: '#fff', font: 'inherit', fontWeight: 600, cursor: 'pointer' };
+const label = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: G };
+
+function Bezetting({ bezet, nodig }) {
+  if (!nodig) return <span style={{ color: G }}>geen bezetting</span>;
+  const kleur = bezet >= nodig ? '#067647' : bezet > 0 ? ORANJE : G;
+  return <span style={{ color: kleur, fontWeight: 600, whiteSpace: 'nowrap' }}>{bezet}/{nodig}</span>;
+}
+
+export function CrewOverzicht({ plan, items, lagen, actieveLaag, schrijven, onKiesLaag, onNieuweZone, onHernoemZone, onKiesItem }) {
+  const r = useMemo(() => crewOverzicht(items, lagen), [items, lagen]);
+  const inst = crewInst(plan);
+  const [open, setOpen] = useState({});
+  const blok = (g) => {
+    const z = g.zone; const id = z?.id || 'los'; const dicht = open[id] === false;
+    const post = (it) => {
+      const slots = it.velden.post.slots || [];
+      const bezet = slots.reduce((t, s) => t + (Number(slotStand(it, s.id)?.bezet) || 0), 0);
+      const nodig = slots.reduce((t, s) => t + (Number(s.aantal) || 0), 0);
+      const vlag = slots.some((s) => slotStand(it, s.id)?.gewijzigd_na_verzenden);
+      return (
+        <div key={it.id} role="button" tabIndex={0} onClick={() => onKiesItem(it.id)} onKeyDown={(e) => { if (e.key === 'Enter') onKiesItem(it.id); }}
+          style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 8, padding: '8px 12px', borderTop: '1px solid #EEF0F3', cursor: 'pointer', borderLeft: vlag ? `3px solid ${ORANJE}` : undefined }}>
+          <span style={{ minWidth: 0 }}>
+            <b style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.naam || 'Post zonder naam'}</b>
+            <span style={{ color: G, fontSize: 12 }}>{it.velden.post.taak || 'Geen taak'} · {slots.length} {slots.length === 1 ? 'tijdvak' : 'tijdvakken'}{vlag ? ' · gewijzigd na verzenden' : ''}</span>
+          </span>
+          <Bezetting bezet={bezet} nodig={nodig} />
+        </div>
+      );
+    };
+    return (
+      <div key={id} style={{ background: '#fff', borderTop: `1px solid ${L}` }}>
+        <div style={{ ...kop, background: z && z.id === actieveLaag ? '#E0F2FE' : kop.background }}>
+          <button type="button" aria-label={dicht ? 'Openklappen' : 'Dichtklappen'} onClick={() => setOpen((o) => ({ ...o, [id]: dicht }))} style={{ border: 0, background: 'none', cursor: 'pointer', padding: 0, color: G, width: 14 }}>{dicht ? '▸' : '▾'}</button>
+          {z && <span style={{ width: 10, height: 10, background: z.kleur || '#686D76', flex: 'none' }} />}
+          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#101828' }}>{z ? z.naam : 'Buiten een zone'}</span>
+          <Bezetting bezet={g.bezet} nodig={g.nodig} />
+          {z && schrijven && <button type="button" title="Nieuwe posten komen in deze zone" onClick={() => onKiesLaag(z.id)} style={{ ...knop, height: 24, padding: '0 8px', fontSize: 11.5, background: z.id === actieveLaag ? '#0E7490' : '#fff', color: z.id === actieveLaag ? '#fff' : '#101828' }}>{z.id === actieveLaag ? 'Actief' : 'Kies'}</button>}
+          {z && schrijven && <button type="button" title="Zone hernoemen" onClick={() => { const n = window.prompt('Naam van de zone', z.naam); if (n && n.trim() && n.trim() !== z.naam) onHernoemZone(z.id, n.trim()); }} style={{ ...knop, height: 24, padding: '0 8px', fontSize: 11.5 }}>Naam</button>}
+        </div>
+        {!dicht && g.posten.map(post)}
+        {!dicht && !g.posten.length && <div style={{ padding: '8px 12px', color: G, borderTop: '1px solid #EEF0F3' }}>Nog geen posten.</div>}
+      </div>
+    );
+  };
+  const gekoppeld = inst.event_naam;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', color: '#101828', fontSize: 13 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 12, flexWrap: 'wrap' }}>
+        <b style={{ fontSize: 15 }}>Crew</b>
+        <span style={{ color: G }}>{r.posten} posten · <Bezetting bezet={r.bezet} nodig={r.nodig} /> stewards</span>
+      </div>
+      <div style={{ padding: '0 12px 12px', color: G }}>
+        {gekoppeld
+          ? <>Gekoppeld aan <b style={{ color: '#101828' }}>{inst.event_naam}</b> in Crewdesk{inst.gesynct_op ? ` · laatst bijgewerkt ${new Date(inst.gesynct_op).toLocaleString('nl-BE', { dateStyle: 'short', timeStyle: 'short' })}` : ''}.</>
+          : <>Nog niet gekoppeld. Koppel dit plan in Crewdesk (event, planning, kaart) om de posten als shifts in te plannen.</>}
+      </div>
+      {r.gewijzigd > 0 && <div style={{ margin: '0 12px 12px', padding: '8px 10px', background: '#FFFAEB', borderLeft: `3px solid ${ORANJE}` }}>{r.gewijzigd} {r.gewijzigd === 1 ? 'tijdvak werd' : 'tijdvakken werden'} gewijzigd na verzenden. De vrijwilligers moeten opnieuw bevestigen.</div>}
+      {r.zones.map(blok)}
+      {r.los.posten.length > 0 && blok(r.los)}
+      {schrijven && <div style={{ padding: 12, borderTop: `1px solid ${L}`, display: 'flex', gap: 8 }}>
+        <button type="button" style={knop} onClick={() => { const n = window.prompt('Naam van de nieuwe zone', `Zone ${r.zones.length + 1}`); if (n && n.trim()) onNieuweZone(n.trim(), CREW_KLEUREN[r.zones.length % CREW_KLEUREN.length]); }}>Nieuwe zone</button>
+      </div>}
+      <div style={{ padding: '0 12px 12px', color: G, fontSize: 12 }}>Kies een zone en zet met Post een punt op de kaart. Elke zone wordt een locatie in Crewdesk, elk tijdvak een shift.</div>
+    </div>
+  );
+}
+
+// Detail van één post (rechts).
+export function CrewDetail({ plan, item, schrijven, onWijzigItem }) {
+  const post = item.velden?.post || {};
+  const slots = post.slots || [];
+  const taken = crewInst(plan).taken || [];
+  const dagen = planDagen(plan);
+  const zet = (patch) => onWijzigItem(item.id, { velden: { ...(item.velden || {}), post: { ...post, ...patch } } });
+  const zetSlot = (id, patch) => zet({ slots: slots.map((s) => (s.id === id ? { ...s, ...patch } : s)) });
+  const nieuw = () => {
+    const vorige = slots[slots.length - 1];
+    zet({ slots: [...slots, { id: nieuwSlotId(), dag: vorige?.dag || dagen[0] || '', van: vorige?.van || '08:00', tot: vorige?.tot || '17:00', aantal: vorige?.aantal || 1 }] });
+  };
+  const weg = (s) => {
+    const st = slotStand(item, s.id);
+    if (slotVast(item, s)) return;
+    if (st?.bezet && !window.confirm(`Op dit tijdvak staan ${st.bezet} ${st.bezet === 1 ? 'vrijwilliger' : 'vrijwilligers'} ingepland. Toch verwijderen? Crewdesk behoudt de shift en zet er een vlag op.`)) return;
+    zet({ slots: slots.filter((x) => x.id !== s.id) });
+  };
+  const toch = (s) => {
+    if (!window.confirm('Dit tijdvak is al verzonden naar de vrijwilligers. Wijzig je dag, uren of aantal, dan moeten ze opnieuw bevestigen en krijgt de shift in Crewdesk een vlag. Toch wijzigen?')) return;
+    zetSlot(s.id, { toch_wijzigen: true });
+  };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', color: '#101828', fontSize: 13 }}>
+      <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <label style={label}>Naam van de post
+          <input style={veld} disabled={!schrijven} defaultValue={item.naam || ''} key={`n${item.id}${item.naam}`} onBlur={(e) => { const v = e.target.value.trim(); if ((item.naam || '') !== v) onWijzigItem(item.id, { naam: v || null }); }} /></label>
+        <label style={label}>Taak in Crewdesk
+          {taken.length
+            ? <select style={veld} disabled={!schrijven} value={post.taak_id || ''} onChange={(e) => { const t = taken.find((x) => x.id === e.target.value); zet({ taak_id: t?.id || null, taak: t?.naam || null }); }}>
+                <option value="">Kies een taak</option>
+                {taken.map((t) => <option key={t.id} value={t.id}>{t.naam}</option>)}
+              </select>
+            : <input style={veld} disabled={!schrijven} placeholder="Steward" defaultValue={post.taak || ''} key={`t${item.id}${post.taak}`} onBlur={(e) => { const v = e.target.value.trim(); if ((post.taak || '') !== v) zet({ taak: v || null }); }} />}
+        </label>
+        <label style={label}>Instructie voor de steward
+          <textarea style={{ ...veld, height: 64, padding: 8, resize: 'vertical' }} disabled={!schrijven} defaultValue={post.instructie || ''} key={`i${item.id}${post.instructie}`} onBlur={(e) => { const v = e.target.value.trim(); if ((post.instructie || '') !== v) zet({ instructie: v || null }); }} /></label>
+      </div>
+      <div style={kop}><span style={{ flex: 1 }}>Bezetting</span><span>{slots.length} {slots.length === 1 ? 'tijdvak' : 'tijdvakken'}</span></div>
+      {slots.map((s) => {
+        const st = slotStand(item, s.id); const vast = slotVast(item, s) || !schrijven;
+        return (
+          <div key={s.id} style={{ padding: '10px 12px', borderTop: '1px solid #EEF0F3', borderLeft: st?.gewijzigd_na_verzenden ? `3px solid ${ORANJE}` : undefined, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr 0.8fr', gap: 6 }}>
+              <label style={label}>Dag
+                {dagen.length && (!s.dag || dagen.includes(s.dag))
+                  ? <select style={veld} disabled={vast} value={s.dag || ''} onChange={(e) => zetSlot(s.id, { dag: e.target.value })}><option value="">Kies</option>{dagen.map((d) => <option key={d} value={d}>{dagLabel(d)}</option>)}</select>
+                  : <input style={veld} type="date" disabled={vast} defaultValue={s.dag || ''} key={`d${s.id}${s.dag}`} onBlur={(e) => { if (dagGeldig(e.target.value) && e.target.value !== s.dag) zetSlot(s.id, { dag: e.target.value }); }} />}
+              </label>
+              <label style={label}>Van
+                <input style={veld} disabled={vast} defaultValue={s.van || ''} key={`v${s.id}${s.van}`} placeholder="08:00" onBlur={(e) => { const v = normTijd(e.target.value); if (v && v !== s.van) zetSlot(s.id, { van: v }); else e.target.value = s.van || ''; }} /></label>
+              <label style={label}>Tot
+                <input style={veld} disabled={vast} defaultValue={s.tot || ''} key={`t${s.id}${s.tot}`} placeholder="17:00" onBlur={(e) => { const v = normTijd(e.target.value); if (v && v !== s.tot) zetSlot(s.id, { tot: v }); else e.target.value = s.tot || ''; }} /></label>
+              <label style={label}>Aantal
+                <input style={veld} inputMode="numeric" disabled={vast} defaultValue={s.aantal || ''} key={`a${s.id}${s.aantal}`} onBlur={(e) => { const v = Math.max(1, Math.min(500, parseInt(e.target.value, 10) || 0)); if (v && v !== s.aantal) zetSlot(s.id, { aantal: v }); else e.target.value = s.aantal || ''; }} /></label>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12, color: G }}>
+              {st ? <span><Bezetting bezet={Number(st.bezet) || 0} nodig={Number(s.aantal) || 0} /> ingepland in Crewdesk</span> : <span>Nog niet in Crewdesk</span>}
+              {overNacht(s) && <span>· loopt door tot de volgende dag</span>}
+              {st?.verzonden && !s.toch_wijzigen && <span style={{ color: ROOD, fontWeight: 600 }}>· verzonden, vast</span>}
+              {s.toch_wijzigen && <span style={{ color: ORANJE, fontWeight: 600 }}>· wordt gewijzigd na verzenden</span>}
+              {st?.gewijzigd_na_verzenden && <span style={{ color: ORANJE, fontWeight: 600 }}>· gewijzigd na verzenden, wacht op nieuwe bevestiging</span>}
+              <span style={{ flex: 1 }} />
+              {schrijven && slotVast(item, s) && <button type="button" style={{ ...knop, height: 26, fontSize: 12 }} onClick={() => toch(s)}>Toch wijzigen</button>}
+              {schrijven && !slotVast(item, s) && <button type="button" style={{ ...knop, height: 26, fontSize: 12, color: ROOD }} onClick={() => weg(s)}>Verwijderen</button>}
+            </div>
+          </div>
+        );
+      })}
+      {!slots.length && <div style={{ padding: '8px 12px', color: G, borderTop: '1px solid #EEF0F3' }}>Nog geen tijdvak. Voeg er een toe: per tijdvak maakt Crewdesk een shift.</div>}
+      {schrijven && <div style={{ padding: 12, borderTop: `1px solid ${L}` }}><button type="button" style={knop} onClick={nieuw}>Tijdvak toevoegen</button></div>}
+      {slots.length > 0 && <div style={{ padding: '0 12px 12px', color: G, fontSize: 12 }}>{slots.map(slotLabel).join(' · ')}</div>}
+    </div>
+  );
+}
