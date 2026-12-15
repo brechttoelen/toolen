@@ -3,7 +3,7 @@
 import { containerHoofd } from './containerbouw';
 import WaterOverzicht from './WaterOverzicht';
 import { CrewOverzicht, CrewDetail } from './CrewPaneel';
-import { crewOverzicht, isPost as isCrewPost, CREW_MAP, CREW_KLEUREN } from './crew';
+import { crewOverzicht, isPost as isCrewPost, CREW_MAP, CREW_KLEUREN, nieuwSlotId } from './crew';
 import InBeeldPaneel, { InBeeldDetail, InBeeldCamera } from './InBeeldPaneel';
 import { cameraBeeld, cameraGeojson } from './inbeeldcamera';
 import { bboxRond, haalGrond } from './hoogte';
@@ -1241,6 +1241,12 @@ export default function Editor({ planId }) {
       velden: {}, fase_ids: fase ? [fase] : null, vergrendeld: false, verborgen: false,
       volgorde: st.current.items.length, ...it,
     };
+    // Een nieuwe post (ook een kopie of geplakte post) krijgt eigen tijdvakken: nieuwe id's, zonder de stand uit Crewdesk.
+    if (vol.velden?.post || vol.velden?.crewdesk) {
+      const { crewdesk: _cd, ...v } = vol.velden;
+      if (v.post) v.post = { ...v.post, slots: (v.post.slots || []).map(({ toch_wijzigen: _t, ...x }) => ({ ...x, id: nieuwSlotId() })) };
+      vol.velden = v;
+    }
     if (st.current.binnen && !vol.velden?.binnen) vol.velden = { ...(vol.velden || {}), binnen: { host: st.current.binnen.host, verd: st.current.binnen.verd || null } };
     // Laag met een eigen puntsymbool (bv. Vrijwilligers → persoon): een nieuw punt zonder element krijgt dat icoon.
     if (vol.soort === 'punt' && !vol.element_id && !vol.velden?.sign && !vol.velden?.verkeer && !vol.velden?.binnenplan) {
