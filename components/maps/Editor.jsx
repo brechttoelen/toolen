@@ -412,7 +412,8 @@ export default function Editor({ planId }) {
   useEffect(() => { const w0 = laatsteWerkruimte(); const w = WR_MODULE[w0] && !heeftModule(WR_MODULE[w0]) ? 'plan' : w0; setWerkruimte(w); if (w === 'planning') setTab('planning'); }, []);
 
   const [mijnWp, setMijnWp] = useState(null); // null = het hele plan; anders enkel deze werkplekken
-  const magWp = (it) => !mijnWp || !Array.isArray(it?.werkplekken) || it.werkplekken.some((w) => mijnWp.includes(w)); // nieuw item: de database beslist
+  // Werkplek Crew: enkel stewardposten zijn te wijzigen; de rest van het plan ligt vast.
+  const magWp = (it) => !(werkruimte === 'crew' && it && !it.velden?.post) && (!mijnWp || !Array.isArray(it?.werkplekken) || it.werkplekken.some((w) => mijnWp.includes(w))); // nieuw item: de database beslist
   const schrijven = kanSchrijven(profiel) && (!mijnWp || mijnWp.includes(werkruimte));
 
   // Altijd verse waarden in kaart- en Terra Draw-handlers.
@@ -752,6 +753,8 @@ export default function Editor({ planId }) {
     if (slotVan(it.id)) return false;
     if (st.current.mijnWp && Array.isArray(it.werkplekken) && !it.werkplekken.some((w) => st.current.mijnWp.includes(w))) return false;
     if (st.current.iso && it.groep_id !== st.current.iso) return false;
+    // Werkplek Crew: enkel de stewardposten zijn te verslepen of te bewerken, de rest van het plan ligt vast.
+    if (st.current.werkruimte === 'crew' && !it.velden?.post) return false;
     // Binnenplan: enkel wat erin staat; buiten het binnenplan blijft de inrichting onaanraakbaar.
     if (st.current.binnen ? !inBinnen(it, st.current.binnen) : !!it.velden?.binnen) return false;
     if (it.element_id && (st.current.plan?.instellingen?.verborgen_elementen || []).includes(it.element_id)) return false;
@@ -761,6 +764,8 @@ export default function Editor({ planId }) {
   }, [verborgenLagen, vergrendeldeLagen]);
 
   const bewerkbaarRef = useRef(bewerkbaar); bewerkbaarRef.current = bewerkbaar;
+  // Werkplek gewisseld: wat versleepbaar is, verandert (Crew zet alles behalve de posten vast).
+  useEffect(() => { if (kaartKlaar) { try { syncTdRef.current?.(); } catch { /* kaart nog niet klaar */ } } }, [werkruimte, kaartKlaar]);
   const syncTd = useCallback(() => {
     const td = tdRef.current;
     if (!td) return;
@@ -1283,6 +1288,13 @@ export default function Editor({ planId }) {
     if (n) setTimeout(() => syncTdRef.current?.(), 0);
   };
   const verwijderItems = useCallback((idsIn) => {
+    // In de werkplek Crew gaat enkel een stewardpost weg.
+    if (st.current.werkruimte === 'crew') {
+      const weg = idsIn.filter((id) => st.current.items.find((x) => x.id === id)?.velden?.post);
+      if (weg.length < idsIn.length) setMelding('In de werkplek Crew kun je enkel stewardposten verwijderen. De rest van het plan ligt vast.');
+      if (!weg.length) return;
+      idsIn = weg;
+    }
     const td = tdRef.current;
     let ids = [...idsIn]; let heel = 0;
     // Een hekkenlijn met deuren of poorten: die gaan mee weg.
@@ -5774,7 +5786,8 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
       if ((t === 'LineString' && (!item.element_id || hekachtig || parcoursRolVan(item) || inbeeldRes?.afsluitingen.some((a) => a.id === item.id))) || (t === 'Polygon' && (!item.element_id || parcoursRolVan(item)))) return <InBeeldDetail key={item.id} plan={plan} r={inbeeldRes} item={item} schrijven={schrijven} onWijzigItem={wijzigItem} />;
       return null;
     }
-    if (werkruimte === 'crew') return isCrewPost(item) ? <CrewDetail key={item.id} plan={plan} item={item} schrijven={schrijven} onWijzigItem={wijzigItem} /> : null;
+    if (werkruimte === 'crew') return isCrewPost(item) ? <CrewDetail key={item.id} plan={plan} item={item} schrijven={schrijven} onWijzigItem={wijzigItem} />
+      : <div style={{ padding: 12, fontSize: 13, color: '#5B6472' }}><b style={{ display: 'block', color: '#101828', marginBottom: 4 }}>{item.naam || el?.naam || 'Item'}</b>Ligt vast in de werkplek Crew: hier verschuif of wijzig je enkel stewardposten. Bewerken kan in de werkplek Plan.</div>;
     if (werkruimte === 'sign' && isVerkeer(item)) return <VerkeerDetail plan={plan} items={items} item={item} schrijven={schrijven} onWijzigItem={(id, patch) => wijzigItem(id, patch)} onKiesItem={kiesItemOpKaart} />;
     if (werkruimte === 'sign' && isSign(item)) return <SignPuntDetail plan={plan} items={items} punt={item} schrijven={schrijven} onWijzigItem={(id, patch) => wijzigItem(id, patch)} onKiesItem={kiesItemOpKaart} nav compact={false} />;
     if (werkruimte === 'stroom' && (stroomVan(item, el).rol || wrFocus?.has(item.id))) return <StroomDetail item={item} el={el} stroom={stroomRes} items={items} elementenMap={elementenMap} vast={vastHier} schrijven={schrijven} onKiesItem={kiesItemOpKaart} onKabel={tekenKabel} onZet={(patch) => wijzigItem(item.id, { velden: { ...(item.velden || {}), stroom: { ...(item.velden?.stroom || {}), ...patch } } })} />;
