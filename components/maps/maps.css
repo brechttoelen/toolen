@@ -4519,6 +4519,11 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 /* Werkplek Crew in een binnenlocatie: zone en dag in de kop */
 .fm-bs-crewkop { display: inline-flex; align-items: center; gap: 8px; }
 .fm-bs-crewkop .fm-laagchip { position: relative; left: auto; bottom: auto; z-index: 20; }
-.fm-bs-crewkop .fm-laagchip .knop { box-shadow: none; }
-.fm-bs-crewkop .fm-laagchip-lijst { bottom: auto; top: 36px; }
-.fm-bs-crewkop select.fm-knop { height: 30px; }
+.fm-bs-crewkop .fm-laagchip { top: auto; }
+.fm-bs-crewkop .fm-laagchip .knop { height: 34px; box-shadow: none; border-width: 1px !important; border-color: var(--fm-rand) !important; border-radius: 8px !important; padding: 0 10px; font-size: 13px; gap: 7px; }
+.fm-bs-crewkop .fm-laagchip .knop:hover { border-color: #9CA3AF !important; }
+.fm-bs-crewkop .fm-laagchip .knop .label { flex-direction: row; align-items: baseline; gap: 5px; }
+.fm-bs-crewkop .fm-laagchip .knop .label small { font-size: 12px; font-weight: 400; }
+.fm-bs-crewkop .fm-laagchip .knop.let { border-color: #F59E0B !important; }
+.fm-bs-crewkop .fm-laagchip-lijst { bottom: auto !important; top: 40px; }
+.fm-bs-crewkop select.fm-knop { height: 34px; border-radius: 8px; }
