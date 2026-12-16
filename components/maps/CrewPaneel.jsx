@@ -214,7 +214,8 @@ export function ZoneChip({ lagen, items, actieveLaag, onKies, onNieuw }) {
 export function CrewDetail({ plan, item, schrijven, onWijzigItem }) {
   const klembord = useKlembord();
   const post = item.velden?.post || {};
-  const slots = post.slots || [];
+  // Altijd op datum en uur, ook zo bewaard bij de volgende wijziging.
+  const slots = [...(post.slots || [])].sort((a, b) => `${a.dag || ''}${a.van || ''}`.localeCompare(`${b.dag || ''}${b.van || ''}`));
   const taken = crewInst(plan).taken || [];
   const dagen = planDagen(plan);
   const [vrij, setVrij] = useState({});
