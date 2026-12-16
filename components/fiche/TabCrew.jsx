@@ -108,7 +108,6 @@ export default function TabCrew({ f, begin = {} }) {
     const voeg = (k, naam, kleur, r) => { if (!m.has(k)) m.set(k, { k, naam, kleur, rijen: [] }); m.get(k).rijen.push(r); };
     for (const r of rijen) {
       if (indeling === 'taak') voeg(`t:${(r.it.velden.post.taak || '').toLowerCase()}`, r.it.velden.post.taak || 'Geen taak', null, r);
-      else if (isAlgemeen(r.it)) voeg('algemeen', 'Algemeen · zonder plek op de kaart', '#4A5A75', r);
       else if (r.it.extern) voeg('crewdesk', 'Uit Crewdesk · zonder post', '#16A34A', r);
       else voeg(r.zone ? `z:${r.zone.id}` : 'z:', r.zone?.naam || 'Buiten een zone', r.zone?.kleur || null, r);
     }
@@ -282,7 +281,7 @@ export default function TabCrew({ f, begin = {} }) {
                             </td>
                             <td className="vast2">
                               <button type="button" className="pf-rijknop" onClick={() => setOpen(isOpen ? null : r.it.id)}>{r.it.naam || 'Post zonder naam'}</button>
-                              <small>{r.it.velden.post.taak || 'Geen taak'}{indeling === 'taak' && r.zone ? ` · ${r.zone.naam}` : ''}</small>
+                              <small>{isAlgemeen(r.it) && <span className="pf-crewlabel">zonder plek</span>}{r.it.velden.post.taak || 'Geen taak'}{indeling === 'taak' && r.zone ? ` · ${r.zone.naam}` : ''}</small>
                             </td>
                             {dagen.map((d) => {
                               const op = r.slots.filter((s) => s.dag === d);

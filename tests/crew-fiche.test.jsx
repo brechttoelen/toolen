@@ -90,9 +90,9 @@ describe('algemene post (zonder plek op de kaart)', () => {
   const f2 = { ...f, items: [...items, alg], postMaak: vi.fn(), postWis: vi.fn() };
   it('staat bovenaan in een eigen groep, met de knop om er een te maken', () => {
     const h = renderToStaticMarkup(<TabCrew f={f2} />);
-    expect(h).toContain('Algemeen · zonder plek op de kaart');
+    expect(h).not.toContain('Algemeen · zonder plek op de kaart');
+    expect(h).toContain('zonder plek</span>');
     expect(h).toContain('+ Algemene post');
-    expect(h.indexOf('Algemeen · zonder plek')).toBeLessThan(h.indexOf('Eventzone - Hippodroom'));
   });
   it('open: geen luchtfoto maar uitleg en verwijderen', () => {
     const h = renderToStaticMarkup(<TabCrew f={f2} begin={{ open: 'alg' }} />);
