@@ -1438,7 +1438,8 @@ export function naarGeojson(items, lagenMap, elementenMap, { verborgenLagen = ne
   const verdVan = (x) => Number(x.velden?.verdieping) || 0;
   // Parkings en fietsstallingen (vlakken van Mobiliteit) liggen altijd onderaan: wagens, hekken en rijplaten erbovenop.
   const onderaan = (x) => (x.velden?.mob && x.geometrie?.type === 'Polygon' ? 0 : 1);
-  const lijst = [...items].sort((a, b) => onderaan(a) - onderaan(b) || verdVan(a) - verdVan(b) || (Number(a.volgorde) || 0) - (Number(b.volgorde) || 0));
+  // Algemene stewardposten (shiften zonder plek, beheerd in de fiche) staan op geen enkele kaart.
+  const lijst = items.filter((x) => !x?.velden?.post?.algemeen).sort((a, b) => onderaan(a) - onderaan(b) || verdVan(a) - verdVan(b) || (Number(a.volgorde) || 0) - (Number(b.volgorde) || 0));
   const cache = cacheVoor(elementenMap, [doek, toebehoren, doeknaam, heknummers, hulplijnen, camNamen].join());
   const ctx = { lagenMap, elementenMap, doek, toebehoren, doeknaam, heknummers, hulplijnen, camNamen };
   const getoond = [];

@@ -131,3 +131,14 @@ describe('shiften uit Crewdesk zonder post', () => {
     expect(o).toContain('/shifts/c1');
   });
 });
+
+describe('algemene post op de kaart', () => {
+  it('naarGeojson tekent hem nergens', async () => {
+    const { naarGeojson } = await import('../components/maps/stijl.js');
+    const p = { id: 'a', naam: 'Algemeen', soort: 'punt', laag_id: 'za', geometrie: { type: 'Point', coordinates: [2.9, 51.2] }, stijl: { icoon: 'f-persoon', label: true }, velden: { post: { algemeen: true, slots: [] } } };
+    const q = { ...p, id: 'b', naam: 'Kaartpost', velden: { post: { slots: [] } } };
+    const r = naarGeojson([p, q], new Map([['za', zA]]), new Map());
+    expect(JSON.stringify(r)).not.toContain('Algemeen');
+    expect(JSON.stringify(r)).toContain('Kaartpost');
+  });
+});
