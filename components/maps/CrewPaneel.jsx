@@ -215,16 +215,22 @@ export function ZoneChip({ lagen, items, actieveLaag, onKies, onNieuw }) {
 export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null }) {
   const klembord = useKlembord();
   const post = item.velden?.post || {};
-  // Altijd op datum en uur, ook zo bewaard bij de volgende wijziging.
-  const slots = [...(post.slots || [])].sort((a, b) => `${a.dag || ''}${a.van || ''}`.localeCompare(`${b.dag || ''}${b.van || ''}`));
+  // Op datum en uur bij het openen; tijdens het bewerken blijft elke rij op haar plaats (anders springt een rij weg
+  // zodra je haar dag wijzigt en lijkt de wijziging niet te lukken). Nieuwe tijdvakken komen onderaan.
+  const opDatum = (l) => [...l].sort((a, b) => `${a.dag || ''}${a.van || ''}`.localeCompare(`${b.dag || ''}${b.van || ''}`));
+  const [volgorde] = useState(() => opDatum(post.slots || []).map((x) => x.id));
+  const plek = (id) => { const i = volgorde.indexOf(id); return i < 0 ? 1e6 : i; };
+  const slots = (post.slots || []).map((x, i) => [x, i]).sort((a, b) => (plek(a[0].id) - plek(b[0].id)) || (a[1] - b[1])).map(([x]) => x);
   const taken = crewInst(plan).taken || [];
   const dagen = planDagen(plan);
   const [vrij, setVrij] = useState({});
   const zet = (patch) => onWijzigItem(item.id, { velden: { ...(item.velden || {}), post: { ...post, ...patch } } });
   const zetSlot = (id, patch) => zet({ slots: slots.map((s) => (s.id === id ? { ...s, ...patch } : s)) });
   const nieuw = () => {
-    const vorige = slots[slots.length - 1];
-    zet({ slots: [...slots, { id: nieuwSlotId(), dag: vorige?.dag || dagen.find((d) => dagSoort(plan, d) === 'wedstrijd') || dagen[0] || '', van: vorige?.van || '08:00', tot: vorige?.tot || '17:00', aantal: vorige?.aantal || 1 }] });
+    // Zelfde uren als het laatste tijdvak, op de volgende dag (zo zet je snel een reeks dagen).
+    const vorige = opDatum(slots).filter((x) => dagGeldig(x.dag)).pop() || slots[slots.length - 1];
+    const volgende = vorige && dagGeldig(vorige.dag) ? (dagen.find((d) => d > vorige.dag) || volgendeDag(vorige.dag)) : null;
+    zet({ slots: [...slots, { id: nieuwSlotId(), dag: volgende || dagen.find((d) => dagSoort(plan, d) === 'wedstrijd') || dagen[0] || '', van: vorige?.van || '08:00', tot: vorige?.tot || '17:00', aantal: vorige?.aantal || 1 }] });
   };
   // Dag erbij zonder uren (de dag na het laatste tijdvak): de uren vul je later in.
   const nieuwZonderUren = () => {
