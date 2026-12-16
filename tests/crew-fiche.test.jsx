@@ -63,7 +63,7 @@ describe('tab Crew', () => {
     expect(h).toContain('Toch wijzigen');
   });
   it('zonder posten: uitleg', () => {
-    expect(renderToStaticMarkup(<TabCrew f={{ ...f, items: [] }} />)).toContain('Nog geen stewardposten');
+    expect(renderToStaticMarkup(<TabCrew f={{ ...f, items: [] }} />)).toContain('Nog geen crewposten');
   });
 });
 
