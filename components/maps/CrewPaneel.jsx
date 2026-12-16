@@ -8,6 +8,7 @@ import { useSluitBuiten, vraagTekst, bevestig } from './dialoog';
 import { CREWDESK_URL, NAAM_STATUS, naamTekst, wasTekst, dagSoort, leesKlembord, plakBezetting, volgKlembord, zetKlembord, CREW_KLEUREN, crewInst, crewOverzicht, dagLabel, dagGeldig, nieuwSlotId, normTijd, overNacht, planDagen, slotLabel, slotStand, slotVast, zonderUren, urenTekst, volgendeDag, gedeeldeSlots, voegSlotToe, wijzigGedeeld } from './crew';
 
 const G = '#5B6472'; const L = '#E4E7EC'; const ROOD = '#B42318'; const ORANJE = '#B54708';
+const kopKnop = { height: 26, padding: '0 9px', border: '1px solid #D0D5DD', background: '#fff', fontSize: 12, fontWeight: 600, color: '#101828', cursor: 'pointer' };
 const kop = { padding: '8px 12px', background: '#F1F3F6', fontSize: 11.5, fontWeight: 600, color: G, display: 'flex', alignItems: 'center', gap: 8 };
 const veld = { height: 32, border: '1px solid #C4CAD4', padding: '0 8px', font: 'inherit', background: '#fff', width: '100%', boxSizing: 'border-box' };
 const knop = { height: 32, padding: '0 12px', border: '1px solid #C4CAD4', background: '#fff', font: 'inherit', fontWeight: 600, cursor: 'pointer' };
@@ -223,7 +224,7 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null }
   const zetSlot = (id, patch) => zet({ slots: slots.map((s) => (s.id === id ? { ...s, ...patch } : s)) });
   const nieuw = () => {
     const vorige = slots[slots.length - 1];
-    zet({ slots: [...slots, { id: nieuwSlotId(), dag: vorige?.dag || dagen[0] || '', van: vorige?.van || '08:00', tot: vorige?.tot || '17:00', aantal: vorige?.aantal || 1 }] });
+    zet({ slots: [...slots, { id: nieuwSlotId(), dag: vorige?.dag || dagen.find((d) => dagSoort(plan, d) === 'wedstrijd') || dagen[0] || '', van: vorige?.van || '08:00', tot: vorige?.tot || '17:00', aantal: vorige?.aantal || 1 }] });
   };
   // Dag erbij zonder uren (de dag na het laatste tijdvak): de uren vul je later in.
   const nieuwZonderUren = () => {
@@ -263,10 +264,10 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null }
               </select>
             : <BewaarVeld style={veld} disabled={!schrijven} placeholder="Steward" waarde={post.taak || ''} wacht={700} onBewaar={(t) => { const v = t.trim(); if ((post.taak || '') !== v) zet({ taak: v || null }); }} />}
         </label>
-        <label style={label}>Instructie voor de steward
-          <BewaarVeld textarea style={{ ...veld, height: 64, padding: 8, resize: 'vertical' }} disabled={!schrijven} waarde={post.instructie || ''} wacht={900} onBewaar={(t) => { const v = t.trim(); if ((post.instructie || '') !== v) zet({ instructie: v || null }); }} /></label>
       </div>
-      <div style={kop}><span style={{ flex: 1 }}>Bezetting</span><span>{slots.length} {slots.length === 1 ? 'tijdvak' : 'tijdvakken'}</span></div>
+      <div style={kop}><span style={{ flex: 1, whiteSpace: 'nowrap' }}>Bezetting{slots.length ? ` · ${slots.length}` : ''}</span>
+        {schrijven && <><button type="button" style={kopKnop} onClick={nieuw}>+ Tijdvak</button><button type="button" style={kopKnop} title="Een dag erbij zonder uren: die vul je later in" onClick={nieuwZonderUren}>+ Dag zonder uren</button></>}
+      </div>
       {slots.map((s) => {
         const st = slotStand(item, s.id); const vast = slotVast(item, s) || !schrijven;
         return (
@@ -317,9 +318,7 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null }
         );
       })}
       {!slots.length && <div style={{ padding: '8px 12px', color: G, borderTop: '1px solid #EEF0F3' }}>Nog geen tijdvak. Voeg er een toe: per tijdvak maakt Crewdesk een shift.</div>}
-      {schrijven && <div style={{ padding: 12, borderTop: `1px solid ${L}`, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" style={knop} onClick={nieuw}>Tijdvak toevoegen</button>
-        <button type="button" style={knop} title="Een dag erbij zonder uren: die vul je later in" onClick={nieuwZonderUren}>Dag zonder uren</button>
+      {schrijven && slots.length > 0 && <div style={{ padding: 12, borderTop: `1px solid ${L}`, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" style={knop} disabled={!slots.length} title="Tijdvakken en taak kopiëren om ze op een andere post te plakken" onClick={() => zetKlembord(item)}>Kopieer bezetting</button>
       </div>}
       {schrijven && klembord?.slots?.length > 0 && klembord.van !== undefined && <div style={{ padding: '0 12px 12px', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -328,6 +327,10 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null }
         <button type="button" style={knop} onClick={async () => { const vast = slots.filter((x) => slotVast(item, x)).length; if (slots.length && !(await bevestig(`De ${slots.length - vast} tijdvakken van deze post vervangen${vast ? ` (${vast} verzonden blijven staan)` : ''}?`, { titel: 'Bezetting plakken', ok: 'Vervangen' }))) return; zet(plakBezetting(item, klembord, true)); }}>Plakken in plaats van</button>
       </div>}
       {slots.length > 0 && <div style={{ padding: '0 12px 12px', color: G, fontSize: 12 }}>{slots.map(slotLabel).join(' · ')}</div>}
+      <div style={{ padding: 12, borderTop: `1px solid ${L}`, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <label style={label}>Instructie voor de steward
+          <BewaarVeld textarea style={{ ...veld, height: 64, padding: 8, resize: 'vertical' }} disabled={!schrijven} waarde={post.instructie || ''} wacht={900} onBewaar={(t) => { const v = t.trim(); if ((post.instructie || '') !== v) zet({ instructie: v || null }); }} /></label>
+      </div>
     </div>
   );
 }
