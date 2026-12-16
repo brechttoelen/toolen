@@ -104,3 +104,29 @@ describe('algemene post (zonder plek op de kaart)', () => {
     expect(crewOverzicht([...items, alg], [zA, zB]).posten).toBe(2);
   });
 });
+
+describe('shiften uit Crewdesk zonder post', () => {
+  const inst = { ...f.plan.instellingen.crew, taken: [{ id: 't9', naam: 'Side events' }], shiften: [
+    { id: 'c1', taak_id: 't9', dag: '2027-01-28', van: '18:00', tot: '22:00', nodig: 4, bezet: 1, mensen: [{ n: 'Ludo V.', s: 'bevestigd' }], naam: 'Fanzone avond', locatie: 'Kursaal' },
+    { id: 'c2', taak_id: 't9', dag: '2027-01-29', van: '18:00', tot: '22:00', nodig: 4, bezet: 0, mensen: [], naam: 'Fanzone avond', locatie: 'Kursaal' },
+    { id: 'c3', taak_id: 't9', dag: '2027-01-20', van: '08:00', tot: '17:00', nodig: 6, bezet: 0, mensen: [], naam: 'Op- en afbouw', locatie: 'X', post: true },
+    { id: 'x1', taak_id: 't9', dag: '2027-01-29', van: '08:00', tot: '13:00', nodig: 2, bezet: 2, mensen: [] },
+  ] };
+  const f3 = { ...f, plan: { ...f.plan, instellingen: { ...f.plan.instellingen, crew: inst } } };
+  it('één rij per naam en locatie, zonder shiften van posten', async () => {
+    const { externeRijen } = await import('../components/fiche/TabCrew.jsx');
+    const r = externeRijen(inst, items.filter((x) => x.velden?.post));
+    expect(r.map((x) => x.naam)).toEqual(['Fanzone avond']);
+    expect(r[0].velden.post.slots).toHaveLength(2);
+  });
+  it('eigen groep in de tab, alleen bekijken bij openen', () => {
+    const h = renderToStaticMarkup(<TabCrew f={f3} />);
+    expect(h).toContain('Uit Crewdesk · zonder post');
+    expect(h).toContain('Fanzone avond');
+    expect(h).toContain('1 uit Crewdesk');
+    const o = renderToStaticMarkup(<TabCrew f={f3} begin={{ open: 'cd:Fanzone avond|Kursaal' }} />);
+    expect(o).toContain('aanpassen gebeurt daar');
+    expect(o).toContain('Ludo V.');
+    expect(o).toContain('/shifts/c1');
+  });
+});
