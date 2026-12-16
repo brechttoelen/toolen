@@ -3,7 +3,7 @@
 import { containerHoofd } from './containerbouw';
 import WaterOverzicht from './WaterOverzicht';
 import { CrewOverzicht, CrewDetail, ZoneChip } from './CrewPaneel';
-import { crewOverzicht, isPost as isCrewPost, CREW_MAP, CREW_KLEUREN, nieuwSlotId, postOpDag } from './crew';
+import { crewOverzicht, crewZones, isPost as isCrewPost, CREW_MAP, CREW_KLEUREN, nieuwSlotId, postOpDag } from './crew';
 import InBeeldPaneel, { InBeeldDetail, InBeeldCamera } from './InBeeldPaneel';
 import { cameraBeeld, cameraGeojson } from './inbeeldcamera';
 import { bboxRond, haalGrond } from './hoogte';
@@ -5789,7 +5789,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
       if ((t === 'LineString' && (!item.element_id || hekachtig || parcoursRolVan(item) || inbeeldRes?.afsluitingen.some((a) => a.id === item.id))) || (t === 'Polygon' && (!item.element_id || parcoursRolVan(item)))) return <InBeeldDetail key={item.id} plan={plan} r={inbeeldRes} item={item} schrijven={schrijven} onWijzigItem={wijzigItem} />;
       return null;
     }
-    if (werkruimte === 'crew') return isCrewPost(item) ? <CrewDetail key={item.id} plan={plan} item={item} schrijven={schrijven} onWijzigItem={wijzigItem} />
+    if (werkruimte === 'crew') return isCrewPost(item) ? <CrewDetail key={item.id} plan={plan} item={item} schrijven={schrijven} onWijzigItem={wijzigItem} zones={crewZones(lagen)} />
       : <div style={{ padding: 12, fontSize: 13, color: '#5B6472' }}><b style={{ display: 'block', color: '#101828', marginBottom: 4 }}>{item.naam || el?.naam || 'Item'}</b>Ligt vast in de werkplek Crew: hier verschuif of wijzig je enkel stewardposten. Bewerken kan in de werkplek Plan.</div>;
     if (werkruimte === 'sign' && isVerkeer(item)) return <VerkeerDetail plan={plan} items={items} item={item} schrijven={schrijven} onWijzigItem={(id, patch) => wijzigItem(id, patch)} onKiesItem={kiesItemOpKaart} />;
     if (werkruimte === 'sign' && isSign(item)) return <SignPuntDetail plan={plan} items={items} punt={item} schrijven={schrijven} onWijzigItem={(id, patch) => wijzigItem(id, patch)} onKiesItem={kiesItemOpKaart} nav compact={false} />;
@@ -6709,7 +6709,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             const ol = (plan?.instellingen?.onderleggers || []).find((o) => o.binnen?.host === host.id && (o.binnen.verd || vs[0].id) === verd);
             const zetOl = (patch) => wijzigPlan({ instellingen: { ...(plan.instellingen || {}), onderleggers: (plan.instellingen?.onderleggers || []).map((o) => (o.id === ol.id ? { ...o, ...patch } : o)) } });
             return (
-              <BinnenScherm veldpunten={veldpunten} host={host} verdiepingen={vs} verd={verd} onderlegger={ol} items={items} elementen={elementen} elementenMap={elementenMap} schrijven={schrijven}
+              <BinnenScherm crewZones={crewZones(lagen)} veldpunten={veldpunten} host={host} verdiepingen={vs} verd={verd} onderlegger={ol} items={items} elementen={elementen} elementenMap={elementenMap} schrijven={schrijven}
                 planInfo={plan} fiche={heeftModule('fiche')}
                 onVerd={(v) => setBinnenScherm({ host: host.id, verd: v })}
                 onDeelCamera={schrijven ? async (camId, naam) => {

@@ -149,7 +149,7 @@ const zaalNaam = (t) => String(t || '').replace(/\s*\([^)]*m²\)\s*$/, '').trim(
 const SMAL_MAX = 1024;
 export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, veldpunten = null, onPunt = null, onPuntWijzig = null, host, verdiepingen, verd, onVerd, onNieuweVerdieping, onderlegger, items, elementen, elementenMap, schrijven,
   onMaak, onWijzig, onVerwijder, onGrondplan, onPassen, onOnderlegger, onSluit, onMaakElement, onWijzigElement, onHost, fasen = [], actieveFase = null, onFase, onOngedaan, doeken = [], taal = 'nl', fotosVast = null, merk = null, autoPdf = false, onPdfKlaar, beginCamera = null, beginCameraBeeld = null, onDeelCamera = null,
-  stroom = null, vast = [], onKabelBuiten = null, planInfo = null, fiche = false, beginSel = null, beginPaneel = null }) {
+  stroom = null, vast = [], onKabelBuiten = null, planInfo = null, fiche = false, beginSel = null, beginPaneel = null, crewZones = null }) {
   const tx = binnenTekst(taal); const vn = (n) => vertaalNaam(n, taal);
   const vpT = VP_TEKST[taal] || VP_TEKST.nl;
   const vpUitleg = { nl: { meet: 'Tik punten op het plan.', punt: 'Tik op het plan waar je opmerking over gaat.', verplaats: 'Tik op de nieuwe plek op het plan.' }, fr: { meet: 'Touchez des points sur le plan.', punt: 'Touchez le plan là où porte votre remarque.', verplaats: 'Touchez le nouvel endroit sur le plan.' }, en: { meet: 'Tap points on the plan.', punt: 'Tap the plan where your comment applies.', verplaats: 'Tap the new spot on the plan.' } }[taal] || { meet: 'Tik punten op het plan.', punt: 'Tik op het plan waar je opmerking over gaat.', verplaats: 'Tik op de nieuwe plek op het plan.' };
@@ -2795,7 +2795,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
                       {(een.soort === 'tekst' || een.soort !== 'punt') && (
                         <label className="fm-veld">{een.soort === 'tekst' ? 'Tekst' : 'Naam'}<input key={`nm${een.id}`} defaultValue={een.naam || ''} onBlur={(e) => { const v = e.target.value.trim(); if (v !== (een.naam || '')) onWijzig(een.id, { naam: v || null }); }} onKeyDown={enterBlur} /></label>
                       )}
-                      {een.velden?.post && <div style={{ margin: '0 -12px' }}><CrewDetail key={een.id} plan={planInfo} item={een} schrijven={schrijven} onWijzigItem={onWijzig} /></div>}
+                      {een.velden?.post && <div style={{ margin: '0 -12px' }}><CrewDetail key={een.id} plan={planInfo} item={een} schrijven={schrijven} onWijzigItem={onWijzig} zones={crewZones} /></div>}
                       {!een.velden?.punt && opmaakKaart(een)}
                       {getekend(een) && een.soort !== 'tekst' && zijdenKaart(een)}
                       {een.soort !== 'tekst' && !een.velden?.punt && vormKaart(een)}

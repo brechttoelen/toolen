@@ -211,7 +211,7 @@ export function ZoneChip({ lagen, items, actieveLaag, onKies, onNieuw }) {
 }
 
 // Detail van één post (rechts).
-export function CrewDetail({ plan, item, schrijven, onWijzigItem }) {
+export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null }) {
   const klembord = useKlembord();
   const post = item.velden?.post || {};
   // Altijd op datum en uur, ook zo bewaard bij de volgende wijziging.
@@ -240,6 +240,13 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem }) {
       <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <label style={label}>Naam van de post
           <BewaarVeld style={veld} disabled={!schrijven} waarde={item.naam || ''} wacht={700} onBewaar={(t) => { const v = t.trim(); if ((item.naam || '') !== v) onWijzigItem(item.id, { naam: v || null }); }} /></label>
+        {zones && zones.length > 0 && (
+          <label style={label}>Zone
+            <select style={veld} disabled={!schrijven} value={zones.some((z) => z.id === item.laag_id) ? item.laag_id : ''} onChange={(e) => e.target.value && onWijzigItem(item.id, { laag_id: e.target.value })}>
+              {!zones.some((z) => z.id === item.laag_id) && <option value="">Geen zone</option>}
+              {zones.map((z) => <option key={z.id} value={z.id}>{z.naam}</option>)}
+            </select></label>
+        )}
         <label style={label}>Taak in Crewdesk{!taken.length && ' (de lijst verschijnt zodra het plan in Crewdesk gekoppeld is)'}
           {taken.length
             ? <select style={veld} disabled={!schrijven} value={post.taak_id || ''} onChange={(e) => { const t = taken.find((x) => x.id === e.target.value); zet({ taak_id: t?.id || null, taak: t?.naam || null }); }}>
