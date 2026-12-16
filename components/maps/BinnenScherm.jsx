@@ -12,7 +12,8 @@ import { metTekening } from './tekeningen';
 import { laadDxf, planTransform } from './onderlegger';
 import { publiekeUrl } from './db';
 import { getOrganisatie, heeftModule } from './merk';
-import { CrewDetail } from './CrewPaneel';
+import { CrewDetail, CrewSelectie } from './CrewPaneel';
+import { postOpDag } from './crew';
 import BibliotheekPaneel, { ElementIcoon } from './BibliotheekPaneel';
 import { magModule } from './modules';
 import { vraagTekst, useSluitBuiten } from './dialoog';
@@ -149,7 +150,10 @@ const zaalNaam = (t) => String(t || '').replace(/\s*\([^)]*m²\)\s*$/, '').trim(
 const SMAL_MAX = 1024;
 export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, veldpunten = null, onPunt = null, onPuntWijzig = null, host, verdiepingen, verd, onVerd, onNieuweVerdieping, onderlegger, items, elementen, elementenMap, schrijven,
   onMaak, onWijzig, onVerwijder, onGrondplan, onPassen, onOnderlegger, onSluit, onMaakElement, onWijzigElement, onHost, fasen = [], actieveFase = null, onFase, onOngedaan, doeken = [], taal = 'nl', fotosVast = null, merk = null, autoPdf = false, onPdfKlaar, beginCamera = null, beginCameraBeeld = null, onDeelCamera = null,
-  stroom = null, vast = [], onKabelBuiten = null, planInfo = null, fiche = false, beginSel = null, beginPaneel = null, crewZones = null }) {
+  stroom = null, vast = [], onKabelBuiten = null, planInfo = null, fiche = false, beginSel = null, beginPaneel = null, crewZones = null, crew = null }) {
+  // Werkplek Crew (zoals op de kaart): enkel stewardposten zijn te kiezen en te verschuiven, de dagfilter geldt,
+  // en meerdere posten plan je in één keer. Al de rest ligt vast.
+  const crewModus = !!crew;
   const tx = binnenTekst(taal); const vn = (n) => vertaalNaam(n, taal);
   const vpT = VP_TEKST[taal] || VP_TEKST.nl;
   const vpUitleg = { nl: { meet: 'Tik punten op het plan.', punt: 'Tik op het plan waar je opmerking over gaat.', verplaats: 'Tik op de nieuwe plek op het plan.' }, fr: { meet: 'Touchez des points sur le plan.', punt: 'Touchez le plan là où porte votre remarque.', verplaats: 'Touchez le nouvel endroit sur le plan.' }, en: { meet: 'Tap points on the plan.', punt: 'Tap the plan where your comment applies.', verplaats: 'Tap the new spot on the plan.' } }[taal] || { meet: 'Tik punten op het plan.', punt: 'Tik op het plan waar je opmerking over gaat.', verplaats: 'Tik op de nieuwe plek op het plan.' };
@@ -287,7 +291,8 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
     };
   };
   const ruimtes = useMemo(() => vanVerd.filter((x) => x.velden?.ruimte), [vanVerd]);
-  const inrichting = useMemo(() => vanVerd.filter((x) => !x.velden?.ruimte), [vanVerd]);
+  const crewDag = crew?.dagNr ?? null;
+  const inrichting = useMemo(() => vanVerd.filter((x) => !x.velden?.ruimte && (crewDag == null || !x.velden?.post || postOpDag(x, crewDag))), [vanVerd, crewDag]);
 
   // Lokale vorm → item op de kaart (geometrie en parameters in lng/lat, plus de lokale vorm).
   const naarItem = (lok, extra = {}) => {
@@ -406,6 +411,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
   const raak = (w) => {
     let beste = null;
     for (const it of inrichting) {
+      if (crewModus && !it.velden?.post) continue;
       const g = lokaalVan(it).geometrie; const elw = elementenMap.get(it.element_id);
       // Vrij gebouwde frame-wand: raken op de frames zelf, niet op de ankerlijn.
       const wandSeg = elw && isWand(elw) && isVrij(it) && g.type === 'LineString' ? wandStukken(g.coordinates, it, elw).flatMap((f) => [f.a, f.e])
@@ -1085,7 +1091,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
     if (s?.kader) {
       setKaderSel(null);
       const [a, b] = [s.kader, s.tot]; const x0 = Math.min(a[0], b[0]); const x1 = Math.max(a[0], b[0]); const y0 = Math.min(a[1], b[1]); const y1 = Math.max(a[1], b[1]);
-      const binnenK = inrichting.filter((it) => { const l = lokaalVan(it); const c = l.midden || puntenVan(l.geometrie)[0]; return c && c[0] >= x0 && c[0] <= x1 && c[1] >= y0 && c[1] <= y1; }).map((x) => x.id);
+      const binnenK = inrichting.filter((it) => { if (crewModus && !it.velden?.post) return false; const l = lokaalVan(it); const c = l.midden || puntenVan(l.geometrie)[0]; return c && c[0] >= x0 && c[0] <= x1 && c[1] >= y0 && c[1] <= y1; }).map((x) => x.id);
       setSel([...new Set([...(s.bij || []), ...binnenK])]);
       return;
     }
@@ -2197,6 +2203,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
         {merk}
         <button className={`fm-bs-titel${gebouwKaart ? ' aan' : ''}`} title="Gebouw: foto's en info" onClick={() => { setGebouwKaart((x) => !x); setSel([]); setActieveRuimte(null); setLijstOpen(false); }}>{naamHost}<span className="fm-sub"> <Icoon naam="chevronomlaag" maat={12} /></span></button>
         {kopExtra}
+        {crewModus && <span className="fm-bs-crewkop">{crew.zoneKnop}{crew.dagKnop}</span>}
         {!schrijven && <button className="fm-knop klein fm-bs-ruimteknop" aria-pressed={lijstOpen} onClick={() => { setLijstOpen((x) => !x); setSel([]); setActieveRuimte(null); setGebouwKaart(false); if (leesTool) kiesLeesTool(leesTool); }}>{tx.ruimtes} · {ruimtes.length}</button>}
         <div className="fm-segment fm-bs-verd">
           {verdiepingen.map((v) => <button key={v.id} className={v.id === verd ? 'aan' : ''} onClick={() => { setSel([]); setActieveRuimte(null); onVerd(v.id); }}>{tx[v.naam] || v.naam}</button>)}
@@ -2235,6 +2242,11 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
       <div className="fm-bs-lijf">
         {schrijven && (
           <nav className="fm-gereedschap fm-bs-rail" aria-label="Gereedschap binnenplan">
+            {crewModus ? <>
+              <button type="button" className={!modus && !kiesEl ? 'aan' : ''} title="Selecteren (Esc)" onClick={() => { startModus(null); setKiesEl(null); }}><Icoon naam="selecteer" maat={20} /><span>{tx.selecteren}</span></button>
+              <button type="button" className={modus === 'punt:post' ? 'aan' : ''} title="Stewardpost zetten in de gekozen zone" onClick={() => startModus('punt:post')}><Icoon naam="gebruiker" maat={20} /><span>Post</span></button>
+              <button type="button" className={modus === 'meet' ? 'aan' : ''} title="Afstand meten" onClick={() => startModus('meet')}><Icoon naam="meten" maat={20} /><span>{tx.meten}</span></button>
+            </> : <>
             {[['ruimtes', 'lagen', tx.ruimtes || 'Ruimtes'], ['huis', 'gebouw', 'Huis'], ['bib', 'element', 'Bibliotheek']].map(([k, ic, t]) => (
               <button key={k} type="button" className={`paneelknop${paneel === k ? ' aan' : ''}${k === 'huis' ? ' fm-bs-huisknop' : ''}`} aria-pressed={paneel === k} title={t} onClick={() => setPaneel((x) => (x === k ? null : k))}><Icoon naam={ic} maat={20} /><span>{t}</span></button>
             ))}
@@ -2244,6 +2256,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
             <button type="button" className={`paneelknop${paneel === 'punt' ? ' aan' : ''}${modus?.startsWith('punt:') && modus !== 'punt:invoer' ? ' actief' : ''}`} aria-pressed={paneel === 'punt'} title="Punt: stopcontact, camera, renner …" onClick={() => setPaneel((x) => (x === 'punt' ? null : 'punt'))}><Icoon naam="punt" maat={20} /><span>Punt</span></button>
             {magModule('stroom') && <button type="button" className={`paneelknop${paneel === 'stroom' ? ' aan' : ''}${stroomAan ? ' actief' : ''}`} aria-pressed={paneel === 'stroom'} title="Stroom in dit gebouw: invoer, kasten, stekkerdozen, verbruikers en kabels" onClick={() => setPaneel((x) => (x === 'stroom' ? null : 'stroom'))}><Icoon naam="bliksem" maat={20} /><span>Stroom</span></button>}
             <button type="button" className={modus === 'meet' ? 'aan' : ''} title="Afstand meten" onClick={() => startModus('meet')}><Icoon naam="meten" maat={20} /><span>{tx.meten}</span></button>
+            </>}
           </nav>
         )}
         {!schrijven && (
@@ -2729,6 +2742,12 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
                   <button className="fm-knop klein gevaar" disabled={selItems.every((x) => x.vergrendeld)} onClick={() => wisSel(sel)}><Icoon naam="prullenbak" maat={14} />Wissen</button>
                 </div>
               </div>
+              {selItems.length > 1 && selItems.some((x) => x.velden?.post) && (
+                <div className="fm-sectie">
+                  <div className="fm-kop">Bezetting in Crewdesk</div>
+                  <div style={{ margin: '0 -12px' }}><CrewSelectie plan={planInfo} posten={selItems.filter((x) => x.velden?.post)} schrijven={schrijven} onWijzigItem={onWijzig} onMeld={crew?.onMeld || setMelding} /></div>
+                </div>
+              )}
               {selItems.length > 1 && (() => {
                 const tafels = selItems.filter((x) => x.velden?.meubel?.type === 'tafel' && !x.vergrendeld);
                 const metStoel = selItems.filter((x) => ['tafel', 'rijen', 'stoel'].includes(x.velden?.meubel?.type) && !x.vergrendeld);

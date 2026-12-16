@@ -6709,7 +6709,16 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             const ol = (plan?.instellingen?.onderleggers || []).find((o) => o.binnen?.host === host.id && (o.binnen.verd || vs[0].id) === verd);
             const zetOl = (patch) => wijzigPlan({ instellingen: { ...(plan.instellingen || {}), onderleggers: (plan.instellingen?.onderleggers || []).map((o) => (o.id === ol.id ? { ...o, ...patch } : o)) } });
             return (
-              <BinnenScherm crewZones={crewZones(lagen)} veldpunten={veldpunten} host={host} verdiepingen={vs} verd={verd} onderlegger={ol} items={items} elementen={elementen} elementenMap={elementenMap} schrijven={schrijven}
+              <BinnenScherm crewZones={crewZones(lagen)} crew={werkruimte === 'crew' ? {
+                  dagNr: standNr, onMeld: (t) => setMelding(t),
+                  dagKnop: heeftModule('fiche') && dagOpties.length > 0 ? (
+                    <select className="fm-knop klein" value={standDag || ''} onChange={(e) => setStandDag(e.target.value || null)} aria-label="Dag" title="Enkel de posten van die dag">
+                      <option value="">Alle dagen</option>
+                      {['opbouw', 'wedstrijd', 'afbraak'].map((fz) => { const l = dagOpties.filter((x) => x.fase === fz); return l.length ? <optgroup key={fz} label={FASE_NAAM[fz]}>{l.map((x) => <option key={x.k} value={x.k}>{x.naam}</option>)}</optgroup> : null; })}
+                    </select>
+                  ) : null,
+                  zoneKnop: <ZoneChip lagen={lagen} items={items} actieveLaag={actieveLaag} onKies={(id) => { setActieveLaag(id); st.current.actieveLaag = id; }} onNieuw={schrijven ? () => kiesWrToolRef.current?.({ id: 'crewzone', actie: 'crewZone' }) : null} />,
+                } : null} veldpunten={veldpunten} host={host} verdiepingen={vs} verd={verd} onderlegger={ol} items={items} elementen={elementen} elementenMap={elementenMap} schrijven={schrijven}
                 planInfo={plan} fiche={heeftModule('fiche')}
                 onVerd={(v) => setBinnenScherm({ host: host.id, verd: v })}
                 onDeelCamera={schrijven ? async (camId, naam) => {
