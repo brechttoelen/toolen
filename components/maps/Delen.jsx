@@ -13,7 +13,7 @@ import { maps, foutTekst, publiekeUrl } from './db';
 import { bevestig, toonTekst } from './dialoog';
 import { startExport, EXPORT_KANAAL } from './planLaden';
 import { bestandsnaam } from './uitvoer';
-import PlanInstellen from './PlanInstellen';
+import PlanInstellen, { mappenVan } from './PlanInstellen';
 import { SkeletRijen } from '../Skelet';
 import { Icoon } from './iconen';
 import { zoekPast } from '../ZoekVeld';
@@ -38,6 +38,7 @@ export default function Delen({
   plan, lagen, fasen, items, elementenMap, leveranciers = [], schrijven, eventNaam = '', eventKleur = '#108AED',
   onSluit, onSnel = null, onPdfBeeld = null, onFiche = null, zicht = null,
 }) {
+  const [extraOpen, setExtraOpen] = useState(() => new Set()); // open groepen bij Extra lagen (mobiliteit)
   const [ds, setDs] = useState(null); // dossier voor een partij: { partij, delen, beheer, g, bezig, fout }
   const [lvKeuze, setLvKeuze] = useState('alles:'); const [lvBezig, setLvBezig] = useState(''); const [lvFout, setLvFout] = useState('');
   const [links, setLinks] = useState(null);
@@ -689,12 +690,35 @@ export default function Delen({
                       // Extra lagen naast de mobiliteitslagen, bv. een shuttlehalte die op een andere laag getekend staat.
                       const isMob = (l) => ['Mobiliteit', 'Sportief'].includes(l.map) || /^mob\b/i.test(l.naam || '');
                       const extra = new Set(d.extra_laag_ids || []);
-                      const kies = lagen.filter((l) => !isMob(l) && items.some((i) => i.laag_id === l.id)).sort((a2, b2) => `${a2.map || ''} ${a2.naam}`.localeCompare(`${b2.map || ''} ${b2.naam}`, 'nl'));
-                      if (!kies.length) return null;
-                      const wissel = (id) => { const n = new Set(extra); if (n.has(id)) n.delete(id); else n.add(id); zetDeel({ extra_laag_ids: n.size ? [...n] : undefined }); };
+                      const tel = new Map(); for (const i of items) tel.set(i.laag_id, (tel.get(i.laag_id) || 0) + 1);
+                      const groepen = mappenVan(lagen.filter((l) => !isMob(l) && tel.get(l.id)));
+                      if (!groepen.length) return null;
+                      const zet = (ids, aanZet) => { const n = new Set(extra); ids.forEach((id) => (aanZet ? n.add(id) : n.delete(id))); zetDeel({ extra_laag_ids: n.size ? [...n] : undefined }); };
+                      // Zelfde lijst als bij Wat ze zien: groepen (mappen) open te klappen, met Alles aan of uit per groep.
                       return (<>
-                        <span className="fm-dl-k">Extra lagen erbij</span>
-                        {toggles(kies.map((l) => [extra.has(l.id), l.map && l.map !== l.naam ? `${l.naam} (${l.map})` : l.naam, () => wissel(l.id)]))}
+                        <span className="fm-dl-k">Extra lagen erbij{extra.size ? ` · ${extra.size} aan` : ''}</span>
+                        <div className="pi-mappen" style={{ flex: 'none', border: '1px solid #E4E7EC', background: '#fff' }}>
+                          {groepen.map((g) => {
+                            const k = g.lagen.filter((l) => extra.has(l.id)).length;
+                            const staat = k === 0 ? 'uit' : k === g.lagen.length ? 'aan' : 'deels';
+                            const isOpen = extraOpen.has(g.naam);
+                            return (
+                              <div key={g.naam} className="pi-map">
+                                <div className={`pi-mapkop ${staat}`}>
+                                  <button className="pi-mapnaam" aria-expanded={isOpen} onClick={() => setExtraOpen((o) => { const n = new Set(o); if (n.has(g.naam)) n.delete(g.naam); else n.add(g.naam); return n; })}>
+                                    <b>{g.naam}</b><small>{staat === 'aan' ? `Alle ${g.lagen.length} lagen` : staat === 'uit' ? `${g.lagen.length} ${g.lagen.length === 1 ? 'laag' : 'lagen'}` : `${k} van ${g.lagen.length} lagen`}</small>
+                                  </button>
+                                  {schrijven && <button className="pi-mapknop" onClick={() => zet(g.lagen.map((l) => l.id), staat !== 'aan')}>{staat === 'aan' ? 'Alles uit' : 'Alles aan'}</button>}
+                                </div>
+                                {isOpen && g.lagen.map((l) => { const on = extra.has(l.id); return (
+                                  <button key={l.id} className={`pi-laag ${on ? 'aan' : ''}`} aria-pressed={on} disabled={!schrijven} onClick={() => zet([l.id], !on)}>
+                                    <span className="nm">{l.naam}</span><span className="n">{tel.get(l.id) || 0} items</span><span className="st">{on ? 'Aan' : 'Uit'}</span>
+                                  </button>
+                                ); })}
+                              </div>
+                            );
+                          })}
+                        </div>
                       </>);
                     })()}
                   </>
