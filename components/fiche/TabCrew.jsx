@@ -7,7 +7,8 @@ import { Fragment, useMemo, useState } from 'react';
 import { Icoon } from '../maps/iconen';
 import RijKaart from './RijKaart';
 import { CrewDetail } from '../maps/CrewPaneel';
-import { CREWDESK_URL, crewInst, crewZones, dagLabel, dagSoort, isPost, slotStand, wasTekst, zonderUren, urenTekst } from '../maps/crew';
+import { vraagTekst, bevestig } from '../maps/dialoog';
+import { CREWDESK_URL, crewInst, crewZones, dagLabel, dagSoort, isAlgemeen, isPost, slotStand, wasTekst, zonderUren, urenTekst } from '../maps/crew';
 
 const FASEN = [['alle', 'Alle dagen'], ['opbouw', 'Opbouw'], ['wedstrijd', 'Wedstrijd'], ['afbouw', 'Afbouw']];
 const INDELING = [['zone', 'Per zone'], ['taak', 'Per taak'], ['dag', 'Per dag']];
@@ -101,11 +102,12 @@ export default function TabCrew({ f, begin = {} }) {
     const voeg = (k, naam, kleur, r) => { if (!m.has(k)) m.set(k, { k, naam, kleur, rijen: [] }); m.get(k).rijen.push(r); };
     for (const r of rijen) {
       if (indeling === 'taak') voeg(`t:${(r.it.velden.post.taak || '').toLowerCase()}`, r.it.velden.post.taak || 'Geen taak', null, r);
+      else if (isAlgemeen(r.it)) voeg('algemeen', 'Algemeen · zonder plek op de kaart', '#4A5A75', r);
       else voeg(r.zone ? `z:${r.zone.id}` : 'z:', r.zone?.naam || 'Buiten een zone', r.zone?.kleur || null, r);
     }
     const lijst = [...m.values()];
     if (indeling === 'taak') lijst.sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
-    else lijst.sort((a, b) => (zones.findIndex((z) => `z:${z.id}` === a.k) + 1 || 999) - (zones.findIndex((z) => `z:${z.id}` === b.k) + 1 || 999));
+    else lijst.sort((a, b) => (a.k === 'algemeen' ? -1 : b.k === 'algemeen' ? 1 : 0) || (zones.findIndex((z) => `z:${z.id}` === a.k) + 1 || 999) - (zones.findIndex((z) => `z:${z.id}` === b.k) + 1 || 999));
     for (const g of lijst) g.rijen.sort((a, b) => (a.it.naam || '').localeCompare(b.it.naam || '', 'nl', { numeric: true }));
     return lijst;
   })();
@@ -134,13 +136,29 @@ export default function TabCrew({ f, begin = {} }) {
     if (Object.keys(p).length) f.postWijzig(id, p);
   };
 
+  // Algemene post: shiften zonder plek op de kaart (bv. Algemeen, Op- en afbouw). Crewdesk maakt er gewone shiften van,
+  // zonder kaartpunt; de zone bepaalt de locatie in Crewdesk.
+  const nieuwAlgemeen = async () => {
+    const naam = await vraagTekst('Naam, bv. Algemeen of Op- en afbouw', 'Algemeen', { titel: 'Shiften zonder plek op de kaart', ok: 'Maken' });
+    if (!naam || !naam.trim()) return;
+    const it = await f.postMaak({
+      naam: naam.trim(), laag_id: zones[0]?.id || null,
+      geometrie: { type: 'Point', coordinates: Array.isArray(plan.centrum) ? plan.centrum : [4.4, 50.9] },
+      stijl: { icoon: 'f-persoon', label: true },
+      velden: { post: { algemeen: true, taak_id: null, taak: null, slots: [] } },
+    });
+    if (it) { setIndeling((x) => (x === 'dag' ? 'zone' : x)); setOpen(it.id); }
+  };
+  const algemeenKnop = f.schrijven && <button type="button" className="t-knop" onClick={nieuwAlgemeen} title="Shiften zonder plek op de kaart, bv. Algemeen of Op- en afbouw">+ Algemene post</button>;
+
   if (!posten.length) {
     return (
       <div className="pf-romp">
         <div className="pf-kaart" style={{ maxWidth: 640 }}>
           <div className="pf-kaartkop"><h2>Nog geen stewardposten</h2></div>
           <p className="pf-stil" style={{ margin: 0 }}>Zet stewardposten op de kaart in de werkplek Crew: kies een zone, zet een post en vul de tijdvakken in. Ze verschijnen hier per zone en per dag, met de bezetting uit Crewdesk.</p>
-          <div><a className="t-knop" href={`/maps/${plan.id}`} style={{ textDecoration: 'none' }}>Naar de kaart</a></div>
+          <p className="pf-stil" style={{ margin: 0 }}>Shiften zonder plek op de kaart, zoals Algemeen of Op- en afbouw, maak je hier met een algemene post.</p>
+          <div style={{ display: 'flex', gap: 8 }}><a className="t-knop" href={`/maps/${plan.id}`} style={{ textDecoration: 'none' }}>Naar de kaart</a>{algemeenKnop}</div>
         </div>
       </div>
     );
@@ -174,6 +192,7 @@ export default function TabCrew({ f, begin = {} }) {
         <button type="button" className={`pf-chip ${tekort ? 'aan' : ''}`} aria-pressed={tekort} onClick={() => setTekort((v) => !v)}>Enkel tekorten</button>
         <label className="pf-zoek"><Icoon naam="zoek" maat={14} /><input value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Zoek een post, taak of zone" aria-label="Zoeken" style={{ border: 0, outline: 0, font: 'inherit', flex: 1, minWidth: 0, background: 'transparent' }} /></label>
         <span style={{ flex: 1 }} />
+        {algemeenKnop}
         <button type="button" className="t-knop" onClick={exporteer}>Exporteren</button>
         {inst.event_id && <a className="t-knop hoofd" href={`${CREWDESK_URL}/admin/events/${inst.event_id}/planning`} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>Openen in Crewdesk</a>}
       </div>
@@ -297,7 +316,7 @@ function PerDag({ f, rijen, dagen, open, setOpen, zones, wijzigPost }) {
                       <tr className={isOpen ? 'gekozen' : ''}>
                         <td className="pf-pijlcel"><button type="button" className="pf-pijl" aria-expanded={isOpen} aria-label={`${isOpen ? 'Sluiten' : 'Openen'}: ${r.it.naam || 'post'}`} onClick={() => setOpen(isOpen ? null : sleutel)}><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg></button></td>
                         <td><button type="button" className="pf-rijknop" onClick={() => setOpen(isOpen ? null : sleutel)}>{r.it.naam || 'Post zonder naam'}</button><small>{r.it.velden.post.taak || 'Geen taak'}</small></td>
-                        <td>{r.zone ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: r.zone.kleur }} />{r.zone.naam}</span> : <span className="pf-stil">Buiten een zone</span>}</td>
+                        <td>{isAlgemeen(r.it) && <small style={{ display: 'block' }}>Algemeen, zonder plek</small>}{r.zone ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: 2, background: r.zone.kleur }} />{r.zone.naam}</span> : <span className="pf-stil">Buiten een zone</span>}</td>
                         <td><div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{r.op.map((s) => <div key={s.id} style={{ minWidth: 150 }}><SlotChip it={r.it} s={s} /></div>)}</div></td>
                         <td className="getal" style={{ fontWeight: 700, color: kleurVan(x.b, x.n).tekst }}>{x.b}/{x.n}</td>
                       </tr>
@@ -317,8 +336,20 @@ function PerDag({ f, rijen, dagen, open, setOpen, zones, wijzigPost }) {
 // Open rij: links de luchtfoto met de post (de rest van het plan dun), rechts de post bewerken.
 function Open({ f, it, zones, wijzigPost, onSluit }) {
   const schrijven = f.schrijven && !it.vergrendeld;
+  const wis = async () => {
+    const bezet = Object.values(it.velden?.crewdesk?.slots || {}).reduce((t, x) => t + (Number(x?.bezet) || 0), 0);
+    if (!(await bevestig(`${it.naam || 'Deze post'} verwijderen?${bezet ? ` Er staan ${bezet} vrijwilligers op ingepland: Crewdesk behoudt die shiften en zet er een vlag op.` : ' De shiften in Crewdesk verdwijnen mee.'}`, { titel: 'Algemene post verwijderen', ok: 'Verwijderen', gevaar: true }))) return;
+    if (await f.postWis(it.id)) onSluit();
+  };
   return (
     <div className="pf-crewopen">
+      {isAlgemeen(it) ? (
+        <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <b>Algemene post</b>
+          <span className="pf-stil">Shiften zonder plek op de kaart. Crewdesk maakt er gewone shiften van, op de locatie van de gekozen zone en zonder kaartpunt.</span>
+          {schrijven && <div><button type="button" className="t-knop klein" style={{ color: '#B42318' }} onClick={wis}>Verwijderen</button></div>}
+        </div>
+      ) : (
       <div style={{ position: 'relative', minHeight: 380, display: 'flex', flexDirection: 'column' }}>
         <div style={{ flex: 1, minHeight: 340, display: 'flex' }}>
           <RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={[it.id]} zonderLijst />
@@ -327,6 +358,7 @@ function Open({ f, it, zones, wijzigPost, onSluit }) {
           <a className="t-knop klein" href={`/maps/${f.plan.id}?item=${it.id}`} style={{ textDecoration: 'none' }}>Verplaatsen op de kaart</a>
         </div>
       </div>
+      )}
       <div style={{ borderLeft: '1px solid var(--t-rand)', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderBottom: '1px solid var(--t-rand)' }}>
           <b style={{ flex: 1 }}>Post bewerken</b>
@@ -338,7 +370,7 @@ function Open({ f, it, zones, wijzigPost, onSluit }) {
             {zones.map((z) => <option key={z.id} value={z.id}>{z.naam}</option>)}
           </select>
         </label>
-        <CrewDetail plan={f.plan} item={it} schrijven={schrijven} onWijzigItem={wijzigPost} />
+        <CrewDetail plan={f.plan} item={it} schrijven={schrijven} onWijzigItem={(id, patch) => wijzigPost(id, isAlgemeen(it) && patch.velden?.post ? { ...patch, velden: { ...patch.velden, post: { ...patch.velden.post, algemeen: true } } } : patch)} />
       </div>
     </div>
   );

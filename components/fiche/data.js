@@ -167,6 +167,22 @@ export function useFiche(planId) {
     return true;
   }, [meld, laad]);
 
+  // Een post maken of wissen vanuit de fiche (algemene post zonder plek op de kaart).
+  const postMaak = useCallback(async (rij) => {
+    const plan = planRef.current;
+    if (!plan) return null;
+    const r = await maps().from('items').insert({ organisatie_id: plan.organisatie_id, plan_id: plan.id, soort: 'punt', ...rij }).select().single();
+    if (r.error) { meld(foutTekst(r.error)); return null; }
+    setSt((s) => ({ ...s, items: [...s.items, r.data] }));
+    return r.data;
+  }, [meld]);
+  const postWis = useCallback(async (id) => {
+    setSt((s) => ({ ...s, items: s.items.filter((x) => x.id !== id) }));
+    const r = await maps().from('items').delete().eq('id', id);
+    if (r.error) { meld(foutTekst(r.error)); laad(); return false; }
+    return true;
+  }, [meld, laad]);
+
   // Leverancier (velden.herkomst) voor veel items tegelijk: [[waarde, ids], …]. Leeg = geen eigen keuze.
   const herkomstZet = useCallback(async (groepen) => {
     const per = new Map(); for (const [w, ids] of groepen) for (const id of ids) per.set(id, w || '');
@@ -214,7 +230,7 @@ export function useFiche(planId) {
   };
   // Eén deel van een tabel opnieuw ophalen (bv. de koppelingen van één taak nadat de kaart ernaast ze wijzigde).
   const ververs = async (t, kolom, waarde) => { const r = await maps().from(t).select('*').eq(kolom, waarde); if (!r.error) zet(t, (rijen) => [...rijen.filter((x) => x[kolom] !== waarde), ...(r.data || []).filter((x) => !gewist.current.has(x.id))]); };
-  return { ...st, schrijven: magSchrijven(st.profiel), melding, meld, herlaad: laad, ververs, voegToe, wijzig, wis, planWijzig, itemWijzig, postWijzig, herkomstZet, soortKleurZet, soortenWijzig, soortZet, soortHernoem, rpc };
+  return { ...st, schrijven: magSchrijven(st.profiel), melding, meld, herlaad: laad, ververs, voegToe, wijzig, wis, planWijzig, itemWijzig, postWijzig, postMaak, postWis, herkomstZet, soortKleurZet, soortenWijzig, soortZet, soortHernoem, rpc };
 }
 
 // Hulp: lijst → map op id.

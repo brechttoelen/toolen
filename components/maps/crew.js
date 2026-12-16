@@ -6,6 +6,9 @@ export const CREW_MAP = 'Crew';
 export const CREW_KLEUREN = ['#0E7490', '#7C3AED', '#C2410C', '#15803D', '#BE185D', '#1D4ED8', '#A16207', '#475569'];
 
 export const isPost = (it) => !!it?.velden?.post && it.geometrie?.type === 'Point';
+// Algemene post: shiften zonder plek op de kaart (bv. Algemeen, Op- en afbouw). Beheerd in de fiche › Crew,
+// niet getekend op de kaart; in Crewdesk zonder kaartpunt.
+export const isAlgemeen = (it) => !!it?.velden?.post?.algemeen;
 export const crewZones = (lagen) => lagen.filter((l) => l.map === CREW_MAP).sort((a, b) => (a.volgorde ?? 0) - (b.volgorde ?? 0));
 export const crewInst = (plan) => plan?.instellingen?.crew || {};
 
@@ -60,7 +63,7 @@ export function crewOverzicht(items, lagen) {
   const los = { zone: null, posten: [], nodig: 0, bezet: 0 };
   let nodig = 0; let bezet = 0; let verzonden = 0; let gewijzigd = 0; let posten = 0;
   for (const it of items) {
-    if (!isPost(it)) continue;
+    if (!isPost(it) || isAlgemeen(it)) continue;
     posten += 1;
     const g = perZone.get(it.laag_id) || los;
     g.posten.push(it);

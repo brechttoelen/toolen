@@ -2639,6 +2639,8 @@ export default function Editor({ planId }) {
     // Elders staat de inrichting van binnenplannen niet op de kaart.
     const basisItems = binnen ? items.filter((i) => i.id === binnen.host || inBinnen(i, binnen)) : items.filter((i) => !i.velden?.binnen);
     let zichtbaar = [...(binnen ? [] : plekItems.map((x) => ({ ...x, stijl: { kleur: '#686D76', streep: 'streep', vuldekking: 0.08, ...(x.stijl || {}) } }))), ...basisItems.filter((i) => !isSign(i) && !isVerkeerBord(i))];
+    // Algemene posten (zonder plek, beheerd in de fiche) staan niet op de kaart.
+    zichtbaar = zichtbaar.filter((x) => !x.velden?.post?.algemeen);
     if (mobVerberg) zichtbaar = zichtbaar.filter((x) => !mobVerberg.has(x.id) || x.id === geselecteerd);
     // Vlakken Geen publiek horen bij de werkplek In beeld: elders niet zichtbaar en dus ook niet aanklikbaar.
     if (werkruimte !== 'inbeeld') zichtbaar = zichtbaar.filter((x) => x.velden?.parcours?.rol !== 'geenpubliek');

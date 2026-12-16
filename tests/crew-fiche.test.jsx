@@ -83,3 +83,24 @@ describe('crew-hulp', () => {
     expect(r.slots[0].id).toBe('a');
   });
 });
+
+describe('algemene post (zonder plek op de kaart)', () => {
+  const alg = { id: 'alg', naam: 'Op- en afbouw', laag_id: 'za', soort: 'punt', geometrie: { type: 'Point', coordinates: [2.9, 51.2] }, velden: { post: { algemeen: true, taak: 'Steward', slots: [{ id: 'g1', dag: '2027-01-20', van: '', tot: '', aantal: 6 }] } } };
+  const f2 = { ...f, items: [...items, alg], postMaak: vi.fn(), postWis: vi.fn() };
+  it('staat bovenaan in een eigen groep, met de knop om er een te maken', () => {
+    const h = renderToStaticMarkup(<TabCrew f={f2} />);
+    expect(h).toContain('Algemeen · zonder plek op de kaart');
+    expect(h).toContain('+ Algemene post');
+    expect(h.indexOf('Algemeen · zonder plek')).toBeLessThan(h.indexOf('Eventzone - Hippodroom'));
+  });
+  it('open: geen luchtfoto maar uitleg en verwijderen', () => {
+    const h = renderToStaticMarkup(<TabCrew f={f2} begin={{ open: 'alg' }} />);
+    expect(h).toContain('Algemene post');
+    expect(h).toContain('Verwijderen');
+    expect(h).not.toContain('Verplaatsen op de kaart');
+  });
+  it('telt niet mee in het kaartoverzicht', async () => {
+    const { crewOverzicht } = await import('../components/maps/crew.js');
+    expect(crewOverzicht([...items, alg], [zA, zB]).posten).toBe(2);
+  });
+});
