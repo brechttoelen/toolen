@@ -81,7 +81,7 @@ export function crewOverzicht(items, lagen) {
 
 export function crewCijfers(r) {
   if (!r) return '';
-  return [`${r.posten} posten`, `${r.bezet}/${r.nodig} stewards`, r.verzonden ? `${r.verzonden} tijdvakken verzonden` : null, r.gewijzigd ? `${r.gewijzigd} gewijzigd na verzenden` : null].filter(Boolean).join(' · ');
+  return [`${r.posten} posten`, `${r.bezet}/${r.nodig} vrijwilligers`, r.verzonden ? `${r.verzonden} tijdvakken verzonden` : null, r.gewijzigd ? `${r.gewijzigd} gewijzigd na verzenden` : null].filter(Boolean).join(' · ');
 }
 
 // Klembord voor de bezetting: tijdvakken (en taak) van een post kopiëren naar andere posten, zonder het punt zelf.

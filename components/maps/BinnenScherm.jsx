@@ -2244,7 +2244,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
           <nav className="fm-gereedschap fm-bs-rail" aria-label="Gereedschap binnenplan">
             {crewModus ? <>
               <button type="button" className={!modus && !kiesEl ? 'aan' : ''} title="Selecteren (Esc)" onClick={() => { startModus(null); setKiesEl(null); }}><Icoon naam="selecteer" maat={20} /><span>{tx.selecteren}</span></button>
-              <button type="button" className={modus === 'punt:post' ? 'aan' : ''} title="Stewardpost zetten in de gekozen zone" onClick={() => startModus('punt:post')}><Icoon naam="gebruiker" maat={20} /><span>Post</span></button>
+              <button type="button" className={modus === 'punt:post' ? 'aan' : ''} title="Crewpost zetten in de gekozen zone" onClick={() => startModus('punt:post')}><Icoon naam="gebruiker" maat={20} /><span>Post</span></button>
               <button type="button" className={modus === 'meet' ? 'aan' : ''} title="Afstand meten" onClick={() => startModus('meet')}><Icoon naam="meten" maat={20} /><span>{tx.meten}</span></button>
             </> : <>
             {[['ruimtes', 'lagen', tx.ruimtes || 'Ruimtes'], ['huis', 'gebouw', 'Huis'], ['bib', 'element', 'Bibliotheek']].map(([k, ic, t]) => (

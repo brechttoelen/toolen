@@ -57,7 +57,7 @@ export function CrewKeuze({ f }) {
       {open && (
         <div className="pf-filterpop pf-crewkeuze" role="dialog" aria-label="Vrijwilligers in de planning" style={{ width: 380 }}>
           <b>Vrijwilligers in de planning</b>
-          <span className="pf-stil pf-klein">Kies van welke taken in Crewdesk je de shiften wil zien. Per dag komt er één regel bij, die je openklikt. Stewardposten van de kaart staan in de tab Crew.</span>
+          <span className="pf-stil pf-klein">Kies van welke taken in Crewdesk je de shiften wil zien. Per dag komt er één regel bij, die je openklikt. Crewposten van de kaart staan in de tab Crew.</span>
           {!lijst.length && <span className="pf-stil">Crewdesk stuurde nog geen shiften zonder post voor {crewVan(plan)?.event_naam || 'dit event'}.</span>}
           <div className="pf-crewopties">
             {lijst.map((t) => (

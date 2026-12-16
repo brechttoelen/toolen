@@ -108,7 +108,7 @@ export function CrewOverzicht({ plan, items, lagen, actieveLaag, schrijven, onKi
           <b style={{ fontSize: 15 }}>Crew</b>
           <span style={{ color: G }}>{r.posten} posten</span>
           <span style={{ flex: 1 }} />
-          <span title="Stewards ingepland in het hele plan"><Bezetting bezet={r.bezet} nodig={r.nodig} /></span>
+          <span title="Vrijwilligers ingepland in het hele plan"><Bezetting bezet={r.bezet} nodig={r.nodig} /></span>
         </div>
         {!r.zones.length && !r.los.posten.length ? (
           <div style={{ color: G }}>Nog geen zones. Maak een zone en zet met Post een punt op de kaart. Elke zone wordt een locatie in Crewdesk, elk tijdvak een shift.
@@ -279,7 +279,7 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null, 
                 <option value="">Kies een taak</option>
                 {taken.map((t) => <option key={t.id} value={t.id}>{t.ouder ? `\u00A0\u00A0\u00A0${t.naam}` : t.naam}</option>)}
               </select>
-            : <BewaarVeld style={veld} disabled={!schrijven} placeholder="Steward" waarde={post.taak || ''} wacht={700} onBewaar={(t) => { const v = t.trim(); if ((post.taak || '') !== v) zet({ taak: v || null }); }} />}
+            : <BewaarVeld style={veld} disabled={!schrijven} placeholder="Taak" waarde={post.taak || ''} wacht={700} onBewaar={(t) => { const v = t.trim(); if ((post.taak || '') !== v) zet({ taak: v || null }); }} />}
         </label>
       </div>
       <div style={kop}><span style={{ flex: 1, whiteSpace: 'nowrap' }}>Bezetting{slots.length ? ` · ${slots.length}` : ''}</span>
@@ -345,7 +345,7 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null, 
       </div>}
       {slots.length > 0 && <div style={{ padding: '0 12px 12px', color: G, fontSize: 12 }}>{slots.map(slotLabel).join(' · ')}</div>}
       <div style={{ padding: 12, borderTop: `1px solid ${L}`, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <label style={label}>Instructie voor de steward
+        <label style={label}>Instructie voor de vrijwilliger
           <BewaarVeld textarea style={{ ...veld, height: 64, padding: 8, resize: 'vertical' }} disabled={!schrijven} waarde={post.instructie || ''} wacht={900} onBewaar={(t) => { const v = t.trim(); if ((post.instructie || '') !== v) zet({ instructie: v || null }); }} /></label>
       </div>
     </div>

@@ -172,8 +172,8 @@ export default function TabCrew({ f, begin = {} }) {
     return (
       <div className="pf-romp">
         <div className="pf-kaart" style={{ maxWidth: 640 }}>
-          <div className="pf-kaartkop"><h2>Nog geen stewardposten</h2></div>
-          <p className="pf-stil" style={{ margin: 0 }}>Zet stewardposten op de kaart in de werkplek Crew: kies een zone, zet een post en vul de tijdvakken in. Ze verschijnen hier per zone en per dag, met de bezetting uit Crewdesk.</p>
+          <div className="pf-kaartkop"><h2>Nog geen crewposten</h2></div>
+          <p className="pf-stil" style={{ margin: 0 }}>Zet crewposten op de kaart in de werkplek Crew: kies een zone, zet een post en vul de tijdvakken in. Ze verschijnen hier per zone en per dag, met de bezetting uit Crewdesk.</p>
           <p className="pf-stil" style={{ margin: 0 }}>Shiften zonder plek op de kaart, zoals Algemeen of Op- en afbouw, maak je hier met een algemene post.</p>
           <div style={{ display: 'flex', gap: 8 }}><a className="t-knop" href={`/maps/${plan.id}`} style={{ textDecoration: 'none' }}>Naar de kaart</a>{algemeenKnop}</div>
         </div>
@@ -222,7 +222,7 @@ export default function TabCrew({ f, begin = {} }) {
       <div className="pf-raster vier" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
         <div className="pf-kaart"><div className="pf-cijfer"><b>{eigen.length}</b><span>posten in {zones.length} {zones.length === 1 ? 'zone' : 'zones'}{extern.length ? ` · ${extern.length} uit Crewdesk` : ''}</span></div></div>
         <div className="pf-kaart"><div className="pf-cijfer"><b>{alleSlots.length}</b><span>tijdvakken, één shift per tijdvak</span></div></div>
-        <div className="pf-kaart"><div className="pf-cijfer"><b>{totB}/{totN}</b><span>stewards ingepland{fase !== 'alle' ? ` · ${FASEN.find((x) => x[0] === fase)[1].toLowerCase()}` : ''}</span></div></div>
+        <div className="pf-kaart"><div className="pf-cijfer"><b>{totB}/{totN}</b><span>vrijwilligers ingepland{fase !== 'alle' ? ` · ${FASEN.find((x) => x[0] === fase)[1].toLowerCase()}` : ''}</span></div></div>
         <div className="pf-kaart"><div className="pf-cijfer"><b style={{ color: totN - totB > 0 ? 'var(--t-fout)' : 'var(--t-ok)' }}>{Math.max(0, totN - totB)}</b><span>plaatsen nog open</span></div></div>
         <div className="pf-kaart"><div className="pf-cijfer"><b style={{ color: gewijzigd ? 'var(--t-let-op)' : undefined }}>{verzonden} van {alleSlots.length}</b><span>{gewijzigd ? `verzonden · ${gewijzigd} gewijzigd na verzenden` : 'tijdvakken verzonden naar de vrijwilligers'}</span></div></div>
       </div>
@@ -259,7 +259,7 @@ export default function TabCrew({ f, begin = {} }) {
                         <span className="vastlabel" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                           {g.kleur && <span style={{ width: 10, height: 10, borderRadius: 2, background: g.kleur }} />}
                           <span style={{ color: 'var(--t-tekst)' }}>{g.naam}</span>
-                          <span>{g.rijen.length} {g.rijen.length === 1 ? 'post' : 'posten'} · <span style={{ color: kleurVan(t.b, t.n).tekst }}>{t.b}/{t.n} stewards</span></span>
+                          <span>{g.rijen.length} {g.rijen.length === 1 ? 'post' : 'posten'} · <span style={{ color: kleurVan(t.b, t.n).tekst }}>{t.b}/{t.n} vrijwilligers</span></span>
                         </span>
                       </td>
                     </tr>
@@ -334,7 +334,7 @@ function PerDag({ f, rijen, dagen, open, setOpen, zones, wijzigPost }) {
             const t = lijst.reduce((a, r) => { const x = telSlots(r.it, r.op); return { b: a.b + x.b, n: a.n + x.n }; }, { b: 0, n: 0 });
             return (
               <Fragment key={d}>
-                <tr className="groep"><td colSpan={5}><span style={{ color: 'var(--t-tekst)' }}>{dagLabel(d)}</span> · {lijst.length} {lijst.length === 1 ? 'post' : 'posten'} · <span style={{ color: kleurVan(t.b, t.n).tekst }}>{t.b}/{t.n} stewards</span></td></tr>
+                <tr className="groep"><td colSpan={5}><span style={{ color: 'var(--t-tekst)' }}>{dagLabel(d)}</span> · {lijst.length} {lijst.length === 1 ? 'post' : 'posten'} · <span style={{ color: kleurVan(t.b, t.n).tekst }}>{t.b}/{t.n} vrijwilligers</span></td></tr>
                 {lijst.map((r) => {
                   const sleutel = `${d}:${r.it.id}`; const isOpen = open === r.it.id;
                   const x = telSlots(r.it, r.op);

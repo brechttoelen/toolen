@@ -46,7 +46,7 @@ export default function ZweefKaartje({ zweef, items, elementenMap, lagenMap, pla
         const nodig = slots.reduce((t, x) => t + (Number(x.aantal) || 0), 0); const bezet = slots.reduce((t, x) => t + (Number(slotStand(zi, x.id)?.bezet) || 0), 0);
         return (
           <>
-            <span className="functie">{post.taak || 'Stewardpost'}{nodig ? ` · ${bezet}/${nodig} ingepland` : ''}</span>
+            <span className="functie">{post.taak || 'Crewpost'}{nodig ? ` · ${bezet}/${nodig} ingepland` : ''}</span>
             {slots.length > 0 && (
               <div style={{ display: 'grid', gridTemplateColumns: 'auto auto auto', columnGap: 10, rowGap: 1, margin: '3px 0', fontSize: 11 }}>
                 {slots.slice(0, 12).map((x) => {

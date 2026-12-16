@@ -16,7 +16,7 @@ export const PUNT_TYPES = [
   { k: 'brand', naam: 'Brandblusser', kleur: '#DC2626' },
   { k: 'ehbo', naam: 'EHBO', kleur: '#16A34A' },
   // Stewardpost voor Crewdesk (koppeling crewdesk): tijdvakken en taak zoals in de werkplek Crew.
-  { k: 'post', naam: 'Stewardpost (Crewdesk)', kort: 'Stewardpost', kleur: '#0E7490', crew: true },
+  { k: 'post', naam: 'Crewpost (Crewdesk)', kort: 'Crewpost', kleur: '#0E7490', crew: true },
 ];
 export const PUNT = Object.fromEntries(PUNT_TYPES.map((t) => [t.k, t]));
 
