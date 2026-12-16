@@ -88,7 +88,7 @@ export default function SelectieInfo({ sel, lagen, lagenMap, fasen, elementenMap
         <Samenvatting groot={`${sel.length} geselecteerd`} klein={klein} />
         {crewPosten.length > 0 && (
           <Blok titel="Bezetting in Crewdesk" vast info="Voor alle geselecteerde posten tegelijk. Per tijdvak en post maakt Crewdesk een shift.">
-            <div style={{ margin: '0 -12px' }}><CrewSelectie plan={plan} posten={crewPosten} schrijven={schrijven} onWijzigItem={onWijzig} onMeld={crew.onMeld} /></div>
+            <div style={{ margin: '0 -12px' }}><CrewSelectie plan={plan} posten={crewPosten} schrijven={schrijven} onWijzigItem={onWijzig} onMeld={crew.onMeld} zones={crew.zones} /></div>
           </Blok>
         )}
         {schrijven && schuinEl && onMaak && (() => {

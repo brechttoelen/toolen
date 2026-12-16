@@ -45,3 +45,16 @@ describe('meerdere posten tegelijk', () => {
     expect(h).toContain('placeholder="mix"');
   });
 });
+
+describe('zone voor meerdere posten', () => {
+  it('toont de zonekeuze, met verschillende zones als mix', () => {
+    const plan = { instellingen: { crew: { taken: [], dagen: [] } } };
+    const z = [{ id: 'z1', naam: 'Thermae Palace' }, { id: 'z2', naam: 'Medewerkershub' }];
+    const x = renderToStaticMarkup(<CrewSelectie plan={plan} posten={[{ ...a, laag_id: 'z1' }, { ...b, laag_id: 'z2' }]} schrijven onWijzigItem={vi.fn()} zones={z} />);
+    expect(x).toContain('Zone (verschilt nu)');
+    expect(x).toContain('Verschillende zones');
+    const y = renderToStaticMarkup(<CrewSelectie plan={plan} posten={[{ ...a, laag_id: 'z1' }, { ...b, laag_id: 'z1' }]} schrijven onWijzigItem={vi.fn()} zones={z} />);
+    expect(y).not.toContain('Verschillende zones');
+    expect(y).toContain('value="z1" selected');
+  });
+});

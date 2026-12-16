@@ -2745,7 +2745,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
               {selItems.length > 1 && selItems.some((x) => x.velden?.post) && (
                 <div className="fm-sectie">
                   <div className="fm-kop">Bezetting in Crewdesk</div>
-                  <div style={{ margin: '0 -12px' }}><CrewSelectie plan={planInfo} posten={selItems.filter((x) => x.velden?.post)} schrijven={schrijven} onWijzigItem={onWijzig} onMeld={crew?.onMeld || setMelding} /></div>
+                  <div style={{ margin: '0 -12px' }}><CrewSelectie plan={planInfo} posten={selItems.filter((x) => x.velden?.post)} schrijven={schrijven} onWijzigItem={onWijzig} onMeld={crew?.onMeld || setMelding} zones={crewZones} /></div>
                 </div>
               )}
               {selItems.length > 1 && (() => {

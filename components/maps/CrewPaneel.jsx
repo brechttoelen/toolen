@@ -358,7 +358,7 @@ function DagVeld({ plan, waarde, onKies, uit = false }) {
 
 // Rechterpaneel bij meerdere posten in werkplek Crew: in één keer een taak zetten, een tijdvak toevoegen,
 // de bezetting plakken, of een tijdvak dat ze delen aanpassen of weghalen. Verzonden tijdvakken blijven staan.
-export function CrewSelectie({ plan, posten, schrijven, onWijzigItem, onMeld = () => {} }) {
+export function CrewSelectie({ plan, posten, schrijven, onWijzigItem, onMeld = () => {}, zones = null }) {
   const klembord = useKlembord();
   const taken = crewInst(plan).taken || [];
   const dagen = planDagen(plan);
@@ -368,6 +368,13 @@ export function CrewSelectie({ plan, posten, schrijven, onWijzigItem, onMeld = (
   const meer = (k, een, veel) => `${k} ${k === 1 ? een : veel}`;
   const zet = (it, post) => onWijzigItem(it.id, { velden: { ...(it.velden || {}), post } });
   const taakIds = [...new Set(posten.map((it) => it.velden?.post?.taak_id || ''))];
+  const zoneIds = [...new Set(posten.map((it) => it.laag_id || ''))];
+  const zetZone = (id) => {
+    const z = (zones || []).find((x) => x.id === id); if (!z) return;
+    let n = 0;
+    for (const it of posten) if (it.laag_id !== id) { onWijzigItem(it.id, { laag_id: id }); n += 1; }
+    if (n) onMeld(`${meer(n, 'post', 'posten')} naar zone ${z.naam}. Crewdesk volgt bij de volgende synchronisatie, ook voor wie al ingepland is.`);
+  };
   const zetTaak = (id) => {
     const t = taken.find((x) => x.id === id);
     for (const it of posten) { const p = it.velden?.post || {}; if ((p.taak_id || '') !== (t?.id || '')) zet(it, { ...p, taak_id: t?.id || null, taak: t?.naam || null }); }
@@ -404,6 +411,11 @@ export function CrewSelectie({ plan, posten, schrijven, onWijzigItem, onMeld = (
     <div style={{ display: 'flex', flexDirection: 'column', color: '#101828', fontSize: 13 }}>
       <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><b style={{ fontSize: 15 }}>{meer(n, 'post', 'posten')}</b><span style={{ color: G }}>{totaal.nodig ? <><Bezetting bezet={totaal.bezet} nodig={totaal.nodig} /> ingepland</> : 'nog geen tijdvakken'}</span></div>
+        {zones && zones.length > 0 && <label style={label}>Zone{zoneIds.length > 1 && ' (verschilt nu)'}
+          <select style={veld} disabled={!schrijven} value={zoneIds.length === 1 && zones.some((z) => z.id === zoneIds[0]) ? zoneIds[0] : '__mix'} onChange={(e) => e.target.value !== '__mix' && zetZone(e.target.value)}>
+            {(zoneIds.length > 1 || !zones.some((z) => z.id === zoneIds[0])) && <option value="__mix">{zoneIds.length > 1 ? 'Verschillende zones' : 'Geen zone'}</option>}
+            {zones.map((z) => <option key={z.id} value={z.id}>{z.naam}</option>)}
+          </select></label>}
         {taken.length > 0 && <label style={label}>Taak in Crewdesk{taakIds.length > 1 && ' (verschilt nu)'}
           <select style={veld} disabled={!schrijven} value={taakIds.length === 1 ? taakIds[0] : '__mix'} onChange={(e) => e.target.value !== '__mix' && zetTaak(e.target.value)}>
             {taakIds.length > 1 && <option value="__mix">Verschillende taken</option>}
