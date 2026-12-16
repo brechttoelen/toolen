@@ -5,7 +5,7 @@ import { Icoon } from './iconen';
 // totalen) en wat je in één keer kunt aanpassen: laag, fasen, geleverd door, vergrendelen.
 import { useState } from 'react';
 import * as geo from './geo';
-import { maten, isHekElement } from './stijl';
+import { maten, isHekElement, GEEN_LEV } from './stijl';
 import { schoorTussen } from './verstevig';
 import { LaagOpties } from './laagOpties';
 import { stroomVan } from './stroom';
@@ -16,12 +16,15 @@ import { heeftModule } from './merk';
 import Blok from './blok';
 import Info from './info';
 import { Rij, Knoppen, Gevaar, Schakelaar, Samenvatting, Chips } from './paneelstijl';
+import { getOrganisatie } from './merk';
+import { useLeveranciers, juisteNaam, zorgLeverancier } from './leveranciers';
+import { Keuze } from '../fiche/gedeeld';
 
 const SOORT = { punt: 'Punt', lijn: 'Lijn', vlak: 'Vlak', rechthoek: 'Rechthoek', cirkel: 'Cirkel', tekst: 'Tekst', notitie: 'Notitie', veelhoek: 'Veelhoek', ellips: 'Ellips', sector: 'Kijkhoek', afstand: 'Maatlijn' };
 const g1 = (v) => (Math.round(v * 10) / 10).toLocaleString('nl-BE');
 
 export default function SelectieInfo({ sel, lagen, lagenMap, fasen, elementenMap, schrijven, onWijzig, onVerwijder, onSluit, onKies, onMaak, plan = null, acties = null, stroom = null, onDraai = null }) {
-  const [herkomst, setHerkomst] = useState('');
+  const levLijst = useLeveranciers();
   const [schoor, setSchoor] = useState({ om: 5, patroon: 'zigzag' });
   // Twee nadarlijnen geselecteerd: schuine dranghekken ertussen om ze te verstevigen.
   const hekken = sel.filter((x) => x.geometrie?.type === 'LineString' && isHekElement(elementenMap.get(x.element_id)));
@@ -59,6 +62,13 @@ export default function SelectieInfo({ sel, lagen, lagenMap, fasen, elementenMap
   const rijen = [...per.values()].sort((a, b) => b.n - a.n);
   const laagIds = [...new Set(sel.map((x) => x.laag_id))];
   const herk = [...new Set(sel.filter((x) => x.element_id).map((x) => x.velden?.herkomst || ''))];
+  // Zelfde leverancierskeuze als bij één item: de leverancierslijst, wie deze categorie levert eerst; een nieuwe naam mag.
+  const selCats = new Set(sel.map((x) => elementenMap.get(x.element_id)?.categorie).filter(Boolean));
+  const levertHier = new Set(levLijst.filter((l) => (l.categorieen || []).some((c) => selCats.has(c))).map((l) => l.naam));
+  const herkomsten = [...new Set([getOrganisatie()?.kort || 'Organisator', 'Gemeente', ...levLijst.filter((l) => l.actief !== false).map((l) => l.naam), ...herk].filter((v) => v && v !== GEEN_LEV))]
+    .sort((a, b) => (levertHier.has(b) - levertHier.has(a)) || a.localeCompare(b, 'nl'));
+  const zetHerkomstAlle = (ruw) => { const v = juisteNaam(ruw || '', levLijst); if (!v) return; zet((x) => (x.element_id && !x.vergrendeld ? { velden: { ...(x.velden || {}), herkomst: v } } : null)); if (v !== GEEN_LEV) zorgLeverancier(v); };
+  const metStd = sel.some((x) => elementenMap.get(x.element_id)?.leverancier);
   const slot = sel.filter((x) => x.vergrendeld).length;
   const zet = (f) => { for (const it of sel) { const p = f(it); if (p) onWijzig(it.id, p); } };
   const faseStaat = (id) => { const n = sel.filter((x) => x.fase_ids?.includes(id)).length; return n === 0 ? 'geen' : n === sel.length ? 'alle' : 'deels'; };
@@ -138,11 +148,13 @@ export default function SelectieInfo({ sel, lagen, lagenMap, fasen, elementenMap
               </select>
             </label>
             {sel.some((x) => x.element_id) && (
-              <label className="fm-veld">Leverancier
-                <input aria-label="Geleverd door" value={herkomst} placeholder={herk.length === 1 ? herk[0] || 'Zoals de bibliotheek' : `${herk.length} verschillende`} onChange={(e) => setHerkomst(e.target.value)}
-                  onBlur={() => { const v = herkomst.trim(); if (!v) return; zet((x) => (x.element_id && !x.vergrendeld ? { velden: { ...(x.velden || {}), herkomst: v } } : null)); setHerkomst(''); }}
-                  onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setHerkomst(''); }} />
-              </label>
+              <div className="fm-veld">Leverancier
+                <Keuze key={sel.map((x) => x.id).join(',')} klasse="fm-kies-veld" style={{ width: '100%' }} vrij bevestig nieuw="Nieuwe leverancier" uit={!schrijven} label="Geleverd door"
+                  waarde={herk.length === 1 && (herk[0] === GEEN_LEV || herkomsten.includes(herk[0])) ? herk[0] : null} tekst={herk.length === 1 && herk[0] && herk[0] !== GEEN_LEV && !herkomsten.includes(herk[0]) ? herk[0] : ''}
+                  leeg={herk.length > 1 ? `${herk.length} verschillende` : 'Zoals de bibliotheek'} placeholder={herk.length > 1 ? `${herk.length} verschillende` : 'Zoals de bibliotheek'}
+                  opties={[...(metStd ? [{ id: GEEN_LEV, naam: 'Nog geen leverancier', sub: 'loskoppelen van de bibliotheek' }] : []), ...herkomsten.map((v) => ({ id: v, naam: v, sub: levertHier.has(v) ? 'levert deze categorie' : '' }))]}
+                  onChange={zetHerkomstAlle} onVrij={zetHerkomstAlle} />
+              </div>
             )}
             {teVoeden.length > 0 && (
               <label className="fm-veld">Voeding
