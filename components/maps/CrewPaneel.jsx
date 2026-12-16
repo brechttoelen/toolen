@@ -2,7 +2,7 @@
 
 // Werkplek Crew: links de zones met hun posten en bezetting, rechts het detail van één post (taak, tijdvakken, instructie).
 // De planning zelf gebeurt in Crewdesk; hier staat waar elke post is en hoeveel stewards wanneer nodig zijn.
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Icoon } from './iconen';
 import { useSluitBuiten, vraagTekst, bevestig } from './dialoog';
 import { CREWDESK_URL, NAAM_STATUS, naamTekst, wasTekst, dagSoort, leesKlembord, plakBezetting, volgKlembord, zetKlembord, CREW_KLEUREN, crewInst, crewOverzicht, dagLabel, dagGeldig, nieuwSlotId, normTijd, overNacht, planDagen, slotLabel, slotStand, slotVast, gedeeldeSlots, voegSlotToe, wijzigGedeeld } from './crew';
@@ -20,6 +20,40 @@ function useKlembord() {
   return useMemo(() => (t ? leesKlembord() : null), [t]);
 }
 const kortKlembord = (k) => `${k.slots.length} ${k.slots.length === 1 ? 'tijdvak' : 'tijdvakken'} van ${k.van}`;
+
+/**
+ * Tekstveld dat altijd bewaart: tijdens het typen (na `wacht` ms, enkel voor vrije tekst), bij Enter, bij het verlaten
+ * van het veld, en ook als het paneel sluit of een ander item gekozen wordt zonder dat het veld eerst de focus verloor
+ * (bv. een klik op de kaart of het binnenplan). onBewaar(tekst) mag een tekst teruggeven om te tonen (bv. een genormaliseerd uur).
+ */
+export function BewaarVeld({ waarde = '', onBewaar, wacht = 0, textarea = false, ...rest }) {
+  const [tekst, setTekst] = useState(waarde);
+  const ref = useRef({ tekst: waarde, vuil: false, timer: null, onBewaar });
+  ref.current.onBewaar = onBewaar;
+  // Waarde van buiten (sync, ongedaan maken) overnemen zolang hier niets onbewaard staat.
+  const [vorige, setVorige] = useState(waarde);
+  if (waarde !== vorige) { setVorige(waarde); if (!ref.current.vuil) { setTekst(waarde); ref.current.tekst = waarde; } }
+  const flush = (opruimen = false) => {
+    const r = ref.current;
+    clearTimeout(r.timer); r.timer = null;
+    if (!r.vuil) return;
+    r.vuil = false;
+    const terug = r.onBewaar(r.tekst);
+    if (!opruimen && typeof terug === 'string') { r.tekst = terug; setTekst(terug); }
+  };
+  useEffect(() => () => flush(true), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const props = {
+    ...rest,
+    value: tekst,
+    onChange: (e) => {
+      const r = ref.current; r.tekst = e.target.value; r.vuil = true; setTekst(e.target.value);
+      if (wacht) { clearTimeout(r.timer); r.timer = setTimeout(() => flush(), wacht); }
+    },
+    onBlur: () => flush(),
+    onKeyDown: (e) => { if (e.key === 'Enter' && !textarea) { e.preventDefault(); flush(); e.currentTarget.blur(); } if (e.key === 'Escape') { ref.current.vuil = false; setTekst(waarde); ref.current.tekst = waarde; e.currentTarget.blur(); } },
+  };
+  return textarea ? <textarea {...props} /> : <input {...props} />;
+}
 
 function Bezetting({ bezet, nodig }) {
   if (!nodig) return <span style={{ color: G }}>geen bezetting</span>;
@@ -204,17 +238,17 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem }) {
     <div style={{ display: 'flex', flexDirection: 'column', color: '#101828', fontSize: 13 }}>
       <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <label style={label}>Naam van de post
-          <input style={veld} disabled={!schrijven} defaultValue={item.naam || ''} key={`n${item.id}${item.naam}`} onBlur={(e) => { const v = e.target.value.trim(); if ((item.naam || '') !== v) onWijzigItem(item.id, { naam: v || null }); }} /></label>
+          <BewaarVeld style={veld} disabled={!schrijven} waarde={item.naam || ''} wacht={700} onBewaar={(t) => { const v = t.trim(); if ((item.naam || '') !== v) onWijzigItem(item.id, { naam: v || null }); }} /></label>
         <label style={label}>Taak in Crewdesk{!taken.length && ' (de lijst verschijnt zodra het plan in Crewdesk gekoppeld is)'}
           {taken.length
             ? <select style={veld} disabled={!schrijven} value={post.taak_id || ''} onChange={(e) => { const t = taken.find((x) => x.id === e.target.value); zet({ taak_id: t?.id || null, taak: t?.naam || null }); }}>
                 <option value="">Kies een taak</option>
                 {taken.map((t) => <option key={t.id} value={t.id}>{t.ouder ? `\u00A0\u00A0\u00A0${t.naam}` : t.naam}</option>)}
               </select>
-            : <input style={veld} disabled={!schrijven} placeholder="Steward" defaultValue={post.taak || ''} key={`t${item.id}${post.taak}`} onBlur={(e) => { const v = e.target.value.trim(); if ((post.taak || '') !== v) zet({ taak: v || null }); }} />}
+            : <BewaarVeld style={veld} disabled={!schrijven} placeholder="Steward" waarde={post.taak || ''} wacht={700} onBewaar={(t) => { const v = t.trim(); if ((post.taak || '') !== v) zet({ taak: v || null }); }} />}
         </label>
         <label style={label}>Instructie voor de steward
-          <textarea style={{ ...veld, height: 64, padding: 8, resize: 'vertical' }} disabled={!schrijven} defaultValue={post.instructie || ''} key={`i${item.id}${post.instructie}`} onBlur={(e) => { const v = e.target.value.trim(); if ((post.instructie || '') !== v) zet({ instructie: v || null }); }} /></label>
+          <BewaarVeld textarea style={{ ...veld, height: 64, padding: 8, resize: 'vertical' }} disabled={!schrijven} waarde={post.instructie || ''} wacht={900} onBewaar={(t) => { const v = t.trim(); if ((post.instructie || '') !== v) zet({ instructie: v || null }); }} /></label>
       </div>
       <div style={kop}><span style={{ flex: 1 }}>Bezetting</span><span>{slots.length} {slots.length === 1 ? 'tijdvak' : 'tijdvakken'}</span></div>
       {slots.map((s) => {
@@ -237,11 +271,11 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem }) {
                   : <input style={veld} type="date" disabled={vast} defaultValue={s.dag || ''} key={`d${s.id}${s.dag}`} onBlur={(e) => { if (dagGeldig(e.target.value) && e.target.value !== s.dag) zetSlot(s.id, { dag: e.target.value }); }} />}
               </label>
               <label style={label}>Van
-                <input style={veld} disabled={vast} defaultValue={s.van || ''} key={`v${s.id}${s.van}`} placeholder="08:00" onBlur={(e) => { const v = normTijd(e.target.value); if (v && v !== s.van) zetSlot(s.id, { van: v }); else e.target.value = s.van || ''; }} /></label>
+                <BewaarVeld style={veld} disabled={vast} waarde={s.van || ''} placeholder="08:00" onBewaar={(t) => { const v = normTijd(t); if (v && v !== s.van) zetSlot(s.id, { van: v }); return v || s.van || ''; }} /></label>
               <label style={label}>Tot
-                <input style={veld} disabled={vast} defaultValue={s.tot || ''} key={`t${s.id}${s.tot}`} placeholder="17:00" onBlur={(e) => { const v = normTijd(e.target.value); if (v && v !== s.tot) zetSlot(s.id, { tot: v }); else e.target.value = s.tot || ''; }} /></label>
+                <BewaarVeld style={veld} disabled={vast} waarde={s.tot || ''} placeholder="17:00" onBewaar={(t) => { const v = normTijd(t); if (v && v !== s.tot) zetSlot(s.id, { tot: v }); return v || s.tot || ''; }} /></label>
               <label style={label}>Aantal
-                <input style={veld} inputMode="numeric" disabled={vast} defaultValue={s.aantal || ''} key={`a${s.id}${s.aantal}`} onBlur={(e) => { const v = Math.max(1, Math.min(500, parseInt(e.target.value, 10) || 0)); if (v && v !== s.aantal) zetSlot(s.id, { aantal: v }); else e.target.value = s.aantal || ''; }} /></label>
+                <BewaarVeld style={veld} inputMode="numeric" disabled={vast} waarde={String(s.aantal || '')} onBewaar={(t) => { const v = Math.max(1, Math.min(500, parseInt(t, 10) || 0)); if (v && v !== s.aantal) zetSlot(s.id, { aantal: v }); return String(v || s.aantal || ''); }} /></label>
             </div>
             {st?.namen?.length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 6px' }}>
