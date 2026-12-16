@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Icoon } from './iconen';
 import { useSluitBuiten, vraagTekst, bevestig } from './dialoog';
-import { CREWDESK_URL, NAAM_STATUS, naamTekst, wasTekst, dagSoort, leesKlembord, plakBezetting, volgKlembord, zetKlembord, CREW_KLEUREN, crewInst, crewOverzicht, dagLabel, dagGeldig, nieuwSlotId, normTijd, overNacht, planDagen, slotLabel, slotStand, slotVast, gedeeldeSlots, voegSlotToe, wijzigGedeeld } from './crew';
+import { CREWDESK_URL, NAAM_STATUS, naamTekst, wasTekst, dagSoort, leesKlembord, plakBezetting, volgKlembord, zetKlembord, CREW_KLEUREN, crewInst, crewOverzicht, dagLabel, dagGeldig, nieuwSlotId, normTijd, overNacht, planDagen, slotLabel, slotStand, slotVast, zonderUren, urenTekst, volgendeDag, gedeeldeSlots, voegSlotToe, wijzigGedeeld } from './crew';
 
 const G = '#5B6472'; const L = '#E4E7EC'; const ROOD = '#B42318'; const ORANJE = '#B54708';
 const kop = { padding: '8px 12px', background: '#F1F3F6', fontSize: 11.5, fontWeight: 600, color: G, display: 'flex', alignItems: 'center', gap: 8 };
@@ -158,7 +158,7 @@ export function CrewOverzicht({ plan, items, lagen, actieveLaag, schrijven, onKi
               {slots.map((x) => { const st = slotStand(it, x.id); const b = Number(st?.bezet) || 0; const n = Number(x.aantal) || 0; return (
                 <div key={x.id} style={{ display: 'grid', gridTemplateColumns: '62px minmax(0, 1fr) auto', gap: 8, alignItems: 'baseline', fontSize: 12, background: '#F6F7F9', padding: '5px 8px' }}>
                   <span style={{ color: G }}>{dagLabel(x.dag).replace(/\.$/, '')}</span>
-                  <span style={{ fontWeight: 600 }}>{x.van || '?'}-{x.tot || '?'}{overNacht(x) ? ' (+1)' : ''}</span>
+                  <span style={{ fontWeight: 600, color: zonderUren(x) ? ORANJE : undefined }}>{urenTekst(x, true)}</span>
                   <span style={{ fontWeight: 700, color: !st ? G : b >= n ? '#067647' : b > 0 ? ORANJE : ROOD }}>{st ? `${b}/${n}` : n}</span>
                 </div>
               ); })}
@@ -225,6 +225,14 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null }
     const vorige = slots[slots.length - 1];
     zet({ slots: [...slots, { id: nieuwSlotId(), dag: vorige?.dag || dagen[0] || '', van: vorige?.van || '08:00', tot: vorige?.tot || '17:00', aantal: vorige?.aantal || 1 }] });
   };
+  // Dag erbij zonder uren (de dag na het laatste tijdvak): de uren vul je later in.
+  const nieuwZonderUren = () => {
+    const laatste = [...slots].reverse().find((x) => dagGeldig(x.dag));
+    const opties = dagen.length ? dagen : [];
+    let dag = laatste ? volgendeDag(laatste.dag) : (opties[0] || '');
+    if (opties.length && laatste) dag = opties.find((d) => d > laatste.dag) || dag;
+    zet({ slots: [...slots, { id: nieuwSlotId(), dag, van: '', tot: '', aantal: laatste?.aantal || 1 }] });
+  };
   const weg = async (s) => {
     const st = slotStand(item, s.id);
     if (slotVast(item, s)) return;
@@ -262,7 +270,7 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null }
       {slots.map((s) => {
         const st = slotStand(item, s.id); const vast = slotVast(item, s) || !schrijven;
         return (
-          <div key={s.id} style={{ padding: '10px 12px', borderTop: '1px solid #EEF0F3', borderLeft: st?.gewijzigd_na_verzenden ? `3px solid ${ORANJE}` : undefined, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div key={s.id} style={{ padding: '10px 12px', borderTop: '1px solid #EEF0F3', borderLeft: st?.gewijzigd_na_verzenden || zonderUren(s) ? `3px solid ${ORANJE}` : undefined, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr 0.8fr', gap: 6 }}>
               <label style={label}>Dag
                 {dagen.length && (!s.dag || dagen.includes(s.dag)) && !vrij[s.id]
@@ -279,9 +287,9 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null }
                   : <input style={veld} type="date" disabled={vast} defaultValue={s.dag || ''} key={`d${s.id}${s.dag}`} onBlur={(e) => { if (dagGeldig(e.target.value) && e.target.value !== s.dag) zetSlot(s.id, { dag: e.target.value }); }} />}
               </label>
               <label style={label}>Van
-                <BewaarVeld style={veld} disabled={vast} waarde={s.van || ''} placeholder="08:00" onBewaar={(t) => { const v = normTijd(t); if (v && v !== s.van) zetSlot(s.id, { van: v }); return v || s.van || ''; }} /></label>
+                <BewaarVeld style={veld} disabled={vast} waarde={s.van || ''} placeholder="uu:mm" onBewaar={(t) => { if (!t.trim() && !st) { if (s.van) zetSlot(s.id, { van: '' }); return ''; } const v = normTijd(t); if (v && v !== s.van) zetSlot(s.id, { van: v }); return v || s.van || ''; }} /></label>
               <label style={label}>Tot
-                <BewaarVeld style={veld} disabled={vast} waarde={s.tot || ''} placeholder="17:00" onBewaar={(t) => { const v = normTijd(t); if (v && v !== s.tot) zetSlot(s.id, { tot: v }); return v || s.tot || ''; }} /></label>
+                <BewaarVeld style={veld} disabled={vast} waarde={s.tot || ''} placeholder="uu:mm" onBewaar={(t) => { if (!t.trim() && !st) { if (s.tot) zetSlot(s.id, { tot: '' }); return ''; } const v = normTijd(t); if (v && v !== s.tot) zetSlot(s.id, { tot: v }); return v || s.tot || ''; }} /></label>
               <label style={label}>Aantal
                 <BewaarVeld style={veld} inputMode="numeric" disabled={vast} waarde={String(s.aantal || '')} onBewaar={(t) => { const v = Math.max(1, Math.min(500, parseInt(t, 10) || 0)); if (v && v !== s.aantal) zetSlot(s.id, { aantal: v }); return String(v || s.aantal || ''); }} /></label>
             </div>
@@ -295,7 +303,7 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null }
               </div>
             )}
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12, color: G }}>
-              {st ? <span><Bezetting bezet={Number(st.bezet) || 0} nodig={Number(s.aantal) || 0} /> ingepland in Crewdesk</span> : <span>Nog niet in Crewdesk</span>}
+              {st ? <span><Bezetting bezet={Number(st.bezet) || 0} nodig={Number(s.aantal) || 0} /> ingepland in Crewdesk</span> : zonderUren(s) ? <span style={{ color: ORANJE, fontWeight: 600 }}>Uren nog aan te vullen · komt in Crewdesk zodra ze er zijn</span> : <span>Nog niet in Crewdesk</span>}
               {overNacht(s) && <span>· loopt door tot de volgende dag</span>}
               {st?.verzonden && !s.toch_wijzigen && <span style={{ color: ROOD, fontWeight: 600 }}>· verzonden, vast</span>}
               {s.toch_wijzigen && <span style={{ color: ORANJE, fontWeight: 600 }}>· wordt gewijzigd na verzenden</span>}
@@ -311,6 +319,7 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null }
       {!slots.length && <div style={{ padding: '8px 12px', color: G, borderTop: '1px solid #EEF0F3' }}>Nog geen tijdvak. Voeg er een toe: per tijdvak maakt Crewdesk een shift.</div>}
       {schrijven && <div style={{ padding: 12, borderTop: `1px solid ${L}`, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" style={knop} onClick={nieuw}>Tijdvak toevoegen</button>
+        <button type="button" style={knop} title="Een dag erbij zonder uren: die vul je later in" onClick={nieuwZonderUren}>Dag zonder uren</button>
         <button type="button" style={knop} disabled={!slots.length} title="Tijdvakken en taak kopiëren om ze op een andere post te plakken" onClick={() => zetKlembord(item)}>Kopieer bezetting</button>
       </div>}
       {schrijven && klembord?.slots?.length > 0 && klembord.van !== undefined && <div style={{ padding: '0 12px 12px', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -361,19 +370,20 @@ export function CrewSelectie({ plan, posten, schrijven, onWijzigItem, onMeld = (
     for (const it of posten) { const p = it.velden?.post || {}; if ((p.taak_id || '') !== (t?.id || '')) zet(it, { ...p, taak_id: t?.id || null, taak: t?.naam || null }); }
   };
   const toevoegen = () => {
-    const van = normTijd(nieuw.van); const tot = normTijd(nieuw.tot);
+    const later = !!nieuw.later;
+    const van = later ? '' : normTijd(nieuw.van); const tot = later ? '' : normTijd(nieuw.tot);
     const aantal = Math.max(1, Math.min(500, parseInt(nieuw.aantal, 10) || 0));
-    if (!dagGeldig(nieuw.dag) || !van || !tot || !aantal) { onMeld('Kies een dag en vul de uren in, bv. 08:00 en 17:00'); return; }
+    if (!dagGeldig(nieuw.dag) || (!later && (!van || !tot)) || !aantal) { onMeld(later ? 'Kies een dag' : 'Kies een dag en vul de uren in, bv. 08:00 en 17:00, of vink Uren later aan'); return; }
     let bij = 0;
     for (const it of posten) { const p = voegSlotToe(it, { dag: nieuw.dag, van, tot, aantal }); if (p) { zet(it, p); bij += 1; } }
     const al = n - bij;
-    onMeld(`${meer(bij, 'post kreeg', 'posten kregen')} het tijdvak ${dagLabel(nieuw.dag)} ${van}-${tot}${al ? `, ${meer(al, 'post had', 'posten hadden')} het al` : ''}`);
+    onMeld(`${meer(bij, 'post kreeg', 'posten kregen')} het tijdvak ${dagLabel(nieuw.dag)} ${later ? 'zonder uren' : `${van}-${tot}`}${al ? `, ${meer(al, 'post had', 'posten hadden')} het al` : ''}`);
   };
   const gedeeldWeg = async (g) => {
     const kan = g.posten - g.vast;
     if (!kan) return;
     const bezet = g.bezet;
-    if (!(await bevestig(`Tijdvak ${dagLabel(g.dag)} ${g.van}-${g.tot} weghalen bij ${meer(kan, 'post', 'posten')}?${g.vast ? ` ${meer(g.vast, 'verzonden tijdvak blijft', 'verzonden tijdvakken blijven')} staan.` : ''}${bezet ? ' Wie al ingepland is, blijft in Crewdesk op een losgekoppelde shift met een vlag.' : ''}`, { titel: 'Tijdvak weghalen', ok: 'Weghalen', gevaar: true }))) return;
+    if (!(await bevestig(`Tijdvak ${dagLabel(g.dag)} ${urenTekst(g)} weghalen bij ${meer(kan, 'post', 'posten')}?${g.vast ? ` ${meer(g.vast, 'verzonden tijdvak blijft', 'verzonden tijdvakken blijven')} staan.` : ''}${bezet ? ' Wie al ingepland is, blijft in Crewdesk op een losgekoppelde shift met een vlag.' : ''}`, { titel: 'Tijdvak weghalen', ok: 'Weghalen', gevaar: true }))) return;
     for (const it of posten) { const p = wijzigGedeeld(it, g.sleutel, { weg: true }); if (p) zet(it, p); }
   };
   const gedeeldAantal = (g, v) => {
@@ -403,13 +413,14 @@ export function CrewSelectie({ plan, posten, schrijven, onWijzigItem, onMeld = (
         <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr 0.8fr', gap: 6 }}>
             <label style={label}>Dag<DagVeld plan={plan} waarde={nieuw.dag} onKies={(d) => setNieuw((x) => ({ ...x, dag: d }))} /></label>
-            <label style={label}>Van<input style={veld} value={nieuw.van} placeholder="08:00" onChange={(e) => setNieuw((x) => ({ ...x, van: e.target.value }))} onBlur={(e) => { const v = normTijd(e.target.value); if (v) setNieuw((x) => ({ ...x, van: v })); }} /></label>
-            <label style={label}>Tot<input style={veld} value={nieuw.tot} placeholder="17:00" onChange={(e) => setNieuw((x) => ({ ...x, tot: e.target.value }))} onBlur={(e) => { const v = normTijd(e.target.value); if (v) setNieuw((x) => ({ ...x, tot: v })); }} /></label>
+            <label style={label}>Van<input style={veld} disabled={!!nieuw.later} value={nieuw.later ? '' : nieuw.van} placeholder="08:00" onChange={(e) => setNieuw((x) => ({ ...x, van: e.target.value }))} onBlur={(e) => { const v = normTijd(e.target.value); if (v) setNieuw((x) => ({ ...x, van: v })); }} /></label>
+            <label style={label}>Tot<input style={veld} disabled={!!nieuw.later} value={nieuw.later ? '' : nieuw.tot} placeholder="17:00" onChange={(e) => setNieuw((x) => ({ ...x, tot: e.target.value }))} onBlur={(e) => { const v = normTijd(e.target.value); if (v) setNieuw((x) => ({ ...x, tot: v })); }} /></label>
             <label style={label}>Per post<input style={veld} inputMode="numeric" value={nieuw.aantal} onChange={(e) => setNieuw((x) => ({ ...x, aantal: e.target.value }))} /></label>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <button type="button" style={{ ...knop, background: '#101828', color: '#fff', borderColor: '#101828' }} onClick={toevoegen}>Toevoegen aan {meer(n, 'post', 'posten')}</button>
-            {overNacht(nieuw) && <span style={{ color: G, fontSize: 12 }}>loopt door tot de volgende dag</span>}
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: G }}><input type="checkbox" checked={!!nieuw.later} onChange={(e) => setNieuw((x) => ({ ...x, later: e.target.checked }))} />Uren later</label>
+            {!nieuw.later && overNacht(nieuw) && <span style={{ color: G, fontSize: 12 }}>loopt door tot de volgende dag</span>}
           </div>
           <span style={{ color: G, fontSize: 12 }}>Per post maakt Crewdesk één shift. Een post die dit tijdvak al heeft, wordt overgeslagen.</span>
         </div>
@@ -422,7 +433,7 @@ export function CrewSelectie({ plan, posten, schrijven, onWijzigItem, onMeld = (
         return (
           <div key={g.sleutel} style={{ padding: '9px 12px', borderTop: '1px solid #EEF0F3', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 64px auto', gap: 8, alignItems: 'center' }}>
             <span style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-              <b style={{ fontWeight: 600 }}>{dagLabel(g.dag)} {g.van}-{g.tot}</b>
+              <b style={{ fontWeight: 600 }}>{dagLabel(g.dag)} <span style={{ color: zonderUren(g) ? ORANJE : undefined }}>{urenTekst(g)}</span></b>
               <span style={{ color: G, fontSize: 12 }}>op {g.posten} van {n} · <Bezetting bezet={g.bezet} nodig={g.nodig} />{g.vast ? <span style={{ color: ROOD }}> · {g.vast} verzonden</span> : null}</span>
             </span>
             <input style={{ ...veld, height: 30 }} aria-label="Aantal per post" title={kan ? 'Aantal per post, voor alle posten met dit tijdvak' : 'Verzonden: eerst Toch wijzigen per post'} inputMode="numeric" disabled={!schrijven || !kan} placeholder={zelfde ? '' : 'mix'} defaultValue={zelfde || ''} key={`${g.sleutel}${zelfde}`} onBlur={(e) => { if (e.target.value && Number(e.target.value) !== zelfde) gedeeldAantal(g, e.target.value); }} />

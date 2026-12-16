@@ -30,7 +30,16 @@ export function dagLabel(d) {
   const dt = new Date(`${d}T12:00:00Z`);
   return dt.toLocaleDateString('nl-BE', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
-export const slotLabel = (s) => `${dagLabel(s.dag)} ${s.van || '?'}-${s.tot || '?'}${overNacht(s) ? ' (+1)' : ''}`;
+// Een tijdvak mag (nog) zonder uren: dag gekend, uren later. Zo'n tijdvak komt pas in Crewdesk zodra de uren er zijn.
+export const zonderUren = (s) => !tijdGeldig(s?.van) || !tijdGeldig(s?.tot);
+export const urenTekst = (s, kort = false) => (zonderUren(s) ? (kort ? 'uren?' : 'uren nog aan te vullen') : `${s.van}-${s.tot}${overNacht(s) ? ' (+1)' : ''}`);
+export const slotLabel = (s) => `${dagLabel(s.dag)} ${urenTekst(s)}`;
+/** De dag na een gegeven dag (YYYY-MM-DD). */
+export function volgendeDag(d) {
+  if (!dagGeldig(d)) return '';
+  const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + 1);
+  return x.toISOString().slice(0, 10);
+}
 
 // Dagen van het plan (wedstrijd van/tot), om een tijdvak snel op een dag te zetten.
 export function planDagen(plan) {

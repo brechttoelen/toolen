@@ -7,13 +7,13 @@ import { Fragment, useMemo, useState } from 'react';
 import { Icoon } from '../maps/iconen';
 import RijKaart from './RijKaart';
 import { CrewDetail } from '../maps/CrewPaneel';
-import { CREWDESK_URL, crewInst, crewZones, dagLabel, dagSoort, isPost, overNacht, slotStand, wasTekst } from '../maps/crew';
+import { CREWDESK_URL, crewInst, crewZones, dagLabel, dagSoort, isPost, slotStand, wasTekst, zonderUren, urenTekst } from '../maps/crew';
 
 const FASEN = [['alle', 'Alle dagen'], ['opbouw', 'Opbouw'], ['wedstrijd', 'Wedstrijd'], ['afbouw', 'Afbouw']];
 const INDELING = [['zone', 'Per zone'], ['taak', 'Per taak'], ['dag', 'Per dag']];
 
 const kleurVan = (b, n) => (b >= n && n ? { tekst: '#067647', vlak: '#E7F6EE' } : b > 0 ? { tekst: '#9A5B00', vlak: '#FFF4E0' } : { tekst: '#B42318', vlak: '#FDECEC' });
-const uren = (s) => `${s.van || '?'}-${s.tot || '?'}${overNacht(s) ? ' (+1)' : ''}`;
+const uren = (s) => urenTekst(s, true);
 
 function Slotje() {
   return <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" role="img" aria-label="verzonden"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>;
@@ -32,6 +32,13 @@ function SlotChip({ it, s }) {
         <span style={{ fontSize: 11.5, color: '#9A5B00' }}>
           {[st.was ? `was ${wasTekst(st.was)}` : 'gewijzigd na verzenden', st.opnieuw ? `${st.opnieuw} ${st.opnieuw === 1 ? 'moet' : 'moeten'} opnieuw bevestigen` : null].filter(Boolean).join(' · ')}
         </span>
+      </div>
+    );
+  }
+  if (!st && zonderUren(s)) {
+    return (
+      <div title="Uren nog aan te vullen: komt in Crewdesk zodra ze er zijn" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 8px', borderRadius: 6, background: '#FFF4E0', boxShadow: 'inset 0 0 0 1px #E8B86A', fontSize: 12.5, color: '#9A5B00' }}>
+        <span>Uren nog aan te vullen</span><b style={{ fontVariantNumeric: 'tabular-nums' }}>{n}</b>
       </div>
     );
   }
