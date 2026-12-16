@@ -95,6 +95,12 @@ export default function TabPlanning({ f, planId, naar }) {
   const taakIds = (t) => [...new Set((f.d.taak_koppelingen || []).filter((k) => k.taak_id === t.id).flatMap((k) => (k.item_id ? [k.item_id] : k.laag_id ? f.items.filter((i) => i.laag_id === k.laag_id).map((i) => i.id) : k.soort === 'groep' && k.groep_id ? f.items.filter((i) => i.groep_id === k.groep_id).map((i) => i.id) : k.laaggroep ? f.items.filter((i) => laagMap.get(i.laag_id)?.map === k.laaggroep).map((i) => i.id) : [])))];
   const regelPlaats = (l) => [...new Set(regelsBij(l).map((r) => locatieTekst(f, r)).filter(Boolean))].join(', ');
   const levWaar = (l) => { const rs = regelsBij(l); return (l.leverpunt_item_id && f.items.find((x) => x.id === l.leverpunt_item_id)?.naam) || l.leverpunt_tekst || regelPlaats(l) || [...new Set(rs.map((x) => x.groep).filter(Boolean))].join(', '); };
+  // Dubbele ritten: zelfde leverancier, soort, dag en uur in twee regels. Waarschijnlijk één rit; tenzij "Apart laten".
+  const apartOk = new Set(plan?.instellingen?.leveringen_apart || []);
+  const dubbel = (() => { const m = new Map(); for (const l of leveringen) { if (l.taak_id) continue; const k = [l.site_leverancier_id, l.soort, l.anker, l.dag, String(l.uur_van || '').slice(0, 5), !!l.werk].join('|'); if (!m.has(k)) m.set(k, []); m.get(k).push(l); }
+    return [...m.values()].filter((g) => g.length > 1).map((g) => [...g].sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')))).filter((g) => !apartOk.has(g.map((x) => x.id).sort().join('+'))); })();
+  const voegDubbelSamen = async (g) => { for (const b of g.slice(1)) { if (!(await f.rpc('leveringen_samenvoegen', { p_doel: g[0].id, p_bron: b.id }))) return; } f.meld(`Samengevoegd tot één ${g[0].soort} op ${dagNaam(plan, g[0].anker, g[0].dag)}.`); await f.herlaad(); };
+  const laatApart = (g) => f.planWijzig({ instellingen: { ...(plan?.instellingen || {}), leveringen_apart: [...apartOk, g.map((x) => x.id).sort().join('+')] } });
   const levTitel = (l) => `${momentNaam(l)}${l.werk && slMap.get(l.site_leverancier_id)?.wat ? ` ${slMap.get(l.site_leverancier_id).wat}` : ''} · ${l.lev?.naam || 'leverancier'}`;
 
   // Alle dagen van de eerste tot de laatste, in één doorlopende lijst.
@@ -588,6 +594,14 @@ export default function TabPlanning({ f, planId, naar }) {
       {balk}
       {!wedstrijd(plan) && <div className="t-melding let-op">De wedstrijddag van deze site is nog niet ingesteld (tab Instellingen). Dagen staan voorlopig als D-2, D, D+1 zonder datum.</div>}
 
+      {f.schrijven && dubbel.length > 0 && <div className="pf-dubbel">{dubbel.map((g) => (
+        <div key={g[0].id} className="pf-dubbel-rij">
+          <span><b>{g[0].lev?.naam || 'Deze leverancier'} heeft {g.length} {g[0].soort === 'ophaling' ? 'ophalingen' : 'leveringen'} op {dagNaam(plan, g[0].anker, g[0].dag)}{g[0].uur_van ? ` · ${uurKort(g[0].uur_van)}` : ''}</b>
+            <span>{g.map((l) => `${l.naam || momentNaam(l)} (${(l.item_ids || []).length})`).join(', ')}. Zelfde leverancier, dag en uur: waarschijnlijk één rit.</span></span>
+          <button className="t-knop klein zwart" onClick={() => voegDubbelSamen(g)}>Samenvoegen ({g.reduce((n, l) => n + (l.item_ids || []).length, 0)})</button>
+          <button className="t-knop klein" onClick={() => laatApart(g)}>Apart laten</button>
+        </div>
+      ))}</div>}
       {lijstWeer && <>
         {filterAan && <div className="pf-chiprij">
           {q && <button className="pf-chip aan" onClick={() => setZoek('')}>“{zoek.trim()}” <Icoon naam="sluit" maat={14} /></button>}

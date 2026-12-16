@@ -1329,3 +1329,9 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-tabel tr.groep.dag .pf-crewknop b.let { color: #9A5B00; }
 .pf-tabel tr.groep.dag .pf-crewknop b.ok { color: #1B7F4F; }
 .pf-crewlijst .t-veld { width: 100%; box-sizing: border-box; }
+.fm-planbots { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid #F59E0B; background: #FFFBEB; font-size: 13px; }
+.fm-planbots > span { color: #4A5A75; }
+.pf-dubbel { display: flex; flex-direction: column; gap: 6px; margin: 0 0 8px; }
+.pf-dubbel-rij { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #F59E0B; background: #FFFBEB; font-size: 13px; }
+.pf-dubbel-rij > span { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pf-dubbel-rij > span > span { color: #4A5A75; }
