@@ -685,6 +685,18 @@ export default function Delen({
                         {keuze && !r && <span className="fm-sub">Er zijn nog geen parkings in dit plan.</span>}
                       </>);
                     })()}
+                    {(() => {
+                      // Extra lagen naast de mobiliteitslagen, bv. een shuttlehalte die op een andere laag getekend staat.
+                      const isMob = (l) => ['Mobiliteit', 'Sportief'].includes(l.map) || /^mob\b/i.test(l.naam || '');
+                      const extra = new Set(d.extra_laag_ids || []);
+                      const kies = lagen.filter((l) => !isMob(l) && items.some((i) => i.laag_id === l.id)).sort((a2, b2) => `${a2.map || ''} ${a2.naam}`.localeCompare(`${b2.map || ''} ${b2.naam}`, 'nl'));
+                      if (!kies.length) return null;
+                      const wissel = (id) => { const n = new Set(extra); if (n.has(id)) n.delete(id); else n.add(id); zetDeel({ extra_laag_ids: n.size ? [...n] : undefined }); };
+                      return (<>
+                        <span className="fm-dl-k">Extra lagen erbij</span>
+                        {toggles(kies.map((l) => [extra.has(l.id), l.map && l.map !== l.naam ? `${l.naam} (${l.map})` : l.naam, () => wissel(l.id)]))}
+                      </>);
+                    })()}
                   </>
                 )}
                 {d?.soort === 'werkplek' && !isLinkWerkplek(d) && <><b className="fm-dl-h">{deelNaam(d)}</b><p className="fm-sub">Eigen PDF, niet in de link.</p></>}
