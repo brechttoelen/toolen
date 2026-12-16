@@ -185,6 +185,8 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
     if (r.leveringId) { const l = (d?.leveringen || []).find((x) => x.id === r.leveringId); return ids.some((id) => (l?.item_ids || []).includes(id)); }
     return (d?.koppelingen || []).some((x) => x.taak_id === r.taakId && x.item_id && ids.includes(x.item_id));
   };
+  // Andere ritten van dezelfde leverancier en soort: daar kunnen de gekozen items rechtstreeks naartoe.
+  const naarOpties = (r) => { const l = (d?.leveringen || []).find((x) => x.id === r.leveringId); if (!l) return []; return (d?.leveringen || []).filter((x) => x.id !== l.id && x.site_leverancier_id === l.site_leverancier_id && x.soort === l.soort).sort((a, b) => (a.anker === b.anker ? a.dag - b.dag : a.anker === 'start' ? -1 : 1)); };
   const heelAantal = (r) => { if (r.leveringId) { const l = (d?.leveringen || []).find((x) => x.id === r.leveringId); return (l?.item_ids || []).length; } return items.length + andereIn(r); };
   // Zelfde dag en uur als nu: enkel deze items afsplitsen verandert dan niets (geen stille tweede regel meer).
   const ongewijzigd = (r) => { if (!bewerk) return false; const k0 = r.anker == null ? null : dagSleutel(r.anker, r.dag); const u0 = String(r.uur || '').slice(0, 5); return bewerk.k === k0 && (leesUur(bewerk.uur) || '') === (leesUur(u0) || ''); };
@@ -211,6 +213,16 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
   };
   const bewaarBewerk = async () => {
     const { r } = bewerk; const dk = uitSleutel(bewerk.k); const u = leesUur(bewerk.uur); if (bewerk.uur && !u) throw new Error('Uur niet herkend, bv. 07:30');
+    if (bewerk.enkel && bewerk.naar && r.leveringId) {
+      const doel = (d?.leveringen || []).find((x) => x.id === bewerk.naar); if (!doel) throw new Error('Die regel bestaat niet meer.');
+      const ids = items.map((i) => i.id);
+      const l = fout(await maps().from('leveringen').select('item_ids').eq('id', r.leveringId).single()).data;
+      fout(await maps().from('leveringen').update({ item_ids: (l.item_ids || []).filter((id) => !ids.includes(id)) }).eq('id', r.leveringId));
+      const lpDoel = lpLijst.find((x) => x.levering_id === doel.id || x.ophaling_id === doel.id);
+      if (lpDoel) { leverActie({ actie: 'koppel', id: lpDoel.id, ids, velden: {} }); setTimeout(() => planningVerouderd(planId), 3500); }
+      else fout(await maps().from('leveringen').update({ item_ids: [...new Set([...(doel.item_ids || []), ...ids])] }).eq('id', doel.id));
+      setMelding(`${items.length === 1 ? 'Dit item staat' : `Deze ${items.length} items staan`} nu bij ${doel.naam || SOORT_NAAM[r.soort]} · ${dagNaam(p, doel.anker, doel.dag)}${doel.uur_van ? ` · ${String(doel.uur_van).slice(0, 5)}` : ''}.`); setBewerk(null); return;
+    }
     if (bewerk.enkel && andereIn(r) > 0 && kanSplitsen(r)) {
       if (ongewijzigd(r)) throw new Error('Zelfde dag en uur als nu: er verandert niets. Kies een andere dag, of Hele regel om de naam te wijzigen.');
       await splitsAf();
@@ -377,10 +389,12 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
       </div>
       {aan && (
         <div className="fm-planform">
+          {!(bewerk.enkel && bewerk.naar) && <>
           {!lp && <label className="fm-planlab">{r.leveringId ? 'Naam (vrij)' : 'Titel'}<input value={bewerk.titel} onChange={(e) => setBewerk({ ...bewerk, titel: e.target.value })} placeholder={r.leveringId ? 'bv. Rijplaten Kinepolis' : ''} /></label>}
           {dagUur(bewerk.k, bewerk.uur, (k) => setBewerk({ ...bewerk, k, tot: schuifTot(bewerk.k, k, bewerk.tot) }), (uur) => setBewerk({ ...bewerk, uur }))}
+          </>}
           {lp && <label className="fm-planlab">Uur tot<input value={bewerk.uurTot || ''} onChange={(e) => setBewerk({ ...bewerk, uurTot: e.target.value })} placeholder="10:00" aria-label="Uur tot" /></label>}
-          {r.leveringId && !r.taakId && kanTotVeld(bewerk.k, bewerk.tot, (tot) => setBewerk({ ...bewerk, tot }), r.soort)}
+          {r.leveringId && !r.taakId && !(bewerk.enkel && bewerk.naar) && kanTotVeld(bewerk.k, bewerk.tot, (tot) => setBewerk({ ...bewerk, tot }), r.soort)}
           {lp && (() => {
             // Alles van de levering staat hier bij het element: de losplek, wie uitzet, het contact en de opmerking.
             const w = { naam: lp.naam || '', bestemming: lp.bestemming || '', uitzetten: lp.uitzetten || '', contact: lp.contact || '', tel: lp.tel || '', opmerking: lp.opmerking || '', ...(bewerk.lpv || {}) };
@@ -406,14 +420,23 @@ export default function PlanningBlok({ items, plan, schrijven, elementenMap = nu
           {splitsbaar && (
             <div className="fm-planlab">Geldt voor
               <div className="fm-plankeuze" role="radiogroup" aria-label="Voor welke items">
-                <button role="radio" aria-checked={!bewerk.enkel} className={!bewerk.enkel ? 'aan' : ''} onClick={() => setBewerk({ ...bewerk, enkel: false })}>Hele {SOORT_NAAM[r.soort]?.toLowerCase() || 'regel'} ({heelAantal(r)})</button>
+                <button role="radio" aria-checked={!bewerk.enkel} className={!bewerk.enkel ? 'aan' : ''} onClick={() => setBewerk({ ...bewerk, enkel: false, naar: '' })}>Hele {SOORT_NAAM[r.soort]?.toLowerCase() || 'regel'} ({heelAantal(r)})</button>
                 <button role="radio" aria-checked={!!bewerk.enkel} className={bewerk.enkel ? 'aan' : ''} onClick={() => setBewerk({ ...bewerk, enkel: true })}>{items.length === 1 ? 'Enkel dit item' : `Enkel deze ${items.length}`}</button>
               </div>
-              <span className="fm-planhulp">{bewerk.enkel ? splitsUitleg(r) : `Naam en dag gelden voor de hele ${SOORT_NAAM[r.soort]?.toLowerCase() || 'regel'}, ook voor de ${andereIn(r)} andere.`}</span>
+              {bewerk.enkel && r.leveringId && naarOpties(r).length > 0 && (
+                <div role="radiogroup" aria-label="Waarheen" className="fm-planlplijst" style={{ marginTop: 6 }}>
+                  <label className="fm-planlpkeuze"><input type="radio" name="fm-plan-naar" checked={!bewerk.naar} onChange={() => setBewerk({ ...bewerk, naar: '' })} /><span><b>Andere dag</b><span>Een eigen regel, of bij de rit die op die dag al rijdt</span></span></label>
+                  {naarOpties(r).map((l) => (
+                    <label key={l.id} className="fm-planlpkeuze"><input type="radio" name="fm-plan-naar" checked={bewerk.naar === l.id} onChange={() => setBewerk({ ...bewerk, naar: l.id })} />
+                      <span><b>Naar {l.naam || SOORT_NAAM[r.soort]}</b><span>{dagNaam(p, l.anker, l.dag)}{l.uur_van ? ` · ${String(l.uur_van).slice(0, 5)}` : ''} · {(l.item_ids || []).length} items</span></span></label>
+                  ))}
+                </div>
+              )}
+              <span className="fm-planhulp">{bewerk.enkel && bewerk.naar ? `${items.length === 1 ? 'Dit item gaat' : `Deze ${items.length} gaan`} uit ${r.titel} naar die ${SOORT_NAAM[r.soort]?.toLowerCase()}, met haar dag en uur.` : bewerk.enkel ? splitsUitleg(r) : `Naam en dag gelden voor de hele ${SOORT_NAAM[r.soort]?.toLowerCase() || 'regel'}, ook voor de ${andereIn(r)} andere.`}</span>
             </div>
           )}
           {!splitsbaar && !lp && andereIn(r) > 0 && <span className="fm-planhulp">Geldt voor de hele regel: deze items hangen er via hun groep of laag aan.</span>}
-          {knoppen(lp ? async () => { const dk = uitSleutel(bewerk.k); const u = leesUur(bewerk.uur); if (bewerk.uur && !u) throw new Error('Uur niet herkend, bv. 07:30'); const ut = leesUur(bewerk.uurTot); if (bewerk.uurTot && !ut) throw new Error('Uur niet herkend, bv. 10:00'); const dt = isoDag(datumVan(p, dk.anker, dk.dag)); const tk = bewerk.tot ? uitSleutel(bewerk.tot) : null; const tt = tk ? isoDag(datumVan(p, tk.anker, tk.dag)) : ''; leverActie({ actie: 'velden', id: lp.id, velden: { ...(bewerk.lpv || {}), ...(r.soort === 'ophaling' ? { ophaal_dag: dt, ophaal_uur: u || '', ophaal_uur_tot: ut || '', ophaal_dag_tot: tt } : { dag: dt, uur: u || '', uur_tot: ut || '', dag_tot: tt }) } }); setMelding(`${leverTitel(lp)} aangepast: ${dagNaam(p, dk.anker, dk.dag)}${u ? ` · ${u}` : ''}. De planning volgt zo meteen.`); setBewerk(null); setTimeout(() => planningVerouderd(planId), 3500); } : bewaarBewerk, 'Bewaren', () => setBewerk(null))}
+          {knoppen(lp ? async () => { const dk = uitSleutel(bewerk.k); const u = leesUur(bewerk.uur); if (bewerk.uur && !u) throw new Error('Uur niet herkend, bv. 07:30'); const ut = leesUur(bewerk.uurTot); if (bewerk.uurTot && !ut) throw new Error('Uur niet herkend, bv. 10:00'); const dt = isoDag(datumVan(p, dk.anker, dk.dag)); const tk = bewerk.tot ? uitSleutel(bewerk.tot) : null; const tt = tk ? isoDag(datumVan(p, tk.anker, tk.dag)) : ''; leverActie({ actie: 'velden', id: lp.id, velden: { ...(bewerk.lpv || {}), ...(r.soort === 'ophaling' ? { ophaal_dag: dt, ophaal_uur: u || '', ophaal_uur_tot: ut || '', ophaal_dag_tot: tt } : { dag: dt, uur: u || '', uur_tot: ut || '', dag_tot: tt }) } }); setMelding(`${leverTitel(lp)} aangepast: ${dagNaam(p, dk.anker, dk.dag)}${u ? ` · ${u}` : ''}. De planning volgt zo meteen.`); setBewerk(null); setTimeout(() => planningVerouderd(planId), 3500); } : bewaarBewerk, bewerk.enkel && bewerk.naar ? 'Verplaatsen' : 'Bewaren', () => setBewerk(null))}
           <details className="fm-planmeer">
             <summary>Meer: loskoppelen{lp ? '' : ', samenvoegen'}</summary>
             <div className="fm-planmeer-in">
