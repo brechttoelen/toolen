@@ -212,8 +212,19 @@ export function ZoneChip({ lagen, items, actieveLaag, onKies, onNieuw }) {
 }
 
 // Detail van één post (rechts).
-export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null }) {
+export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null, scrollNaar = true }) {
   const klembord = useKlembord();
+  // Bij openen of aanmaken meteen naar de naam van de post scrollen (het paneel heeft erboven nog de itemgegevens);
+  // een nieuwe post zonder naam krijgt meteen de cursor in het naamveld.
+  const wortel = useRef(null);
+  useEffect(() => {
+    if (!scrollNaar) return;
+    const t = setTimeout(() => {
+      wortel.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if (!item.naam && schrijven) wortel.current?.querySelector('input')?.focus({ preventScroll: true });
+    }, 60);
+    return () => clearTimeout(t);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const post = item.velden?.post || {};
   // Op datum en uur bij het openen; tijdens het bewerken blijft elke rij op haar plaats (anders springt een rij weg
   // zodra je haar dag wijzigt en lijkt de wijziging niet te lukken). Nieuwe tijdvakken komen onderaan.
@@ -251,7 +262,7 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null }
     zetSlot(s.id, { toch_wijzigen: true });
   };
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', color: '#101828', fontSize: 13 }}>
+    <div ref={wortel} style={{ display: 'flex', flexDirection: 'column', color: '#101828', fontSize: 13, scrollMarginTop: 0 }}>
       <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <label style={label}>Naam van de post
           <BewaarVeld style={veld} disabled={!schrijven} waarde={item.naam || ''} wacht={700} onBewaar={(t) => { const v = t.trim(); if ((item.naam || '') !== v) onWijzigItem(item.id, { naam: v || null }); }} /></label>

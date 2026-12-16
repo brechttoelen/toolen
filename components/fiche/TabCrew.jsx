@@ -391,7 +391,7 @@ function PostPaneel({ f, it, zones, wijzigPost, onSluit }) {
               </div>
             )}
           <div className="pf-crewpaneel-detail">
-            <CrewDetail plan={f.plan} item={it} schrijven={schrijven} zones={zones}
+            <CrewDetail plan={f.plan} item={it} schrijven={schrijven} zones={zones} scrollNaar={false}
               onWijzigItem={(id, patch) => wijzigPost(id, isAlgemeen(it) && patch.velden?.post ? { ...patch, velden: { ...patch.velden, post: { ...patch.velden.post, algemeen: true } } } : patch)} />
           </div>
         </div>
