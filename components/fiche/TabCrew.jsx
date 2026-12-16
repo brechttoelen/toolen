@@ -64,6 +64,7 @@ export default function TabCrew({ f, begin = {} }) {
   const [indeling, setIndeling] = useState(begin.indeling || 'zone');
   const [fase, setFase] = useState(begin.fase || 'alle');
   const [tekort, setTekort] = useState(!!begin.tekort);
+  const [dag, setDag] = useState(begin.dag || '');
   const [zoek, setZoek] = useState('');
   const [open, setOpen] = useState(begin.open || null);
 
@@ -71,13 +72,17 @@ export default function TabCrew({ f, begin = {} }) {
   const zoneVan = useMemo(() => new Map(zones.map((z) => [z.id, z])), [zones]);
   const posten = useMemo(() => f.items.filter((i) => !i.vast && isPost(i)), [f.items]);
 
-  const pastFase = (d) => fase === 'alle' || (dagSoort(plan, d) || 'wedstrijd') === fase;
+  const inFase = (d) => fase === 'alle' || (dagSoort(plan, d) || 'wedstrijd') === fase;
+  // Alle dagen met tijdvakken (binnen de fase), voor de dagkeuze; een gekozen dag buiten de fase telt niet.
+  const dagKeuzes = [...new Set(posten.flatMap((it) => (it.velden.post.slots || []).map((s) => s.dag)).filter((d) => d && inFase(d)))].sort();
+  const gekozenDag = dag && dagKeuzes.includes(dag) ? dag : '';
+  const pastFase = (d) => inFase(d) && (!gekozenDag || d === gekozenDag);
   // Per post de tijdvakken binnen de gekozen fase; zoeken op post, taak en zone.
   const q = zoek.trim().toLowerCase();
   const rijen = posten.map((it) => {
     const slots = (it.velden.post.slots || []).filter((s) => s.dag && pastFase(s.dag)).sort((a, b) => `${a.dag}${a.van}`.localeCompare(`${b.dag}${b.van}`));
     return { it, slots, zone: zoneVan.get(it.laag_id) || null, ...telSlots(it, slots) };
-  }).filter((r) => (fase === 'alle' || r.slots.length || !(r.it.velden.post.slots || []).length)
+  }).filter((r) => ((fase === 'alle' && !gekozenDag) || r.slots.length || (!gekozenDag && !(r.it.velden.post.slots || []).length))
     && (!tekort || r.b < r.n)
     && (!q || [r.it.naam, r.it.velden.post.taak, r.zone?.naam].some((x) => (x || '').toLowerCase().includes(q))));
   const dagen = [...new Set(rijen.flatMap((r) => r.slots.map((s) => s.dag)))].sort();
@@ -153,6 +158,19 @@ export default function TabCrew({ f, begin = {} }) {
       <div className="pf-rij" style={{ gap: 10 }}>
         {seg(INDELING, indeling, setIndeling, 'Indeling')}
         {seg(FASEN, fase, setFase, 'Dagen', (k) => k !== 'alle' && !fasenMet.has(k))}
+        {dagKeuzes.length > 0 && (() => {
+          const i = dagKeuzes.indexOf(gekozenDag);
+          return (
+            <span className="pf-crewdagkeuze" role="group" aria-label="Dag">
+              <button type="button" className="t-knop" aria-label="Vorige dag" title="Vorige dag" disabled={!gekozenDag || i <= 0} onClick={() => setDag(dagKeuzes[i - 1])}><Icoon naam="chevronlinks" maat={14} /></button>
+              <select className="t-veld" value={gekozenDag} onChange={(e) => setDag(e.target.value)} aria-label="Dag">
+                <option value="">Alle dagen</option>
+                {['opbouw', 'wedstrijd', 'afbouw'].map((fz) => { const l = dagKeuzes.filter((d) => (dagSoort(plan, d) || 'wedstrijd') === fz); return l.length ? <optgroup key={fz} label={fz[0].toUpperCase() + fz.slice(1)}>{l.map((d) => <option key={d} value={d}>{dagLabel(d)}</option>)}</optgroup> : null; })}
+              </select>
+              <button type="button" className="t-knop" aria-label="Volgende dag" title="Volgende dag" disabled={i >= dagKeuzes.length - 1} onClick={() => setDag(dagKeuzes[i + 1])}><Icoon naam="chevronrechts" maat={14} /></button>
+            </span>
+          );
+        })()}
         <button type="button" className={`pf-chip ${tekort ? 'aan' : ''}`} aria-pressed={tekort} onClick={() => setTekort((v) => !v)}>Enkel tekorten</button>
         <label className="pf-zoek"><Icoon naam="zoek" maat={14} /><input value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Zoek een post, taak of zone" aria-label="Zoeken" style={{ border: 0, outline: 0, font: 'inherit', flex: 1, minWidth: 0, background: 'transparent' }} /></label>
         <span style={{ flex: 1 }} />

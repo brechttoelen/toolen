@@ -1335,3 +1335,6 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-dubbel-rij { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #F59E0B; background: #FFFBEB; font-size: 13px; }
 .pf-dubbel-rij > span { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pf-dubbel-rij > span > span { color: #4A5A75; }
+.pf-crewdagkeuze { display: inline-flex; align-items: center; gap: 4px; }
+.pf-crewdagkeuze .t-knop { width: 34px; padding: 0; justify-content: center; }
+.pf-crewdagkeuze select { height: 36px; min-width: 150px; }

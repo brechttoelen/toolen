@@ -48,6 +48,10 @@ describe('tab Crew', () => {
   it('per taak en per dag tekenen', () => {
     expect(renderToStaticMarkup(<TabCrew f={f} begin={{ indeling: 'taak' }} />)).toContain('Steward');
     const d = renderToStaticMarkup(<TabCrew f={f} begin={{ indeling: 'dag' }} />);
+    const een = renderToStaticMarkup(<TabCrew f={f} begin={{ indeling: 'dag', dag: '2027-01-29' }} />);
+    expect(een).toContain('Tribune');
+    expect(een).not.toContain('Oversteek');
+    expect(een).toContain('<option value="">Alle dagen</option>');
     expect(d).toContain('Tijdvakken');
     expect(d).toContain('Oversteek');
   });
