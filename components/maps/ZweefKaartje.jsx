@@ -10,7 +10,7 @@ import { BordVoorbeeld } from './bord';
 import { attestStatus } from './attesten';
 import { heeft3d, Mini3D } from './drie3d';
 import { tvCamTekst } from './tvcamera';
-import { dagLabel, overNacht, slotStand, NAAM_STATUS, naamTekst } from './crew';
+import { dagLabel, overNacht, slotStand, NAAM_STATUS, naamTekst, wasTekst } from './crew';
 
 export default function ZweefKaartje({ zweef, items, elementenMap, lagenMap, plan }) {
   const zi = items.find((x) => x.id === zweef.id);
@@ -55,7 +55,8 @@ export default function ZweefKaartje({ zweef, items, elementenMap, lagenMap, pla
                     <span key={`${x.id}d`} style={{ color: '#A3A3A0' }}>{dagLabel(x.dag)}</span>,
                     <span key={`${x.id}t`} style={{ color: '#fff' }}>{x.van || '?'}-{x.tot || '?'}{overNacht(x) ? ' (+1)' : ''}</span>,
                     <span key={`${x.id}b`} style={{ textAlign: 'right', fontWeight: 600, color: !st ? '#A3A3A0' : b >= n ? '#4ADE80' : b > 0 ? '#FBBF24' : '#F87171' }}>{st ? `${b}/${n}` : n}{st?.verzonden ? ' ✓' : ''}</span>,
-                    (st?.namen?.length ? <span key={`${x.id}n`} style={{ gridColumn: '1 / -1', paddingLeft: 8, marginBottom: 2 }}>{st.namen.slice(0, 5).map((y, k) => <span key={k} style={{ color: (NAAM_STATUS[y.s] || NAAM_STATUS.ingepland).donker, textDecoration: y.s === 'geweigerd' ? 'line-through' : undefined }}>{k ? ', ' : ''}{naamTekst(y)}</span>)}{st.namen.length > 5 ? ` +${st.namen.length - 5}` : ''}</span> : null),
+                    (st?.gewijzigd_na_verzenden ? <span key={`${x.id}w`} style={{ gridColumn: '1 / -1', paddingLeft: 8, color: '#FBBF24' }}>gewijzigd{st.was ? `, was ${wasTekst(st.was)}` : ''}{st.opnieuw ? ` · ${st.opnieuw} opnieuw te bevestigen` : ''}</span> : null),
+                  (st?.namen?.length ? <span key={`${x.id}n`} style={{ gridColumn: '1 / -1', paddingLeft: 8, marginBottom: 2 }}>{st.namen.slice(0, 5).map((y, k) => <span key={k} style={{ color: (NAAM_STATUS[y.s] || NAAM_STATUS.ingepland).donker, textDecoration: y.s === 'geweigerd' ? 'line-through' : undefined }}>{k ? ', ' : ''}{naamTekst(y)}</span>)}{st.namen.length > 5 ? ` +${st.namen.length - 5}` : ''}</span> : null),
                   ];
                 })}
               </div>

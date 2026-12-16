@@ -1,0 +1,81 @@
+// Tab Crew in de fiche: tekent per zone, per taak en per dag, met open rij, tekorten en de stand uit Crewdesk.
+import { describe, it, expect, vi } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+vi.mock('../components/maps/merk', () => ({ heeftModule: () => true, getOrganisatie: () => null }));
+const { default: TabCrew } = await import('../components/fiche/TabCrew.jsx');
+const { postOpDag, dagNummer, wasTekst, plakBezetting } = await import('../components/maps/crew.js');
+
+const zA = { id: 'za', naam: 'Eventzone - Hippodroom', kleur: '#0E7490', map: 'Crew', volgorde: 0 };
+const zB = { id: 'zb', naam: 'Inkom', kleur: '#7C3AED', map: 'Crew', volgorde: 1 };
+const punt = (id, naam, laag, slots, crewdesk) => ({ id, naam, laag_id: laag, soort: 'punt', geometrie: { type: 'Point', coordinates: [2.9, 51.2] }, velden: { post: { taak: 'Steward', slots }, ...(crewdesk ? { crewdesk } : {}) } });
+const items = [
+  punt('p1', 'Tribune', 'za', [{ id: 's1', dag: '2027-01-29', van: '08:00', tot: '13:00', aantal: 2 }, { id: 's2', dag: '2027-01-20', van: '07:00', tot: '15:00', aantal: 4 }],
+    { slots: { s1: { shift_id: 'x1', bezet: 2, nodig: 2, verzonden: true, gewijzigd_na_verzenden: false, namen: [] }, s2: { shift_id: 'x2', bezet: 1, nodig: 4, verzonden: true, gewijzigd_na_verzenden: true, was: '2027-01-19 07:00-15:00', opnieuw: 1, namen: [] } } }),
+  punt('p2', 'Oversteek', 'zb', [{ id: 's3', dag: '2027-01-30', van: '22:00', tot: '02:00', aantal: 1 }]),
+  { id: 'hek', naam: 'Hek', soort: 'lijn', laag_id: 'x', geometrie: { type: 'LineString', coordinates: [[0, 0], [1, 1]] }, velden: {} },
+];
+const f = {
+  plan: { id: 'plan', naam: 'WK', wedstrijd_van: '2027-01-29', wedstrijd_tot: '2027-01-31', instellingen: { crew: { event_id: 'ev', event_naam: 'WK Oostende', taken: [{ id: 't1', naam: 'Steward' }], dagen: ['2027-01-20', '2027-01-29', '2027-01-30'], wedstrijd: ['2027-01-29', '2027-01-30', '2027-01-31'] } } },
+  items, lagen: [zA, zB], elementen: [], schrijven: true, postWijzig: vi.fn(),
+};
+
+describe('tab Crew', () => {
+  it('per zone: zones, dagen, stand en wijziging', () => {
+    const h = renderToStaticMarkup(<TabCrew f={f} />);
+    expect(h).toContain('Eventzone - Hippodroom');
+    expect(h).toContain('Inkom');
+    expect(h).toContain('Tribune');
+    expect(h).toContain('08:00-13:00');
+    expect(h).toContain('22:00-02:00 (+1)');
+    expect(h).toContain('was ');
+    expect(h).toContain('1 moet opnieuw bevestigen');
+    expect(h).toContain('Openen in Crewdesk');
+    expect(h).not.toContain('Hek');
+    expect(h).toMatch(/3\/7/); // 2+1 van 2+4+1
+  });
+  it('fase opbouw toont enkel de opbouwdag', () => {
+    const h = renderToStaticMarkup(<TabCrew f={f} begin={{ fase: 'opbouw' }} />);
+    expect(h).toContain('07:00-15:00');
+    expect(h).not.toContain('08:00-13:00');
+    expect(h).not.toContain('Oversteek');
+  });
+  it('enkel tekorten laat volzette posten weg', () => {
+    const h = renderToStaticMarkup(<TabCrew f={f} begin={{ tekort: true, fase: 'wedstrijd' }} />);
+    expect(h).toContain('Oversteek');
+    expect(h).not.toContain('>Tribune<');
+  });
+  it('per taak en per dag tekenen', () => {
+    expect(renderToStaticMarkup(<TabCrew f={f} begin={{ indeling: 'taak' }} />)).toContain('Steward');
+    const d = renderToStaticMarkup(<TabCrew f={f} begin={{ indeling: 'dag' }} />);
+    expect(d).toContain('Tijdvakken');
+    expect(d).toContain('Oversteek');
+  });
+  it('open rij: bewerken met zone en tijdvakken', () => {
+    const h = renderToStaticMarkup(<TabCrew f={f} begin={{ open: 'p1' }} />);
+    expect(h).toContain('Post bewerken');
+    expect(h).toContain('Verplaatsen op de kaart');
+    expect(h).toContain('Toch wijzigen');
+  });
+  it('zonder posten: uitleg', () => {
+    expect(renderToStaticMarkup(<TabCrew f={{ ...f, items: [] }} />)).toContain('Nog geen stewardposten');
+  });
+});
+
+describe('crew-hulp', () => {
+  it('nachtshift telt ook de dag erna', () => {
+    const it2 = { velden: { post: { slots: [{ dag: '2027-01-30', van: '22:00', tot: '02:00' }] } } };
+    expect(postOpDag(it2, dagNummer('2027-01-31'))).toBe(true);
+    expect(postOpDag(it2, dagNummer('2027-02-01'))).toBe(false);
+  });
+  it('was-tekst met andere dag', () => {
+    expect(wasTekst('10:00-17:00')).toBe('10:00-17:00');
+    expect(wasTekst('2027-01-29 10:00-17:00')).toMatch(/29.*10:00-17:00/);
+  });
+  it('plakken vervangt niet wat verzonden is', () => {
+    const it3 = { velden: { post: { slots: [{ id: 'a', dag: '2027-01-29', van: '08:00', tot: '12:00', aantal: 1 }] }, crewdesk: { slots: { a: { verzonden: true } } } } };
+    const r = plakBezetting(it3, { van: 'x', slots: [{ dag: '2027-01-29', van: '08:00', tot: '12:00', aantal: 2 }, { dag: '2027-01-30', van: '08:00', tot: '12:00', aantal: 2 }] }, true);
+    expect(r.slots.map((s) => s.dag)).toEqual(['2027-01-29', '2027-01-30']);
+    expect(r.slots[0].id).toBe('a');
+  });
+});

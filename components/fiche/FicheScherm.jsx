@@ -8,6 +8,7 @@ import { useFiche } from './data';
 import { AppDialogen } from '../maps/dialoog';
 import { datumTekst, wedstrijd } from './dagen';
 import TabPlanning from './TabPlanning';
+import TabCrew from './TabCrew';
 import TabLeveranciers from './TabLeveranciers';
 import TabMachines from './TabMachines';
 import TabStroom from './TabStroom';
@@ -52,7 +53,7 @@ export default function FicheScherm({ planId }) {
   const { plan, event } = f;
   const verborgen = new Set(plan.instellingen?.fiche?.verborgen_tabs || []);
   const notOpen = (f.d.notities || []).filter((n) => !n.klaar).length;
-  const tabs = ALLE_TABS.filter(([k]) => !verborgen.has(k) && !(f.tabsUit || []).includes(k) && (k !== 'budget' || f.financieel) && (k !== 'stroom' || heeftModule('stroom')));
+  const tabs = ALLE_TABS.filter(([k]) => !verborgen.has(k) && !(f.tabsUit || []).includes(k) && (k !== 'budget' || f.financieel) && (k !== 'stroom' || heeftModule('stroom')) && (k !== 'crew' || (heeftModule('crewdesk') && (f.items.some((i) => i.velden?.post) || !!plan.instellingen?.crew))));
   const w = wedstrijd(plan);
   const pers = opId(f.d.personen);
   const team = (f.d.site_rollen || []).filter((r) => r.rol).slice(0, 3).map((r) => `${r.rol.toLowerCase()} ${pers.get(r.persoon_id)?.naam || ''}`.trim());
@@ -99,6 +100,7 @@ export default function FicheScherm({ planId }) {
       {actief === 'contacten' && <TabContacten f={f} naar={naar} />}
       {actief === 'locaties' && <TabLocaties f={f} />}
       {actief === 'mobiliteit' && <TabMobiliteit f={f} />}
+      {actief === 'crew' && <TabCrew f={f} />}
       {actief === 'water' && <TabWater f={f} />}
       {actief === 'notities' && <TabNotitiesPagina f={f} naar={naar} />}
       {actief === 'info' && <TabInfo f={f} />}

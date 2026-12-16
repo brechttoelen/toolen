@@ -154,6 +154,19 @@ export function useFiche(planId) {
     return true;
   }, [meld, laad]);
 
+  // Een stewardpost wijzigen (tab Crew): via item_wijzig, dat velden per sleutel samenvoegt. Zo blijft velden.crewdesk
+  // (de stand die Crewdesk schrijft) en wat iemand intussen op de kaart aanpaste, gewoon staan.
+  const postWijzig = useCallback(async (id, patch) => {
+    setSt((s) => ({ ...s, items: s.items.map((x) => (x.id === id ? { ...x, ...patch, ...(patch.velden ? { velden: { ...(x.velden || {}), ...patch.velden } } : {}) } : x)) }));
+    const r = await maps().rpc('item_wijzig', { p_id: id, p_rev: null, p_patch: patch });
+    if (r.error) { meld(foutTekst(r.error)); laad(); return false; }
+    const status = r.data?.status;
+    if (status === 'weg' || status === 'verwijderd') { meld('Deze post bestaat niet meer.'); laad(); return false; }
+    const na = r.data?.item;
+    if (na?.id) setSt((s) => ({ ...s, items: s.items.map((x) => (x.id === na.id ? { ...x, ...na } : x)) }));
+    return true;
+  }, [meld, laad]);
+
   // Leverancier (velden.herkomst) voor veel items tegelijk: [[waarde, ids], …]. Leeg = geen eigen keuze.
   const herkomstZet = useCallback(async (groepen) => {
     const per = new Map(); for (const [w, ids] of groepen) for (const id of ids) per.set(id, w || '');
@@ -201,7 +214,7 @@ export function useFiche(planId) {
   };
   // Eén deel van een tabel opnieuw ophalen (bv. de koppelingen van één taak nadat de kaart ernaast ze wijzigde).
   const ververs = async (t, kolom, waarde) => { const r = await maps().from(t).select('*').eq(kolom, waarde); if (!r.error) zet(t, (rijen) => [...rijen.filter((x) => x[kolom] !== waarde), ...(r.data || []).filter((x) => !gewist.current.has(x.id))]); };
-  return { ...st, schrijven: magSchrijven(st.profiel), melding, meld, herlaad: laad, ververs, voegToe, wijzig, wis, planWijzig, itemWijzig, herkomstZet, soortKleurZet, soortenWijzig, soortZet, soortHernoem, rpc };
+  return { ...st, schrijven: magSchrijven(st.profiel), melding, meld, herlaad: laad, ververs, voegToe, wijzig, wis, planWijzig, itemWijzig, postWijzig, herkomstZet, soortKleurZet, soortenWijzig, soortZet, soortHernoem, rpc };
 }
 
 // Hulp: lijst → map op id.

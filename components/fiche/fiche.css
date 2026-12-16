@@ -1263,3 +1263,8 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 
 /* Ritten op hetzelfde moment: voorstel om samen te voegen */
 .fm-plansamen { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid #E4E7EC; background: #fff; font-size: 12.5px; color: #101828; }
+
+/* Tab Crew: open rij met links de luchtfoto van de post en rechts het bewerken. */
+.pf-crewopen { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, 1fr); margin: 0 16px; border: 1px solid var(--t-rand); border-radius: 10px; overflow: hidden; background: #fff; }
+.pf-crewopen .pf-rijkaart { flex: 1; grid-template-columns: 1fr; height: auto; min-height: 340px; border: 0; border-radius: 0; }
+@media (max-width: 900px) { .pf-crewopen { grid-template-columns: 1fr; } .pf-crewopen > div + div { border-left: 0 !important; border-top: 1px solid var(--t-rand); } }

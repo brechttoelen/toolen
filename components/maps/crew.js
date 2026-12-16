@@ -123,3 +123,6 @@ export function postOpDag(it, nr) {
   }
   return false;
 }
+
+// De uren zoals Crewdesk ze eerst verstuurde: "10:00-17:00", of "2027-01-29 10:00-17:00" als de dag ook anders was.
+export const wasTekst = (w) => { const m = /^(\d{4}-\d{2}-\d{2}) (.+)$/.exec(w || ''); return m ? `${dagLabel(m[1])} ${m[2]}` : (w || ''); };

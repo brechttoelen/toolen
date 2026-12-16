@@ -5,7 +5,7 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Icoon } from './iconen';
 import { useSluitBuiten, vraagTekst, bevestig } from './dialoog';
-import { CREWDESK_URL, NAAM_STATUS, naamTekst, dagSoort, leesKlembord, plakBezetting, volgKlembord, zetKlembord, CREW_KLEUREN, crewInst, crewOverzicht, dagLabel, dagGeldig, nieuwSlotId, normTijd, overNacht, planDagen, slotLabel, slotStand, slotVast } from './crew';
+import { CREWDESK_URL, NAAM_STATUS, naamTekst, wasTekst, dagSoort, leesKlembord, plakBezetting, volgKlembord, zetKlembord, CREW_KLEUREN, crewInst, crewOverzicht, dagLabel, dagGeldig, nieuwSlotId, normTijd, overNacht, planDagen, slotLabel, slotStand, slotVast } from './crew';
 
 const G = '#5B6472'; const L = '#E4E7EC'; const ROOD = '#B42318'; const ORANJE = '#B54708';
 const kop = { padding: '8px 12px', background: '#F1F3F6', fontSize: 11.5, fontWeight: 600, color: G, display: 'flex', alignItems: 'center', gap: 8 };
@@ -257,7 +257,7 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem }) {
               {overNacht(s) && <span>· loopt door tot de volgende dag</span>}
               {st?.verzonden && !s.toch_wijzigen && <span style={{ color: ROOD, fontWeight: 600 }}>· verzonden, vast</span>}
               {s.toch_wijzigen && <span style={{ color: ORANJE, fontWeight: 600 }}>· wordt gewijzigd na verzenden</span>}
-              {st?.gewijzigd_na_verzenden && <span style={{ color: ORANJE, fontWeight: 600 }}>· gewijzigd na verzenden, wacht op nieuwe bevestiging</span>}
+              {st?.gewijzigd_na_verzenden && <span style={{ color: ORANJE, fontWeight: 600 }}>· gewijzigd na verzenden{st.was ? `, was ${wasTekst(st.was)}` : ''}{st.opnieuw ? ` · ${st.opnieuw} ${st.opnieuw === 1 ? 'moet' : 'moeten'} opnieuw bevestigen` : ''}</span>}
               <span style={{ flex: 1 }} />
               {st?.shift_id && crewInst(plan).event_id && <a href={`${CREWDESK_URL}/admin/events/${crewInst(plan).event_id}/shifts/${st.shift_id}`} target="_blank" rel="noreferrer" style={{ fontSize: 12, fontWeight: 600, color: '#0E7490' }}>Openen in Crewdesk</a>}
               {schrijven && slotVast(item, s) && <button type="button" style={{ ...knop, height: 26, fontSize: 12 }} onClick={() => toch(s)}>Toch wijzigen</button>}
