@@ -5,7 +5,7 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Icoon } from './iconen';
 import { useSluitBuiten, vraagTekst, bevestig } from './dialoog';
-import { CREWDESK_URL, NAAM_STATUS, naamTekst, wasTekst, dagSoort, leesKlembord, plakBezetting, volgKlembord, zetKlembord, CREW_KLEUREN, crewInst, crewOverzicht, dagLabel, dagGeldig, nieuwSlotId, normTijd, overNacht, planDagen, slotLabel, slotStand, slotVast } from './crew';
+import { CREWDESK_URL, NAAM_STATUS, naamTekst, wasTekst, dagSoort, leesKlembord, plakBezetting, volgKlembord, zetKlembord, CREW_KLEUREN, crewInst, crewOverzicht, dagLabel, dagGeldig, nieuwSlotId, normTijd, overNacht, planDagen, slotLabel, slotStand, slotVast, gedeeldeSlots, voegSlotToe, wijzigGedeeld } from './crew';
 
 const G = '#5B6472'; const L = '#E4E7EC'; const ROOD = '#B42318'; const ORANJE = '#B54708';
 const kop = { padding: '8px 12px', background: '#F1F3F6', fontSize: 11.5, fontWeight: 600, color: G, display: 'flex', alignItems: 'center', gap: 8 };
@@ -277,6 +277,123 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem }) {
         <button type="button" style={knop} onClick={async () => { const vast = slots.filter((x) => slotVast(item, x)).length; if (slots.length && !(await bevestig(`De ${slots.length - vast} tijdvakken van deze post vervangen${vast ? ` (${vast} verzonden blijven staan)` : ''}?`, { titel: 'Bezetting plakken', ok: 'Vervangen' }))) return; zet(plakBezetting(item, klembord, true)); }}>Plakken in plaats van</button>
       </div>}
       {slots.length > 0 && <div style={{ padding: '0 12px 12px', color: G, fontSize: 12 }}>{slots.map(slotLabel).join(' · ')}</div>}
+    </div>
+  );
+}
+
+// Dag kiezen: de dagen van het event per fase, of een andere datum.
+function DagVeld({ plan, waarde, onKies, uit = false }) {
+  const dagen = planDagen(plan);
+  const [vrij, setVrij] = useState(false);
+  if (!dagen.length || vrij || (waarde && !dagen.includes(waarde))) {
+    return <input style={veld} type="date" disabled={uit} value={waarde || ''} onChange={(e) => onKies(e.target.value)} />;
+  }
+  return (
+    <select style={veld} disabled={uit} value={waarde || ''} onChange={(e) => { if (e.target.value === '__ander') { setVrij(true); return; } onKies(e.target.value); }}>
+      <option value="">Kies</option>
+      {['opbouw', 'wedstrijd', '', 'afbouw'].map((soort) => {
+        const lijst = dagen.filter((d) => dagSoort(plan, d) === soort);
+        if (!lijst.length) return null;
+        const opties = lijst.map((d) => <option key={d} value={d}>{dagLabel(d)}</option>);
+        return soort ? <optgroup key={soort} label={soort[0].toUpperCase() + soort.slice(1)}>{opties}</optgroup> : opties;
+      })}
+      <option value="__ander">Andere dag…</option>
+    </select>
+  );
+}
+
+// Rechterpaneel bij meerdere posten in werkplek Crew: in één keer een taak zetten, een tijdvak toevoegen,
+// de bezetting plakken, of een tijdvak dat ze delen aanpassen of weghalen. Verzonden tijdvakken blijven staan.
+export function CrewSelectie({ plan, posten, schrijven, onWijzigItem, onMeld = () => {} }) {
+  const klembord = useKlembord();
+  const taken = crewInst(plan).taken || [];
+  const dagen = planDagen(plan);
+  const gedeeld = gedeeldeSlots(posten);
+  const [nieuw, setNieuw] = useState(() => ({ dag: gedeeld[0]?.dag || dagen.find((d) => dagSoort(plan, d) === 'wedstrijd') || dagen[0] || '', van: gedeeld[0]?.van || '08:00', tot: gedeeld[0]?.tot || '17:00', aantal: 1 }));
+  const n = posten.length;
+  const meer = (k, een, veel) => `${k} ${k === 1 ? een : veel}`;
+  const zet = (it, post) => onWijzigItem(it.id, { velden: { ...(it.velden || {}), post } });
+  const taakIds = [...new Set(posten.map((it) => it.velden?.post?.taak_id || ''))];
+  const zetTaak = (id) => {
+    const t = taken.find((x) => x.id === id);
+    for (const it of posten) { const p = it.velden?.post || {}; if ((p.taak_id || '') !== (t?.id || '')) zet(it, { ...p, taak_id: t?.id || null, taak: t?.naam || null }); }
+  };
+  const toevoegen = () => {
+    const van = normTijd(nieuw.van); const tot = normTijd(nieuw.tot);
+    const aantal = Math.max(1, Math.min(500, parseInt(nieuw.aantal, 10) || 0));
+    if (!dagGeldig(nieuw.dag) || !van || !tot || !aantal) { onMeld('Kies een dag en vul de uren in, bv. 08:00 en 17:00'); return; }
+    let bij = 0;
+    for (const it of posten) { const p = voegSlotToe(it, { dag: nieuw.dag, van, tot, aantal }); if (p) { zet(it, p); bij += 1; } }
+    const al = n - bij;
+    onMeld(`${meer(bij, 'post kreeg', 'posten kregen')} het tijdvak ${dagLabel(nieuw.dag)} ${van}-${tot}${al ? `, ${meer(al, 'post had', 'posten hadden')} het al` : ''}`);
+  };
+  const gedeeldWeg = async (g) => {
+    const kan = g.posten - g.vast;
+    if (!kan) return;
+    const bezet = g.bezet;
+    if (!(await bevestig(`Tijdvak ${dagLabel(g.dag)} ${g.van}-${g.tot} weghalen bij ${meer(kan, 'post', 'posten')}?${g.vast ? ` ${meer(g.vast, 'verzonden tijdvak blijft', 'verzonden tijdvakken blijven')} staan.` : ''}${bezet ? ' Wie al ingepland is, blijft in Crewdesk op een losgekoppelde shift met een vlag.' : ''}`, { titel: 'Tijdvak weghalen', ok: 'Weghalen', gevaar: true }))) return;
+    for (const it of posten) { const p = wijzigGedeeld(it, g.sleutel, { weg: true }); if (p) zet(it, p); }
+  };
+  const gedeeldAantal = (g, v) => {
+    const a = Math.max(1, Math.min(500, parseInt(v, 10) || 0));
+    if (!a) return;
+    for (const it of posten) { const p = wijzigGedeeld(it, g.sleutel, { aantal: a }); if (p) zet(it, p); }
+  };
+  const plak = async (vervang) => {
+    if (vervang && !(await bevestig(`De tijdvakken van ${meer(n, 'post', 'posten')} vervangen door ${kortKlembord(klembord)}? Verzonden tijdvakken blijven staan.`, { titel: 'Bezetting plakken', ok: 'Vervangen' }))) return;
+    for (const it of posten) zet(it, plakBezetting(it, klembord, vervang));
+    onMeld(`Bezetting geplakt op ${meer(n, 'post', 'posten')}`);
+  };
+  const totaal = gedeeld.reduce((t, g) => ({ nodig: t.nodig + g.nodig, bezet: t.bezet + g.bezet }), { nodig: 0, bezet: 0 });
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', color: '#101828', fontSize: 13 }}>
+      <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><b style={{ fontSize: 15 }}>{meer(n, 'post', 'posten')}</b><span style={{ color: G }}>{totaal.nodig ? <><Bezetting bezet={totaal.bezet} nodig={totaal.nodig} /> ingepland</> : 'nog geen tijdvakken'}</span></div>
+        {taken.length > 0 && <label style={label}>Taak in Crewdesk{taakIds.length > 1 && ' (verschilt nu)'}
+          <select style={veld} disabled={!schrijven} value={taakIds.length === 1 ? taakIds[0] : '__mix'} onChange={(e) => e.target.value !== '__mix' && zetTaak(e.target.value)}>
+            {taakIds.length > 1 && <option value="__mix">Verschillende taken</option>}
+            <option value="">Geen taak</option>
+            {taken.map((t) => <option key={t.id} value={t.id}>{t.ouder ? `\u00A0\u00A0\u00A0${t.naam}` : t.naam}</option>)}
+          </select></label>}
+      </div>
+      {schrijven && <>
+        <div style={kop}><span style={{ flex: 1 }}>Tijdvak toevoegen aan alle {n}</span></div>
+        <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr 0.8fr', gap: 6 }}>
+            <label style={label}>Dag<DagVeld plan={plan} waarde={nieuw.dag} onKies={(d) => setNieuw((x) => ({ ...x, dag: d }))} /></label>
+            <label style={label}>Van<input style={veld} value={nieuw.van} placeholder="08:00" onChange={(e) => setNieuw((x) => ({ ...x, van: e.target.value }))} onBlur={(e) => { const v = normTijd(e.target.value); if (v) setNieuw((x) => ({ ...x, van: v })); }} /></label>
+            <label style={label}>Tot<input style={veld} value={nieuw.tot} placeholder="17:00" onChange={(e) => setNieuw((x) => ({ ...x, tot: e.target.value }))} onBlur={(e) => { const v = normTijd(e.target.value); if (v) setNieuw((x) => ({ ...x, tot: v })); }} /></label>
+            <label style={label}>Per post<input style={veld} inputMode="numeric" value={nieuw.aantal} onChange={(e) => setNieuw((x) => ({ ...x, aantal: e.target.value }))} /></label>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button type="button" style={{ ...knop, background: '#101828', color: '#fff', borderColor: '#101828' }} onClick={toevoegen}>Toevoegen aan {meer(n, 'post', 'posten')}</button>
+            {overNacht(nieuw) && <span style={{ color: G, fontSize: 12 }}>loopt door tot de volgende dag</span>}
+          </div>
+          <span style={{ color: G, fontSize: 12 }}>Per post maakt Crewdesk één shift. Een post die dit tijdvak al heeft, wordt overgeslagen.</span>
+        </div>
+      </>}
+      <div style={kop}><span style={{ flex: 1 }}>Tijdvakken in de selectie</span><span>{gedeeld.length}</span></div>
+      {!gedeeld.length && <div style={{ padding: '8px 12px', color: G }}>Nog geen tijdvakken op deze posten.</div>}
+      {gedeeld.map((g) => {
+        const zelfde = g.aantallen.size === 1 ? [...g.aantallen][0] : null;
+        const kan = g.posten - g.vast;
+        return (
+          <div key={g.sleutel} style={{ padding: '9px 12px', borderTop: '1px solid #EEF0F3', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 64px auto', gap: 8, alignItems: 'center' }}>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              <b style={{ fontWeight: 600 }}>{dagLabel(g.dag)} {g.van}-{g.tot}</b>
+              <span style={{ color: G, fontSize: 12 }}>op {g.posten} van {n} · <Bezetting bezet={g.bezet} nodig={g.nodig} />{g.vast ? <span style={{ color: ROOD }}> · {g.vast} verzonden</span> : null}</span>
+            </span>
+            <input style={{ ...veld, height: 30 }} aria-label="Aantal per post" title={kan ? 'Aantal per post, voor alle posten met dit tijdvak' : 'Verzonden: eerst Toch wijzigen per post'} inputMode="numeric" disabled={!schrijven || !kan} placeholder={zelfde ? '' : 'mix'} defaultValue={zelfde || ''} key={`${g.sleutel}${zelfde}`} onBlur={(e) => { if (e.target.value && Number(e.target.value) !== zelfde) gedeeldAantal(g, e.target.value); }} />
+            {schrijven ? <button type="button" style={{ ...knop, height: 30, fontSize: 12, color: ROOD }} disabled={!kan} onClick={() => gedeeldWeg(g)}>Weghalen</button> : <span />}
+          </div>
+        );
+      })}
+      {schrijven && klembord?.slots?.length > 0 && <div style={{ padding: 12, borderTop: `1px solid ${L}`, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <span style={{ color: G, fontSize: 12, flexBasis: '100%' }}>Gekopieerd: {kortKlembord(klembord)}{klembord.taak ? ` (${klembord.taak})` : ''}</span>
+        <button type="button" style={knop} onClick={() => plak(false)}>Plakken erbij op alle {n}</button>
+        <button type="button" style={knop} onClick={() => plak(true)}>Plakken in plaats</button>
+      </div>}
+      <div style={{ padding: '0 12px 12px', color: G, fontSize: 12 }}>Verzonden tijdvakken blijven ongemoeid. Wijzigen kan per post via Toch wijzigen.</div>
     </div>
   );
 }

@@ -126,3 +126,45 @@ export function postOpDag(it, nr) {
 
 // De uren zoals Crewdesk ze eerst verstuurde: "10:00-17:00", of "2027-01-29 10:00-17:00" als de dag ook anders was.
 export const wasTekst = (w) => { const m = /^(\d{4}-\d{2}-\d{2}) (.+)$/.exec(w || ''); return m ? `${dagLabel(m[1])} ${m[2]}` : (w || ''); };
+
+// ---- Meerdere posten tegelijk (selectie in werkplek Crew) ----
+export const slotSleutel = (s) => `${s.dag}|${s.van}|${s.tot}`;
+
+/** Tijdvakken over de geselecteerde posten heen, per dag en uren: op hoeveel posten, welke aantallen, hoeveel verzonden. */
+export function gedeeldeSlots(posten) {
+  const per = new Map();
+  for (const it of posten) {
+    for (const s of it.velden?.post?.slots || []) {
+      const k = slotSleutel(s);
+      const x = per.get(k) || { sleutel: k, dag: s.dag, van: s.van, tot: s.tot, posten: 0, aantallen: new Set(), vast: 0, nodig: 0, bezet: 0 };
+      x.posten += 1; x.aantallen.add(Number(s.aantal) || 0); x.nodig += Number(s.aantal) || 0;
+      x.bezet += Number(slotStand(it, s.id)?.bezet) || 0;
+      if (slotVast(it, s)) x.vast += 1;
+      per.set(k, x);
+    }
+  }
+  return [...per.values()].sort((a, b) => a.sleutel.localeCompare(b.sleutel));
+}
+
+/** Een tijdvak toevoegen aan een post; null als die post dat tijdvak (zelfde dag en uren) al heeft. */
+export function voegSlotToe(item, slot) {
+  const post = item.velden?.post || {};
+  const oud = post.slots || [];
+  if (oud.some((s) => slotSleutel(s) === slotSleutel(slot))) return null;
+  return { ...post, slots: [...oud, { id: nieuwSlotId(), dag: slot.dag, van: slot.van, tot: slot.tot, aantal: slot.aantal }] };
+}
+
+/** Een tijdvak weghalen of het aantal zetten bij een post; verzonden tijdvakken blijven staan. null = niets te doen. */
+export function wijzigGedeeld(item, sleutel, actie) {
+  const post = item.velden?.post || {};
+  const oud = post.slots || [];
+  let veranderd = false;
+  const slots = [];
+  for (const s of oud) {
+    if (slotSleutel(s) !== sleutel || slotVast(item, s)) { slots.push(s); continue; }
+    if (actie.weg) { veranderd = true; continue; }
+    if (actie.aantal && actie.aantal !== s.aantal) { slots.push({ ...s, aantal: actie.aantal }); veranderd = true; continue; }
+    slots.push(s);
+  }
+  return veranderd ? { ...post, slots } : null;
+}

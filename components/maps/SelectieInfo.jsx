@@ -11,6 +11,8 @@ import { LaagOpties } from './laagOpties';
 import { stroomVan } from './stroom';
 import { alsStroomItem, isStroomVa } from './vasteAansluitingen';
 import PlanningBlok from '../fiche/PlanningBlok';
+import { CrewSelectie } from './CrewPaneel';
+import { isPost as isCrewPost } from './crew';
 import { BestelBlok } from '../fiche/KaartBestellingen';
 import { heeftModule } from './merk';
 import Blok from './blok';
@@ -23,7 +25,9 @@ import { Keuze } from '../fiche/gedeeld';
 const SOORT = { punt: 'Punt', lijn: 'Lijn', vlak: 'Vlak', rechthoek: 'Rechthoek', cirkel: 'Cirkel', tekst: 'Tekst', notitie: 'Notitie', veelhoek: 'Veelhoek', ellips: 'Ellips', sector: 'Kijkhoek', afstand: 'Maatlijn' };
 const g1 = (v) => (Math.round(v * 10) / 10).toLocaleString('nl-BE');
 
-export default function SelectieInfo({ sel, lagen, lagenMap, fasen, elementenMap, schrijven, onWijzig, onVerwijder, onSluit, onKies, onMaak, plan = null, acties = null, stroom = null, onDraai = null }) {
+export default function SelectieInfo({ sel, lagen, lagenMap, fasen, elementenMap, schrijven, onWijzig, onVerwijder, onSluit, onKies, onMaak, plan = null, acties = null, stroom = null, crew = null, onDraai = null }) {
+  // Werkplek Crew: de geselecteerde posten in één keer plannen (taak, tijdvakken).
+  const crewPosten = crew ? sel.filter(isCrewPost) : [];
   const levLijst = useLeveranciers();
   const [schoor, setSchoor] = useState({ om: 5, patroon: 'zigzag' });
   // Twee nadarlijnen geselecteerd: schuine dranghekken ertussen om ze te verstevigen.
@@ -74,7 +78,7 @@ export default function SelectieInfo({ sel, lagen, lagenMap, fasen, elementenMap
   const faseStaat = (id) => { const n = sel.filter((x) => x.fase_ids?.includes(id)).length; return n === 0 ? 'geen' : n === sel.length ? 'alle' : 'deels'; };
   const totaalM = rijen.reduce((t, r) => t + r.m, 0);
   const klein = [`${rijen.length} ${rijen.length === 1 ? 'soort' : 'soorten'}`, totaalM ? `${g1(totaalM)} m` : '', laagIds.length > 1 ? `${laagIds.length} lagen` : (lagenMap.get(laagIds[0])?.naam || '')].filter(Boolean).join(' · ');
-  const context = schrijven && ((gens.length === 2) || (schuinEl && onMaak));
+  const context = (schrijven && ((gens.length === 2) || (schuinEl && onMaak))) || crewPosten.length > 0;
   const [draai, setDraai] = useState('15');
   const graden = () => Number(String(draai).replace(',', '.')) || 0;
   return (
@@ -82,6 +86,11 @@ export default function SelectieInfo({ sel, lagen, lagenMap, fasen, elementenMap
       <div className="fm-paneelkop"><span className="fm-paneelnaam fm-familienaam">Selectie</span><button className="fm-sluit" aria-label="Selectie opheffen" onClick={onSluit}><Icoon naam="sluit" maat={14} /></button></div>
       <div className="fm-paneel-inhoud fm-selinfo">
         <Samenvatting groot={`${sel.length} geselecteerd`} klein={klein} />
+        {crewPosten.length > 0 && (
+          <Blok titel="Bezetting in Crewdesk" vast info="Voor alle geselecteerde posten tegelijk. Per tijdvak en post maakt Crewdesk een shift.">
+            <div style={{ margin: '0 -12px' }}><CrewSelectie plan={plan} posten={crewPosten} schrijven={schrijven} onWijzigItem={onWijzig} onMeld={crew.onMeld} /></div>
+          </Blok>
+        )}
         {schrijven && schuinEl && onMaak && (() => {
           const L = Number(schuinEl.eenheid_m) || 2.5;
           const v = schoorTussen(hekken[0].geometrie.coordinates, hekken[1].geometrie.coordinates, { om: schoor.om, lengte: L, patroon: schoor.patroon });
@@ -175,7 +184,7 @@ export default function SelectieInfo({ sel, lagen, lagenMap, fasen, elementenMap
             <Knoppen><button className="fm-knop" onClick={() => zet((x) => (x.vergrendeld ? null : { verborgen: true }))}>Verbergen</button></Knoppen>
           </Blok>
         )}
-        {heeftModule('fiche') && sel[0]?.plan_id && <><PlanningBlok items={sel} plan={plan} schrijven={schrijven} elementenMap={elementenMap} /><BestelBlok planId={sel[0].plan_id} items={sel} /></>}
+        {heeftModule('fiche') && sel[0]?.plan_id && !crewPosten.length && <><PlanningBlok items={sel} plan={plan} schrijven={schrijven} elementenMap={elementenMap} /><BestelBlok planId={sel[0].plan_id} items={sel} /></>}
         {schrijven && <Gevaar onKlik={() => onVerwijder(sel.filter((x) => !x.vergrendeld).map((x) => x.id))}>{sel.length - slot} {sel.length - slot === 1 ? 'item' : 'items'} verwijderen</Gevaar>}
       </div>
     </aside>
