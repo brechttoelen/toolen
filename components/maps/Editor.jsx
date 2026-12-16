@@ -899,7 +899,15 @@ export default function Editor({ planId }) {
   const ontvangPlan = useCallback((rij) => {
     if (planBezig.current) return; // eigen wijziging onderweg: die brengt de serverstand mee
     setPlan((p) => {
-      if (!p || (p.rev ?? 0) >= (rij.rev ?? 0)) return p;
+      if (!p) return p;
+      if ((p.rev ?? 0) >= (rij.rev ?? 0)) {
+        // Crewdesk schrijft enkel instellingen.crew (dagen, taken, shiften) zonder de rev te verhogen: die wel overnemen.
+        const nc = rij.instellingen?.crew;
+        if (!nc || JSON.stringify(nc) === JSON.stringify(p.instellingen?.crew)) return p;
+        const n = { ...p, instellingen: { ...(p.instellingen || {}), crew: nc } };
+        st.current.plan = n;
+        return n;
+      }
       const n = { ...p, ...rij, centrum: p.centrum, zoom: p.zoom };
       st.current.plan = n;
       return n;
