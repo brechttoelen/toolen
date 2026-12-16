@@ -1350,3 +1350,7 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-crewtabel .pf-tabel tr.groep td { z-index: 3; }
 .pf-crewbalk { display: flex; flex-direction: column; gap: 10px; }
 .pf-crewfilters { padding-top: 10px; border-top: 1px solid var(--t-rand); }
+.pf-crewpaneel { display: flex; flex-direction: column; gap: 14px; }
+.pf-crewpaneel-kaart { display: flex; flex-direction: column; gap: 8px; }
+.pf-crewpaneel-kaart > div { border: 1px solid var(--t-rand); border-radius: 10px; overflow: hidden; }
+.pf-crewpaneel-detail { margin: 0 -20px; border-top: 1px solid var(--t-rand); }

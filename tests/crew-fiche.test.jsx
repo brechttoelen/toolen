@@ -57,7 +57,8 @@ describe('tab Crew', () => {
   });
   it('open rij: bewerken met zone en tijdvakken', () => {
     const h = renderToStaticMarkup(<TabCrew f={f} begin={{ open: 'p1' }} />);
-    expect(h).toContain('Post bewerken');
+    expect(h).toContain('Post op de kaart');
+    expect(h).toContain('pf-paneel');
     expect(h).toContain('Verplaatsen op de kaart');
     expect(h).toContain('Toch wijzigen');
   });
