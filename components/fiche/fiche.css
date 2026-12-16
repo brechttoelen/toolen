@@ -1348,3 +1348,5 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-crewtabel .pf-tabel tr.groep .vastlabel { position: sticky; left: 16px; }
 .pf-crewtabel .pf-kaartrij .pf-crewopen { position: sticky; left: 0; max-width: min(1300px, calc(100vw - 120px)); }
 .pf-crewtabel .pf-tabel tr.groep td { z-index: 3; }
+.pf-crewbalk { display: flex; flex-direction: column; gap: 10px; }
+.pf-crewfilters { padding-top: 10px; border-top: 1px solid var(--t-rand); }

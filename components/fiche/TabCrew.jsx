@@ -10,7 +10,7 @@ import { CrewDetail } from '../maps/CrewPaneel';
 import { vraagTekst, bevestig } from '../maps/dialoog';
 import { CREWDESK_URL, crewInst, crewZones, dagLabel, dagSoort, isAlgemeen, isPost, slotStand, wasTekst, zonderUren, urenTekst } from '../maps/crew';
 
-const FASEN = [['alle', 'Alle dagen'], ['opbouw', 'Opbouw'], ['wedstrijd', 'Wedstrijd'], ['afbouw', 'Afbouw']];
+const FASEN = [['alle', 'Alles'], ['opbouw', 'Opbouw'], ['wedstrijd', 'Wedstrijd'], ['afbouw', 'Afbouw']];
 const INDELING = [['zone', 'Per zone'], ['taak', 'Per taak'], ['dag', 'Per dag']];
 
 const kleurVan = (b, n) => (b >= n && n ? { tekst: '#067647', vlak: '#E7F6EE' } : b > 0 ? { tekst: '#9A5B00', vlak: '#FFF4E0' } : { tekst: '#B42318', vlak: '#FDECEC' });
@@ -178,8 +178,15 @@ export default function TabCrew({ f, begin = {} }) {
 
   return (
     <div className="pf-romp">
-      <div className="pf-rij" style={{ gap: 10 }}>
-        {seg(INDELING, indeling, setIndeling, 'Indeling')}
+      <div className="pf-crewbalk">
+        <div className="pf-rij" style={{ gap: 10 }}>
+          {seg(INDELING, indeling, setIndeling, 'Indeling')}
+          <span style={{ flex: 1 }} />
+          {algemeenKnop}
+          <button type="button" className="t-knop" onClick={exporteer}>Exporteren</button>
+          {inst.event_id && <a className="t-knop hoofd" href={`${CREWDESK_URL}/admin/events/${inst.event_id}/planning`} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>Openen in Crewdesk</a>}
+        </div>
+        <div className="pf-rij pf-crewfilters" style={{ gap: 10 }}>
         {seg(FASEN, fase, setFase, 'Dagen', (k) => k !== 'alle' && !fasenMet.has(k))}
         {dagKeuzes.length > 0 && (() => {
           const i = dagKeuzes.indexOf(gekozenDag);
@@ -195,14 +202,11 @@ export default function TabCrew({ f, begin = {} }) {
           );
         })()}
         <button type="button" className={`pf-chip ${tekort ? 'aan' : ''}`} aria-pressed={tekort} onClick={() => setTekort((v) => !v)}>Enkel tekorten</button>
-        <label className="pf-zoek"><Icoon naam="zoek" maat={14} /><input value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Zoek een post, taak of zone" aria-label="Zoeken" style={{ border: 0, outline: 0, font: 'inherit', flex: 1, minWidth: 0, background: 'transparent' }} /></label>
-        <span style={{ flex: 1 }} />
-        {algemeenKnop}
-        <button type="button" className="t-knop" onClick={exporteer}>Exporteren</button>
-        {inst.event_id && <a className="t-knop hoofd" href={`${CREWDESK_URL}/admin/events/${inst.event_id}/planning`} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>Openen in Crewdesk</a>}
+        <label className="pf-zoek" style={{ flex: '1 1 220px', maxWidth: 380 }}><Icoon naam="zoek" maat={14} /><input value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Zoek een post, taak of zone" aria-label="Zoeken" style={{ border: 0, outline: 0, font: 'inherit', flex: 1, minWidth: 0, background: 'transparent' }} /></label>
+        </div>
       </div>
 
-      <div className="pf-raster vier">
+      <div className="pf-raster vier" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
         <div className="pf-kaart"><div className="pf-cijfer"><b>{eigen.length}</b><span>posten in {zones.length} {zones.length === 1 ? 'zone' : 'zones'}{extern.length ? ` · ${extern.length} uit Crewdesk` : ''}</span></div></div>
         <div className="pf-kaart"><div className="pf-cijfer"><b>{alleSlots.length}</b><span>tijdvakken, één shift per tijdvak</span></div></div>
         <div className="pf-kaart"><div className="pf-cijfer"><b>{totB}/{totN}</b><span>stewards ingepland{fase !== 'alle' ? ` · ${FASEN.find((x) => x[0] === fase)[1].toLowerCase()}` : ''}</span></div></div>
