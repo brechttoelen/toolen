@@ -30,7 +30,7 @@ function SlotChip({ it, s, partij = null }) {
   if (externVan(it)) {
     const k = partij?.kleur || '#B54708';
     return (
-      <div title={partij ? `${partij.naam}${externVan(it).rol ? ` · ${externVan(it).rol}` : ''}` : 'Externe partij'} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 8px', borderRadius: 6, background: `${k}1A`, boxShadow: `inset 3px 0 0 ${k}`, fontSize: 12.5 }}>
+      <div title={partij ? `${partij.naam}${externVan(it).rol ? ` · ${externVan(it).rol}` : ''}` : 'Externe partij'} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 8px', background: `${k}1A`, boxShadow: `inset 3px 0 0 ${k}`, fontSize: 12.5 }}>
         <span style={{ fontVariantNumeric: 'tabular-nums', color: zonderUren(s) ? '#9A5B00' : undefined }}>{zonderUren(s) ? 'Uren nog aan te vullen' : uren(s)}</span>
         <b style={{ color: k, fontVariantNumeric: 'tabular-nums' }}>{n}</b>
       </div>
@@ -38,7 +38,7 @@ function SlotChip({ it, s, partij = null }) {
   }
   if (st?.gewijzigd_na_verzenden) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '4px 8px', borderRadius: 6, background: '#FFF4E0', boxShadow: 'inset 0 0 0 1.5px #C77700', fontSize: 12.5 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '4px 8px', background: '#FFF4E0', boxShadow: 'inset 0 0 0 1.5px #C77700', fontSize: 12.5 }}>
         <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontVariantNumeric: 'tabular-nums' }}><span style={{ color: '#9A5B00' }}><Slotje /></span>{uren(s)}</span>
           <b style={{ color: '#9A5B00', fontVariantNumeric: 'tabular-nums' }}>{b}/{n}</b>
@@ -51,14 +51,14 @@ function SlotChip({ it, s, partij = null }) {
   }
   if (!st && zonderUren(s)) {
     return (
-      <div title="Uren nog aan te vullen: komt in Crewdesk zodra ze er zijn" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 8px', borderRadius: 6, background: '#FFF4E0', boxShadow: 'inset 0 0 0 1px #E8B86A', fontSize: 12.5, color: '#9A5B00' }}>
+      <div title="Uren nog aan te vullen: komt in Crewdesk zodra ze er zijn" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 8px', background: '#FFF4E0', boxShadow: 'inset 0 0 0 1px #E8B86A', fontSize: 12.5, color: '#9A5B00' }}>
         <span>Uren nog aan te vullen</span><b style={{ fontVariantNumeric: 'tabular-nums' }}>{n}</b>
       </div>
     );
   }
   const k = st ? kleurVan(b, n) : { tekst: 'var(--t-tekst-2)', vlak: 'var(--t-vlak-2)' };
   return (
-    <div title={st ? undefined : 'Nog niet in Crewdesk'} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 8px', borderRadius: 6, background: k.vlak, fontSize: 12.5 }}>
+    <div title={st ? undefined : 'Nog niet in Crewdesk'} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 8px', background: k.vlak, fontSize: 12.5 }}>
       <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontVariantNumeric: 'tabular-nums' }}>{st?.verzonden && <span style={{ color: 'var(--t-tekst-2)' }}><Slotje /></span>}{uren(s)}</span>
       <b style={{ color: k.tekst, fontVariantNumeric: 'tabular-nums' }}>{st ? `${b}/${n}` : n}</b>
     </div>
@@ -368,7 +368,7 @@ export default function TabCrew({ f, begin = {} }) {
                     <tr className="groep">
                       <td colSpan={kolommen}>
                         <span className="vastlabel" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                          {g.kleur && <span style={{ width: 10, height: 10, borderRadius: 2, background: g.kleur }} />}
+                          {g.kleur && <span style={{ width: 10, height: 10, background: g.kleur }} />}
                           <span style={{ color: 'var(--t-tekst)' }}>{g.naam}</span>
                           <span>{g.rijen.length} {g.rijen.length === 1 ? 'post' : 'posten'} · {tabPartij ? <span>{t.n} plaatsen</span> : <span style={{ color: kleurVan(t.b, t.n).tekst }}>{t.b}/{t.n} vrijwilligers</span>}</span>
                         </span>
@@ -412,8 +412,8 @@ export default function TabCrew({ f, begin = {} }) {
       )}
 
       {!tabPartij && <div className="pf-rij pf-stil" style={{ fontSize: 12.5, gap: 16 }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 12, height: 12, borderRadius: 3, background: '#E7F6EE' }} />volzet</span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 12, height: 12, borderRadius: 3, background: '#FFF4E0' }} />deels ingepland</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 12, height: 12, background: '#E7F6EE' }} />volzet</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 12, height: 12, background: '#FFF4E0' }} />deels ingepland</span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 12, height: 12, borderRadius: 3, background: '#FDECEC' }} />nog niemand</span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Slotje />verzonden: dag, uren en aantal liggen vast</span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 12, height: 12, borderRadius: 3, background: '#FFF4E0', boxShadow: 'inset 0 0 0 1.5px #C77700' }} />gewijzigd na verzenden</span>
