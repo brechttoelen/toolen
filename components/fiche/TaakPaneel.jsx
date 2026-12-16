@@ -17,6 +17,8 @@ import { Icoon } from '../maps/iconen';
 import { bevestig } from '../maps/dialoog';
 import { teamVan, wieVan, teamNaam, getypteNamen, onthoudNaam, uitvoerdersVan } from './team';
 import { locaties as locatiesVan, plekIndex, plekNaam } from './locaties';
+import { gekoppeld, zichtbareShiften, isoVan, crewVanDag } from './crewPlanning';
+import { CrewMetWie } from './CrewPlanning';
 
 export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige = null, volgende = null, instelOpen = false, nieuw = false, onLevering = null }) {
   const t = (f.d.taken || []).find((x) => x.id === taakId);
@@ -349,6 +351,22 @@ export default function TaakPaneel({ f, taakId, onSluit, naast = false, vorige =
             })()}
           </div>
         <MetWie t={t} s={s} persMap={persMap} collegas={[...team, ...andere.filter((p) => !p.leverancier_id)]} zetTeam={zetTeam} getypt={getypteNamen(f.d.taken)} />
+        {!t.voorbereiding && gekoppeld(f.plan) && (() => {
+          // Vrijwilligers uit Crewdesk per dag van de taak; wie die dag al aan een andere taak hangt, staat apart.
+          const sh = zichtbareShiften(f.plan);
+          const takenM = opId(f.d.taken || []);
+          const lijstD = dagen.map((d) => ({ d, iso: isoVan(f.plan, d.anker, d.dag), naam: dagNaam(f.plan, d.anker, d.dag) }));
+          const andereOp = (iso, eigen) => {
+            const m = new Map();
+            for (const d of f.d.taak_dagen || []) {
+              if (d.id === eigen || isoVan(f.plan, d.anker, d.dag) !== iso) continue;
+              const tt = takenM.get(d.taak_id); if (!tt) continue;
+              for (const x of crewVanDag(d).mensen) m.set(x.k, [...(m.get(x.k) || []), tt.titel]);
+            }
+            return m;
+          };
+          return <CrewMetWie f={f} dagen={lijstD} shiften={sh} andereOp={andereOp} />;
+        })()}
         <div className="pf-velden">
           <div className="pf-veldlabel" style={{ gridColumn: '1 / -1' }}><span className="t-label">Uitvoerder · firma's of vrije tekst</span>
             {(() => {

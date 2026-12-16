@@ -1268,3 +1268,64 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-crewopen { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, 1fr); margin: 0 16px; border: 1px solid var(--t-rand); border-radius: 10px; overflow: hidden; background: #fff; }
 .pf-crewopen .pf-rijkaart { flex: 1; grid-template-columns: 1fr; height: auto; min-height: 340px; border: 0; border-radius: 0; }
 @media (max-width: 900px) { .pf-crewopen { grid-template-columns: 1fr; } .pf-crewopen > div + div { border-left: 0 !important; border-top: 1px solid var(--t-rand); } }
+
+/* Vrijwilligers uit Crewdesk in de planning (CrewPlanning.jsx) */
+.pf-crewik { display: inline-flex; color: var(--t-blauw-donker); }
+.t-knop .pf-crewik { margin-right: 6px; }
+.pf-crewknop { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid var(--t-rand-2); background: #fff; font-size: 12.5px; color: var(--t-tekst); white-space: nowrap; }
+.pf-crewknop:hover { border-color: var(--t-blauw); }
+.pf-crewknop.aan { background: var(--t-blauw-zacht); border-color: var(--t-blauw); }
+.pf-crewknop:focus-visible { outline: 2px solid var(--t-blauw); outline-offset: 2px; }
+.pf-crewknop > span:not(.pf-crewik) { color: var(--t-tekst-2); font-weight: 400; }
+.pf-crewknop b { font-weight: 600; }
+.pf-crewknop b.let { color: #9A5B00; }
+.pf-crewknop b.ok { color: #1B7F4F; }
+.pf-crewknop .fout { color: #B42318 !important; }
+.pf-tabel tr.pf-crewrij td { padding: 0; background: #F5FAFF; border-bottom: 1px solid var(--t-rand); }
+.pf-crewstrook { padding: 12px 16px 14px 52px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+.pf-crewstrook .kop { display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; }
+.pf-crewstrook .kop span { color: var(--t-tekst-2); }
+.pf-crewstrook .blok { display: flex; flex-direction: column; gap: 6px; }
+.pf-crewstrook .lbl, .pf-crewlijst .lbl { font-size: 12px; font-weight: 600; color: var(--t-tekst-2); }
+.pf-crewstrook .lbl.let, .pf-crewlijst .lbl.let { color: #9A5B00; }
+.pf-crewlijst .lbl.ok { color: #1B7F4F; }
+.pf-crewstrook .chips, .pf-crewdag .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pf-crewchip { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border-radius: 14px; background: #fff; border: 1px solid var(--t-rand-2); font-size: 12.5px; }
+.pf-crewchip b { font-weight: 600; }
+.pf-crewchip span { color: var(--t-tekst-2); font-variant-numeric: tabular-nums; }
+.pf-crewchip.gekozen { background: var(--t-blauw-zacht); border-color: transparent; padding-right: 4px; }
+.pf-crewchip.weg { background: var(--t-let-op-zacht); }
+.pf-crewchip.weg span { color: #9A5B00; }
+.pf-crewchip button { all: unset; cursor: pointer; width: 22px; height: 22px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; color: var(--t-tekst-2); }
+.pf-crewchip button:hover { background: rgba(2, 32, 86, .08); }
+.pf-crewchip button:focus-visible { outline: 2px solid var(--t-blauw); }
+.pf-crewtaken { list-style: none; margin: 0; padding: 0; }
+.pf-crewtaken li { display: grid; grid-template-columns: minmax(160px, 240px) minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 5px 0; border-top: 1px solid var(--t-rand); }
+.pf-crewtaken small { color: var(--t-tekst-2); font-variant-numeric: tabular-nums; }
+.pf-crewwie { display: flex; align-items: center; gap: 5px; margin-top: 3px; font-size: 12.5px; color: var(--t-blauw-donker); }
+.pf-crewkeuze b { font-size: 14px; }
+.pf-crewopties { display: flex; flex-direction: column; }
+.pf-crewopties label { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--t-rand); cursor: pointer; }
+.pf-crewopties label > span { display: flex; flex-direction: column; }
+.pf-crewopties b { font-size: 13px; font-weight: 600; }
+.pf-crewopties small { color: var(--t-tekst-2); font-size: 12px; }
+.pf-crewmetwie { display: flex; flex-direction: column; gap: 10px; }
+.pf-crewdag { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--t-rand); border-radius: 10px; background: #fff; }
+.pf-crewdag .kop { display: flex; align-items: baseline; gap: 8px; }
+.pf-crewdag .kop span, .pf-crewdag .kop small { color: var(--t-tekst-2); }
+.pf-crewdag .acties { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pf-crewdag .aantal { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--t-tekst-2); }
+.pf-crewdag .aantal input { width: 60px; height: 30px; box-sizing: border-box; border: 1px solid var(--t-rand-2); border-radius: 8px; padding: 0 8px; font: inherit; text-align: right; color: var(--t-tekst); }
+.pf-crewlijst { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--t-rand); padding-top: 8px; }
+.pf-crewlijst .groep { display: flex; flex-direction: column; }
+.pf-crewlijst label { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--t-vlak-2); cursor: pointer; }
+.pf-crewlijst label > span { display: flex; flex-direction: column; }
+.pf-crewlijst label b { font-weight: 600; }
+.pf-crewlijst small { color: var(--t-tekst-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pf-crewlijst small.let { color: #9A5B00; }
+.pf-tabel tr.groep.dag .pf-crewknop { border-color: transparent; opacity: .95; }
+.pf-tabel tr.groep.dag .pf-crewknop.aan { background: #E7F2FD; opacity: 1; }
+.pf-tabel tr.groep.dag .pf-crewknop b { color: #0E1A33; font-size: 12.5px; }
+.pf-tabel tr.groep.dag .pf-crewknop b.let { color: #9A5B00; }
+.pf-tabel tr.groep.dag .pf-crewknop b.ok { color: #1B7F4F; }
+.pf-crewlijst .t-veld { width: 100%; box-sizing: border-box; }

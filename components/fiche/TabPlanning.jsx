@@ -19,6 +19,8 @@ import { leverInhoud } from '../maps/leverpunten';
 import { bevestig } from '../maps/dialoog';
 import { herkomstVan } from '../maps/stijl';
 import { wieVan, teamVan, uitvoerdersVan } from './team';
+import { gekoppeld, zichtbareShiften, isoVan, dagStand, plaatsenOpDag, mensenOpDag, crewTekst } from './crewPlanning';
+import { CrewKeuze, CrewDagKnop, CrewDagStrook } from './CrewPlanning';
 
 const opUur = (a, b) => String(a.uur || '99').localeCompare(String(b.uur || '99'));
 
@@ -55,6 +57,8 @@ export default function TabPlanning({ f, planId, naar }) {
   const [enkelOpen, setEnkelOpen] = useState(false);
   const [legeDagen, setLegeDagen] = useState(true);
   const [soortPop, setSoortPop] = useState(false); // pop-up: soorten instellen
+  // Vrijwilligers uit Crewdesk: welke dagen staan open (enkel op dit scherm).
+  const [crewOpen, setCrewOpen] = useState(() => new Set());
   // Verborgen soorten: een weergavekeuze op dit toestel (niet voor het hele event).
   const [soortWeg, setSoortWegRuw] = useState(() => new Set());
   const wegSleutel = `pf-soortweg:${f.plan?.id || ''}`;
@@ -157,6 +161,21 @@ export default function TabPlanning({ f, planId, naar }) {
   const periodeOp = (x) => perioden.filter((pd) => volgorde(plan, pd.van, x) <= 0 && volgorde(plan, x, pd.tot) <= 0
     && (soort === 'Alles' || pd.t.soort === soort) && !(pd.t.soort && soortWeg.has(pd.t.soort)) && (!q || past(pd.t.titel, pd.t.info, pd.t.waar_tekst)));
   const groepen = lijst.map((x) => ({ x, rijen: samenVol((perDag.get(x.k) || []).sort(opUur)) })).filter((g) => g.rijen.length || periodeOp(g.x).length || (legeDagen && !filterAan));
+
+  // Vrijwilligers uit Crewdesk: shiften van de gekozen taken, per dag de stand (wie vrij is, wie aan een taak hangt).
+  const crewAan = gekoppeld(plan);
+  const crewSh = crewAan ? zichtbareShiften(plan) : [];
+  const crewIso = (d) => isoVan(plan, d.anker, d.dag);
+  const crewCache = new Map();
+  const crewDag = (iso) => {
+    if (!iso || !crewSh.length) return null;
+    if (crewCache.has(iso)) return crewCache.get(iso);
+    const td = dagen.filter((d) => crewIso(d) === iso).map((d) => ({ d, t: takenMap.get(d.taak_id) })).filter((x) => x.t && !x.t.voorbereiding);
+    const v = { stand: dagStand(crewSh, iso, td), plaatsen: plaatsenOpDag(crewSh, iso), opDag: mensenOpDag(crewSh, iso) };
+    crewCache.set(iso, v);
+    return v;
+  };
+  const crewWie = (d) => { const iso = crewIso(d); const c = crewDag(iso); return crewTekst(d, c?.opDag || [], c?.stand.totaal || 0); };
   const openOp = (r) => (r.soort === 'taak' && r.d.status !== 'klaar') || (r.soort === 'levering' && r.l.status !== 'klaar') || (r.soort === 'volgroep' && r.rijen.some((x) => x.d.status !== 'klaar'));
   const takenTotaal = rijen.filter((r) => r.soort === 'taak');
   const nOpen = takenTotaal.filter((r) => r.d.status !== 'klaar').length;
@@ -466,7 +485,7 @@ export default function TabPlanning({ f, planId, naar }) {
           <td><StatusKeuze waarde={l.status} opties={STATUS_TAAK} uit={!f.schrijven} label="Status levering" onChange={(v) => f.wijzig('leveringen', l.id, { status: v })} /></td></tr>,
       ];
     }
-    const { t, d } = r; const w = waarTekst(t, f); const wie = wieTekst(t, d, f);
+    const { t, d } = r; const w = waarTekst(t, f); const wie = wieTekst(t, d, f); const cw = r.vervolg ? '' : crewWie(d);
     const meer = dagen.filter((x) => x.taak_id === t.id).length;
     
     return [
@@ -477,7 +496,7 @@ export default function TabPlanning({ f, planId, naar }) {
           <small>{[t.soort, t.relatie === 'afbraak' && 'afbraak', meer > 1 && `${meer} dagen`, ...levBijTaak(t).map((l) => `met ${momentNaam(l).toLowerCase()} ${l.lev?.naam || ''}`.trim())].filter(Boolean).join(' · ')}</small>
           </td>
         <td>{w.tekst ? <span className={w.verloren ? 'pf-let' : ''}>{w.tekst}{w.verloren && <small>koppeling met de kaart verloren</small>}</span> : <span className="pf-stil">–</span>}</td>
-        <td className={wie ? '' : 'pf-let'}>{wie || 'Niemand'}</td>
+        <td className={wie || cw ? '' : 'pf-let'}>{wie || (cw ? '' : 'Niemand')}{cw && <span className="pf-crewwie"><span className="pf-crewik" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20v-.5A6.5 6.5 0 0 1 15.5 19.5v.5" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7" /><path d="M18.5 14.5a6.5 6.5 0 0 1 3 5.5v.5" /></svg></span>{cw}</span>}</td>
         <td><StatusKeuze waarde={d.status} opties={STATUS_TAAK} label={`Status van ${t.titel}`} uit={!f.schrijven}
           onChange={(v) => f.wijzig('taak_dagen', d.id, { status: v, klaar_op: v === 'klaar' ? new Date().toISOString() : null })} /></td>
       </tr>,
@@ -530,6 +549,7 @@ export default function TabPlanning({ f, planId, naar }) {
           </div>}
         </span>
         {vandaagK && <span className="pf-knoppen"><button className="t-knop" onClick={() => naarDag(vandaagK)}>Vandaag</button></span>}
+        {crewAan && <CrewKeuze f={f} />}
       </>}
       {sub !== 'voorbereiding' && sub !== 'todo' && <div className="pf-vul" />}
       {lijstWeer && teplannen.length > 0 && (
@@ -593,6 +613,8 @@ export default function TabPlanning({ f, planId, naar }) {
                 const ids = rs.filter((r) => r.soort === 'taak').map((r) => r.d.id);
                 const alle = ids.length > 0 && ids.every((id) => sel.has(id));
                 const o = rs.filter(openOp).length; const fs = fase(plan, x.anker, x.dag);
+                const iso = x.datum ? isoVan(plan, x.anker, x.dag) : null; const cd0 = crewDag(iso);
+                const cd = cd0 && (cd0.stand.totaal || cd0.plaatsen.nodig) ? cd0 : null;
                 return [
                   gi > 0 && <tr key={`s${x.k}`} className="pf-dagruimte" aria-hidden="true"><td colSpan={6} /></tr>,
                   <tr key={`g${x.k}`} ref={(el) => { if (el) dagRij.current.set(x.k, el); else dagRij.current.delete(x.k); }} className={`groep dag ${fs} ${rs.length ? '' : 'leeg'} ${x.k === vandaagK ? 'vandaag' : ''}`}><td colSpan={6}>
@@ -601,9 +623,11 @@ export default function TabPlanning({ f, planId, naar }) {
                       <b>{dagNaam(plan, x.anker, x.dag)}</b><span>{FASE_NAAM[fs]}</span>{x.k === vandaagK && <span className="t-pil">Vandaag</span>}
                       {rs.length ? <span>{rs.length} {rs.length === 1 ? 'regel' : 'regels'}{o ? ` · ${o} open` : ''}</span> : <span>niets gepland</span>}
                       <span className="pf-vul" />
+                      {cd && <CrewDagKnop stand={cd.stand} plaatsen={cd.plaatsen} open={crewOpen.has(x.k)} onKlik={() => setCrewOpen((o) => { const n = new Set(o); if (n.has(x.k)) n.delete(x.k); else n.add(x.k); return n; })} />}
                       {f.schrijven && <button className="pf-dagplus" onClick={() => nieuweTaak(x.k)}><Icoon naam="plus" maat={14} /> taak</button>}
                     </span>
                   </td></tr>,
+                  cd && crewOpen.has(x.k) && <tr key={`c${x.k}`} className="pf-crewrij"><td colSpan={6}><CrewDagStrook f={f} iso={iso} shiften={crewSh} stand={cd.stand} onTaak={(id) => { setLevOpen(null); setOpen(id); }} /></td></tr>,
                   ...periodeOp(x).map((pd) => {
                     const n = lijst.findIndex((y) => y.k === sleutel(pd.tot.anker, pd.tot.dag)) - lijst.findIndex((y) => y.k === sleutel(pd.van.anker, pd.van.dag)) + 1;
                     const i = lijst.findIndex((y) => y.k === x.k) - lijst.findIndex((y) => y.k === sleutel(pd.van.anker, pd.van.dag)) + 1;
