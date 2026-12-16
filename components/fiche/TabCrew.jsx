@@ -198,12 +198,12 @@ export default function TabCrew({ f, begin = {} }) {
       ) : indeling === 'dag' ? (
         <PerDag f={f} rijen={rijen} dagen={dagen} open={open} setOpen={setOpen} zones={zones} wijzigPost={wijzigPost} />
       ) : (
-        <div className="pf-tabvak" style={{ maxHeight: 'none' }}>
+        <div className="pf-tabvak pf-crewtabel">
           <table className="pf-tabel" style={{ minWidth: 380 + dagen.length * 170 }}>
             <thead>
               <tr>
-                <th style={{ width: 34 }} aria-label="Openklappen" />
-                <th>Post</th>
+                <th className="vast1" style={{ width: 34 }} aria-label="Openklappen" />
+                <th className="vast2">Post</th>
                 {dagen.map((d) => <th key={d} style={{ minWidth: 150 }}>{dagLabel(d)}{dagSoort(plan, d) && dagSoort(plan, d) !== 'wedstrijd' ? <span className="pf-stil" style={{ fontWeight: 400 }}> · {dagSoort(plan, d)}</span> : null}</th>)}
                 <th className="getal">Totaal</th>
               </tr>
@@ -215,7 +215,7 @@ export default function TabCrew({ f, begin = {} }) {
                   <Fragment key={g.k}>
                     <tr className="groep">
                       <td colSpan={kolommen}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                        <span className="vastlabel" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                           {g.kleur && <span style={{ width: 10, height: 10, borderRadius: 2, background: g.kleur }} />}
                           <span style={{ color: 'var(--t-tekst)' }}>{g.naam}</span>
                           <span>{g.rijen.length} {g.rijen.length === 1 ? 'post' : 'posten'} · <span style={{ color: kleurVan(t.b, t.n).tekst }}>{t.b}/{t.n} stewards</span></span>
@@ -228,12 +228,12 @@ export default function TabCrew({ f, begin = {} }) {
                       return (
                         <Fragment key={r.it.id}>
                           <tr className={isOpen ? 'gekozen' : ''}>
-                            <td className="pf-pijlcel">
+                            <td className="pf-pijlcel vast1">
                               <button type="button" className="pf-pijl" aria-expanded={isOpen} aria-label={`${isOpen ? 'Sluiten' : 'Openen'}: ${r.it.naam || 'post'}`} title="Toon op de luchtfoto en bewerk" onClick={() => setOpen(isOpen ? null : r.it.id)}>
                                 <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
                               </button>
                             </td>
-                            <td>
+                            <td className="vast2">
                               <button type="button" className="pf-rijknop" onClick={() => setOpen(isOpen ? null : r.it.id)}>{r.it.naam || 'Post zonder naam'}</button>
                               <small>{r.it.velden.post.taak || 'Geen taak'}{indeling === 'taak' && r.zone ? ` · ${r.zone.naam}` : ''}</small>
                             </td>

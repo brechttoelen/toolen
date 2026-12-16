@@ -1338,3 +1338,13 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-crewdagkeuze { display: inline-flex; align-items: center; gap: 4px; }
 .pf-crewdagkeuze .t-knop { width: 34px; padding: 0; justify-content: center; }
 .pf-crewdagkeuze select { height: 36px; min-width: 150px; }
+/* Tab Crew, per zone of taak: postnaam links en de dagen bovenaan blijven staan bij scrollen */
+.pf-crewtabel .pf-tabel .vast1, .pf-crewtabel .pf-tabel .vast2 { position: sticky; z-index: 2; background: #fff; }
+.pf-crewtabel .pf-tabel .vast1 { left: 0; }
+.pf-crewtabel .pf-tabel .vast2 { left: 34px; min-width: 220px; max-width: 320px; box-shadow: inset -1px 0 0 var(--t-rand); }
+.pf-crewtabel .pf-tabel th.vast1, .pf-crewtabel .pf-tabel th.vast2 { z-index: 5; }
+.pf-crewtabel .pf-tabel tbody tr:hover td.vast1, .pf-crewtabel .pf-tabel tbody tr:hover td.vast2 { background: #FAFBFD; }
+.pf-crewtabel .pf-tabel tr.gekozen td.vast1, .pf-crewtabel .pf-tabel tr.gekozen td.vast2 { background: var(--t-blauw-zacht); }
+.pf-crewtabel .pf-tabel tr.groep .vastlabel { position: sticky; left: 16px; }
+.pf-crewtabel .pf-kaartrij .pf-crewopen { position: sticky; left: 0; max-width: min(1300px, calc(100vw - 120px)); }
+.pf-crewtabel .pf-tabel tr.groep td { z-index: 3; }
