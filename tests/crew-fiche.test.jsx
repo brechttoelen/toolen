@@ -142,3 +142,14 @@ describe('algemene post op de kaart', () => {
     expect(JSON.stringify(r)).toContain('Kaartpost');
   });
 });
+
+describe('zone maken vanuit de fiche', () => {
+  it('knop + Zone en lege zones zichtbaar', () => {
+    const leeg = { id: 'zl', naam: 'Algemeen Event', kleur: '#7C3AED', map: 'Crew', volgorde: 9 };
+    const h = renderToStaticMarkup(<TabCrew f={{ ...f, lagen: [...f.lagen, leeg], laagMaak: vi.fn() }} />);
+    expect(h).toContain('+ Zone');
+    expect(h).toContain('Algemeen Event');
+    expect(h).toContain('Nog geen posten');
+    expect(h).toContain('maak hier een algemene post');
+  });
+});

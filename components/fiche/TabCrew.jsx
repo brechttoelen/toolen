@@ -9,7 +9,7 @@ import RijKaart from './RijKaart';
 import { Paneel } from './gedeeld';
 import { CrewDetail } from '../maps/CrewPaneel';
 import { vraagTekst, bevestig } from '../maps/dialoog';
-import { CREWDESK_URL, crewInst, crewZones, dagLabel, dagSoort, isAlgemeen, isPost, slotStand, wasTekst, zonderUren, urenTekst } from '../maps/crew';
+import { CREW_MAP, CREW_KLEUREN, CREWDESK_URL, crewInst, crewZones, dagLabel, dagSoort, isAlgemeen, isPost, slotStand, wasTekst, zonderUren, urenTekst } from '../maps/crew';
 
 const FASEN = [['alle', 'Alles'], ['opbouw', 'Opbouw'], ['wedstrijd', 'Wedstrijd'], ['afbouw', 'Afbouw']];
 const INDELING = [['zone', 'Per zone'], ['taak', 'Per taak'], ['dag', 'Per dag']];
@@ -112,6 +112,8 @@ export default function TabCrew({ f, begin = {} }) {
       else if (r.it.extern) voeg('crewdesk', 'Uit Crewdesk · zonder post', '#16A34A', r);
       else voeg(r.zone ? `z:${r.zone.id}` : 'z:', r.zone?.naam || 'Buiten een zone', r.zone?.kleur || null, r);
     }
+    // Zones zonder posten ook tonen (zonder filters), zodat een nieuwe zone meteen zichtbaar is.
+    if (indeling === 'zone' && fase === 'alle' && !gekozenDag && !q && !tekort) for (const z of zones) if (!m.has(`z:${z.id}`)) m.set(`z:${z.id}`, { k: `z:${z.id}`, naam: z.naam, kleur: z.kleur, rijen: [], zoneId: z.id });
     const lijst = [...m.values()];
     if (indeling === 'taak') lijst.sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
     else lijst.sort((a, b) => (VOORAAN[a.k] ?? 9) - (VOORAAN[b.k] ?? 9) || (zones.findIndex((z) => `z:${z.id}` === a.k) + 1 || 999) - (zones.findIndex((z) => `z:${z.id}` === b.k) + 1 || 999));
@@ -145,11 +147,11 @@ export default function TabCrew({ f, begin = {} }) {
 
   // Algemene post: shiften zonder plek op de kaart (bv. Algemeen, Op- en afbouw). Crewdesk maakt er gewone shiften van,
   // zonder kaartpunt; de zone bepaalt de locatie in Crewdesk.
-  const nieuwAlgemeen = async () => {
+  const nieuwAlgemeen = async (zoneId = null) => {
     const naam = await vraagTekst('Naam, bv. Algemeen of Op- en afbouw', 'Algemeen', { titel: 'Shiften zonder plek op de kaart', ok: 'Maken' });
     if (!naam || !naam.trim()) return;
     const it = await f.postMaak({
-      naam: naam.trim(), laag_id: zones[0]?.id || null,
+      naam: naam.trim(), laag_id: (typeof zoneId === 'string' && zoneId) || zones[0]?.id || null,
       geometrie: { type: 'Point', coordinates: Array.isArray(plan.centrum) ? plan.centrum : [4.4, 50.9] },
       stijl: { icoon: 'f-persoon', label: true },
       velden: { post: { algemeen: true, taak_id: null, taak: null, slots: [] } },
@@ -157,7 +159,15 @@ export default function TabCrew({ f, begin = {} }) {
     // Meteen zichtbaar en open: filters weg, rechts het paneel om dagen, uren en aantallen in te vullen.
     if (it) { setIndeling((x) => (x === 'dag' ? 'zone' : x)); setFase('alle'); setDag(''); setZoek(''); setTekort(false); setOpen(it.id); }
   };
-  const algemeenKnop = f.schrijven && <button type="button" className="t-knop" onClick={nieuwAlgemeen} title="Shiften zonder plek op de kaart, bv. Algemeen of Op- en afbouw">+ Algemene post</button>;
+  // Nieuwe zone (laag in de map Crew), zoals op de kaart; in Crewdesk wordt het een locatie van het event.
+  const nieuweZone = async () => {
+    const n = await vraagTekst('Naam van de nieuwe zone', `Zone ${zones.length + 1}`, { titel: 'Nieuwe zone', ok: 'Maken' });
+    if (!n || !n.trim()) return;
+    const l = await f.laagMaak({ naam: n.trim(), map: CREW_MAP, kleur: CREW_KLEUREN[zones.length % CREW_KLEUREN.length], volgorde: (f.lagen || []).length });
+    if (l) { setIndeling('zone'); setFase('alle'); setDag(''); setZoek(''); setTekort(false); }
+  };
+  const zoneKnop = f.schrijven && <button type="button" className="t-knop" onClick={nieuweZone} title="Een zone (locatie in Crewdesk) voor posten op de kaart of algemene posten">+ Zone</button>;
+  const algemeenKnop = f.schrijven && <button type="button" className="t-knop" onClick={() => nieuwAlgemeen()} title="Shiften zonder plek op de kaart, bv. Algemeen of Op- en afbouw">+ Algemene post</button>;
 
   if (!posten.length) {
     return (
@@ -185,6 +195,7 @@ export default function TabCrew({ f, begin = {} }) {
         <div className="pf-rij" style={{ gap: 10 }}>
           {seg(INDELING, indeling, setIndeling, 'Indeling')}
           <span style={{ flex: 1 }} />
+          {zoneKnop}
           {algemeenKnop}
           <button type="button" className="t-knop" onClick={exporteer}>Exporteren</button>
           {inst.event_id && <a className="t-knop hoofd" href={`${CREWDESK_URL}/admin/events/${inst.event_id}/planning`} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>Openen in Crewdesk</a>}
@@ -224,7 +235,7 @@ export default function TabCrew({ f, begin = {} }) {
           : <span>Nog niet gekoppeld aan Crewdesk. Koppel het plan op de kaartpagina van het event in Crewdesk; dan worden de tijdvakken shifts.</span>}
       </div>
 
-      {!rijen.length ? (
+      {!rijen.length && !(indeling === 'zone' && groepen.length) ? (
         <div className="pf-kaart"><span className="pf-stil">Geen posten {tekort ? 'met een tekort ' : ''}{q ? `voor "${zoek.trim()}" ` : ''}{fase !== 'alle' ? `op de ${FASEN.find((x) => x[0] === fase)[1].toLowerCase()}dagen` : ''}.</span></div>
       ) : indeling === 'dag' ? (
         <PerDag f={f} rijen={rijen} dagen={dagen} open={open} setOpen={setOpen} zones={zones} wijzigPost={wijzigPost} />
@@ -253,6 +264,11 @@ export default function TabCrew({ f, begin = {} }) {
                         </span>
                       </td>
                     </tr>
+                    {!g.rijen.length && (
+                      <tr><td colSpan={kolommen}><span className="vastlabel pf-stil" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, paddingLeft: 40 }}>
+                        Nog geen posten. Zet er een op de kaart in de werkplek Crew{f.schrijven && g.zoneId ? <>, of <button type="button" className="pf-link" onClick={() => nieuwAlgemeen(g.zoneId)}>maak hier een algemene post</button></> : ''}.
+                      </span></td></tr>
+                    )}
                     {g.rijen.map((r) => {
                       const isOpen = open === r.it.id;
                       const k = kleurVan(r.b, r.n);

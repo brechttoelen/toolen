@@ -176,6 +176,15 @@ export function useFiche(planId) {
     setSt((s) => ({ ...s, items: [...s.items, r.data] }));
     return r.data;
   }, [meld]);
+  // Een laag maken vanuit de fiche (bv. een Crew-zone).
+  const laagMaak = useCallback(async (rij) => {
+    const plan = planRef.current;
+    if (!plan) return null;
+    const r = await maps().from('lagen').insert({ plan_id: plan.id, ...rij }).select().single();
+    if (r.error) { meld(foutTekst(r.error)); return null; }
+    setSt((s) => ({ ...s, lagen: s.lagen.some((x) => x.id === r.data.id) ? s.lagen : [...s.lagen, r.data] }));
+    return r.data;
+  }, [meld]);
   const postWis = useCallback(async (id) => {
     setSt((s) => ({ ...s, items: s.items.filter((x) => x.id !== id) }));
     const r = await maps().from('items').delete().eq('id', id);
@@ -230,7 +239,7 @@ export function useFiche(planId) {
   };
   // Eén deel van een tabel opnieuw ophalen (bv. de koppelingen van één taak nadat de kaart ernaast ze wijzigde).
   const ververs = async (t, kolom, waarde) => { const r = await maps().from(t).select('*').eq(kolom, waarde); if (!r.error) zet(t, (rijen) => [...rijen.filter((x) => x[kolom] !== waarde), ...(r.data || []).filter((x) => !gewist.current.has(x.id))]); };
-  return { ...st, schrijven: magSchrijven(st.profiel), melding, meld, herlaad: laad, ververs, voegToe, wijzig, wis, planWijzig, itemWijzig, postWijzig, postMaak, postWis, herkomstZet, soortKleurZet, soortenWijzig, soortZet, soortHernoem, rpc };
+  return { ...st, schrijven: magSchrijven(st.profiel), melding, meld, herlaad: laad, ververs, voegToe, wijzig, wis, planWijzig, itemWijzig, postWijzig, postMaak, postWis, laagMaak, herkomstZet, soortKleurZet, soortenWijzig, soortZet, soortHernoem, rpc };
 }
 
 // Hulp: lijst → map op id.
