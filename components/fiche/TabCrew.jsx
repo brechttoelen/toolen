@@ -371,7 +371,7 @@ function PostPaneel({ f, it, zones, wijzigPost, onSluit }) {
             ? <p className="pf-stil" style={{ margin: 0 }}>Shiften zonder plek op de kaart. Vul hieronder de dagen, uren en aantallen in: Crewdesk maakt er gewone shiften van op de locatie van de zone.</p>
             : (
               <div className="pf-crewpaneel-kaart">
-                <div style={{ height: 220, display: 'flex' }}><RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={[it.id]} zonderLijst /></div>
+                <div className="pf-crewpaneel-luchtfoto"><RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={[it.id]} zonderLijst /></div>
                 <a className="t-knop klein" href={`/maps/${f.plan.id}?item=${it.id}`} style={{ textDecoration: 'none', alignSelf: 'flex-start' }}>Verplaatsen op de kaart</a>
               </div>
             )}

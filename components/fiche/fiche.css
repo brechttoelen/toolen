@@ -1352,5 +1352,6 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-crewfilters { padding-top: 10px; border-top: 1px solid var(--t-rand); }
 .pf-crewpaneel { display: flex; flex-direction: column; gap: 14px; }
 .pf-crewpaneel-kaart { display: flex; flex-direction: column; gap: 8px; }
-.pf-crewpaneel-kaart > div { border: 1px solid var(--t-rand); border-radius: 10px; overflow: hidden; }
+.pf-crewpaneel-luchtfoto { width: 100%; height: 220px; }
+.pf-crewpaneel-luchtfoto .pf-rijkaart { width: 100%; height: 100%; grid-template-columns: minmax(0, 1fr); }
 .pf-crewpaneel-detail { margin: 0 -20px; border-top: 1px solid var(--t-rand); }
