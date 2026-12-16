@@ -83,6 +83,7 @@ export function Kaart({ plan, punten, lijnen = [], sleutel, onKies = null, vol =
     for (const p of punten) {
       const el = document.createElement(onKies && p.id ? 'button' : 'div'); el.className = `dl-stbol${p.groot ? ' groot' : ''}`; el.textContent = p.t;
       if (p.titel) el.title = p.titel;
+      if (p.kleur) el.style.background = p.kleur;
       if (onKies && p.id) { el.type = 'button'; el.setAttribute('aria-label', p.titel || p.t); el.addEventListener('click', () => onKies(p.id)); }
       x.markers.push(new x.maplibregl.Marker({ element: el }).setLngLat(p.c).addTo(x.map));
     }

@@ -67,6 +67,8 @@ export function crewOverzicht(items, lagen) {
     posten += 1;
     const g = perZone.get(it.laag_id) || los;
     g.posten.push(it);
+    // Een post van een externe partij telt niet mee in de bezetting van eigen crew (geen shiften in Crewdesk).
+    if (it.velden.post.extern?.sl) { g.extern = (g.extern || 0) + 1; continue; }
     for (const s of it.velden.post.slots || []) {
       const st = slotStand(it, s.id);
       const n = Number(s.aantal) || 0; const b = Number(st?.bezet) || 0;

@@ -150,7 +150,7 @@ const zaalNaam = (t) => String(t || '').replace(/\s*\([^)]*m²\)\s*$/, '').trim(
 const SMAL_MAX = 1024;
 export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, veldpunten = null, onPunt = null, onPuntWijzig = null, host, verdiepingen, verd, onVerd, onNieuweVerdieping, onderlegger, items, elementen, elementenMap, schrijven,
   onMaak, onWijzig, onVerwijder, onGrondplan, onPassen, onOnderlegger, onSluit, onMaakElement, onWijzigElement, onHost, fasen = [], actieveFase = null, onFase, onOngedaan, doeken = [], taal = 'nl', fotosVast = null, merk = null, autoPdf = false, onPdfKlaar, beginCamera = null, beginCameraBeeld = null, onDeelCamera = null,
-  stroom = null, vast = [], onKabelBuiten = null, planInfo = null, fiche = false, beginSel = null, beginPaneel = null, crewZones = null, crew = null }) {
+  stroom = null, vast = [], onKabelBuiten = null, planInfo = null, fiche = false, beginSel = null, beginPaneel = null, crewZones = null, crew = null, crewPartijen = null, crewRollen = undefined }) {
   // Werkplek Crew (zoals op de kaart): enkel stewardposten zijn te kiezen en te verschuiven, de dagfilter geldt,
   // en meerdere posten plan je in één keer. Al de rest ligt vast.
   const crewModus = !!crew;
@@ -2814,7 +2814,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
                       {(een.soort === 'tekst' || een.soort !== 'punt') && (
                         <label className="fm-veld">{een.soort === 'tekst' ? 'Tekst' : 'Naam'}<input key={`nm${een.id}`} defaultValue={een.naam || ''} onBlur={(e) => { const v = e.target.value.trim(); if (v !== (een.naam || '')) onWijzig(een.id, { naam: v || null }); }} onKeyDown={enterBlur} /></label>
                       )}
-                      {een.velden?.post && <div style={{ margin: '0 -12px' }}><CrewDetail key={een.id} plan={planInfo} item={een} schrijven={schrijven} onWijzigItem={onWijzig} zones={crewZones} /></div>}
+                      {een.velden?.post && <div style={{ margin: '0 -12px' }}><CrewDetail key={een.id} plan={planInfo} item={een} schrijven={schrijven} onWijzigItem={onWijzig} zones={crewZones} partijen={crewPartijen} rollen={crewRollen} /></div>}
                       {!een.velden?.punt && opmaakKaart(een)}
                       {getekend(een) && een.soort !== 'tekst' && zijdenKaart(een)}
                       {een.soort !== 'tekst' && !een.velden?.punt && vormKaart(een)}

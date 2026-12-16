@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Icoon } from './iconen';
 import { useSluitBuiten, vraagTekst, bevestig } from './dialoog';
+import { externVan, externPatch, vrijeKleur, STD_ROLLEN } from './crewExtern';
 import { CREWDESK_URL, NAAM_STATUS, naamTekst, wasTekst, dagSoort, leesKlembord, plakBezetting, volgKlembord, zetKlembord, CREW_KLEUREN, crewInst, crewOverzicht, dagLabel, dagGeldig, nieuwSlotId, normTijd, overNacht, planDagen, slotLabel, slotStand, slotVast, zonderUren, urenTekst, volgendeDag, gedeeldeSlots, voegSlotToe, wijzigGedeeld } from './crew';
 
 const G = '#5B6472'; const L = '#E4E7EC'; const ROOD = '#B42318'; const ORANJE = '#B54708';
@@ -212,7 +213,11 @@ export function ZoneChip({ lagen, items, actieveLaag, onKies, onNieuw }) {
 }
 
 // Detail van één post (rechts).
-export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null, scrollNaar = true }) {
+/**
+ * partijen (optioneel): { lijst: [{ id, naam, kleur }], nieuw: async (naam) => id } — externe partijen (leveranciers van
+ * de site). Zonder partijen is er geen keuze en is elke post van eigen crew. rollen: keuzelijst voor de rol van de partij.
+ */
+export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null, scrollNaar = true, partijen = null, rollen = STD_ROLLEN }) {
   const klembord = useKlembord();
   // Bij openen of aanmaken meteen naar de naam van de post scrollen (het paneel heeft erboven nog de itemgegevens);
   // een nieuwe post zonder naam krijgt meteen de cursor in het naamveld.
@@ -236,6 +241,36 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null, 
   const dagen = planDagen(plan);
   const [vrij, setVrij] = useState({});
   const zet = (patch) => onWijzigItem(item.id, { velden: { ...(item.velden || {}), post: { ...post, ...patch } } });
+  // Externe partij: geen shiften in Crewdesk, dus ook geen stand of vergrendeling uit Crewdesk.
+  const ext = externVan(item);
+  const [kiesExtern, setKiesExtern] = useState(false);
+  const partij = ext ? partijen?.lijst?.find((p) => p.id === ext.sl) || null : null;
+  const standVan = (id) => (ext ? null : slotStand(item, id));
+  const vastVan = (s) => !ext && slotVast(item, s);
+  const ingepland = ext ? 0 : slots.reduce((t, s) => t + (Number(slotStand(item, s.id)?.bezet) || 0), 0);
+  const naarExtern = async (slId, rol = null) => {
+    if (!slId) return;
+    if (!ext && ingepland > 0 && !(await bevestig(`Op deze post ${ingepland === 1 ? 'staat 1 vrijwilliger' : `staan ${ingepland} vrijwilligers`} ingepland. Die shiften blijven in Crewdesk staan met een vlag; lege shiften verdwijnen.`, { titel: 'Naar een externe partij', ok: 'Toch wijzigen', gevaar: true }))) return;
+    const p = partijen?.lijst?.find((x) => x.id === slId);
+    // Een partij zonder kleur krijgt er nu een: de eerste die nog vrij is.
+    let kleur = p?.crew_kleur || null;
+    if (!kleur) { kleur = vrijeKleur(partijen?.lijst); partijen?.zetKleur?.(slId, kleur); }
+    const patch = externPatch(item, { sl: slId, rol: rol ?? ext?.rol ?? rollen[0] ?? null }, kleur);
+    setKiesExtern(false);
+    if (patch) onWijzigItem(item.id, patch);
+  };
+  const naarEigen = () => { setKiesExtern(false); const patch = externPatch(item, null); if (patch) onWijzigItem(item.id, patch); };
+  const nieuwePartij = async () => {
+    const naam = await vraagTekst('Naam van de partij (bv. de securityfirma). Ze komt bij de leveranciers van deze site.', '', { titel: 'Nieuwe partij', ok: 'Toevoegen' });
+    if (!naam?.trim()) return;
+    const id = await partijen?.nieuw?.(naam.trim());
+    if (id) naarExtern(id);
+  };
+  const nieuweRol = async () => {
+    const r = await vraagTekst('Naam van de rol, bv. Security agent of Brandwacht.', '', { titel: 'Nieuwe rol', ok: 'Toevoegen' });
+    if (r?.trim() && ext) naarExtern(ext.sl, r.trim());
+  };
+  const externKeuze = ext || kiesExtern;
   const zetSlot = (id, patch) => zet({ slots: slots.map((s) => (s.id === id ? { ...s, ...patch } : s)) });
   const nieuw = () => {
     // Zelfde uren als het laatste tijdvak, op de volgende dag (zo zet je snel een reeks dagen).
@@ -252,8 +287,8 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null, 
     zet({ slots: [...slots, { id: nieuwSlotId(), dag, van: '', tot: '', aantal: laatste?.aantal || 1 }] });
   };
   const weg = async (s) => {
-    const st = slotStand(item, s.id);
-    if (slotVast(item, s)) return;
+    const st = standVan(s.id);
+    if (vastVan(s)) return;
     if (st?.bezet && !(await bevestig(`Op dit tijdvak staan ${st.bezet} ${st.bezet === 1 ? 'vrijwilliger' : 'vrijwilligers'} ingepland. Crewdesk behoudt de shift en zet er een vlag op.`, { titel: 'Tijdvak verwijderen', ok: 'Verwijderen', gevaar: true }))) return;
     zet({ slots: slots.filter((x) => x.id !== s.id) });
   };
@@ -273,20 +308,58 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null, 
               {zones.map((z) => <option key={z.id} value={z.id}>{z.naam}</option>)}
             </select></label>
         )}
-        <label style={label}>Taak in Crewdesk{!taken.length && ' (de lijst verschijnt zodra het plan in Crewdesk gekoppeld is)'}
+        {partijen && (
+          <div style={label}>Wie bemant deze post?
+            <div role="group" aria-label="Wie bemant deze post" style={{ display: 'flex', border: '1px solid #101828' }}>
+              {[['eigen', 'Eigen crew', 'gebruiker'], ['extern', 'Externe partij', 'schild']].map(([k, t, ik]) => {
+                const aan = k === 'extern' ? externKeuze : !externKeuze;
+                return <button key={k} type="button" disabled={!schrijven} aria-pressed={aan} onClick={() => { if (k === 'eigen') naarEigen(); else if (!ext) setKiesExtern(true); }}
+                  style={{ flex: 1, height: 30, border: 0, font: 'inherit', fontSize: 12.5, fontWeight: aan ? 600 : 500, background: aan ? '#101828' : '#fff', color: aan ? '#fff' : '#101828', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: schrijven ? 'pointer' : 'default' }}>
+                  <Icoon naam={ik} maat={14} />{t}</button>;
+              })}
+            </div>
+          </div>
+        )}
+        {partijen && externKeuze && (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 8 }}>
+              <label style={label}>Partij
+                <span style={{ position: 'relative', display: 'block' }}>
+                  {partij && <span aria-hidden style={{ position: 'absolute', left: 9, top: 11, width: 10, height: 10, borderRadius: 5, background: partij.kleur }} />}
+                  <select style={{ ...veld, paddingLeft: partij ? 26 : 8 }} disabled={!schrijven} value={ext?.sl || ''} onChange={(e) => { if (e.target.value === '__nieuw') { nieuwePartij(); return; } naarExtern(e.target.value); }}>
+                    {!ext && <option value="">Kies een partij</option>}
+                    {ext && !partij && <option value={ext.sl}>Onbekende partij</option>}
+                    {(partijen.lijst || []).map((p) => <option key={p.id} value={p.id}>{p.naam}</option>)}
+                    {partijen.nieuw && <option value="__nieuw">+ Nieuwe partij…</option>}
+                  </select>
+                </span></label>
+              <label style={label}>Rol
+                <select style={veld} disabled={!schrijven || !ext} value={ext?.rol || ''} onChange={(e) => { if (e.target.value === '__nieuw') { nieuweRol(); return; } naarExtern(ext.sl, e.target.value || null); }}>
+                  <option value="">Geen rol</option>
+                  {[...new Set([...(ext?.rol ? [ext.rol] : []), ...rollen])].map((r) => <option key={r} value={r}>{r}</option>)}
+                  <option value="__nieuw">+ Nieuwe rol…</option>
+                </select></label>
+            </div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '8px 10px', background: '#FEF0E0', color: ORANJE, fontSize: 12 }}>
+              <Icoon naam="schild" maat={14} />
+              <span>{ext ? `Geen shiften in Crewdesk. Deze post komt in de briefing van ${partij?.naam || 'de partij'}.` : 'Kies de partij die deze post bemant. Crewdesk maakt er dan geen shiften meer voor.'}</span>
+            </div>
+          </>
+        )}
+        {!externKeuze && <label style={label}>Taak in Crewdesk{!taken.length && ' (de lijst verschijnt zodra het plan in Crewdesk gekoppeld is)'}
           {taken.length
             ? <select style={veld} disabled={!schrijven} value={post.taak_id || ''} onChange={(e) => { const t = taken.find((x) => x.id === e.target.value); zet({ taak_id: t?.id || null, taak: t?.naam || null }); }}>
                 <option value="">Kies een taak</option>
                 {taken.map((t) => <option key={t.id} value={t.id}>{t.ouder ? `\u00A0\u00A0\u00A0${t.naam}` : t.naam}</option>)}
               </select>
             : <BewaarVeld style={veld} disabled={!schrijven} placeholder="Taak" waarde={post.taak || ''} wacht={700} onBewaar={(t) => { const v = t.trim(); if ((post.taak || '') !== v) zet({ taak: v || null }); }} />}
-        </label>
+        </label>}
       </div>
       <div style={kop}><span style={{ flex: 1, whiteSpace: 'nowrap' }}>Bezetting{slots.length ? ` · ${slots.length}` : ''}</span>
         {schrijven && <><button type="button" style={kopKnop} onClick={nieuw}>+ Tijdvak</button><button type="button" style={kopKnop} title="Een dag erbij zonder uren: die vul je later in" onClick={nieuwZonderUren}>+ Dag zonder uren</button></>}
       </div>
       {slots.map((s) => {
-        const st = slotStand(item, s.id); const vast = slotVast(item, s) || !schrijven;
+        const st = standVan(s.id); const vast = vastVan(s) || !schrijven;
         return (
           <div key={s.id} style={{ padding: '10px 12px', borderTop: '1px solid #EEF0F3', borderLeft: st?.gewijzigd_na_verzenden || zonderUren(s) ? `3px solid ${ORANJE}` : undefined, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr 0.8fr', gap: 6 }}>
@@ -321,20 +394,21 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null, 
               </div>
             )}
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12, color: G }}>
-              {st ? <span><Bezetting bezet={Number(st.bezet) || 0} nodig={Number(s.aantal) || 0} /> ingepland in Crewdesk</span> : zonderUren(s) ? <span style={{ color: ORANJE, fontWeight: 600 }}>Uren nog aan te vullen · komt in Crewdesk zodra ze er zijn</span> : <span>Nog niet in Crewdesk</span>}
+              {ext ? <span style={{ color: ORANJE }}>{s.aantal || 0} × {ext.rol || 'plaats'} · {partij?.naam || 'externe partij'}{zonderUren(s) ? ' · uren nog aan te vullen' : ''}</span>
+                : st ? <span><Bezetting bezet={Number(st.bezet) || 0} nodig={Number(s.aantal) || 0} /> ingepland in Crewdesk</span> : zonderUren(s) ? <span style={{ color: ORANJE, fontWeight: 600 }}>Uren nog aan te vullen · komt in Crewdesk zodra ze er zijn</span> : <span>Nog niet in Crewdesk</span>}
               {overNacht(s) && <span>· loopt door tot de volgende dag</span>}
               {st?.verzonden && !s.toch_wijzigen && <span style={{ color: ROOD, fontWeight: 600 }}>· verzonden, vast</span>}
               {s.toch_wijzigen && <span style={{ color: ORANJE, fontWeight: 600 }}>· wordt gewijzigd na verzenden</span>}
               {st?.gewijzigd_na_verzenden && <span style={{ color: ORANJE, fontWeight: 600 }}>· gewijzigd na verzenden{st.was ? `, was ${wasTekst(st.was)}` : ''}{st.opnieuw ? ` · ${st.opnieuw} ${st.opnieuw === 1 ? 'moet' : 'moeten'} opnieuw bevestigen` : ''}</span>}
               <span style={{ flex: 1 }} />
               {st?.shift_id && crewInst(plan).event_id && <a href={`${CREWDESK_URL}/admin/events/${crewInst(plan).event_id}/shifts/${st.shift_id}`} target="_blank" rel="noreferrer" style={{ fontSize: 12, fontWeight: 600, color: '#0E7490' }}>Openen in Crewdesk</a>}
-              {schrijven && slotVast(item, s) && <button type="button" style={{ ...knop, height: 26, fontSize: 12 }} onClick={() => toch(s)}>Toch wijzigen</button>}
-              {schrijven && !slotVast(item, s) && <button type="button" style={{ ...knop, height: 26, fontSize: 12, color: ROOD }} onClick={() => weg(s)}>Verwijderen</button>}
+              {schrijven && vastVan(s) && <button type="button" style={{ ...knop, height: 26, fontSize: 12 }} onClick={() => toch(s)}>Toch wijzigen</button>}
+              {schrijven && !vastVan(s) && <button type="button" style={{ ...knop, height: 26, fontSize: 12, color: ROOD }} onClick={() => weg(s)}>Verwijderen</button>}
             </div>
           </div>
         );
       })}
-      {!slots.length && <div style={{ padding: '8px 12px', color: G, borderTop: '1px solid #EEF0F3' }}>Nog geen tijdvak. Voeg er een toe: per tijdvak maakt Crewdesk een shift.</div>}
+      {!slots.length && <div style={{ padding: '8px 12px', color: G, borderTop: '1px solid #EEF0F3' }}>{ext ? 'Nog geen tijdvak. Voeg er een toe: het komt in de briefing van de partij.' : 'Nog geen tijdvak. Voeg er een toe: per tijdvak maakt Crewdesk een shift.'}</div>}
       {schrijven && slots.length > 0 && <div style={{ padding: 12, borderTop: `1px solid ${L}`, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" style={knop} disabled={!slots.length} title="Tijdvakken en taak kopiëren om ze op een andere post te plakken" onClick={() => zetKlembord(item)}>Kopieer bezetting</button>
       </div>}
@@ -345,7 +419,7 @@ export function CrewDetail({ plan, item, schrijven, onWijzigItem, zones = null, 
       </div>}
       {slots.length > 0 && <div style={{ padding: '0 12px 12px', color: G, fontSize: 12 }}>{slots.map(slotLabel).join(' · ')}</div>}
       <div style={{ padding: 12, borderTop: `1px solid ${L}`, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <label style={label}>Instructie voor de vrijwilliger
+        <label style={label}>{ext ? 'Instructie voor de partij (staat in de briefing)' : 'Instructie voor de vrijwilliger'}
           <BewaarVeld textarea style={{ ...veld, height: 64, padding: 8, resize: 'vertical' }} disabled={!schrijven} waarde={post.instructie || ''} wacht={900} onBewaar={(t) => { const v = t.trim(); if ((post.instructie || '') !== v) zet({ instructie: v || null }); }} /></label>
       </div>
     </div>

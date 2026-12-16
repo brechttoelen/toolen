@@ -3,6 +3,7 @@
 import { containerHoofd } from './containerbouw';
 import WaterOverzicht from './WaterOverzicht';
 import { CrewOverzicht, CrewDetail, ZoneChip } from './CrewPaneel';
+import { usePartijen, rollenVan } from './crewExtern';
 import { crewOverzicht, crewZones, isPost as isCrewPost, CREW_MAP, CREW_KLEUREN, nieuwSlotId, postOpDag } from './crew';
 import InBeeldPaneel, { InBeeldDetail, InBeeldCamera } from './InBeeldPaneel';
 import { cameraBeeld, cameraGeojson } from './inbeeldcamera';
@@ -237,6 +238,8 @@ export default function Editor({ planId }) {
   const [profiel, setProfiel] = useState(null);
   const mijnIdRef = useRef(null); mijnIdRef.current = profiel?.id || null;
   const [plan, setPlan] = useState(null);
+  // Crew: externe partijen (leveranciers van de site) die een post kunnen bemannen.
+  const crewPartijen = usePartijen(plan?.id ? plan : null);
   // lagenRuw = zoals in de databank; lagen = met de eigen keuze voor tonen of verbergen erover (per gebruiker, zie laagZicht.js).
   const [lagenRuw, setLagen] = useState([]);
   const [eigenZicht, setEigenZicht] = useState(() => leesLaagZicht(planId));
@@ -5799,7 +5802,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
       if ((t === 'LineString' && (!item.element_id || hekachtig || parcoursRolVan(item) || inbeeldRes?.afsluitingen.some((a) => a.id === item.id))) || (t === 'Polygon' && (!item.element_id || parcoursRolVan(item)))) return <InBeeldDetail key={item.id} plan={plan} r={inbeeldRes} item={item} schrijven={schrijven} onWijzigItem={wijzigItem} />;
       return null;
     }
-    if (werkruimte === 'crew') return isCrewPost(item) ? <CrewDetail key={item.id} plan={plan} item={item} schrijven={schrijven} onWijzigItem={wijzigItem} zones={crewZones(lagen)} />
+    if (werkruimte === 'crew') return isCrewPost(item) ? <CrewDetail key={item.id} plan={plan} item={item} schrijven={schrijven} onWijzigItem={wijzigItem} zones={crewZones(lagen)} partijen={crewPartijen} rollen={rollenVan(items)} />
       : <div style={{ padding: 12, fontSize: 13, color: '#5B6472' }}><b style={{ display: 'block', color: '#101828', marginBottom: 4 }}>{item.naam || el?.naam || 'Item'}</b>Ligt vast in de werkplek Crew: hier verschuif of wijzig je enkel crewposten. Bewerken kan in de werkplek Plan.</div>;
     if (werkruimte === 'sign' && isVerkeer(item)) return <VerkeerDetail plan={plan} items={items} item={item} schrijven={schrijven} onWijzigItem={(id, patch) => wijzigItem(id, patch)} onKiesItem={kiesItemOpKaart} />;
     if (werkruimte === 'sign' && isSign(item)) return <SignPuntDetail plan={plan} items={items} punt={item} schrijven={schrijven} onWijzigItem={(id, patch) => wijzigItem(id, patch)} onKiesItem={kiesItemOpKaart} nav compact={false} />;
@@ -6719,7 +6722,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             const ol = (plan?.instellingen?.onderleggers || []).find((o) => o.binnen?.host === host.id && (o.binnen.verd || vs[0].id) === verd);
             const zetOl = (patch) => wijzigPlan({ instellingen: { ...(plan.instellingen || {}), onderleggers: (plan.instellingen?.onderleggers || []).map((o) => (o.id === ol.id ? { ...o, ...patch } : o)) } });
             return (
-              <BinnenScherm crewZones={crewZones(lagen)} crew={werkruimte === 'crew' ? {
+              <BinnenScherm crewZones={crewZones(lagen)} crewPartijen={crewPartijen} crewRollen={rollenVan(items)} crew={werkruimte === 'crew' ? {
                   dagNr: standNr, onMeld: (t) => setMelding(t),
                   dagKnop: heeftModule('fiche') && dagOpties.length > 0 ? (
                     <select className="fm-knop klein" value={standDag || ''} onChange={(e) => setStandDag(e.target.value || null)} aria-label="Dag" title="Enkel de posten van die dag">
