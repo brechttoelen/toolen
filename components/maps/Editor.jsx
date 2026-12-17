@@ -3961,6 +3961,20 @@ export default function Editor({ planId }) {
         setMelding(`Tent nu ${String(arg.L).replace('.', ',')} × ${String(arg.B).replace('.', ',')} m.`);
         break;
       }
+      case 'tent-draai': {
+        // Tentbouwer: tent rond zijn midden draaien (graden, met de klok mee); vloer en wanden draaien mee.
+        const g = Number(arg?.graden) || 0; const p0 = it.parameters || {};
+        const el = st.current.elementen.find((x) => x.id === it.element_id); const mt = el ? tentMaten(it, el) : null;
+        const ring = it.geometrie?.coordinates?.[0] || []; const hoeken = ring.slice(0, Math.max(1, ring.length - 1));
+        const midden = Array.isArray(p0.midden) ? p0.midden : hoeken.length ? [hoeken.reduce((a, q) => a + q[0], 0) / hoeken.length, hoeken.reduce((a, q) => a + q[1], 0) / hoeken.length] : null;
+        const L = p0.breedte > 0 ? p0.breedte : mt?.L; const B = p0.diepte > 0 ? p0.diepte : mt?.B;
+        if (!g || !midden || !(L > 0) || !(B > 0)) break;
+        const rot = ((((Number(p0.rot) || 0) + g) % 360) + 360) % 360;
+        wijzigItem(it.id, { geometrie: geo.elementVeelhoek(midden, L, B, rot), parameters: { ...p0, midden, breedte: L, diepte: B, rot } });
+        setTimeout(syncTd, 0);
+        setMelding(`Tent gedraaid naar ${Math.round(rot)}°.`);
+        break;
+      }
       case 'tent-plaats': {
         // Grondplan van de tentbouwer: een tent als blok naast de tent gezet (midden in de assen van deze tent).
         const elOp = (id) => st.current.elementen.find((x) => x.id === id);

@@ -887,6 +887,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
       <div className="fm-ws-lijf">
         <aside className="fm-ws-doeken fm-sb-palet">
           {scherm === 'bouwen' && zicht === 'vloer' && <>
+            {onActie && <TentDraai key={`d${Number(it.parameters?.rot) || 0}`} rot={Number(it.parameters?.rot) || 0} schrijven={schrijven} onDraai={(graden) => onActie('tent-draai', { graden })} />}
             <div className="fm-kop">Vloerelementen</div>
             <VloerPalet elementen={elementen} schrijven={schrijven} kies={kiesStuk} setKies={setKiesStuk} hNieuw={hNieuw} setHNieuw={setHNieuw} metTenten={!!onActie} tentKies={tentKies} setTentKies={setTentKies} tentLengte={tentLengte} setTentLengte={setTentLengte} dwars={dwars} setDwars={setDwars} />
             {!onActie && <div className="fm-sub">De stukken staan enkel in de tentbouwer (niet op het plan).</div>}
@@ -895,6 +896,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
           {scherm === 'bouwen' && zicht !== 'vloer' && <>
           {onActie && <TentKeuze el={el} m={m} elementen={elementen} schrijven={schrijven} onWissel={(el2, L2, B2) => { const n = { ...t }; delete n.type; terugL.current.push(t); setT(n); onActie('tent-maat', { x0: 0, y0: 0, L: L2, B: B2, el: el2.id, tent: n }); }}
             onErnaast={(zijde, elId) => onActie('tent-ernaast', { zijde, el: elId })} />}
+          {onActie && <TentDraai key={`d${Number(it.parameters?.rot) || 0}`} rot={Number(it.parameters?.rot) || 0} schrijven={schrijven} onDraai={(graden) => onActie('tent-draai', { graden })} />}
           <div className="fm-kop">Wanden</div>
           {!vrij && <div className="fm-segment fm-tb-bereik">{[['paneel', 'Per paneel (1 m)'], ['wand', 'Hele wand'], ['zijde', 'Hele zijde']].map(([k, n]) => <button key={k} type="button" className={bereik === k ? 'aan' : ''} onClick={() => setBereik(k)}>{n}</button>)}</div>}
           {vrij && <label className="fm-vink"><input type="checkbox" checked={heleZijde} onChange={(e) => setBereik(e.target.checked ? 'zijde' : 'wand')} />Over de hele zijde</label>}
@@ -986,15 +988,6 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
           </>}
         </aside>
         <div className="fm-sb-midden">
-          {zicht === 'vloer' && <TentVloerPlan m={m} stukken={t.stukken || []} elementen={elementen} schrijven={schrijven} kiesEl={kiesStuk} hNieuw={hNieuw} buren={(groep || []).slice(1).map((g) => [[0, 0], [g.m.L, 0], [g.m.L, g.m.B], [0, g.m.B]].map(g.T))} tentEl={tentKies} tentLengte={tentLengte} dwars={dwars} onTent={onActie ? (b) => onActie('tent-plaats', b) : null} onBuur={kiesLid ? (k) => kiesLid(groep?.[k + 1]?.it?.id) : null}
-            maat={onActie && !vrij ? { travee: modulair ? m.travee : m.L, vastL: !modulair, breedtes: modulair ? [...new Map(elementen.filter((e) => isTentBouw(e) && tentTypeVan(e) === tentTypeVan(el) && (Number(e.breedte_m) || 0) === (Number(el?.breedte_m) || 0)).map((e) => [Number(e.diepte_m), { B: Number(e.diepte_m), el: e.id }])).values()] : [] } : null}
-            onMaat={(g) => { const n = { ...t, stukken: (t.stukken || []).map((q) => ({ ...q, x: r3(q.x - g.x0), y: r3(q.y - g.y0) })) }; if (!n.stukken.length) delete n.stukken; terugL.current.push(t); setT(n); onActie('tent-maat', { ...g, tent: n }); }}
-            onZet={(l) => zet({ ...t, stukken: l.length ? l : undefined })} />}
-          {zicht === 'boven' && <BovenVak>{(maat) => <TentSchema groot={maat} m={m} t={t} gekozen={gekozen} onKies={klik} onDrop={drop} open={open} onInter={schrijven && m.n > 1 && m.type !== 'vouw' ? zetInter : null}
-            onSleepInter={schrijven && m.n > 1 && modulair ? verplaatsInter : null} buren={(groep || []).slice(1).map((g) => [[0, 0], [g.m.L, 0], [g.m.L, g.m.B], [0, g.m.B]].map(g.T))} onBuur={kiesLid ? (k) => kiesLid(groep?.[k + 1]?.it?.id, { scherm, wand, bereik, ontwerp, klik: null }) : null} />}</BovenVak>}
-          {(zicht === 'vloer' || zicht === 'boven') && <button type="button" className="fm-knop klein fm-tb-drieknop" aria-pressed={!drieWeg} onClick={() => setDrieWeg((x) => !x)}>{drieWeg ? '3D tonen' : '3D verbergen'}</button>}
-          <div className={`fm-sb-drie fm-tb-drie${zicht === 'vloer' || zicht === 'boven' ? ' klein' : ''}`} style={(zicht === 'vloer' || zicht === 'boven') && drieWeg ? { display: 'none' } : undefined}>
-            <span className="fm-sb-drie-melding">{MELDING_TENT}</span>
             {scherm === 'bouwen' && schrijven && !startWeg && (
               <div className="fm-sb-startscherm">
                 <h2>Waar begin je mee?</h2>
@@ -1005,6 +998,15 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
                 </div>
               </div>
             )}
+          {zicht === 'vloer' && <TentVloerPlan m={m} stukken={t.stukken || []} elementen={elementen} schrijven={schrijven} kiesEl={kiesStuk} hNieuw={hNieuw} buren={(groep || []).slice(1).map((g) => [[0, 0], [g.m.L, 0], [g.m.L, g.m.B], [0, g.m.B]].map(g.T))} tentEl={tentKies} tentLengte={tentLengte} dwars={dwars} onTent={onActie ? (b) => onActie('tent-plaats', b) : null} onBuur={kiesLid ? (k) => kiesLid(groep?.[k + 1]?.it?.id) : null}
+            maat={onActie && !vrij ? { travee: modulair ? m.travee : m.L, vastL: !modulair, breedtes: modulair ? [...new Map(elementen.filter((e) => isTentBouw(e) && tentTypeVan(e) === tentTypeVan(el) && (Number(e.breedte_m) || 0) === (Number(el?.breedte_m) || 0)).map((e) => [Number(e.diepte_m), { B: Number(e.diepte_m), el: e.id }])).values()] : [] } : null}
+            onMaat={(g) => { const n = { ...t, stukken: (t.stukken || []).map((q) => ({ ...q, x: r3(q.x - g.x0), y: r3(q.y - g.y0) })) }; if (!n.stukken.length) delete n.stukken; terugL.current.push(t); setT(n); onActie('tent-maat', { ...g, tent: n }); }}
+            onZet={(l) => zet({ ...t, stukken: l.length ? l : undefined })} />}
+          {zicht === 'boven' && <BovenVak>{(maat) => <TentSchema groot={maat} m={m} t={t} gekozen={gekozen} onKies={klik} onDrop={drop} open={open} onInter={schrijven && m.n > 1 && m.type !== 'vouw' ? zetInter : null}
+            onSleepInter={schrijven && m.n > 1 && modulair ? verplaatsInter : null} buren={(groep || []).slice(1).map((g) => [[0, 0], [g.m.L, 0], [g.m.L, g.m.B], [0, g.m.B]].map(g.T))} onBuur={kiesLid ? (k) => kiesLid(groep?.[k + 1]?.it?.id, { scherm, wand, bereik, ontwerp, klik: null }) : null} />}</BovenVak>}
+          {(zicht === 'vloer' || zicht === 'boven') && <button type="button" className="fm-knop klein fm-tb-drieknop" aria-pressed={!drieWeg} onClick={() => setDrieWeg((x) => !x)}>{drieWeg ? '3D tonen' : '3D verbergen'}</button>}
+          <div className={`fm-sb-drie fm-tb-drie${zicht === 'vloer' || zicht === 'boven' ? ' klein' : ''}`} style={(zicht === 'vloer' || zicht === 'boven') && drieWeg ? { display: 'none' } : undefined}>
+            <span className="fm-sb-drie-melding">{MELDING_TENT}</span>
             <TentDrie it={it} el={el} tent={t} groep={groep} items={items} doekMap={doekMap} vloer={vloer} gekozen={gekozen} gekozenPan={gekozenPan} kies={klik} dakKies={scherm === 'bouwen' ? (i) => { setGekozen(null); setGekozenPan(null); setGekozenDak(i); } : () => setGekozen(null)} zicht={KIJK_T[kijk]} gekozenDak={gekozenDak} sleepInter={schrijven && m.n > 1 && modulair ? verplaatsInter : null} drop={schrijven ? drop : undefined} kiesLid={kiesLid ? (k, d) => kiesLid(groep?.[k]?.it?.id, { scherm, wand, bereik, ontwerp, klik: d || null }) : null} />
             {melding && <div className="fm-bw-melding" role="status">{melding}</div>}
             {zicht === '3d' && <div className="fm-ws-hoeken" role="group" aria-label="Aanzicht">{[['vrij', '3D'], ['boven', 'Boven'], ['V', 'Voor'], ['A', 'Achter'], ['L', 'Links'], ['R', 'Rechts']].map(([k, n]) => <button key={k} type="button" className={kijk === k ? 'aan' : ''} onClick={() => (k === 'boven' && scherm === 'bouwen' ? setZicht('boven') : setKijk(k))}>{n}</button>)}</div>}
@@ -1134,6 +1136,22 @@ export function maatVoorTent(el2, m) {
   if (ty === 'pagode') return [Math.max(1, Math.min(8, Math.round(m.L / tr))) * tr, B2];
   return [tr, B2];
 }
+// Tent op het plan draaien rond zijn midden: per kwartslag of op een vaste hoek. Vloerstukken draaien mee.
+function TentDraai({ rot, schrijven, onDraai }) {
+  const [hoek, setHoek] = useState(String(Math.round(rot)));
+  const zet = () => { const h = Number(String(hoek).replace(',', '.')); if (Number.isFinite(h) && Math.round(h) !== Math.round(rot)) onDraai(h - rot); };
+  return (
+    <>
+      <div className="fm-kop">Draaien</div>
+      <div className="fm-knoprij">
+        <button type="button" className="fm-knop" disabled={!schrijven} onClick={() => onDraai(-90)}>90° links</button>
+        <button type="button" className="fm-knop" disabled={!schrijven} onClick={() => onDraai(90)}>90° rechts</button>
+      </div>
+      <label className="fm-veld">Hoek op het plan (°)<input type="number" step="1" disabled={!schrijven} value={hoek} onChange={(e) => setHoek(e.target.value)} onBlur={zet} onKeyDown={(e) => { if (e.key === 'Enter') zet(); }} /></label>
+    </>
+  );
+}
+
 function TentKeuze({ el, m, elementen, schrijven, onWissel, onErnaast }) {
   const lijst = useMemo(() => tentLijst(elementen), [elementen]);
   const types = TENTTYPES.filter((x) => lijst.some((e) => tentTypeVan(e) === x.k));
