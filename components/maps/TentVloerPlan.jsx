@@ -26,6 +26,30 @@ function kleef(s, m, anderen, extra = [], afst = KLEEF) {
   return { ...s, x: r2(as(s.x, s.b / 2, xs)), y: r2(as(s.y, s.d / 2, ys)) };
 }
 
+// Nieuwe tent als blok: altijd tegen een bestaande tent (deze tent of een gekoppelde), zodat het één geheel wordt.
+// Per zijde van elke tent de plaats ertegen, langs die zijde zo dicht mogelijk bij de muis (met kleven op de hoeken),
+// zonder over een andere tent te liggen. De dichtste plaats wint. Lukt niets, dan gewoon op het raster.
+export function kleefTent(s, boxes, afst = 1.5) {
+  const vrij = (x, y) => !boxes.some((q) => x - s.b / 2 < q[2] - 0.05 && x + s.b / 2 > q[0] + 0.05 && y - s.d / 2 < q[3] - 0.05 && y + s.d / 2 > q[1] + 0.05);
+  const langs = (c, half, a0, a1, lijnen) => {
+    // Midden langs de zijde: minstens 1 m overlap met de zijde; kleef op de randen van alle tenten.
+    const lo = a0 - half + 1; const hi = a1 + half - 1; let v = Math.min(hi, Math.max(lo, c));
+    let best = null; for (const l of lijnen) for (const k of [-1, 1]) { const w = l - k * half; const dd = Math.abs(v - w); if (dd < afst && w >= lo - 1e-6 && w <= hi + 1e-6 && (!best || dd < best.dd)) best = { dd, w }; }
+    if (best) v = best.w; else v = Math.round((v - half) / RASTER) * RASTER + half;
+    return v;
+  };
+  const xs = boxes.flatMap((q) => [q[0], q[2]]); const ys = boxes.flatMap((q) => [q[1], q[3]]);
+  let best = null;
+  for (const q of boxes) {
+    const kand = [
+      [q[2] + s.b / 2, langs(s.y, s.d / 2, q[1], q[3], ys)], [q[0] - s.b / 2, langs(s.y, s.d / 2, q[1], q[3], ys)],
+      [langs(s.x, s.b / 2, q[0], q[2], xs), q[3] + s.d / 2], [langs(s.x, s.b / 2, q[0], q[2], xs), q[1] - s.d / 2],
+    ];
+    for (const [x, y] of kand) { if (!vrij(x, y)) continue; const dd = Math.hypot(x - s.x, y - s.y); if (!best || dd < best.dd) best = { dd, x, y }; }
+  }
+  return best ? { ...s, x: r2(best.x), y: r2(best.y) } : null;
+}
+
 // Maat van een nieuwe tent als blok: lengte (in traveeën bij kader en booghal) × overspanning.
 export const tentBlokMaat = (e, lengte) => {
   const t = tentTypeVan(e); const travee = Number(e?.breedte_m) || 5; const B = Number(e?.diepte_m) || 5;
@@ -101,7 +125,8 @@ export default function TentVloerPlan({ m, stukken = [], elementen = [], schrijv
   });
   const [spook, setSpook] = useState(null);
   const tentBlok = (elId, [x, y]) => { const e = elOp(elId); if (!e) return null; const mt = tentBlokMaat(e, tentLengte); const b = dwars ? mt.B : mt.L; const d = dwars ? mt.L : mt.B;
-    return { ...kleef({ x, y, b, d }, m, [], burenBox, 1.5), el: e.id, L: mt.L, B: mt.B, dwars }; };
+    const vast = kleefTent({ x, y, b, d }, [[0, 0, m.L, m.B], ...burenBox]);
+    return { ...(vast || kleef({ x, y, b, d }, m, [], burenBox, 1.5)), el: e.id, L: mt.L, B: mt.B, dwars }; };
   const zetTent = (blok) => { if (!blok || !onTent) return; const vrij = ![...burenBox, [0, 0, m.L, m.B]].some((q) => blok.x - blok.b / 2 < q[2] - 0.05 && blok.x + blok.b / 2 > q[0] + 0.05 && blok.y - blok.d / 2 < q[3] - 0.05 && blok.y + blok.d / 2 > q[1] + 0.05);
     if (!vrij && !window.confirm('Deze tent overlapt een andere tent. Toch plaatsen?')) return; onTent(blok); };
   const naarM = (e) => { const p = svg.current.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.current.getScreenCTM().inverse()); return [q.x, q.y]; };
