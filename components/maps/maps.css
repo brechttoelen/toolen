@@ -4010,8 +4010,8 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 .fm-schakel:disabled { cursor: default; opacity: .55; }
 .fm-schakel .tekst { flex: 1; min-width: 0; }
 .fm-schakel .tekst small { display: block; font-size: 11px; color: var(--fm-grijs); }
-.fm .fm-schakel .pil { width: 34px; height: 20px; flex: none; border-radius: 10px; background: #D0D5DD; position: relative; transition: background .15s; }
-.fm .fm-schakel .bol { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 8px; background: #fff; box-shadow: 0 1px 2px rgba(16,24,40,.25); transition: left .15s; }
+.fm-schakel .pil { width: 34px; height: 20px; flex: none; border-radius: 10px; background: #D0D5DD; position: relative; transition: background .15s; }
+.fm-schakel .bol { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 8px; background: #fff; box-shadow: 0 1px 2px rgba(16,24,40,.25); transition: left .15s; }
 .fm-schakel[aria-checked="true"] .pil { background: var(--fm-zwart); }
 .fm-schakel[aria-checked="true"] .bol { left: 16px; }
 .fm-schakel:focus-visible { outline: 2px solid var(--fm-zwart); outline-offset: 2px; }

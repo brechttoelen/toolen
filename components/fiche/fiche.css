@@ -1374,9 +1374,6 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-pdfbeeld-vak { flex: 1; min-width: 0; height: 40px; display: flex; align-items: center; padding: 4px; border: 1px solid var(--t-lijn, #D0D5DD); background: #fff; }
 .pf-pdfbeeld-vak img { max-height: 32px; max-width: 100%; object-fit: contain; }
 .pf-kleurveld { width: 100%; height: 32px; padding: 2px; border: 1px solid var(--t-lijn, #D0D5DD); background: #fff; cursor: pointer; }
-.pf-kaart .fm-schakel .pil { width: 34px; height: 20px; flex: none; border-radius: 10px; background: #D0D5DD; position: relative; transition: background .15s; }
-.pf-kaart .fm-schakel .bol { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 8px; background: #fff; box-shadow: 0 1px 2px rgba(16,24,40,.25); transition: left .15s; }
-.pf-kaart .fm-schakel { font-size: 13.5px; }
 
 /* Draaiboek als PDF */
 .pf-dbexport { display: flex; flex-direction: column; gap: 16px; }
@@ -1391,3 +1388,6 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-dbvoet .t-knop { width: 100%; }
 .pf-kaart .pf-seg { display: flex; width: 100%; border-radius: 0; }
 .pf-kaart .pf-seg button { flex: 1 1 0; border-radius: 0; }
+
+/* Schakelaars in de fiche: zelfde maat als de tekst errond. */
+.pf-dbexport .fm-schakel, .pf-kaart .fm-schakel { font-size: 13.5px; min-height: 32px; }
