@@ -3,13 +3,14 @@
 // Tab Crew: de stewardposten van het plan als overzicht per zone, taak of dag, met per dag de tijdvakken en hun
 // bezetting uit Crewdesk. Een rij klapt open: de luchtfoto met de post, en rechts de post bewerken (zoals in de
 // werkplek Crew van de kaart). Verplaatsen gebeurt op de kaart; inplannen in Crewdesk.
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Icoon } from '../maps/iconen';
 import RijKaart from './RijKaart';
 import { Paneel } from './gedeeld';
 import { CrewDetail } from '../maps/CrewPaneel';
 import { vraagTekst, bevestig } from '../maps/dialoog';
-import { externVan, partijLijst, partijTotalen, rollenVan, briefingToken, briefingUrl, EXTERN_KLEUREN, EXTERN_ICOON } from '../maps/crewExtern';
+import { externVan, partijLijst, partijTotalen, rollenVan, briefingPosten, crewLinks, maakCrewLink, deelUrl, EXTERN_KLEUREN, EXTERN_ICOON } from '../maps/crewExtern';
+import { maps, foutTekst } from '../maps/db';
 import { CREW_MAP, CREW_KLEUREN, CREWDESK_URL, crewInst, crewZones, dagLabel, dagSoort, isAlgemeen, isPost, slotStand, wasTekst, zonderUren, urenTekst } from '../maps/crew';
 
 const FASEN = [['alle', 'Alles'], ['opbouw', 'Opbouw'], ['wedstrijd', 'Wedstrijd'], ['afbouw', 'Afbouw']];
@@ -191,17 +192,35 @@ export default function TabCrew({ f, begin = {} }) {
     if (!(await f.wijzig('site_leveranciers', p.id, { crew_kleur: kleur }))) return;
     for (const it of eigen) if (externVan(it)?.sl === p.id && it.stijl?.kleur !== kleur) f.postWijzig(it.id, { stijl: { kleur } });
   };
-  // Briefing: een eigen link per partij, zonder login. Bij de eerste keer wordt de link gemaakt.
-  const briefing = async (p, actie) => {
-    let token = p.briefing_token;
-    if (!token) { token = briefingToken(); if (!(await f.wijzig('site_leveranciers', p.id, { briefing_token: token }))) return; }
-    const url = briefingUrl(token);
-    if (actie === 'open') { window.open(url, '_blank', 'noopener'); return; }
-    try { await navigator.clipboard.writeText(url); f.meld(`Link naar de briefing van ${p.naam} gekopieerd.`); } catch { f.meld(url); }
+  // Deellink per partij met het onderdeel Crew (zoals Constructies voor een leverancier). Bij de eerste keer gemaakt;
+  // de link staat daarna ook bij Delen, waar je er andere onderdelen bij kunt zetten.
+  const [links, setLinks] = useState(() => new Map());
+  const [pdfBezig, setPdfBezig] = useState('');
+  useEffect(() => { let weg = false; crewLinks(plan.id).then((m) => { if (!weg) setLinks(m); }, () => {}); return () => { weg = true; }; }, [plan.id]);
+  const linkVoor = async (p) => {
+    let l = links.get(p.id); if (l) return l;
+    try { l = await maakCrewLink(plan.id, p); } catch (e) { f.meld(e.message || String(e)); return null; }
+    setLinks((m) => new Map(m).set(p.id, l));
+    return l;
   };
-  const trekIn = async (p) => {
-    if (!(await bevestig(`De huidige link naar de briefing van ${p.naam} werkt dan niet meer. Een nieuwe link maak je met "Link kopiëren".`, { titel: 'Link intrekken', ok: 'Intrekken', gevaar: true }))) return;
-    if (await f.wijzig('site_leveranciers', p.id, { briefing_token: null })) f.meld('De link is ingetrokken.');
+  const deellink = async (p, actie) => {
+    if (actie === 'open') { const w = window.open('', '_blank'); const l = await linkVoor(p); if (l && w) w.location.href = deelUrl(l); else w?.close(); return; }
+    const l = await linkVoor(p); if (!l) return;
+    try { await navigator.clipboard.writeText(deelUrl(l)); f.meld(`Deellink voor ${p.naam} gekopieerd.`); } catch { f.meld(deelUrl(l)); }
+  };
+  const zetUit = async (p) => {
+    const l = links.get(p.id); if (!l) return;
+    if (!(await bevestig(`De deellink van ${p.naam} werkt dan niet meer. Een nieuwe maak je met "Deellink kopiëren".`, { titel: 'Deellink uitzetten', ok: 'Uitzetten', gevaar: true }))) return;
+    const r = await maps().from('deel_links').update({ ingetrokken_op: new Date().toISOString() }).eq('id', l.id);
+    if (r.error) { f.meld(foutTekst(r.error)); return; }
+    setLinks((m) => { const n = new Map(m); n.delete(p.id); return n; }); f.meld('De deellink staat uit.');
+  };
+  const pdf = async (p) => {
+    if (pdfBezig) return; setPdfBezig('PDF maken');
+    try {
+      const { crewPdf } = await import('../maps/crewPdf');
+      await crewPdf({ plan, partij: { naam: p.naam, kleur: p.kleur }, event: inst.event_naam || plan.editie_naam, posten: briefingPosten(eigen, f.lagen, p.id) }, { dag: gekozenDag || '', voortgang: (x) => setPdfBezig(`PDF maken · ${x}`) });
+    } catch (e) { f.meld(`De PDF lukte niet: ${e?.message || e}`); } finally { setPdfBezig(''); }
   };
 
   // Algemene post: shiften zonder plek op de kaart (bv. Algemeen, Op- en afbouw). Crewdesk maakt er gewone shiften van,
@@ -276,9 +295,10 @@ export default function TabCrew({ f, begin = {} }) {
             <span style={{ flex: 1 }} />
             {!tabPartij.onbekend && (
               <>
-                {f.schrijven && tabPartij.briefing_token && <button type="button" className="t-knop" onClick={() => trekIn(tabPartij)}>Link intrekken</button>}
-                {f.schrijven && <button type="button" className="t-knop" onClick={() => briefing(tabPartij, 'kopieer')}>Link kopiëren</button>}
-                {(f.schrijven || tabPartij.briefing_token) && <button type="button" className="t-knop hoofd" onClick={() => briefing(tabPartij, 'open')}>Briefing bekijken</button>}
+                {f.schrijven && links.get(tabPartij.id) && <button type="button" className="t-knop stil" onClick={() => zetUit(tabPartij)}>Deellink uitzetten</button>}
+                {(f.schrijven || links.get(tabPartij.id)) && <button type="button" className="t-knop" onClick={() => deellink(tabPartij, 'open')}>Deellink openen</button>}
+                {(f.schrijven || links.get(tabPartij.id)) && <button type="button" className="t-knop" onClick={() => deellink(tabPartij, 'kopieer')}>Deellink kopiëren</button>}
+                <button type="button" className="t-knop hoofd" disabled={!!pdfBezig} onClick={() => pdf(tabPartij)}>{pdfBezig || 'PDF'}</button>
               </>
             )}
           </div>
@@ -295,7 +315,7 @@ export default function TabCrew({ f, begin = {} }) {
           <span style={{ flex: 1 }} />
           {!tabPartij && zoneKnop}
           {algemeenKnop}
-          <button type="button" className="t-knop" onClick={exporteer}>Exporteren</button>
+          <button type="button" className="t-knop" onClick={exporteer}>{tabPartij ? 'CSV' : 'Exporteren'}</button>
           {!tabPartij && inst.event_id && <a className="t-knop hoofd" href={`${CREWDESK_URL}/admin/events/${inst.event_id}/planning`} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>Openen in Crewdesk</a>}
         </div>
         <div className="pf-rij pf-crewfilters" style={{ gap: 10 }}>
@@ -335,7 +355,7 @@ export default function TabCrew({ f, begin = {} }) {
       )}
 
       {tabPartij ? (
-        <div className="pf-stil" style={{ fontSize: 12.5 }}>Deze posten gaan niet naar Crewdesk. De partij ziet haar posten, uren, rollen en instructies in de briefing.</div>
+        <div className="pf-stil" style={{ fontSize: 12.5 }}>Deze posten gaan niet naar Crewdesk. De partij ziet haar posten, uren, rollen en instructies via de deellink of de PDF{gekozenDag ? ` (de PDF enkel voor ${dagLabel(gekozenDag)})` : ''}.</div>
       ) : (
       <div className="pf-stil" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5 }}>
         <span style={{ width: 8, height: 8, borderRadius: 4, background: inst.event_naam ? 'var(--t-ok)' : 'var(--t-rand-2)', flex: 'none' }} />
@@ -494,7 +514,7 @@ function PostPaneel({ f, it, zones, wijzigPost, onSluit, partijen = null, rollen
       {it.extern ? <ExternInhoud f={f} it={it} /> : (
         <div className="pf-crewpaneel">
           {isAlgemeen(it)
-            ? <p className="pf-stil" style={{ margin: 0 }}>{externVan(it) ? 'Post zonder plek op de kaart. Vul hieronder de dagen, uren en aantallen in: ze komen in de briefing van de partij.' : 'Shiften zonder plek op de kaart. Vul hieronder de dagen, uren en aantallen in: Crewdesk maakt er gewone shiften van op de locatie van de zone.'}</p>
+            ? <p className="pf-stil" style={{ margin: 0 }}>{externVan(it) ? 'Post zonder plek op de kaart. Vul hieronder de dagen, uren en aantallen in: ze komen in de deellink en de PDF van de partij.' : 'Shiften zonder plek op de kaart. Vul hieronder de dagen, uren en aantallen in: Crewdesk maakt er gewone shiften van op de locatie van de zone.'}</p>
             : (
               <div className="pf-crewpaneel-kaart">
                 <div className="pf-crewpaneel-luchtfoto"><RijKaart plan={f.plan} items={f.items} lagen={f.lagen} elementen={f.elementen} ids={[it.id]} zonderLijst /></div>

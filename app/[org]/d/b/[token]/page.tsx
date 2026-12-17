@@ -1,10 +1,7 @@
-import type { Metadata } from "next";
-import CrewBriefing from "@/components/fiche/CrewBriefing";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Briefing · Toolen Maps", robots: { index: false, follow: false } };
-
-// Briefing voor een externe partij (crewposten), zonder login: het token van de link bewijst de toegang.
+// Oude briefinglink van een externe partij: is nu een gewone deellink met hetzelfde token (onderdeel Crew).
 export default async function Page({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  return <CrewBriefing token={token} />;
+  redirect(`/d/${encodeURIComponent(token)}`);
 }

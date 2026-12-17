@@ -3,7 +3,8 @@
 // Crew: een post bemand door een externe partij in plaats van door eigen crew (vrijwilligers uit Crewdesk).
 // De partij is een leverancier van de site (maps.site_leveranciers); op de post staat velden.post.extern = { sl, rol }.
 // Zo'n post gaat niet naar Crewdesk (geen kaartpunt, geen shifts). Op de kaart krijgt hij de kleur van de partij en
-// een schild; de kleur en een eigen briefinglink staan op de site-leverancier (crew_kleur, briefing_token).
+// een schild; de kleur staat op de site-leverancier (crew_kleur). De partij krijgt haar posten via een deellink met
+// het onderdeel Crew (zoals Constructies voor een leverancier), met een PDF.
 import { useCallback, useEffect, useState } from 'react';
 import { maps, foutTekst } from './db';
 
@@ -25,10 +26,10 @@ export function vrijeKleur(lijst) {
   return EXTERN_KLEUREN.find((k) => !bezet.includes(k.toLowerCase())) || EXTERN_KLEUREN[bezet.length % EXTERN_KLEUREN.length];
 }
 
-/** Partijen van een plan: [{ id, naam, kleur, crew_kleur, briefing_token }], alfabetisch. */
+/** Partijen van een plan: [{ id, naam, kleur, crew_kleur }], alfabetisch. */
 export function partijLijst(siteLev, leveranciers) {
   const naamVan = (sl) => sl.leveranciers?.naam || leveranciers?.find((l) => l.id === sl.leverancier_id)?.naam || 'Leverancier';
-  return (siteLev || []).map((sl) => ({ id: sl.id, naam: naamVan(sl), crew_kleur: isKleur(sl.crew_kleur) ? sl.crew_kleur : null, kleur: partijKleur(sl), briefing_token: sl.briefing_token || null }))
+  return (siteLev || []).map((sl) => ({ id: sl.id, naam: naamVan(sl), crew_kleur: isKleur(sl.crew_kleur) ? sl.crew_kleur : null, kleur: partijKleur(sl) }))
     .sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
 }
 
@@ -60,12 +61,49 @@ export function externPatch(item, extern, kleur) {
   return { velden: { ...(item.velden || {}), post: { ...post, extern: nieuw }, crewdesk: null }, stijl: { ...stijl, kleur: kleur || EXTERN_KLEUREN[0], icoon: EXTERN_ICOON } };
 }
 
-/** Willekeurig token voor een briefinglink (48 tekens). */
-export function briefingToken() {
-  const a = new Uint8Array(24); globalThis.crypto.getRandomValues(a);
-  return [...a].map((x) => x.toString(16).padStart(2, '0')).join('');
+/**
+ * De posten van een partij in de vorm van de deellink (maps.deel_link_crew): voor de PDF vanuit de fiche.
+ * Zelfde volgorde: zone (volgorde van de lagen), dan naam.
+ */
+export function briefingPosten(items, lagen, slId) {
+  const zone = new Map((lagen || []).map((l) => [l.id, l]));
+  return (items || []).filter((it) => !it.verborgen && externVan(it)?.sl === slId).map((it) => {
+    const p = it.velden.post; const z = zone.get(it.laag_id);
+    return {
+      id: it.id, naam: it.naam, geometrie: p.algemeen ? null : it.geometrie, zone: z ? { naam: z.naam, kleur: z.kleur } : null,
+      rol: p.extern.rol || null, instructie: p.instructie || null, algemeen: !!p.algemeen,
+      slots: (p.slots || []).map((x) => ({ dag: x.dag, van: x.van, tot: x.tot, aantal: x.aantal })),
+      _v: z ? Number(z.volgorde ?? 0) : Number.POSITIVE_INFINITY,
+    };
+  }).sort((a, b) => a._v - b._v || String(a.naam || '').localeCompare(String(b.naam || ''))).map(({ _v, ...x }) => x); // eslint-disable-line no-unused-vars
 }
-export const briefingUrl = (token) => (token && typeof window !== 'undefined' ? `${window.location.origin}/d/b/${token}` : '');
+
+// Deellink met het onderdeel Crew voor één partij (zoals een leverancier een link met Constructies krijgt).
+export const crewOnderdeel = (l, slId) => (Array.isArray(l?.opties?.onderdelen) ? l.opties.onderdelen.find((o) => o.soort === 'crew' && (!slId || o.partij === slId)) : null) || null;
+const linkAanNu = (l) => !l.ingetrokken_op && !(l.geldig_tot && new Date(l.geldig_tot) < new Date());
+export const deelUrl = (l) => (l?.token && typeof window !== 'undefined' ? `${window.location.origin}/d/${l.token}` : '');
+
+/** Actieve deellinks van een plan met een Crew-onderdeel: Map partij-id → link. */
+export async function crewLinks(planId) {
+  const r = await maps().from('deel_links').select('id, naam, token, opties, ingetrokken_op, geldig_tot, created_at').eq('plan_id', planId).is('ingetrokken_op', null).order('created_at', { ascending: false });
+  if (r.error) throw new Error(foutTekst(r.error));
+  const uit = new Map();
+  for (const l of r.data || []) {
+    if (!linkAanNu(l)) continue;
+    for (const o of l.opties?.onderdelen || []) if (o?.soort === 'crew' && o.partij && !uit.has(o.partij)) uit.set(o.partij, l);
+  }
+  return uit;
+}
+
+/** Nieuwe deellink met enkel het onderdeel Crew voor deze partij. */
+export async function maakCrewLink(planId, partij) {
+  const id = Math.random().toString(36).slice(2, 10);
+  const rij = { plan_id: planId, naam: `Crew · ${partij.naam}`, live: true, laag_ids: [],
+    opties: { taal: 'nl', pdf: false, notities: false, attesten: false, opmerkingen: false, materialen: false, onderdelen: [{ id, soort: 'crew', naam: 'Crew', partij: partij.id }] } };
+  const r = await maps().from('deel_links').insert(rij).select('id, naam, token, opties, ingetrokken_op, geldig_tot, created_at').single();
+  if (r.error) throw new Error(foutTekst(r.error));
+  return r.data;
+}
 
 /** Totalen per partij: posten en plaatsen (som van de aantallen over alle tijdvakken). */
 export function partijTotalen(items) {
@@ -91,7 +129,7 @@ export function usePartijen(plan) {
   const [fout, setFout] = useState('');
   const laad = useCallback(async () => {
     if (!planId) return;
-    const r = await maps().from('site_leveranciers').select('id, leverancier_id, crew_kleur, briefing_token, created_at, leveranciers(naam)').eq('plan_id', planId);
+    const r = await maps().from('site_leveranciers').select('id, leverancier_id, crew_kleur, created_at, leveranciers(naam)').eq('plan_id', planId);
     if (r.error) setFout(foutTekst(r.error)); else { setFout(''); setRijen(r.data || []); }
   }, [planId]);
   useEffect(() => { laad(); }, [laad]);

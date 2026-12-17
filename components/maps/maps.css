@@ -4527,3 +4527,28 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 .fm-bs-crewkop .fm-laagchip .knop.let { border-color: #F59E0B !important; }
 .fm-bs-crewkop .fm-laagchip-lijst { bottom: auto !important; top: 40px; }
 .fm-bs-crewkop select.fm-knop { height: 34px; border-radius: 8px; }
+
+/* Deellink, onderdeel Crew: posten van een externe partij (zelfde opbouw als Constructies) */
+.dl-crew .dl-stlinks { width: 520px; }
+.dl-crewrij { grid-template-columns: 34px minmax(0, 1fr); align-items: start; }
+.dl-crewrij .nr, .dl-crewdagrij .nr { border-radius: 50%; }
+.dl-crewslots { display: flex; flex-direction: column; margin-top: 6px; }
+.dl-crewslots > div { display: grid; grid-template-columns: minmax(0, 1fr) 128px 34px; gap: 10px; padding: 4px 0; border-top: 1px solid #EEF0F3; font-size: 12.5px; }
+.dl-crewslots > div span { color: #101828 !important; font-size: 12.5px !important; }
+.dl-crewslots > div b { text-align: right; }
+.dl-crewinstr { margin: 6px 0 0; padding: 8px 10px; background: #F7F8FA; font-size: 12.5px; color: #101828; white-space: pre-wrap; }
+.dl-crewdag { font: inherit; font-size: 12.5px; height: 33px; padding: 0 8px; border: 1px solid #C4CAD4; background: #fff; color: #101828; border-radius: 0; }
+.dl-crewdagblok h2 { margin: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 10px 18px 8px; background: #F2F4F7; font-size: 13.5px; border-bottom: 1px solid #E4E7EC; }
+.dl-crewdagblok h2 small { font-weight: 500; color: #5B6472; font-size: 12px; }
+.dl-crewdagrij { cursor: pointer; display: grid; grid-template-columns: 116px 26px minmax(0, 1fr) 34px; gap: 10px; align-items: center; padding: 9px 18px; border-bottom: 1px solid #EEF0F3; }
+.dl-crewdagrij.aan { background: #EEF3FF; }
+.dl-crewdagrij .wat { display: flex; flex-direction: column; min-width: 0; }
+.dl-crewdagrij .wat b { font-weight: 600; }
+.dl-crewdagrij .wat small { color: #5B6472; font-size: 12px; }
+.dl-crewdagrij > b { text-align: right; }
+.dl-crewdagrij .nr { all: unset; box-sizing: border-box; width: 24px; height: 24px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+@media (max-width: 760px) {
+  .dl-crew .dl-stlinks { width: 100%; }
+  .dl-crewslots > div { grid-template-columns: minmax(0, 1fr) 112px 28px; }
+  .dl-crewdagrij { grid-template-columns: 92px 24px minmax(0, 1fr) 28px; padding: 9px 14px; }
+}

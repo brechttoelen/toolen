@@ -24,6 +24,7 @@ import {
 import { leverLijst, perLeverancier, zonderLev, leverLabel, wanneerTekst as wanneerLever } from './leverpunten';
 import { constructiesVan, SOORTEN as CONSTR_SOORTEN, TONEN as CONSTR_TONEN, TONEN_STD as CONSTR_STD } from './constructies';
 import { mobBerekening, mobKeuzeItems, heeftMobKeuze, MOB_SOORTEN } from './mobiliteit';
+import { usePartijen, partijTotalen } from './crewExtern';
 
 const RECHTEN = [
   ['notities', 'Notities, tijden en contact zien'],
@@ -53,6 +54,10 @@ export default function Delen({
   const [gekopieerd, setGekopieerd] = useState(false);
   const [melding, setMelding] = useState('');
   const [deelKies, setDeelKies] = useState(null); // gekozen onderdeel in Link instellen
+  // Crew: externe partijen met posten (een partij krijgt een onderdeel Crew met haar posten).
+  const crewPartijen = usePartijen(plan);
+  const crewTot = partijTotalen(items || []);
+  const crewMet = crewPartijen.lijst.filter((p) => crewTot.has(p.id));
 
   const laad = () => maps().from('deel_links').select('*').eq('plan_id', plan.id).order('created_at', { ascending: false }).then(({ data, error }) => {
     if (error) { setFout(foutTekst(error)); setLinks([]); return; }
@@ -529,7 +534,7 @@ export default function Delen({
                   <div key={x.id} className={`fm-dl-ond${d?.id === x.id ? ' aan' : ''}`}>
                     <button className="hoofd" onClick={() => setDeelKies(x.id)}>
                       <span className="rij"><small>{isLinkWerkplek(x) ? 'Werkplek' : SOORT_NAAM[x.soort]}</small><b>{deelNaam(x)}</b></span>
-                      <span className="wat">{onderdeelMeta(x, { lagen, locaties: locLijst })}</span>
+                      <span className="wat">{onderdeelMeta(x.soort === 'crew' ? { ...x, partij_naam: crewPartijen.lijst.find((p) => p.id === x.partij)?.naam } : x, { lagen, locaties: locLijst })}</span>
                     </button>
                     {schrijven && (
                       <span className="knoppen">
@@ -550,6 +555,7 @@ export default function Delen({
                     {heeftModule('fiche') && !heeft('stroom') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'stroom', naam: 'Stroom' })}><Icoon naam="plus" maat={14} /> Stroom</button>}
                     {constrAlle.length > 0 && !heeft('constructies') && <button onClick={() => { const ln = String(link?.opties?.leverancier || link?.naam || '').toLowerCase(); const lev = [...new Set(constrAlle.map((c) => c.leverancier).filter(Boolean))].find((l) => l.toLowerCase() === ln || ln.includes(l.toLowerCase())); voegToe({ id: nieuwId(), soort: 'constructies', naam: 'Constructies', ...(lev ? { leveranciers: [lev] } : {}) }); }}><Icoon naam="plus" maat={14} /> Constructies</button>}
                     {leverLijst(plan).length > 0 && !heeft('leverplan') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'leverplan', naam: 'Leverplan', leverancier: perLeverancier(leverLijst(plan)).find((g) => g.naam.toLowerCase() === String(link?.naam || '').trim().toLowerCase())?.naam })}><Icoon naam="plus" maat={14} /> Leverplan</button>}
+                    {crewMet.length > 0 && !heeft('crew') && <button onClick={() => { const ln = String(link?.naam || '').toLowerCase(); const p = crewMet.find((x) => ln.includes(x.naam.toLowerCase())) || (crewMet.length === 1 ? crewMet[0] : null); voegToe({ id: nieuwId(), soort: 'crew', naam: 'Crew', ...(p ? { partij: p.id } : {}) }); }}><Icoon naam="plus" maat={14} /> Crew</button>}
                   </div>
                 )}
                 <div className="fm-dl-heel">
@@ -819,6 +825,18 @@ export default function Delen({
                         })}
                         {!lijst.length && <p className="fm-sub">Geen constructies voor deze keuze.</p>}
                       </div>
+                    </>
+                  );
+                })()}
+                {d?.soort === 'crew' && (() => {
+                  // Crew: de posten van één externe partij (leverancier van de site). Wie ze zijn, staat in de fiche › Crew.
+                  const keuze = crewPartijen.lijst.filter((p) => crewTot.has(p.id) || p.id === d.partij);
+                  return (
+                    <>
+                      <b className="fm-dl-h">Crew instellen</b>
+                      <span className="fm-dl-k">Voor welke partij</span>
+                      {keuze.length ? toggles(keuze.map((p) => [d.partij === p.id, `${p.naam} · ${crewTot.get(p.id)?.posten || 0} posten`, () => zetDeel({ partij: p.id })])) : <p className="fm-sub">Nog geen posten van een externe partij. Zet in de werkplek Crew bij een post "Externe partij".</p>}
+                      <p className="fm-sub">De partij ziet haar posten met zone, rol, tijdvakken en instructie, op de kaart en als PDF. Geen namen uit Crewdesk.</p>
                     </>
                   );
                 })()}
