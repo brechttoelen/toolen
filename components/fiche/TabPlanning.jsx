@@ -15,6 +15,7 @@ import { useTodos } from './Todos';
 import { Icoon } from '../maps/iconen';
 import { useUrlStaat } from '../urlStaat';
 import RijKaart from './RijKaart';
+import DraaiboekExport from './DraaiboekExport';
 import { leverInhoud } from '../maps/leverpunten';
 import { bevestig } from '../maps/dialoog';
 import { herkomstVan } from '../maps/stijl';
@@ -67,6 +68,7 @@ export default function TabPlanning({ f, planId, naar }) {
   const [zoek, setZoek] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
   const [notOpen, setNotOpen] = useState(false);
+  const [dbOpen, setDbOpen] = useState(false);
   const [sel, setSel] = useState(new Set());
   const [levInstel, setLevInstel] = useState(false); // Instellen in het leveringspaneel: dicht tot de knop onderaan
   const [levOpen, setLevOpen] = useState(null);   // opengeklapte levering of opbouw (één tegelijk: er is één kaart)
@@ -555,6 +557,7 @@ export default function TabPlanning({ f, planId, naar }) {
           </div>}
         </span>
         {vandaagK && <span className="pf-knoppen"><button className="t-knop" onClick={() => naarDag(vandaagK)}>Vandaag</button></span>}
+        <button className={`t-knop ${dbOpen ? 'aan' : ''}`} onClick={() => setDbOpen(true)} title="Draaiboek als PDF">PDF</button>
         {crewAan && <CrewKeuze f={f} />}
       </>}
       {sub !== 'voorbereiding' && sub !== 'todo' && <div className="pf-vul" />}
@@ -664,6 +667,7 @@ export default function TabPlanning({ f, planId, naar }) {
       </>}
 
       {vb.inhoud}{td.inhoud}
+      {dbOpen && !open && <DraaiboekExport f={f} onSluit={() => setDbOpen(false)} />}
       {notOpen && !open && <Paneel naast titel="Notities" sub="Planning" onSluit={() => setNotOpen(false)}><TabNotities f={f} tab="planning" /></Paneel>}
       {soortPop && (() => { const lijst = soorten.filter((x) => x !== 'Alles'); return (
         <SoortInstel soorten={lijst} inst={(x) => soortInst(f, x)} vol={(x) => soortVol(f, x)} verborgen={soortWeg} vast={['Levering']} uit={!f.schrijven} sub={f.event ? `Geldt voor alle sites van ${f.event.naam}.` : 'Geldt voor deze site.'}

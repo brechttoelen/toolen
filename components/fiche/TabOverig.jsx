@@ -10,6 +10,7 @@ import { STATUS_LEV, somVan } from './TabLeveranciers';
 import { waarTekst, wieTekst } from './TabPlanning';
 import { maps, foutTekst } from '../maps/db';
 import { bevestig } from '../maps/dialoog';
+import PdfStijlInstellen from './PdfStijlInstellen';
 
 export { ALLE_TABS } from './tabs';
 import { ALLE_TABS } from './tabs';
@@ -164,6 +165,7 @@ export function TabInfo({ f }) {
           </details>
           <span className="pf-stil pf-klein">Dezelfde gegevens als onder het tandwiel in de kaart.</span>
         </section>
+        <PdfStijlInstellen f={f} />
         <section className="pf-kaart">
           <div className="pf-kaartkop"><h2>Wedstrijd</h2></div>
           <div className="pf-velden">

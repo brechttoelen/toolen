@@ -1367,3 +1367,27 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 .pf-crewkleur { width: 26px; height: 26px; border: 1px solid var(--t-rand-2, #D0D5DD); padding: 0; cursor: pointer; flex: none; }
 .pf-crewkleur.klein { width: 22px; height: 22px; outline-offset: 2px; }
 .pf-crewkleur:disabled { cursor: default; }
+
+/* Huisstijl PDF */
+.pf-pdfbeeld { display: flex; flex-direction: column; gap: 4px; }
+.pf-pdfbeeld-rij { display: flex; align-items: center; gap: 8px; }
+.pf-pdfbeeld-vak { flex: 1; min-width: 0; height: 40px; display: flex; align-items: center; padding: 4px; border: 1px solid var(--t-lijn, #D0D5DD); background: #fff; }
+.pf-pdfbeeld-vak img { max-height: 32px; max-width: 100%; object-fit: contain; }
+.pf-kleurveld { width: 100%; height: 32px; padding: 2px; border: 1px solid var(--t-lijn, #D0D5DD); background: #fff; cursor: pointer; }
+.pf-kaart .fm-schakel .pil { width: 34px; height: 20px; flex: none; border-radius: 10px; background: #D0D5DD; position: relative; transition: background .15s; }
+.pf-kaart .fm-schakel .bol { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 8px; background: #fff; box-shadow: 0 1px 2px rgba(16,24,40,.25); transition: left .15s; }
+.pf-kaart .fm-schakel { font-size: 13.5px; }
+
+/* Draaiboek als PDF */
+.pf-dbexport { display: flex; flex-direction: column; gap: 16px; }
+.pf-dbexport > section { display: flex; flex-direction: column; gap: 6px; }
+.pf-dbexport .pf-seg { display: flex; width: 100%; border-radius: 0; }
+.pf-dbexport .pf-seg button { flex: 1 1 0; min-width: 0; padding: 6px 4px; border-radius: 0; }
+.pf-dbexport .pf-chip { border-radius: 14px; }
+.pf-dbexport > section > .t-knop, .pf-dbexport .pf-dbrij .t-knop { width: 100%; }
+.pf-dbrij { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.pf-gevaarlink { color: #B42318; align-self: flex-end; }
+.pf-dbvoet { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.pf-dbvoet .t-knop { width: 100%; }
+.pf-kaart .pf-seg { display: flex; width: 100%; border-radius: 0; }
+.pf-kaart .pf-seg button { flex: 1 1 0; border-radius: 0; }
