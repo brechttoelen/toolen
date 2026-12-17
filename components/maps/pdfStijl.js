@@ -32,7 +32,7 @@ async function alsDataUrl(url) {
 }
 export async function beeldVan(bron) {
   if (!bron) return null;
-  const url = /^(https?:|data:)/.test(bron) ? bron : publiekeUrl(bron);
+  const url = /^(https?:|data:)/.test(bron) ? bron : bron.startsWith('/') ? (typeof window !== 'undefined' ? window.location.origin : '') + bron : publiekeUrl(bron);
   if (cache.has(url)) return cache.get(url);
   const p = (async () => {
     try {

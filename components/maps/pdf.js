@@ -220,7 +220,7 @@ async function huisstijlLogo(plan) {
   // Huisstijl PDF van het event: eigen logo, of geen logo als het titelblok van kaarten het niet mag tonen.
   const st = plan?.instellingen?.pdf_stijl || {};
   if (st.kaartLogo === false) return null;
-  const url = (st.logo && publiekeUrl(st.logo)) || getOrganisatie()?.huisstijl?.logo_licht || getOrganisatie()?.huisstijl?.logo_donker;
+  const url = (st.logo && (/^(https?:|\/)/.test(st.logo) ? st.logo : publiekeUrl(st.logo))) || getOrganisatie()?.huisstijl?.logo_licht || getOrganisatie()?.huisstijl?.logo_donker;
   if (!url) return null;
   if (logoCache?.url === url) return logoCache;
   try {

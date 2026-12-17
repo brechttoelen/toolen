@@ -18,7 +18,7 @@ function BeeldVeld({ label, pad, uit, onKies, onWeg }) {
     <div className="pf-pdfbeeld">
       <span className="t-label">{label}</span>
       <div className="pf-pdfbeeld-rij">
-        <span className="pf-pdfbeeld-vak">{pad ? <img src={publiekeUrl(pad)} alt={label} /> : <small className="pf-stil">Geen</small>}</span>
+        <span className="pf-pdfbeeld-vak">{pad ? <img src={/^(https?:|\/)/.test(pad) ? pad : publiekeUrl(pad)} alt={label} /> : <small className="pf-stil">Geen</small>}</span>
         {!uit && <button type="button" className="t-knop klein" onClick={() => ref.current?.click()}>{pad ? 'Vervangen' : 'Opladen'}</button>}
         {!uit && pad && <button type="button" className="pf-link" onClick={onWeg}>Weg</button>}
         <input ref={ref} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { const b = e.target.files?.[0]; e.target.value = ''; if (b) onKies(b); }} />
