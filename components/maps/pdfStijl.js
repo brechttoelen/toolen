@@ -186,19 +186,28 @@ export function tabel(doc, S, y, kolommen, rijen, { opNieuwBlad, maat = MAAT.kle
   y = tekenKop(y);
   const grens = onder(doc, S) - 4;
   rijen.forEach((rij, ri) => {
-    letter(doc, S); doc.setFontSize(maat);
-    const cellen = rij.map((c, i) => doc.splitTextToSize(c == null ? '' : String(c), ws[i] - 3));
-    const h = Math.max(1, ...cellen.map((c) => c.length)) * lh + 3.2;
+    // Een cel is tekst, of { hoofd, detail }: de hoofdtitel vet, de details eronder kleiner en grijs.
+    const dm = maat - 1; const dlh = dm * 0.42;
+    const cellen = rij.map((c, i) => {
+      const tweedelig = c && typeof c === 'object' && !Array.isArray(c);
+      const vet = tweedelig || (typeof kolommen[i].vet === 'function' ? kolommen[i].vet(rij, ri) : kolommen[i].vet);
+      letter(doc, S, vet ? 'bold' : 'normal'); doc.setFontSize(maat);
+      const hoofd = doc.splitTextToSize(tweedelig ? String(c.hoofd ?? '') : c == null ? '' : String(c), ws[i] - 3);
+      letter(doc, S); doc.setFontSize(dm);
+      const detail = tweedelig && c.detail ? doc.splitTextToSize(String(c.detail), ws[i] - 3) : [];
+      return { hoofd, detail, vet, hoogte: hoofd.length * lh + (detail.length ? 0.8 + detail.length * dlh : 0) };
+    });
+    const h = Math.max(lh, ...cellen.map((c) => c.hoogte)) + 3.2;
     if (y + h > grens) {
       doc.addPage();
       y = opNieuwBlad ? opNieuwBlad() : kop(doc, S, {});
       y = tekenKop(y);
     }
     cellen.forEach((c, i) => {
-      const k = kolommen[i];
-      const vet = typeof k.vet === 'function' ? k.vet(rij, ri) : k.vet;
-      letter(doc, S, vet ? 'bold' : 'normal'); doc.setFontSize(maat); doc.setTextColor(...ZWART);
-      doc.text(c, k.rechts ? xs[i] + ws[i] - 1.5 : xs[i] + 1.5, y + 1.6 + lh * 0.8, k.rechts ? { align: 'right' } : undefined);
+      const k = kolommen[i]; const x = k.rechts ? xs[i] + ws[i] - 1.5 : xs[i] + 1.5; const opt = k.rechts ? { align: 'right' } : undefined;
+      letter(doc, S, c.vet ? 'bold' : 'normal'); doc.setFontSize(maat); doc.setTextColor(...ZWART);
+      doc.text(c.hoofd, x, y + 1.6 + lh * 0.8, opt);
+      if (c.detail.length) { letter(doc, S); doc.setFontSize(dm); doc.setTextColor(...GRIJS); doc.text(c.detail, x, y + 1.6 + c.hoofd.length * lh + 0.8 + dlh * 0.8, opt); }
     });
     y += h;
     if (ri < rijen.length - 1) { doc.setDrawColor(...LIJN); doc.setLineWidth(0.2); doc.line(X, y, X + BR, y); }

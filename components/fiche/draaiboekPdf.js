@@ -12,8 +12,8 @@ import { opId } from './data';
 import { wieVan, uitvoerdersVan } from './team';
 import { locaties, plekIndex, plekkenVanTaak, plekNaam } from './locaties';
 
-export const KOLOMMEN = [['uur', 'Uur', 1.25], ['wat', 'Wat', 3.4], ['soort', 'Soort', 1.5], ['waar', 'Waar', 2.2], ['wie', 'Wie', 1.8], ['status', 'Status', 1], ['info', 'Info', 2.6], ['contact', 'Contact', 1.8], ['machines', 'Machines', 1.6], ['items', 'Items op de kaart', 2.2]];
-export const STANDAARD_KEUZES = { periode: 'alles', van: null, tot: null, soorten: null, wie: 'iedereen', leverancier: null, kolommen: ['uur', 'wat', 'soort', 'waar', 'wie'], per: 'dag', dagBlad: true, overzicht: true, bevestigd: false, richting: 'l' };
+export const KOLOMMEN = [['uur', 'Uur', 1.25], ['wat', 'Wat', 4.4], ['soort', 'Soort', 1.5], ['waar', 'Waar', 2.2], ['wie', 'Wie', 1.8], ['status', 'Status', 1], ['info', 'Info onder de titel', 0], ['contact', 'Contact', 1.8], ['machines', 'Machines', 1.6], ['items', 'Items op de kaart', 2.2]];
+export const STANDAARD_KEUZES = { periode: 'alles', van: null, tot: null, soorten: null, wie: 'iedereen', leverancier: null, kolommen: ['uur', 'wat', 'info', 'soort', 'waar', 'wie'], per: 'dag', dagBlad: true, overzicht: true, bevestigd: false, richting: 'l' };
 const STATUS = { open: 'Open', bevestigd: 'Bevestigd', klaar: 'Klaar' };
 
 // Alle regels van de planning, los van de keuzes.
@@ -90,7 +90,7 @@ export function filter(f, regels, k) {
 }
 
 const uurTekst = (r) => (r.uur ? `${r.uur}${r.uurTot ? `–${r.uurTot}` : ''}` : r.uurTot ? `tot ${r.uurTot}` : '');
-const celVan = (r, c) => (c === 'uur' ? uurTekst(r) : c === 'status' ? STATUS[r.status] || r.status : r[c] || '');
+const celVan = (r, c, k) => (c === 'uur' ? uurTekst(r) : c === 'status' ? STATUS[r.status] || r.status : c === 'wat' ? { hoofd: r.wat, detail: k.kolommen.includes('info') ? r.info : '' } : r[c] || '');
 
 export async function draaiboekPdf(f, keuzes, { profielNaam = '' } = {}) {
   const { plan } = f;
@@ -99,15 +99,16 @@ export async function draaiboekPdf(f, keuzes, { profielNaam = '' } = {}) {
   if (!regels.length) throw new Error('er zijn geen regels met deze keuzes');
   const S = await laadPdfStijl(plan);
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: k.richting === 'p' ? 'portrait' : 'landscape' });
-  const kols = KOLOMMEN.filter(([c]) => k.kolommen.includes(c));
-  const kolDef = kols.map(([c, t, b]) => ({ titel: t, breedte: b, vet: c === 'uur' ? true : c === 'wat' ? (rij) => rij.__vet : false }));
+  // Info is geen eigen kolom: de details staan kleiner en grijs onder de titel in Wat.
+  const kols = KOLOMMEN.filter(([c]) => k.kolommen.includes(c) && c !== 'info');
+  const kolDef = kols.map(([c, t, b]) => ({ titel: t, breedte: b, vet: c === 'uur' }));
   const periodeNaam = { alles: 'Volledige planning', opbouw: 'Opbouw', event: 'Event', afbouw: 'Afbouw', datum: 'Periode' }[k.periode] || '';
   const extra = [profielNaam ? `profiel ${profielNaam}` : '', k.bevestigd ? 'enkel bevestigd' : '', k.soorten ? k.soorten.join(', ') : ''].filter(Boolean).join(' · ');
   const dagTitel = (r) => `${datumVan(plan, r.anker, r.dag) ? datumTekst(datumVan(plan, r.anker, r.dag), true) : label(plan, r.anker, r.dag)}`;
   const faseVan = (r) => { const fz = fase(plan, r.anker, r.dag); return `${FASE_NAAM[fz] || ''} · ${label(plan, r.anker, r.dag)}`; };
   let eerste = true;
   const blad = (titel, sub) => { if (!eerste) doc.addPage(); eerste = false; return kop(doc, S, { titel, sub }); };
-  const rijVan = (r) => { const x = kols.map(([c]) => celVan(r, c)); x.__vet = r.programma; return x; };
+  const rijVan = (r) => kols.map(([c]) => celVan(r, c, k));
 
   // Overzicht in grote lijnen: per dag het aantal regels per soort en het eerste en laatste uur.
   if (k.overzicht) {
@@ -142,7 +143,7 @@ export async function draaiboekPdf(f, keuzes, { profielNaam = '' } = {}) {
     for (const [g, rs] of [...groepen].sort((a, b) => a[0].localeCompare(b[0], 'nl'))) {
       const titel = `Draaiboek · ${g}`;
       const y = blad(titel, [`${rs.length} regels`, extra].filter(Boolean).join(' · '));
-      tabel(doc, S, y, kolMetDag, rs.map((r) => { const x = [dagNaam(plan, r.anker, r.dag), ...kols.map(([c]) => celVan(r, c))]; x.__vet = r.programma; return x; }),
+      tabel(doc, S, y, kolMetDag, rs.map((r) => [dagNaam(plan, r.anker, r.dag), ...kols.map(([c]) => celVan(r, c, k))]),
         { opNieuwBlad: () => kop(doc, S, { titel: `${titel} (vervolg)` }) });
     }
   }
