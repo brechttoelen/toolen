@@ -3,6 +3,7 @@
 // De vormen komen uit dezelfde 3D-scène als de bouwer (stelling/scene.js → doekVorm), dus wat je ziet is wat je meet.
 // Maten: van staander tot staander (systeemmaat 2072 en 1036 mm), hoogtes tussen de liggers.
 import { jsPDF } from 'jspdf';
+import { laadPdfStijl, technischBlad, zonderVoet } from './pdfStijl';
 import './pdfNaam';
 import { doekVormenVan } from './StellingDrieGL';
 
@@ -70,24 +71,30 @@ function bol(doc, x, y, nr, r = 3.4) {
 }
 
 // Het blad zelf. beelden: [{ img (data-URL of null), plek: (doek) => [u, v] in 0..1 of null, titel }].
-export async function doekenBlad({ lijst, titel, sub = '', link = '', beelden = [], voet = null }) {
+export async function doekenBlad({ lijst, titel, sub = '', link = '', beelden = [], voet = null, plan = null }) {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3', compress: true });
-  const W = 420; const H = 297; const M = 10;
-
-  // ---- Kop ----
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.setTextColor(14, 26, 51); doc.text(`Doeken · ${titel}`, M, M + 6);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(74, 90, 117);
-  doc.text([sub, `${lijst.length} ${lijst.length === 1 ? 'doek' : 'doeken'}`, (() => { const recht = lijst.reduce((a, x) => a + x.plat.L * x.plat.H, 0); const netto = lijst.reduce((a, x) => a + x.plat.opp, 0); return Math.abs(recht - netto) > 0.05 ? `${nl(recht)} m2 te drukken (breedte x hoogte), ${nl(netto)} m2 netto` : `${nl(recht)} m2`; })(), new Date().toLocaleDateString('nl-BE')].filter(Boolean).join(' · '), M, M + 12);
-  let rechts = W - M;
-  if (link) {
-    try { const QR = (await import('qrcode')).default; const qr = await QR.toDataURL(link, { margin: 0, width: 240 }); doc.addImage(qr, 'PNG', W - M - 16, M - 2, 16, 16); rechts = W - M - 19; } catch { /* zonder QR */ }
-    doc.setFontSize(8.5); doc.setTextColor(16, 138, 237); doc.textWithLink(link.includes('/d/') ? 'Bekijk de stelling in 3D (zonder login)' : 'Open de stelling in Toolen Maps', rechts, M + 5, { url: link, align: 'right' });
-    doc.setFontSize(7); doc.setTextColor(132, 146, 168); doc.text(link, rechts, M + 9.5, { align: 'right' });
+  // Technisch blad: tekenvlak links, rechts de samenvatting, de link, revisies en het titelblok.
+  const S = await laadPdfStijl(plan);
+  const opp = (() => { const recht = lijst.reduce((a, x) => a + x.plat.L * x.plat.H, 0); const netto = lijst.reduce((a, x) => a + x.plat.opp, 0); return Math.abs(recht - netto) > 0.05 ? `${nl(recht)} m2 te drukken (breedte x hoogte), ${nl(netto)} m2 netto` : `${nl(recht)} m2`; })();
+  const { vlak, kolom } = technischBlad(doc, S, { tekening: `Doeken · ${titel}`, schaal: 'Maten in mm', formaat: 'A3 liggend', fase: sub, blad: '1 / 1' });
+  zonderVoet(doc);
+  const M = vlak.x + 4; const W = vlak.x + vlak.w + 4; const H = vlak.y + vlak.h + 4;
+  {
+    let ky = kolom.y;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(16, 24, 40); doc.text(`${lijst.length} ${lijst.length === 1 ? 'doek' : 'doeken'}`, kolom.x, ky + 3); ky += 5;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(91, 100, 114);
+    for (const t of doc.splitTextToSize(opp, kolom.w)) { doc.text(t, kolom.x, ky + 3); ky += 3.6; }
+    ky += 3;
+    if (link) {
+      try { const QR = (await import('qrcode')).default; const qr = await QR.toDataURL(link, { margin: 0, width: 240 }); doc.addImage(qr, 'PNG', kolom.x, ky, 24, 24); doc.link(kolom.x, ky, 24, 24, { url: link }); ky += 26; } catch { /* zonder QR */ }
+      doc.setFontSize(7.5); doc.setTextColor(16, 24, 40); doc.textWithLink(link.includes('/d/') ? 'Bekijk de stelling in 3D (zonder login)' : 'Open de stelling in Toolen Maps', kolom.x, ky + 3, { url: link }); ky += 6;
+    }
+    doc.setFontSize(6.2); doc.setTextColor(91, 100, 114);
+    doc.text(doc.splitTextToSize(voet || 'Maten in mm: breedte van staander tot staander (systeemmaat 2072 / 1036), hoogte tussen de liggers. Dit is de zichtbare maat; afwerking (zoom, ringen, overlap) spreek je af met de drukker.', kolom.w), kolom.x, kolom.y + kolom.h - 14);
   }
-  doc.setDrawColor(227, 232, 239); doc.setLineWidth(0.3); doc.line(M, M + 16, W - M, M + 16);
 
   // ---- 3D vanuit twee kanten, met de nummers op de doeken ----
-  const top = M + 20; const { bw, bh } = BEELD;
+  const top = vlak.y + 4; const bw = (W - 2 * M - 6) / 2; const bh = bw * (BEELD.bh / BEELD.bw);
   beelden.forEach((b, zi) => {
     const x0 = M + zi * (bw + 6);
     if (b.img) doc.addImage(b.img, 'JPEG', x0, top, bw, bh, undefined, 'FAST');
@@ -191,10 +198,6 @@ export async function doekenBlad({ lijst, titel, sub = '', link = '', beelden = 
     ty += stap;
   }
 
-  // ---- Voet ----
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(132, 146, 168);
-  doc.text(voet || 'Maten in mm: breedte van staander tot staander (systeemmaat 2072 / 1036), hoogte tussen de liggers. Dit is de zichtbare maat; afwerking (zoom, ringen, overlap) spreek je af met de drukker.', M, H - 7);
-  doc.text('Toolen Maps', W - M, H - 7, { align: 'right' });
   return doc;
 }
 const BEELD = { bw: (420 - 20 - 6) / 2, bh: 108 };

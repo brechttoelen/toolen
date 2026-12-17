@@ -6,6 +6,7 @@
 import * as maplibregl from 'maplibre-gl';
 import './kaartwerker';
 import { jsPDF } from 'jspdf';
+import { laadPdfStijl, kop as stijlKop, voet as stijlVoet, onder, technischBlad, noordEnSchaal, zonderVoet } from './pdfStijl';
 import './pdfNaam';
 import { basisStijl, registreerProtocollen, drukbaar, bronvermelding } from './ondergronden';
 import { kader as bbox } from './geo';
@@ -87,13 +88,12 @@ export async function verkeersplanPdf({ plan, items, voortgang = () => {} }) {
   // ---------- Blad 1: kaart A3 liggend ----------
   voortgang('Kaart…');
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3', compress: true });
-  const W = 420; const H = 297; const m = 12;
-  const zij = 92;
-  const kx = m; const ky = m + 12; const kb = W - 2 * m - zij - 6; const kh = H - ky - m - 6;
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text('Signalisatieplan verkeer', m, m + 5);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(104, 109, 118);
-  doc.text([plan.editie_naam, plan.naam, plan.locatie, `versie ${plan.versie}`, new Date().toLocaleDateString('nl-BE'), periodeTekst(inst.van, inst.tot)].filter(Boolean).join(' · '), m, m + 10);
-  doc.setTextColor(0, 0, 0);
+  const S = await laadPdfStijl(plan);
+  const { vlak, kolom } = technischBlad(doc, S, { project: plan.editie_naam || plan.naam, tekening: ['Signalisatieplan verkeer', periodeTekst(inst.van, inst.tot)].filter(Boolean).join(' · '), schaal: 'Zonder schaal', formaat: 'A3 liggend', fase: plan.locatie || '', blad: '1', revisies: plan.versie ? [{ rev: String(plan.versie), datum: S.gemaakt.slice(0, 10), wat: 'Versie van het plan' }] : [] });
+  zonderVoet(doc, 1);
+  const zij = kolom.w;
+  const kx = vlak.x + 0.3; const ky = vlak.y + 0.3; const kb = vlak.w - 0.6; const kh = vlak.h - 0.6;
+  let meterPerMm = 0;
   const px = [Math.round(kb * 6), Math.round(kh * 6)];
   const km = await kaartMaker(og, px[0], px[1], centrum);
   try {
@@ -128,19 +128,19 @@ export async function verkeersplanPdf({ plan, items, voortgang = () => {} }) {
     }
     for (const it of g.bord) { const [x, y] = proj(it.geometrie.coordinates); await tekenBord(doc, x, y, it.velden.verkeer); }
     doc.restoreGraphicsState();
-    doc.setDrawColor(29, 29, 27); doc.setLineWidth(0.4); doc.rect(kx, ky, kb, kh);
+    { const z = km.map.getZoom(); meterPerMm = ((156543.03392 * Math.cos((km.map.getCenter().lat * Math.PI) / 180)) / 2 ** z) * (px[0] / kb); }
   } finally { km.weg(); }
-  doc.setFontSize(6.5); doc.setTextColor(104, 109, 118);
-  doc.text(bronvermelding(og, centrum) || '', kx, ky + kh + 4);
+  noordEnSchaal(doc, S, vlak, meterPerMm);
+  doc.setFontSize(6); doc.setTextColor(104, 109, 118);
+  doc.text(bronvermelding(og, centrum) || '', kx + kb - 2, ky + kh - 2, { align: 'right' });
   doc.setTextColor(0, 0, 0);
 
   // Legende rechts: gebruikte borden met aantal, lijnsoorten, cijfers.
-  const zx = W - m - zij; let y = ky;
+  const zx = kolom.x; let y = kolom.y;
   doc.setDrawColor(29, 29, 27); doc.setLineWidth(0.35);
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text('Legende', zx, y + 4); y += 8;
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5);
   for (const r of stuk.borden) {
-    if (y > H - m - 30) break;
+    if (y > kolom.y + kolom.h - 30) break;
     const png = await bordBeeld(r.sleutel);
     if (png) doc.addImage(png, 'PNG', zx, y, 6, 6, undefined, 'FAST');
     doc.text(doc.splitTextToSize(`${r.naam} – ${bordNaam(r.sleutel.split('-')[0])}`, zij - 20)[0], zx + 8, y + 4);
@@ -159,18 +159,16 @@ export async function verkeersplanPdf({ plan, items, voortgang = () => {} }) {
   doc.setFillColor(225, 29, 72); doc.triangle(zx + 3, y, zx + 5.4, y + 4, zx + 0.6, y + 4, 'F');
   doc.text('Wig = kijkrichting van het bord', zx + 8, y + 3.5); y += 8;
   doc.setFontSize(7); doc.setTextColor(104, 109, 118);
-  for (const t of doc.splitTextToSize(`${stuk.totaal} borden · ${stuk.onderborden.reduce((t2, o) => t2 + o.n, 0)} onderborden · ${stuk.nadars} nadars (2,5 m). Nummers verwijzen naar de tabel. Opgemaakt met Toolen Maps; goedkeuring door de wegbeheerder.`, zij)) { doc.text(t, zx, y + 3); y += 3.6; }
+  for (const t of doc.splitTextToSize(`${stuk.totaal} borden · ${stuk.onderborden.reduce((t2, o) => t2 + o.n, 0)} onderborden · ${stuk.nadars} nadars (2,5 m). Nummers verwijzen naar de tabel. Goedkeuring door de wegbeheerder.`, zij)) { if (y > kolom.y + kolom.h - 4) break; doc.text(t, zx, y + 3); y += 3.6; }
   doc.setTextColor(0, 0, 0);
 
   // ---------- Blad 2+: tabel per bord ----------
   voortgang('Tabel…');
   doc.addPage('a4', 'portrait');
-  const PW = 210; const PH = 297; const pm = 12; let ty = 18;
-  const nieuwBlad = (h = 8) => { if (ty + h > PH - 14) { doc.addPage('a4', 'portrait'); ty = 18; } };
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text('Verkeerssignalisatie – overzicht', pm, ty); ty += 6;
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(104, 109, 118);
-  doc.text([plan.naam, plan.locatie, `versie ${plan.versie}`, new Date().toLocaleDateString('nl-BE')].filter(Boolean).join(' · '), pm, ty); ty += 8;
-  doc.setTextColor(0, 0, 0);
+  const PW = 210; const pm = 14;
+  let ty = stijlKop(doc, S, { titel: 'Verkeerssignalisatie · overzicht', sub: [plan.naam, plan.locatie, `versie ${plan.versie}`].filter(Boolean).join(' · ') }) + 4;
+  let bladStart = ty;
+  const nieuwBlad = (h = 8) => { if (ty + h > onder(doc, S)) { doc.addPage('a4', 'portrait'); ty = stijlKop(doc, S, { titel: 'Verkeerssignalisatie · overzicht (vervolg)' }) + 4; bladStart = ty; } };
   const kol = [pm, pm + 8, pm + 18, pm + 52, pm + 112, pm + 158];
   const tabelKop = () => {
     doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
@@ -186,7 +184,7 @@ export async function verkeersplanPdf({ plan, items, voortgang = () => {} }) {
     const ob = onderbordTekst(v).replace(/\n/g, ' ');
     const obRegels = doc.splitTextToSize(ob || '–', 56); const stRegels = doc.splitTextToSize(straatVan(it) || '–', 44);
     const h = Math.max(obRegels.length, stRegels.length) * 3.6 + 2.5;
-    nieuwBlad(h + 2); if (ty === 18) { tabelKop(); }
+    nieuwBlad(h + 2); if (ty === bladStart) { tabelKop(); }
     const png = await bordBeeld(icoonSleutel(v));
     doc.setFontSize(8); doc.setFont('helvetica', 'bold'); doc.text(String(v.nr ?? ''), kol[0], ty + 3); doc.setFont('helvetica', 'normal');
     if (png) doc.addImage(png, 'PNG', kol[1], ty - 0.5, 5, 5, undefined, 'FAST');
@@ -237,6 +235,7 @@ export async function verkeersplanPdf({ plan, items, voortgang = () => {} }) {
       x += bw + 4;
     }
   }
+  stijlVoet(doc, S, { bron: [plan.editie_naam || plan.naam, 'Signalisatieplan verkeer'].join(' · ') });
   doc.save(bestandsnaam(`Signalisatieplan verkeer - ${plan.naam} v${plan.versie}.pdf`));
   return meldingen;
 }

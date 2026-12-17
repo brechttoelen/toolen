@@ -5,6 +5,7 @@
 // getallen als getal en links als hyperlink. PDF: jsPDF, A4, kop met plan en leverancier, tabel over meerdere pagina's.
 import JSZip from 'jszip';
 import { jsPDF } from 'jspdf';
+import { kop, voet, tabel, nuTekst, STANDAARD } from './pdfStijl';
 import './pdfNaam';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
@@ -71,41 +72,18 @@ export async function maakXlsx(bladen) {
   return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
 
-// PDF-tabel. kop: { titel, regels: [..] }, rijen: eerste rij = kolomkoppen. breedtes: relatief per kolom.
-// rechts: kolomindexen die rechts uitlijnen (aantallen). groepen: rijen die met een naam beginnen en geen andere
-// waarden hebben, worden als tussenkop getoond.
-export function maakPdf({ titel, regels = [], rijen, breedtes, rechts = [], liggend = false }) {
+// PDF-tabel in de huisstijl van het event (stijl: uit laadPdfStijl). kop: titel + regels, rijen: eerste rij = kolomkoppen.
+// breedtes: relatief per kolom. rechts: kolomindexen die rechts uitlijnen (aantallen). Rijen met enkel een naam in de
+// eerste kolom zijn een tussenkop.
+export function maakPdf({ titel, regels = [], rijen, breedtes, rechts = [], liggend = false, stijl = null }) {
+  const S = stijl || { ...STANDAARD, logo: null, rechtsboven: null, linksonder: null, letters: null, balkRgb: [0, 0, 0], balkTekstRgb: [255, 255, 255], gemaakt: nuTekst(), organisatie: '', event: '' };
   const doc = new jsPDF({ orientation: liggend ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
-  const W = doc.internal.pageSize.getWidth(); const H = doc.internal.pageSize.getHeight(); const M = 14;
-  const [kop, ...data] = rijen;
-  const som = (breedtes || kop.map(() => 1)).reduce((a, b) => a + b, 0);
-  const bw = (breedtes || kop.map(() => 1)).map((b) => (b / som) * (W - 2 * M));
-  let y = M;
-  const voet = () => { doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(120); doc.text(`${titel} · pagina ${doc.getNumberOfPages()}`, M, H - 7); doc.text(new Date().toLocaleDateString('nl-BE'), W - M, H - 7, { align: 'right' }); doc.setTextColor(0); };
-  doc.setFillColor(225, 29, 72); doc.rect(M, y, 3, 3, 'F');
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text(titel, M + 5, y + 3); y += 9;
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(80);
-  for (const r of regels.filter(Boolean)) { const l = doc.splitTextToSize(String(r), W - 2 * M); doc.text(l, M, y); y += l.length * 4.4; }
-  doc.setTextColor(0); y += 3;
-  const kopRij = () => {
-    doc.setFillColor(237, 237, 235); doc.rect(M, y, W - 2 * M, 7, 'F');
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); let x = M;
-    kop.forEach((k, i) => { doc.text(String(k), rechts.includes(i) ? x + bw[i] - 2 : x + 2, y + 4.8, { align: rechts.includes(i) ? 'right' : 'left' }); x += bw[i]; });
-    y += 7; doc.setFont('helvetica', 'normal');
-  };
-  kopRij();
-  for (const r of data) {
-    const tussen = r.length && r.slice(1).every((v) => v === '' || v == null);
-    doc.setFontSize(tussen ? 9 : 8.5); doc.setFont('helvetica', tussen ? 'bold' : 'normal');
-    const cel = tussen ? [doc.splitTextToSize(String(r[0]), W - 2 * M - 4)] : r.map((v, i) => doc.splitTextToSize(String(v ?? ''), bw[i] - 4));
-    const h = Math.max(...cel.map((c) => c.length)) * 3.8 + 2.6 + (tussen ? 1.5 : 0);
-    if (y + h > H - 14) { voet(); doc.addPage(); y = M; kopRij(); doc.setFontSize(8.5); doc.setFont('helvetica', tussen ? 'bold' : 'normal'); }
-    let x = M;
-    if (tussen) doc.text(cel[0], M + 2, y + 5);
-    else cel.forEach((c, i) => { doc.text(c, rechts.includes(i) ? x + bw[i] - 2 : x + 2, y + 4.2, { align: rechts.includes(i) ? 'right' : 'left' }); x += bw[i]; });
-    y += h; doc.setDrawColor(225); doc.line(M, y, W - M, y);
-  }
-  voet();
+  const [kopRij, ...data] = rijen;
+  const kolommen = kopRij.map((k, i) => ({ titel: k, breedte: breedtes?.[i] || 1, rechts: rechts.includes(i), vet: (r) => r.__tussen }));
+  const y = kop(doc, S, { titel, sub: regels.filter(Boolean).join(' · ') });
+  tabel(doc, S, y, kolommen, data.map((r) => { const tussen = r.length > 1 && r.slice(1).every((v) => v === '' || v == null); const x = r.map((v) => v ?? ''); x.__tussen = tussen; return x; }),
+    { opNieuwBlad: () => kop(doc, S, { titel: `${titel} (vervolg)` }) });
+  voet(doc, S, { bron: titel });
   return doc.output('blob');
 }
 

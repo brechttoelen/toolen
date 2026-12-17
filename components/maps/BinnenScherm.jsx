@@ -1911,17 +1911,17 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
       const vb0 = await vangBeeld(); if (!vb0) return; const { cv, W0, H0, sPx } = vb0;
       const { jsPDF } = await import('jspdf'); await import('./pdfNaam');
       const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3' });
-      const PB = 420; const PH = 297; const M = 12; const ZIJ = 92;
-      // Kop
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(29, 29, 27);
-      doc.text(`${naamHost} · ${verdNaam}`, M, M + 6);
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(104, 109, 118);
-      doc.text(`Binnenplan · ${new Date().toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric' })}`, M, M + 12);
-      // Plan
-      const vx = M; const vy = M + 18; const vb = PB - 2 * M - ZIJ - 6; const vh = PH - vy - M;
+      const { laadPdfStijl, technischBlad, technischVlak, zonderVoet } = await import('./pdfStijl');
+      const S = await laadPdfStijl(null);
+      // Technisch blad: het plan in het tekenvlak, zalen en telling in de kolom rechts.
+      const tv = technischVlak(420, 297);
+      const vx = tv.x + 5; const vy = tv.y + 5; const vb = tv.w - 10; const vh = tv.h - 10;
       const sc = Math.min(vb / W0, vh / H0); const ib = W0 * sc; const ih = H0 * sc;
+      const schaalGetal = Math.round(1000 / (sc * sPx) / 5) * 5;
+      const { kolom } = technischBlad(doc, S, { tekening: `Binnenplan · ${naamHost} · ${verdNaam}`, schaal: `1:${schaalGetal}`, formaat: 'A3 liggend', fase: verdNaam, blad: '1 / 1' });
+      zonderVoet(doc);
+      const PH = kolom.y + kolom.h + 4; const ZIJ = kolom.w; const M = 4;
       doc.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', vx, vy, ib, ih);
-      doc.setDrawColor(218, 221, 227); doc.setLineWidth(0.2); doc.rect(vx, vy, ib, ih);
       // Schaalbalk: mm op papier per meter
       const mmPerM = sc * sPx; const stappen = [0.5, 1, 2, 5, 10, 20, 50, 100]; const L = stappen.find((x) => x * mmPerM >= 25) || 100;
       const bx = vx + 6; const by = vy + ih - 8;
@@ -1929,7 +1929,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
       doc.setFillColor(29, 29, 27); doc.rect(bx, by, (L * mmPerM) / 2, 1.6, 'F'); doc.setDrawColor(29, 29, 27); doc.rect(bx, by, L * mmPerM, 1.6);
       doc.setFontSize(8); doc.setTextColor(29, 29, 27); doc.text('0', bx, by - 1.5); doc.text(`${getal(L, 1)} m`, bx + L * mmPerM, by - 1.5, { align: 'center' });
       // Zijkolom: zalen en telling
-      let y = vy + 2; const zx = PB - M - ZIJ;
+      let y = kolom.y + 2; const zx = kolom.x;
       const kop = (t) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(29, 29, 27); doc.text(t, zx, y); y += 5; doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); };
       const rij = (a, b2) => { if (y > PH - M - 4) return; doc.setTextColor(29, 29, 27); doc.text(doc.splitTextToSize(String(a), ZIJ - 14)[0], zx, y); doc.text(String(b2), zx + ZIJ, y, { align: 'right' }); y += 4.4; };
       if (ruimtes.length) { kop(tx.ruimtes); for (const rz of [...ruimtes].sort((a, b2) => String(a.naam || '').localeCompare(String(b2.naam || ''), 'nl', { numeric: true }))) rij(rz.naam || 'Ruimte', `${Math.round(oppervlakte(puntenVan(lokaalVan(rz).geometrie)))} m²`); y += 3; }
@@ -1949,12 +1949,11 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
     try {
       const { jsPDF } = await import('jspdf'); await import('./pdfNaam');
       const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-      const PB = 297; const PH = 210; const M = 10; const ZIJ = 88; const datum = new Date().toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric' });
+      const { laadPdfStijl, kop: stijlKop, voet: stijlVoet, onder } = await import('./pdfStijl');
+      const S = await laadPdfStijl(null);
+      const PB = 297; const M = 14; const ZIJ = 84; const TOP = 46; const PH = onder(doc, S) + M;
       const lijst = [...ruimtes].sort((a, b) => String(a.naam || '').localeCompare(String(b.naam || ''), 'nl', { numeric: true }));
-      const kopTekst = (titel, sub) => {
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(14, 26, 51); doc.text(titel, M, M + 5);
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(74, 90, 117); metM2(sub, M, M + 10);
-      };
+      const kopTekst = (titel, sub) => { stijlKop(doc, S, { titel, sub: String(sub).replace(/m²/g, 'm2') }); };
       // Inzoomen op een kader (in meter) zodat het precies het vak op het papier vult, en dan enkel dat stuk uitsnijden.
       const zoomVak = (k, a) => {
         const cw = Math.min(maat.w, maat.h * a); const ch = cw / a;
@@ -1996,15 +1995,15 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
         };
       };
       // 1. Overzicht
-      const vakW = PB - 2 * M - ZIJ - 6; const vakH = PH - M - 15 - M; const aVak = vakW / vakH;
+      const vakW = PB - 2 * M - ZIJ - 6; const vakH = PH - M - TOP; const aVak = vakW / vakH;
       setActieveRuimte(null); setFocusRuimte(null); setKaal(true);
       const alleK = kaderVan(lijst.map((r) => puntenVan(lokaalVan(r).geometrie)));
       let ov = null;
       if (alleK) { const { cw, ch } = zoomVak(alleK, aVak); await wacht(500); ov = uitsnede(await vangBeeld(), cw, ch); } else { passend(); await wacht(450); ov = await vangBeeld(); }
       setKaal(false);
-      kopTekst(`${naamHost} · ${verdNaam}`, `Overzicht van de ruimtes · ${datum}`);
-      if (ov) plaatsBeeld(ov, M, M + 15, vakW, vakH);
-      const k0 = kolom(PB - M - ZIJ, M + 18, ZIJ);
+      kopTekst(`${naamHost} · ${verdNaam}`, 'Overzicht van de ruimtes');
+      if (ov) plaatsBeeld(ov, M, TOP, vakW, vakH);
+      const k0 = kolom(PB - M - ZIJ, TOP + 3, ZIJ);
       k0.kop(`${tx.ruimtes} · ${lijst.length}`);
       for (const r of lijst) {
         const t = perRuimte.get(r.id) || { zit: 0 }; const max = Number(r.velden?.max_personen) || 0;
@@ -2023,8 +2022,8 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
         const opp = Math.round(oppervlakte(puntenVan(lokaalVan(r).geometrie)));
         const f = functiesNu(r).map((x) => x.naam).filter(Boolean).join(' / ');
         kopTekst(r.naam || 'Ruimte', [naamHost, verdNaam, `${opp} m²`, f].filter(Boolean).join(' · '));
-        if (vb) plaatsBeeld(vb, M, M + 15, vakW, vakH);
-        const k = kolom(PB - M - ZIJ, M + 18, ZIJ);
+        if (vb) plaatsBeeld(vb, M, TOP, vakW, vakH);
+        const k = kolom(PB - M - ZIJ, TOP + 3, ZIJ);
         const inr = inRuimte(r); const t = perRuimte.get(r.id) || { zit: 0 }; const max = Number(r.velden?.max_personen) || 0;
         if (f) { k.kop('Functie'); for (const fx of functiesNu(r)) k.rij(fx.naam || '', ''); k.ruimte(); }
         if (t.zit || max) { k.kop('Bezetting'); k.rij('Zitplaatsen', `${t.zit || 0}${max ? ` / ${max}` : ''}`); k.ruimte(); }
@@ -2038,8 +2037,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
         if (opm.length) { k.ruimte(); k.kop('Opmerkingen'); for (const o of [...new Set(opm)].slice(0, 8)) k.tekst(`· ${o}`); }
       }
       // Voettekst met paginanummer
-      const n = doc.getNumberOfPages();
-      for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(7); doc.setTextColor(132, 146, 168); doc.text(`${naamHost} · ${verdNaam} · ${i} / ${n}`, PB - M, PH - 4, { align: 'right' }); }
+      stijlVoet(doc, S, { bron: `${naamHost} · ${verdNaam}` });
       doc.save(`${naamHost} - ${verdNaam} - ruimtes.pdf`.replace(/[\\/:*?"<>|]+/g, '-'));
     } catch (e) { setMelding?.(e?.message || 'Dossier maken lukte niet.'); } finally { setKaal(false); setFocusRuimte(null); setActieveRuimte(null); passend(); setPdfBezig(false); }
   };

@@ -6,6 +6,7 @@
 import * as maplibregl from 'maplibre-gl';
 import './kaartwerker';
 import { jsPDF } from 'jspdf';
+import { laadPdfStijl, kop as stijlKop, voet as stijlVoet, onder } from './pdfStijl';
 import './pdfNaam';
 import { basisStijl, registreerProtocollen, bronvermelding } from './ondergronden';
 import { kader as bbox, middelpunt } from './geo';
@@ -92,6 +93,8 @@ export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, conta
   const og = 'luchtfoto';
 
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+  const S = await laadPdfStijl(plan);
+  const ONDER = onder(doc, S);
   const tk = (c) => doc.setTextColor(c[0], c[1], c[2]);
   const tekst = (t, x, y, { maat = 9, vet = false, kleur = ZWART, rechts = false, breed = null } = {}) => {
     doc.setFont('helvetica', vet ? 'bold' : 'normal'); doc.setFontSize(maat); tk(kleur);
@@ -101,12 +104,7 @@ export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, conta
   };
   const lijn = (x1, y1, x2, y2, kleur = LIJN, dik = 0.2) => { doc.setDrawColor(kleur[0], kleur[1], kleur[2]); doc.setLineWidth(dik); doc.line(x1, y1, x2, y2); };
   const vlak = (x, y, w, h, kleur) => { const c = Array.isArray(kleur) ? kleur : rgb(kleur); doc.setFillColor(c[0], c[1], c[2]); doc.rect(x, y, w, h, 'F'); };
-  const kop = () => {
-    tekst(`${plan.naam} · Mobiliteitsplan`, M, M + 3, { maat: 8.5, vet: true });
-    tekst([plan.editie_naam, plan.locatie].filter(Boolean).join(' · '), W - M, M + 3, { maat: 8, kleur: GRIJS, rechts: true, breed: 100 });
-    lijn(M, M + 5.5, W - M, M + 5.5, ZWART, 0.3);
-    return M + 12;
-  };
+  const kop = () => stijlKop(doc, S, { titel: `Mobiliteitsplan · ${plan.editie_naam || plan.naam}` });
   let eerste = true; let teller = 0;
   // Elk nieuw blad meldt de voortgang (blad x van ongeveer n) aan wie de export toont.
   const verwacht = 2 + zones.reduce((t, g) => t + 2 + g.parkings.length + (routes ? (g.routes || []).length + (g.shuttles || []).length : 0), 0);
@@ -132,7 +130,7 @@ export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, conta
     const hoofd = (yy) => { let x = M; kol.forEach((k, i) => { const l = koppen[i]; l.forEach((regel, j) => tekst(regel, k.r ? x + k.w - 1.5 : x + 1.5, yy + kh - 1.6 - (l.length - 1 - j) * 3.2, { maat: 7.5, vet: true, kleur: GRIJS, rechts: !!k.r, breed: k.w - 2 })); x += k.w; }); lijn(M, yy + kh, M + B, yy + kh, ZWART, 0.45); return yy + kh; };
     y = hoofd(y);
     for (const rij of rijen) {
-      if (y + rh > H - 16) { y = blad(); y = hoofd(y); }
+      if (y + rh > ONDER) { y = blad(); y = hoofd(y); }
       if (rij.groep) { vlak(M, y, B, rh, [242, 244, 247]); tekst(rij.groep, M + 1.5, y + rh - 2, { maat: 8.5, vet: true, breed: B - 3 }); lijn(M, y + rh, M + B, y + rh, ZWART, 0.25); y += rh; continue; }
       if (rij.balk) vlak(M, y, 1.8, rh, rij.balk);
       let x = M;
@@ -336,12 +334,7 @@ export async function mobiliteitPdf({ plan, items, lagenMap, elementenMap, conta
   } finally { km.weg(); }
 
   // Voet op elk blad, nu het aantal bladen gekend is.
-  const n = doc.getNumberOfPages(); const datum = new Date().toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric' });
-  for (let i = 1; i <= n; i++) {
-    doc.setPage(i);
-    lijn(M, H - 11, W - M, H - 11, LIJN, 0.2);
-    tekst(`Versie ${datum} · Bevestigd telt mee, TBC staat apart · ± = geschat`, M, H - 7, { maat: 7.5, kleur: GRIJS });
-    tekst(`Blad ${i} van ${n}`, W - M, H - 7, { maat: 7.5, kleur: GRIJS, rechts: true });
-  }
+  const n = doc.getNumberOfPages();
+  stijlVoet(doc, S, { bron: 'Mobiliteitsplan · bevestigd telt mee, TBC staat apart · ± = geschat' });
   return { doc, meldingen, bladen: n };
 }

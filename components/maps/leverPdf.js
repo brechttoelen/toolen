@@ -13,6 +13,7 @@ import { naarGeojson, kaartLagen, zorgVoorPatronen, herkomstVan } from './stijl'
 import { publiekeUrl } from './db';
 import { materiaalRegels } from '../fiche/materiaal';
 import { tekenLijst } from '../fiche/lijstPdf';
+import { laadPdfStijl, kop as stijlKop, voet as stijlVoet, onder } from './pdfStijl';
 import { leverLijst, leverLabel, leverInhoud, plekkenVan, perLeverancier, wanneerTekst, ophaalTekst, leverKader, leverGeojson, LEVER_KLEUR, mapsUrl } from './leverpunten';
 
 const W = 210; const H = 297; const M = 14; const B = W - 2 * M; const PX = 7;
@@ -82,6 +83,8 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
   if (!groepen.length) throw new Error('geen leverpunten voor deze leverancier');
 
   const doc = bestaand || new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+  const S = await laadPdfStijl(plan);
+  const ONDER = onder(doc, S);
   const tekst = (t, x, y, { maat = 9, vet = false, kleur = ZWART, rechts = false, breed = null } = {}) => {
     doc.setFont('helvetica', vet ? 'bold' : 'normal'); doc.setFontSize(maat); doc.setTextColor(kleur[0], kleur[1], kleur[2]);
     let s = String(t ?? '');
@@ -94,8 +97,6 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
     doc.setFillColor(...(gekozen ? ZWART : [255, 255, 255])); doc.setDrawColor(...ORANJE); doc.setLineWidth(0.7); doc.rect(x - maat / 2, y - maat / 2, maat, maat, 'FD');
     doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...(gekozen ? [255, 255, 255] : ORANJE)); doc.text(leverLabel(lp), x, y + 1.1, { align: 'center' });
   };
-  const datum = new Date().toLocaleDateString('nl-BE', { day: 'numeric', month: 'short', year: 'numeric' });
-  const voet = (naam) => { tekst([plan.naam, `Leverplan ${naam}`, datum].filter(Boolean).join(' · '), M, H - 9, { maat: 7.5, kleur: GRIJS }); };
   let eerste = !bestaand; const blad = () => { if (!eerste) doc.addPage('a4', 'portrait'); eerste = false; };
 
   const centrum = alle[0].punt;
@@ -116,9 +117,8 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
         const n = plekkenVan(g.punten).length;
         tekenLijst(doc, {
           titel: 'Leverplan', sub: `${g.naam} · ${n} ${n === 1 ? 'leverpunt' : 'leverpunten'} · ${g.punten.length} ${g.punten.length === 1 ? 'levering' : 'leveringen'}`,
-          kop: [plan.naam, plan.editie_naam, plan.locatie].filter(Boolean).join(' · '), regels,
+          kop: [plan.naam, plan.editie_naam, plan.locatie].filter(Boolean).join(' · '), regels, stijl: S,
           nieuwBlad: () => { if (eerste && !bestaand) { doc.addPage('a4', 'landscape'); doc.deletePage(1); } else doc.addPage('a4', 'landscape'); eerste = false; },
-          voet: () => tekst([plan.naam, `Leverplan ${g.naam}`, datum].filter(Boolean).join(' · '), M, 202, { maat: 7.5, kleur: GRIJS }),
         });
       }
       // Een blad per levering, in de volgorde van de leverdag (en het uur), niet op nummer van het leverpunt.
@@ -128,15 +128,14 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
         blad();
         // Titel = het moment van de levering (de bladen staan op leverdag); het leverpunt staat bij Lossen en op de kaart.
         const titel = wanneerTekst(p) ? `Levering ${wanneerTekst(p)}` : 'Levering, nog zonder dag';
-        tekst(titel, M, 22, { maat: 18, vet: true }); doc.setFont('helvetica', 'bold'); doc.setFontSize(18); const tw = doc.getTextWidth(titel);
-        tekst([enkel ? '' : `${i + 1} van ${g.punten.length}`, g.naam].filter(Boolean).join(' · '), M + tw + 5, 22, { maat: 10, kleur: GRIJS, breed: B - tw - 7 });
+        const y0 = stijlKop(doc, S, { titel, sub: [enkel ? '' : `${i + 1} van ${g.punten.length}`, g.naam].filter(Boolean).join(' · ') }) + 2;
         const feit = (t, v, x, y) => { tekst(t, x, y, { vet: true }); tekst(v || '-', x + doc.getTextWidth(`${t} `) + 1.5, y, { breed: B / 2 - 6 - doc.getTextWidth(`${t} `) }); };
-        feit('Leveren', wanneerTekst(p), M, 30); feit('Lossen', [leverLabel(p), p.naam].filter(Boolean).join(' · '), M + B / 2, 30);
-        feit('Ophalen', ophaalTekst(p), M, 35.5); feit('Komt te staan', p.bestemming, M + B / 2, 35.5);
-        feit('Contact', [p.contact, p.tel].filter(Boolean).join(' · '), M, 41); feit('Uitzetten door', p.uitzetten, M + B / 2, 41);
+        feit('Leveren', wanneerTekst(p), M, y0); feit('Lossen', [leverLabel(p), p.naam].filter(Boolean).join(' · '), M + B / 2, y0);
+        feit('Ophalen', ophaalTekst(p), M, y0 + 5.5); feit('Komt te staan', p.bestemming, M + B / 2, y0 + 5.5);
+        feit('Contact', [p.contact, p.tel].filter(Boolean).join(' · '), M, y0 + 11); feit('Uitzetten door', p.uitzetten, M + B / 2, y0 + 11);
         // Volgorde: wat er geleverd wordt, de opmerking, de luchtfoto met het lospunt, de foto van de plek.
-        let y = 50;
-        const nieuwBlad = () => { voet(g.naam); doc.addPage('a4', 'portrait'); y = 22; };
+        let y = y0 + 20;
+        const nieuwBlad = () => { doc.addPage('a4', 'portrait'); y = stijlKop(doc, S, { titel: `${titel} (vervolg)` }) + 4; };
         // Drie kolommen: wat, aantal (rechts) en de opmerking van de regel (mag over meerdere regels lopen).
         const KW = 74; const KA = 18; const KO = B - KW - KA - 6;
         const kop3 = () => { tekst('Wat', M, y, { maat: 8, vet: true, kleur: GRIJS }); tekst('Aantal', M + KW + KA, y, { maat: 8, vet: true, kleur: GRIJS, rechts: true }); tekst('Opmerking', M + KW + KA + 6, y, { maat: 8, vet: true, kleur: GRIJS }); y += 2.5; lijn(M, y, M + B, y); y += 5.5; };
@@ -146,7 +145,7 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
           const wat = doc.setFont('helvetica', 'normal').setFontSize(9).splitTextToSize(r.naam, KW - 3).slice(0, 3);
           const opm = r.opmerking ? doc.setFont('helvetica', 'normal').setFontSize(9).splitTextToSize(r.opmerking, KO).slice(0, 6) : [];
           const h = Math.max(wat.length, opm.length, 1) * 4.3;
-          if (y + h > H - 16) { nieuwBlad(); kop3(); }
+          if (y + h > ONDER) { nieuwBlad(); kop3(); }
           wat.forEach((t, k) => tekst(t, M, y + k * 4.3));
           tekst(String(r.aantal || `${Math.round(r.meter)} m`), M + KW + KA, y, { vet: true, rechts: true });
           opm.forEach((t, k) => tekst(t, M + KW + KA + 6, y + k * 4.3));
@@ -156,14 +155,14 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
         if (p.opmerking) {
           const regels = doc.setFont('helvetica', 'normal').setFontSize(9).splitTextToSize(p.opmerking, B - 6).slice(0, 8);
           const oh = 9.5 + regels.length * 4.4;
-          if (y + oh > H - 14) nieuwBlad();
+          if (y + oh > ONDER) nieuwBlad();
           y += 1; kader(M, y, B, oh); tekst('Opmerking', M + 3, y + 5.5, { vet: true });
           regels.forEach((t, k) => tekst(t, M + 3, y + 10.5 + k * 4.4));
           y += oh + 5;
         } else y += 1;
         // De luchtfoto: zo groot als er plaats is (hoogstens 100 mm); minder dan 70 mm plaats, dan op een nieuw blad.
-        if (H - 16 - y < 70) nieuwBlad();
-        const ky = y; const kh = Math.min(100, H - 16 - y);
+        if (ONDER - y < 70) nieuwBlad();
+        const ky = y; const kh = Math.min(100, ONDER - y);
         const d = leverGeojson([p], itemsMap, { gekozen: p.id });
         toonEnkel(p.items || []);
         const beeld = await km.beeld(d.randen, leverKader(p, itemsMap), kh, { maxZoom: 18.5, rand: 190 });
@@ -184,19 +183,19 @@ export async function leverplanPdf({ plan, items, lagen = [], elementenMap = new
           doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(255, 255, 255); doc.text('Open in Google Maps', QX + QW / 2, ly + 44.6, { align: 'center' });
           doc.link(QX, ly + 39, QW, 9, { url });
         };
-        if (url && !foto) { if (H - 14 - y < 50) nieuwBlad(); await locatie(y); }
+        if (url && !foto) { if (ONDER - y < 50) nieuwBlad(); await locatie(y); }
         if (foto) {
-          const fw = Math.min(110, B - QW - 8); let fh = Math.min(70, H - 14 - y - 6);
+          const fw = Math.min(110, B - QW - 8); let fh = Math.min(70, ONDER - y - 6);
           if (fh < 50) { nieuwBlad(); fh = 70; }
           await locatie(y);
           const sch = Math.min(fw / foto.w, fh / foto.h); const w = foto.w * sch; const h = foto.h * sch;
           tekst('Foto van de plek', M, y + 3, { maat: 8, vet: true, kleur: GRIJS }); y += 5.5;
           doc.addImage(foto.data, 'JPEG', M, y, w, h); kader(M, y, w, h);
         }
-        voet(g.naam);
       }
     }
   } finally { km.weg(); }
+  if (!bestaand) stijlVoet(doc, S, { bron: [plan.editie_naam || plan.naam, groepen.length === 1 ? `Leverplan ${groepen[0].naam}` : 'Leverplan'].join(' · ') });
   const schoon = (t) => String(t || '').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim();
   const naam = `Leverplan - ${schoon(groepen.length === 1 ? groepen[0].naam : plan.naam) || 'plan'}.pdf`;
   if (bewaren) doc.save(naam);

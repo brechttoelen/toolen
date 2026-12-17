@@ -7,6 +7,7 @@
 import { jsPDF } from 'jspdf';
 import '../maps/pdfNaam';
 import { leverLabel } from '../maps/leverpunten';
+import { kop as stijlKop, onder } from '../maps/pdfStijl';
 
 const ZWART = [16, 24, 40]; const GRIJS = [91, 100, 114];
 const dagTekst = (d) => { if (!d) return ''; const x = new Date(`${d}T12:00:00`); return Number.isNaN(x.getTime()) ? d : new Intl.DateTimeFormat('nl-BE', { weekday: 'short', day: 'numeric', month: 'short' }).format(x).replace(/\./g, '').replace(/^./, (c) => c.toUpperCase()); };
@@ -35,7 +36,7 @@ export function lijstRijen(regels) {
 }
 
 // Tekent de tabel op liggende bladen van doc. nieuwBlad() voegt een liggend blad toe (of hergebruikt het eerste).
-export function tekenLijst(doc, { titel, sub, kop, regels, voet, nieuwBlad }) {
+export function tekenLijst(doc, { titel, sub, kop, regels, voet, nieuwBlad, stijl = null }) {
   const LW = 297; const LH = 210; const M = 14; const LB = LW - 2 * M;
   // Smalle kolommen voor aantal en momenten (uur onder de dag); de rest gaat naar omschrijving, locatie en opmerking.
   const kol = [52, 16, 28, 28, 62, LB - 186];
@@ -44,6 +45,12 @@ export function tekenLijst(doc, { titel, sub, kop, regels, voet, nieuwBlad }) {
   const snij = (t, w, max = 4) => (t ? doc.setFont('helvetica', 'normal').setFontSize(9).splitTextToSize(String(t), w - 3).slice(0, max) : []);
   const blad = (vervolg) => {
     nieuwBlad();
+    if (stijl) {
+      const y0 = stijlKop(doc, stijl, { titel: `${titel} · ${sub}${vervolg ? ' · vervolg' : ''}`, sub: kop });
+      ['Omschrijving', 'Aantal', 'Levering', 'Ophaling', 'Locatie', 'Opmerking'].forEach((t, n) => tekst(t, n === 1 ? kx[1] + kol[1] - 3 : kx[n] + 1.5, y0 + 4, { maat: 7.5, vet: true, kleur: GRIJS, rechts: n === 1 }));
+      doc.setDrawColor(...ZWART); doc.setLineWidth(0.4); doc.line(M, y0 + 5.8, M + LB, y0 + 5.8);
+      return y0 + 11;
+    }
     tekst(titel, M, 18, { maat: 18, vet: true }); doc.setFontSize(18); const tw = doc.getTextWidth(titel);
     tekst(`${sub}${vervolg ? ' · vervolg' : ''}`, M + tw + 5, 18, { maat: 10, kleur: GRIJS });
     if (kop) tekst(kop, M, 24, { maat: 9, kleur: GRIJS });
@@ -56,7 +63,7 @@ export function tekenLijst(doc, { titel, sub, kop, regels, voet, nieuwBlad }) {
   for (const r of rijen) {
     const wat = snij(r.wat, kol[0]); const waar = snij(r.locatie, kol[4]); const opm = snij(r.opmerking, kol[5], 8);
     const h = Math.max(1, wat.length, waar.length, opm.length, r.leveringUur || r.ophalingUur ? 2 : 1) * 4.3 + 2.6;
-    if (y + h > LH - 14) { voet?.(); y = blad(true); }
+    if (y + h > (stijl ? onder(doc, stijl) : LH - 14)) { if (!stijl) voet?.(); y = blad(true); }
     wat.forEach((t, n) => tekst(t, kx[0] + 1.5, y + n * 4.3));
     tekst(r.aantal, kx[1] + kol[1] - 3, y, { vet: true, rechts: true });
     tekst(r.levering, kx[2] + 1.5, y); if (r.leveringUur) tekst(r.leveringUur, kx[2] + 1.5, y + 4.3, { kleur: GRIJS });
@@ -66,7 +73,7 @@ export function tekenLijst(doc, { titel, sub, kop, regels, voet, nieuwBlad }) {
     y += h; doc.setDrawColor(208, 213, 221); doc.setLineWidth(0.2); doc.line(M, y - 3.4, M + LB, y - 3.4);
   }
   if (!rijen.length) tekst('Nog geen regels.', M, y, { kleur: GRIJS });
-  voet?.();
+  if (!stijl) voet?.();
 }
 
 // Leverfiche: enkel de tabel, voor één leverancier.

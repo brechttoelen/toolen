@@ -8,6 +8,7 @@ import { tentChecklist } from './veiligheid';
 import { opDeGrond, afstand } from './controle';
 import { relevanteItems } from './werkruimtes';
 import { kader } from './geo';
+import { laadPdfStijl, kop as stijlKop, voet as stijlVoet, onder, zonderVoet } from './pdfStijl';
 
 const bestandsnaam = (t) => t.replace(/[\\/:*?"<>|]/g, '');
 
@@ -37,8 +38,11 @@ export async function veiligheidsplanPdf({ plan, lagen, items, elementenMap, lag
   const lijst = metFocus(items, 'veiligheid', { plan, lagenMap, elementenMap });
   const { doc, meldingen } = await maakPdf({ plan, lagen, items: lijst, elementenMap, fase, inst: pdfInst(plan, lagen, items, { titel: 'Veiligheidsplan', onTegels }), voortgang });
   voortgang('Checklist…');
+  const S = await laadPdfStijl(plan);
+  for (let i = 1; i <= doc.getNumberOfPages(); i += 1) zonderVoet(doc, i);
   doc.addPage('a4', 'portrait');
-  checklistInPdf(doc, { plan, items, elementenMap });
+  checklistInPdf(doc, { plan, items, elementenMap, S });
+  stijlVoet(doc, S, { bron: [plan.editie_naam || plan.naam, 'Veiligheidsplan'].join(' · ') });
   doc.save(bestandsnaam(`Veiligheidsplan - ${plan.naam} v${plan.versie}.pdf`));
   return meldingen;
 }
@@ -47,21 +51,20 @@ export async function veiligheidsplanPdf({ plan, lagen, items, elementenMap, lag
 export async function checklistPdf({ plan, items, elementenMap }) {
   const { jsPDF } = await import('jspdf'); await import('./pdfNaam');
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  checklistInPdf(doc, { plan, items, elementenMap });
+  const S = await laadPdfStijl(plan);
+  checklistInPdf(doc, { plan, items, elementenMap, S });
+  stijlVoet(doc, S, { bron: [plan.editie_naam || plan.naam, 'Checklist brandveiligheid'].join(' · ') });
   doc.save(bestandsnaam(`Checklist brandweer - ${plan.naam} v${plan.versie}.pdf`));
 }
 
-function checklistInPdf(doc, { plan, items, elementenMap }) {
+function checklistInPdf(doc, { plan, items, elementenMap, S }) {
   const c = tentChecklist({ plan, items, elementenMap, opDeGrond, afstand });
   const R = c.R; const z = c.ib.zone;
-  const m = 14; let y = 18;
+  const m = 14;
   const W = 210;
-  const nieuwBlad = (h = 8) => { if (y + h > 282) { doc.addPage('a4', 'portrait'); y = 18; } };
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text('Checklist brandveiligheid', m, y); y += 7;
-  doc.setFontSize(11); doc.text(plan.naam, m, y); y += 5;
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(104, 109, 118);
-  doc.text([plan.editie_naam, plan.locatie, `versie ${plan.versie}`, new Date().toLocaleDateString('nl-BE')].filter(Boolean).join(' · '), m, y); y += 8;
-  doc.setTextColor(0, 0, 0);
+  let y = stijlKop(doc, S, { titel: 'Checklist brandveiligheid', sub: [plan.naam, plan.editie_naam, plan.locatie, `versie ${plan.versie}`].filter(Boolean).join(' · ') }) + 4;
+  const nieuwBlad = (h = 8) => { if (y + h > onder(doc, S)) { doc.addPage('a4', 'portrait'); y = stijlKop(doc, S, { titel: 'Checklist brandveiligheid (vervolg)' }) + 4; } };
+  doc.setFont('helvetica', 'normal'); doc.setTextColor(0, 0, 0);
 
   // Zone en regels
   doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text(z ? `Hulpverleningszone ${z.naam}` : 'Richtwaarden (geen zone gekozen)', m, y); y += 5;
@@ -131,12 +134,12 @@ export async function brandingplanPdf({ plan, lagen, items, elementenMap, lagenM
       return { data, v: img.width / img.height };
     } catch { return null; }
   };
+  const S = await laadPdfStijl(plan);
+  for (let i = 1; i <= doc.getNumberOfPages(); i += 1) zonderVoet(doc, i);
   doc.addPage('a4', 'portrait');
-  const m = 14; let y = 18;
-  const nieuw = (h) => { if (y + h > 284) { doc.addPage('a4', 'portrait'); y = 18; } };
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(29, 29, 27); doc.text('Ontwerpen', m, y); y += 6;
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(104, 109, 118);
-  doc.text([plan.naam, `versie ${plan.versie}`, new Date().toLocaleDateString('nl-BE')].join(' · '), m, y); y += 8;
+  const m = 14;
+  let y = stijlKop(doc, S, { titel: 'Ontwerpen', sub: [plan.naam, `versie ${plan.versie}`].join(' · ') }) + 4;
+  const nieuw = (h) => { if (y + h > onder(doc, S)) { doc.addPage('a4', 'portrait'); y = stijlKop(doc, S, { titel: 'Ontwerpen (vervolg)' }) + 4; } };
   doc.setTextColor(0, 0, 0);
   let vorige = null;
   for (const r of rijen) {
@@ -180,6 +183,7 @@ export async function brandingplanPdf({ plan, lagen, items, elementenMap, lagenM
       y += 1.5;
     }
   }
+  stijlVoet(doc, S, { bron: [plan.editie_naam || plan.naam, 'Brandingplan'].join(' · ') });
   doc.save(bestandsnaam(`Brandingplan - ${plan.naam} v${plan.versie}.pdf`));
   return meldingen;
 }

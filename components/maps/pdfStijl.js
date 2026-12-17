@@ -57,8 +57,13 @@ async function lettertypeVan(bron) {
   return p;
 }
 
+// Het plan dat nu open staat (kaart of fiche): voor exports die zelf geen plan meekrijgen (bouwers).
+let actief = null;
+export function zetActiefPlan(p) { actief = p || null; }
+
 // Laadt de stijl van het event met de beelden als data. Werkt ook zonder plan (dan de standaard).
-export async function laadPdfStijl(plan) {
+export async function laadPdfStijl(planIn) {
+  const plan = planIn?.instellingen ? planIn : (actief && (!planIn?.id || planIn.id === actief.id) ? { ...actief, ...(planIn || {}), instellingen: actief.instellingen } : planIn);
   const s = stijlVan(plan);
   const org = getOrganisatie()?.huisstijl;
   const [logo, rechtsboven, linksonder, normaal, vet] = await Promise.all([
@@ -133,11 +138,13 @@ export function kop(doc, S, { titel = '', sub = '' } = {}) {
 export const onder = (doc, S) => maten(doc).H - (S?.linksonder ? 30 : 14);
 
 // Voet op elk blad (achteraf, zodat het totaal gekend is): beeld links onder, bronregel, bladnummer rechts onder.
-export function voet(doc, S, { bron = '' } = {}) {
+export function voet(doc, S, { bron = '', blad = null } = {}) {
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i += 1) {
+    if (doc.__zonderVoet?.has(i) || doc.__voetKlaar?.has(i)) continue;
     doc.setPage(i);
-    if (doc.__zonderVoet?.has(i)) continue;
+    if (!doc.__voetKlaar) doc.__voetKlaar = new Set();
+    doc.__voetKlaar.add(i);
     const { W, H, M } = maten(doc);
     hoekBeeld(doc, S.linksonder, 'linksonder', 28);
     letter(doc, S); doc.setFontSize(MAAT.mini); doc.setTextColor(...GRIJS);
@@ -146,7 +153,7 @@ export function voet(doc, S, { bron = '' } = {}) {
       const x = S.linksonder ? Math.max(M, 28 * S.linksonder.ratio + 4) : M;
       doc.text(t, x, H - 7, { maxWidth: W - x - 40 });
     }
-    if (S.bladnummer !== 'geen') { letter(doc, S, 'bold'); doc.setTextColor(...ZWART); doc.setFontSize(MAAT.klein); doc.text(S.bladnummer === 'nr' ? String(i) : `Blad ${i} / ${n}`, W - M, H - 7, { align: 'right' }); }
+    if (S.bladnummer !== 'geen') { letter(doc, S, 'bold'); doc.setTextColor(...ZWART); doc.setFontSize(MAAT.klein); doc.text(S.bladnummer === 'nr' ? String(i) : blad ? blad(i, n) : `Blad ${i} / ${n}`, W - M, H - 7, { align: 'right' }); }
   }
   doc.setTextColor(...ZWART);
 }
@@ -202,9 +209,10 @@ export function tabel(doc, S, y, kolommen, rijen, { opNieuwBlad, maat = MAAT.kle
 
 // Technisch blad: dun kader met rasterverwijzingen, rechts een kolom met legende, revisies en titelblok.
 // Geeft het tekenvlak { x, y, w, h } en de kolom { x, y, w, h } voor de legende terug.
+export const technischVlak = (W, H) => { const m = 7; const kol = Math.min(80, Math.max(62, W * 0.2)); return { x: m, y: m, w: W - 2 * m - kol, h: H - 2 * m, kol }; };
 export function technischBlad(doc, S, { project, tekening = '', schaal = '', formaat = '', fase = '', revisies = [], blad = '', getekend = '' } = {}) {
   const { W, H } = maten(doc);
-  const m = 7; const rr = 3.5; const kol = Math.min(80, Math.max(62, W * 0.2));
+  const m = 7; const { kol } = technischVlak(W, H);
   const X0 = m; const Y0 = m; const X1 = W - m; const Y1 = H - m;
   doc.setTextColor(...GRIJS); letter(doc, S); doc.setFontSize(5.5);
   for (let i = 0; i < 8; i += 1) { const x = X0 + ((i + 0.5) * (X1 - X0)) / 8; doc.text(String(i + 1), x, Y0 - 1.2, { align: 'center' }); doc.text(String(i + 1), x, Y1 + 2.8, { align: 'center' }); }

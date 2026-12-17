@@ -17,18 +17,17 @@ export function afsluitingenCsv(plan, items) {
 
 export async function afsluitingenPdf(plan, items) {
   const { jsPDF } = await import('jspdf'); await import('./pdfNaam');
+  const { laadPdfStijl, kop, voet, tabel } = await import('./pdfStijl');
+  const S = await laadPdfStijl(plan);
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(`Wegafsluitingen · ${plan.naam}`, 12, 16);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text([plan.editie_naam, plan.locatie, `versie ${plan.versie}`].filter(Boolean).join(' · '), 12, 22);
-  let y = 32;
-  const kol = [12, 82, 132, 172, 212, 240];
-  doc.setFont('helvetica', 'bold'); ['Straat', 'Soort', 'Van', 'Tot', 'Lengte', 'Opmerking'].forEach((t, k) => doc.text(t, kol[k], y)); y += 6;
-  doc.setFont('helvetica', 'normal');
-  for (const i of [...afsluitingenVan(items)].sort((a, b) => String(a.velden.afsluiting.van || '').localeCompare(String(b.velden.afsluiting.van || '')))) {
-    if (y > 195) { doc.addPage(); y = 16; }
+  const titel = `Wegafsluitingen · ${plan.editie_naam || plan.naam}`;
+  const y = kop(doc, S, { titel, sub: [plan.naam, plan.locatie, `versie ${plan.versie}`].filter(Boolean).join(' · ') });
+  const rijen = [...afsluitingenVan(items)].sort((a, b) => String(a.velden.afsluiting.van || '').localeCompare(String(b.velden.afsluiting.van || ''))).map((i) => {
     const a = i.velden.afsluiting;
-    [a.straat || i.naam || '', AFS[a.soort] || a.soort, tijd(a.van), tijd(a.tot), i.geometrie.type === 'LineString' ? `${Math.round(lengte(i.geometrie))} m` : '', (i.notitie || '').slice(0, 40)].forEach((t, k) => doc.text(String(t).slice(0, 40), kol[k], y));
-    doc.setDrawColor(232, 232, 230); doc.line(12, y + 2, 285, y + 2); y += 7;
-  }
+    return [a.straat || i.naam || '', AFS[a.soort] || a.soort, tijd(a.van), tijd(a.tot), i.geometrie.type === 'LineString' ? `${Math.round(lengte(i.geometrie))} m` : '', i.notitie || ''];
+  });
+  tabel(doc, S, y, [{ titel: 'Straat', breedte: 3, vet: true }, { titel: 'Soort', breedte: 2 }, { titel: 'Van', breedte: 1.6 }, { titel: 'Tot', breedte: 1.6 }, { titel: 'Lengte', breedte: 1, rechts: true }, { titel: 'Opmerking', breedte: 3 }], rijen,
+    { opNieuwBlad: () => kop(doc, S, { titel: `${titel} (vervolg)` }) });
+  voet(doc, S, { bron: titel });
   doc.save(`Wegafsluitingen - ${plan.naam}.pdf`.replace(/[\\/:*?"<>|]/g, ''));
 }

@@ -10,6 +10,7 @@ import { kaartMaker } from './leverPdf';
 import { urenTekst } from './crew';
 import { naarGeojson } from './stijl';
 import { metTekeningen } from './tekeningen';
+import { laadPdfStijl, kop as stijlKop, voet as stijlVoet, onder } from './pdfStijl';
 
 const W = 210; const H = 297; const M = 14; const B = W - 2 * M;
 const ZWART = [16, 24, 40]; const GRIJS = [91, 100, 114]; const LIJN = [208, 213, 221]; const BAND = [242, 244, 247];
@@ -50,6 +51,8 @@ export async function crewPdf(d, { dag = '', taal = 'nl', bewaren = true, voortg
   const lijst = crewLijst(d.posten, dag);
   const plaatsen = lijst.reduce((n, p) => n + p.op.reduce((m, s) => m + (Number(s.aantal) || 0), 0), 0);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+  const S = await laadPdfStijl(d.plan);
+  const ONDER = onder(doc, S);
   const tekst = (s, x, y, { maat = 9, vet = false, kl = ZWART, rechts = false, midden = false, breed = null } = {}) => {
     doc.setFont('helvetica', vet ? 'bold' : 'normal'); doc.setFontSize(maat); doc.setTextColor(kl[0], kl[1], kl[2]);
     let v = String(s ?? '');
@@ -60,18 +63,11 @@ export async function crewPdf(d, { dag = '', taal = 'nl', bewaren = true, voortg
   const lijn = (x1, y1, x2, y2, kl = LIJN, dik = 0.2) => { doc.setDrawColor(kl[0], kl[1], kl[2]); doc.setLineWidth(dik); doc.line(x1, y1, x2, y2); };
   const nummer = (nr, x, y, r = 2.9) => { doc.setFillColor(...kleur); doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.5); doc.circle(x, y, r, 'FD'); tekst(String(nr), x, y + 1.05, { maat: r > 2.6 ? 7.5 : 6.5, vet: true, kl: [255, 255, 255], midden: true }); };
   const kop = [d.event || d.plan?.editie_naam, d.plan?.locatie].filter(Boolean).join(' · ');
-  const datum = new Date().toLocaleDateString(t.locale, { day: 'numeric', month: 'short', year: 'numeric' });
   const sub = [partij, t.posten(lijst.length), t.plaatsen(plaatsen), dag ? dagLang(dag, t) : null].filter(Boolean).join(' · ');
 
   // Titel van het eerste blad; een vervolgblad krijgt een korte kop.
-  const titelBlok = () => {
-    doc.setFillColor(...kleur); doc.rect(M, 12, 2.2, 15, 'F');
-    tekst(t.titel, M + 5, 19, { maat: 18, vet: true }); doc.setFont('helvetica', 'bold'); doc.setFontSize(18); const tw = doc.getTextWidth(t.titel);
-    tekst(sub, M + 5 + tw + 4, 19, { maat: 10, kl: GRIJS, breed: B - tw - 12 });
-    if (kop) tekst(kop, M + 5, 25, { maat: 9, kl: GRIJS, breed: B - 6 });
-    return 34;
-  };
-  const vervolgKop = (wat) => { doc.setFillColor(...kleur); doc.rect(M, 12, 2.2, 8, 'F'); tekst(`${t.titel} ${partij}`, M + 5, 17.5, { maat: 11, vet: true }); tekst(`${wat} · ${t.vervolg}`, M + B, 17.5, { maat: 9, kl: GRIJS, rechts: true }); return 27; };
+  const titelBlok = () => stijlKop(doc, S, { titel: `${t.titel} · ${partij}`, sub: [sub.replace(`${partij} · `, ''), kop].filter(Boolean).join(' · ') }) + 2;
+  const vervolgKop = (wat) => stijlKop(doc, S, { titel: `${t.titel} · ${partij}`, sub: `${wat} · ${t.vervolg}` }) + 2;
   let y = titelBlok();
   const nieuwBlad = (wat) => { doc.addPage('a4', 'portrait'); y = vervolgKop(wat); };
 
@@ -109,14 +105,14 @@ export async function crewPdf(d, { dag = '', taal = 'nl', bewaren = true, voortg
     tekst(t.aantal, K.aantal, y + 4.8, { maat: 8.5, vet: true, kl: [255, 255, 255], rechts: true });
     y += 12;
   };
-  if (y > H - 50) nieuwBlad(t.perDag);
+  if (y > ONDER - 34) nieuwBlad(t.perDag);
   tekst(t.perDag, M, y, { maat: 12, vet: true }); y += 4;
   tabelKop();
   const dagen = [...new Set(lijst.flatMap((p) => p.op.map((s) => s.dag || '')))].sort((a, b) => (a || '9999').localeCompare(b || '9999'));
   for (const dg of dagen) {
     const regels = lijst.flatMap((p) => p.op.filter((s) => (s.dag || '') === dg).map((s) => ({ p, s }))).sort((a, b) => String(a.s.van || '99').localeCompare(String(b.s.van || '99')) || a.p.nr - b.p.nr);
     const tot = regels.reduce((n, r) => n + (Number(r.s.aantal) || 0), 0);
-    if (y + 16 > H - 16) { nieuwBlad(t.perDag); tabelKop(); }
+    if (y + 16 > ONDER) { nieuwBlad(t.perDag); tabelKop(); }
     doc.setFillColor(...BAND); doc.rect(M, y - 4.6, B, 6.6, 'F');
     tekst(dagLang(dg, t), K.uren, y, { maat: 9.5, vet: true }); tekst(t.plaatsen(tot), K.aantal, y, { maat: 8.5, kl: GRIJS, rechts: true });
     y += 7;
@@ -124,7 +120,7 @@ export async function crewPdf(d, { dag = '', taal = 'nl', bewaren = true, voortg
       const zone = [p.zone?.naam, p.algemeen ? t.zonderPlek : null].filter(Boolean).join(' · ');
       const naamR = snij(p.naam || `${t.post} ${p.nr}`, K.zone - K.post - 3).slice(0, 2); const zoneR = snij(zone, K.rol - K.zone - 3, 8.5).slice(0, 2); const rolR = snij(p.rol || '', K.aantal - K.rol - 12, 8.5).slice(0, 2);
       const h = Math.max(naamR.length, zoneR.length, rolR.length, 1) * 4.2 + 2.4;
-      if (y + h > H - 16) { nieuwBlad(t.perDag); tabelKop(); }
+      if (y + h > ONDER) { nieuwBlad(t.perDag); tabelKop(); }
       tekst(uren(s, t), K.uren, y, { maat: 9 });
       nummer(p.nr, K.nr, y - 1.1, 2.3);
       naamR.forEach((v, k) => tekst(v, K.post, y + k * 4.2, { vet: k === 0 }));
@@ -142,7 +138,7 @@ export async function crewPdf(d, { dag = '', taal = 'nl', bewaren = true, voortg
   voortgang('Posten');
   if (lijst.length) {
     y += 4;
-    if (y > H - 50) nieuwBlad(t.perPost);
+    if (y > ONDER - 34) nieuwBlad(t.perPost);
     tekst(t.perPost, M, y, { maat: 12, vet: true }); y += 7;
   }
   for (const p of lijst) {
@@ -150,7 +146,7 @@ export async function crewPdf(d, { dag = '', taal = 'nl', bewaren = true, voortg
     const instr = p.instructie ? snij(p.instructie, B - 18) : [];
     const sl = p.op.length ? p.op : [];
     const h = 11 + Math.max(1, sl.length) * 4.6 + (instr.length ? instr.length * 4.3 + 6 : 0) + 4;
-    if (y + Math.min(h, 60) > H - 16) nieuwBlad(t.perPost);
+    if (y + Math.min(h, 60) > ONDER) nieuwBlad(t.perPost);
     const y0 = y;
     nummer(p.nr, M + 3.2, y - 1.2, 3.1);
     tekst(p.naam || `${t.post} ${p.nr}`, M + 9, y, { maat: 10.5, vet: true, breed: B - 12 });
@@ -158,14 +154,14 @@ export async function crewPdf(d, { dag = '', taal = 'nl', bewaren = true, voortg
     y += 10.5;
     if (!sl.length) { tekst(t.geenUren, M + 9, y, { kl: GRIJS }); y += 4.6; }
     for (const s of sl) {
-      if (y > H - 18) { nieuwBlad(t.perPost); }
+      if (y > ONDER - 2) { nieuwBlad(t.perPost); }
       tekst(dagKort(s.dag, t), M + 9, y); tekst(uren(s, t), M + 42, y); tekst(t.plaatsen(Number(s.aantal) || 0), M + B, y, { vet: true, rechts: true });
       y += 4.6;
     }
     if (instr.length) {
       y += 1.5;
       for (let k = 0; k < instr.length; k += 1) {
-        if (y > H - 18) { nieuwBlad(t.perPost); }
+        if (y > ONDER - 2) { nieuwBlad(t.perPost); }
         doc.setFillColor(...BAND); doc.rect(M + 9, y - (k === 0 ? 4.4 : 3.3), B - 9, k === 0 ? 5.4 : 4.3, 'F');
         if (k === instr.length - 1) doc.rect(M + 9, y + 1, B - 9, 1.2, 'F');
         tekst(instr[k], M + 12, y); y += 4.3;
@@ -177,12 +173,7 @@ export async function crewPdf(d, { dag = '', taal = 'nl', bewaren = true, voortg
   }
 
   // Voet op elk blad.
-  const n = doc.getNumberOfPages();
-  for (let i = 1; i <= n; i += 1) {
-    doc.setPage(i);
-    tekst([d.plan?.naam, `${t.titel} ${partij}`, datum].filter(Boolean).join(' · '), M, H - 9, { maat: 7.5, kl: GRIJS, breed: B - 30 });
-    tekst(t.blad(i, n), M + B, H - 9, { maat: 7.5, kl: GRIJS, rechts: true });
-  }
+  stijlVoet(doc, S, { bron: [d.event || d.plan?.editie_naam || d.plan?.naam, `${t.titel} ${partij}`].filter(Boolean).join(' · '), blad: t.blad });
   const schoon = (s) => String(s || '').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim();
   const naam = `${t.titel} - ${schoon(partij) || 'partij'}${dag ? ` - ${dag}` : ''}.pdf`;
   if (bewaren) doc.save(naam);

@@ -5,6 +5,7 @@
 import * as maplibregl from 'maplibre-gl';
 import './kaartwerker';
 import { jsPDF } from 'jspdf';
+import { laadPdfStijl, kop as stijlKop, voet as stijlVoet, tabel as stijlTabel, onder } from './pdfStijl';
 import './pdfNaam';
 import QRCode from 'qrcode';
 import { basisStijl, registreerProtocollen, drukbaar, bronvermelding } from './ondergronden';
@@ -73,22 +74,14 @@ export async function signalisatiePdf({ plan, items, voortgang = () => {} }) {
   if (og === 'leeg') meldingen.push('Geen drukbare luchtfoto voor deze plek: de kaartjes zijn zonder ondergrond.');
 
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
-  const W = 210; const H = 297; const m = 10;
+  const W = 210; const m = 14;
+  const S = await laadPdfStijl(plan);
+  const ONDER = onder(doc, S);
 
   // ---------- Voorblad ----------
   voortgang('Overzichtskaart…');
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(20);
-  doc.text('Signalisatieplan', m, 22);
-  doc.setFontSize(13); doc.text(plan.naam, m, 30);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(104, 109, 118);
-  doc.text([plan.editie_naam, plan.locatie, `versie ${plan.versie}`, new Date().toLocaleDateString('nl-BE')].filter(Boolean).join(' · '), m, 36);
-  doc.setTextColor(0, 0, 0);
-  try {
-    const qr = await QRCode.toDataURL(`${window.location.origin}/maps/${plan.id}`, { margin: 0, width: 240 });
-    doc.addImage(qr, 'PNG', W - m - 24, 12, 24, 24);
-    doc.setFontSize(6.5); doc.text('Digitaal plan', W - m - 12, 39, { align: 'center' });
-  } catch {}
-  const ovB = W - 2 * m; const ovH = 150; const ovY = 44;
+  const ovY = stijlKop(doc, S, { titel: 'Signalisatieplan', sub: [plan.naam, plan.editie_naam, plan.locatie, `versie ${plan.versie}`].filter(Boolean).join(' · ') }) + 1;
+  const ovB = W - 2 * m; const ovH = 140;
   const ovPx = [Math.round(ovB * 7), Math.round(ovH * 7)];
   const ov = await kaartMaker(og, ovPx[0], ovPx[1], centrum);
   try {
@@ -107,19 +100,24 @@ export async function signalisatiePdf({ plan, items, voortgang = () => {} }) {
   doc.setTextColor(0, 0, 0);
   // Inhoud: lijst van de punten.
   let y = ovY + ovH + 12;
+  try {
+    const qr = await QRCode.toDataURL(`${window.location.origin}/maps/${plan.id}`, { margin: 0, width: 240 });
+    doc.addImage(qr, 'PNG', W - m - 24, y - 4, 24, 24);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.text('Digitaal plan', W - m - 12, y + 23, { align: 'center' });
+  } catch {}
   doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text(`${punten.length} punten`, m, y); y += 5;
   doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
-  const kol = 3; const kb = (W - 2 * m) / kol;
+  const kol = 3; const kb = (W - 2 * m - 30) / kol;
   punten.forEach((p, i) => {
     const r = Math.floor(i / kol); const k = i % kol;
     const yy = y + r * 4.5;
-    if (yy > H - 12) return;
+    if (yy > ONDER) return;
     doc.text(`${p.velden.sign.nr}. ${p.velden.sign.straat || p.naam || ''} (${(p.velden.sign.rijen || []).length})`.slice(0, 48), m + k * kb, yy);
   });
 
   // ---------- Punten, 4 per blad ----------
-  const bw = (W - 2 * m - 6) / 2; const bh = (H - 2 * m - 12) / 2;
-  const kh = 62;
+  const bw = (W - 2 * m - 6) / 2; let rasterY = 0; let bh = 110;
+  const kh = 58;
   const px = [Math.round(bw * 9), Math.round(kh * 9)];
   const km = await kaartMaker(og, px[0], px[1], centrum);
   try {
@@ -128,16 +126,13 @@ export async function signalisatiePdf({ plan, items, voortgang = () => {} }) {
       const s = p.velden.sign;
       if (i % 4 === 0) {
         doc.addPage();
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
-        doc.text(`${plan.naam} · signalisatie`, m, m + 2);
-        doc.setFont('helvetica', 'normal'); doc.setTextColor(104, 109, 118);
-        doc.text(`versie ${plan.versie}`, W - m, m + 2, { align: 'right' });
-        doc.setTextColor(0, 0, 0);
+        rasterY = stijlKop(doc, S, { titel: 'Signalisatie · punten', sub: `${i + 1}–${Math.min(punten.length, i + 4)} van ${punten.length}` });
+        bh = (ONDER - rasterY - 4) / 2;
       }
       voortgang(`Punt ${i + 1} van ${punten.length}…`);
       const j = i % 4;
       const x0 = m + (j % 2) * (bw + 6);
-      const y0 = m + 8 + Math.floor(j / 2) * (bh + 4);
+      const y0 = rasterY + Math.floor(j / 2) * (bh + 4);
       doc.setDrawColor(218, 221, 227); doc.setLineWidth(0.2); doc.rect(x0, y0, bw, bh);
       // Kop
       doc.setFillColor(225, 29, 72); doc.rect(x0, y0, 12, 10, 'F');
@@ -178,16 +173,11 @@ export async function signalisatiePdf({ plan, items, voortgang = () => {} }) {
   // ---------- Bestellijst ----------
   const lijst = bestellijst(items, inst.bestemmingen, inst.reserve, inst.bord);
   doc.addPage();
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text('Bestellijst signalisatie', m, 20);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(104, 109, 118);
-  doc.text(`${lijst.punten} punten · reserve ${Math.round(inst.reserve * 100)} %`, m, 26);
-  doc.setTextColor(0, 0, 0);
-  y = 36;
-  const rij = (a, b2, c, vet) => { doc.setFont('helvetica', vet ? 'bold' : 'normal'); doc.text(a, m, y); doc.text(String(b2), 140, y, { align: 'right' }); doc.text(String(c), 190, y, { align: 'right' }); y += 6; };
-  doc.setFontSize(9); rij('Omschrijving', 'Nodig', 'Bestellen', true);
-  doc.setDrawColor(29, 29, 27); doc.line(m, y - 4, W - m, y - 4);
-  for (const pnl of lijst.panelen) rij(`Bord ${pnl.naam}`, pnl.stuks, Math.ceil(pnl.stuks * (1 + inst.reserve)));
-  for (const x of lijst.bevestiging) rij(`Bevestiging ${x.soort}`, x.n, x.n);
+  y = stijlKop(doc, S, { titel: 'Bestellijst signalisatie', sub: `${lijst.punten} punten · reserve ${Math.round(inst.reserve * 100)} %` });
+  stijlTabel(doc, S, y, [{ titel: 'Omschrijving', breedte: 5 }, { titel: 'Nodig', breedte: 1, rechts: true }, { titel: 'Bestellen', breedte: 1, rechts: true }],
+    [...lijst.panelen.map((pnl) => [`Bord ${pnl.naam}`, pnl.stuks, Math.ceil(pnl.stuks * (1 + inst.reserve))]), ...lijst.bevestiging.map((x) => [`Bevestiging ${x.soort}`, x.n, x.n])],
+    { opNieuwBlad: () => stijlKop(doc, S, { titel: 'Bestellijst signalisatie (vervolg)' }) });
+  stijlVoet(doc, S, { bron: [plan.editie_naam || plan.naam, 'Signalisatieplan'].join(' · ') });
 
   return { doc, meldingen };
 }

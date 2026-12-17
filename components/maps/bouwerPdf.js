@@ -21,6 +21,7 @@ export function rechtZetten(T, groep) {
 // aanzichten. Alles komt uit dezelfde 3D-scène als in de bouwer: orthografische zichten met maatlijnen die uit de
 // staanders (palen, spanten, stellingstaanders) volgen, plus de belangrijkste hoogtes.
 import { jsPDF } from 'jspdf';
+import { laadPdfStijl, technischBlad, zonderVoet } from './pdfStijl';
 import './pdfNaam';
 import { wereld, omkader, standpunt, passend } from './StellingDrieGL';
 
@@ -154,7 +155,7 @@ function zichtMetMaten(doc, T, rend, scene, groep, zicht, vak, { eenheid, hoogte
 }
 
 // soort: 'tent' | 'stelling'. maakGroep(T) → Promise<THREE.Group>. kenmerken: [[label, waarde]] voor het titelblok.
-export async function bouwerPdf({ titel, sub = '', soort = 'tent', maakGroep, hoogtes = [], kenmerken = [], eenheid = soort === 'stelling' ? 'mm' : 'm', namen = {}, snede = null, bestand, doc: verder = null, bewaar = true }) {
+export async function bouwerPdf({ plan = null, titel, sub = '', soort = 'tent', maakGroep, hoogtes = [], kenmerken = [], eenheid = soort === 'stelling' ? 'mm' : 'm', namen = {}, snede = null, bestand, doc: verder = null, bewaar = true }) {
   const T = await import('three');
   const rend = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); rend.setPixelRatio(1); rend.outputColorSpace = T.SRGBColorSpace; rend.shadowMap.enabled = true; rend.shadowMap.type = T.PCFSoftShadowMap;
   try {
@@ -170,15 +171,19 @@ export async function bouwerPdf({ titel, sub = '', soort = 'tent', maakGroep, ho
     w3.scene.remove(w3.grond); w3.scene.background = new T.Color('#ffffff'); rend.shadowMap.enabled = false; rend.toneMapping = T.NoToneMapping;
     // verder = een document waar deze bladen achteraan bij komen (alle plannen in één PDF); bewaar = false geeft het document terug.
     const doc = verder || new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3', compress: true }); if (verder) doc.addPage('a3', 'landscape');
-    const W = 420; const H = 297; const M = 12;
-    const kop = (blad) => {
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(14, 26, 51); doc.text(titel, M, M + 6);
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(74, 90, 117); doc.text(sub, M, M + 12);
-      doc.text(`Blad ${blad}/2`, W - M, M + 6, { align: 'right' });
-      doc.setDrawColor(227, 232, 239); doc.setLineWidth(0.3); doc.line(M, M + 16, W - M, M + 16);
-      doc.setFontSize(7.5); doc.setTextColor(132, 146, 168);
-      doc.text(`Indicatieve maattekening · maten in ${eenheid === 'mm' ? 'mm' : 'm'} · de plannen van de ${soort === 'stelling' ? 'stellingbouwer' : soort === 'truss' ? 'trussleverancier' : soort === 'container' ? 'unitleverancier' : 'tentbouwer'} zijn bindend · ${new Date().toLocaleDateString('nl-BE')}`, M, H - 7);
-      doc.text('Toolen Maps', W - M, H - 7, { align: 'right' });
+    const S = await laadPdfStijl(plan);
+    const bouwer = soort === 'stelling' ? 'stellingbouwer' : soort === 'truss' ? 'trussleverancier' : soort === 'container' ? 'unitleverancier' : 'tentbouwer';
+    const opmerking = `Indicatieve maattekening · maten in ${eenheid === 'mm' ? 'mm' : 'm'} · de plannen van de ${bouwer} zijn bindend`;
+    // Technisch blad: kader met rasterverwijzingen, rechts kenmerken, revisies en titelblok. Geeft het tekenvlak terug.
+    const blad = (nr, totaal, deel) => {
+      const { vlak, kolom } = technischBlad(doc, S, { tekening: [titel, deel].filter(Boolean).join(' · '), schaal: 'Zonder schaal', formaat: 'A3 liggend', fase: sub, blad: `${nr} / ${totaal}` });
+      zonderVoet(doc);
+      let ky = kolom.y;
+      doc.setFontSize(7); kenmerken.forEach(([k, v]) => { if (ky > kolom.y + kolom.h - 14) return; doc.setFont('helvetica', 'normal'); doc.setTextColor(91, 100, 114); doc.text(String(k), kolom.x, ky + 3); doc.setFont('helvetica', 'bold'); doc.setTextColor(16, 24, 40); doc.text(doc.splitTextToSize(String(v), kolom.w * 0.55)[0] || '', kolom.x + kolom.w, ky + 3, { align: 'right' }); ky += 4.6; });
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(6.2); doc.setTextColor(91, 100, 114);
+      doc.text(doc.splitTextToSize(opmerking, kolom.w), kolom.x, kolom.y + kolom.h - 8);
+      doc.setTextColor(16, 24, 40);
+      return { x: vlak.x + 5, y: vlak.y + 5, w: vlak.w - 10, h: vlak.h - 10 };
     };
     // Lange stelling (een brug): eigen indeling zoals het plan van een stellingbouwer. Blad 1 grondplan en zijaanzicht
     // over de volle breedte, blad 2 twee grote 3D-beelden, blad 3 de andere zijde en de kopse kanten.
@@ -186,20 +191,19 @@ export async function bouwerPdf({ titel, sub = '', soort = 'tent', maakGroep, ho
     if (soort === 'stelling' && Math.max(maat0.x, maat0.z) > 3 * Math.min(maat0.x, maat0.z)) {
       const langX = maat0.x >= maat0.z; const [lang1, lang2, kop1, kop2] = langX ? ['voor', 'achter', 'links', 'rechts'] : ['links', 'rechts', 'voor', 'achter'];
       const naam = (z) => namen[z] || { voor: 'Vooraanzicht', achter: 'Achteraanzicht', links: 'Linkerzijde', rechts: 'Rechterzijde' }[z];
-      const kopN = (blad) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(14, 26, 51); doc.text(titel, M, M + 6); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(74, 90, 117); doc.text([sub, ...kenmerken.map(([k, v]) => `${k}: ${v}`)].filter(Boolean).join('  ·  '), M, M + 12); doc.text(`Blad ${blad}/3`, W - M, M + 6, { align: 'right' }); doc.setDrawColor(227, 232, 239); doc.setLineWidth(0.3); doc.line(M, M + 16, W - M, M + 16); doc.setFontSize(7.5); doc.setTextColor(132, 146, 168); doc.text(`Indicatieve maattekening · maten in ${eenheid === 'mm' ? 'mm' : 'm'} · de plannen van de stellingbouwer zijn bindend · ${new Date().toLocaleDateString('nl-BE')}`, M, H - 7); doc.text('Toolen Maps', W - M, H - 7, { align: 'right' }); };
-      const top = M + 22; const vol = W - 2 * M; const hoog = H - top - 16;
+      const v1 = blad(1, 3, 'Grondplan en zijaanzicht');
+      const M = v1.x; const top = v1.y; const vol = v1.w; const hoog = v1.h;
       // 3D: wit, zonder grondvlak, de hele constructie beeldvullend, van beide kanten.
       const bw = vol; const bh = (hoog - 8) / 2; const px = 3000; const py = Math.round((px * bh) / bw);
       const cam3 = new T.PerspectiveCamera(24, bw / bh, 0.1, 4000); rend.setSize(px, py, false);
       const drieën = [[langX ? 24 : 114, 20], [langX ? 204 : 294, 20]].map(([hk, kt]) => { passend(T, cam3, groep, hk, kt); rend.render(w3.scene, cam3); return rend.domElement.toDataURL('image/jpeg', 0.92); });
       rend.shadowMap.enabled = false; rend.toneMapping = T.NoToneMapping;
-      kopN(1);
       const h1 = hoog * 0.42;
       zichtMetMaten(doc, T, rend, w3.scene, groep, 'boven', { x: M, y: top, w: vol, h: h1 }, { eenheid, titel: 'Grondplan', snede });
       zichtMetMaten(doc, T, rend, w3.scene, groep, lang1, { x: M, y: top + h1 + 6, w: vol, h: hoog - h1 - 6 }, { eenheid, hoogtes, titel: naam(lang1) });
-      doc.addPage('a3', 'landscape'); kopN(2);
+      doc.addPage('a3', 'landscape'); blad(2, 3, '3D');
       drieën.forEach((b, i) => { const y = top + i * (bh + 8); doc.addImage(b, 'JPEG', M, y, bw, bh, undefined, 'FAST'); doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(14, 26, 51); doc.text(i === 0 ? '3D, voorzijde' : '3D, achterzijde', M, y + 4); });
-      doc.addPage('a3', 'landscape'); kopN(3);
+      doc.addPage('a3', 'landscape'); blad(3, 3, 'Aanzichten');
       zichtMetMaten(doc, T, rend, w3.scene, groep, lang2, { x: M, y: top, w: vol, h: hoog * 0.5 }, { eenheid, hoogtes, titel: naam(lang2) });
       const cw2 = (vol - 10) / 2; const y3 = top + hoog * 0.5 + 6;
       zichtMetMaten(doc, T, rend, w3.scene, groep, kop1, { x: M, y: y3, w: cw2, h: hoog * 0.5 - 6 }, { eenheid, hoogtes, titel: naam(kop1) });
@@ -209,17 +213,13 @@ export async function bouwerPdf({ titel, sub = '', soort = 'tent', maakGroep, ho
       return doc;
     }
     // Blad 1: 3D links, grondplan rechts, kenmerken onder de 3D.
-    kop(1);
-    const top = M + 22; const hoog = H - top - 18; const links = 200;
+    const v = blad(1, 2, '3D en grondplan');
+    const M = v.x; const top = v.y; const hoog = v.h; const links = Math.min(v.w * 0.5, (hoog * 3) / 2);
     doc.addImage(drie, 'JPEG', M, top, links, (links * 2) / 3, undefined, 'FAST');
-    let ky = top + (links * 2) / 3 + 8;
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(14, 26, 51); doc.text('Kenmerken', M, ky); ky += 5;
-    doc.setFontSize(8.5);
-    kenmerken.forEach(([k, v], i) => { const kx = M + (i % 2) * (links / 2); const yy = ky + Math.floor(i / 2) * 5; doc.setFont('helvetica', 'normal'); doc.setTextColor(74, 90, 117); doc.text(String(k), kx, yy); doc.setFont('helvetica', 'bold'); doc.setTextColor(14, 26, 51); doc.text(String(v), kx + 40, yy); });
-    zichtMetMaten(doc, T, rend, w3.scene, groep, 'boven', { x: M + links + 10, y: top, w: W - 2 * M - links - 10, h: hoog }, { eenheid, titel: snede != null ? `Grondplan (doorsnede op ${fmt(snede, 'm')} m)` : 'Grondplan', snede });
+    zichtMetMaten(doc, T, rend, w3.scene, groep, 'boven', { x: M + links + 8, y: top, w: v.w - links - 8, h: hoog }, { eenheid, titel: snede != null ? `Grondplan (doorsnede op ${fmt(snede, 'm')} m)` : 'Grondplan', snede });
     // Blad 2: vier aanzichten.
-    doc.addPage('a3', 'landscape'); kop(2);
-    const cw = (W - 2 * M - 10) / 2; const ch = (H - top - 18 - 8) / 2;
+    doc.addPage('a3', 'landscape'); blad(2, 2, 'Aanzichten');
+    const cw = (v.w - 10) / 2; const ch = (hoog - 8) / 2;
     const vakken = [['voor', 0, 0], ['achter', 1, 0], ['links', 0, 1], ['rechts', 1, 1]];
     for (const [z, i, j] of vakken) zichtMetMaten(doc, T, rend, w3.scene, groep, z, { x: M + i * (cw + 10), y: top + j * (ch + 8), w: cw, h: ch }, { eenheid, hoogtes, titel: namen[z] || { voor: 'Vooraanzicht', achter: 'Achteraanzicht', links: 'Linkerzijde', rechts: 'Rechterzijde' }[z] });
     w3.scene.traverse((o) => { o.geometry?.dispose?.(); });

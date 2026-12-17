@@ -216,8 +216,11 @@ function tekst(doc, t, x, y, { grootte = 8, kleur = '#1d1d1b', halo = true, uitl
 
 // Logo van de eigen huisstijl als PNG voor het titelblok (null zonder huisstijl of als het niet laadt).
 let logoCache = null;
-async function huisstijlLogo() {
-  const url = getOrganisatie()?.huisstijl?.logo_licht || getOrganisatie()?.huisstijl?.logo_donker;
+async function huisstijlLogo(plan) {
+  // Huisstijl PDF van het event: eigen logo, of geen logo als het titelblok van kaarten het niet mag tonen.
+  const st = plan?.instellingen?.pdf_stijl || {};
+  if (st.kaartLogo === false) return null;
+  const url = (st.logo && publiekeUrl(st.logo)) || getOrganisatie()?.huisstijl?.logo_licht || getOrganisatie()?.huisstijl?.logo_donker;
   if (!url) return null;
   if (logoCache?.url === url) return logoCache;
   try {
@@ -232,7 +235,7 @@ const metToolen = () => !getOrganisatie()?.huisstijl?.toolen_verbergen;
 
 export async function maakPdf({ plan, lagen, items, elementenMap, fase, inst, voortgang = () => {}, doc: bestaandDoc = null, blad = null }) {
   await laadIconen(items.map((i) => i.stijl?.icoon).filter(Boolean));
-  const logo = await huisstijlLogo();
+  const logo = await huisstijlLogo(plan);
   const L = indeling(inst);
   const { kader } = L;
   const lagenMap = new Map(lagen.map((l) => [l.id, l]));

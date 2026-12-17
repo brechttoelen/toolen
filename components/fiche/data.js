@@ -2,6 +2,7 @@
 
 // Gegevens van de projectfiche van één site (plan): laden en wijzigen.
 // Alle tabellen staan in het schema maps; de rechten zitten in de databank (RLS).
+import { zetActiefPlan } from '../maps/pdfStijl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { maps, foutTekst, wieBenIk, magSchrijven } from '../maps/db';
 import { herkomstVan } from '../maps/stijl';
@@ -61,6 +62,7 @@ export function useFiche(planId) {
     });
   }, [planId]);
   useEffect(() => { laad(); }, [laad]);
+  useEffect(() => { zetActiefPlan(st.plan); }, [st.plan]);
   // Terug naar dit tabblad (bv. na het materiaalscherm of de kaart in een ander tabblad): opnieuw laden,
   // zodat wijzigingen aan items, leveranciers en standaarden meteen in de fiche staan.
   useEffect(() => {

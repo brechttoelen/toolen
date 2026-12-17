@@ -1,5 +1,6 @@
 'use client';
 
+import { zetActiefPlan } from './pdfStijl';
 import { containerHoofd } from './containerbouw';
 import WaterOverzicht from './WaterOverzicht';
 import { CrewOverzicht, CrewDetail, ZoneChip } from './CrewPaneel';
@@ -238,6 +239,7 @@ export default function Editor({ planId }) {
   const [profiel, setProfiel] = useState(null);
   const mijnIdRef = useRef(null); mijnIdRef.current = profiel?.id || null;
   const [plan, setPlan] = useState(null);
+  useEffect(() => { zetActiefPlan(plan); }, [plan]);
   // Crew: externe partijen (leveranciers van de site) die een post kunnen bemannen.
   const crewPartijen = usePartijen(plan?.id ? plan : null);
   // lagenRuw = zoals in de databank; lagen = met de eigen keuze voor tonen of verbergen erover (per gebruiker, zie laagZicht.js).

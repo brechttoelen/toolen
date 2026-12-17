@@ -18,24 +18,26 @@ export function waterVan({ plan, items, vast, elementenMap }) { return waterBere
 
 export async function waterPdf(r, titel) {
   const { jsPDF } = await import('jspdf'); await import('./pdfNaam');
-  const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true }); const B = 210;
+  const { laadPdfStijl, kop, voet, sectie, tabel, onder } = await import('./pdfStijl');
+  const S = await laadPdfStijl(null);
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   // Het standaardlettertype van de PDF kent het teken voor de derde macht niet: m3 voluit.
-  const tekst0 = doc.text.bind(doc); doc.text = (t, ...r) => tekst0(typeof t === 'string' ? t.replace(/³/g, '3') : t, ...r); const M = 14; let y = 18;
-  const regel = (h = 6) => { y += h; if (y > 282) { doc.addPage(); y = 18; } };
-  const rij = (kolommen, vet = false) => { doc.setFont('helvetica', vet ? 'bold' : 'normal'); doc.setFontSize(9); let x = M; for (const [t, w, rechts] of kolommen) { const s = doc.splitTextToSize(String(t ?? '').replace(/³/g, '3'), w - 2)[0] || ''; doc.text(s, rechts ? x + w - 2 : x, y, rechts ? { align: 'right' } : undefined); x += w; } doc.setDrawColor(228, 231, 236); doc.line(M, y + 2, B - M, y + 2); regel(); };
-  const titelR = (t) => { regel(3); doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text(t, M, y); regel(7); };
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text(`Water · ${titel}`, M, y); regel(5);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(91, 100, 114); doc.text(`${r.punten.length} ${r.punten.length === 1 ? 'waterpunt' : 'waterpunten'} in gebruik · ${meter(r.totaal)} darm · ${new Date().toLocaleDateString('nl-BE')}`, M, y); doc.setTextColor(0, 0, 0); regel(4);
+  const tekst0 = doc.text.bind(doc); doc.text = (t, ...a) => tekst0(typeof t === 'string' ? t.replace(/³/g, '3') : Array.isArray(t) ? t.map((x) => String(x).replace(/³/g, '3')) : t, ...a);
+  const vervolg = () => kop(doc, S, { titel: `Water · ${titel} (vervolg)` });
+  let y = kop(doc, S, { titel: `Water · ${titel}`, sub: `${r.punten.length} ${r.punten.length === 1 ? 'waterpunt' : 'waterpunten'} in gebruik · ${meter(r.totaal)} darm` });
+  const deel = (t, kolommen, rijen) => {
+    if (y > onder(doc, S) - 30) { doc.addPage(); y = vervolg(); }
+    y = sectie(doc, S, y, t);
+    y = tabel(doc, S, y, kolommen, rijen, { opNieuwBlad: vervolg }) + 4;
+  };
   for (const p of r.punten) {
-    titelR(`${p.va.naam || 'Waterpunt'} · ${SOORT_NAAM[p.va.soort] || ''}`);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
-    doc.text(`Aanvraag: ${(AANVRAAG.find(([k]) => k === p.aanvraag) || AANVRAAG[0])[1]} · Gevraagd: ${getal(p.gevraagd)} m³/u${p.debiet ? ` · Beschikbaar: ${getal(p.debiet)} m³/u` : ''} · Darm: ${meter(p.lengte)}`, M, y); regel(6);
-    rij([['Verbruiker', 92], ['Darm', 30, true], ['Verbruik', 30, true], ['', 30]], true);
-    for (const v of p.verbruikers) rij([[v.naam, 92], [meter(v.lengte), 30, true], [v.verbruik ? `${getal(v.verbruik)} m³/u` : '', 30, true], ['', 30]]);
+    deel(`${p.va.naam || 'Waterpunt'} · ${SOORT_NAAM[p.va.soort] || ''}`, [{ titel: 'Verbruiker', breedte: 4 }, { titel: 'Darm', breedte: 1.4, rechts: true }, { titel: 'Verbruik', breedte: 1.4, rechts: true }],
+      [[`Aanvraag: ${(AANVRAAG.find(([k]) => k === p.aanvraag) || AANVRAAG[0])[1]} · gevraagd ${getal(p.gevraagd)} m3/u${p.debiet ? ` · beschikbaar ${getal(p.debiet)} m3/u` : ''}`, meter(p.lengte), ''], ...p.verbruikers.map((v) => [v.naam, meter(v.lengte), v.verbruik ? `${getal(v.verbruik)} m3/u` : ''])]);
   }
-  if (r.stuklijst.length) { titelR('Stuklijst'); rij([['Wat', 80], ['Aantal', 22, true], ['', 6], ['Waarvoor', 74]], true); for (const s of r.stuklijst) rij([[s.naam, 80], [s.aantal, 22, true], ['', 6], [s.uitleg, 74]]); }
-  if (r.afvoer.length) { titelR('Afvoer'); rij([['Verbruiker', 70], ['Afvoer', 40], ['Tank', 24, true], ['', 6], ['Ledigen', 42]], true); for (const a of r.afvoer) rij([[a.naam, 70], [(AFVOER.find(([k]) => k === a.afvoer) || AFVOER[0])[1], 40], [a.tank ? `${getal(a.tank)} m³` : '', 24, true], ['', 6], [a.ledigen, 42]]); }
-  if (r.meldingen.length) { titelR('Nakijken'); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); for (const m of r.meldingen) { for (const s of doc.splitTextToSize(`- ${m.tekst}`, B - 2 * M)) { doc.text(s, M, y); regel(4.6); } } }
+  if (r.stuklijst.length) deel('Stuklijst', [{ titel: 'Wat', breedte: 3 }, { titel: 'Aantal', breedte: 1, rechts: true }, { titel: 'Waarvoor', breedte: 3 }], r.stuklijst.map((s) => [s.naam, s.aantal, s.uitleg]));
+  if (r.afvoer.length) deel('Afvoer', [{ titel: 'Verbruiker', breedte: 3 }, { titel: 'Afvoer', breedte: 2 }, { titel: 'Tank', breedte: 1, rechts: true }, { titel: 'Ledigen', breedte: 2 }], r.afvoer.map((a) => [a.naam, (AFVOER.find(([k]) => k === a.afvoer) || AFVOER[0])[1], a.tank ? `${getal(a.tank)} m3` : '', a.ledigen]));
+  if (r.meldingen.length) deel('Nakijken', [{ titel: 'Melding' }], r.meldingen.map((m) => [m.tekst]));
+  voet(doc, S, { bron: `Water · ${titel}` });
   doc.save(`Water - ${String(titel).replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim() || 'plan'}.pdf`);
 }
 

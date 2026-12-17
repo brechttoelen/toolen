@@ -14,6 +14,7 @@ import { leveranciersOpKaart, betrokken } from './TabLeveranciers';
 import { losseLeveranciers } from './bestelling';
 import { teamVan, inTeam, levInTaak } from './team';
 import { maakXlsx, maakPdf, bewaarBestand } from '../maps/tabelExport';
+import { laadPdfStijl } from '../maps/pdfStijl';
 import { Icoon } from '../maps/iconen';
 import { telNorm } from './telefoon';
 import { Bewaarveld, Zoek, TabNotities, Paneel } from './gedeeld';
@@ -218,7 +219,7 @@ export default function TabContacten({ f, naar }) {
   };
   const bestand = `Contacten ${f.plan.naam}`;
   const naarExcel = async () => bewaarBestand(await maakXlsx([{ naam: 'Contacten', rijen: exportRijen() }]), `${bestand}.xlsx`);
-  const naarPdf = () => bewaarBestand(maakPdf({ titel: `Contacten · ${f.plan.naam}`, regels: [f.event?.naam || ''], rijen: exportRijen().map((r) => [r[0], r[1], r[4], r[2], r[3]]), breedtes: [2.2, 2.4, 2, 1.7, 3], liggend: true }), `${bestand}.pdf`);
+  const naarPdf = async () => bewaarBestand(maakPdf({ stijl: await laadPdfStijl(f.plan), titel: `Contacten · ${f.plan.naam}`, regels: [f.event?.naam || ''], rijen: exportRijen().map((r) => [r[0], r[1], r[4], r[2], r[3]]), breedtes: [2.2, 2.4, 2, 1.7, 3], liggend: true }), `${bestand}.pdf`);
 
   useExportVraag({ excel: naarExcel, pdf: naarPdf });
   const veld = (p, k, label, waarde, onBewaar) => (

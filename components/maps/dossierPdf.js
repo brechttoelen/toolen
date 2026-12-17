@@ -8,6 +8,7 @@
 //   5. Waterpunten van de gekozen beheerders die in gebruik zijn
 // Alles komt uit het plan en de fiche; hier wordt niets bewaard.
 import { jsPDF } from 'jspdf';
+import { laadPdfStijl, kop as stijlKop, voet as stijlVoet, onder } from './pdfStijl';
 import './pdfNaam';
 import { maps } from './db';
 import { herkomstVan } from './stijl';
@@ -64,6 +65,8 @@ export async function dossierPdf({ plan, items, lagen = [], elementenMap = new M
   if (!soorten.length && !regels.length && !punten.length && !stroom.length && !water.length) throw new Error(`er staat niets van ${naam} in dit plan`);
 
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+  const S = await laadPdfStijl(plan);
+  const ONDER = onder(doc, S);
   const tekst0 = doc.text.bind(doc); doc.text = (t, ...r) => tekst0(typeof t === 'string' ? t.replace(/³/g, '3') : Array.isArray(t) ? t.map((x) => String(x).replace(/³/g, '3')) : t, ...r);
   const tekst = (t, x, y, { maat = 9, vet = false, kleur = ZWART, rechts = false, breed = null } = {}) => {
     doc.setFont('helvetica', vet ? 'bold' : 'normal'); doc.setFontSize(maat); doc.setTextColor(kleur[0], kleur[1], kleur[2]);
@@ -73,10 +76,8 @@ export async function dossierPdf({ plan, items, lagen = [], elementenMap = new M
   };
   const lijn = (y, kleur = LIJN) => { doc.setDrawColor(kleur[0], kleur[1], kleur[2]); doc.setLineWidth(0.2); doc.line(M, y, M + B, y); };
   const kader = (x, y, w, h) => { doc.setDrawColor(152, 162, 179); doc.setLineWidth(0.25); doc.rect(x, y, w, h); };
-  const datum = new Date().toLocaleDateString('nl-BE', { day: 'numeric', month: 'short', year: 'numeric' });
-  const voet = () => tekst([plan.naam, `Dossier ${naam}`, datum].filter(Boolean).join(' · '), M, H - 9, { maat: 7.5, kleur: GRIJS });
   let eerste = true; let y = 0;
-  const blad = (titel, sub) => { if (!eerste) doc.addPage(); eerste = false; tekst(titel, M, 22, { maat: 18, vet: true }); if (sub) tekst(sub, M, 28, { maat: 9, kleur: GRIJS, breed: B }); voet(); y = 36; };
+  const blad = (titel, sub) => { if (!eerste) doc.addPage(); eerste = false; y = stijlKop(doc, S, { titel, sub }) + 4; };
   // Tabel: kolommen [titel, breedte, rechts], rijen met tekst die mag afbreken over meerdere regels.
   const tabel = (kolommen, rijen) => {
     let x = M; for (const [t, w, r] of kolommen) { tekst(t, r ? x + w - 2 : x, y, { maat: 8, vet: true, kleur: GRIJS, rechts: !!r }); x += w; }
@@ -85,7 +86,7 @@ export async function dossierPdf({ plan, items, lagen = [], elementenMap = new M
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
       const cellen = rij.cellen.map((c, i) => doc.splitTextToSize(String(c ?? ''), kolommen[i][1] - 3));
       const n = Math.max(1, ...cellen.map((c) => c.length));
-      if (y + n * 4.3 > H - 16) { doc.addPage(); voet(); y = 22; }
+      if (y + n * 4.3 > ONDER) { doc.addPage(); y = stijlKop(doc, S, {}) + 4; }
       x = M;
       cellen.forEach((c, i) => { const [, w, r] = kolommen[i]; c.forEach((s, k) => tekst(s, r ? x + w - 2 : x, y + k * 4.3, { vet: i === 0 && rij.vet, kleur: rij.kleur?.[i] || (rij.stil ? GRIJS : ZWART), rechts: !!r })); x += w; });
       y += n * 4.3 + 1.2; lijn(y - 3, [238, 240, 243]); y += 1.6;
@@ -124,7 +125,7 @@ export async function dossierPdf({ plan, items, lagen = [], elementenMap = new M
       if (stroom.length) rijen.push({ cellen: ['Stroom', `${stroom.length} ${stroom.length === 1 ? 'kast' : 'kasten'} in gebruik`, ''], vet: true });
       if (water.length) rijen.push({ cellen: ['Water', `${water.length} ${water.length === 1 ? 'punt' : 'punten'} · ${water.reduce((t, p) => t + (p.gevraagd || 0), 0).toLocaleString('nl-BE')} m³/u gevraagd`, periode(watVan, watTot)], vet: true });
       tabel([['Onderdeel', 30], ['Wat', B - 80], ['Periode', 50]], rijen);
-      const hk = Math.min(130, H - 26 - y);
+      const hk = Math.min(130, ONDER - 10 - y);
       if (hk > 50 && await kaartMet(km, alleMerken, y + 2, hk)) y += hk + 8;
     }
 
@@ -132,9 +133,8 @@ export async function dossierPdf({ plan, items, lagen = [], elementenMap = new M
       // Materialen: dezelfde tabel als de leverfiche en het leverplan (de lijst regels), op liggende bladen.
       voortgang('Materialen…');
       tekenLijst(doc, {
-        titel: 'Materialen', sub: naam, kop: 'Wat, hoeveel, wanneer en waar · reserveringen die nog niet verdeeld zijn zonder locatie', regels,
+        titel: 'Materialen', sub: naam, kop: 'Wat, hoeveel, wanneer en waar · reserveringen die nog niet verdeeld zijn zonder locatie', regels, stijl: S,
         nieuwBlad: () => { if (eerste) { doc.addPage('a4', 'landscape'); doc.deletePage(1); } else doc.addPage('a4', 'landscape'); eerste = false; },
-        voet: () => tekst([plan.naam, `Dossier ${naam}`, datum].filter(Boolean).join(' · '), M, 202, { maat: 7.5, kleur: GRIJS }),
       });
     }
 
@@ -159,6 +159,7 @@ export async function dossierPdf({ plan, items, lagen = [], elementenMap = new M
     }
   } finally { km?.weg(); }
   if (eerste) throw new Error('er is niets aangevinkt dat in het dossier kan');
+  stijlVoet(doc, S, { bron: [plan.editie_naam || plan.naam, `Dossier ${naam}`].join(' · ') });
   const schoon = (t) => String(t || '').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim();
   doc.save(`Dossier - ${schoon(naam)} - ${schoon(plan.naam)}.pdf`);
 }
