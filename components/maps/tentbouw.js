@@ -372,12 +372,14 @@ function naarPlan(it, el) {
   return { m, mid: p.midden, c, s, naar: ([x, y]) => { const xc = x - m.L / 2; const yc = y - m.B / 2; return [xc * c + yc * s, -xc * s + yc * c]; }, van: ([E, N]) => [E * c - N * s + m.L / 2, E * s + N * c + m.B / 2] };
 }
 export function tentGroep(it, el, items = [], elementenMap = new Map()) {
-  const hoofd = { it, el, T: (q) => q, open: new Set() };
+  // open = gekoppelde zijden (geen wand ertussen); spits = gekoppelde gevelzijden waar de buur lager is: daar blijft
+  // het gevelvlak boven de zijwand (de spits) dicht, anders kijk je boven het lagere dak naar buiten.
+  const hoofd = { it, el, T: (q) => q, open: new Set(), spits: new Set() };
   if (!it?.parameters?.midden || !items?.length) return [hoofd];
   const A = naarPlan(it, el); const lat = A.mid[1];
   const rel = (P) => (q) => { const [E, N] = P.naar(q); return A.van([E + (P.mid[0] - A.mid[0]) * mLng(lat), N + (P.mid[1] - A.mid[1]) * M_LAT]); };
   const kand = items.filter((x) => x && x.id !== it.id && !x.verborgen && x.parameters?.midden && isTentBouw(elementenMap.get(x.element_id))).map((x) => {
-    const e = elementenMap.get(x.element_id); const P = naarPlan(x, e); return { it: x, el: e, T: rel(P), m: P.m, open: new Set() };
+    const e = elementenMap.get(x.element_id); const P = naarPlan(x, e); return { it: x, el: e, T: rel(P), m: P.m, open: new Set(), spits: new Set() };
   });
   const groep = [{ ...hoofd, m: A.m }];
   const segsVan = (g) => tentSegmenten(g.m, g.it.velden?.tent || {}).filter((s) => s.zijde !== 'I').map((s) => ({ ...s, A: g.T(s.a), B: g.T(s.b) }));
@@ -399,7 +401,11 @@ export function tentGroep(it, el, items = [], elementenMap = new Map()) {
         const ka = [[0, 0], [g.m.L, 0], [g.m.L, g.m.B], [0, g.m.B]].map(g.T); const kb = [[0, 0], [c.m.L, 0], [c.m.L, c.m.B], [0, c.m.B]].map(c.T);
         const bx = (k) => [Math.min(...k.map((p) => p[0])), Math.min(...k.map((p) => p[1])), Math.max(...k.map((p) => p[0])), Math.max(...k.map((p) => p[1]))];
         const A1 = bx(ka); const B1 = bx(kb); hit = A1[0] <= B1[2] + 0.3 && B1[0] <= A1[2] + 0.3 && A1[1] <= B1[3] + 0.3 && B1[1] <= A1[3] + 0.3;
-      } else for (const s of gs) for (const u of cs) if (raakt(s, u)) { g.open.add(s.key); c.open.add(u.key); hit = true; }
+      } else for (const s of gs) for (const u of cs) if (raakt(s, u)) {
+        g.open.add(s.key); c.open.add(u.key); hit = true;
+        const hg = Number(g.m.nok) || 0; const hc = Number(c.m.nok) || 0;
+        if (hg > hc + 0.05) g.spits.add(s.key); else if (hc > hg + 0.05) c.spits.add(u.key);
+      }
       if (hit && !groep.includes(c)) groep.push(c);
     }
   }

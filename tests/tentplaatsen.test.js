@@ -32,3 +32,12 @@ it('nooit over een bestaande tent', () => {
   const r = kleefTent({ x: 25, y: 10, b: 10, d: 10 }, [[0, 0, 50, 20]]);
   expect(r.y === -5 || r.y === 25).toBe(true);
 });
+
+it('de spits van de hogere tent blijft dicht als er een smallere tent tegen de gevel staat', () => {
+  const E15 = { ...E20, id: 'e15', diepte_m: '15' }; const el = new Map([...elM, [E15.id, E15]]);
+  const A = tentAssen(hoofd, E20);
+  const n15 = { id: 'n', element_id: 'e15', parameters: { midden: A.naarGeo([55, 12.5]), breedte: 10, diepte: 15, rot: 324.7 }, velden: {} };
+  const g = tentGroep(hoofd, E20, [hoofd, n15], el);
+  expect([...g[0].spits].sort()).toEqual(['A-1', 'A-2', 'A-3']);
+  expect(g[1].spits.size).toBe(0);
+});

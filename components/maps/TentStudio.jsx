@@ -249,7 +249,9 @@ export function tentTeken({ it, el, tent, groep = null, items = null, doekMap = 
       const top = (sg.zijde === 'V' || sg.zijde === 'A' || sg.zijde === 'I') && (m.type === 'kader' || m.type === 'boog');
       // Gevelvlak boven de zijwand: dicht (dakzeil) of transparant; een intergevel loopt door tot het dak.
       const gv = sg.zijde === 'I' ? 'dicht' : (t.gevelZ?.[sg.zijde] || t.gevel || 'dicht');
-      if (top && !(gekop && sg.zijde !== 'I') && (gv !== 'open' || gDoek)) {
+      // Gekoppelde gevel: open, behalve de spits als de buur lager is (smallere tent ertegen): die blijft dicht.
+      const spitsDicht = gekop && g.spits?.has(sg.key);
+      if (top && (!(gekop && sg.zijde !== 'I') || spitsDicht) && (gv !== 'open' || gDoek || spitsDicht)) {
         const n = 10; const tp = Array.from({ length: n + 1 }, (_, k) => { const p = P(k / n, 0); return [p[0], p[1], dakHoogte(m, p[0], p[1])]; });
         const gdo = gDoek ? doekMap.get(gDoek) : null;
         const dk = gDoek ? { kleur: gdo?.eigenschappen?.kleur || '#0F766E', dekking: 0.97 } : gv === 'transparant' ? dakSoort('transparant') : dakSoort(t.dakPer?.[sg.zijde === 'V' ? 0 : sg.zijde === 'A' ? m.n - 1 : sg.sp] || t.dak);
