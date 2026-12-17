@@ -5,7 +5,8 @@ import { vanTot } from './vanTot';
 import Blok from './blok';
 import { bevestig, vraagTekst } from './dialoog';
 import { useEffect, useRef, useState } from 'react';
-import { maps, foutTekst, namenVan } from './db';
+import { maps, foutTekst, namenVan, wieBenIk } from './db';
+import PlanToegang, { bewaarLeden } from './PlanToegang';
 import { nieuweOnderlegger, verwijderBestand } from './onderlegger';
 import { zichtbareBreedte } from './OnderleggerGrepen';
 import { SkeletRijen } from '../Skelet';
@@ -195,6 +196,7 @@ export default function PlanPaneel({
       </>}
 
       {deel === 'algemeen' && <>
+      <ToegangBlok plan={plan} schrijven={schrijven} onPlan={onPlan} />
       <Blok titel="Locatie en vaste items" open={open.fiche} onWissel={() => wissel('fiche')} info="Blijft over edities heen: stroomkasten, waterpunten, putten, bomen, doorrijhoogtes, contacten. Grijs zichtbaar onder elk plan op deze plek." rechts={<span className="fm-sub">{plekItems.length}</span>}>
         <label className="fm-veld">Plaatsfiche
           <select value={plan.plek_id || ''} disabled={!schrijven} onChange={(e) => onPlan({ plek_id: e.target.value || null })}>
@@ -299,6 +301,36 @@ function Prullenbak({ plan, schrijven, open, onWissel }) {
           {schrijven && <button className="fm-knop klein" onClick={() => terug([r.id])}>Terugzetten</button>}
         </div>
       ))}
+    </Blok>
+  );
+}
+
+// Wie mag in dit plan. Enkel de maker of een beheerder van de organisatie kan dit wijzigen.
+function ToegangBlok({ plan, schrijven, onPlan }) {
+  const [open, setOpen] = useState(false);
+  const [ik, setIk] = useState(null);
+  const [leden, setLeden] = useState(null);
+  const [fout, setFout] = useState('');
+  useEffect(() => { wieBenIk().then(setIk); }, []);
+  useEffect(() => {
+    if (!open || leden) return;
+    maps().from('plan_toegang').select('user_id, recht').eq('plan_id', plan.id).then(({ data, error }) => { if (error) setFout(foutTekst(error)); else setLeden(data || []); });
+  }, [open, leden, plan.id]);
+  const mag = schrijven && !!ik && (ik.id === plan.aangemaakt_door || ik.rol === 'eigenaar' || ik.rol === 'beheerder' || ik.platformbeheerder);
+  const toegang = plan.toegang || 'iedereen';
+  const label = toegang === 'ik' ? 'Enkel maker' : toegang === 'gekozen' ? `${(leden?.length ?? 0) + 1} mensen` : 'Iedereen';
+  const zetLeden = async (nieuw) => {
+    const oud = leden || []; setLeden(nieuw); setFout('');
+    try { await bewaarLeden(plan.id, plan.organisatie_id, oud, nieuw); } catch (e) { setFout(foutTekst(e)); setLeden(oud); }
+  };
+  return (
+    <Blok titel="Toegang" open={open} onWissel={() => setOpen(!open)} rechts={<span className="fm-sub">{label}</span>}>
+      {!leden && open && !fout ? <SkeletRijen rijen={2} kop={false} kolommen={['1fr']} rijHoogte={36} /> : (
+        <PlanToegang organisatieId={plan.organisatie_id} toegang={toegang} leden={leden || []} makerId={plan.aangemaakt_door} uit={!mag}
+          onToegang={(t) => onPlan({ toegang: t })} onLeden={zetLeden} />
+      )}
+      {!mag && ik && <p className="fm-sub">Enkel de maker of een beheerder past dit aan.</p>}
+      {fout && <div className="fm-melding fout">{fout}</div>}
     </Blok>
   );
 }

@@ -4,6 +4,9 @@ import { bevestig, AppDialogen } from './dialoog';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import './maps.css';
 import { maps, alles, sb, foutTekst, wieBenIk, magSchrijven } from './db';
+import { getOrganisatie } from './merk';
+import { Icoon } from './iconen';
+import PlanToegang, { bewaarLeden } from './PlanToegang';
 import { startLobby } from './live';
 import { Avatar } from './Aanwezigheid';
 import { STANDAARD_LAGEN, STANDAARD_FASEN } from './stijl';
@@ -47,7 +50,9 @@ async function kopieerInhoud(bronId, doelId) {
 }
 
 export function NieuwPlan({ plannen, onSluit, startEvent = '' }) {
-  const [v, setV] = useState({ naam: '', editie: '', event: startEvent, evNaam: '', evDatum: '', zoek: '', plaats: null, start: 'leeg', bron: '', fasen: [...STANDAARD_FASEN] });
+  const [v, setV] = useState({ naam: '', editie: '', event: startEvent, evNaam: '', evDatum: '', zoek: '', plaats: null, start: 'leeg', bron: '', fasen: [...STANDAARD_FASEN], toegang: 'iedereen', leden: [] });
+  const [ik, setIk] = useState(null);
+  useEffect(() => { wieBenIk().then(setIk); }, []);
   const [ev, setEv] = useState({ events: [], ok: false });
   useEffect(() => { laadEvents().then(setEv); }, []);
   const [resultaten, setResultaten] = useState([]);
@@ -75,10 +80,11 @@ export function NieuwPlan({ plannen, onSluit, startEvent = '' }) {
       }
       const { data: plan, error } = await maps().from('plannen').insert({
         naam: v.naam.trim(), editie_naam: event?.naam || v.editie.trim() || null, ...(event ? { event_id: event.id } : {}), locatie: v.plaats ? v.plaats.naam.split(',').slice(0, 2).join(',') : (bron?.locatie || null),
-        centrum, zoom: bron?.zoom || 17, basiskaart: bron?.basiskaart || 'luchtfoto', titelblok: bron?.titelblok || {}, aangemaakt_door: wie?.id || null,
+        centrum, zoom: bron?.zoom || 17, basiskaart: bron?.basiskaart || 'luchtfoto', titelblok: bron?.titelblok || {}, aangemaakt_door: wie?.id || null, toegang: v.toegang,
         ...(bron ? { vorig_plan_id: bron.id } : {}), ...(event?.datum ? { wedstrijd_van: event.datum, wedstrijd_tot: event.einddatum || event.datum } : {}),
       }).select().single();
       if (error) throw error;
+      if (v.toegang === 'gekozen' && v.leden.length) await bewaarLeden(plan.id, plan.organisatie_id, [], v.leden);
       if (bron) await kopieerInhoud(bron.id, plan.id);
       // De projectfiche (taken, leveranciers, laadlijst, catering) gaat mee, op dezelfde dag tegenover de wedstrijd.
       if (bron && heeftModule('fiche')) { const r = await maps().rpc('fiche_overnemen', { p_van: bron.id, p_naar: plan.id }); if (r.error) console.warn('Fiche overnemen:', r.error.message); }
@@ -170,6 +176,7 @@ export function NieuwPlan({ plannen, onSluit, startEvent = '' }) {
               </div>
             </fieldset>
           )}
+          {getOrganisatie()?.id && <PlanToegang organisatieId={getOrganisatie().id} toegang={v.toegang} leden={v.leden} makerId={ik?.id} makerNaam={ik?.display_name || ''} onToegang={(t) => setV({ ...v, toegang: t })} onLeden={(l) => setV({ ...v, leden: l })} />}
           {fout && <div className="fm-melding fout">{fout}</div>}
         </div>
         <footer><button className="fm-knop" onClick={onSluit}>Annuleren</button><button className="fm-knop rood" disabled={bezig} onClick={maak}>{bezig ? 'Aanmaken…' : 'Plan aanmaken'}</button></footer>
@@ -261,7 +268,7 @@ export default function PlannenLijst() {
 
   useEffect(() => {
     (async () => {
-      const [wie, r0] = await Promise.all([wieBenIk(), maps().from('plannen').select('*, items(count), deel_links(count)').order('updated_at', { ascending: false })]);
+      const [wie, r0] = await Promise.all([wieBenIk(), maps().from('plannen').select('*, items(count), deel_links(count), plan_toegang(count)').order('updated_at', { ascending: false })]);
       const r = r0.error ? await maps().from('plannen').select('*, items(count)').order('updated_at', { ascending: false }) : r0;
       setProfiel(wie);
       if (r.error) setFout(foutTekst(r.error)); else setPlannen(r.data || []);
@@ -317,6 +324,7 @@ export default function PlannenLijst() {
   }, [lijst, ev, perEvent, prullenbak, q, snel, filter]); // eslint-disable-line react-hooks/exhaustive-deps
   const kleurVan = useMemo(() => { const m = new Map(groepeer(lijst, ev.events, ev.ok).flatMap((g) => g.plannen.map((p) => [p.id, g.kleur]))); return (p) => m.get(p.id) || '#8492A8'; }, [lijst, ev]);
   const bewerkt = (t) => { const d = new Date(t); const nu = new Date(); const dag = (x) => x.toISOString().slice(0, 10); if (dag(d) === dag(nu)) return `Vandaag ${d.toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' })}`; const g = new Date(nu); g.setDate(g.getDate() - 1); if (dag(d) === dag(g)) return 'Gisteren'; return datumKort(t); };
+  const toegangVan = (p) => (p.toegang === 'ik' ? (p.aangemaakt_door === profiel?.id ? 'Enkel jij' : 'Enkel maker') : p.toegang === 'gekozen' ? `${(p.plan_toegang?.[0]?.count ?? 0) + 1} mensen` : '');
   const gedeeld = (p) => { const n = p.deel_links?.[0]?.count; return n == null ? '' : n ? `${n} ${n === 1 ? 'link' : 'links'}` : 'Niet gedeeld'; };
 
   const pil = (d) => <span className={`t-pil ${d ? 'ok' : 'let-op'}`}>{d ? 'Definitief' : 'Concept'}</span>;
@@ -404,7 +412,7 @@ export default function PlannenLijst() {
                         <tr key={p.id} className="t-plrij">
                           <td>
                             {p.verwijderd_op ? <b>{p.naam}</b> : <a href={planStart(p.id)}>{p.naam}</a>}
-                            <small>{p.locatie || '\u00a0'}</small>
+                            <small>{p.locatie || '\u00a0'}{toegangVan(p) && <span className="fm-plan-toegang"> · <Icoon naam="slot" maat={11} />{toegangVan(p)}</span>}</small>
                           </td>
                           {!perEvent && <td className="stil">{evNaam.get(p.event_id) || p.editie_naam || 'Zonder event'}</td>}
                           <td>{p.verwijderd_op ? <span className="t-stil">Sinds {datumKort(p.verwijderd_op)}</span> : pil(p.status === 'definitief')}</td>
