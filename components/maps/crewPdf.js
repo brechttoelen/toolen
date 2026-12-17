@@ -8,6 +8,8 @@ import { jsPDF } from 'jspdf';
 import './pdfNaam';
 import { kaartMaker } from './leverPdf';
 import { urenTekst } from './crew';
+import { naarGeojson } from './stijl';
+import { metTekeningen } from './tekeningen';
 
 const W = 210; const H = 297; const M = 14; const B = W - 2 * M;
 const ZWART = [16, 24, 40]; const GRIJS = [91, 100, 114]; const LIJN = [208, 213, 221]; const BAND = [242, 244, 247];
@@ -38,7 +40,8 @@ export function crewLijst(posten, dag = '') {
 export const crewDagen = (posten) => [...new Set((posten || []).flatMap((p) => (p.slots || []).map((s) => s.dag)).filter(Boolean))].sort();
 
 /**
- * d = { plan, partij: { naam, kleur }, posten, event?, organisatie? } (zoals maps.deel_link_crew).
+ * d = { plan, partij: { naam, kleur }, posten, event?, organisatie?, items?, lagen?, elementen? } (zoals maps.deel_link_crew;
+ * items/lagen/elementen = de extra lagen voor op de luchtfoto).
  * dag: enkel die dag. taal: nl, fr of en.
  */
 export async function crewPdf(d, { dag = '', taal = 'nl', bewaren = true, voortgang = () => {} } = {}) {
@@ -80,6 +83,13 @@ export async function crewPdf(d, { dag = '', taal = 'nl', bewaren = true, voortg
     const kh = 105; let km = null;
     try {
       km = await kaartMaker(d.plan, [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]);
+      // Extra lagen (gekozen in de deellink): getekend op de luchtfoto, onder de nummers van de posten.
+      if (d.items?.length) {
+        try {
+          const { vormen, labels } = naarGeojson(d.items, new Map((d.lagen || []).map((l) => [l.id, l])), new Map(metTekeningen(d.elementen || []).map((e) => [e.id, e])), { camNamen: false });
+          km.zetPlan(vormen, labels);
+        } catch { /* zonder extra lagen */ }
+      }
       const beeld = await km.beeld({ type: 'FeatureCollection', features: [] }, [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], kh, { maxZoom: 18, rand: 90 });
       if (beeld) {
         doc.addImage(beeld, 'JPEG', M, y, B, kh);

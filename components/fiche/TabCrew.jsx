@@ -9,7 +9,7 @@ import RijKaart from './RijKaart';
 import { Paneel } from './gedeeld';
 import { CrewDetail } from '../maps/CrewPaneel';
 import { vraagTekst, bevestig } from '../maps/dialoog';
-import { externVan, partijLijst, partijTotalen, rollenVan, briefingPosten, crewLinks, maakCrewLink, deelUrl, EXTERN_KLEUREN, EXTERN_ICOON } from '../maps/crewExtern';
+import { externVan, partijLijst, partijTotalen, rollenVan, briefingPosten, crewOnderdeel, crewLinks, maakCrewLink, deelUrl, EXTERN_KLEUREN, EXTERN_ICOON } from '../maps/crewExtern';
 import { maps, foutTekst } from '../maps/db';
 import { CREW_MAP, CREW_KLEUREN, CREWDESK_URL, crewInst, crewZones, dagLabel, dagSoort, isAlgemeen, isPost, slotStand, wasTekst, zonderUren, urenTekst } from '../maps/crew';
 
@@ -219,7 +219,11 @@ export default function TabCrew({ f, begin = {} }) {
     if (pdfBezig) return; setPdfBezig('PDF maken');
     try {
       const { crewPdf } = await import('../maps/crewPdf');
-      await crewPdf({ plan, partij: { naam: p.naam, kleur: p.kleur }, event: inst.event_naam || plan.editie_naam, posten: briefingPosten(eigen, f.lagen, p.id) }, { dag: gekozenDag || '', voortgang: (x) => setPdfBezig(`PDF maken · ${x}`) });
+      // Extra lagen zoals in de deellink van de partij (gekozen bij Delen), zonder notities.
+      const extra = new Set(crewOnderdeel(links.get(p.id), p.id)?.extra_laag_ids || []);
+      const extraItems = extra.size ? f.items.filter((i) => extra.has(i.laag_id) && !i.verborgen && i.geometrie && !i.velden?.binnen && !i.velden?.post) : [];
+      await crewPdf({ plan, partij: { naam: p.naam, kleur: p.kleur }, event: inst.event_naam || plan.editie_naam, posten: briefingPosten(eigen, f.lagen, p.id),
+        items: extraItems, lagen: f.lagen.filter((l) => extra.has(l.id)), elementen: f.elementen || [] }, { dag: gekozenDag || '', voortgang: (x) => setPdfBezig(`PDF maken · ${x}`) });
     } catch (e) { f.meld(`De PDF lukte niet: ${e?.message || e}`); } finally { setPdfBezig(''); }
   };
 

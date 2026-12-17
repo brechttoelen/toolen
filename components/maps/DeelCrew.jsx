@@ -8,6 +8,7 @@ import { sb } from './db';
 import { Kaart } from '../fiche/DeelStroom';
 import { SkeletRijen } from '../Skelet';
 import { urenTekst } from './crew';
+import { metTekeningen } from './tekeningen';
 import { CREW_T, crewLijst, crewDagen, dagLang } from './crewPdf';
 import '../fiche/fiche.css';
 
@@ -31,6 +32,9 @@ export default function DeelCrew({ token, deel, taal = 'nl' }) {
   const kleur = /^#[0-9a-f]{6}$/i.test(d?.partij?.kleur || '') ? d.partij.kleur : '#022056';
   const punten = useMemo(() => lijst.filter((p) => p.geometrie?.type === 'Point' && Array.isArray(p.geometrie.coordinates))
     .map((p) => ({ id: p.id, c: p.geometrie.coordinates, t: String(p.nr), titel: p.naam || `${t.post} ${p.nr}`, groot: p.id === gekozen, kleur })), [lijst, gekozen, kleur]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Extra lagen die de organisator erbij zette (zoals bij Mobiliteit): mee op het kaartje.
+  const vol = useMemo(() => (d?.items?.length ? { items: d.items, lagenMap: new Map((d.lagen || []).map((l) => [l.id, l])), elementenMap: new Map(metTekeningen(d.elementen || []).map((e) => [e.id, e])) } : null), [d]);
 
   if (d === undefined) return <div className="dl-st"><div className="dl-stlinks"><SkeletRijen rijen={6} kolommen={[34, '1fr', 110]} /></div></div>;
   if (!d) return <div className="dl-st"><div className="dl-stlinks"><p className="dl-stleeg">{t.weg}</p></div></div>;
@@ -103,7 +107,7 @@ export default function DeelCrew({ token, deel, taal = 'nl' }) {
         ))}
         <p className="dl-stleeg" style={{ fontSize: 12 }}>{lijst.some((p) => p.op.some((s) => s.van && s.tot && s.tot <= s.van)) ? `${t.plusEen}. ` : ''}{t.stand}</p>
       </div>
-      <div className="dl-strechts"><Kaart plan={d.plan} punten={punten} onKies={kies} naar={gekozen ? punten.find((x) => x.id === gekozen)?.c || null : null} sleutel={`${punten.length}|${gekozenDag}`} leegTekst={t.geenKaart} /></div>
+      <div className="dl-strechts"><Kaart plan={d.plan} punten={punten} vol={vol} onKies={kies} naar={gekozen ? punten.find((x) => x.id === gekozen)?.c || null : null} sleutel={`${punten.length}|${gekozenDag}`} leegTekst={t.geenKaart} /></div>
     </div>
   );
 }

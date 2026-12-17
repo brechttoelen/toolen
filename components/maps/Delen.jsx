@@ -515,6 +515,41 @@ export default function Delen({
         const knop = (aanStaat, tekst, doe, extraKlasse = '') => <button className={`${aanStaat ? 'aan' : ''} ${extraKlasse}`} aria-pressed={aanStaat} onClick={doe} disabled={!schrijven}>{tekst}</button>;
         const toggles = (lijst) => <div className="fm-dl-toggles">{lijst.filter(Boolean).map(([aanStaat, tekst, doe]) => <span key={tekst}>{knop(aanStaat, tekst, doe)}</span>)}</div>;
         const heeft = (soort, wp) => onderdelen.some((x) => x.soort === soort && (!wp || x.werkplek === wp));
+        // Extra lagen erbij op de kaart van een onderdeel (Mobiliteit, Crew). sluitUit(laag) = lagen die er al in zitten.
+        const extraLagen = (d, sluitUit) => {
+                      // Extra lagen naast de mobiliteitslagen, bv. een shuttlehalte die op een andere laag getekend staat.
+                      const extra = new Set(d.extra_laag_ids || []);
+                      const tel = new Map(); for (const i of items) tel.set(i.laag_id, (tel.get(i.laag_id) || 0) + 1);
+                      const groepen = mappenVan(lagen.filter((l) => !sluitUit(l) && tel.get(l.id)));
+                      if (!groepen.length) return null;
+                      const zet = (ids, aanZet) => { const n = new Set(extra); ids.forEach((id) => (aanZet ? n.add(id) : n.delete(id))); zetDeel({ extra_laag_ids: n.size ? [...n] : undefined }); };
+                      // Zelfde lijst als bij Wat ze zien: groepen (mappen) open te klappen, met Alles aan of uit per groep.
+                      return (<>
+                        <span className="fm-dl-k">Extra lagen erbij{extra.size ? ` · ${extra.size} aan` : ''}</span>
+                        <div className="pi-mappen" style={{ flex: 'none', border: '1px solid #E4E7EC', background: '#fff' }}>
+                          {groepen.map((g) => {
+                            const k = g.lagen.filter((l) => extra.has(l.id)).length;
+                            const staat = k === 0 ? 'uit' : k === g.lagen.length ? 'aan' : 'deels';
+                            const isOpen = extraOpen.has(g.naam);
+                            return (
+                              <div key={g.naam} className="pi-map">
+                                <div className={`pi-mapkop ${staat}`}>
+                                  <button className="pi-mapnaam" aria-expanded={isOpen} onClick={() => setExtraOpen((o) => { const n = new Set(o); if (n.has(g.naam)) n.delete(g.naam); else n.add(g.naam); return n; })}>
+                                    <b>{g.naam}</b><small>{staat === 'aan' ? `Alle ${g.lagen.length} lagen` : staat === 'uit' ? `${g.lagen.length} ${g.lagen.length === 1 ? 'laag' : 'lagen'}` : `${k} van ${g.lagen.length} lagen`}</small>
+                                  </button>
+                                  {schrijven && <button className="pi-mapknop" onClick={() => zet(g.lagen.map((l) => l.id), staat !== 'aan')}>{staat === 'aan' ? 'Alles uit' : 'Alles aan'}</button>}
+                                </div>
+                                {isOpen && g.lagen.map((l) => { const on = extra.has(l.id); return (
+                                  <button key={l.id} className={`pi-laag ${on ? 'aan' : ''}`} aria-pressed={on} disabled={!schrijven} onClick={() => zet([l.id], !on)}>
+                                    <span className="nm">{l.naam}</span><span className="n">{tel.get(l.id) || 0} items</span><span className="st">{on ? 'Aan' : 'Uit'}</span>
+                                  </button>
+                                ); })}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>);
+        };
         const constrAlle = constructiesVan(items || [], elementenMap || new Map(), plan);
         return (
           <div className="fm-dl-scherm">
@@ -692,41 +727,7 @@ export default function Delen({
                         {keuze && !r && <span className="fm-sub">Er zijn nog geen parkings in dit plan.</span>}
                       </>);
                     })()}
-                    {(() => {
-                      // Extra lagen naast de mobiliteitslagen, bv. een shuttlehalte die op een andere laag getekend staat.
-                      const isMob = (l) => ['Mobiliteit', 'Sportief'].includes(l.map) || /^mob\b/i.test(l.naam || '');
-                      const extra = new Set(d.extra_laag_ids || []);
-                      const tel = new Map(); for (const i of items) tel.set(i.laag_id, (tel.get(i.laag_id) || 0) + 1);
-                      const groepen = mappenVan(lagen.filter((l) => !isMob(l) && tel.get(l.id)));
-                      if (!groepen.length) return null;
-                      const zet = (ids, aanZet) => { const n = new Set(extra); ids.forEach((id) => (aanZet ? n.add(id) : n.delete(id))); zetDeel({ extra_laag_ids: n.size ? [...n] : undefined }); };
-                      // Zelfde lijst als bij Wat ze zien: groepen (mappen) open te klappen, met Alles aan of uit per groep.
-                      return (<>
-                        <span className="fm-dl-k">Extra lagen erbij{extra.size ? ` · ${extra.size} aan` : ''}</span>
-                        <div className="pi-mappen" style={{ flex: 'none', border: '1px solid #E4E7EC', background: '#fff' }}>
-                          {groepen.map((g) => {
-                            const k = g.lagen.filter((l) => extra.has(l.id)).length;
-                            const staat = k === 0 ? 'uit' : k === g.lagen.length ? 'aan' : 'deels';
-                            const isOpen = extraOpen.has(g.naam);
-                            return (
-                              <div key={g.naam} className="pi-map">
-                                <div className={`pi-mapkop ${staat}`}>
-                                  <button className="pi-mapnaam" aria-expanded={isOpen} onClick={() => setExtraOpen((o) => { const n = new Set(o); if (n.has(g.naam)) n.delete(g.naam); else n.add(g.naam); return n; })}>
-                                    <b>{g.naam}</b><small>{staat === 'aan' ? `Alle ${g.lagen.length} lagen` : staat === 'uit' ? `${g.lagen.length} ${g.lagen.length === 1 ? 'laag' : 'lagen'}` : `${k} van ${g.lagen.length} lagen`}</small>
-                                  </button>
-                                  {schrijven && <button className="pi-mapknop" onClick={() => zet(g.lagen.map((l) => l.id), staat !== 'aan')}>{staat === 'aan' ? 'Alles uit' : 'Alles aan'}</button>}
-                                </div>
-                                {isOpen && g.lagen.map((l) => { const on = extra.has(l.id); return (
-                                  <button key={l.id} className={`pi-laag ${on ? 'aan' : ''}`} aria-pressed={on} disabled={!schrijven} onClick={() => zet([l.id], !on)}>
-                                    <span className="nm">{l.naam}</span><span className="n">{tel.get(l.id) || 0} items</span><span className="st">{on ? 'Aan' : 'Uit'}</span>
-                                  </button>
-                                ); })}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </>);
-                    })()}
+                    {extraLagen(d, (l) => ['Mobiliteit', 'Sportief'].includes(l.map) || /^mob\b/i.test(l.naam || ''))}
                   </>
                 )}
                 {d?.soort === 'werkplek' && !isLinkWerkplek(d) && <><b className="fm-dl-h">{deelNaam(d)}</b><p className="fm-sub">Eigen PDF, niet in de link.</p></>}
@@ -837,6 +838,8 @@ export default function Delen({
                       <span className="fm-dl-k">Voor welke partij</span>
                       {keuze.length ? toggles(keuze.map((p) => [d.partij === p.id, `${p.naam} · ${crewTot.get(p.id)?.posten || 0} posten`, () => zetDeel({ partij: p.id })])) : <p className="fm-sub">Nog geen posten van een externe partij. Zet in de werkplek Crew bij een post "Externe partij".</p>}
                       <p className="fm-sub">De partij ziet haar posten met zone, rol, tijdvakken en instructie, op de kaart en als PDF. Geen namen uit Crewdesk.</p>
+                      {extraLagen(d, (l) => l.map === 'Crew')}
+                      <p className="fm-sub">Extra lagen staan op het kaartje van de link en op de luchtfoto in de PDF, zonder notities.</p>
                     </>
                   );
                 })()}
