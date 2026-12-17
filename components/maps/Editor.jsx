@@ -3893,7 +3893,8 @@ export default function Editor({ planId }) {
         // Tentbouwer: een tweede tent tegen een zijde; op het plan koppelen ze vanzelf.
         const el = elOp(it.element_id); const el2 = elOp(arg?.el) || el; if (!el2) break;
         const r = tentErnaast(it, el, el2, arg.zijde); if (!r) break;
-        const nieuw = maakItem({ laag_id: it.laag_id, soort: 'element', element_id: el2.id, geometrie: geo.elementVeelhoek(r.midden, r.breedte, r.diepte, r.rot), parameters: { midden: r.midden, breedte: r.breedte, diepte: r.diepte, rot: r.rot } });
+        const gid = it.groep_id || nieuwId(); if (!it.groep_id) wijzigItem(it.id, { groep_id: gid });
+        const nieuw = maakItem({ laag_id: it.laag_id, groep_id: gid, soort: 'element', element_id: el2.id, geometrie: geo.elementVeelhoek(r.midden, r.breedte, r.diepte, r.rot), parameters: { midden: r.midden, breedte: r.breedte, diepte: r.diepte, rot: r.rot } });
         tdRef.current?.addFeatures([tdFeature(nieuw)]);
         setMelding(`${el2.naam} tegen de ${{ L: 'linkerzijde', R: 'rechterzijde', V: 'voorgevel', A: 'achtergevel' }[arg.zijde]} gezet en gekoppeld.`);
         break;
@@ -3994,7 +3995,9 @@ export default function Editor({ planId }) {
         const elOp = (id) => st.current.elementen.find((x) => x.id === id);
         const el = elOp(it.element_id); const el2 = elOp(arg?.el); const A = el && tentAssen(it, el); if (!el2 || !A) break;
         const rot = ((Number(it.parameters?.rot) || 0) + (arg.dwars ? 90 : 0)) % 360; const midden = A.naarGeo([Number(arg.x) || 0, Number(arg.y) || 0]);
-        const nieuw = maakItem({ laag_id: it.laag_id, soort: 'element', element_id: el2.id, geometrie: geo.elementVeelhoek(midden, arg.L, arg.B, rot), parameters: { midden, breedte: arg.L, diepte: arg.B, rot } });
+        // Tenten die je in de bouwer naast elkaar zet, vormen één groep op het plan: samen selecteren, verschuiven en draaien.
+        const gid = it.groep_id || nieuwId(); if (!it.groep_id) wijzigItem(it.id, { groep_id: gid });
+        const nieuw = maakItem({ laag_id: it.laag_id, groep_id: gid, soort: 'element', element_id: el2.id, geometrie: geo.elementVeelhoek(midden, arg.L, arg.B, rot), parameters: { midden, breedte: arg.L, diepte: arg.B, rot } });
         tdRef.current?.addFeatures([tdFeature(nieuw)]);
         // Eén geheel: de zijden die nu tegen elkaar staan worden een koppeling (geen wand ertussen), ook als er al wanden gekozen waren.
         {
