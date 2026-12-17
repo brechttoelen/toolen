@@ -51,8 +51,8 @@ import { binnenNaTentMaat } from './tentbinnen';
 import { openStreetView } from './streetview';
 import { vernieuwGridlabDoeken } from './gridlab';
 import { isLichtmast } from './licht';
-import { isTentBouw, tentTypeVan, TENTTYPES, tentMaten, tentErnaast, naastTent, stukOpPlan, tentAssen } from './tentbouw';
-import { vraagBouwer } from './bouwerSignaal';
+import { isTentBouw, tentTypeVan, TENTTYPES, tentMaten, tentErnaast, naastTent, stukOpPlan, tentAssen, tentGroep } from './tentbouw';
+import { vraagBouwer, neemBouwer } from './bouwerSignaal';
 import { isUnitEl } from './containerbouw';
 import { Icoon } from './iconen';
 import Lagenpaneel from './Lagenpaneel';
@@ -3962,17 +3962,31 @@ export default function Editor({ planId }) {
         break;
       }
       case 'tent-draai': {
-        // Tentbouwer: tent rond zijn midden draaien (graden, met de klok mee); vloer en wanden draaien mee.
-        const g = Number(arg?.graden) || 0; const p0 = it.parameters || {};
-        const el = st.current.elementen.find((x) => x.id === it.element_id); const mt = el ? tentMaten(it, el) : null;
-        const ring = it.geometrie?.coordinates?.[0] || []; const hoeken = ring.slice(0, Math.max(1, ring.length - 1));
-        const midden = Array.isArray(p0.midden) ? p0.midden : hoeken.length ? [hoeken.reduce((a, q) => a + q[0], 0) / hoeken.length, hoeken.reduce((a, q) => a + q[1], 0) / hoeken.length] : null;
-        const L = p0.breedte > 0 ? p0.breedte : mt?.L; const B = p0.diepte > 0 ? p0.diepte : mt?.B;
-        if (!g || !midden || !(L > 0) || !(B > 0)) break;
-        const rot = ((((Number(p0.rot) || 0) + g) % 360) + 360) % 360;
-        wijzigItem(it.id, { geometrie: geo.elementVeelhoek(midden, L, B, rot), parameters: { ...p0, midden, breedte: L, diepte: B, rot } });
-        setTimeout(syncTd, 0);
-        setMelding(`Tent gedraaid naar ${Math.round(rot)}°.`);
+        // Tentbouwer: het hele geheel (tenten die tegen elkaar staan) draait rond het midden van deze tent, met de klok mee.
+        // Zo blijft alles aan elkaar en blijft deze tent op zijn plaats; vloer en wanden draaien mee.
+        const g = Number(arg?.graden) || 0; if (!g) break;
+        const elM = new Map(st.current.elementen.map((e) => [e.id, e]));
+        const vul = (x) => {
+          const p0 = x.parameters || {}; const e = elM.get(x.element_id); const mt = e ? tentMaten(x, e) : null;
+          const ring = x.geometrie?.coordinates?.[0] || []; const hk = ring.slice(0, Math.max(1, ring.length - 1));
+          const midden = Array.isArray(p0.midden) ? p0.midden : hk.length ? [hk.reduce((a, q) => a + q[0], 0) / hk.length, hk.reduce((a, q) => a + q[1], 0) / hk.length] : null;
+          return { midden, L: p0.breedte > 0 ? p0.breedte : mt?.L, B: p0.diepte > 0 ? p0.diepte : mt?.B, rot: Number(p0.rot) || 0 };
+        };
+        const v0 = vul(it); if (!v0.midden) break;
+        const el = elM.get(it.element_id);
+        const leden = (el ? tentGroep(it, el, st.current.items, elM) : [{ it }]).map((x) => x.it);
+        const lat = v0.midden[1]; const mLng = 111320 * Math.cos((lat * Math.PI) / 180); const mLat = 110574;
+        const r = (g * Math.PI) / 180; const c = Math.cos(r); const sn = Math.sin(r);
+        for (const x of leden) {
+          const v = vul(x); if (!v.midden || !(v.L > 0) || !(v.B > 0)) continue;
+          const E = (v.midden[0] - v0.midden[0]) * mLng; const N = (v.midden[1] - v0.midden[1]) * mLat;
+          const midden = [v0.midden[0] + (E * c + N * sn) / mLng, v0.midden[1] + (-E * sn + N * c) / mLat];
+          const rot = (((v.rot + g) % 360) + 360) % 360;
+          wijzigItem(x.id, { geometrie: geo.elementVeelhoek(midden, v.L, v.B, rot), parameters: { ...(x.parameters || {}), midden, breedte: v.L, diepte: v.B, rot } });
+        }
+        // De bouwer blijft open: dezelfde tent blijft gekozen, en valt het paneel toch weg, dan gaat de bouwer meteen weer open.
+        { const id0 = st.current.geselecteerd; if (id0) { vraagBouwer(id0); setTimeout(() => { syncTd(); setGeselecteerd(id0); try { tdRef.current?.selectFeature(id0); } catch {} }, 0); setTimeout(() => neemBouwer(id0), 1500); } else setTimeout(syncTd, 0); }
+        setMelding(`${leden.length > 1 ? `Geheel van ${leden.length} tenten` : 'Tent'} gedraaid naar ${Math.round((((v0.rot + g) % 360) + 360) % 360)}°.`);
         break;
       }
       case 'tent-plaats': {
@@ -3982,6 +3996,18 @@ export default function Editor({ planId }) {
         const rot = ((Number(it.parameters?.rot) || 0) + (arg.dwars ? 90 : 0)) % 360; const midden = A.naarGeo([Number(arg.x) || 0, Number(arg.y) || 0]);
         const nieuw = maakItem({ laag_id: it.laag_id, soort: 'element', element_id: el2.id, geometrie: geo.elementVeelhoek(midden, arg.L, arg.B, rot), parameters: { midden, breedte: arg.L, diepte: arg.B, rot } });
         tdRef.current?.addFeatures([tdFeature(nieuw)]);
+        // Eén geheel: de zijden die nu tegen elkaar staan worden een koppeling (geen wand ertussen), ook als er al wanden gekozen waren.
+        {
+          const elM = new Map(st.current.elementen.map((e) => [e.id, e]));
+          const alle = [...st.current.items.filter((x) => x.id !== nieuw.id), nieuw];
+          for (const lid of tentGroep(it, el, alle, elM)) {
+            if (lid.it.id === it.id) continue; // de open tentbouwer zet zijn eigen tent zelf open
+            const t0 = lid.it.velden?.tent; const ws = t0?.wanden; if (!ws) continue;
+            const weg = [...(lid.open || [])].filter((k) => k in ws); if (!weg.length) continue;
+            const w2 = { ...ws }; for (const k of weg) delete w2[k];
+            wijzigItem(lid.it.id, { velden: { ...(lid.it.velden || {}), tent: { ...t0, wanden: w2 } } });
+          }
+        }
         setMelding(`${el2.naam} (${String(arg.L).replace('.', ',')} × ${String(arg.B).replace('.', ',')} m) naast de tent gezet.`);
         break;
       }

@@ -674,6 +674,17 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
   const [tentKies, setTentKies] = useState(null); const [tentLengte, setTentLengte] = useState(10); const [dwars, setDwars] = useState(false);
   const doekMap = useMemo(() => new Map(ontwerpen.map((d) => [d.id, d])), [ontwerpen]);
   const open = groep?.[0]?.open || new Set();
+  // Komt er een tent tegen deze tent (nieuwe koppeling), dan verdwijnt de wand op die zijde: één geheel.
+  const openSleutel = [...open].sort().join('|');
+  const vorigOpen = useRef(null);
+  useEffect(() => {
+    const nu = openSleutel ? openSleutel.split('|') : []; const voor = vorigOpen.current; vorigOpen.current = nu;
+    if (!voor || !schrijven) return;
+    const nieuw = nu.filter((k) => !voor.includes(k) && t.wanden?.[k]);
+    if (!nieuw.length) return;
+    const w = { ...t.wanden }; for (const k of nieuw) delete w[k];
+    zet({ ...t, wanden: w });
+  }, [openSleutel]); // eslint-disable-line react-hooks/exhaustive-deps
   const telling = useMemo(() => tentTelling({ ...it, velden: { ...(it.velden || {}), tent: t } }, el, open, groep), [it, el, t, open, groep]);
   // Materiaalstaat van het geheel: deze tent plus de gekoppelde tenten (een doorlopend signing frame telt enkel bij deze tent).
   const [staatGeheel, setStaatGeheel] = useState(true);
@@ -687,7 +698,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
   const meldingenBuren = useMemo(() => (groep || []).slice(1).flatMap((g) => { try { const mg = g.m || tentMaten(g.it, g.el); const tg = g.it?.velden?.tent || {}; return tentMeldingen(mg, tg, tentSegmenten(mg, tg), standaardWand(mg)).map((x) => ({ ...x, tekst: `${g.it?.naam || g.el?.naam || 'Gekoppelde tent'}: ${x.tekst}` })); } catch { return []; } }), [groep]);
   const meldingen = useMemo(() => [...tentMeldingen(m, t, segs, standaardWand(m)), ...meldingenBuren, ...groepMeldingen(m, groep)], [t, m.L, m.B, m.n, m.type, groep, meldingenBuren]); // eslint-disable-line react-hooks/exhaustive-deps
   const setScherm = (k) => { setScherm0(k); if (k !== 'bouwen') setZicht('3d'); if (k === 'branding') setWand((w) => (w === 'doek' || w === 'frame' ? w : 'doek')); else if (k === 'bouwen') setWand((w) => (w === 'doek' || w === 'frame' ? null : w)); };
-  const startMet = (pr) => { const wanden = {}; for (const sg of segs) if (sg.zijde !== 'I') wanden[sg.key] = (sg.zijde === 'V' || sg.zijde === 'A') && pr.gevel ? pr.gevel : pr.wand; if (pr.voor) { const v = segs.filter((sg) => sg.zijde === 'V'); const mid = v[Math.floor(v.length / 2)] || segs[0]; if (mid) wanden[mid.key] = pr.voor; } zet({ ...t, wanden, panelen: {} }); setStartWeg(true); };
+  const startMet = (pr) => { const wanden = {}; for (const sg of segs) if (sg.zijde !== 'I' && !open?.has(sg.key)) wanden[sg.key] = (sg.zijde === 'V' || sg.zijde === 'A') && pr.gevel ? pr.gevel : pr.wand; if (pr.voor) { const v = segs.filter((sg) => sg.zijde === 'V'); const mid = v[Math.floor(v.length / 2)] || segs[0]; if (mid && !open.has(mid.key)) wanden[mid.key] = pr.voor; } zet({ ...t, wanden, panelen: {} }); setStartWeg(true); };
   const modulair = m.type === 'kader' || m.type === 'boog'; const vrij = isVrijeTent(m);
   const zetMastH = (k, v) => { const hs = [...(t.mastHs || [])]; hs[k] = Number(v) > 0 ? Number(v) : undefined; zet({ ...t, mastHs: hs }); };
   // Intergevel naar een ander spant slepen: wand, doek en panelen gaan mee.
