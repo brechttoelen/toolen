@@ -103,7 +103,11 @@ export async function draaiboekPdf(f, keuzes, { profielNaam = '' } = {}) {
   const kols = KOLOMMEN.filter(([c]) => k.kolommen.includes(c) && c !== 'info');
   const kolDef = kols.map(([c, t, b]) => ({ titel: t, breedte: b, vet: c === 'uur' }));
   const periodeNaam = { alles: 'Volledige planning', opbouw: 'Opbouw', event: 'Event', afbouw: 'Afbouw', datum: 'Periode' }[k.periode] || '';
-  const extra = [profielNaam ? `profiel ${profielNaam}` : '', k.bevestigd ? 'enkel bevestigd' : '', k.soorten ? k.soorten.join(', ') : ''].filter(Boolean).join(' · ');
+  // Soorten kort: de weggelaten soorten als dat er weinig zijn, anders de gekozen of enkel het aantal.
+  const alleSoorten = soortenVan(draaiboekRegels(f));
+  const zonder = k.soorten ? alleSoorten.filter((x) => !k.soorten.includes(x)) : [];
+  const soortTekst = !k.soorten ? '' : k.soorten.length <= 3 ? k.soorten.join(', ') : zonder.length <= 3 ? `zonder ${zonder.join(', ')}` : `${k.soorten.length} van ${alleSoorten.length} soorten`;
+  const extra = [profielNaam ? `profiel ${profielNaam}` : '', k.bevestigd ? 'enkel bevestigd' : '', soortTekst].filter(Boolean).join(' · ');
   const dagTitel = (r) => `${datumVan(plan, r.anker, r.dag) ? datumTekst(datumVan(plan, r.anker, r.dag), true) : label(plan, r.anker, r.dag)}`;
   const faseVan = (r) => { const fz = fase(plan, r.anker, r.dag); return `${FASE_NAAM[fz] || ''} · ${label(plan, r.anker, r.dag)}`; };
   let eerste = true;
