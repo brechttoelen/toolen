@@ -727,7 +727,9 @@ export default function Delen({
                         {keuze && !r && <span className="fm-sub">Er zijn nog geen parkings in dit plan.</span>}
                       </>);
                     })()}
-                    {extraLagen(d, (l) => ['Mobiliteit', 'Sportief'].includes(l.map) || /^mob\b/i.test(l.naam || ''))}
+                    {/* Met "Alles" zitten de lagen van Mobiliteit en Sportief al in de link; met een keuze van zones of parkings
+                        enkel die parkings, dus dan kun je elke laag erbij zetten (bv. een shuttlehalte op een mobiliteitslaag). */}
+                    {extraLagen(d, (l) => !d.mob_keuze && (['Mobiliteit', 'Sportief'].includes(l.map) || /^mob\b/i.test(l.naam || '')))}
                   </>
                 )}
                 {d?.soort === 'werkplek' && !isLinkWerkplek(d) && <><b className="fm-dl-h">{deelNaam(d)}</b><p className="fm-sub">Eigen PDF, niet in de link.</p></>}
