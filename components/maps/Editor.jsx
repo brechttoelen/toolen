@@ -454,7 +454,11 @@ export default function Editor({ planId }) {
   const vergrendeldeLagen = useMemo(() => new Set(lagen.filter((l) => l.vergrendeld).map((l) => l.id)), [lagen]);
   zetVasteLagen(lagen);
   werkMagRef.current = werkruimte === 'crew' ? (it) => !!it.velden?.post
-    : werkruimte === 'stroom' ? (it) => isStroomWerk(it, elementenMap.get(it.element_id)) : null;
+    : werkruimte === 'stroom' ? (() => {
+      // Ook alles op een laag in de map Elektriciteit (verwarming, lichtmasten, het stroomplan van de leverancier).
+      const elLagen = new Set(lagen.filter((l) => /elektri|stroom/i.test(l.map || '')).map((l) => l.id));
+      return (it) => isStroomWerk(it, elementenMap.get(it.element_id)) || (!!it.laag_id && elLagen.has(it.laag_id));
+    })() : null;
   zetEnkelWerk(werkMagRef.current);
   const item = items.find((i) => i.id === geselecteerd) || null;
 
@@ -1349,7 +1353,7 @@ export default function Editor({ planId }) {
     if (werkMagRef.current) {
       const mag = werkMagRef.current;
       const weg = idsIn.filter((id) => { const x = st.current.items.find((y) => y.id === id); return x && mag(x); });
-      if (weg.length < idsIn.length) setMelding(st.current.werkruimte === 'crew' ? 'In de werkplek Crew kun je enkel crewposten verwijderen. De rest van het plan ligt vast.' : 'In de werkplek Stroom kun je enkel kasten, bronnen, kabels en kabelgoten verwijderen. De rest van het plan ligt vast.');
+      if (weg.length < idsIn.length) setMelding(st.current.werkruimte === 'crew' ? 'In de werkplek Crew kun je enkel crewposten verwijderen. De rest van het plan ligt vast.' : 'In de werkplek Stroom kun je enkel stroommateriaal verwijderen (kasten, bronnen, kabels, kabelgoten en alles in de map Elektriciteit). De rest van het plan ligt vast.');
       if (!weg.length) return;
       idsIn = weg;
     }
