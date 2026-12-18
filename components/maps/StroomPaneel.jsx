@@ -162,7 +162,7 @@ export default function StroomPaneel({ plan, items, lagen, fasen, elementenMap, 
       <div className="fm-sectie">
         <div className="fm-tellers">
           <div className="fm-kpi"><small>Bronnen</small><strong>{r.bronnen.filter((b) => b.kinderen.length || !b.s.vast).length}</strong>{vast.length > 0 && <small>{inBeeld ? [...inBeeld].length : vast.length} vast in beeld</small>}</div>
-          <div className="fm-kpi"><small>Verbruikers</small><strong>{verbruikers.length}</strong>{los > 0 && <small className="fm-label let">{los} niet aangesloten</small>}</div>
+          <div className="fm-kpi"><small>Verbruikers</small><strong>{verbruikers.length}</strong>{los > 0 && <small className="fm-label let" title={`${los} verbruikers zonder voeding`}>{los} los</small>}</div>
           <div className="fm-kpi"><small>Vermogen</small><strong>{getal(totaalKw * gelijktijdigheid, 0)} kW</strong><small>{Math.round(gelijktijdigheid * 100)} % tegelijk</small></div>
           <div className="fm-kpi"><small>Kabels</small><strong>{kabelM} m</strong>{fouten > 0 && <small className="fm-label fout">{fouten} fout{fouten > 1 ? 'en' : ''}</small>}</div>
         </div>
