@@ -1247,6 +1247,7 @@ export default function Editor({ planId }) {
   // Item of vaste aansluiting met zijn stroomgegevens, voor de aansluitpunten van kabels.
   const stroomZoekRef = useRef(null);
   const kabelSyncRef = useRef(0);
+  const kabelFeatCache = useMemo(() => new WeakMap(), []);
   // Tijdens het slepen van een kast of generator: de kabels eraan meetekenen, met hun uiteinden op de nieuwe aansluitpunten.
   const metVolgKabels = (lijst, map) => {
     const sleutel = lijst.map((x) => x.id).join(',');
@@ -2730,10 +2731,17 @@ export default function Editor({ planId }) {
         if (it?.velden?.stroom?.rol !== 'kabel') return [f];
         const naar = it.velden.stroom.naar ? stroomRes.knopen.get(it.velden.stroom.naar) : null;
         const stijl = (type) => ({ kleur: KABEL_KLEUR[kabelSpanning(type, naar)], dikte: Math.max(f.properties.dikte || 1, dikteVan(type)) });
+        // Zelfde feature terug zolang niets veranderde: anders ziet bronBijwerken elke kabel als gewijzigd.
+        const sleutel = `${kabelSpanning(it.velden.stroom.kabeltype, naar)}|${it.velden.stroom.kabeltype}`;
+        const c = kabelFeatCache.get(f);
+        if (c && c.sleutel === sleutel) return c.uit;
+        let uit;
         if (it.velden.stroom.verlopen?.length && f.geometry?.type === 'LineString' && !it.velden?.binnen) {
-          return kabelDelen(it).delen.map((d) => ({ ...f, geometry: { type: 'LineString', coordinates: d.coords }, properties: { ...f.properties, ...stijl(d.type) } }));
-        }
-        return [{ ...f, properties: { ...f.properties, ...stijl(it.velden.stroom.kabeltype) } }];
+          // Elk stuk een eigen, unieke id (met het item-id ervoor, zodat verbergen tijdens het slepen blijft werken).
+          uit = kabelDelen(it).delen.map((d, n) => ({ ...f, id: n ? `${f.id}~${n}` : f.id, geometry: { type: 'LineString', coordinates: d.coords }, properties: { ...f.properties, ...stijl(d.type) } }));
+        } else uit = [{ ...f, properties: { ...f.properties, ...stijl(it.velden.stroom.kabeltype) } }];
+        kabelFeatCache.set(f, { sleutel, uit });
+        return uit;
       });
     }
     zorgVoorPatronen(map, vormen.features, labels.features);
