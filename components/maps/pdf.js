@@ -292,8 +292,9 @@ export async function maakPdf({ plan, lagen, items, elementenMap, fase, inst, vo
     // Focus: van wat gedimd is geen tekening per hek of stuk (de zichtlijn blijft). Dat is in een PDF het zwaarste deel
     // en op de achtergrond ziet niemand het.
     const vormen = inst.focus ? { ...vormen0, features: vormen0.features.filter((f) => !(f.properties?.gedimd && f.properties?.stuk)) } : vormen0;
-    const lijnMm = (p) => (p.dikte_m > 0 ? (p.dikte_m / schaal) * 1000 : Math.max(0.12, (Number(p.dikte) || 1) * PX_MM));
-    const zetLijnP = (p) => zetLijn(doc, { kleur: p.kleur, dikte: p.dikte_m > 0 ? p.dikte_m : p.dikte, dikte_eenheid: p.dikte_m > 0 ? 'm' : 'px', streep: p.streep }, schaal);
+    const lf = Number(inst.lijnFactor) > 0 ? Number(inst.lijnFactor) : 1; // Dunnere lijnen voor een overzichtsplan
+    const lijnMm = (p) => (p.dikte_m > 0 ? (p.dikte_m / schaal) * 1000 * lf : Math.max(0.12, (Number(p.dikte) || 1) * PX_MM * lf));
+    const zetLijnP = (p) => zetLijn(doc, { kleur: p.kleur, dikte: (p.dikte_m > 0 ? p.dikte_m : Number(p.dikte) || 1) * lf, dikte_eenheid: p.dikte_m > 0 ? 'm' : 'px', streep: p.streep }, schaal);
     const labels = [];
     // Teksten die elkaar overlappen niet over elkaar drukken (bv. boxnummers op een overzichtsplan):
     // de eerste die past komt erop, de rest valt weg.
@@ -323,7 +324,7 @@ export async function maakPdf({ plan, lagen, items, elementenMap, fase, inst, vo
         if (p.soort === 'tekst') {
           // Na de namen van de items tekenen: die gaan voor als er plaats tekort is.
           if (p.vanaf_zoom && printZoom < Number(p.vanaf_zoom)) continue;
-          vrijeTeksten.push({ p, x, y, teken: () => {
+          if (inst.losseTeksten !== false) vrijeTeksten.push({ p, x, y, teken: () => {
             if (p.achtergrond) {
               doc.setFont('helvetica', p.vet ? 'bold' : 'normal'); doc.setFontSize(p.tekstgrootte * 0.75);
               const w = doc.getTextWidth(p.tekst) + 2; const h = p.tekstgrootte * 0.75 * 0.45 + 1.5;
@@ -426,14 +427,14 @@ export async function maakPdf({ plan, lagen, items, elementenMap, fase, inst, vo
         let hoek = (Math.atan2(by - ay, bx - ax) * 180) / Math.PI;
         if (hoek > 90) hoek -= 180; if (hoek < -90) hoek += 180;
         const off = 1.6; const rr = (hoek * Math.PI) / 180;
-        const tl = zonderMaten(p.label); if (tl) labels.push({ t: tl, x: mx + off * Math.sin(rr), y: my - off * Math.cos(rr), hoek: -hoek });
+        const tl = inst.namen === false ? '' : zonderMaten(p.label); if (tl) labels.push({ t: tl, x: mx + off * Math.sin(rr), y: my - off * Math.cos(rr), hoek: -hoek });
       } else if (p.soort === 'tekening-tekst') {
         const [x, y] = og.project(f.geometry.coordinates);
         const mm = (p.tekst_m / schaal) * 1000;
-        if (mm >= 0.6) tekst(doc, p.label, x, y, { grootte: mm / 0.3528 / 0.72, kleur: p.kleur, halo: false, vet: p.vet !== false, cursief: !!p.cursief, hoek: -(p.tekst_rot || 0) });
+        if (mm >= 0.6 && inst.losseTeksten !== false) tekst(doc, p.label, x, y, { grootte: mm / 0.3528 / 0.72, kleur: p.kleur, halo: false, vet: p.vet !== false, cursief: !!p.cursief, hoek: -(p.tekst_rot || 0) });
       } else if (p.soort === 'label') {
         const [x, y] = og.project(f.geometry.coordinates);
-        const t = inst.maten && p.maat ? `${p.label}\n${p.maat}` : zonderMaten(p.label);
+        const t = inst.namen === false ? (inst.maten && p.maat ? p.maat : '') : inst.maten && p.maat ? `${p.label}\n${p.maat}` : zonderMaten(p.label);
         if (!t) continue;
         labels.push({ t, x, y: p.punt ? y + 3.6 : y, hoek: -(p.tekst_rot || 0), achtergrond: p.achtergrond });
       }

@@ -168,8 +168,8 @@ export default function PdfDialoog({ nieuwTab = false, plan, lagen, fasen, items
     const { vormen, labels } = naarGeojson(bronItems.filter((i) => !i.velden?.binnen), lagenMap, elementenMap, { verborgenLagen: verborgen, actieveFase: fase || null, verbergElementen: plan.instellingen?.verborgen_elementen, doek: inst.doek !== false, toebehoren: tb, doeknaam: inst.doeknaam === true });
     zorgVoorPatronen(map, vormen.features, labels.features);
     map.getSource('fm-vormen')?.setData(vormen);
-    map.getSource('fm-labels')?.setData(labels);
-  }, [bronItems, lagen, elementenMap, inst.lagen, fase, klaar, inst.doek, inst.doeknaam, inst.toebehoren, schaal]); // eslint-disable-line react-hooks/exhaustive-deps
+    map.getSource('fm-labels')?.setData(inst.namen === false ? { type: 'FeatureCollection', features: [] } : labels);
+  }, [bronItems, lagen, elementenMap, inst.lagen, fase, klaar, inst.doek, inst.doeknaam, inst.toebehoren, inst.namen, schaal]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (mapRef.current && klaar) zetOndergrond(mapRef.current, inst.ondergrond); }, [inst.ondergrond, klaar]);
 
   // Kader, verduistering erbuiten en de andere bewaarde uitsneden.
@@ -247,7 +247,7 @@ export default function PdfDialoog({ nieuwTab = false, plan, lagen, fasen, items
   const inTab = async (opdracht) => {
     const { lagen: _l, revisie: _r, revisies: _rs, onTegels: _o, ...rest } = inst;
     const ok = startExport(plan.id, { ...opdracht, faseId: fase || null, revisieVan: revisieVan || null, revisies: inst.revisietabel !== false ? versies : [], inst: { ...rest, lagen: inst.lagen, centrum } }, opdracht.soort === 'uitsneden' ? `${opdracht.lijst?.length || ''} profielen` : (actieveU && !gewijzigdeU ? actieveU.naam : 'PDF op schaal'));
-    if (ok) { bewaarInstellingen(); onSluit(); }
+    if (ok) { bewaarInstellingen(); setMeldingen(['De PDF wordt gemaakt in een nieuw tabblad. Je kan hier verder aanpassen en opnieuw exporteren.']); }
     return ok;
   };
   const maak = async () => {
@@ -353,6 +353,13 @@ export default function PdfDialoog({ nieuwTab = false, plan, lagen, fasen, items
             <div className="fm-kop">Op het blad</div>
             <label className="fm-vink"><input type="checkbox" checked={inst.titelblok !== false} onChange={(e) => zet({ titelblok: e.target.checked })} />Titelblok</label>
             <label className="fm-vink"><input type="checkbox" checked={inst.legende} onChange={(e) => zet({ legende: e.target.checked })} />Legende</label>
+            <label className="fm-vink"><input type="checkbox" checked={inst.namen !== false} onChange={(e) => zet({ namen: e.target.checked })} />Namen bij items</label>
+            <label className="fm-vink"><input type="checkbox" checked={inst.losseTeksten !== false} onChange={(e) => zet({ losseTeksten: e.target.checked })} />Losse teksten</label>
+            <label className="fm-veld">Lijndikte
+              <select value={String(inst.lijnFactor || 1)} onChange={(e) => zet({ lijnFactor: Number(e.target.value) })}>
+                <option value="1">Normaal</option><option value="0.6">Dun</option><option value="0.35">Heel dun</option>
+              </select>
+            </label>
             {inst.legende === false && <div className="fm-sub">Zonder legende loopt de kaart over de volledige breedte; titelblok en schaal staan klein in een vrije hoek.</div>}
             <label className="fm-vink"><input type="checkbox" checked={inst.maten} onChange={(e) => zet({ maten: e.target.checked })} />Maten bij elementen</label>
             <label className="fm-vink"><input type="checkbox" checked={inst.doek !== false} onChange={(e) => zet({ doek: e.target.checked })} />Doek op hekken tonen als band</label>
