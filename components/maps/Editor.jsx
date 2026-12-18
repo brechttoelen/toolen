@@ -85,6 +85,7 @@ import { mobBerekening, parkingFocus, zoneFocus, mobOmschrijving } from './mobil
 import { wisselVoertuig } from './voertuigWissel';
 import { MOB_DELEN, mobLaagVoor } from './werkruimtes';
 import { stroomVan, berekenStroom, kabellijstCsv, KABEL_KLEUR, kabelSpanning, kabelDoelen, kabelTypeVoor, koppelVoeding, voedingLijnen } from './stroom';
+import { aansluitPunten, kabelEinde, kabelOpPunten, puntKleur } from './aansluitpunten';
 import SignalisatiePaneel from './SignalisatiePaneel';
 import CommandoPalet from './CommandoPalet';
 import { IcoonKiezer, IcoonBol, icoonNaam } from './kaarticonen';
@@ -408,6 +409,7 @@ export default function Editor({ planId }) {
   const tabVoorWr = useRef(null);
   const voorinstelRef = useRef(null); // naam/stijl/velden voor het volgende punt of de volgende lijn (werkruimte-gereedschap)
   const kabelVanRef = useRef(null);   // kabel-gereedschap: gekozen bron of kast
+  const vanPuntRef = useRef(null);   // kabel-gereedschap: gekozen uitgang (soort) op die bron of kast
   useSluitBuiten(!!wrUitklap, () => setWrUitklap(null));
   // Menu Bouwers: kies een bouwer, klik op de kaart waar hij moet komen, de bouwer opent meteen.
   const [bouwMenu, setBouwMenu] = useState(null); // { y, tent: open? }
@@ -1181,6 +1183,16 @@ export default function Editor({ planId }) {
       h.vooruit = [];
     }
     if (na) bewaarItem(na, direct || !voor);
+    // Kabels aan een verplaatst, gedraaid of herschaald item: hun uiteinden blijven op hun aansluitpunt.
+    if (voor && na && na.velden?.stroom?.rol !== 'kabel' && (voor.geometrie !== na.geometrie || voor.parameters !== na.parameters)) {
+      for (const k of st.current.items) {
+        const sk = k.velden?.stroom;
+        if (sk?.rol !== 'kabel' || k.geometrie?.type !== 'LineString') continue;
+        if (String(sk.van || '').split('#')[0] !== na.id && String(sk.naar || '').split('#')[0] !== na.id) continue;
+        const g = kabelOpPunten(k, stroomZoekRef.current);
+        if (g) { pasToeRef.current?.(k, { ...k, geometrie: g }, { geschiedenis }); setTimeout(() => syncTdRef.current?.(), 0); }
+      }
+    }
     else if (voor) verwijderUitDb([voor.id]);
     if (na) { actiefRef.current = { id: na.id, op: Date.now() }; deelLater.current?.(); }
     // Een ingerichte tent groter of kleiner: de ruimte groeit mee, deuren volgen de wand, de rest blijft staan.
@@ -1225,6 +1237,14 @@ export default function Editor({ planId }) {
   }, [bewaarItem, verwijderUitDb]);
   const stukSyncRef = useRef(null);
   const pasToeRef = useRef(null); pasToeRef.current = pasToe;
+  // Item of vaste aansluiting met zijn stroomgegevens, voor de aansluitpunten van kabels.
+  const stroomZoekRef = useRef(null);
+  stroomZoekRef.current = (id) => {
+    if (isVaId(id)) { const v = (st.current.vast || []).find((x) => x.id === vaUuid(id)); return v ? { item: alsStroomItem(v), el: null, s: { rol: 'bron' } } : null; }
+    const item = st.current.items.find((x) => x.id === id); if (!item) return null;
+    const el = item.element_id ? st.current.elementen.find((e) => e.id === item.element_id) : null;
+    return { item, el, s: stroomVan(item, el) };
+  };
   // Openingen in een lijn waarvan de deur weg is of bij een andere lijn hoort (bv. een gekopieerde lijn): laten vallen.
   const ruimOpeningenOpRef = useRef(null);
   ruimOpeningenOpRef.current = (lijnId) => {
@@ -3239,6 +3259,55 @@ export default function Editor({ planId }) {
     }
   }, [tab, items, elementenMap, kaartKlaar, vastHier, werkruimte]);
 
+  // Eénmalig per plan: bestaande kabels met hun uiteinden op de aansluitpunten zetten.
+  useEffect(() => {
+    if (laden || !schrijven || !plan || plan.instellingen?.kabelpunten) return;
+    const t = setTimeout(() => {
+      let n = 0;
+      for (const k of st.current.items) {
+        if (k.velden?.stroom?.rol !== 'kabel') continue;
+        const g = kabelOpPunten(k, stroomZoekRef.current);
+        if (g) { pasToeRef.current?.(k, { ...k, geometrie: g }, { geschiedenis: false }); n += 1; }
+      }
+      if (n) setTimeout(() => syncTdRef.current?.(), 0);
+      wijzigPlanRef.current?.({ instellingen: { ...(st.current.plan?.instellingen || {}), kabelpunten: 1 } });
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [laden, schrijven, plan?.id, plan?.instellingen?.kabelpunten]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- Stroom: aansluitpunten op kasten, generatoren en batterijen ----------
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !kaartKlaar) return;
+    const f = [];
+    if (tab === 'stroom' || werkruimte === 'stroom') {
+      const knopen = stroomRef.current?.knopen;
+      for (const it of items) {
+        if (it.verborgen || !it.element_id || it.geometrie?.type !== 'Polygon') continue;
+        const el = elementenMap.get(it.element_id); const sv = stroomVan(it, el);
+        if (sv.rol !== 'kast' && sv.rol !== 'bron') continue;
+        const bez = knopen?.get(it.id)?.bezetting || null;
+        for (const p of aansluitPunten(it, el, sv)) {
+          const b = p.soort === 'uit' && bez ? bez.filter((u) => u.type === p.type) : null;
+          const vol = !!(b && b.length && b.every((u) => u.vrij <= 0));
+          f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: p.pos }, properties: { id: it.id, soort: p.soort, type: p.type || '', kleur: vol ? '#98A2B3' : puntKleur(p.type), label: p.soort === 'uit' && p.aantal > 1 ? String(p.aantal) : '' } });
+        }
+      }
+    }
+    const data = { type: 'FeatureCollection', features: f };
+    if (map.getSource('fm-stroompunten')) map.getSource('fm-stroompunten').setData(data);
+    else {
+      map.addSource('fm-stroompunten', { type: 'geojson', data });
+      map.addLayer({ id: 'fm-stroompunten', type: 'circle', source: 'fm-stroompunten', minzoom: 18.5, paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 18.5, 2.5, 21, 5],
+        'circle-color': ['case', ['==', ['get', 'soort'], 'in'], '#FFFFFF', ['get', 'kleur']],
+        'circle-stroke-color': ['case', ['==', ['get', 'soort'], 'in'], '#DC2626', '#FFFFFF'],
+        'circle-stroke-width': 1.5,
+      } });
+      map.addLayer({ id: 'fm-stroompunten-tal', type: 'symbol', source: 'fm-stroompunten', minzoom: 20, filter: ['!=', ['get', 'label'], ''], layout: { 'text-field': ['get', 'label'], 'text-size': 10, 'text-font': ['Noto Sans Bold'], 'text-offset': [0, 1.1], 'text-allow-overlap': true }, paint: { 'text-color': '#101828', 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.2 } });
+    }
+  }, [tab, items, elementenMap, kaartKlaar, werkruimte, stroomRes]);
+
   // ---------- Versie vergelijken ----------
   const vergelijk = useMemo(() => (vergelijkVersie ? { ...vergelijkVersie, d: verschil(vergelijkVersie.items, items) } : null), [vergelijkVersie, items]);
   useEffect(() => {
@@ -3423,10 +3492,14 @@ export default function Editor({ planId }) {
       const a = geo.middelpunt(bron.geometrie);
       // Kabel volgens de uitgang die deze aansluiting op de kast of bron krijgt; anders volgens ingang of ampère.
       const type = kabelTypeVoor(it, sIt, d, stroomRef.current?.knopen?.get(d.voeding));
+      const kabelTmp = { velden: { stroom: { rol: 'kabel', kabeltype: type, vanPunt: vanPuntRef.current || undefined } } };
+      const zb = stroomZoekRef.current(bron.id) || { item: bron, el: null, s: { rol: 'bron' } };
+      const a2 = kabelEinde(zb.item, zb.el, zb.s, kabelTmp, 'van', b) || a;
+      const b2 = kabelEinde(it, st.current.elementen.find((e) => e.id === it.element_id), sIt, kabelTmp, 'naar', a2) || b;
       const k = maakItem({
-        soort: 'lijn', laag_id: laag?.id ?? st.current.actieveLaag, geometrie: { type: 'LineString', coordinates: [a, b] },
+        soort: 'lijn', laag_id: laag?.id ?? st.current.actieveLaag, geometrie: { type: 'LineString', coordinates: [a2, b2] },
         naam: `Kabel ${bron.naam || 'voeding'} → ${it.naam || 'verbruiker'}${d.label ? ` (${d.label})` : ''}`.slice(0, 80),
-        velden: { stroom: { rol: 'kabel', van: bron.id, naar: d.naar, kabeltype: type } }, stijl: { streep: 'streep' },
+        velden: { stroom: { rol: 'kabel', van: bron.id, naar: d.naar, kabeltype: type, ...(vanPuntRef.current ? { vanPunt: vanPuntRef.current } : {}) } }, stijl: { streep: 'streep' },
       });
       tdRef.current?.addFeatures([tdFeature(k)]);
       laatste = k;
@@ -3450,26 +3523,7 @@ export default function Editor({ planId }) {
       wijzigItem(x.id, { geometrie, parameters });
       try { tdRef.current?.updateFeatureGeometry(x.id, geo.rondGeom(geometrie)); } catch {}
     }
-    // Kabels die aan een verplaatst item hangen, volgen met hun uiteinde.
-    const verplaatst = new Set([it.id, ...mee.keys()]);
-    for (const k of st.current.items) {
-      const sk = k.velden?.stroom;
-      if (sk?.rol !== 'kabel' || k.geometrie?.type !== 'LineString') continue;
-      const c = [...k.geometrie.coordinates];
-      let veranderd = false;
-      for (const [veld, idx] of [['van', 0], ['naar', c.length - 1]]) {
-        const doelId = sk[veld] ? String(sk[veld]).split('#')[0] : null;
-        if (doelId && verplaatst.has(doelId)) {
-          const doel = st.current.items.find((x) => x.id === doelId);
-          if (doel) { c[idx] = geo.middelpunt(doel.geometrie); veranderd = true; }
-        }
-      }
-      if (veranderd) {
-        const geometrie = { type: 'LineString', coordinates: c };
-        wijzigItem(k.id, { geometrie }, { geschiedenis: false });
-        try { tdRef.current?.updateFeatureGeometry(k.id, geo.rondGeom(geometrie)); } catch {}
-      }
-    }
+    // Kabels volgen vanzelf (pasToe zet hun uiteinden op de aansluitpunten).
   }, [wijzigItem]);
 
   // ---------- Sjablonen: een groep items als geheel bewaren en plaatsen ----------
@@ -4490,7 +4544,14 @@ export default function Editor({ planId }) {
       const s0 = st.current;
       if (s0.gereedschap !== 'kabel' || !s0.schrijven) return;
       let doel = null;
-      if (map.getLayer('fm-va')) { const h = map.queryRenderedFeatures(e.point, { layers: ['fm-va'] })[0]?.properties?.id; if (h && h !== 'nieuw') doel = { id: vaId({ id: h }), rol: 'bron', naam: s0.vast.find((x) => x.id === h)?.naam }; }
+      if (!kabelVanRef.current) vanPuntRef.current = null;
+      if (!kabelVanRef.current && map.getLayer('fm-stroompunten')) {
+        const pt = e.point;
+        const hit = map.queryRenderedFeatures([[pt.x - 5, pt.y - 5], [pt.x + 5, pt.y + 5]], { layers: ['fm-stroompunten'] }).find((f) => f.properties?.soort === 'uit');
+        const it = hit && s0.items.find((x) => x.id === hit.properties.id);
+        if (it) { const sv = stroomVan(it, elementenMap.get(it.element_id)); doel = { id: it.id, rol: sv.rol, naam: it.naam || elementenMap.get(it.element_id)?.naam, item: it, sv }; vanPuntRef.current = hit.properties.type; }
+      }
+      if (!doel && map.getLayer('fm-va')) { const h = map.queryRenderedFeatures(e.point, { layers: ['fm-va'] })[0]?.properties?.id; if (h && h !== 'nieuw') doel = { id: vaId({ id: h }), rol: 'bron', naam: s0.vast.find((x) => x.id === h)?.naam }; }
       if (!doel) {
         const pt = e.point;
         const hits = map.queryRenderedFeatures([[pt.x - 6, pt.y - 6], [pt.x + 6, pt.y + 6]], { layers: LAGEN.filter((l) => map.getLayer(l)) }).map((f) => f.properties?.id).filter(Boolean);
@@ -4500,7 +4561,7 @@ export default function Editor({ planId }) {
       const van = kabelVanRef.current;
       if (!van) {
         if (!['bron', 'kast'].includes(doel.rol)) { setMelding('Begin bij een bron, kast of vaste aansluiting.'); return; }
-        kabelVanRef.current = doel; setMelding(`Kabel vanaf ${doel.naam || 'de bron'}: klik nu de verbruiker of kast.`); return;
+        kabelVanRef.current = doel; setMelding(`Kabel vanaf ${doel.naam || 'de bron'}${vanPuntRef.current ? ` (uitgang ${vanPuntRef.current})` : ''}: klik nu de verbruiker of kast.`); return;
       }
       if (doel.id === van.id) return;
       if (!['kast', 'verbruiker'].includes(doel.rol)) { setMelding('Eindig bij een kast of verbruiker.'); return; }
@@ -4509,7 +4570,7 @@ export default function Editor({ planId }) {
       const { stroom, welke } = koppelVoeding(it, sv, van.id);
       wijzigItem(it.id, { velden: { ...(it.velden || {}), stroom } });
       // Even wachten tot de berekening de uitgang van de kast heeft toegewezen, dan de kabel in het juiste type.
-      setTimeout(() => { tekenKabel(it.id); if (welke) setMelding((m) => `${doel.naam || 'Verbruiker'}${welke} aangesloten op ${van.naam || 'de bron'}. ${m || ''}`.trim()); }, 60);
+      setTimeout(() => { tekenKabel(it.id); vanPuntRef.current = null; if (welke) setMelding((m) => `${doel.naam || 'Verbruiker'}${welke} aangesloten op ${van.naam || 'de bron'}. ${m || ''}`.trim()); }, 60);
       kabelVanRef.current = null;
       if (!s0.vasthouden) setGereedschap('selecteer');
     };
