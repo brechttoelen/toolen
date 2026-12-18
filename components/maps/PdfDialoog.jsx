@@ -165,11 +165,11 @@ export default function PdfDialoog({ nieuwTab = false, plan, lagen, fasen, items
     const lagenMap = new Map(lagen.map((l) => [l.id, l]));
     const verborgen = new Set(lagen.filter((l) => !inst.lagen.includes(l.id)).map((l) => l.id));
     const tb = inst.toebehoren === 'altijd' || (inst.toebehoren !== 'nooit' && schaal <= 500);
-    const { vormen, labels } = naarGeojson(bronItems.filter((i) => !i.velden?.binnen), lagenMap, elementenMap, { verborgenLagen: verborgen, actieveFase: fase || null, verbergElementen: plan.instellingen?.verborgen_elementen, doek: inst.doek !== false, toebehoren: tb, doeknaam: inst.doeknaam === true });
+    const { vormen, labels } = naarGeojson(bronItems.filter((i) => !i.velden?.binnen), lagenMap, elementenMap, { verborgenLagen: verborgen, actieveFase: fase || null, verbergElementen: plan.instellingen?.verborgen_elementen, doek: inst.doek !== false, toebehoren: tb, doeknaam: inst.doeknaam === true, camNamen: inst.camNamen !== false });
     zorgVoorPatronen(map, vormen.features, labels.features);
     map.getSource('fm-vormen')?.setData(vormen);
     map.getSource('fm-labels')?.setData(inst.namen === false ? { type: 'FeatureCollection', features: [] } : labels);
-  }, [bronItems, lagen, elementenMap, inst.lagen, fase, klaar, inst.doek, inst.doeknaam, inst.toebehoren, inst.namen, schaal]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [bronItems, lagen, elementenMap, inst.lagen, fase, klaar, inst.doek, inst.doeknaam, inst.toebehoren, inst.namen, inst.camNamen, schaal]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (mapRef.current && klaar) zetOndergrond(mapRef.current, inst.ondergrond); }, [inst.ondergrond, klaar]);
 
   // Kader, verduistering erbuiten en de andere bewaarde uitsneden.
@@ -355,6 +355,7 @@ export default function PdfDialoog({ nieuwTab = false, plan, lagen, fasen, items
             <label className="fm-vink"><input type="checkbox" checked={inst.legende} onChange={(e) => zet({ legende: e.target.checked })} />Legende</label>
             <label className="fm-vink"><input type="checkbox" checked={inst.namen !== false} onChange={(e) => zet({ namen: e.target.checked })} />Namen bij items</label>
             <label className="fm-vink"><input type="checkbox" checked={inst.losseTeksten !== false} onChange={(e) => zet({ losseTeksten: e.target.checked })} />Losse teksten</label>
+            <label className="fm-vink"><input type="checkbox" checked={inst.camNamen !== false} onChange={(e) => zet({ camNamen: e.target.checked })} />Camerastellingen als paars bolletje</label>
             <label className="fm-veld">Lijndikte
               <select value={String(inst.lijnFactor || 1)} onChange={(e) => zet({ lijnFactor: Number(e.target.value) })}>
                 <option value="1">Normaal</option><option value="0.6">Dun</option><option value="0.35">Heel dun</option>
