@@ -1189,14 +1189,17 @@ export default function Editor({ planId }) {
     else if (voor) verwijderUitDb([voor.id]);
     // Kabels aan een verplaatst, gedraaid of herschaald item: hun uiteinden blijven op hun aansluitpunt.
     if (voor && na && na.velden?.stroom?.rol !== 'kabel' && (voor.geometrie !== na.geometrie || voor.parameters !== na.parameters)) {
+      let kabelsMee = false;
       for (const k of st.current.items) {
         const sk = k.velden?.stroom;
         if (sk?.rol !== 'kabel' || k.geometrie?.type !== 'LineString') continue;
         if (String(sk.van || '').split('#')[0] !== na.id && String(sk.naar || '').split('#')[0] !== na.id) continue;
         // Het verplaatste item zelf staat nog niet in st.current.items (setItems loopt pas bij de volgende render).
         const g = kabelOpPunten(k, (id) => { const d = stroomZoekRef.current(id); return id === na.id && d ? { ...d, item: na, s: stroomVan(na, d.el) } : d; });
-        if (g) { pasToeRef.current?.(k, { ...k, geometrie: g }, { geschiedenis }); setTimeout(() => syncTdRef.current?.(), 0); }
+        if (g) { pasToeRef.current?.(k, { ...k, geometrie: g }, { geschiedenis }); kabelsMee = true; }
       }
+      // Eén keer Terra Draw bijwerken voor alle meegeschoven kabels (niet per kabel: dat maakte slepen stroef).
+      if (kabelsMee && !kabelSyncRef.current) kabelSyncRef.current = setTimeout(() => { kabelSyncRef.current = 0; syncTdRef.current?.(); }, 0);
     }
     if (na) { actiefRef.current = { id: na.id, op: Date.now() }; deelLater.current?.(); }
     // Een ingerichte tent groter of kleiner: de ruimte groeit mee, deuren volgen de wand, de rest blijft staan.
@@ -1243,6 +1246,21 @@ export default function Editor({ planId }) {
   const pasToeRef = useRef(null); pasToeRef.current = pasToe;
   // Item of vaste aansluiting met zijn stroomgegevens, voor de aansluitpunten van kabels.
   const stroomZoekRef = useRef(null);
+  const kabelSyncRef = useRef(0);
+  // Tijdens het slepen van een kast of generator: de kabels eraan meetekenen, met hun uiteinden op de nieuwe aansluitpunten.
+  const metVolgKabels = (lijst, map) => {
+    const sleutel = lijst.map((x) => x.id).join(',');
+    if (map._fmVolgK?.sleutel !== sleutel) {
+      const ids = new Set(lijst.map((x) => x.id));
+      const aan = (v) => ids.has(String(v || '').split('#')[0]);
+      map._fmVolgK = { sleutel, kabels: st.current.items.filter((k) => !ids.has(k.id) && k.velden?.stroom?.rol === 'kabel' && k.geometrie?.type === 'LineString' && !k.velden?.binnen && (aan(k.velden.stroom.van) || aan(k.velden.stroom.naar))) };
+    }
+    const kabels = map._fmVolgK.kabels;
+    if (!kabels.length) return lijst;
+    const nieuw = new Map(lijst.map((x) => [x.id, x]));
+    const zoek = (id) => { const d = stroomZoekRef.current(id); const n = nieuw.get(id); return n && d ? { ...d, item: n, s: stroomVan(n, d.el) } : d; };
+    return [...lijst, ...kabels.map((k) => { const g = kabelOpPunten(k, zoek); return g ? { ...k, geometrie: g } : k; })];
+  };
   stroomZoekRef.current = (id) => {
     if (isVaId(id)) { const v = (st.current.vast || []).find((x) => x.id === vaUuid(id)); return v ? { item: alsStroomItem(v), el: null, s: { rol: 'bron' } } : null; }
     const item = st.current.items.find((x) => x.id === id); if (!item) return null;
@@ -2213,9 +2231,10 @@ export default function Editor({ planId }) {
       }
       if (map._fmSleepWeg) { map._fmSleepWeg = false; bronHerstel(map, 'fm-vormen'); bronHerstel(map, 'fm-labels'); }
       map.getSource('fm-sleep-v')?.setData(leeg); map.getSource('fm-sleep-l')?.setData(leeg);
-      map._fmSleepCache = null; map._fmSleepNu = null; if (map._fmSleepRaf) { cancelAnimationFrame(map._fmSleepRaf); map._fmSleepRaf = 0; }
+      map._fmSleepCache = null; map._fmSleepNu = null; map._fmVolgK = null; if (map._fmSleepRaf) { cancelAnimationFrame(map._fmSleepRaf); map._fmSleepRaf = 0; }
       return;
     }
+    lijst = metVolgKabels(lijst, map);
     zorgVoorSleepLagen(map);
     // De originelen even uit de kaartbron (enkel hun tegels worden herbouwd). Lukt dat niet, dan wegfilteren
     // per laag (duurder: elke laag laadt dan al zijn tegels opnieuw).

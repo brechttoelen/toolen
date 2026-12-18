@@ -292,7 +292,13 @@ function ampereVan(kw, fase, cosphi = 0.9) {
 // Kabelgoot of kabelbrug uit de bibliotheek; eigenschappen.rolstoel = rolstoeltoegankelijk (lage, brede oprijplaten).
 export const isKabelgoot = (el) => !!el && el.tekenwijze === 'lijn' && /kabelgoot|kabelbrug/i.test(el.naam || '');
 // Werkplek Stroom: enkel het stroommateriaal zelf (bronnen, kasten, kabels, kabelgoten) is te verplaatsen of te wissen.
-export const isStroomWerk = (it, el) => !!it && (['bron', 'kast', 'kabel'].includes(stroomVan(it, el).rol) || isKabelgoot(el));
+const stroomWerkCache = new WeakMap();
+export const isStroomWerk = (it, el) => {
+  if (!it) return false;
+  const c = stroomWerkCache.get(it); if (c && c.el === el) return c.v;
+  const v = ['bron', 'kast', 'kabel'].includes(stroomVan(it, el).rol) || isKabelgoot(el);
+  stroomWerkCache.set(it, { el, v }); return v;
+};
 export const isRolstoelGoot = (el) => isKabelgoot(el) && (!!el.eigenschappen?.rolstoel || /rolstoel/i.test(el.naam || ''));
 // Wie voedt wie, als stippellijn op de kaart (editor en deellink): van de voeding naar het item, per aansluiting.
 // Ligt er al een getekende kabel van die voeding naar dat item (of die aansluiting), dan geen stippellijn.
