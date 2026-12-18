@@ -55,12 +55,14 @@ export function draaiboekRegels(f) {
     const naam = l.soort === 'ophaling' ? (l.werk ? 'Afbouw leverancier' : 'Ophaling') : (l.werk ? 'Opbouw leverancier' : 'Levering');
     const regelsBij = (f.d.bestelregels || []).filter((r) => r.levering_id === l.id || r.ophaling_id === l.id);
     const waar = (l.leverpunt_item_id && items.get(l.leverpunt_item_id)?.naam) || l.leverpunt_tekst || [...new Set(regelsBij.map((r) => locatieTekst(f, r)).filter(Boolean))].join(', ');
-    const wat = l.naam || regelsBij.map((r) => `${r.aantal != null ? `${Number(r.aantal)} × ` : ''}${r.wat}`).join(', ') || l.wat || '';
+    // De titel blijft kort (eigen naam van de levering); de lijst van wat er komt is detail (Info onder de titel).
+    const detail = regelsBij.map((r) => `${r.aantal != null ? `${Number(r.aantal)} × ` : ''}${r.wat}`).join(', ') || l.wat || '';
+    const wat = l.naam || '';
     const itemNamen = [...new Set((l.item_ids || []).map((id) => items.get(id)?.naam).filter(Boolean))];
     for (const c of momentDagen(plan, l)) {
       regels.push({
         k: sleutel(c.anker, c.dag), anker: c.anker, dag: c.dag, uur: uurKort(l.uur_van), uurTot: uurKort(l.uur_tot),
-        wat: `${soort} ${lev?.naam || 'leverancier'}${wat ? `: ${wat}` : ''}`, soort: naam, waar, wie: lev?.naam || '', status: l.status || 'open', info: l.opmerking || '',
+        wat: `${soort} ${lev?.naam || 'leverancier'}${wat ? `: ${wat}` : ''}`, soort: naam, waar, wie: lev?.naam || '', status: l.status || 'open', info: [l.naam ? '' : detail, l.opmerking].filter(Boolean).join('\n'),
         contact: lev?.telefoon || '', machines: mach.levering.get(l.id) || '', items: itemNamen.join(', '), team: false, levIds: levId ? [levId] : [], programma: false,
       });
     }
