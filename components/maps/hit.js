@@ -53,7 +53,11 @@ function hitOp1(map, point, items, { tol = 6, mag = null, stellingEerst = false 
   }
   if (!kand.length) return null;
   // Vloeren (rijplaten, grondbescherming, stellingvloer …) liggen onder alles: wat erop staat wint.
+  // Een kabel eindigt op zijn kast of generator: klik je op dat toestel, dan kies je het toestel, niet de kabel erop.
+  const vlakIds = new Set(kand.filter((k) => k.it.geometrie?.type === 'Polygon').map((k) => k.it.id));
+  const opToestel = (it) => { const s = it.velden?.stroom; return s?.rol === 'kabel' && (vlakIds.has(s.van) || vlakIds.has(String(s.naar || '').split('#')[0])); };
   const rang = (it, k) => {
+    if (opToestel(it)) return 2.95;
     // Een parking of fietsstalling ligt helemaal onderaan: alles wat erop staat (ook rijplaten) wint bij het klikken.
     if (it.velden?.mob && it.geometrie?.type === 'Polygon') return 4;
     if (k.vloer) return 3;

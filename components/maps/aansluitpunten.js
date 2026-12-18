@@ -66,7 +66,7 @@ export function kabelEinde(it, el, s, kabel, kant, buur) {
     if (kant === 'naar') { const p = punten.find((x) => x.soort === 'in'); if (p) return p.pos; }
     else {
       const uit = punten.filter((x) => x.soort === 'uit');
-      const gewenst = sk.vanPunt || KABEL_UITGANG[sk.kabeltype];
+      const gewenst = sk.vanPunt || KABEL_UITGANG[(Array.isArray(sk.verlopen) && sk.verlopen[0]?.van) || sk.kabeltype];
       const p = uit.find((x) => x.type === gewenst)
         || (gewenst && uit.slice().sort((a, b) => Math.abs((a.ampere || 0) - (UITGANG_A[gewenst] || 0)) - Math.abs((b.ampere || 0) - (UITGANG_A[gewenst] || 0)))[0]);
       if (p) return p.pos;

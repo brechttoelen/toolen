@@ -29,7 +29,8 @@ import { KAARTICONEN, IcoonSvg, IcoonKiezer, icoonNaam } from './kaarticonen';
 import { Snelstijlen, StijlVisueel } from './LijnStijl';
 import * as geo from './geo';
 import { wisselVoertuig } from './voertuigWissel';
-import { stroomVan, ROLLEN, FASEN_EL, AANSLUITINGEN, KABELTYPES, kabelBestelling, kabelLengtesVan, kabelLengte, isMonoKnoop, doorlusGroepen } from './stroom';
+import { stroomVan, ROLLEN, FASEN_EL, AANSLUITINGEN, KABELTYPES, kabelBestelling, kabelLengtesVan, kabelLengte, isMonoKnoop, doorlusGroepen, kabelDelen, kabelAmpere } from './stroom';
+import * as turfVl from '@turf/turf';
 import { alsStroomItem, UITGANG_TYPES, isStroomVa } from './vasteAansluitingen';
 import StroompuntKeuze from './StroompuntKeuze';
 import { publiekeUrl } from './db';
@@ -1722,11 +1723,34 @@ export function StroomSectie({ item, el, items, elementenMap, ro, isLijn, onZet,
       )}
       {st.rol === 'kabel' && (
         <>
-          <label className="fm-veld">Kabeltype
+          <label className="fm-veld">{st.verlopen ? 'Kabeltype na het verloop' : 'Kabeltype'}
             <select value={st.kabeltype || ''} disabled={ro} onChange={(e) => onZet({ kabeltype: e.target.value || null })}>
               <option value="">?</option>{KABELTYPES.map((k) => <option key={k} value={k}>{k}</option>)}
             </select>
           </label>
+          {/* Verloop: een stuk kabel met een andere stekker aan elk eind, getekend als trechtertje op de kabel. */}
+          {(st.verlopen || []).map((v, i) => (
+            <div key={i} className="fm-raster2" style={{ alignItems: 'end' }}>
+              <label className="fm-veld">Verloop {i + 1}: kabel ervoor
+                <select value={v.van || ''} disabled={ro} onChange={(e) => onZet({ verlopen: st.verlopen.map((x, j) => (j === i ? { ...x, van: e.target.value || null } : x)) })}>
+                  <option value="">?</option>{KABELTYPES.map((k) => <option key={k} value={k}>{k}</option>)}
+                </select>
+              </label>
+              {!ro && <button type="button" className="fm-knop klein" onClick={() => onZet({ verlopen: st.verlopen.length > 1 ? st.verlopen.filter((_, j) => j !== i) : null })}>Verloop wissen</button>}
+            </div>
+          ))}
+          {!ro && item.geometrie?.type === 'LineString' && !item.velden?.binnen && <button type="button" className="fm-knop klein" onClick={() => {
+            const c = item.geometrie.coordinates; const lijn = turfVl.lineString(c);
+            const bestaand = kabelDelen(item).verlopen;
+            // Een nieuw verloop komt halverwege het laatste stuk, met de kabel ervoor één maat kleiner.
+            const laatste = bestaand.length ? bestaand[bestaand.length - 1].punt : c[0];
+            const rest = turfVl.lineSlice(turfVl.point(laatste), turfVl.point(c[c.length - 1]), lijn);
+            const punt = turfVl.along(rest, turfVl.length(rest, { units: 'meters' }) / 2, { units: 'meters' }).geometry.coordinates;
+            const i = KABELTYPES.indexOf(st.kabeltype);
+            const van = i > 2 ? KABELTYPES[i - 1] : st.kabeltype || null;
+            onZet({ verlopen: [...(st.verlopen || []), { punt, van }] });
+          }}>Verloop toevoegen</button>}
+          {st.verlopen && <div className="fm-sub">{kabelDelen(item).delen.map((d) => `${kabelAmpere(d.type) || '?'} A`).join(' → ')}</div>}
           <div className="fm-raster2">
             <label className="fm-veld">Van
               <select value={st.van || ''} disabled={ro} onChange={(e) => onZet({ van: e.target.value || null })}>

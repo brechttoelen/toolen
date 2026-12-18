@@ -84,7 +84,7 @@ import MobiliteitPaneel, { useMobDag, MobZoneKaart } from './MobiliteitPaneel';
 import { mobBerekening, parkingFocus, zoneFocus, mobOmschrijving } from './mobiliteit';
 import { wisselVoertuig } from './voertuigWissel';
 import { MOB_DELEN, mobLaagVoor } from './werkruimtes';
-import { stroomVan, berekenStroom, kabellijstCsv, KABEL_KLEUR, kabelSpanning, kabelDoelen, kabelTypeVoor, koppelVoeding, voedingLijnen } from './stroom';
+import { stroomVan, isStroomWerk, kabelDelen, kabelAmpere, berekenStroom, kabellijstCsv, KABEL_KLEUR, kabelSpanning, kabelDoelen, kabelTypeVoor, koppelVoeding, voedingLijnen } from './stroom';
 import { aansluitPunten, kabelEinde, kabelOpPunten, puntKleur } from './aansluitpunten';
 import SignalisatiePaneel from './SignalisatiePaneel';
 import CommandoPalet from './CommandoPalet';
@@ -119,7 +119,7 @@ import SelectieInfo from './SelectieInfo';
 import BinnenPreview from './BinnenPreview';
 import BinnenScherm from './BinnenScherm';
 import HulpMenu from './HulpMenu';
-import slimSlepen, { vastItem, zetVasteLagen, zetEnkelPosten } from './slimSlepen';
+import slimSlepen, { vastItem, zetVasteLagen, zetEnkelWerk } from './slimSlepen';
 import terraDrawStart from './terraDrawStart';
 import elementPlaatsen from './elementPlaatsen';
 import vakSlepen from './vakSlepen';
@@ -418,9 +418,10 @@ export default function Editor({ planId }) {
   const bouwerRef = useRef(null); // { soort: 'tent' | 'binnen' | 'teken', el }
   useEffect(() => { const w0 = laatsteWerkruimte(); const w = WR_MODULE[w0] && !heeftModule(WR_MODULE[w0]) ? 'plan' : w0; setWerkruimte(w); if (w === 'planning') setTab('planning'); }, []);
 
+  const werkMagRef = useRef(null); // wat in deze werkplek te wijzigen is (null = alles)
   const [mijnWp, setMijnWp] = useState(null); // null = het hele plan; anders enkel deze werkplekken
-  // Werkplek Crew: enkel stewardposten zijn te wijzigen; de rest van het plan ligt vast.
-  const magWp = (it) => !(werkruimte === 'crew' && it && !it.velden?.post) && (!mijnWp || !Array.isArray(it?.werkplekken) || it.werkplekken.some((w) => mijnWp.includes(w))); // nieuw item: de database beslist
+  // Werkplek Crew: enkel stewardposten zijn te wijzigen; Stroom: enkel bronnen, kasten, kabels en kabelgoten. De rest ligt vast.
+  const magWp = (it) => !(it && werkMagRef.current && !werkMagRef.current(it)) && (!mijnWp || !Array.isArray(it?.werkplekken) || it.werkplekken.some((w) => mijnWp.includes(w))); // nieuw item: de database beslist
   const schrijven = kanSchrijven(profiel) && (!mijnWp || mijnWp.includes(werkruimte));
 
   // Altijd verse waarden in kaart- en Terra Draw-handlers.
@@ -452,7 +453,9 @@ export default function Editor({ planId }) {
   const verborgenLagen = useMemo(() => new Set(lagen.filter((l) => !l.zichtbaar).map((l) => l.id)), [lagen]);
   const vergrendeldeLagen = useMemo(() => new Set(lagen.filter((l) => l.vergrendeld).map((l) => l.id)), [lagen]);
   zetVasteLagen(lagen);
-  zetEnkelPosten(werkruimte === 'crew');
+  werkMagRef.current = werkruimte === 'crew' ? (it) => !!it.velden?.post
+    : werkruimte === 'stroom' ? (it) => isStroomWerk(it, elementenMap.get(it.element_id)) : null;
+  zetEnkelWerk(werkMagRef.current);
   const item = items.find((i) => i.id === geselecteerd) || null;
 
   // ---------- Laden ----------
@@ -762,7 +765,7 @@ export default function Editor({ planId }) {
     if (st.current.mijnWp && Array.isArray(it.werkplekken) && !it.werkplekken.some((w) => st.current.mijnWp.includes(w))) return false;
     if (st.current.iso && it.groep_id !== st.current.iso) return false;
     // Werkplek Crew: enkel de stewardposten zijn te verslepen of te bewerken, de rest van het plan ligt vast.
-    if (st.current.werkruimte === 'crew' && !it.velden?.post) return false;
+    if (werkMagRef.current && !werkMagRef.current(it)) return false;
     // Binnenplan: enkel wat erin staat; buiten het binnenplan blijft de inrichting onaanraakbaar.
     if (st.current.binnen ? !inBinnen(it, st.current.binnen) : !!it.velden?.binnen) return false;
     if (it.element_id && (st.current.plan?.instellingen?.verborgen_elementen || []).includes(it.element_id)) return false;
@@ -1183,17 +1186,18 @@ export default function Editor({ planId }) {
       h.vooruit = [];
     }
     if (na) bewaarItem(na, direct || !voor);
+    else if (voor) verwijderUitDb([voor.id]);
     // Kabels aan een verplaatst, gedraaid of herschaald item: hun uiteinden blijven op hun aansluitpunt.
     if (voor && na && na.velden?.stroom?.rol !== 'kabel' && (voor.geometrie !== na.geometrie || voor.parameters !== na.parameters)) {
       for (const k of st.current.items) {
         const sk = k.velden?.stroom;
         if (sk?.rol !== 'kabel' || k.geometrie?.type !== 'LineString') continue;
         if (String(sk.van || '').split('#')[0] !== na.id && String(sk.naar || '').split('#')[0] !== na.id) continue;
-        const g = kabelOpPunten(k, stroomZoekRef.current);
+        // Het verplaatste item zelf staat nog niet in st.current.items (setItems loopt pas bij de volgende render).
+        const g = kabelOpPunten(k, (id) => { const d = stroomZoekRef.current(id); return id === na.id && d ? { ...d, item: na, s: stroomVan(na, d.el) } : d; });
         if (g) { pasToeRef.current?.(k, { ...k, geometrie: g }, { geschiedenis }); setTimeout(() => syncTdRef.current?.(), 0); }
       }
     }
-    else if (voor) verwijderUitDb([voor.id]);
     if (na) { actiefRef.current = { id: na.id, op: Date.now() }; deelLater.current?.(); }
     // Een ingerichte tent groter of kleiner: de ruimte groeit mee, deuren volgen de wand, de rest blijft staan.
     if (voor && na && na.element_id && na.parameters?.midden && (voor.parameters?.breedte !== na.parameters?.breedte || voor.parameters?.diepte !== na.parameters?.diepte)) {
@@ -1323,9 +1327,10 @@ export default function Editor({ planId }) {
   };
   const verwijderItems = useCallback((idsIn) => {
     // In de werkplek Crew gaat enkel een stewardpost weg.
-    if (st.current.werkruimte === 'crew') {
-      const weg = idsIn.filter((id) => st.current.items.find((x) => x.id === id)?.velden?.post);
-      if (weg.length < idsIn.length) setMelding('In de werkplek Crew kun je enkel crewposten verwijderen. De rest van het plan ligt vast.');
+    if (werkMagRef.current) {
+      const mag = werkMagRef.current;
+      const weg = idsIn.filter((id) => { const x = st.current.items.find((y) => y.id === id); return x && mag(x); });
+      if (weg.length < idsIn.length) setMelding(st.current.werkruimte === 'crew' ? 'In de werkplek Crew kun je enkel crewposten verwijderen. De rest van het plan ligt vast.' : 'In de werkplek Stroom kun je enkel kasten, bronnen, kabels en kabelgoten verwijderen. De rest van het plan ligt vast.');
       if (!weg.length) return;
       idsIn = weg;
     }
@@ -2699,11 +2704,17 @@ export default function Editor({ planId }) {
     if (mapRef.current) mapRef.current._fmHulplijnen = zichtbaar.flatMap((it) => (it.parameters?.hulplijnen?.length ? hulplijnenVan(it).map((h) => h.geometrie) : []));
     // Kabels in de kleur van de stekker (blauw 230 V, rood 400 V) in de werkruimte Stroom.
     if (werkruimte === 'stroom' && stroomRes) {
-      vormen.features = vormen.features.map((f) => {
+      // Dikker naarmate de kabel zwaarder is; een kabel met een verloop in stukken, elk in zijn eigen type.
+      const dikteVan = (type) => Math.max(3, { 63: 4, 125: 5, 400: 6 }[kabelAmpere(type)] || 3);
+      vormen.features = vormen.features.flatMap((f) => {
         const it = f.properties?.id ? itemsMap.get(f.properties.id) : null;
-        if (it?.velden?.stroom?.rol !== 'kabel') return f;
+        if (it?.velden?.stroom?.rol !== 'kabel') return [f];
         const naar = it.velden.stroom.naar ? stroomRes.knopen.get(it.velden.stroom.naar) : null;
-        return { ...f, properties: { ...f.properties, kleur: KABEL_KLEUR[kabelSpanning(it.velden.stroom.kabeltype, naar)], dikte: Math.max(f.properties.dikte || 1, 3) } };
+        const stijl = (type) => ({ kleur: KABEL_KLEUR[kabelSpanning(type, naar)], dikte: Math.max(f.properties.dikte || 1, dikteVan(type)) });
+        if (it.velden.stroom.verlopen?.length && f.geometry?.type === 'LineString' && !it.velden?.binnen) {
+          return kabelDelen(it).delen.map((d) => ({ ...f, geometry: { type: 'LineString', coordinates: d.coords }, properties: { ...f.properties, ...stijl(d.type) } }));
+        }
+        return [{ ...f, properties: { ...f.properties, ...stijl(it.velden.stroom.kabeltype) } }];
       });
     }
     zorgVoorPatronen(map, vormen.features, labels.features);
@@ -3293,6 +3304,27 @@ export default function Editor({ planId }) {
           f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: p.pos }, properties: { id: it.id, soort: p.soort, type: p.type || '', kleur: vol ? '#98A2B3' : puntKleur(p.type), label: p.soort === 'uit' && p.aantal > 1 ? String(p.aantal) : '' } });
         }
       }
+    }
+    // Verlopen op kabels: een trechtertje van smal (voedingskant) naar breed, met de stroomsterktes erbij.
+    const vf = [];
+    if (tab === 'stroom' || werkruimte === 'stroom') {
+      for (const it of items) {
+        if (it.verborgen || it.velden?.binnen || it.velden?.stroom?.rol !== 'kabel' || !it.velden.stroom.verlopen?.length) continue;
+        for (const v of kabelDelen(it).verlopen) vf.push({ type: 'Feature', geometry: { type: 'Point', coordinates: v.punt }, properties: { id: it.id, hoek: v.hoek - 90, label: `${kabelAmpere(v.van) || '?'} → ${kabelAmpere(v.naar) || '?'} A` } });
+      }
+    }
+    const vdata = { type: 'FeatureCollection', features: vf };
+    if (!map.hasImage('fm-verloop')) {
+      const c = document.createElement('canvas'); c.width = 40; c.height = 28; const g = c.getContext('2d');
+      g.beginPath(); g.moveTo(4, 10); g.lineTo(36, 3); g.lineTo(36, 25); g.lineTo(4, 18); g.closePath();
+      g.fillStyle = '#FFFFFF'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#101828'; g.stroke();
+      map.addImage('fm-verloop', g.getImageData(0, 0, 40, 28), { pixelRatio: 2 });
+    }
+    if (map.getSource('fm-verlopen')) map.getSource('fm-verlopen').setData(vdata);
+    else {
+      map.addSource('fm-verlopen', { type: 'geojson', data: vdata });
+      map.addLayer({ id: 'fm-verlopen', type: 'symbol', source: 'fm-verlopen', minzoom: 16, layout: { 'icon-image': 'fm-verloop', 'icon-size': ['interpolate', ['linear'], ['zoom'], 16, 0.6, 20, 1.2], 'icon-rotate': ['get', 'hoek'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
+      map.addLayer({ id: 'fm-verlopen-tekst', type: 'symbol', source: 'fm-verlopen', minzoom: 19, layout: { 'text-field': ['get', 'label'], 'text-size': 11, 'text-font': ['Noto Sans Bold'], 'text-offset': [0, 1.4], 'text-allow-overlap': true }, paint: { 'text-color': '#101828', 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.4 } });
     }
     const data = { type: 'FeatureCollection', features: f };
     if (map.getSource('fm-stroompunten')) map.getSource('fm-stroompunten').setData(data);

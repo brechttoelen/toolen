@@ -164,6 +164,7 @@ export function stroomVan(item, element) {
     van: eigen.van ?? null,
     naar: eigen.naar ?? null,
     kabeltype: eigen.kabeltype ?? eig.kabeltype ?? null,
+    verlopen: Array.isArray(eigen.verlopen) && eigen.verlopen.length ? eigen.verlopen : null,
     aansluitingen: rol === 'verbruiker' ? aansluitingen : null,
     eigenLijst: rol === 'verbruiker' && eigenLijst,
     // Uitgangen van een kast of bron: [{ type: 'CEE 32A 3F', aantal, doorlus? }], uit het item of de bibliotheek.
@@ -229,7 +230,7 @@ export const ampereNodig = (s) => (s.ingang && UITGANG_A[s.ingang]) || Number(s.
 export function uitgangenBezetting(uitgangen, knoop) {
   const lijst = (uitgangen || []).filter((u) => u.type);
   if (!lijst.length) return null;
-  const kinderen = (knoop?.kinderen || []).map((k) => ({ id: k.id, a: ampereNodig(k.s), mono: isMonoKnoop(k.s) }));
+  const kinderen = (knoop?.kinderen || []).map((k) => ({ id: k.id, a: k.verloopA || ampereNodig(k.s), mono: isMonoKnoop(k.s) }));
   const r = lijst.map((u) => ({ type: u.type, naam: u.naam || '', net: netVan(u), aantal: Number(u.aantal) || 1, ampere: UITGANG_A[u.type] || null, mono: UITGANG_MONO.has(u.type), doorlus: !!u.doorlus, bezet: 0, kinderen: [] }));
   // Elke verbruiker neemt de kleinste passende uitgang die groot genoeg is; de zwaarste eerst.
   for (const k of kinderen.sort((x, y) => y.a - x.a)) {
@@ -254,6 +255,34 @@ export function kabelLengte(it) {
   return lengte(it.geometrie);
 }
 
+// Verloop op een kabel: velden.stroom.verlopen = [{ punt: [lng, lat], van: kabeltype vóór het verloop }], gezien vanaf de voeding.
+// Het kabeltype van de kabel zelf is dat aan de kant van 'naar'. Een verloop is een stuk kabel, geen kast.
+export const kabelTypeBijVoeding = (s) => (Array.isArray(s?.verlopen) && s.verlopen[0]?.van) || s?.kabeltype || null;
+export const kabelAmpere = (type) => KABEL_A[type] || null;
+// De kabel in stukken per type: [{ type, coords }], van de voeding naar 'naar'; met de verlopen ertussen ({ punt, hoek, van, naar }).
+export function kabelDelen(it) {
+  const s = it?.velden?.stroom || {}; const c = it?.geometrie?.coordinates;
+  if (it?.geometrie?.type !== 'LineString' || !c || c.length < 2) return { delen: [], verlopen: [] };
+  const vl = (Array.isArray(s.verlopen) ? s.verlopen : []).filter((v) => Array.isArray(v?.punt));
+  if (!vl.length) return { delen: [{ type: s.kabeltype || null, coords: c }], verlopen: [] };
+  const lijn = turf.lineString(c);
+  const pos = vl.map((v) => { try { const np = turf.nearestPointOnLine(lijn, turf.point(v.punt), { units: 'meters' }); return { v, i: Math.min(c.length - 2, np.properties.index), p: np.geometry.coordinates, d: np.properties.location }; } catch { return null; } })
+    .filter(Boolean).sort((a, b) => a.d - b.d);
+  const delen = []; const verlopen = []; let stuk = [c[0]]; let vanaf = 1;
+  pos.forEach((x, n) => {
+    for (; vanaf <= x.i; vanaf++) stuk.push(c[vanaf]);
+    stuk.push(x.p);
+    delen.push({ type: x.v.van || null, coords: stuk });
+    const volgende = pos[n + 1]?.v.van || s.kabeltype || null;
+    let hoek = 0; try { hoek = turf.bearing(c[x.i], c[x.i + 1]); } catch { /* korte lijn */ }
+    verlopen.push({ punt: x.p, hoek, van: x.v.van || null, naar: volgende });
+    stuk = [x.p];
+  });
+  for (; vanaf < c.length; vanaf++) stuk.push(c[vanaf]);
+  delen.push({ type: s.kabeltype || null, coords: stuk });
+  return { delen: delen.filter((d) => d.coords.length >= 2), verlopen };
+}
+
 // 1 fase 230 V: kW → A = kW*1000/230 ; 3 fasen 400 V: A = kW*1000/(√3*400*cosφ)
 function ampereVan(kw, fase, cosphi = 0.9) {
   if (!kw) return 0;
@@ -262,6 +291,8 @@ function ampereVan(kw, fase, cosphi = 0.9) {
 
 // Kabelgoot of kabelbrug uit de bibliotheek; eigenschappen.rolstoel = rolstoeltoegankelijk (lage, brede oprijplaten).
 export const isKabelgoot = (el) => !!el && el.tekenwijze === 'lijn' && /kabelgoot|kabelbrug/i.test(el.naam || '');
+// Werkplek Stroom: enkel het stroommateriaal zelf (bronnen, kasten, kabels, kabelgoten) is te verplaatsen of te wissen.
+export const isStroomWerk = (it, el) => !!it && (['bron', 'kast', 'kabel'].includes(stroomVan(it, el).rol) || isKabelgoot(el));
 export const isRolstoelGoot = (el) => isKabelgoot(el) && (!!el.eigenschappen?.rolstoel || /rolstoel/i.test(el.naam || ''));
 // Wie voedt wie, als stippellijn op de kaart (editor en deellink): van de voeding naar het item, per aansluiting.
 // Ligt er al een getekende kabel van die voeding naar dat item (of die aansluiting), dan geen stippellijn.
@@ -416,6 +447,13 @@ export function berekenStroom(items, elementenMap, { gelijktijdigheid = 0.8, mar
     else if (k.s.autonoom) k.autonoom = true;
     else if (k.s.rol !== 'kabel') { k.los = true; meldingen.push({ id: k.item.id, soort: 'waarschuwing', tekst: `${k.naam}: niet aangesloten op een bron of kast.` }); }
   }
+  // Een kabel met een verloop: aan de voeding hangt de stekker van zijn eerste stuk, niet die van het toestel.
+  for (const k of knopen.values()) {
+    if (k.s.rol !== 'kabel' || !k.s.verlopen || !k.s.naar) continue;
+    const doel = knopen.get(k.s.naar) || knopen.get(String(k.s.naar).split('#')[0]);
+    const a = KABEL_A[kabelTypeBijVoeding(k.s)];
+    if (doel && a) doel.verloopA = a;
+  }
   // Uitgangen: wie hangt op welk stopcontact, en wie krijgt er geen.
   for (const k of knopen.values()) {
     if (k.s.rol !== 'kast' && k.s.rol !== 'bron') continue;
@@ -425,9 +463,9 @@ export function berekenStroom(items, elementenMap, { gelijktijdigheid = 0.8, mar
       const op = k.bezetting.find((u) => u.kinderen.includes(c.id));
       if (op?.net === '3x230') meldingen.push({ id: c.item.id, soort: 'waarschuwing', tekst: `${c.naam} hangt op ${op.naam ? `uitgang ${op.naam} van ` : ''}${k.naam}: 3 × 230 V zonder nul. Enkel toestellen en kasten voor 3 × 230 V; een kast die 230 V tussen fase en nul maakt (schuko, CEE mono) krijgt hier geen nul. Een 63 A-uitgang levert zo ± 25 kVA in plaats van 44 kVA.` });
       if (op) continue;
-      const a = ampereNodig(c.s);
+      const a = c.verloopA || ampereNodig(c.s);
       const geenMono = isMonoKnoop(c.s) && !k.bezetting.some((u) => u.mono);
-      meldingen.push({ id: c.item.id, soort: 'fout', tekst: geenMono ? `${k.naam} heeft geen mono-uitgang voor ${c.naam}: zet er een verdeeldoos tussen (bv. CEE 32A → schuko).` : `${k.naam}: geen vrije ${isMonoKnoop(c.s) ? 'mono' : `${a} A`}-uitgang voor ${c.naam}. Zet er een verdeelkast met die uitgang tussen (we werken zonder verloopstukken).` });
+      meldingen.push({ id: c.item.id, soort: 'fout', tekst: geenMono ? `${k.naam} heeft geen mono-uitgang voor ${c.naam}: zet er een verdeeldoos tussen (bv. CEE 32A → schuko).` : `${k.naam}: geen vrije ${isMonoKnoop(c.s) ? 'mono' : `${a} A`}-uitgang voor ${c.naam}. Zet er een verdeelkast met die uitgang tussen, of een verloop op de kabel.` });
     }
   }
   // Lus-veiligheid + belasting optellen.
@@ -508,6 +546,8 @@ export function berekenStroom(items, elementenMap, { gelijktijdigheid = 0.8, mar
     const nodig = l * (1 + marge);
     const bestelling = kabelBestelling(nodig, k.s.kabeltype, lengtesPerType);
     const besteld = bestelling.meter;
+    // Met een verloop: elk stuk apart in zijn eigen type (de lengte naar verhouding van het stuk op de kaart).
+    const delen = k.s.verlopen ? kabelDelen(k.item).delen : [];
     let kruisingen = 0; let gedekt = 0;
     // Een kabel binnen kruist geen parcours of route.
     if (!k.item.velden?.binnen) for (const r of routes) {
@@ -532,7 +572,14 @@ export function berekenStroom(items, elementenMap, { gelijktijdigheid = 0.8, mar
     if (past && k.s.kabeltype && k.s.kabeltype !== past) meldingen.push({ id: k.item.id, soort: 'fout', tekst: `Kabel naar ${naar.naam}: de ingang is ${ing}, dus een kabel ${past}${ing === 'Powerlock' ? ' (set van 5 aders)' : ''}.` });
     if (kruisingen) meldingen.push({ id: k.item.id, soort: 'waarschuwing', tekst: `Kabel${naar ? ` naar ${naar.naam}` : ''} kruist ${kruisingen}× het parcours of een route zonder kabelgoot: kabelgoot (of rolstoelgoot) nodig.` });
     const van = k.s.van ? knopen.get(k.s.van) : null;
-    kabels.push({ id: k.id, naam: k.naam, type: k.s.kabeltype || 'onbekend type', lengte: l, besteld, stukken: bestelling.stukken, stukkenTekst: bestelling.tekst, kruisingen, van: van?.naam || null, naar: naar?.naam || null, spanning: kabelSpanning(k.s.kabeltype, naar), ampere: kabelA });
+    if (delen.length > 1) {
+      const tot = delen.reduce((t, d) => t + lengte({ type: 'LineString', coordinates: d.coords }), 0) || 1;
+      delen.forEach((d, n) => {
+        const ld = (l * lengte({ type: 'LineString', coordinates: d.coords })) / tot;
+        const b = kabelBestelling(ld * (1 + marge), d.type, lengtesPerType);
+        kabels.push({ id: n ? `${k.id}~${n}` : k.id, naam: k.naam, type: d.type || 'onbekend type', lengte: ld, besteld: b.meter, stukken: b.stukken, stukkenTekst: b.tekst, kruisingen: n ? 0 : kruisingen, van: van?.naam || null, naar: naar?.naam || null, spanning: kabelSpanning(d.type, naar), ampere: KABEL_A[d.type] || null, verloop: true });
+      });
+    } else kabels.push({ id: k.id, naam: k.naam, type: k.s.kabeltype || 'onbekend type', lengte: l, besteld, stukken: bestelling.stukken, stukkenTekst: bestelling.tekst, kruisingen, van: van?.naam || null, naar: naar?.naam || null, spanning: kabelSpanning(k.s.kabeltype, naar), ampere: kabelA });
   }
   // Per type: aantal stukken en meter, en per standaardlengte het aantal (lengtes: { 50: 2, 25: 1 }).
   const kabelLijst = new Map();

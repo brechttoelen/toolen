@@ -3,7 +3,7 @@ import { metTekening } from './tekeningen';
 import { laadPlanning, kortPerItems } from '../fiche/itemPlanning';
 
 import { heeftKoppeling } from './merk';
-import { POWERLOCK_ADERS, kabelStukken } from './stroom';
+import { POWERLOCK_ADERS, kabelStukken, kabelDelen } from './stroom';
 import Info from './info';
 import { useEffect, useMemo, useState } from 'react';
 import * as turf from '@turf/turf';
@@ -22,6 +22,14 @@ import { zitMeubel, naamMeubel } from './meubel';
 import { materiaalVan } from './materiaalHier';
 
 export function berekenStuklijst(items, elementen, lagen, actieveFase = null, std = null) {
+  // Een kabel met een verloop telt per stuk in zijn eigen type (bv. 20 m 63 A en 30 m 125 A).
+  if (items.some((it) => it.velden?.stroom?.verlopen?.length && !it.element_id)) {
+    items = items.flatMap((it) => {
+      if (!(it.velden?.stroom?.verlopen?.length && !it.element_id && it.geometrie?.type === 'LineString')) return [it];
+      const { delen } = kabelDelen(it);
+      return delen.map((d) => ({ ...it, geometrie: { type: 'LineString', coordinates: d.coords }, velden: { ...it.velden, stroom: { ...it.velden.stroom, kabeltype: d.type, verlopen: null } } }));
+    });
+  }
   // Elementen met een meegeleverde tekening (tekening_ref) tellen per recht stuk, net als op de kaart. Wie de
   // elementen rechtstreeks uit de database geeft (fiche, deellink), krijgt hier dezelfde telling.
   if ([...elementen.values()].some((e) => e?.eigenschappen?.tekening_ref && !e.eigenschappen.tekening)) elementen = new Map([...elementen].map(([k, e]) => [k, metTekening(e)]));
