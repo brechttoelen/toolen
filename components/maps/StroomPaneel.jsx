@@ -143,7 +143,10 @@ export default function StroomPaneel({ plan, items, lagen, fasen, elementenMap, 
   const leeg = !r.knopen.size;
 
   const verbruikers = [...r.knopen.values()].filter((k) => k.s.rol === 'verbruiker');
-  const losLijst = verbruikers.filter((k) => !k.s.voeding || !r.knopen.has(k.s.voeding));
+  // Niet aangesloten volgens de berekening (ook een kabel ernaartoe telt als aansluiting); een toestel met eigen generator hoort er niet bij.
+  const losLijst = verbruikers.filter((k) => k.los && !k.autonoom && !k.s.autonoom);
+  // In de lijst: wat het is én waar het staat (bv. "Lichtmast zonder generator · Aankomstzone").
+  const losNaam = (k) => (k.el?.naam && k.item.naam && !k.naam.includes(k.el.naam) ? `${k.el.naam} · ${k.naam}` : k.naam);
   const los = losLijst.length;
   const vastSectie = (
     <Blok titel="Vaste aansluitingen" teller={vast.length || null} info="Stroomkasten van steden, Fluvius of privé, over alle evenementen heen. Dit plan rekent enkel met de kasten op of vlak bij zijn eigen terrein (en wat je er al op aansloot).">
@@ -194,7 +197,7 @@ export default function StroomPaneel({ plan, items, lagen, fasen, elementenMap, 
             {los > 0 && (
               <div className="fm-los">
                 <strong>{los} niet aangesloten</strong>
-                {losLijst.map((k) => <button key={k.id} onClick={() => kies(k.item.id)}>{k.naam}</button>)}
+                {losLijst.map((k) => <button key={k.id} onClick={() => kies(k.item.id)}>{losNaam(k)}</button>)}
               </div>
             )}
           </Blok>
