@@ -62,7 +62,7 @@ export default function TabMobiliteit({ f }) {
     zetInst({ los: los.filter((x) => x.id !== p.los) }, { mobiliteit_contact: alle });
   };
   const capSleutel = (p) => (p.delen.length > 1 ? 'plaatsen_samen' : 'plaatsen');
-  const getal = (v) => { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) && n > 0 ? Math.round(n) : null; };
+  const getal = (v) => { if (v == null || String(v).trim() === '') return null; const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) && n >= 0 ? Math.round(n) : null; };
 
   // ---- De lijst: alle parkings per zone (ook de gesloten), zones in de volgorde van het plan ----
   const groepenVan = (rr) => {

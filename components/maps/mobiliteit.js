@@ -56,6 +56,8 @@ const mobOpDag = (mob, dag) => (dag && heeftDagFunctie(mob, dag) ? { ...mob, ...
 export const MOB_TYPES = ['Park & Shuttle', 'Park & Walk', 'Park & Bike'];
 export const mobTypes = (r, extra = null) => [...new Set([...MOB_TYPES, ...((r?.parkings || []).flatMap((p) => [p.mob?.type, ...Object.values(p.mob?.dagen || {}).map((d) => d?.type)])), extra].filter(Boolean))];
 export const teltAls = (p) => (TELT.some(([k]) => k === p?.mob?.telt) ? p.mob.telt : 'wagens');
+// Zelf opgegeven aantal plaatsen: ook 0 telt (dan geen schatting uit de oppervlakte); leeg = niet opgegeven.
+export const opgegeven = (v) => { if (v == null || v === '') return null; const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : null; };
 export const MARGE_M = 5; // materiaal binnen deze afstand van een parking hoort er vanzelf bij
 export const mobInst = (plan) => ({ groepen: [], bezoekers: null, dagen: [], ...(plan?.instellingen?.mobiliteit || {}) });
 export const mobVan = (it) => it?.velden?.mob || null;
@@ -178,7 +180,7 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
     } catch { poly = null; /* ongeldig vlak */ }
     const opp = oppervlakte(it.geometrie);
     const geschat = Math.floor(opp / (Number(mob.m2_per_plaats) || M2_PER_PLAATS));
-    const zelf = Number(mob.plaatsen) > 0 ? Number(mob.plaatsen) : null;
+    const zelf = opgegeven(mob.plaatsen);
     // Op de gekozen dag kan het vlak dicht zijn of een ander aantal plaatsen hebben.
     const d = dagId ? mob.dagen?.[dagId] : null;
     // Zonder gekozen dag ("Alle"): een vlak dat op elke dag dicht staat, telt niet mee.
@@ -218,7 +220,7 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
     if (!l || !l.id) continue;
     const mob = mobOpDag({ ...(l.mob || {}), soort: 'parking' }, dagId);
     const it = { id: `los:${l.id}`, naam: l.naam || 'Parking', geometrie: null, laag_id: null, velden: { mob }, los: l.id };
-    const zelf = Number(mob.plaatsen) > 0 ? Number(mob.plaatsen) : null;
+    const zelf = opgegeven(mob.plaatsen);
     const d = dagId ? mob.dagen?.[dagId] : null;
     const altijdDicht = !dagId && (inst.dagen || []).length > 0 && inst.dagen.every((x) => mob.dagen?.[x.id]?.open === false);
     const dicht = d?.open === false || altijdDicht; const dagPlaatsen = Number(d?.plaatsen) > 0 ? Number(d.plaatsen) : null;
