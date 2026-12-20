@@ -159,3 +159,7 @@ Getest met `test_0051_fiche_stroom.sql`.
 ## 0052 · Fiche aan voor Flanders Classics
 
 Zet de module `fiche` aan voor flcs bij de eerste uitrol.
+
+## 0125_hub_mobiliteit.sql
+
+`maps.hub_lezen` geeft per item ook het id en de mobiliteitsvelden (`velden.mob`: soort, doelgroep, type, groep, plaatsen, route, deel_van, telt, wijze). Voor de verkeersstatus per aanrijroute en doelgroep in het live-dashboard van de FLCS Hub. Uitgevoerd op 20 december 2026.
