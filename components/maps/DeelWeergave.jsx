@@ -298,6 +298,11 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
       map.addSource('fm-labels', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       for (const l of kaartLagen(centrum[1])) map.addLayer(l);
       // Binnenkijken: label en klikzone op elk gebouw met een binnenplan.
+      // Link voor een leverancier: een stip op elk stuk van hen, zodat kleine dingen (toiletten, IBC's) uitgezoomd opvallen.
+      // Ingezoomd verdwijnt de stip en zie je het stuk zelf.
+      map.addSource('fm-levpin', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'fm-levpin-rand', type: 'circle', source: 'fm-levpin', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 5, 18, 9], 'circle-color': '#ffffff', 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 18.5, 1, 20, 0] } });
+      map.addLayer({ id: 'fm-levpin', type: 'circle', source: 'fm-levpin', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 3.5, 18, 6.5], 'circle-color': '#E8590C', 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 18.5, 1, 20, 0] } });
       map.addSource('fm-binnen', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       map.addLayer({ id: 'fm-binnen-hit', type: 'circle', source: 'fm-binnen', minzoom: 15, paint: { 'circle-radius': 20, 'circle-opacity': 0, 'circle-stroke-opacity': 0 } });
       zorgVoorVeldpuntLagen(map);
@@ -366,6 +371,12 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
       return { type: 'Feature', geometry: { type: 'Point', coordinates: x.parameters?.midden || [(k[0] + k[2]) / 2, (k[1] + k[3]) / 2] }, properties: { host: x.id, t: `▦ ${x.naam || elementenMap.get(x.element_id)?.naam || 'Binnenplan'}` } };
     });
     map.getSource('fm-binnen')?.setData({ type: 'FeatureCollection', features: bf });
+    const levPin = data?.link?.opties?.leverancier || '';
+    const pins = !levPin ? [] : items.filter((x) => x.herkomst === levPin && x.element_id && !x.velden?.binnen && !verborgen.has(x.laag_id) && (!momentIds || !momentIds.size || momentIds.has(x.id))).map((x) => {
+      const k = bbox([x.geometrie]);
+      return { type: 'Feature', geometry: { type: 'Point', coordinates: x.parameters?.midden || [(k[0] + k[2]) / 2, (k[1] + k[3]) / 2] }, properties: { id: x.id } };
+    });
+    map.getSource('fm-levpin')?.setData({ type: 'FeatureCollection', features: pins });
   }, [items, lagenMap, elementenMap, verborgen, klaar, herkomst, binnenHosts, gekozen, momenten, matKies, momentIds, stroomFocus, mobKijk, mob, toonMob]);
   // Stroom gedeeld: zoals de werkplek Elektriciteit. Vaste aansluitingen (stad) en wie wie voedt (stippellijn).
   useEffect(() => {
