@@ -554,6 +554,20 @@ export default function Delen({
         // Alle leveranciers van het plan: van het materiaal op de kaart, de constructies en de leverpunten.
         const levAlle = [...new Set([...leveranciers, ...constrAlle.map((c) => c.leverancier), ...perLeverancier(leverLijst(plan)).map((g) => g.naam).filter((n) => n !== zonderLev)].map((x) => String(x || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'nl'));
         const linkLev = String(link?.opties?.leverancier || '').trim();
+        // Leverancier voor de hele link kiezen: meteen de onderdelen die voor hen zin hebben (Plan met hun materiaal,
+        // Leverplan, Materiaallijst) en een Constructies zonder constructies van hen eruit. Eén keer bewaren.
+        const zetLinkLev = (lev) => {
+          if (!link) return;
+          let lijst = onderdelen; const erbij = [];
+          if (lev) {
+            if (!constrAlle.some((c) => c.leverancier === lev)) lijst = lijst.filter((x) => x.soort !== 'constructies');
+            if (!lijst.some((x) => x.soort === 'plan')) { lijst = [{ id: nieuwId(), soort: 'plan', naam: plan.naam }, ...lijst]; erbij.push('Plan'); }
+            if (!lijst.some((x) => x.soort === 'leverplan')) { lijst = [...lijst, { id: nieuwId(), soort: 'leverplan', naam: 'Leverplan' }]; erbij.push('Leverplan'); }
+            if (heeftModule('leveranciers') && !lijst.some((x) => x.soort === 'lijst')) { lijst = [...lijst, { id: nieuwId(), soort: 'lijst', naam: 'Materiaallijst' }]; erbij.push('Materiaallijst'); }
+          }
+          bewaar(link.id, rijMetOnderdelen({ ...link, opties: { ...(link.opties || {}), leverancier: lev || null, leverancier_alles: lev ? link.opties?.leverancier_alles : null, profiel: null } }, lijst, lagen));
+          if (lev && (erbij.length || lijst.length !== onderdelen.length + erbij.length)) setDeelKies(lijst[0]?.id || null);
+        };
         return (
           <div className="fm-dl-scherm">
             <div className="fm-dl-schermkop">
@@ -572,7 +586,7 @@ export default function Delen({
                   <div key={x.id} className={`fm-dl-ond${d?.id === x.id ? ' aan' : ''}`}>
                     <button className="hoofd" onClick={() => setDeelKies(x.id)}>
                       <span className="rij"><small>{isLinkWerkplek(x) ? 'Werkplek' : SOORT_NAAM[x.soort]}</small><b>{deelNaam(x)}</b></span>
-                      <span className="wat">{onderdeelMeta(x.soort === 'crew' ? { ...x, partij_naam: crewPartijen.lijst.find((p) => p.id === x.partij)?.naam } : x, { lagen, locaties: locLijst })}</span>
+                      <span className="wat">{onderdeelMeta(x.soort === 'crew' ? { ...x, partij_naam: crewPartijen.lijst.find((p) => p.id === x.partij)?.naam } : x, { lagen, locaties: locLijst, linkLev })}</span>
                     </button>
                     {schrijven && (
                       <span className="knoppen">
@@ -616,7 +630,7 @@ export default function Delen({
                   {heeftModule('leveranciers') && levAlle.length > 0 && (
                     <div className="fm-dl-heelrij">
                       <label className="fm-dl-inl">Voor leverancier
-                        <select disabled={!schrijven} value={link.opties?.leverancier || ''} onChange={(e) => zetOptie('leverancier', e.target.value || null)}>
+                        <select disabled={!schrijven} value={link.opties?.leverancier || ''} onChange={(e) => zetLinkLev(e.target.value || null)}>
                           <option value="">Geen: alles in de gekozen lagen</option>
                           {levAlle.map((l) => <option key={l} value={l}>{l}</option>)}
                         </select>

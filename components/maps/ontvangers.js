@@ -64,12 +64,12 @@ export function itemsVanOnderdeel(d, items, lagen) {
 }
 
 // Korte omschrijving van een onderdeel voor de lijst.
-export function onderdeelMeta(d, { lagen, locaties = [] }) {
+export function onderdeelMeta(d, { lagen, locaties = [], linkLev = '' }) {
   if (d.soort === 'plan') {
     const n = laagIdsVan(d, lagen).length;
     const fijn = ['verberg_elementen', 'verberg_soorten', 'verberg_items'].some((k) => d[k]?.length);
     const kaart = [!d.binnen_uit ? 'binnenplannen' : null, !d.drie_uit ? '3D' : null].filter(Boolean);
-    return [`${n} van ${lagen.length} lagen`, fijn ? 'deels verborgen' : null, kaart.length ? `${kaart.join(' en ')} vanaf de kaart` : null].filter(Boolean).join(' · ');
+    return [linkLev ? `Enkel het materiaal van ${linkLev}` : null, `${n} van ${lagen.length} lagen`, fijn ? 'deels verborgen' : null, kaart.length ? `${kaart.join(' en ')} vanaf de kaart` : null].filter(Boolean).join(' · ');
   }
   if (isLinkWerkplek(d)) return 'Parkings, zones, routes en shuttles per dag';
   if (d.soort === 'werkplek') return 'Eigen PDF, niet in de link';
@@ -80,9 +80,9 @@ export function onderdeelMeta(d, { lagen, locaties = [] }) {
   }
   if (d.soort === 'contacten') { const c = d.contacten || {}; return c.enkel_sleutel ? 'Enkel hoofdcontacten' : c.categorieen?.length ? c.categorieen.join(', ') : 'Alle contacten'; }
   if (d.soort === 'stroom') return d.partij || (Array.isArray(d.partijen) && d.partijen.length) ? 'Stroompunten en verbruikers van de gekozen partijen' : Array.isArray(d.zonder) && d.zonder.length ? 'Een keuze van stroompunten, met hun verbruikers en materiaal' : 'Alle stroompunten, verbruikers, uren en materiaal';
-  if (d.soort === 'leverplan') return d.leverancier ? `Leverpunten van ${d.leverancier}, met kaart, foto en route` : 'Leverpunten van de leverancier van de link, anders alle, met kaart, foto en route';
-  if (d.soort === 'lijst') return d.leverancier ? `Lijst van ${d.leverancier}: aantal, levering, ophaling` : 'Lijst van de leverancier van de link: aantal, levering, ophaling';
-  if (d.soort === 'constructies') return [Array.isArray(d.leveranciers) && d.leveranciers.length ? d.leveranciers.join(', ') : 'Alle leveranciers', Array.isArray(d.soorten) && d.soorten.length ? d.soorten.map((k) => ({ truss: 'truss', tent: 'tenten', stelling: 'stellingen', unit: 'units', wand: 'wanden' }[k] || k)).join(', ') : 'alle soorten', 'met 3D en plannen'].join(' · ');
+  if (d.soort === 'leverplan') return d.leverancier || linkLev ? `Leverpunten van ${d.leverancier || linkLev}, met kaart, foto en route, en wat nog geen leverpunt heeft` : 'Leverpunten van de leverancier van de link, anders alle, met kaart, foto en route';
+  if (d.soort === 'lijst') return d.leverancier || linkLev ? `Lijst van ${d.leverancier || linkLev}: aantal, levering, ophaling` : 'Lijst van de leverancier van de link: aantal, levering, ophaling';
+  if (d.soort === 'constructies') return [linkLev || (Array.isArray(d.leveranciers) && d.leveranciers.length ? d.leveranciers.join(', ') : 'Alle leveranciers'), Array.isArray(d.soorten) && d.soorten.length ? d.soorten.map((k) => ({ truss: 'truss', tent: 'tenten', stelling: 'stellingen', unit: 'units', wand: 'wanden' }[k] || k)).join(', ') : 'alle soorten', 'met 3D en plannen'].join(' · ');
   if (d.soort === 'crew') return d.partij_naam ? `Posten van ${d.partij_naam}: uren, rol, instructie en kaart, met PDF` : 'Kies de partij';
   if (d.soort === 'drie') return 'In de link: draaien en zoomen. Niet in de PDF.';
   if (d.soort === 'binnen') return 'In de link: alle verdiepingen en inrichting. Niet in de PDF.';
