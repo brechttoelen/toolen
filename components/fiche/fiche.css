@@ -336,6 +336,7 @@
 .pf-tabel tr.pf-zonderlev .pf-rijknop { color: var(--t-let-op); }
 .pf-docmenu { position: relative; display: inline-flex; }
 .pf-docpop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; width: 300px; background: #fff; border: 1px solid var(--t-rand); border-radius: 12px; box-shadow: var(--t-schaduw-zweef); padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+.pf-docpop.links { right: auto; left: 0; }
 .pf-docpop button { all: unset; box-sizing: border-box; cursor: pointer; padding: 8px; border-radius: 8px; display: flex; flex-direction: column; gap: 2px; }
 .pf-docpop button:hover, .pf-docpop button:focus-visible { background: var(--t-vlak); }
 .pf-docpop button span { font-size: 12px; color: var(--t-tekst-2); }

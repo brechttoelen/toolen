@@ -331,11 +331,14 @@ function MomentVelden({ f, soort, waarde, onChange, bestaande = [] }) {
 // Eén menu met de documenten voor een leverancier.
 function Documenten({ opties, bezig, naam }) {
   const [open, setOpen] = useState(false);
+  // Rechts uitlijnen onder de knop; staat de knop te ver links (smal venster), dan links uitlijnen zodat het menu in beeld blijft.
+  const [links, setLinks] = useState(false);
+  const openen = (e) => { if (!open) { const r = e.currentTarget.getBoundingClientRect(); const kader = e.currentTarget.closest('.pf-kaart')?.getBoundingClientRect(); setLinks(r.right - 300 < (kader ? kader.left : 0) + 8); } setOpen(!open); };
   useEffect(() => { if (!open) return undefined; const weg = (e) => { if (!e.target.closest?.('.pf-docmenu')) setOpen(false); }; const esc = (e) => { if (e.key === 'Escape') setOpen(false); }; document.addEventListener('mousedown', weg); window.addEventListener('keydown', esc); return () => { document.removeEventListener('mousedown', weg); window.removeEventListener('keydown', esc); }; }, [open]);
   return (
     <span className="pf-docmenu">
-      <button className="t-knop klein" aria-expanded={open} disabled={bezig} onClick={() => setOpen(!open)}>Documenten <Icoon naam="chevronomlaag" maat={14} /></button>
-      {open && <div className="pf-docpop" role="menu" aria-label={`Documenten voor ${naam}`}>
+      <button className="t-knop klein" aria-expanded={open} disabled={bezig} onClick={openen}>Documenten <Icoon naam="chevronomlaag" maat={14} /></button>
+      {open && <div className={`pf-docpop${links ? ' links' : ''}`} role="menu" aria-label={`Documenten voor ${naam}`}>
         <span className="pf-stil pf-klein" style={{ padding: '2px 8px 4px', fontWeight: 600 }}>Voor {naam}</span>
         {opties.map(([t, sub, fn]) => <button key={t} role="menuitem" onClick={() => { setOpen(false); fn(); }}><b>{t}</b><span>{sub}</span></button>)}
       </div>}
