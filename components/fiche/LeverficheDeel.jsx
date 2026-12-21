@@ -15,6 +15,20 @@ export default function LeverficheDeel({ token }) {
   useEffect(() => { sb().schema('maps').rpc('leverfiche', { p_token: token }).then(({ data }) => setD(data || null), () => setD(null)); }, [token]);
   if (d === undefined) return <main className="pf-lf"><SkeletRijen rijen={8} kolommen={['1fr', '20%', 80]} /></main>;
   if (!d) return <main className="pf-lf"><h1>Leverfiche</h1><p>Deze link bestaat niet of is ingetrokken.</p></main>;
+  return <LeverficheInhoud d={d} />;
+}
+
+// Onderdeel Materiaallijst van een gedeelde link: dezelfde lijst, voor de leverancier van het onderdeel of van de link.
+export function DeelLijst({ token, deel }) {
+  const [d, setD] = useState(undefined);
+  useEffect(() => { sb().schema('maps').rpc('deel_link_lijst', { p_token: token, p_deel: deel }).then(({ data }) => setD(data || null), () => setD(null)); }, [token, deel]);
+  if (d === undefined) return <main className="pf-lf"><SkeletRijen rijen={8} kolommen={['1fr', '20%', 80]} /></main>;
+  if (!d) return <main className="pf-lf"><p>Dit onderdeel is niet beschikbaar.</p></main>;
+  if (!d.leverancier) return <main className="pf-lf"><p>Er is nog geen leverancier gekozen voor deze lijst.</p></main>;
+  return <LeverficheInhoud d={d} titel="Materiaallijst" />;
+}
+
+export function LeverficheInhoud({ d, titel = 'Leverfiche' }) {
   const plan = { naam: d.plan, wedstrijd_van: d.wedstrijd_van, wedstrijd_tot: d.wedstrijd_tot };
   const van = d.wedstrijd_van ? new Date(`${d.wedstrijd_van}T12:00:00`).toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const stand = d.lijst_op ? new Date(d.lijst_op).toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
@@ -22,7 +36,7 @@ export default function LeverficheDeel({ token }) {
   const groepen = lijst ? [] : leverficheGroepen(plan, d.regels || []);
   return (
     <main className="pf-lf" style={lijst ? { maxWidth: 1200 } : undefined}>
-      <div className="pf-rij"><h1 style={{ flex: 1 }}>Leverfiche · {d.plan}</h1><button className="t-knop klein pf-lf-geen-druk" onClick={() => window.print()}>Afdrukken of PDF</button></div>
+      <div className="pf-rij"><h1 style={{ flex: 1 }}>{titel} · {d.plan}</h1><button className="t-knop klein pf-lf-geen-druk" onClick={() => window.print()}>Afdrukken of PDF</button></div>
       <p className="pf-stil">{[d.editie, van && `Wedstrijd ${van}`, d.locatie, lijst && stand && `stand van ${stand}`].filter(Boolean).join(' · ')}</p>
       <div className="pf-lf-band"><b>{String(d.leverancier || '').toUpperCase()}{d.organisatie ? ` · via ${d.organisatie}` : ''}</b><span>{d.wat || ''}</span></div>
       {lijst ? (

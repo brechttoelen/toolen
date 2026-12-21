@@ -124,4 +124,5 @@ export const MIGRATIES: { naam: string; handmatig?: boolean; vervangen?: boolean
   { naam: "0121_deel_luchtfoto_jaar" },
   { naam: "0122_plan_toegang" },
   { naam: "0123_plan_toegang_snel" },
+  { naam: "0126_deel_leverancier" },
 ];

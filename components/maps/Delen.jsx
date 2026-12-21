@@ -551,6 +551,9 @@ export default function Delen({
                       </>);
         };
         const constrAlle = constructiesVan(items || [], elementenMap || new Map(), plan);
+        // Alle leveranciers van het plan: van het materiaal op de kaart, de constructies en de leverpunten.
+        const levAlle = [...new Set([...leveranciers, ...constrAlle.map((c) => c.leverancier), ...perLeverancier(leverLijst(plan)).map((g) => g.naam).filter((n) => n !== zonderLev)].map((x) => String(x || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'nl'));
+        const linkLev = String(link?.opties?.leverancier || '').trim();
         return (
           <div className="fm-dl-scherm">
             <div className="fm-dl-schermkop">
@@ -589,7 +592,8 @@ export default function Delen({
                     {heeftModule('fiche') && !heeft('contacten') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'contacten', naam: 'Contacten', contacten: {} })}><Icoon naam="plus" maat={14} /> Contacten</button>}
                     {heeftModule('fiche') && !heeft('stroom') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'stroom', naam: 'Stroom' })}><Icoon naam="plus" maat={14} /> Stroom</button>}
                     {constrAlle.length > 0 && !heeft('constructies') && <button onClick={() => { const ln = String(link?.opties?.leverancier || link?.naam || '').toLowerCase(); const lev = [...new Set(constrAlle.map((c) => c.leverancier).filter(Boolean))].find((l) => l.toLowerCase() === ln || ln.includes(l.toLowerCase())); voegToe({ id: nieuwId(), soort: 'constructies', naam: 'Constructies', ...(lev ? { leveranciers: [lev] } : {}) }); }}><Icoon naam="plus" maat={14} /> Constructies</button>}
-                    {leverLijst(plan).length > 0 && !heeft('leverplan') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'leverplan', naam: 'Leverplan', leverancier: perLeverancier(leverLijst(plan)).find((g) => g.naam.toLowerCase() === String(link?.naam || '').trim().toLowerCase())?.naam })}><Icoon naam="plus" maat={14} /> Leverplan</button>}
+                    {(leverLijst(plan).length > 0 || linkLev) && !heeft('leverplan') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'leverplan', naam: 'Leverplan', leverancier: perLeverancier(leverLijst(plan)).find((g) => g.naam.toLowerCase() === String(link?.naam || '').trim().toLowerCase())?.naam })}><Icoon naam="plus" maat={14} /> Leverplan</button>}
+                    {heeftModule('leveranciers') && levAlle.length > 0 && !heeft('lijst') && <button onClick={() => voegToe({ id: nieuwId(), soort: 'lijst', naam: 'Materiaallijst' })}><Icoon naam="plus" maat={14} /> Materiaallijst</button>}
                     {crewMet.length > 0 && !heeft('crew') && <button onClick={() => { const ln = String(link?.naam || '').toLowerCase(); const p = crewMet.find((x) => ln.includes(x.naam.toLowerCase())) || (crewMet.length === 1 ? crewMet[0] : null); voegToe({ id: nieuwId(), soort: 'crew', naam: 'Crew', ...(p ? { partij: p.id } : {}) }); }}><Icoon naam="plus" maat={14} /> Crew</button>}
                   </div>
                 )}
@@ -609,6 +613,17 @@ export default function Delen({
                     <label className="fm-dl-inl">Geldig tot <input type="date" disabled={!schrijven} value={link.geldig_tot ? link.geldig_tot.slice(0, 10) : ''} onChange={(e) => bewaar(link.id, { geldig_tot: e.target.value ? new Date(`${e.target.value}T23:59:59`).toISOString() : null })} /></label>
                     <label className="fm-dl-inl">Taal <select disabled={!schrijven} value={link.opties?.taal || 'nl'} onChange={(e) => zetOptie('taal', e.target.value)}><option value="nl">Nederlands</option><option value="fr">Frans</option><option value="en">Engels</option></select></label>
                   </div>
+                  {heeftModule('leveranciers') && levAlle.length > 0 && (
+                    <div className="fm-dl-heelrij">
+                      <label className="fm-dl-inl">Voor leverancier
+                        <select disabled={!schrijven} value={link.opties?.leverancier || ''} onChange={(e) => zetOptie('leverancier', e.target.value || null)}>
+                          <option value="">Geen: alles in de gekozen lagen</option>
+                          {levAlle.map((l) => <option key={l} value={l}>{l}</option>)}
+                        </select>
+                      </label>
+                      <span className="u">{link.opties?.leverancier ? `Plan, constructies, leverplan en materiaallijst tonen enkel ${link.opties.leverancier}` : 'Kies een leverancier om elk onderdeel op hen af te stemmen'}</span>
+                    </div>
+                  )}
                   {link.opties?.pdf !== false && pdfOnderdelen(onderdelen).length > 0 && (
                     <div className="fm-dl-heelrij">
                       <span className="u">{lp ? `PDF van ${datum(lp.op, true)}, versie ${lp.versie}${pdfVerouderd(link, plan) ? ` · het plan staat op versie ${plan.versie}` : ''}` : 'Nog geen PDF gemaakt'}</span>
@@ -683,14 +698,10 @@ export default function Delen({
                     {toggles([
                       ...RECHTEN.filter(([k]) => k !== 'pdf').map(([k, t]) => [!!link.opties?.[k], t, () => zetOptie(k, !link.opties?.[k])]),
                     ])}
-                    {heeftModule('leveranciers') && leveranciers.length > 0 && (
-                      <label className="fm-dl-inl">Enkel het materiaal van
-                        <select disabled={!schrijven} value={link.opties?.leverancier || ''} onChange={(e) => zetOptie('leverancier', e.target.value || null)}>
-                          <option value="">Alles in de gekozen lagen</option>
-                          {leveranciers.map((l) => <option key={l} value={l}>{l}</option>)}
-                        </select>
-                      </label>
-                    )}
+                    {linkLev && (<>
+                      <span className="fm-dl-k">Rest van het plan</span>
+                      {toggles([[!link.opties?.leverancier_alles, `Enkel ${linkLev}`, () => zetOptie('leverancier_alles', null)], [!!link.opties?.leverancier_alles, 'Alles tonen, hun materiaal in de kijker', () => zetOptie('leverancier_alles', true)]])}
+                    </>)}
                   </>
                 )}
                 {d && isLinkWerkplek(d) && (
@@ -754,14 +765,26 @@ export default function Delen({
                     }))}
                   </>
                 )}
+                {d?.soort === 'lijst' && (
+                  <>
+                    <b className="fm-dl-h">Materiaallijst instellen</b>
+                    <span className="fm-dl-k">Voor wie</span>
+                    <select aria-label="Leverancier" value={d.leverancier || ''} onChange={(e) => zetDeel({ leverancier: e.target.value || undefined })}>
+                      <option value="">{linkLev ? `Zoals de hele link: ${linkLev}` : 'Kies een leverancier'}</option>
+                      {levAlle.map((n) => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                    <span className="fm-sub">De lijst zoals ze laatst in de fiche stond (Leveranciers): omschrijving, aantal, levering, ophaling, locatie en opmerking.</span>
+                  </>
+                )}
                 {d?.soort === 'leverplan' && (
                   <>
                     <b className="fm-dl-h">Leverplan instellen</b>
                     <span className="fm-dl-k">Voor wie</span>
                     <select aria-label="Leverancier" value={d.leverancier || ''} onChange={(e) => zetDeel({ leverancier: e.target.value || undefined })}>
-                      <option value="">Alle leverpunten</option>
-                      {perLeverancier(leverLijst(plan)).filter((g) => g.naam !== zonderLev).map((g) => <option key={g.naam} value={g.naam}>{g.naam} ({g.punten.length})</option>)}
+                      <option value="">{linkLev ? `Zoals de hele link: ${linkLev}` : 'Alle leverpunten'}</option>
+                      {levAlle.map((n) => { const g = perLeverancier(leverLijst(plan)).find((x) => x.naam === n); return <option key={n} value={n}>{n} ({g ? g.punten.length : 'nog geen leverpunt'})</option>; })}
                     </select>
+                    <span className="fm-sub">Wat van hen nog geen leverpunt heeft, staat eronder in een aparte lijst.</span>
                   </>
                 )}
                 {d?.soort === 'stroom' && (
@@ -804,13 +827,14 @@ export default function Delen({
                   const wie = Array.isArray(d.leveranciers) ? d.leveranciers : []; const soorten = Array.isArray(d.soorten) ? d.soorten : [];
                   const zonder = Array.isArray(d.zonder) ? d.zonder : []; const tonen = { ...CONSTR_STD, ...(d.tonen || {}) };
                   const aanwezig = CONSTR_SOORTEN.filter(([k]) => constrAlle.some((c) => c.soort === k));
-                  const lijst = constrAlle.filter((c) => (!wie.length || wie.includes(c.leverancier)) && (!soorten.length || soorten.includes(c.soort)));
+                  const lijst = constrAlle.filter((c) => (linkLev ? c.leverancier === linkLev : (!wie.length || wie.includes(c.leverancier))) && (!soorten.length || soorten.includes(c.soort)));
                   const wissel = (l, k) => (l.includes(k) ? l.filter((x) => x !== k) : [...l, k]);
                   return (
                     <>
                       <b className="fm-dl-h">Constructies instellen</b>
                       <span className="fm-dl-k">Voor wie</span>
-                      {toggles([[!wie.length, 'Iedereen', () => zetDeel({ leveranciers: undefined })], ...levs.map((l) => [wie.includes(l), l, () => { const n = wissel(wie, l); zetDeel({ leveranciers: n.length ? n : undefined }); }])])}
+                      {linkLev ? <span className="fm-sub">{linkLev}, gekozen bij Voor de hele link{constrAlle.some((c) => c.leverancier === linkLev) ? '' : '. Zij hebben nog geen constructies in dit plan.'}</span>
+                        : toggles([[!wie.length, 'Iedereen', () => zetDeel({ leveranciers: undefined })], ...levs.map((l) => [wie.includes(l), l, () => { const n = wissel(wie, l); zetDeel({ leveranciers: n.length ? n : undefined }); }])])}
                       <span className="fm-dl-k">Soorten</span>
                       {toggles([[!soorten.length, 'Alle soorten', () => zetDeel({ soorten: undefined })], ...aanwezig.map(([k, n]) => [soorten.includes(k), n, () => { const l = wissel(soorten, k); zetDeel({ soorten: l.length ? l : undefined }); }])])}
                       <span className="fm-dl-k">Tonen</span>

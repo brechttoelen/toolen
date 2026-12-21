@@ -9,9 +9,9 @@ import { metTekeningen } from './tekeningen';
 import { leverLabel, leverTitel, leverInhoud, inhoudTekst, wanneerTekst, ophaalTekst, leverKader, leverGeojson, routeUrl, LEVER_KLEUR } from './leverpunten';
 
 const T = {
-  nl: { titel: 'Leverplan', leeg: 'Er zijn nog geen leverpunten voor jou.', route: 'Route', bel: 'Bel', uitzetten: 'Uitzetten door', ophalen: 'Ophalen', staan: 'Komt te staan', leveren: 'Leveren', opmerking: 'Opmerking', niets: 'Nog niets gekoppeld', kaartFout: 'De kaart kan hier niet getoond worden.', weg: 'Dit onderdeel is niet (meer) beschikbaar.', foto: 'Foto van de plek', alle: 'Alle punten' },
-  fr: { titel: 'Plan de livraison', leeg: "Il n'y a pas encore de points de livraison pour vous.", route: 'Itinéraire', bel: 'Appeler', uitzetten: 'Mise en place par', ophalen: 'Enlèvement', staan: 'Emplacement', leveren: 'Livraison', opmerking: 'Remarque', niets: 'Rien de lié pour le moment', kaartFout: 'La carte ne peut pas être affichée ici.', weg: "Cette partie n'est pas (ou plus) disponible.", foto: 'Photo du lieu', alle: 'Tous les points' },
-  en: { titel: 'Delivery plan', leeg: 'There are no delivery points for you yet.', route: 'Route', bel: 'Call', uitzetten: 'Set out by', ophalen: 'Pick-up', staan: 'Goes to', leveren: 'Delivery', opmerking: 'Note', niets: 'Nothing linked yet', kaartFout: 'The map cannot be shown here.', weg: 'This part is not (or no longer) available.', foto: 'Photo of the spot', alle: 'All points' },
+  nl: { zonder: 'Nog zonder leverpunt', titel: 'Leverplan', leeg: 'Er zijn nog geen leverpunten voor jou.', route: 'Route', bel: 'Bel', uitzetten: 'Uitzetten door', ophalen: 'Ophalen', staan: 'Komt te staan', leveren: 'Leveren', opmerking: 'Opmerking', niets: 'Nog niets gekoppeld', kaartFout: 'De kaart kan hier niet getoond worden.', weg: 'Dit onderdeel is niet (meer) beschikbaar.', foto: 'Foto van de plek', alle: 'Alle punten' },
+  fr: { zonder: 'Pas encore de point de livraison', titel: 'Plan de livraison', leeg: "Il n'y a pas encore de points de livraison pour vous.", route: 'Itinéraire', bel: 'Appeler', uitzetten: 'Mise en place par', ophalen: 'Enlèvement', staan: 'Emplacement', leveren: 'Livraison', opmerking: 'Remarque', niets: 'Rien de lié pour le moment', kaartFout: 'La carte ne peut pas être affichée ici.', weg: "Cette partie n'est pas (ou plus) disponible.", foto: 'Photo du lieu', alle: 'Tous les points' },
+  en: { zonder: 'No delivery point yet', titel: 'Delivery plan', leeg: 'There are no delivery points for you yet.', route: 'Route', bel: 'Call', uitzetten: 'Set out by', ophalen: 'Pick-up', staan: 'Goes to', leveren: 'Delivery', opmerking: 'Note', niets: 'Nothing linked yet', kaartFout: 'The map cannot be shown here.', weg: 'This part is not (or no longer) available.', foto: 'Photo of the spot', alle: 'All points' },
 };
 const G = '#5B6472';
 
@@ -83,7 +83,15 @@ export default function DeelLeverplan({ token, deel, taal = 'nl' }) {
   if (d === undefined) return null;
   if (!d) return <div style={{ padding: 24, color: G }}>{t.weg}</div>;
   const punten = d.leverpunten || [];
-  if (!punten.length) return <div style={{ padding: 24, color: G }}>{t.leeg}</div>;
+  // Wat van de leverancier nog geen leverpunt heeft: naam en aantal, onder de leverpunten.
+  const zonder = Array.isArray(d.zonder) ? d.zonder : [];
+  const zonderBlok = zonder.length > 0 && (
+    <section style={{ padding: '16px', background: '#fff', borderBottom: '1px solid #E4E7EC' }}>
+      <b style={{ display: 'block', fontSize: 16, marginBottom: 6 }}>{t.zonder}</b>
+      {zonder.map((z) => <div key={z.naam} style={{ display: 'flex', gap: 10, padding: '7px 0', borderTop: '1px solid #EEF0F3' }}><span style={{ flex: 1 }}>{z.naam}</span><b>{z.aantal}</b></div>)}
+    </section>
+  );
+  if (!punten.length) return zonder.length ? <div style={{ color: '#101828', fontSize: 14, maxWidth: 1100, margin: '0 auto' }}><p style={{ padding: '16px 16px 0', color: G }}>{t.leeg}</p>{zonderBlok}</div> : <div style={{ padding: 24, color: G }}>{t.leeg}</div>;
   const kies = (id) => { setGekozen(id); if (id) requestAnimationFrame(() => document.getElementById(`lv-${id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); };
   const knop = { flex: 1, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', font: 'inherit', fontWeight: 600, textDecoration: 'none', boxSizing: 'border-box' };
   return (
@@ -121,6 +129,7 @@ export default function DeelLeverplan({ token, deel, taal = 'nl' }) {
           </section>
         );
       })}
+      {zonderBlok}
       {groot && <button type="button" aria-label="Sluiten" onClick={() => setGroot(null)} style={{ all: 'unset', position: 'fixed', inset: 0, zIndex: 2000, background: 'rgba(16,24,40,.92)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'zoom-out' }}><img src={publiekeUrl(groot)} alt={t.foto} style={{ maxWidth: '100%', maxHeight: '100%' }} /></button>}
     </div>
   );
