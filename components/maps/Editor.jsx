@@ -436,7 +436,9 @@ export default function Editor({ planId }) {
   // Een doek opgeladen vanuit een bouwer (stelling, truss, wand): meteen in de lijsten.
   useEffect(() => {
     const nieuw = (e) => { const d = e.detail; if (d?.id) setDoeken((l) => (l.some((x) => x.id === d.id) ? l.map((x) => (x.id === d.id ? d : x)) : [...l, d]).sort((a, b) => a.naam.localeCompare(b.naam, 'nl'))); }; // nieuw of bijgewerkt (concept)
-    window.addEventListener('fm-ontwerp-nieuw', nieuw); return () => window.removeEventListener('fm-ontwerp-nieuw', nieuw);
+    const weg = (e) => { const id = e.detail?.id; if (id) setDoeken((l) => l.filter((x) => x.id !== id)); };
+    window.addEventListener('fm-ontwerp-nieuw', nieuw); window.addEventListener('fm-ontwerp-weg', weg);
+    return () => { window.removeEventListener('fm-ontwerp-nieuw', nieuw); window.removeEventListener('fm-ontwerp-weg', weg); };
   }, []);
   // Doeken uit GridLab: bijwerken als het ontwerp in GridLab gewijzigd is (bij het laden en als je terugkomt naar dit tabblad).
   const doekenRef = useRef(doeken); doekenRef.current = doeken;

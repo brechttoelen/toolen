@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom';
 import { maps, sb, BUCKET, publiekeUrl, foutTekst, wieBenIk } from './db';
 import { DRAGERS, dragerOp, ontwerpDrager, voorbeeldVan } from './branding';
 import { heeftModule, heeftKoppeling, getOrganisatie } from './merk';
-import { ConceptVenster, ConceptBewerkKnop, isConcept } from './conceptvenster';
+import { ConceptVenster, ConceptBewerkKnop, isConcept, kopieConcept, verwijderDoek } from './conceptvenster';
 import { gridlabOntwerpen, tekenGridlab, gridlabAlsDoek, gridlabAllesOvernemen, statusVan, afmetingVan } from './gridlab';
 
 export const NIEUW_ONTWERP = 'fm-ontwerp-nieuw';
@@ -63,6 +63,8 @@ function Beeld({ d, groot = false }) {
 // Tegels om een doek te kiezen. strook = vast in het scherm (compacter), anders in een venster.
 export function DoekTegels({ doeken = [], drager = null, afmeting = null, waarde = null, onKies, planId = null, schrijven = true, geenLabel = 'Geen doek', metGeen = true, strook = false, telling = null, onNieuw = null, sleep = false, uitleg = null, rijen = false }) {
   const [groot, setGroot] = useState(null); // { d, x, y } voorbeeld bij hoveren (rijen)
+  const [menu, setMenu] = useState(null); // { d, x, y } menu ⋯ bij een rij
+  useEffect(() => { if (!menu) return undefined; const t = () => setMenu(null); window.addEventListener('pointerdown', t); window.addEventListener('scroll', t, true); return () => { window.removeEventListener('pointerdown', t); window.removeEventListener('scroll', t, true); }; }, [menu]);
   const ev = usePlanEvent(planId); const ik = useIk();
   const [zoek, setZoek] = useState(''); const [map, setMap] = useState('alle'); const [alleSoorten, setAlleSoorten] = useState(!drager);
   const [nieuw, setNieuw] = useState(false);
@@ -107,10 +109,16 @@ export function DoekTegels({ doeken = [], drager = null, afmeting = null, waarde
                 <small style={{ display: 'block', fontSize: 11, color: '#475467', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[b.naam, d.eigenschappen?.afmeting, isConcept(d) ? 'concept' : null, n != null ? (n ? `${n}× op plan` : null) : null].filter(Boolean).join(' · ')}</small>
               </span>
             </button>
+            {schrijven && <button type="button" className="fm-knop klein" aria-label={`Meer voor ${d.naam}`} title="Dupliceren, verwijderen" style={{ width: 30, padding: 0, justifyContent: 'center' }} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setGroot(null); setMenu({ d, x: r.right, y: r.bottom + 4 }); }}>⋯</button>}
             {isConcept(d) && schrijven && <ConceptBewerkKnop d={d} tekst={<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5 L3.2 10.6 L10.8 3 L13 5.2 L5.4 12.8 Z M9.6 4.2 L11.8 6.4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>} label={`${d.naam} bewerken`} afmeting={afmeting} metKopie={false} knopStijl={{ width: 34, padding: 0, justifyContent: 'center' }} />}
             </div>
           ); })}
           {!lijst.length && <div className="fm-sub" style={{ padding: 8 }}>{z ? 'Niets gevonden.' : 'Nog geen doeken.'}</div>}
+          {menu && typeof document !== 'undefined' && createPortal(
+            <div className="fm" role="menu" onPointerDown={(e) => e.stopPropagation()} style={{ position: 'fixed', left: Math.max(8, menu.x - 200), top: Math.min(menu.y, window.innerHeight - 110), width: 200, zIndex: 4001, background: '#fff', border: '1px solid #D0D5DD', boxShadow: '0 8px 24px rgba(16,24,40,.2)', display: 'flex', flexDirection: 'column' }}>
+              <button type="button" role="menuitem" style={{ textAlign: 'left', padding: '10px 12px', border: 0, background: '#fff', font: 'inherit', cursor: 'pointer' }} onClick={async () => { const d = menu.d; setMenu(null); try { const n = await kopieConcept(d); onNieuw?.(n); } catch (x) { window.alert(foutTekst(x)); } }}>Dupliceren</button>
+              <button type="button" role="menuitem" style={{ textAlign: 'left', padding: '10px 12px', border: 0, borderTop: '1px solid #E4E7EC', background: '#fff', color: '#B42318', font: 'inherit', cursor: 'pointer' }} onClick={async () => { const d = menu.d; setMenu(null); const n = telling ? telling(d.id) : null; if (!window.confirm(`'${d.naam}' uit de lijst van ontwerpen verwijderen?${n ? ` Het hangt nu op ${n} ${n === 1 ? 'plek' : 'plekken'}: daar blijft het staan tot je het vervangt.` : ''} Terugzetten kan in de bibliotheek.`)) return; try { await verwijderDoek(d); if (waarde === d.id) onKies?.(null); } catch (x) { window.alert(foutTekst(x)); } }}>Verwijderen</button>
+            </div>, document.body)}
           {groot && typeof document !== 'undefined' && createPortal(
             <div className="fm" style={{ position: 'fixed', left: Math.min(groot.x, window.innerWidth - 440), top: Math.max(8, Math.min(groot.y - 40, window.innerHeight - 330)), width: 420, zIndex: 4000, background: '#fff', border: '1px solid #D0D5DD', boxShadow: '0 8px 28px rgba(16,24,40,.22)', padding: 10, pointerEvents: 'none' }}>
               <div style={{ height: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F2F4F7' }}>

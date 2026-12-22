@@ -402,7 +402,21 @@ export function Zicht({ stukken, doeken = [], doekMap = new Map(), selDoek = nul
     );
   })() : null;
   // Teken van ver naar dichtbij: stukken en hoekstukken samen.
-  const lagen = [...alle.map((st, i) => ({ d: diepte(st), el: () => tekenStuk({ ...st, i: st.spook ? -1 : (st.i ?? i) }) })), ...knopen.filter((k) => k.hoek).map((k, i) => ({ d: S(k.p)[2] - 0.001, el: () => blok(k, i) })), ...doekLagen].sort((a, b) => b.d - a.d);
+  // Betonblokken onder poten (ballast): een grijze doos van de vloer tot de bovenkant van het blok.
+  const ballastLagen = alle.filter((st) => st.op && st.blok && !st.spook).map((st, idx) => {
+    const { l, b, h } = st.blok; const c = Math.cos(st.r || 0); const sn = Math.sin(st.r || 0);
+    const hoek = (x, y, z) => S([st.a[0] + x * c - y * sn, st.a[1] + x * sn + y * c, -B2 + z]);
+    const onder = [[-l / 2, -b / 2], [l / 2, -b / 2], [l / 2, b / 2], [-l / 2, b / 2]].map(([x, y]) => hoek(x, y, 0));
+    const boven = [[-l / 2, -b / 2], [l / 2, -b / 2], [l / 2, b / 2], [-l / 2, b / 2]].map(([x, y]) => hoek(x, y, h));
+    const m = S([st.a[0], st.a[1], -B2 + h / 2]);
+    return { d: m[2] + 0.002, el: () => (
+      <g key={`bal${idx}`} pointerEvents="none">
+        <polygon points={P2(omhul([...onder, ...boven].map((q) => q.slice(0, 2))))} fill="#A9AFB6" stroke="#7E858D" strokeWidth={lw(0.008)} />
+        <polygon points={P2(boven)} fill="#C9CDD2" stroke="#7E858D" strokeWidth={lw(0.008)} />
+      </g>
+    ) };
+  });
+  const lagen = [...alle.map((st, i) => ({ d: diepte(st), el: () => tekenStuk({ ...st, i: st.spook ? -1 : (st.i ?? i) }) })), ...knopen.filter((k) => k.hoek).map((k, i) => ({ d: S(k.p)[2] - 0.001, el: () => blok(k, i) })), ...ballastLagen, ...doekLagen].sort((a, b) => b.d - a.d);
   // Muiswiel = zoomen rond de muis; trackpad met twee vingers = verschuiven, knijpen (Ctrl) = zoomen.
   const wiel = (e) => {
     const r0 = ref.current?.getBoundingClientRect(); if (!r0) return;

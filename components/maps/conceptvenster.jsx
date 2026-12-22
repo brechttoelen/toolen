@@ -51,13 +51,22 @@ export async function bewaarConcept({ d = null, concept, naam, status = 'concept
 
 // Een kopie van een concept als nieuw doek (zelfde event of organisatie), status terug op concept.
 export async function kopieConcept(d, { concept = null, naam = null } = {}) {
-  const eig = { ...(d.eigenschappen || {}), concept_status: 'concept' }; delete eig.bestand; delete eig.bestandsnaam;
+  // Een concept: kopie terug op concept, zonder drukbestand. Een gewoon doek: alles mee (zelfde beeld en bestand).
+  const eig = { ...(d.eigenschappen || {}) }; if (isConcept(d)) { eig.concept_status = 'concept'; delete eig.bestand; delete eig.bestandsnaam; }
   if (concept) eig.concept = concept;
   const r = await maps().from('bibliotheek').insert({ naam: naam || `${d.naam} (kopie)`, categorie: d.categorie || 'Doeken en drukwerk', tekenwijze: 'doek', stijl: d.stijl || {}, actief: true, plan_id: d.plan_id || null, event_id: d.event_id || null, eigenschappen: eig }).select().single();
   if (r.error) throw r.error;
   window.dispatchEvent(new CustomEvent('fm-ontwerp-nieuw', { detail: r.data }));
   try { new BroadcastChannel('fm-bibliotheek').postMessage({ t: Date.now() }); } catch {}
   return r.data;
+}
+
+// Een doek weghalen uit de lijsten (niet hard gewist: actief = false, terug te zetten in de bibliotheek).
+export async function verwijderDoek(d) {
+  const r = await maps().from('bibliotheek').update({ actief: false }).eq('id', d.id).select('id');
+  if (r.error) throw r.error; if (!r.data?.length) throw new Error('Geen rechten om dit doek te verwijderen.');
+  window.dispatchEvent(new CustomEvent('fm-ontwerp-weg', { detail: { id: d.id } }));
+  try { new BroadcastChannel('fm-bibliotheek').postMessage({ t: Date.now() }); } catch {}
 }
 
 // De ontwerper openen voor een nieuw of bestaand concept en bewaren.
