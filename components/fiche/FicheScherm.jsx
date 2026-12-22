@@ -20,6 +20,7 @@ import TabContacten from './TabContacten';
 import { TabLocaties } from './TabLocaties';
 import TabMobiliteit from './TabMobiliteit';
 import TabWater from './TabWater';
+import TabIt from './TabIt';
 import { TabOverzicht, TabNotitiesPagina, TabInfo, ALLE_TABS } from './TabOverig';
 import { opId } from './data';
 import { SkeletFiche } from '../Skelet';
@@ -102,6 +103,7 @@ export default function FicheScherm({ planId }) {
       {actief === 'mobiliteit' && <TabMobiliteit f={f} />}
       {actief === 'crew' && <TabCrew f={f} />}
       {actief === 'water' && <TabWater f={f} />}
+      {actief === 'it' && <TabIt f={f} />}
       {actief === 'notities' && <TabNotitiesPagina f={f} naar={naar} />}
       {actief === 'info' && <TabInfo f={f} />}
       {f.melding && <div className="pf-toast" role="status">{f.melding}</div>}

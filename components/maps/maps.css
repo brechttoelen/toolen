@@ -4576,3 +4576,11 @@ button.fm-rij:hover { background: var(--fm-lijf); }
 .fm-toegang-vast { font-size: 12px; font-weight: 600; color: #344054; }
 .fm-toegang-weg { width: 28px; height: 28px; flex: none; border: 0; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #667085; }
 .fm-plan-toegang { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: #344054; }
+
+/* Werkplek Techniek: switch tussen Stroom, Water en IT bovenaan het paneel. */
+.fm-tech-switch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 10px 12px 4px; border: 1px solid #C4CAD4; }
+.fm-tech-switch button { height: 36px; border: 0; background: #fff; color: #101828; font: inherit; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
+.fm-tech-switch button + button { border-left: 1px solid #C4CAD4; }
+.fm-tech-switch button.aan { background: #0B1220; color: #fff; }
+.fm-tech-switch button:disabled { color: #98A2B3; cursor: not-allowed; }
+.fm-tech-switch button:focus-visible { outline: 2px solid #108AED; outline-offset: -2px; }

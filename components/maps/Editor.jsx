@@ -3,6 +3,7 @@
 import { zetActiefPlan } from './pdfStijl';
 import { containerHoofd } from './containerbouw';
 import WaterOverzicht from './WaterOverzicht';
+import ItOverzicht from './ItOverzicht';
 import { CrewOverzicht, CrewDetail, ZoneChip } from './CrewPaneel';
 import { usePartijen, rollenVan } from './crewExtern';
 import { crewOverzicht, crewZones, isPost as isCrewPost, CREW_MAP, CREW_KLEUREN, nieuwSlotId, postOpDag } from './crew';
@@ -96,8 +97,8 @@ import { isSign, instSign, volgendNr, richtingUitRoutes, signGeojson, zorgVoorKi
 import { laadVasteAansluitingen, vastVoorPlan, uitPlekItem, naarGeojsonVa, zorgVoorVaIconen, vaKaartLagen, zetVaDekking, vaId, isVaId, vaUuid, alsStroomItem, isStroomVa, vaGroep, VA_GROEPEN } from './vasteAansluitingen';
 import VasteAansluitingPaneel from './VasteAansluitingPaneel';
 import VastAanvragen from './VastAanvragen';
-import { WR_MODULE, WERKRUIMTES, werkruimteOp, onthoudWerkruimte, laatsteWerkruimte, relevanteItems, kerncijfers, tvTelling } from './werkruimtes';
-import WerkruimteBalk from './WerkruimteBalk';
+import { WR_MODULE, WERKRUIMTES, werkruimteOp, onthoudWerkruimte, laatsteWerkruimte, relevanteItems, kerncijfers, tvTelling, TECHNIEK, inTechniek, laatsteTechniek } from './werkruimtes';
+import WerkruimteBalk, { TechniekSwitch } from './WerkruimteBalk';
 import SignPuntDetail, { signPunten } from './SignPuntDetail';
 import VerkeerPaneel, { VerkeerDetail } from './VerkeerPaneel';
 import { isVerkeer, isVerkeerBord, verkeerGeojson, laadVerkeerIconen, verkeerKaartLagen, instVerkeer, verkeerStuklijst, verkeerStuklijstCsv, volgendVerkeerNr, VERKEER_LAAG, BORD_MAP } from './verkeer';
@@ -2708,7 +2709,7 @@ export default function Editor({ planId }) {
     if (werkruimte !== 'inbeeld') zichtbaar = zichtbaar.filter((x) => x.velden?.parcours?.rol !== 'geenpubliek');
     // Extra's: kabels en darmen staan uit tot je ze aanzet in Lagen, behalve in hun eigen werkplek. Wat geselecteerd is, blijft staan.
     if (!binnen) {
-      const kabelsUit = werkruimte !== 'stroom' && !extraAan.has('kabels'); const darmenUit = werkruimte !== 'water' && !extraAan.has('darmen');
+      const kabelsUit = !inTechniek(werkruimte) && !extraAan.has('kabels'); const darmenUit = !inTechniek(werkruimte) && !extraAan.has('darmen');
       const postenUit = werkruimte !== 'crew' && !extraAan.has('stewards');
       if (kabelsUit || darmenUit || postenUit) zichtbaar = zichtbaar.filter((x) => x.id === geselecteerd || extra.includes(x.id) || !((kabelsUit && x.velden?.stroom?.rol === 'kabel') || (darmenUit && x.velden?.water?.darm) || (postenUit && x.velden?.post)));
     }
@@ -4349,7 +4350,7 @@ export default function Editor({ planId }) {
     const map = mapRef.current;
     if (!map || !kaartKlaar) return undefined;
     zorgVoorVaIconen(map);
-    const data = naarGeojsonVa([...vast.filter((v) => werkruimte === 'stroom' || werkruimte === 'water' || !vastUit.has(vaGroep(v))), ...(vastSel && !vastSel.id ? [{ ...vastSel, id: 'nieuw', naam: vastSel.naam || 'Nieuw', soort: vastSel.soort || 'straatkast' }] : [])], { gekozen: vastMeer.length ? new Set(vastMeer) : vastSel?.id || (vastSel ? 'nieuw' : null) });
+    const data = naarGeojsonVa([...vast.filter((v) => inTechniek(werkruimte) || !vastUit.has(vaGroep(v))), ...(vastSel && !vastSel.id ? [{ ...vastSel, id: 'nieuw', naam: vastSel.naam || 'Nieuw', soort: vastSel.soort || 'straatkast' }] : [])], { gekozen: vastMeer.length ? new Set(vastMeer) : vastSel?.id || (vastSel ? 'nieuw' : null) });
     if (map.getSource('fm-va')) map.getSource('fm-va').setData(data);
     else {
       map.addSource('fm-va', { type: 'geojson', data });
@@ -5435,7 +5436,7 @@ export default function Editor({ planId }) {
       const doel = e.target;
       if (document.querySelector('.fm-bs-tekenvel, .fm-ws')) return; // de tekenaar van het binnenplan heeft eigen sneltoetsen
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalet(true); return; }
-      if (e.altKey && !e.ctrlKey && !e.metaKey && /^Digit[0-9]$/.test(e.code)) { const w = WERKRUIMTES.find((x) => x.toets === e.code.slice(5)); if (w) { e.preventDefault(); kiesWerkruimteRef.current?.(w.id); } return; }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && /^Digit[0-9]$/.test(e.code)) { const k = e.code.slice(5); const w = k === TECHNIEK.toets ? { id: laatsteTechniek((id) => !WR_MODULE[id] || heeftModule(WR_MODULE[id])) } : WERKRUIMTES.find((x) => x.toets === k); if (w) { e.preventDefault(); kiesWerkruimteRef.current?.(w.id); } return; }
       if (doel && (doel.tagName === 'INPUT' || doel.tagName === 'TEXTAREA' || doel.tagName === 'SELECT' || doel.isContentEditable)) return;
       const s = st.current;
       const ctrl = e.ctrlKey || e.metaKey;
@@ -5790,7 +5791,7 @@ export default function Editor({ planId }) {
       ['Locatie en vaste items', () => toonPlan('algemeen'), 'plaatsfiche contactpersonen'],
       ['Regels voor de controle', () => toonPlan('regels'), 'afstandsregels hulpdiensten brandveiligheid'],
       ['Volledig scherm', () => setVolScherm((v) => !v), ''],
-      ...WERKRUIMTES.map((w) => [`Werkruimte ${w.naam}`, () => kiesWerkruimte(w.id), `alt ${w.toets}`]),
+      ...WERKRUIMTES.map((w) => [inTechniek(w.id) ? `Techniek · ${w.naam}` : `Werkruimte ${w.naam}`, () => kiesWerkruimte(w.id), w.toets ? `alt ${w.toets}` : '']),
       [uitgebreid ? 'Eenvoudige weergave' : 'Alle opties tonen', () => setUitgebreid(!uitgebreid), 'uitgebreid eenvoudig'],
       ...(heeftModule('fiche') ? [['Projectfiche', () => { window.location.href = `/maps/${planId}/fiche`; }, 'planning taken leveranciers laadlijst catering budget']] : []),
       ...(heeftModule('terrein') ? [['Opbouwmodus (gsm)', () => { window.location.href = `/maps/${planId}/opbouw`; }, '']] : []),
@@ -6458,7 +6459,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                   onKies={setActieveLaag} onWijzig={wijzigLaag} onNieuw={nieuweLaag} onVerwijder={verwijderLaag} onRuimOp={ruimLegeLagenOp} onVolgorde={herschikLagen}
                   legeMappen={plan.instellingen?.mappen || []} onLegeMappen={(lijst) => wijzigPlan({ instellingen: { ...(plan.instellingen || {}), mappen: lijst } })}
                   extras={(() => { const kab = items.filter((x) => x.velden?.stroom?.rol === 'kabel' && !x.velden?.binnen); const drm = items.filter((x) => x.velden?.water?.darm); const m = (l) => `${Math.round(l.reduce((t, x) => { try { return t + geo.lengte(x.geometrie); } catch { return t; } }, 0)).toLocaleString('nl-BE')} m`; return { rijen: [{ id: 'kabels', naam: 'Stroomkabels', uitleg: `${kab.length} kabels · ${m(kab)}`, aan: werkruimte === 'stroom' || extraAan.has('kabels'), vast: werkruimte === 'stroom' }, { id: 'darmen', naam: 'Waterdarmen', uitleg: `${drm.length} darmen · ${m(drm)}`, aan: werkruimte === 'water' || extraAan.has('darmen'), vast: werkruimte === 'water' }, ...(items.some((x) => x.velden?.post) ? [{ id: 'stewards', naam: 'Crewposten', uitleg: `${items.filter((x) => x.velden?.post).length} posten (Crewdesk)`, aan: werkruimte === 'crew' || extraAan.has('stewards'), vast: werkruimte === 'crew' }] : []), { id: 'lever', naam: 'Leverpunten', uitleg: leverpunten.length ? leverSamenvatting(leverpunten) : 'Nog geen leverpunten', aan: extraAan.has('lever'), knop: ['Lijst', () => { setGeselecteerd(null); setExtra([]); setVastSel(null); setLever({ id: null }); }] }], onWissel: (id) => zetExtra((n) => { if (n.has(id)) n.delete(id); else n.add(id); return n; }), onAlles: (aan) => zetExtra(() => new Set(aan ? ['kabels', 'darmen', 'stewards', 'lever'] : [])) }; })()}
-                  vasteLagen={vast.length ? { altijd: werkruimte === 'stroom' || werkruimte === 'water', onZicht: wisselVastUit, onAlles: zetVastAlles, groepen: VA_GROEPEN.map((g) => ({ ...g, n: vast.filter((v) => vaGroep(v) === g.id).length, zicht: !vastUit.has(g.id) })).filter((g) => g.n) } : null} geselecteerd={geselecteerd} extra={extra} onKiesItems={(ids) => { setGeselecteerd(ids[0] || null); setExtra(ids.slice(1)); }} onKiesItem={kiesItemOpKaart} groepNaam={groepNaam} onKiesGroep={kiesGroepOpKaart} onGroepNaam={vraagGroepNaam}
+                  vasteLagen={vast.length ? { altijd: inTechniek(werkruimte), onZicht: wisselVastUit, onAlles: zetVastAlles, groepen: VA_GROEPEN.map((g) => ({ ...g, n: vast.filter((v) => vaGroep(v) === g.id).length, zicht: !vastUit.has(g.id) })).filter((g) => g.n) } : null} geselecteerd={geselecteerd} extra={extra} onKiesItems={(ids) => { setGeselecteerd(ids[0] || null); setExtra(ids.slice(1)); }} onKiesItem={kiesItemOpKaart} groepNaam={groepNaam} onKiesGroep={kiesGroepOpKaart} onGroepNaam={vraagGroepNaam}
                   elementenMap={elementenMap} verbergElementen={plan.instellingen?.verborgen_elementen || []}
                   onVerbergElementen={(lijst) => { wijzigPlan({ instellingen: { ...(plan.instellingen || {}), verborgen_elementen: lijst } }); setTimeout(syncTd, 50); }}
                   onItemZicht={(id, zicht) => { wijzigItem(id, { verborgen: !zicht }); setTimeout(syncTd, 0); }}
@@ -6510,6 +6511,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 </div>
               )}
               {tab === 'stuklijst' && <Stuklijst items={items} elementen={elementenMap} lagen={lagenMap} actieveFase={actieveFase} fasen={fasen} groepen={plan?.instellingen?.groepen || {}} herkomst={herkomstFilter} onHerkomst={setHerkomstFilter}  std={levStd} onMateriaal={naarToewijzen} />}
+              {inTechniek(werkruimte) && tab === werkruimteOp(werkruimte).tab && <TechniekSwitch actief={werkruimte} onKies={kiesWerkruimte} />}
               {tab === 'stroom' && heeftModule('stroom') && (
                 <StroomPaneel plan={plan} items={items} lagen={lagen} fasen={fasen} elementenMap={elementenMap} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} onKabelgoten={legKabelgoten} vast={vastHier} inBeeld={vastInBeeld} gekozenVa={vastSel?.id || null} onKiesVa={kiesVa} onNieuweVa={() => { setGereedschap('vast'); setMelding('Klik op de kaart waar de vaste aansluiting staat.'); }} geselecteerd={geselecteerd} />
               )}
@@ -6527,6 +6529,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 onKiesLaag={(id) => { setActieveLaag(id); st.current.actieveLaag = id; const lg = lagen.find((x) => x.id === id); if (lg && !lg.zichtbaar) setEigenZicht((e) => { const n = { ...e, [id]: true }; bewaarLaagZicht(planId, n); return n; }); }}
                 onHernoemZone={(id, naam) => wijzigLaag(id, { naam })}
                 onNieuweZone={(naam, kleur) => zorgLaag(/^$/, naam, kleur, (id) => { setActieveLaag(id); st.current.actieveLaag = id; setMelding(`Zone ${naam} is actief: nieuwe posten komen erin.`); }, CREW_MAP, true)} />}
+              {tab === 'it' && <ItOverzicht plan={plan} items={items} onKiesItem={kiesItemOpKaart} />}
               {tab === 'water' && <WaterOverzicht plan={plan} items={items} vast={vastHier} elementenMap={elementenMap} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} />}
               {tab === 'branding' && (
                 <BrandingPaneel plan={plan} items={items} doeken={doeken} elementenMap={elementenMap} schrijven={schrijven} beheerder={profiel?.role === 'admin'}

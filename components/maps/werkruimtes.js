@@ -14,6 +14,7 @@ import { isKabelcam } from './kabelcam';
 import { isMobItem, geldtOp } from './mobiliteit';
 import { parcoursRollen, inbeeldInst, inbeeldCijfers, rolVan } from './parcoursrol';
 import { isPost, crewCijfers, CREW_MAP } from './crew';
+import { isIt, itBerekening, itCijfers, IT_KLEUR, AP_OM } from './it';
 
 export const WR_SLEUTEL = 'fm-werkruimte';
 // Module uit het pakket die een werkruimte nodig heeft (Plan heeft er geen nodig).
@@ -147,7 +148,7 @@ export const WERKRUIMTES = [
     exports: [{ id: 'drukbestand', naam: 'Drukbestand borden', primair: true }, { id: 'bestellijst', naam: 'Bestellijst CSV' }],
   },
   {
-    id: 'stroom', accent: '#7C3AED', icoon: 'bliksem', naam: 'Stroom', kleur: '#7C3AED', toets: '3', tab: 'stroom',
+    id: 'stroom', groep: 'techniek', accent: '#7C3AED', icoon: 'bliksem', naam: 'Stroom', kleur: '#7C3AED', toets: '3', tab: 'stroom',
     tools: [
       { id: 'selecteer' },
       { id: 'bron', scheiding: true, naam: 'Bron', icoon: 'bliksem', element: elStroomBron },
@@ -210,12 +211,26 @@ export const WERKRUIMTES = [
   {
     // Water: darmen van een hydrant of tappunt (vaste aansluiting) naar de verbruikers, eventueel via een verdeler.
     // Wat waar aan hangt volgt uit de tekening (water.js); de vaste aansluitingen staan hier altijd aan.
-    id: 'water', accent: '#0284C7', icoon: 'druppel', naam: 'Water', beta: true, kleur: '#0284C7', toets: '7', tab: 'water',
+    id: 'water', groep: 'techniek', accent: '#0284C7', icoon: 'druppel', naam: 'Water', beta: true, kleur: '#0284C7', toets: null, tab: 'water',
     tools: [
       { id: 'selecteer' },
       { id: 'waterdarm', scheiding: true, naam: 'Darm', icoon: 'darm', lijn: { naam: 'Waterdarm', stijl: { kleur: '#0284C7', dikte: 3, wit_rand: true }, velden: { water: { darm: true } }, laag: /^water$/i, laagNaam: 'Water', laagKleur: '#0284C7' }, uitleg: 'Klik op een hydrant of tappunt, klik de bochten, eindig op de verbruiker (dubbelklik = klaar)' },
       { id: 'waterverdeler', naam: 'Verdeler', icoon: 'verdeler', punt: { naam: 'Verdeler', stijl: { kleur: '#0284C7', label: true }, velden: { water: { verdeler: 3 } }, laag: /^water$/i, laagNaam: 'Water', laagKleur: '#0284C7' }, uitleg: 'Klik waar de verdeler ligt · leg er de darmen tegen' },
       { id: 'vast', naam: 'Waterpunt', icoon: 'druppel' },
+      { id: 'meten', naam: 'Meten', scheiding: true },
+    ],
+    exports: [],
+  },
+  {
+    // IT: netwerkboxen met hun access points en camera's (bv. iBite). Zit met Stroom en Water in de werkplek Techniek.
+    id: 'it', groep: 'techniek', accent: IT_KLEUR, icoon: 'wifi', naam: 'IT', beta: true, kleur: IT_KLEUR, toets: null, tab: 'it',
+    tools: [
+      { id: 'selecteer' },
+      { id: 'itbox', scheiding: true, naam: 'Netwerkbox', icoon: 'netwerkbox', punt: { naam: 'Netwerkbox', stijl: { kleur: IT_KLEUR, label: true }, velden: { it: { soort: 'box', status: 'bevestigd' }, stroom: { rol: 'verbruiker', aansluitingen: [{ naam: 'Schuko', ampere: 16, fase: '1F', kw: 0.3 }] } }, laag: /^it$/i, laagNaam: 'IT', laagKleur: IT_KLEUR }, uitleg: 'Klik waar de netwerkbox staat · nummer, leverancier en status stel je rechts in · de box telt mee als stroomverbruiker' },
+      { id: 'itap', naam: 'Access point', icoon: 'wifi', punt: { naam: 'Access point', stijl: { icoon: 'wifi', kleur: '#1570EF', wit_rand: true }, velden: { it: { soort: 'ap' } }, laag: /^it$/i, laagNaam: 'IT', laagKleur: IT_KLEUR }, uitleg: 'Klik waar het access point hangt · het hoort bij de dichtstbijzijnde netwerkbox' },
+      { id: 'itaplijn', naam: "AP's langs een lijn", icoon: 'aplijn', lijn: { naam: "AP's langs lijn", stijl: { kleur: '#1570EF', streep: 'stip', dikte: 3, wit_rand: true }, velden: { it: { soort: 'aplijn', om: AP_OM } }, laag: /^it$/i, laagNaam: 'IT', laagKleur: IT_KLEUR }, uitleg: `Teken de lijn (bv. een cateringlijn) · om de ${AP_OM} m komt een access point, de afstand pas je rechts aan` },
+      { id: 'itcamera', naam: 'Camera', icoon: 'camera', punt: { naam: 'Camera', stijl: { icoon: 'camera', kleur: '#101828', wit_rand: true }, velden: { it: { soort: 'camera', status: 'bevestigd' } }, laag: /^it$/i, laagNaam: 'IT', laagKleur: IT_KLEUR }, uitleg: 'Klik waar de camera hangt · kijkrichting en optie stel je rechts in' },
+      { id: 'itkabel', naam: 'Netwerkkabel', icoon: 'kabel', lijn: { naam: 'Netwerkkabel', stijl: { kleur: IT_KLEUR, streep: 'streep', dikte: 2 }, velden: { it: { soort: 'kabel' } }, laag: /^it$/i, laagNaam: 'IT', laagKleur: IT_KLEUR }, uitleg: 'Teken de kabel van de box naar een access point of camera · de meters tellen bij de box' },
       { id: 'meten', naam: 'Meten', scheiding: true },
     ],
     exports: [],
@@ -251,7 +266,19 @@ export const WERKRUIMTES = [
 ];
 export const werkruimteOp = (id) => WERKRUIMTES.find((w) => w.id === id) || WERKRUIMTES[0];
 
-export function onthoudWerkruimte(id) { try { localStorage.setItem(WR_SLEUTEL, id); } catch {} }
+export function onthoudWerkruimte(id) { onthoudTechniek(id); try { localStorage.setItem(WR_SLEUTEL, id); } catch {} }
+// Werkplek Techniek: Stroom, Water en IT in één knop bovenaan, met een switch in het paneel.
+// De drie blijven aparte werkruimtes (eigen gereedschap, paneel, cijfers); de knop opent de laatst gebruikte.
+export const TECHNIEK = { id: 'techniek', naam: 'Techniek', icoon: 'techniek', toets: '3', leden: ['stroom', 'water', 'it'] };
+const TECH_SLEUTEL = 'fm-techniek';
+export const inTechniek = (id) => TECHNIEK.leden.includes(id);
+export function laatsteTechniek(beschikbaar = () => true) {
+  let v = null; try { v = localStorage.getItem(TECH_SLEUTEL); } catch { /* geen opslag */ }
+  if (inTechniek(v) && beschikbaar(v)) return v;
+  return TECHNIEK.leden.find(beschikbaar) || 'stroom';
+}
+export function onthoudTechniek(id) { if (inTechniek(id)) try { localStorage.setItem(TECH_SLEUTEL, id); } catch { /* geen opslag */ } }
+
 export function laatsteWerkruimte() { try { const v = localStorage.getItem(WR_SLEUTEL); return WERKRUIMTES.some((w) => w.id === v) ? v : 'plan'; } catch { return 'plan'; } }
 
 // Welke items horen bij een werkruimte (de rest wordt gedimd, blijft wel selecteerbaar).
@@ -281,6 +308,8 @@ export function relevanteItems(wrId, { plan, items, lagenMap, elementenMap, modu
     for (const it of items) if (rolVan(it) || it.velden?.tvcamera || it.velden?.stelling?.camera) set.add(it.id);
   } else if (wrId === 'crew') {
     for (const it of items) if (isPost(it)) set.add(it.id);
+  } else if (wrId === 'it') {
+    for (const it of items) if (isIt(it) || /^it$|netwerk/.test(laagNaam(it))) set.add(it.id);
   } else if (wrId === 'water') {
     for (const it of items) if (it.velden?.water || /^water/.test(laagNaam(it))) set.add(it.id);
   } else if (wrId === 'tv') {
@@ -313,6 +342,7 @@ export function tvTelling(items, elementenMap, lengte) {
 }
 
 export function kerncijfers(wrId, { items, stroom, sign, veilig, verkeer, branding, tv, inbeeld, crew }) {
+  if (wrId === 'it') return itCijfers(itBerekening(items || []));
   if (wrId === 'crew') return crewCijfers(crew);
   if (wrId === 'inbeeld') return inbeeldCijfers(inbeeld);
   if (wrId === 'tv' && tv) return [`${tv.cam} camera's`, `${tv.stel} camerastelling${tv.stel === 1 ? '' : 'en'}`, tv.kraan ? `${tv.kraan} kra${tv.kraan === 1 ? 'an' : 'nen'}` : null, `${tv.kabel} m kabelweg`, tv.wagens ? `${tv.wagens} in de compound` : null].filter(Boolean).join(' · ');

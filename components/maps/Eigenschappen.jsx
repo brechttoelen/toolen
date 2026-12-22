@@ -8,6 +8,8 @@ import { DoekKnop } from './doekkiezer';
 import { isStellingBouw } from './stellingbouw';
 import { isTrussBouw } from './trussbouw';
 import { MobSectie, MobBijSectie } from './MobiliteitPaneel';
+import { ItSectie } from './ItOverzicht';
+import { itSoort } from './it';
 import { isCameraStelling, isLosseTvCamera, tvCamTekst, LENZEN, OPSTELLINGEN } from './tvcamera';
 import { isTentCategorie } from './categorieen';
 import { isKabelcam, kabelcamInst, kabelcamGeo, kabelcamTekst, kabelcamMeldingen } from './kabelcam';
@@ -722,6 +724,7 @@ export default function Eigenschappen(props) {
             </label>
           );
         })()}
+        {itSoort(item) && <ItSectie item={item} items={items} schrijven={schrijven} onWijzig={onWijzig} />}
         {(() => {
           // Water: wat aan deze darm, verdeler of verbruiker hangt, afgeleid uit de tekening.
           const w = water.perItem.get(item.id); const vw = item.velden?.water || null;
