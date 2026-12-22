@@ -6,7 +6,7 @@ import { jsPDF } from 'jspdf';
 import QRCode from 'qrcode';
 import * as turf from '@turf/turf';
 import './pdfNaam';
-import { publiekeUrl } from './db';
+import { publiekeUrl, maps } from './db';
 import { doekRuns, doekKleur, isTotem, isVlag, isVlagHek, isDrape, totemPanelen, TOTEM_ZIJDEN, nadenVan, openingenVanItem, hekBegin } from './stijl';
 import { isWand, wandPlekken, wandPlekNaam } from './framewand';
 import { hekVlaggen } from './branding';
@@ -129,15 +129,24 @@ async function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = fals
       }
       lijn(g.coordinates[0], detail ? 0.6 : 0.3, detail ? [16, 24, 40] : foto ? [255, 255, 255] : [200, 205, 212]);
     } else if (g.type === 'Point') { const p = P(g.coordinates); if (binnen(p)) { doc.setFillColor(...(detail ? (kl || [16, 24, 40]) : [200, 205, 212])); doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.3); doc.circle(p[0], p[1], detail ? 1.2 : 0.5, detail ? 'FD' : 'F'); } }
-    if (detail) { const nm = o.naam || oe?.naam; let m = null; try { m = turf.center(g).geometry.coordinates; } catch { /* */ } if (nm && m) { const p = P(m); if (binnen(p)) namen.push([p, nm]); } }
+    if (detail) {
+      const nm = o.naam || oe?.naam; let p = null;
+      try { p = P(g.type === 'Polygon' ? turf.pointOnFeature(g).geometry.coordinates : turf.center(g).geometry.coordinates); } catch { /* */ }
+      if (nm && p && !binnen(p)) {
+        // Het midden valt buiten het kader: de naam bij het stuk dat wel zichtbaar is.
+        const cc = g.type === 'Polygon' ? g.coordinates[0] : g.type === 'LineString' ? g.coordinates : [];
+        p = null; for (let i = 0; i < cc.length - 1 && !p; i++) { const a = P(cc[i]); const b = P(cc[i + 1]); for (const t of [0.5, 0.25, 0.75, 0, 1]) { const q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; if (q[0] > x + 8 && q[0] < x + w - 8 && q[1] > y + 8 && q[1] < y + h - 14) { p = q; break; } } }
+      }
+      if (nm && p && binnen(p)) namen.push([p, nm]);
+    }
   }
   const zetNamen = () => {
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(6);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
     const bezet = [];
     for (const [p, nm] of namen.slice(0, 25)) {
-      const t = nm.length > 28 ? `${nm.slice(0, 27)}…` : nm; const tw = doc.getTextWidth(t) + 2; const r = [p[0] - tw / 2, p[1] + 1.6, tw, 3.2];
-      if (r[0] < x + 1 || r[0] + tw > x + w - 1 || r[1] + 3.2 > y + h - 1 || bezet.some((b) => r[0] < b[0] + b[2] && b[0] < r[0] + r[2] && r[1] < b[1] + b[3] && b[1] < r[1] + r[3])) continue;
-      bezet.push(r); doc.setFillColor(255, 255, 255); doc.rect(r[0], r[1], r[2], r[3], 'F'); doc.setTextColor(52, 64, 84); doc.text(t, p[0], p[1] + 4, { align: 'center' });
+      const t = nm.length > 28 ? `${nm.slice(0, 27)}…` : nm; const tw = doc.getTextWidth(t) + 2.4; const r = [p[0] - tw / 2, p[1] + 1.6, tw, 3.8];
+      if (r[0] < x + 1 || r[0] + tw > x + w - 1 || r[1] + 3.8 > y + h - 1 || bezet.some((b) => r[0] < b[0] + b[2] && b[0] < r[0] + r[2] && r[1] < b[1] + b[3] && b[1] < r[1] + r[3])) continue;
+      bezet.push(r); doc.setFillColor(255, 255, 255); doc.rect(r[0], r[1], r[2], r[3], 'F'); doc.setTextColor(52, 64, 84); doc.text(t, p[0], p[1] + 4.5, { align: 'center' });
     }
   };
   const g = f.it.geometrie;
@@ -178,7 +187,7 @@ async function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = fals
         const q0 = Number(d.s0) || 0; const q1 = d.s1 != null ? Number(d.s1) : x.L;
         const A = [x.a[0] + u[0] * q0, x.a[1] + u[1] * q0]; const B = [x.a[0] + u[0] * q1, x.a[1] + u[1] * q1];
         const id = d.voor || d.achter; const de = id ? elementenMap.get(id) : null;
-        const a = P(ll(A)); const b = P(ll(B)); doc.setDrawColor(16, 24, 40); doc.setLineWidth(2.8); doc.line(a[0], a[1], b[0], b[1]); doc.setDrawColor(...(de ? rgb(doekKleur(de)) : [152, 162, 179])); doc.setLineWidth(2); doc.line(a[0], a[1], b[0], b[1]);
+        const a = P(ll(A)); const b = P(ll(B)); if (de) { doc.setDrawColor(253, 176, 34); doc.setLineWidth(4.6); doc.line(a[0], a[1], b[0], b[1]); } doc.setDrawColor(16, 24, 40); doc.setLineWidth(2.8); doc.line(a[0], a[1], b[0], b[1]); doc.setDrawColor(...(de ? rgb(doekKleur(de)) : [152, 162, 179])); doc.setLineWidth(2); doc.line(a[0], a[1], b[0], b[1]);
         const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; doc.setFillColor(16, 24, 40); doc.circle(m[0], m[1], 2.3, 'F'); doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(255, 255, 255); doc.text(String(k + 1), m[0], m[1] + 0.9, { align: 'center' });
       });
     } catch { lijn(g.coordinates, 1.4, [180, 35, 24]); }
@@ -262,9 +271,23 @@ async function blad(doc, S, f, { items, elementenMap, plan, link }) {
   }
 }
 
+// De deellink voor de opbouwploeg van dit plan (één per plan); maak = aanmaken als hij er nog niet is.
+export async function ploegLinkVan(plan, { maak = false } = {}) {
+  if (!plan?.id || typeof window === 'undefined') return null;
+  const b = await maps().from('deel_links').select('token').eq('plan_id', plan.id).eq('opties->>branding', 'true').is('ingetrokken_op', null).limit(1);
+  let token = b.data?.[0]?.token;
+  if (!token && maak) {
+    const r = await maps().from('deel_links').insert({ organisatie_id: plan.organisatie_id, plan_id: plan.id, naam: 'Opbouw branding', live: true, opties: { branding: true, taal: 'nl', ontvanger: { soort: 'Team' } } }).select('token').single();
+    if (r.error) return null; token = r.data.token;
+  }
+  return token ? `${window.location.origin}/d/${token}` : null;
+}
+
 // PDF met één of meer fiches (in de huisstijl van het event). Bij meer dan één: eerst een inhoud.
+// Zonder link: de ploeglink van het plan (aangemaakt indien nodig), zodat elke fiche een QR krijgt.
 export async function brandingFichesPdf({ fiches, items, elementenMap, plan, link = null, titel = 'Opbouwfiches branding', bestand = 'Opbouwfiches branding.pdf' }) {
   if (!fiches.length) throw new Error('Geen structuren of lijnen met een doek.');
+  if (!link) link = await ploegLinkVan(plan, { maak: true }).catch(() => null);
   const S = await laadPdfStijl(plan);
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   if (fiches.length > 1) {
