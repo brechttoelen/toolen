@@ -9,7 +9,7 @@ import { DRAGERS, dragerOp, ontwerpDrager, ontwerpDrager as ontwerpDragerVan, br
 import Info from './info';
 import { ConceptBewerkKnop, isConcept } from './conceptvenster';
 import { statusNaam, conceptenPdf } from './conceptdoek';
-import { fichesVan, brandingFichesPdf, drukorderPdf } from './brandingfiche';
+import { heeftModule } from './merk';
 import WaarHangtScherm from './WaarHangtScherm';
 import { doekKleur } from './stijl';
 
@@ -24,32 +24,7 @@ export default function BrandingPaneel({ plan, items, doeken, elementenMap, schr
   const telling = useMemo(() => brandingTelling(items, elementenMap), [items, elementenMap]);
   const waar = useMemo(() => waarHangt(items, elementenMap), [items, elementenMap]);
   const [tab, setTab] = useState('waar'); const [open, setOpen] = useState(null); const [zoekW, setZoekW] = useState('');
-  const [ficheLaag, setFicheLaag] = useState(''); const [link, setLink] = useState(null); const [groot, setGroot] = useState(false);
-  const ficheLagen = useMemo(() => { const ids = new Set(fichesVan(items, elementenMap).map((f) => f.it.laag_id).filter(Boolean)); return lagen.filter((l) => ids.has(l.id)); }, [items, elementenMap, lagen]);
-  // De deellink voor de opbouwploeg (één per plan): bestaat hij al, dan die.
-  const ploegLink = async () => {
-    setFout(''); setBezig('link');
-    try {
-      const b = await maps().from('deel_links').select('id, token, ingetrokken_op').eq('plan_id', plan.id).eq('opties->>branding', 'true').is('ingetrokken_op', null).limit(1);
-      let token = b.data?.[0]?.token;
-      if (!token) {
-        const r = await maps().from('deel_links').insert({ organisatie_id: plan.organisatie_id, plan_id: plan.id, naam: 'Opbouw branding', live: true, opties: { branding: true, taal: 'nl', ontvanger: { soort: 'Team' } } }).select('token').single();
-        if (r.error) throw r.error; token = r.data.token;
-      }
-      const url = `${window.location.origin}/d/${token}`; setLink(url);
-      try { await navigator.clipboard?.writeText(url); } catch { /* tonen volstaat */ }
-      return url;
-    } catch (e) { setFout(foutTekst(e)); return null; } finally { setBezig(''); }
-  };
-  const fichesPdf = async () => {
-    setFout(''); setBezig('fiches');
-    try {
-      const f = fichesVan(items, elementenMap, { laagId: ficheLaag || null });
-      const ln = lagen.find((l) => l.id === ficheLaag)?.naam;
-      await brandingFichesPdf({ fiches: f, items, elementenMap, plan, link: link || null, titel: `Opbouwfiches branding${ln ? ` · ${ln}` : ''}`, bestand: `Opbouwfiches ${String(`${plan.naam || 'plan'}${ln ? ` ${ln}` : ''}`).replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim()}.pdf` });
-    } catch (e) { setFout(e?.message || 'PDF maken mislukt.'); }
-    setBezig('');
-  };
+  const [groot, setGroot] = useState(false);
   const dr = dragerOp(soort);
   const lijst = doeken.filter((d) => ontwerpDrager(d) === soort && (!zoek || d.naam.toLowerCase().includes(zoek.toLowerCase())));
   const ev = usePlanEvent(plan.id);
@@ -169,29 +144,6 @@ export default function BrandingPaneel({ plan, items, doeken, elementenMap, schr
 
   const statusKl = { concept: ['#FEF0C7', '#93370D'], grafisch: ['#D1E9FF', '#175CD3'], definitief: ['#DCFAE6', '#067647'] };
   const waarLijst = [...waar.values()].map((r) => ({ ...r, d: elementenMap.get(r.id) })).filter((r) => !zoekW || `${r.d?.naam || ''}`.toLowerCase().includes(zoekW.toLowerCase())).sort((a, b) => b.n - a.n || String(a.d?.naam).localeCompare(String(b.d?.naam), 'nl'));
-  const drukCsv = () => {
-    const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const rijen = [...waar.values()].map((r) => { const d = elementenMap.get(r.id); return [d?.naam || '?', statusNaam(ontwerpStatus(d)), d?.eigenschappen?.afmeting || '', r.n, r.plekken.map((p) => p.tekst).join(' | ')].map(q).join(';'); });
-    const blob = new Blob([`\uFEFF${['Ontwerp;Status;Maat;Aantal doeken;Waar', ...rijen].join('\n')}`], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Drukorder ${String(plan.naam || 'plan').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  };
-  const drukPdf = async () => {
-    setFout(''); setBezig('drukpdf');
-    try {
-      const rijen = [...waar.values()].map((r) => { const d = elementenMap.get(r.id); return { naam: d?.naam || '?', status: statusNaam(ontwerpStatus(d)), maat: d?.eigenschappen?.afmeting || '', n: r.n, waar: r.plekken.map((p) => p.tekst), beeld: d?.eigenschappen?.beeld || null, kleur: d ? doekKleur(d) : '#98A2B3' }; }).sort((a, b) => b.n - a.n);
-      await drukorderPdf({ rijen, plan, bestand: `Drukorder ${String(plan.naam || 'plan').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim()}.pdf` });
-    } catch (e) { setFout(e?.message || 'PDF maken mislukt.'); }
-    setBezig('');
-  };
-  const exportKnoppen = (
-    <>
-      {concepten.length > 0 && <button type="button" className="fm-knop" disabled={bezig === 'pdf'} onClick={naarGrafisch}>{bezig === 'pdf' ? 'PDF maken…' : 'Naar grafische dienst · PDF 1:10'}</button>}
-      <button type="button" className="fm-knop" disabled={bezig === 'fiches' || !waar.size} onClick={fichesPdf}>{bezig === 'fiches' ? 'PDF maken…' : 'Opbouwfiches · PDF'}</button>
-      {schrijven && <button type="button" className="fm-knop" disabled={bezig === 'link'} onClick={ploegLink}>{bezig === 'link' ? 'Link maken…' : link ? 'Link gekopieerd' : 'Opbouwfiches · link'}</button>}
-      <button type="button" className="fm-knop" disabled={bezig === 'drukpdf' || !waar.size} onClick={drukPdf}>{bezig === 'drukpdf' ? 'PDF maken…' : 'Drukorder · PDF'}</button>
-      <button type="button" className="fm-knop zwart" disabled={!waar.size} onClick={drukCsv}>Drukorder · Excel</button>
-    </>
-  );
   const tabs = (
     <div className="fm-segment" role="tablist" style={{ marginBottom: 4, width: '100%', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
       {[['waar', 'Waar hangt wat'], ['ontwerpen', 'Ontwerpen']].map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'aan' : ''} onClick={() => setTab(k)}>{t}</button>)}
@@ -202,7 +154,7 @@ export default function BrandingPaneel({ plan, items, doeken, elementenMap, schr
       <div className="fm-sectie">
         {tabs}
         <button type="button" className="fm-knop zwart" onClick={() => setGroot(true)}>Overzicht · Waar hangt wat</button>
-        {groot && <WaarHangtScherm waar={waar} doeken={doeken} elementenMap={elementenMap} onSluit={() => setGroot(false)} onKiesItem={onKiesItem} acties={exportKnoppen} />}
+        {groot && <WaarHangtScherm plan={plan} items={items} doeken={doeken} elementenMap={elementenMap} lagen={lagen} schrijven={schrijven} onSluit={() => setGroot(false)} onKiesItem={onKiesItem} />}
         <div className="fm-sub">Per ontwerp hoeveel doeken en waar ze hangen. Klik een plek: het item wordt gekozen op de kaart.</div>
         <input className="fm-ontwerpzoek" value={zoekW} onChange={(e) => setZoekW(e.target.value)} placeholder="Zoek ontwerp…" aria-label="Zoek ontwerp" />
         {!waarLijst.length && <div className="fm-sub">{zoekW ? 'Niets gevonden.' : 'Nog geen ontwerpen op het plan.'}</div>}
@@ -227,18 +179,9 @@ export default function BrandingPaneel({ plan, items, doeken, elementenMap, schr
         ); })}
       </div>
       <div className="fm-sectie">
-        <div className="fm-kop">Opbouwfiches<Info>Voor de ploeg die de doeken hangt: per structuur of lijn een A4 met waar het staat (schets, coördinaten) en welk doek op welke plek en kant. Met de link ziet de ploeg hetzelfde live op de gsm; maak eerst de link, dan krijgt de PDF een QR-code naar elke fiche.</Info></div>
-        <select value={ficheLaag} onChange={(e) => setFicheLaag(e.target.value)} aria-label="Welke fiches">
-          <option value="">Alle structuren en lijnen · {fichesVan(items, elementenMap).length}</option>
-          {ficheLagen.map((l) => <option key={l.id} value={l.id}>Laag {l.naam} · {fichesVan(items, elementenMap, { laagId: l.id }).length}</option>)}
-        </select>
-        <button className="fm-knop zwart" disabled={bezig === 'fiches' || !waar.size} onClick={fichesPdf}>{bezig === 'fiches' ? 'PDF maken…' : 'Opbouwfiches (PDF)'}</button>
-        {schrijven && <button className="fm-knop" disabled={bezig === 'link'} onClick={ploegLink}>{bezig === 'link' ? 'Link maken…' : link ? 'Link gekopieerd' : 'Link voor de opbouwploeg'}</button>}
-        {link && <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Link voor de opbouwploeg" />}
-        <div className="fm-kop" style={{ marginTop: 6 }}>Drukker en grafische dienst</div>
-        <button className="fm-knop" disabled={!waar.size} onClick={drukCsv}>Drukorder · Excel</button>
-        <button className="fm-knop" disabled={bezig === 'drukpdf' || !waar.size} onClick={drukPdf}>{bezig === 'drukpdf' ? 'PDF maken…' : 'Drukorder · PDF'}</button>
-        {concepten.length > 0 && <button className="fm-knop" disabled={bezig === 'pdf'} onClick={naarGrafisch}>{bezig === 'pdf' ? 'PDF maken…' : `Naar grafische dienst · ${concepten.length} ${concepten.length === 1 ? 'concept' : 'concepten'} (PDF 1:10)`}</button>}
+        <div className="fm-kop">Exports<Info>Drukorder (PDF en Excel), opbouwfiches (PDF en link voor de ploeg) en de PDF voor de grafische dienst staan in het overzicht Waar hangt wat, en in de projectfiche onder Branding.</Info></div>
+        <button type="button" className="fm-knop" onClick={() => setGroot(true)}>Drukorder en opbouwfiches</button>
+        {heeftModule('fiche') && <a className="fm-knop" href={`/maps/${plan.id}/fiche?tab=branding`} style={{ textAlign: 'center', textDecoration: 'none' }}>In de projectfiche</a>}
         {fout && <div className="fm-melding fout">{fout}</div>}
       </div>
     </div>

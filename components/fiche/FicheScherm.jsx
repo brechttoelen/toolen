@@ -19,6 +19,7 @@ import TabBudget from './TabBudget';
 import TabContacten from './TabContacten';
 import { TabLocaties } from './TabLocaties';
 import TabMobiliteit from './TabMobiliteit';
+import TabBranding from './TabBranding';
 import TabWater from './TabWater';
 import TabIt from './TabIt';
 import { TabOverzicht, TabNotitiesPagina, TabInfo, ALLE_TABS } from './TabOverig';
@@ -54,7 +55,7 @@ export default function FicheScherm({ planId }) {
   const { plan, event } = f;
   const verborgen = new Set(plan.instellingen?.fiche?.verborgen_tabs || []);
   const notOpen = (f.d.notities || []).filter((n) => !n.klaar).length;
-  const tabs = ALLE_TABS.filter(([k]) => !verborgen.has(k) && !(f.tabsUit || []).includes(k) && (k !== 'budget' || f.financieel) && (k !== 'stroom' || heeftModule('stroom')) && (k !== 'crew' || (heeftModule('crewdesk') && (f.items.some((i) => i.velden?.post) || !!plan.instellingen?.crew))));
+  const tabs = ALLE_TABS.filter(([k]) => !verborgen.has(k) && !(f.tabsUit || []).includes(k) && (k !== 'budget' || f.financieel) && (k !== 'stroom' || heeftModule('stroom')) && (k !== 'branding' || heeftModule('branding')) && (k !== 'crew' || (heeftModule('crewdesk') && (f.items.some((i) => i.velden?.post) || !!plan.instellingen?.crew))));
   const w = wedstrijd(plan);
   const pers = opId(f.d.personen);
   const team = (f.d.site_rollen || []).filter((r) => r.rol).slice(0, 3).map((r) => `${r.rol.toLowerCase()} ${pers.get(r.persoon_id)?.naam || ''}`.trim());
@@ -104,6 +105,7 @@ export default function FicheScherm({ planId }) {
       {actief === 'crew' && <TabCrew f={f} />}
       {actief === 'water' && <TabWater f={f} />}
       {actief === 'it' && <TabIt f={f} />}
+      {actief === 'branding' && <TabBranding f={f} />}
       {actief === 'notities' && <TabNotitiesPagina f={f} naar={naar} />}
       {actief === 'info' && <TabInfo f={f} />}
       {f.melding && <div className="pf-toast" role="status">{f.melding}</div>}
