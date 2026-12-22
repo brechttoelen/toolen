@@ -647,6 +647,13 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
     if (i == null) { if (!meer) setSel([]); return; }
     setSel((s0) => (meer ? (s0.includes(i) ? s0.filter((x) => x !== i) : [...s0, i]) : [i]));
   };
+  // De hele constructie op de kaart draaien rond haar midden (de stukken liggen vast tegenover de ankerlijn: enkel die draait).
+  const draaiOpKaart = (graden) => {
+    if (!stukken.length) return;
+    const ms = stukken.map(middenVan); const c = [ms.reduce((a, p) => a + p[0], 0) / ms.length, ms.reduce((a, p) => a + p[1], 0) / ms.length];
+    const dr = rad(graden); const co = Math.cos(dr); const si = Math.sin(dr);
+    zetT(t0, pts.map((p) => { const d = [p[0] - c[0], p[1] - c[1]]; return [Math.round((c[0] + d[0] * co - d[1] * si) * 1000) / 1000, Math.round((c[1] + d[0] * si + d[1] * co) * 1000) / 1000]; }));
+  };
   const wijzigSel = (fn) => { if (!gekozen.length) return; const m = new Map(fn(gekozen).map((x) => [x.id, x])); bewaar(stukken.map((x) => m.get(x.id) || x)); };
   const weg = () => { if (!gekozen.length) return; const ids = new Set(sel); bewaar(stukken.filter((x) => !ids.has(x.i))); setSel([]); };
   const zetLengte = (F, L) => { const r = rekTruss(stukken, F, L, B2 * 2, lengtes); if (!r) return; if (r.fout) { setTip(r.fout); return; } bewaar(r.lijst, r.erbij); };
@@ -736,7 +743,12 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
           <div className="fm-sub">{plaats ? 'Klik om te plaatsen' : 'Kies Legger of Staander en een lengte'}<Info>{plaats ? 'S = legger of staander · R = draaien · Enter of Esc = stoppen.' : 'Wijs langs een uiteinde in de richting die je wil: verder, een hoek, omhoog of omlaag. Hoekblokken en baseplates komen er vanzelf bij.'}</Info></div>
         </aside>
         <div className="fm-ws-zicht">
-          {beeld && drieP && <div style={{ position: 'absolute', inset: 0, zIndex: 5, background: '#EEF1F4' }}><DrieGL prims={drieP} kaart={kaartVan(it)} /></div>}
+          {beeld && drieP && <div style={{ position: 'absolute', inset: 0, zIndex: 5, background: '#EEF1F4' }}><DrieGL prims={drieP} kaart={kaartVan(it)} />
+            {schrijven && kaartVan(it) && (
+              <div className="fm-segment" role="group" aria-label="Draaien op de kaart" onPointerDown={(e) => e.stopPropagation()} style={{ position: 'absolute', top: 10, left: '50%', transform: 'translateX(-50%)', width: 'auto', zIndex: 6, background: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,.15)' }}>
+                {[[15, '↺ 15°'], [1, '↺ 1°'], [-1, '↻ 1°'], [-15, '↻ 15°']].map(([g, t]) => <button key={g} type="button" title={g > 0 ? 'Tegen de klok in draaien op de kaart' : 'Met de klok mee draaien op de kaart'} onClick={() => draaiOpKaart(g)}>{t}</button>)}
+              </div>
+            )}</div>}
           <Zicht maatK={schrijven && maatKader && !plaats && !tekenD ? { K: maatKader, vb: maatVb } : null} onKader={(as, w, klaar) => { if (!klaar) { setMaatVb({ as, waarde: w }); return; } setMaatVb(null); if (Math.abs(w - kaderMaat(maatKader, as)) > 0.01) pasMaat(as, w); }} stukken={stukken} doeken={voorlopigDoek ? [...doekLijst, voorlopigDoek] : doekLijst} doekMap={doekMap} onDoekWijzig={schrijven ? (id, r) => { zetDoeken(doekLijst.map((d) => { if (d.id !== id) return d; const { van, tot, h, ...rest } = d; return { ...rest, ...r, wijze: d.wijze === 'op' ? 'op' : 'in' }; })); setSelDoek(id); } : null} selDoek={trek ? '__trek' : selDoek} tekenDoek={tekenD && schrijven} onTeken={onTeken} onDoekKlik={(id, k) => { if (plaats) return; setSel([]); setSelDoek(id); setDoekKant(k || 'voor'); }} zwart={zwart} hoek={hoek} kantel={kantel} sel={sel} spook={spook} zoom={zoom} vast={!!spook}
             plaatsen={!!plaats && schrijven} onKlik={onKlik} onSleep={onSleep} onDraai={(a, b) => { setHoek(a); setKantel(b); }} onZoom={(k) => setZoom((z) => Math.max(0.2, Math.min(8, z * k)))} passTik={passTik} />
           <div className="fm-ws-hoeken" role="group" aria-label="Kijkhoek">

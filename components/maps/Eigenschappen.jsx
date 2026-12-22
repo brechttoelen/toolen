@@ -1848,7 +1848,7 @@ function DoekPerHek({ item, el, doeken, elementenMap, onWijzig, penseel, onPense
     <div className="fm-veld fm-doekperhek"><span>Doek per hek · {n} hekken<Info>Hekken tellen vanaf het begin van de lijn. Op de kaart staan de nummers bij ver inzoomen.</Info></span>
       <div className="fm-hekstrook" aria-hidden="true">{lijst.map((id, i) => <span key={i} title={`Hek ${i + 1}: ${id ? elementenMap.get(id)?.naam : 'geen doek'}`} style={{ background: id ? kleur(id) : '#ffffff', borderColor: id ? kleur(id) : '#B9BCC1' }} />)}</div>
       <div className="fm-doekrij">
-        <DoekKnop doeken={doeken} waarde={kies || null} drager="hek" planId={item.plan_id} titel="Doek voor deze hekken" onKies={(id) => { setKies(id || ''); if (actief) onPenseel({ ...penseel, doekId: id || '' }); }} />
+        <DoekKnop doeken={doeken} waarde={kies || null} drager="hek" afmeting={elementenMap.get(kies)?.eigenschappen?.afmeting || (Number(el?.eenheid_m) > 0 ? `${Math.round(Number(el.eenheid_m) * 100 - 10)} × 175 cm` : null)} planId={item.plan_id} titel="Doek voor deze hekken" onKies={(id) => { setKies(id || ''); if (actief) onPenseel({ ...penseel, doekId: id || '' }); }} />
       </div>
       <div className="fm-doekrij">
         <span className="fm-segment" style={{ width: 'auto' }}>

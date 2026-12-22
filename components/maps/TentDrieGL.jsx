@@ -328,7 +328,7 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
   const [foto, setFoto] = useState(() => (kaart ? kaartOnderAan() : false)); const [fotoStaat, setFotoStaat] = useState('');
   useEffect(() => {
     const a = api.current; if (!klaar || !a) return;
-    const weg0 = () => { if (a.foto) { a.scene.remove(a.foto); a.foto.material.map?.dispose(); a.foto.material.dispose(); a.foto.geometry.dispose(); a.foto = null; } a.scene.children.forEach((o) => { if (o.name === 'raster') o.visible = true; }); a.teken(); };
+    const weg0 = () => { if (a.foto) { a.scene.remove(a.foto); a.foto.traverse((o) => { o.material?.map?.dispose(); o.material?.dispose(); o.geometry?.dispose(); }); a.foto = null; } a.scene.children.forEach((o) => { if (o.name === 'raster') o.visible = true; }); a.teken(); };
     if (!kaart?.o || !foto || !a.groep) { weg0(); setFotoStaat(''); return; }
     let weg = false; setFotoStaat('laden');
     const box = new a.T.Box3().setFromObject(a.groep); const c = box.getCenter(new a.T.Vector3()); const r = Math.max(4, box.getSize(new a.T.Vector3()).length() / 2);
@@ -338,8 +338,14 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
       if (!res) { weg0(); setFotoStaat('geen'); return; }
       const T = a.T; weg0();
       const tx = new T.CanvasTexture(res.doek); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8;
-      const m = new T.Mesh(new T.PlaneGeometry(res.S, res.S), new T.MeshStandardMaterial({ map: tx, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 8 }));
-      m.rotation.x = -Math.PI / 2; m.position.set(res.cx, 0.003, -res.cy); m.receiveShadow = true; m.renderOrder = -1; m.name = 'luchtfoto';
+      // De foto in zijn eigen kleuren (geen licht, mist of tooncurve erop, anders wordt hij wit en wazig);
+      // de schaduw van de constructie komt er apart op.
+      const m = new T.Group(); m.name = 'luchtfoto'; m.position.set(res.cx, 0, -res.cy);
+      const vlak = new T.Mesh(new T.PlaneGeometry(res.S, res.S), new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 8 }));
+      vlak.rotation.x = -Math.PI / 2; vlak.position.y = 0.003; vlak.renderOrder = -2;
+      const schaduw = new T.Mesh(new T.PlaneGeometry(res.S, res.S), new T.ShadowMaterial({ opacity: 0.32, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }));
+      schaduw.rotation.x = -Math.PI / 2; schaduw.position.y = 0.004; schaduw.receiveShadow = true; schaduw.renderOrder = -1;
+      m.add(vlak, schaduw);
       a.scene.add(m); a.foto = m; a.scene.children.forEach((o) => { if (o.name === 'raster') o.visible = false; });
       setFotoStaat(''); a.teken();
     }).catch(() => { if (!weg) setFotoStaat('geen'); });
