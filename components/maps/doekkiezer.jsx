@@ -88,14 +88,14 @@ export function DoekTegels({ doeken = [], drager = null, afmeting = null, waarde
         {lijst.map(({ d, b }) => {
           const n = telling ? telling(d.id) : null;
           return (
-            <div key={d.id} style={{ position: 'relative', display: 'grid' }}>
+            <div key={d.id} style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
               <button type="button" className={`fm-dk-tegel${waarde === d.id ? ' aan' : ''}`} disabled={!schrijven} title={d.naam} onClick={() => onKies?.(d.id, d)}
                 draggable={sleep && schrijven} onDragStart={sleep ? (e) => { e.dataTransfer.setData('text/fm-doek', d.id); e.dataTransfer.effectAllowed = 'copy'; } : undefined}>
                 <Beeld d={d} />
                 <b>{d.naam}</b>
                 <small>{[b.naam, d.eigenschappen?.afmeting, isConcept(d) ? 'concept' : null, n != null ? (n ? `${n}× op plan` : 'niet gebruikt') : null].filter(Boolean).join(' · ')}</small>
               </button>
-              {isConcept(d) && schrijven && <span style={{ position: 'absolute', top: 4, right: 4, display: 'flex', gap: 4 }}><ConceptBewerkKnop d={d} tekst="Bewerken" afmeting={afmeting} metKopie /></span>}
+              {isConcept(d) && schrijven && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 4 }}><ConceptBewerkKnop d={d} tekst="Bewerken" afmeting={afmeting} metKopie knopStijl={{ width: '100%', justifyContent: 'center', padding: '0 4px', fontSize: 12, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} /></div>}
             </div>
           );
         })}
