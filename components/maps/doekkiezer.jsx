@@ -98,7 +98,7 @@ export function DoekTegels({ doeken = [], drager = null, afmeting = null, waarde
           {lijst.map(({ d, b }) => { const aan = waarde === d.id; const n = telling ? telling(d.id) : null; return (
             <div key={d.id} style={{ display: 'flex', gap: 4, alignItems: 'stretch' }}>
             <button type="button" role="option" aria-selected={aan} disabled={!schrijven} onClick={() => onKies?.(d.id, d)}
-              onMouseEnter={(e) => { const r = e.currentTarget.getBoundingClientRect(); setGroot({ d, x: r.right + 10, y: r.top }); }} onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); setGroot({ d, x: r.right + 10, y: r.top }); }} onBlur={() => setGroot(null)}
+              onMouseEnter={(e) => { const r = (e.currentTarget.parentElement || e.currentTarget).getBoundingClientRect(); setGroot({ d, x: r.right + 12, y: r.top }); }} onFocus={(e) => { const r = (e.currentTarget.parentElement || e.currentTarget).getBoundingClientRect(); setGroot({ d, x: r.right + 12, y: r.top }); }} onBlur={() => setGroot(null)}
               draggable={sleep && schrijven} onDragStart={sleep ? (e) => { e.dataTransfer.setData('text/fm-doek', d.id); e.dataTransfer.effectAllowed = 'copy'; } : undefined}
               style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '5px 6px', border: aan ? '2px solid #175CD3' : '1px solid #E4E7EC', background: aan ? '#EFF8FF' : '#fff', textAlign: 'left', font: 'inherit', cursor: 'pointer', minWidth: 0 }}>
               <span style={{ width: 52, flex: 'none' }}><Beeld d={d} /></span>
