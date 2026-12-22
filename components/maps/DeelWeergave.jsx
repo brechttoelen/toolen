@@ -183,6 +183,8 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
   }, [data, momentIds]);
   // Link van een leverancier met het hele plan: zijn materiaal stuk per stuk, per soort (klik = inzoomen op dat stuk).
   const levAlles = !!(data?.link?.opties?.leverancier && data.link.opties.leverancier_alles);
+  // Losse IT-items (zonder bibliotheekelement) per soort in de lijst van de leverancier.
+  const IT_NAAM = { box: 'Netwerkbox', ap: 'Access point', aplijn: "AP's langs een lijn", camera: 'Camera', kabel: 'Netwerkkabel' };
   const levGroepen = useMemo(() => {
     if (!levAlles) return [];
     const lev = data.link.opties.leverancier;
@@ -190,9 +192,9 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
     const lagen = new Map((data.lagen || []).map((l) => [l.id, l.naam]));
     const per = new Map();
     for (const i of data.items || []) {
-      if (i.herkomst !== lev || !i.element_id || i.velden?.binnen) continue;
+      if (i.herkomst !== lev || i.velden?.binnen) continue;
       // "(Triledgy)" achter de naam is overbodig in de lijst van Triledgy zelf.
-      const naam = (els.get(i.element_id)?.naam || 'Materiaal').replace(new RegExp(`\\s*\\(${lev.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)\\s*$`, 'i'), '');
+      const naam = (els.get(i.element_id)?.naam || IT_NAAM[i.velden?.it?.soort] || i.naam || 'Materiaal').replace(new RegExp(`\\s*\\(${lev.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)\\s*$`, 'i'), '');
       if (!per.has(naam)) per.set(naam, []);
       per.get(naam).push(i);
     }
@@ -372,7 +374,7 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
     });
     map.getSource('fm-binnen')?.setData({ type: 'FeatureCollection', features: bf });
     const levPin = data?.link?.opties?.leverancier || '';
-    const pins = !levPin ? [] : items.filter((x) => x.herkomst === levPin && x.element_id && !x.velden?.binnen && !verborgen.has(x.laag_id) && (!momentIds || !momentIds.size || momentIds.has(x.id))).map((x) => {
+    const pins = !levPin ? [] : items.filter((x) => x.herkomst === levPin && !x.velden?.binnen && !verborgen.has(x.laag_id) && (!momentIds || !momentIds.size || momentIds.has(x.id))).map((x) => {
       const k = bbox([x.geometrie]);
       return { type: 'Feature', geometry: { type: 'Point', coordinates: x.parameters?.midden || [(k[0] + k[2]) / 2, (k[1] + k[3]) / 2] }, properties: { id: x.id } };
     });
