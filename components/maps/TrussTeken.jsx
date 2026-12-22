@@ -278,17 +278,14 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
             const id = dk[doekKant] || null; const o = id ? ontwerpen.find((x) => x.id === id) : null; const n = doekLijst.findIndex((d) => d.id === dk.id) + 1;
             const zet1 = (v) => zetDoeken(doekLijst.map((d) => (d.id === dk.id ? { ...d, [doekKant]: v } : d)));
             return (
-              <div className="fm" onPointerDown={(e) => e.stopPropagation()} style={{ position: 'absolute', left: '50%', bottom: 44, transform: 'translateX(-50%)', zIndex: 6, background: '#fff', border: '1px solid #D0D5DD', boxShadow: '0 6px 20px rgba(16,24,40,.18)', padding: 10, display: 'flex', alignItems: 'center', gap: 10, maxWidth: 'calc(100% - 24px)' }}>
-                <span style={{ width: 72, height: 40, flex: 'none', background: o?.eigenschappen?.beeld ? `center / contain no-repeat url("${publiekeUrl(o.eigenschappen.beeld)}") #F2F4F7` : (o?.eigenschappen?.kleur || '#F2F4F7'), border: '1px solid #E4E7EC' }} />
-                <span style={{ minWidth: 0, maxWidth: 240 }}>
-                  <b style={{ display: 'block', fontSize: 14 }}>Doek {n}{dkNu ? ` · ${getal(dkNu.s1 - dkNu.s0)} × ${getal(dkNu.z1 - dkNu.z0)} m` : ''}</b>
-                  <small style={{ display: 'block', color: '#475467', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{doekKant === 'achter' ? 'Achterkant' : 'Voorkant'}: {ontwNaam(id)}</small>
-                </span>
-                <span className="fm-segment" style={{ width: 'auto' }}>{[['voor', 'Voor'], ['achter', 'Achter']].map(([k, t]) => <button key={k} type="button" className={doekKant === k ? 'aan' : ''} onClick={() => setDoekKant(k)}>{t}</button>)}</span>
-                {o && isConcept(o) && <ConceptBewerkKnop d={o} schrijven={schrijven} afmeting={dkAfm} tekst="Ontwerp bewerken" />}
-                {schrijven && ontw && ontw !== id && <button type="button" className="fm-knop klein zwart" title="Het ontwerp dat links gekozen is" onClick={() => { if (id && !window.confirm(`${ontwNaam(id)} vervangen door ${ontwNaam(ontw)}?`)) return; zet1(ontw); }}>{id ? 'Vervangen door gekozen' : 'Gekozen ontwerp erop'}</button>}
-                {schrijven && <DoekKnop doeken={ontwerpen} waarde={id} drager="truss" afmeting={dkAfm} planId={it.plan_id} schrijven={schrijven} titel="Ander ontwerp" geenLabel="Geen ontwerp" onKies={(v) => { if (id && v !== id && !window.confirm(`${ontwNaam(id)} vervangen door ${ontwNaam(v)}?`)) return; zet1(v || null); }} />}
-                <button type="button" className="fm-sluit" aria-label="Doek loslaten" onClick={() => setSelDoek(null)}><Icoon naam="sluit" maat={14} /></button>
+              <div className="fm" onPointerDown={(e) => e.stopPropagation()} style={{ position: 'absolute', left: '50%', bottom: 44, transform: 'translateX(-50%)', zIndex: 6, background: '#fff', border: '1px solid #D0D5DD', boxShadow: '0 6px 20px rgba(16,24,40,.18)', padding: 12, display: 'flex', flexDirection: 'column', gap: 8, width: 380, maxWidth: 'calc(100% - 24px)', boxSizing: 'border-box' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <b style={{ flex: 1, fontSize: 15 }}>Doek {n}{dkNu ? ` · ${getal(dkNu.s1 - dkNu.s0)} × ${getal(dkNu.z1 - dkNu.z0)} m` : ''}</b>
+                  <span className="fm-segment" style={{ width: 'auto' }}>{[['voor', 'Voorkant'], ['achter', 'Achterkant']].map(([k, t]) => <button key={k} type="button" className={doekKant === k ? 'aan' : ''} onClick={() => setDoekKant(k)}>{t}</button>)}</span>
+                  <button type="button" className="fm-sluit" aria-label="Doek loslaten" onClick={() => setSelDoek(null)}><Icoon naam="sluit" maat={14} /></button>
+                </div>
+                <DoekKnop doeken={ontwerpen} waarde={id} drager="truss" afmeting={dkAfm} planId={it.plan_id} schrijven={schrijven} titel={`Ontwerp voor de ${doekKant === 'achter' ? 'achterkant' : 'voorkant'}`} geenLabel="Wit canvas" onKies={(v) => { if (id && v !== id && !window.confirm(`${ontwNaam(id)} vervangen door ${ontwNaam(v)}?`)) return; zet1(v || null); }} />
+                {schrijven && ontw && ontw !== id && <button type="button" className="fm-knop zwart" onClick={() => { if (id && !window.confirm(`${ontwNaam(id)} vervangen door ${ontwNaam(ontw)}?`)) return; zet1(ontw); }}>{id ? `Vervangen door ${ontwNaam(ontw)}` : `${ontwNaam(ontw)} erop zetten`}</button>}
               </div>
             );
           })()}

@@ -114,9 +114,9 @@ export function useLuchtfoto(it, stukken) {
 // Balk bovenaan het beeld: luchtfoto aan/uit en de constructie op de kaart draaien.
 export function KaartBalk({ foto, setFoto, staat = '', onDraai = null }) {
   return (
-    <div className="fm-segment" role="group" aria-label="Luchtfoto en draaien op de kaart" onPointerDown={(e) => e.stopPropagation()} style={{ position: 'absolute', top: 10, left: 10, width: 'auto', zIndex: 6, background: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,.15)' }}>
+    <div className="fm-segment" role="group" aria-label="Luchtfoto en draaien op de kaart" onPointerDown={(e) => e.stopPropagation()} style={{ position: 'absolute', top: 10, left: 10, width: 'auto', maxWidth: 'calc(100% - 330px)', flexWrap: 'wrap', zIndex: 6, background: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,.15)' }}>
       <button type="button" className={foto ? 'aan' : ''} aria-pressed={foto} title={staat === 'geen' ? 'Geen luchtfoto voor deze plek' : 'De luchtfoto van de plek onder de constructie'} onClick={() => setFoto(!foto)}>{staat === 'laden' && foto ? 'Luchtfoto…' : staat === 'geen' && foto ? 'Geen luchtfoto' : 'Luchtfoto'}</button>
-      {onDraai && [[15, '↺ 15°'], [1, '↺ 1°'], [-1, '↻ 1°'], [-15, '↻ 15°']].map(([g, tk]) => <button key={g} type="button" title={g > 0 ? 'Op de kaart tegen de klok in draaien' : 'Op de kaart met de klok mee draaien'} onClick={() => onDraai(g)}>{tk}</button>)}
+      {onDraai && [[15, '↺15°'], [1, '↺1°'], [-1, '↻1°'], [-15, '↻15°']].map(([g, tk]) => <button key={g} type="button" style={{ padding: '0 8px' }} title={g > 0 ? `${Math.abs(g)}° tegen de klok in draaien op de kaart` : `${Math.abs(g)}° met de klok mee draaien op de kaart`} onClick={() => onDraai(g)}>{tk}</button>)}
     </div>
   );
 }

@@ -107,7 +107,7 @@ export function DoekTegels({ doeken = [], drager = null, afmeting = null, waarde
                 <small style={{ display: 'block', fontSize: 11, color: '#475467', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[b.naam, d.eigenschappen?.afmeting, isConcept(d) ? 'concept' : null, n != null ? (n ? `${n}× op plan` : null) : null].filter(Boolean).join(' · ')}</small>
               </span>
             </button>
-            {isConcept(d) && schrijven && <ConceptBewerkKnop d={d} tekst={<Icoon naam="pen" maat={16} />} label={`${d.naam} bewerken`} afmeting={afmeting} metKopie={false} knopStijl={{ width: 34, padding: 0, justifyContent: 'center' }} />}
+            {isConcept(d) && schrijven && <ConceptBewerkKnop d={d} tekst={<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5 L3.2 10.6 L10.8 3 L13 5.2 L5.4 12.8 Z M9.6 4.2 L11.8 6.4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>} label={`${d.naam} bewerken`} afmeting={afmeting} metKopie={false} knopStijl={{ width: 34, padding: 0, justifyContent: 'center' }} />}
             </div>
           ); })}
           {!lijst.length && <div className="fm-sub" style={{ padding: 8 }}>{z ? 'Niets gevonden.' : 'Nog geen doeken.'}</div>}
