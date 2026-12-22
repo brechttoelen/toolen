@@ -10,6 +10,7 @@ import { publiekeUrl } from './db';
 import { doekRuns, doekKleur, isTotem, isVlag, isVlagHek, isDrape, totemPanelen, TOTEM_ZIJDEN, nadenVan, openingenVanItem, hekBegin } from './stijl';
 import { isWand, wandPlekken, wandPlekNaam } from './framewand';
 import { hekVlaggen } from './branding';
+import { trussStukken } from './trussbouw';
 
 const KANT = { links: 'links', rechts: 'rechts', beide: 'beide kanten', voor: 'voorkant', achter: 'achterkant' };
 const getal = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
@@ -101,6 +102,25 @@ function schets(doc, { x, y, w, h }, f, items, elementenMap) {
       }
       const b0 = P(naden[0].p); doc.setFillColor(18, 183, 106); doc.circle(b0[0], b0[1], 1.4, 'F'); doc.setFontSize(7); doc.setFont('helvetica', 'bold'); doc.setTextColor(6, 118, 71); doc.text('Begin', b0[0] - 2.5, b0[1] - 2.5, { align: 'right' });
     } catch { lijn(g.coordinates, 1.4, [180, 35, 24]); }
+  } else if (g.type === 'LineString' && f.it.velden?.truss?.stukken?.length && !f.it.velden?.binnen?.lokaal) {
+    // Truss: bovenaanzicht van de stukken, de doeken in hun kleur met hun nummer (zoals in de tabel).
+    try {
+      const cc = g.coordinates; const o = cc[0]; const kxo = 111320 * Math.cos((o[1] * Math.PI) / 180);
+      const pts = cc.map((p) => [(p[0] - o[0]) * kxo, (p[1] - o[1]) * ky]);
+      const ll = (q) => [o[0] + q[0] / kxo, o[1] + q[1] / ky];
+      const st = trussStukken(pts, f.it);
+      doc.setDrawColor(130, 138, 150); doc.setLineWidth(0.8);
+      for (const x of st) { if (x.op) { const p = P(ll(x.a)); doc.setFillColor(130, 138, 150); doc.rect(p[0] - 0.8, p[1] - 0.8, 1.6, 1.6, 'F'); } else { const a = P(ll(x.a)); const b = P(ll(x.e)); doc.line(a[0], a[1], b[0], b[1]); } }
+      (f.it.velden.truss.doeken || []).forEach((d, k) => {
+        const x = st.find((q) => q.id === d.stuk) || null; if (!x || x.op) return;
+        const u = [Math.cos(x.r), Math.sin(x.r)];
+        const q0 = Number(d.s0) || 0; const q1 = d.s1 != null ? Number(d.s1) : x.L;
+        const A = [x.a[0] + u[0] * q0, x.a[1] + u[1] * q0]; const B = [x.a[0] + u[0] * q1, x.a[1] + u[1] * q1];
+        const id = d.voor || d.achter; const de = id ? elementenMap.get(id) : null;
+        const a = P(ll(A)); const b = P(ll(B)); doc.setDrawColor(...(de ? rgb(doekKleur(de)) : [152, 162, 179])); doc.setLineWidth(2.2); doc.line(a[0], a[1], b[0], b[1]);
+        const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; doc.setFillColor(16, 24, 40); doc.circle(m[0], m[1], 2.3, 'F'); doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(255, 255, 255); doc.text(String(k + 1), m[0], m[1] + 0.9, { align: 'center' });
+      });
+    } catch { lijn(g.coordinates, 1.4, [180, 35, 24]); }
   } else if (g.type === 'LineString') lijn(g.coordinates, 1.4, [180, 35, 24]);
   else if (g.type === 'Polygon') { lijn(g.coordinates[0], 1.2, [180, 35, 24]); }
   else if (g.type === 'Point') { const p = P(g.coordinates); doc.setFillColor(180, 35, 24); doc.circle(p[0], p[1], 2, 'F'); }
@@ -128,7 +148,9 @@ async function blad(doc, f, { items, elementenMap, plan, link }) {
   if (link) { try { const qr = await QRCode.toDataURL(link, { margin: 0, width: 300 }); doc.addImage(qr, 'PNG', W - M - 28, 12, 28, 28); doc.link(W - M - 28, 12, 28, 28, { url: link }); doc.setFontSize(6.5); doc.setTextColor(71, 84, 103); doc.text('Live op de gsm', W - M - 14, 43, { align: 'center' }); } catch { /* zonder QR */ } }
   y = Math.max(y + 6, 48);
   schets(doc, { x: M, y, w: W - 2 * M, h: 95 }, f, items, elementenMap);
-  y += 102;
+  y += 99;
+  if (f.it.velden?.stelling) { doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(71, 84, 103); doc.text('Welk doek waar op de stelling: de nummers staan op het doekenblad van de stellingbouwer (Documenten › Doeken).', M, y + 1); }
+  y += 3;
   // Tabel: plek, kant, beeld, ontwerp, maat, gehangen.
   const kol = [M, M + 26, M + 50, M + 86, M + 146, M + 166]; // plek, kant, doek, ontwerp, maat, gehangen (tot W - M)
   doc.setFillColor(242, 244, 247); doc.rect(M, y, W - 2 * M, 7, 'F');
