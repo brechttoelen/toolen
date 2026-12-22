@@ -408,9 +408,11 @@ export function Zicht({ stukken, doeken = [], doekMap = new Map(), selDoek = nul
     const r0 = ref.current?.getBoundingClientRect(); if (!r0) return;
     const muisWiel = !e.ctrlKey && e.deltaMode === 1 || (!e.ctrlKey && e.deltaX === 0 && Math.abs(e.deltaY) >= 50 && Number.isInteger(e.deltaY));
     if (!e.ctrlKey && !muisWiel) { setSchuif((q) => [q[0] - e.deltaX, q[1] - e.deltaY]); return; }
-    const k = e.ctrlKey ? Math.exp(-e.deltaY * 0.01) : e.deltaY < 0 ? 1.1 : 1 / 1.1;
+    const k0 = e.ctrlKey ? Math.exp(-e.deltaY * 0.01) : e.deltaY < 0 ? 1.1 : 1 / 1.1;
+    // Zelfde grenzen als de bouwer (0,2–8): aan de grens niet verder verschuiven, anders loopt het beeld weg.
+    const z0 = zoom || 1; const k = Math.max(0.2, Math.min(8, z0 * k0)) / z0; if (Math.abs(k - 1) < 1e-6) return;
     const px = e.clientX - r0.left - maat.w / 2; const py = e.clientY - r0.top - maat.h / 2;
-    setSchuif((q) => [px - (px - q[0]) * k, py - (py - q[1]) * k]); onZoom(k);
+    setSchuif((q) => [px - (px - q[0]) * k, py - (py - q[1]) * k]); onZoom(k0);
   };
   return (
     <div ref={ref} className={`fm-wz${mini ? ' mini' : ''}${spook || tekenDoek ? ' plaats' : ''}`} onPointerDown={mini && !onDraai ? undefined : start} onPointerMove={mini && !onDraai ? undefined : beweeg} onPointerUp={mini && !onDraai ? undefined : los} onWheel={onZoom ? wiel : undefined} onContextMenu={(e) => e.preventDefault()}>

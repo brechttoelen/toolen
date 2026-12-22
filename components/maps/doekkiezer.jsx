@@ -61,7 +61,8 @@ function Beeld({ d, groot = false }) {
 }
 
 // Tegels om een doek te kiezen. strook = vast in het scherm (compacter), anders in een venster.
-export function DoekTegels({ doeken = [], drager = null, afmeting = null, waarde = null, onKies, planId = null, schrijven = true, geenLabel = 'Geen doek', metGeen = true, strook = false, telling = null, onNieuw = null, sleep = false, uitleg = null }) {
+export function DoekTegels({ doeken = [], drager = null, afmeting = null, waarde = null, onKies, planId = null, schrijven = true, geenLabel = 'Geen doek', metGeen = true, strook = false, telling = null, onNieuw = null, sleep = false, uitleg = null, rijen = false }) {
+  const [groot, setGroot] = useState(null); // { d, x, y } voorbeeld bij hoveren (rijen)
   const ev = usePlanEvent(planId); const ik = useIk();
   const [zoek, setZoek] = useState(''); const [map, setMap] = useState('alle'); const [alleSoorten, setAlleSoorten] = useState(!drager);
   const [nieuw, setNieuw] = useState(false);
@@ -70,7 +71,9 @@ export function DoekTegels({ doeken = [], drager = null, afmeting = null, waarde
   const tel = (k) => metBereik.filter((x) => soortOk(x.d) && (k === 'alle' || x.b.k === k)).length;
   const z = zoek.trim().toLowerCase();
   const lijst = metBereik.filter((x) => soortOk(x.d) && (map === 'alle' || x.b.k === map) && (!z || `${x.d.naam} ${x.d.eigenschappen?.afmeting || ''}`.toLowerCase().includes(z)))
-    .sort((a, b) => (a.d.id === waarde ? -1 : b.d.id === waarde ? 1 : 0) || ({ event: 0, org: 1, toolen: 2 }[a.b.k] - { event: 0, org: 1, toolen: 2 }[b.b.k]) || a.d.naam.localeCompare(b.d.naam, 'nl', { numeric: true }));
+    
+    // Vaste volgorde (niet het gekozen doek vooraan): anders springt de lijst bij elke keuze.
+    .sort((a, b) => ({ event: 0, org: 1, toolen: 2 }[a.b.k] - { event: 0, org: 1, toolen: 2 }[b.b.k]) || a.d.naam.localeCompare(b.d.naam, 'nl', { numeric: true }));
   const mappen = [['alle', 'Alle'], ['event', ev ? ev.naam : 'Dit event'], ['org', 'Organisatie'], ['toolen', 'Toolen']].filter(([k]) => k === 'alle' || tel(k) > 0 || (k === 'event' && ev));
   return (
     <div className={`fm-dk${strook ? ' strook' : ''}`}>
@@ -78,12 +81,47 @@ export function DoekTegels({ doeken = [], drager = null, afmeting = null, waarde
         <input type="search" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Zoek een doek" aria-label="Zoek een doek" />
         {schrijven && heeftModule('branding') && <button type="button" className="fm-knop klein zwart" onClick={() => setNieuw(true)}>Nieuw doek</button>}
       </div>
-      <div className="fm-dk-filter" role="group" aria-label="Bereik">
+      {rijen && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <select value={map} onChange={(e) => setMap(e.target.value)} aria-label="Bereik" style={{ flex: 1, minWidth: 0 }}>{mappen.map(([k, n]) => <option key={k} value={k}>{n} · {tel(k)}</option>)}</select>
+          {drager && <label className="fm-dk-soorten" style={{ whiteSpace: 'nowrap' }}><input type="checkbox" checked={alleSoorten} onChange={(e) => setAlleSoorten(e.target.checked)} />Andere soorten</label>}
+        </div>
+      )}
+      {!rijen && <div className="fm-dk-filter" role="group" aria-label="Bereik">
         {mappen.map(([k, n]) => <button key={k} type="button" aria-pressed={map === k} className={map === k ? 'aan' : ''} onClick={() => setMap(k)}>{n} · {tel(k)}</button>)}
         {drager && <label className="fm-dk-soorten"><input type="checkbox" checked={alleSoorten} onChange={(e) => setAlleSoorten(e.target.checked)} />Andere soorten</label>}
-      </div>
+      </div>}
       {uitleg && <div className="fm-sub">{uitleg}</div>}
-      <div className="fm-dk-tegels">
+      {rijen && (
+        <div role="listbox" aria-label="Doeken" style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 420, overflowY: 'auto' }} onMouseLeave={() => setGroot(null)}>
+          {metGeen && <button type="button" role="option" aria-selected={!waarde} disabled={!schrijven} onClick={() => onKies?.(null)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 6px', border: !waarde ? '2px solid #175CD3' : '1px solid #E4E7EC', background: '#fff', textAlign: 'left', font: 'inherit', cursor: 'pointer' }}><span className="fm-dk-beeld leeg" style={{ width: 52, flex: 'none' }} /><b style={{ fontSize: 13 }}>{geenLabel}</b></button>}
+          {lijst.map(({ d, b }) => { const aan = waarde === d.id; const n = telling ? telling(d.id) : null; return (
+            <div key={d.id} style={{ display: 'flex', gap: 4, alignItems: 'stretch' }}>
+            <button type="button" role="option" aria-selected={aan} disabled={!schrijven} onClick={() => onKies?.(d.id, d)}
+              onMouseEnter={(e) => { const r = e.currentTarget.getBoundingClientRect(); setGroot({ d, x: r.right + 10, y: r.top }); }} onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); setGroot({ d, x: r.right + 10, y: r.top }); }} onBlur={() => setGroot(null)}
+              draggable={sleep && schrijven} onDragStart={sleep ? (e) => { e.dataTransfer.setData('text/fm-doek', d.id); e.dataTransfer.effectAllowed = 'copy'; } : undefined}
+              style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '5px 6px', border: aan ? '2px solid #175CD3' : '1px solid #E4E7EC', background: aan ? '#EFF8FF' : '#fff', textAlign: 'left', font: 'inherit', cursor: 'pointer', minWidth: 0 }}>
+              <span style={{ width: 52, flex: 'none' }}><Beeld d={d} /></span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <b style={{ display: 'block', fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.naam}</b>
+                <small style={{ display: 'block', fontSize: 11, color: '#475467', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[b.naam, d.eigenschappen?.afmeting, isConcept(d) ? 'concept' : null, n != null ? (n ? `${n}× op plan` : null) : null].filter(Boolean).join(' · ')}</small>
+              </span>
+            </button>
+            {isConcept(d) && schrijven && <ConceptBewerkKnop d={d} tekst="Bewerken" afmeting={afmeting} metKopie={false} knopStijl={{ height: '100%', padding: '0 8px', fontSize: 12 }} />}
+            </div>
+          ); })}
+          {!lijst.length && <div className="fm-sub" style={{ padding: 8 }}>{z ? 'Niets gevonden.' : 'Nog geen doeken.'}</div>}
+          {groot && typeof document !== 'undefined' && createPortal(
+            <div className="fm" style={{ position: 'fixed', left: Math.min(groot.x, window.innerWidth - 440), top: Math.max(8, Math.min(groot.y - 40, window.innerHeight - 330)), width: 420, zIndex: 4000, background: '#fff', border: '1px solid #D0D5DD', boxShadow: '0 8px 28px rgba(16,24,40,.22)', padding: 10, pointerEvents: 'none' }}>
+              <div style={{ height: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F2F4F7' }}>
+                {groot.d.eigenschappen?.beeld ? <img src={publiekeUrl(groot.d.eigenschappen.beeld)} alt="" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} /> : <span style={{ width: '60%', height: '50%', background: groot.d.eigenschappen?.kleur || '#98A2B3' }} />}
+              </div>
+              <b style={{ display: 'block', marginTop: 8, fontSize: 14 }}>{groot.d.naam}</b>
+              <small style={{ color: '#475467' }}>{[groot.d.eigenschappen?.afmeting, isConcept(groot.d) ? 'concept' : null].filter(Boolean).join(' · ')}</small>
+            </div>, document.body)}
+        </div>
+      )}
+      {!rijen && <div className="fm-dk-tegels">
         {metGeen && <button type="button" className={`fm-dk-tegel geen${!waarde ? ' aan' : ''}`} disabled={!schrijven} onClick={() => onKies?.(null)}><span className="fm-dk-beeld leeg" /><b>{geenLabel}</b></button>}
         {lijst.map(({ d, b }) => {
           const n = telling ? telling(d.id) : null;
@@ -100,7 +138,7 @@ export function DoekTegels({ doeken = [], drager = null, afmeting = null, waarde
           );
         })}
         {!lijst.length && <div className="fm-sub" style={{ gridColumn: '1 / -1', padding: 8 }}>{z ? 'Niets gevonden.' : drager && !alleSoorten ? `Nog geen ${dragerOp(drager).naam.toLowerCase()}. Voeg er een toe of toon andere soorten.` : 'Nog geen doeken.'}</div>}
-      </div>
+      </div>}
       {nieuw && <NieuwDoekVenster planId={planId} drager={drager || 'hek'} afmeting={afmeting} onSluit={() => setNieuw(false)} onNieuw={(d) => { setNieuw(false); onNieuw?.(d); onKies?.(d.id, d); }} />}
     </div>
   );
