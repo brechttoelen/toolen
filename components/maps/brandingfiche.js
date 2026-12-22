@@ -70,18 +70,19 @@ async function beeldData(pad) {
 const rgb = (hex) => { const h = String(hex || '#98A2B3').replace('#', ''); const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 
 // Situatieschets: de omgeving (andere items in grijs), het item zelf in rood, noordpijl en schaal.
-function schets(doc, { x, y, w, h }, f, items, elementenMap) {
+function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = false) {
   const c = middenVan(f.it); if (!c) return;
   const kx = 111320 * Math.cos((c[1] * Math.PI) / 180); const ky = 110574;
-  let ext = 12; try { const b = turf.bbox(f.it.geometrie); ext = Math.max(ext, ((b[2] - b[0]) * kx) / 2, ((b[3] - b[1]) * ky) / 2); } catch { /* punt */ }
-  const halfM = Math.min(250, Math.max(14, ext * 2.4)); const s = Math.min(w / (2 * halfM), h / (2 * halfM * 0.75));
+  let ext = 1.5; try { const b = turf.bbox(f.it.geometrie); ext = Math.max(ext, ((b[2] - b[0]) * kx) / 2, ((b[3] - b[1]) * ky) / 2); } catch { /* punt */ }
+  if (f.it.velden?.truss?.stukken?.length || f.it.velden?.stelling) ext = Math.max(ext, 3.5);
+  const halfM = detail ? Math.max(4, ext * 1.35) : Math.min(300, Math.max(45, ext * 5)); const s = Math.min(w, h) / (2 * halfM);
   const P = (q) => [x + w / 2 + (q[0] - c[0]) * kx * s, y + h / 2 - (q[1] - c[1]) * ky * s];
   const binnen = (p) => p[0] >= x && p[0] <= x + w && p[1] >= y && p[1] <= y + h;
   doc.setFillColor(244, 245, 247); doc.rect(x, y, w, h, 'F');
   // Alles binnen het kader houden (lijnen van de omgeving lopen anders over het blad).
   doc.saveGraphicsState(); doc.rect(x, y, w, h, null); doc.clip(); doc.discardPath();
-  const lijn = (cc, dik, kl) => { doc.setDrawColor(...kl); doc.setLineWidth(dik); for (let i = 0; i < cc.length - 1; i++) { const a = P(cc[i]); const b = P(cc[i + 1]); if (binnen(a) || binnen(b)) doc.line(a[0], a[1], b[0], b[1]); } };
-  for (const o of items) {
+  const lijn = (cc, dik, kl) => { doc.setDrawColor(...kl); doc.setLineWidth(dik); for (let i = 0; i < cc.length - 1; i++) { const a = P(cc[i]); const b = P(cc[i + 1]); if (Math.max(a[0], b[0]) >= x && Math.min(a[0], b[0]) <= x + w && Math.max(a[1], b[1]) >= y && Math.min(a[1], b[1]) <= y + h) doc.line(a[0], a[1], b[0], b[1]); } };
+  for (const o of detail ? [] : items) {
     if (o.id === f.it.id || o.verborgen || !o.geometrie) continue;
     const g = o.geometrie;
     if (g.type === 'LineString') lijn(g.coordinates, 0.35, [190, 196, 204]);
@@ -90,7 +91,11 @@ function schets(doc, { x, y, w, h }, f, items, elementenMap) {
   }
   const g = f.it.geometrie;
   const el = f.el;
-  if (g.type === 'LineString' && Array.isArray(f.it.velden?.doeken) && Number(el?.eenheid_m) > 0) {
+  if (!detail) {
+    // Overzicht: waar het staat, als rode vorm met een kader eromheen.
+    if (g.type === 'LineString') lijn(g.coordinates, 1.6, [180, 35, 24]); else if (g.type === 'Polygon') lijn(g.coordinates[0], 1.4, [180, 35, 24]);
+    const p = P(c); doc.setDrawColor(180, 35, 24); doc.setLineWidth(0.6); doc.circle(p[0], p[1], 5, 'S');
+  } else if (g.type === 'LineString' && Array.isArray(f.it.velden?.doeken) && Number(el?.eenheid_m) > 0) {
     // Heklijn: elk hek in de kleur van zijn doek, met nummers en het begin.
     try {
       const naden = nadenVan(g, el, f.it.parameters?.bogen, openingenVanItem(f.it, el), f.it.parameters?.gat_dicht);
@@ -147,9 +152,12 @@ async function blad(doc, f, { items, elementenMap, plan, link }) {
   const c = middenVan(f.it); if (c) { y += 4.5; doc.text(`${c[1].toFixed(5).replace('.', ',')}° N · ${c[0].toFixed(5).replace('.', ',')}° O`, M, y); }
   if (link) { try { const qr = await QRCode.toDataURL(link, { margin: 0, width: 300 }); doc.addImage(qr, 'PNG', W - M - 28, 12, 28, 28); doc.link(W - M - 28, 12, 28, 28, { url: link }); doc.setFontSize(6.5); doc.setTextColor(71, 84, 103); doc.text('Live op de gsm', W - M - 14, 43, { align: 'center' }); } catch { /* zonder QR */ } }
   y = Math.max(y + 6, 48);
-  schets(doc, { x: M, y, w: W - 2 * M, h: 95 }, f, items, elementenMap);
+  const bw2 = (W - 2 * M - 6) / 2;
+  schets(doc, { x: M, y, w: bw2, h: 95 }, f, items, elementenMap, false);
+  schets(doc, { x: M + bw2 + 6, y, w: bw2, h: 95 }, f, items, elementenMap, true);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(52, 64, 84); doc.text('Waar', M + 2, y + 4); doc.text('Welke plek · nummers zoals in de tabel', M + bw2 + 8, y + 4);
   y += 99;
-  if (f.it.velden?.stelling) { doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(71, 84, 103); doc.text('Welk doek waar op de stelling: de nummers staan op het doekenblad van de stellingbouwer (Documenten › Doeken).', M, y + 1); }
+  if (f.it.velden?.stelling) { doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(71, 84, 103); doc.text('Welk doek waar op de stelling: de nummers staan op het doekenblad uit de stellingbouwer.', M, y + 1); }
   y += 3;
   // Tabel: plek, kant, beeld, ontwerp, maat, gehangen.
   const kol = [M, M + 26, M + 50, M + 86, M + 146, M + 166]; // plek, kant, doek, ontwerp, maat, gehangen (tot W - M)

@@ -79,7 +79,7 @@ function omzetten(it, el) {
 }
 
 // onZet(truss, geometrie|null, lokaal-punten): de ankerlijn verhuist mee onder de truss.
-export function TrussBlok({ it, el, schrijven, onZet, doeken = [] }) {
+export function TrussBlok({ it, el, schrijven, onZet, doeken = [], items = null, plan = null }) {
   const [open, setOpen] = useState(false); const [kijk, setKijk] = useState(false);
   useEffect(() => { if (neemBouwer(it.id)) setOpen(true); }, [it.id]);
   const gebouwd = isTrussBouw(it); const lijnen = isRaster(it.velden?.truss);
@@ -93,7 +93,7 @@ export function TrussBlok({ it, el, schrijven, onZet, doeken = [] }) {
       <button className="fm-knop zwart" onClick={() => setOpen(true)}>{schrijven ? 'Openen in trussbouwer' : 'Bekijken in trussbouwer'}</button>
       {gebouwd && <button className="fm-knop" onClick={() => setKijk(true)}><Icoon naam="scherm" maat={14} /> In 3D bekijken</button>}
       {kijk && <Groot3D it={it} el={el} elementenMap={new Map(doeken.map((d) => [d.id, d]))} onSluit={() => setKijk(false)} />}
-      {gebouwd && <FicheKnop item={it} elementenMap={new Map([...doeken.map((d) => [d.id, d]), ...(el ? [[el.id, el]] : [])])} plan={null} klein={false} />}
+      {gebouwd && <FicheKnop item={it} items={items || undefined} elementenMap={new Map([...doeken.map((d) => [d.id, d]), ...(el ? [[el.id, el]] : [])])} plan={plan} klein={false} />}
       {gebouwd && !it.velden.truss.vorm && <span className="fm-sub">{it.velden.truss.stukken.length} stukken: de getekende lijn is enkel nog het ankerpunt.</span>}
       {open && (lijnen || !gebouwd || start
         ? <TrussTeken it={it} el={el} doeken={doeken} schrijven={schrijven} start={start} onZet={zet} onSluit={() => setOpen(false)} />

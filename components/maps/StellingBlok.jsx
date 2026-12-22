@@ -36,7 +36,7 @@ export function DoorgangLijst({ st, titel = 'Doorgangen (vrije breedte × hoogte
   );
 }
 
-export function StellingBlok({ it, el, schrijven, onZet, doeken = [], items = null, elementenMap = null, dek = null }) {
+export function StellingBlok({ it, el, schrijven, onZet, doeken = [], items = null, elementenMap = null, dek = null, plan = null }) {
   const doekMap = useMemo(() => new Map(doeken.map((d) => [d.id, d])), [doeken]);
   const alles = useMemo(() => new Map([...(elementenMap || new Map()), ...doekMap]), [elementenMap, doekMap]);
   const opDekSt = useMemo(() => (items ? metDek(it, items, alles) : it.velden?.stelling), [it, items, alles]);
@@ -51,7 +51,7 @@ export function StellingBlok({ it, el, schrijven, onZet, doeken = [], items = nu
       {gebouwd && <button type="button" className="fm-wand-mini" onClick={() => heeftModule('stelling') && setOpen(true)} title="Stellingbouwer openen"><StellingDrie st={opDekSt} doekMap={alles} mini /></button>}
       {!heeftModule('stelling') ? <p className="fm-sub" style={{ margin: '6px 0' }}>{nietInPakket('stelling')}</p> : <button className="fm-knop zwart" onClick={() => setOpen(true)}>{gebouwd ? (schrijven ? 'Openen in stellingbouwer' : 'Bekijken in stellingbouwer') : 'Stelling bouwen in 3D (brug, podium, tribune)'}</button>}
       {gebouwd && <button className="fm-knop" onClick={() => setKijk(true)}><Icoon naam="scherm" maat={14} /> In 3D bekijken</button>}
-      {gebouwd && <FicheKnop item={it} items={items || undefined} elementenMap={alles} plan={null} klein={false} />}
+      {gebouwd && <FicheKnop item={it} items={items || undefined} elementenMap={alles} plan={plan} klein={false} />}
       {gebouwd && last && last.kg > 0 && <span className="fm-sub">Op het dek: ± {last.kg} kg, gemiddeld {last.perM2} kg/m² (max. {last.max} kg/m²{last.eigen ? '' : ', standaard'})</span>}
       {controles.length > 0 && <div className="fm-dglijst">{controles.map((c, k) => <div key={k} className="fout">{c.tekst}</div>)}</div>}
       {kijk && <Groot3D it={it} el={el} schrijven={schrijven} items={items} elementenMap={alles} onSluit={() => setKijk(false)} />}
