@@ -21,6 +21,7 @@ import dynamic from 'next/dynamic';
 import { webglKan } from './StellingStudio';
 import { TentFotoBeeld } from './TentDrieGL';
 import { StellingPlannen } from './stellingplannen';
+import { kaartOnderAan, zetKaartOnder } from './kaartonder';
 const DrieGL = dynamic(() => import('./TentDrieGL'), { ssr: false, loading: () => <div className="fm-wz fm-sub" style={{ display: 'grid', placeItems: 'center' }}>3D laden…</div> });
 
 const rad = (g) => (g * Math.PI) / 180;
@@ -163,7 +164,7 @@ function draaiGroep(groep, graden) {
   return groep.map((m) => { const d = [m.a[0] - c[0], m.a[1] - c[1]]; return { ...m, a: [c[0] + d[0] * co - d[1] * si, c[1] + d[0] * si + d[1] * co, m.a[2]], r: m.r + dr }; });
 }
 
-export function Zicht({ stukken, doeken = [], doekMap = new Map(), selDoek = null, zwart, hoek, kantel, sel = [], spook = null, zoom = 1, mini = false, vast, onKlik, onDraai, onSleep, onZoom, onDoekKlik, tekenDoek = false, onTeken , passTik = 0, onDoekWijzig = null, maatK = null, onKader = null, plaatsen = false, blokGrijp = false }) {
+export function Zicht({ stukken, doeken = [], doekMap = new Map(), selDoek = null, zwart, hoek, kantel, sel = [], spook = null, zoom = 1, mini = false, vast, onKlik, onDraai, onSleep, onZoom, onDoekKlik, tekenDoek = false, onTeken , passTik = 0, onDoekWijzig = null, maatK = null, onKader = null, plaatsen = false, blokGrijp = false, kaartBeeld = null }) {
   const ref = useRef(null); const [maat, setMaat] = useState({ w: 600, h: 400 }); const sleep = useRef(null);
   // Verschuiven (rechts of middelste muisknop slepen, twee vingers op de trackpad); Passend zet het terug.
   const [schuif, setSchuif] = useState([0, 0]); const schuifRef = useRef(schuif); schuifRef.current = schuif;
@@ -382,7 +383,13 @@ export function Zicht({ stukken, doeken = [], doekMap = new Map(), selDoek = nul
     <div ref={ref} className={`fm-wz${mini ? ' mini' : ''}${spook || tekenDoek ? ' plaats' : ''}`} onPointerDown={mini && !onDraai ? undefined : start} onPointerMove={mini && !onDraai ? undefined : beweeg} onPointerUp={mini && !onDraai ? undefined : los} onWheel={onZoom ? wiel : undefined} onContextMenu={(e) => e.preventDefault()}>
       <svg width={maat.w} height={maat.h}>
         {!mini && <path d={`M${[[vl[0], vl[1], -B2], [vl[2], vl[1], -B2], [vl[2], vl[3], -B2], [vl[0], vl[3], -B2]].map((q) => S(uitRaster(q)).slice(0, 2).join(',')).join('L')}Z`} fill="#C9CDD2" />}
-        {raster.map(([a, b], k) => { const p = S(a); const q = S(b); return <line key={`g${k}`} x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} stroke="#E2E5E9" />; })}
+        {kaartBeeld && (() => {
+          // Luchtfoto op de grond: bij deze (rechte) projectie is de grond een affiene afbeelding van de foto.
+          const { url, x0, y1, S: zS } = kaartBeeld; const sp = Math.sin(ph); const ct = Math.cos(t); const st2 = Math.sin(t);
+          const m = [s * ct, -s * sp * st2, s * st2, s * sp * ct, s * ct * x0 - s * st2 * y1 + ox, -s * sp * (st2 * x0 + ct * y1) + oy];
+          return <image href={url} x={0} y={0} width={zS} height={zS} preserveAspectRatio="none" transform={`matrix(${m.map((v) => v.toFixed(5)).join(' ')})`} style={{ pointerEvents: 'none' }} />;
+        })()}
+        {!kaartBeeld && raster.map(([a, b], k) => { const p = S(a); const q = S(b); return <line key={`g${k}`} x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} stroke="#E2E5E9" />; })}
         {knopen.filter((k) => k.voet).map(voet)}
         {alle.filter((st) => !st.op && st.a[2] < 0.01).map((st, k) => { const a = S([st.a[0], st.a[1], -B2]); const e2 = eindVan(st); const b = S([e2[0], e2[1], -B2]); return <line key={`sh${k}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="#1f2937" strokeOpacity={0.12} strokeWidth={Math.max(2, s * 0.25)} />; })}
         {lagen.map((l, k) => <g key={k}>{l.el()}</g>)}
@@ -425,6 +432,8 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
   const [beeld, setBeeld] = useState(false); const [gl, setGl] = useState(false); useEffect(() => { setGl(webglKan()); }, []);
   const [pdfBezig, setPdfBezig] = useState(false);
   const zwart = /zwart/i.test(el?.naam || '');
+  // Luchtfoto onder de truss (ook in Bouwen), aan of uit per toestel.
+  const [foto, setFoto] = useState(() => kaartOnderAan()); const [fotoBeeld, setFotoBeeld] = useState(null); const [fotoStaat, setFotoStaat] = useState('');
   const lengtes = el?.eigenschappen?.kabel_lengtes?.length ? el.eigenschappen.kabel_lengtes.map(Number).sort((a, b) => b - a) : TRUSS_LENGTES;
   const t0 = it.velden?.truss || {};
   // Soort truss (vierkant, driehoek, ladder, 40 cm): bepaalt breedte, hoekblokken, gewicht en belasting.
@@ -439,6 +448,18 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
   const terug = () => { const v = terugL.current.pop(); if (!v) return; vooruitL.current.push({ t: t0, pts }); setTik((x) => x + 1); setSel([]); onZet(v.t, v.pts); };
   const opnieuw = () => { const v = vooruitL.current.pop(); if (!v) return; terugL.current.push({ t: t0, pts }); setTik((x) => x + 1); setSel([]); onZet(v.t, v.pts); };
   const doekLijst = t0.doeken || [];
+  const kaartO = kaartVan(it)?.o || null;
+  const fotoSleutel = (() => { if (!kaartO || !stukken.length) return null; const xs = stukken.flatMap((x) => [x.a[0], eindVan(x)[0]]); const ys = stukken.flatMap((x) => [x.a[1], eindVan(x)[1]]); const cx = Math.round((Math.min(...xs) + Math.max(...xs)) / 10) * 5; const cy = Math.round((Math.min(...ys) + Math.max(...ys)) / 10) * 5; const r = Math.max(4, Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2); return [cx, cy, Math.min(240, Math.max(80, Math.ceil((r * 10) / 20) * 20))].join('|'); })();
+  useEffect(() => {
+    if (!foto || !kaartO || !fotoSleutel) { setFotoBeeld(null); setFotoStaat(''); return undefined; }
+    let weg = false; const [cx, cy, S0] = fotoSleutel.split('|').map(Number); setFotoStaat('laden');
+    import('./kaartonder').then(({ luchtfotoDoek }) => luchtfotoDoek(kaartO, cx, cy, S0)).then((res) => {
+      if (weg) return; if (!res) { setFotoBeeld(null); setFotoStaat('geen'); return; }
+      if (!res.url) res.url = res.doek.toDataURL('image/png');
+      setFotoBeeld({ url: res.url, x0: res.cx - res.S / 2, y1: res.cy + res.S / 2, S: res.S }); setFotoStaat('');
+    }).catch(() => { if (!weg) setFotoStaat('geen'); });
+    return () => { weg = true; };
+  }, [foto, kaartO?.[0], kaartO?.[1], fotoSleutel]); // eslint-disable-line react-hooks/exhaustive-deps
   const doekMapT = useMemo(() => new Map(ontwerpen.map((d) => [d.id, d])), [ontwerpen]);
   const drieP = useMemo(() => (gl && beeld ? trussPrims(stukken, doekLijst, doekMapT, zwart) : null), [gl, beeld, it, doekMapT, zwart]); // eslint-disable-line react-hooks/exhaustive-deps
   const maakPdf = async (metDoek = true) => {
@@ -750,7 +771,13 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
               </div>
             )}</div>}
           <Zicht maatK={schrijven && maatKader && !plaats && !tekenD ? { K: maatKader, vb: maatVb } : null} onKader={(as, w, klaar) => { if (!klaar) { setMaatVb({ as, waarde: w }); return; } setMaatVb(null); if (Math.abs(w - kaderMaat(maatKader, as)) > 0.01) pasMaat(as, w); }} stukken={stukken} doeken={voorlopigDoek ? [...doekLijst, voorlopigDoek] : doekLijst} doekMap={doekMap} onDoekWijzig={schrijven ? (id, r) => { zetDoeken(doekLijst.map((d) => { if (d.id !== id) return d; const { van, tot, h, ...rest } = d; return { ...rest, ...r, wijze: d.wijze === 'op' ? 'op' : 'in' }; })); setSelDoek(id); } : null} selDoek={trek ? '__trek' : selDoek} tekenDoek={tekenD && schrijven} onTeken={onTeken} onDoekKlik={(id, k) => { if (plaats) return; setSel([]); setSelDoek(id); setDoekKant(k || 'voor'); }} zwart={zwart} hoek={hoek} kantel={kantel} sel={sel} spook={spook} zoom={zoom} vast={!!spook}
-            plaatsen={!!plaats && schrijven} onKlik={onKlik} onSleep={onSleep} onDraai={(a, b) => { setHoek(a); setKantel(b); }} onZoom={(k) => setZoom((z) => Math.max(0.2, Math.min(8, z * k)))} passTik={passTik} />
+            plaatsen={!!plaats && schrijven} onKlik={onKlik} onSleep={onSleep} onDraai={(a, b) => { setHoek(a); setKantel(b); }} onZoom={(k) => setZoom((z) => Math.max(0.2, Math.min(8, z * k)))} passTik={passTik} kaartBeeld={foto ? fotoBeeld : null} />
+          {kaartO && (
+            <div className="fm-segment" role="group" aria-label="Luchtfoto en draaien op de kaart" onPointerDown={(e) => e.stopPropagation()} style={{ position: 'absolute', top: 10, left: '50%', transform: 'translateX(-50%)', width: 'auto', zIndex: 4, background: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,.15)' }}>
+              <button type="button" className={foto ? 'aan' : ''} aria-pressed={foto} title={fotoStaat === 'geen' ? 'Geen luchtfoto voor deze plek' : 'De luchtfoto van de plek onder de truss'} onClick={() => { zetKaartOnder(!foto); setFoto(!foto); }}>{fotoStaat === 'laden' ? 'Luchtfoto…' : 'Luchtfoto'}</button>
+              {schrijven && [[15, '↺ 15°'], [1, '↺ 1°'], [-1, '↻ 1°'], [-15, '↻ 15°']].map(([g, tk]) => <button key={g} type="button" title={g > 0 ? 'De truss op de kaart tegen de klok in draaien' : 'De truss op de kaart met de klok mee draaien'} onClick={() => draaiOpKaart(g)}>{tk}</button>)}
+            </div>
+          )}
           <div className="fm-ws-hoeken" role="group" aria-label="Kijkhoek">
             <button onClick={() => { setHoek(0); setKantel(8); }}>Voor</button>
             <button onClick={() => { setHoek(35); setKantel(22); }}>Hoek</button>
