@@ -2,7 +2,7 @@
 
 // Concepten bewaren en openen: een concept is een doek in de bibliotheek (tekenwijze 'doek') met
 // eigenschappen.concept (de tekening), concept_status en een voorbeeldbeeld in eigenschappen.beeld.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { maps, sb, BUCKET, foutTekst } from './db';
 import { getOrganisatie } from './merk';
@@ -55,13 +55,29 @@ export function ConceptVenster({ d = null, afmeting = null, naam = '', drager = 
   const ev = eventId || d?.event_id || null;
   const { kleuren, bewaarKleuren } = useHuisstijl(ev);
   const [bezig, setBezig] = useState(''); const [fout, setFout] = useState('');
-  const start = d?.eigenschappen?.concept || (() => { const m = maatUit(afmeting || d?.eigenschappen?.afmeting); return leegConcept(m.W, m.H, kleuren.filter((k) => k !== '#FFFFFF')); })();
+  const rij = useRef(d); // de laatste versie van de bibliotheekrij (automatisch bewaren werkt ze bij)
+  const klad = `fm-concept-klad:${d?.id || `nieuw:${drager}:${afmeting || ''}`}`;
+  // Een kladversie in de browser die nieuwer is dan wat bewaard is (bv. na een crash): vragen of ze terug moet.
+  const [begin] = useState(() => {
+    let k = null; try { k = JSON.parse(localStorage.getItem(klad) || 'null'); } catch {}
+    const bewaardOp = d?.updated_at ? Date.parse(d.updated_at) : 0;
+    if (k?.concept && k.t > bewaardOp + 1000 && window.confirm(`Er is een niet-bewaarde versie van dit concept van ${new Date(k.t).toLocaleString('nl-BE', { dateStyle: 'short', timeStyle: 'short' })}. Terugzetten?`)) return k;
+    try { localStorage.removeItem(klad); } catch {}
+    return null;
+  });
+  const start = begin?.concept || d?.eigenschappen?.concept || (() => { const m = maatUit(afmeting || d?.eigenschappen?.afmeting); return leegConcept(m.W, m.H, kleuren.filter((k) => k !== '#FFFFFF')); })();
   const bewaar = async ({ concept, naam: n, status }) => {
     setFout(''); setBezig('Bewaren…');
-    try { const r = await bewaarConcept({ d, concept, naam: n, status, drager: d ? (d.eigenschappen?.drager || 'hek') : drager, eventId: ev }); setBezig(''); onKlaar?.(r); }
+    try { const r = await bewaarConcept({ d: rij.current, concept, naam: n, status, drager: rij.current ? (rij.current.eigenschappen?.drager || 'hek') : drager, eventId: ev }); try { localStorage.removeItem(klad); } catch {} setBezig(''); onKlaar?.(r); }
     catch (e) { setFout(foutTekst(e)); setBezig(''); }
   };
-  return <Ontwerper doelMaat={afmeting ? maatUit(afmeting, null) : null} titel={d ? 'Concept bewerken' : 'Nieuw concept'} concept={start} naam={d?.naam || naam} status={d?.eigenschappen?.concept_status || 'concept'} kleuren={kleuren} onKleuren={ev ? bewaarKleuren : null} onBewaar={bewaar} onSluit={onSluit} bezig={bezig} fout={fout} />;
+  // Automatisch bewaren van een bestaand concept: enkel de tekening, naam en status (het voorbeeldbeeld bij het sluiten).
+  const autoBewaar = async ({ concept, naam: n, status }) => {
+    const cur = rij.current; if (!cur?.id) return;
+    const { data, error } = await maps().from('bibliotheek').update({ naam: n || cur.naam, eigenschappen: { ...(cur.eigenschappen || {}), concept, concept_status: status, afmeting: afmetingTekst(concept.W, concept.H) } }).eq('id', cur.id).select().single();
+    if (error) throw error; rij.current = data;
+  };
+  return <Ontwerper startGewijzigd={!!begin} onAutoBewaar={d ? autoBewaar : null} kladSleutel={klad} naam={begin?.naam ?? d?.naam ?? naam} status={begin?.status || d?.eigenschappen?.concept_status || 'concept'} doelMaat={afmeting ? maatUit(afmeting, null) : null} titel={d ? 'Concept bewerken' : 'Nieuw concept'} concept={start} kleuren={kleuren} onKleuren={ev ? bewaarKleuren : null} onBewaar={bewaar} onSluit={onSluit} bezig={bezig} fout={fout} />;
 }
 
 // Knop "Concept bewerken" bij een doek met een concept.

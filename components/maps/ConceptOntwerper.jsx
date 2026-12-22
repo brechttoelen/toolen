@@ -58,7 +58,7 @@ function PrimSvg({ p }) {
   return null;
 }
 
-export default function ConceptOntwerper({ doelMaat = null, titel = 'Concept', concept: c0, naam: naam0 = '', status: status0 = 'concept', kleuren: kleuren0 = [], onKleuren = null, onBewaar, onSluit, bezig = '', fout = '', metNaam = true }) {
+export default function ConceptOntwerper({ startGewijzigd = false, onAutoBewaar = null, kladSleutel = null, doelMaat = null, titel = 'Concept', concept: c0, naam: naam0 = '', status: status0 = 'concept', kleuren: kleuren0 = [], onKleuren = null, onBewaar, onSluit, bezig = '', fout = '', metNaam = true }) {
   const [c, setC] = useState(c0);
   const [naam, setNaam] = useState(naam0);
   const [status, setStatus] = useState(status0);
@@ -70,9 +70,30 @@ export default function ConceptOntwerper({ doelMaat = null, titel = 'Concept', c
   const [toonMaten, setToonMaten] = useState(true);
   const [meeSchalen, setMeeSchalen] = useState(true);
   const [sleep, setSleep] = useState(null); // tijdelijk: nieuw kader of maatlijn
-  const [gewijzigd, setGewijzigd] = useState(false);
+  const [gewijzigd, setGewijzigd] = useState(startGewijzigd);
+  // Automatisch bewaren: een paar seconden na de laatste wijziging (enkel als het concept al bestaat).
+  // Kladversie in de browser bij elke wijziging, tot het bewaren gelukt is.
+  const [auto, setAuto] = useState(''); // '' | 'bezig' | 'ok' | 'fout'
+  const versie = useRef(0); const bewaardV = useRef(0);
+  useEffect(() => {
+    if (!gewijzigd) return undefined;
+    versie.current += 1; const v = versie.current;
+    if (kladSleutel) { try { localStorage.setItem(kladSleutel, JSON.stringify({ concept: c, naam, status, t: Date.now() })); } catch {} }
+    if (!onAutoBewaar) return undefined;
+    const tm = setTimeout(async () => {
+      setAuto('bezig');
+      try { await onAutoBewaar({ concept: c, naam: naam.trim(), status }); bewaardV.current = v; if (versie.current === v) { setAuto('ok'); if (kladSleutel) try { localStorage.removeItem(kladSleutel); } catch {} } }
+      catch { setAuto('fout'); }
+    }, 2500);
+    return () => clearTimeout(tm);
+  }, [c, naam, status]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nogTeBewaren = gewijzigd && bewaardV.current !== versie.current;
   const terugL = useRef([]); const vooruitL = useRef([]);
   const svgRef = useRef(null); const act = useRef(null);
+  // Zoom: z = 1 is het hele doek; cx, cy = midden van het beeld (m). Ctrl/⌘ + scrollen of knijpen = zoomen rond de muis,
+  // scrollen = schuiven, spatie of middelste knop + slepen = schuiven, toetsen + − 0.
+  const [zicht, setZicht] = useState({ z: 1, cx: null, cy: null });
+  const spatie = useRef(false);
   // Lijndiktes en labels hangen af van de zoom: na het tekenen en bij een ander venster opnieuw.
   const [, setTik] = useState(0);
   useEffect(() => { setTik((x) => x + 1); const f = () => setTik((x) => x + 1); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
@@ -109,6 +130,10 @@ export default function ConceptOntwerper({ doelMaat = null, titel = 'Concept', c
       if (e.key === 'Escape') { e.stopPropagation(); if (sleep) setSleep(null); else if (sel) setSel(null); else if (tool !== 'selecteer') setTool('selecteer'); return; }
       if (inVeld) return;
       const mod = e.metaKey || e.ctrlKey;
+      if (e.key === ' ') { e.preventDefault(); spatie.current = true; return; }
+      if (!mod && (e.key === '+' || e.key === '=')) { zoomRond(1.4); return; }
+      if (!mod && (e.key === '-' || e.key === '_')) { zoomRond(1 / 1.4); return; }
+      if (!mod && e.key === '0') { setZicht({ z: 1, cx: null, cy: null }); return; }
       if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) opnieuw(); else terug(); return; }
       if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); dupliceer(); return; }
       if (mod && e.key.toLowerCase() === 'c') { if (item) { e.preventDefault(); kopieer(); } return; }
@@ -118,7 +143,9 @@ export default function ConceptOntwerper({ doelMaat = null, titel = 'Concept', c
       if (item && e.key.startsWith('Arrow')) { e.preventDefault(); const s = e.shiftKey ? 0.1 : 0.01; const d = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key]; zetItem(item.id, { x: opCm(item.x + d[0]), y: opCm(item.y + d[1]) }); return; }
       if (!mod && TOETS[e.key.toLowerCase()]) { setTool(TOETS[e.key.toLowerCase()]); }
     };
-    window.addEventListener('keydown', t, true); return () => window.removeEventListener('keydown', t, true);
+    const los = (e) => { if (e.key === ' ') spatie.current = false; };
+    window.addEventListener('keydown', t, true); window.addEventListener('keyup', los, true);
+    return () => { window.removeEventListener('keydown', t, true); window.removeEventListener('keyup', los, true); };
   });
 
   // ---------- Muis ----------
@@ -133,6 +160,7 @@ export default function ConceptOntwerper({ doelMaat = null, titel = 'Concept', c
     return [bx ?? opCm(p[0]), by ?? opCm(p[1]), bx != null, by != null];
   };
   const omlaag = (e, it = null, hendel = false) => {
+    if (e.button === 1 || (e.button === 0 && spatie.current)) { e.preventDefault(); e.stopPropagation(); svgRef.current.setPointerCapture(e.pointerId); act.current = { soort: 'pan', x: e.clientX, y: e.clientY, cx: zicht.cx ?? c.W / 2, cy: zicht.cy ?? c.H / 2, m: perPx() }; return; }
     if (e.button !== 0) return; e.stopPropagation(); const p = punt(e);
     svgRef.current.setPointerCapture(e.pointerId);
     if (tool === 'meten') { const [x, y] = kleef(p); act.current = { soort: 'maat', a: [x, y] }; setSleep({ t: 'maat', a: [x, y], b: [x, y] }); return; }
@@ -146,7 +174,9 @@ export default function ConceptOntwerper({ doelMaat = null, titel = 'Concept', c
     setSel(null);
   };
   const beweeg = (e) => {
-    const a = act.current; if (!a) return; const p = punt(e);
+    const a = act.current; if (!a) return;
+    if (a.soort === 'pan') { setZicht((v) => ({ z: Math.max(v.z, 1.0001), cx: a.cx - (e.clientX - a.x) * a.m, cy: a.cy - (e.clientY - a.y) * a.m })); return; }
+    const p = punt(e);
     if (a.soort === 'maat') { let [x, y] = kleef(p); if (e.shiftKey) { if (Math.abs(x - a.a[0]) > Math.abs(y - a.a[1])) y = a.a[1]; else x = a.a[0]; } setSleep({ t: 'maat', a: a.a, b: [x, y] }); return; }
     if (a.soort === 'nieuw') { const [x, y] = kleef(p); setSleep({ t: 'kader', a: a.a, b: [x, y] }); return; }
     const dx = p[0] - a.p0[0]; const dy = p[1] - a.p0[1];
@@ -170,7 +200,7 @@ export default function ConceptOntwerper({ doelMaat = null, titel = 'Concept', c
     }
   };
   const omhoog = () => {
-    const a = act.current; act.current = null; if (!a) return;
+    const a = act.current; act.current = null; if (!a || a.soort === 'pan') return;
     if (a.soort === 'maat') { const s = sleep; setSleep(null); if (s && maatLengte(s) > 0.005) { const m = { id: nieuwId(), a: s.a, b: s.b }; zet({ ...c, maten: [...(c.maten || []), m] }); setSel(`m:${m.id}`); setToonMaten(true); } return; }
     if (a.soort === 'nieuw') {
       const s = sleep; setSleep(null); if (!s) return;
@@ -184,11 +214,28 @@ export default function ConceptOntwerper({ doelMaat = null, titel = 'Concept', c
     if (a.basis !== c) { terugL.current = [...terugL.current.slice(-80), a.basis]; vooruitL.current = []; setGewijzigd(true); }
   };
 
+  const zoomRond = (f, p = null) => setZicht((v) => {
+    const z = Math.max(1, Math.min(40, v.z * f)); if (z === 1) return { z: 1, cx: null, cy: null };
+    const cx0 = v.cx ?? c.W / 2; const cy0 = v.cy ?? c.H / 2; const q = p || [cx0, cy0];
+    return { z, cx: q[0] + (cx0 - q[0]) * (v.z / z), cy: q[1] + (cy0 - q[1]) * (v.z / z) };
+  });
+  useEffect(() => {
+    const s = svgRef.current; if (!s) return undefined;
+    const w = (e) => {
+      e.preventDefault();
+      if (e.ctrlKey || e.metaKey) { zoomRond(Math.exp(-e.deltaY * 0.0025), punt(e)); return; }
+      const m = perPx(); setZicht((v) => (v.z === 1 ? v : { ...v, cx: (v.cx ?? c.W / 2) + e.deltaX * m, cy: (v.cy ?? c.H / 2) + e.deltaY * m }));
+    };
+    s.addEventListener('wheel', w, { passive: false }); return () => s.removeEventListener('wheel', w);
+  });
   const prims = useMemo(() => primitieven(c), [c]);
   const pp = perPx(); const lijnW = Math.max(0.002, 1.5 * pp); const fs = 12 * pp;
   const b = c.bleed || 0;
   const k = item ? kaderVan(item) : null;
-  const vb = [-b - marge, -b - marge, c.W + 2 * (b + marge), c.H + 2 * (b + marge)];
+  const vb0 = [-b - marge, -b - marge, c.W + 2 * (b + marge), c.H + 2 * (b + marge)];
+  const vbW = vb0[2] / zicht.z; const vbH = vb0[3] / zicht.z;
+  const vcx = zicht.cx ?? c.W / 2; const vcy = zicht.cy ?? c.H / 2;
+  const vb = zicht.z === 1 && zicht.cx == null ? vb0 : [vcx - vbW / 2, vcy - vbH / 2, vbW, vbH];
   const label = (x, y, s, kleur = '#DB2777') => <text x={x} y={y} fontSize={fs} fontFamily="IBM Plex Sans, sans-serif" fontWeight={600} fill={kleur} textAnchor="middle" stroke="#fff" strokeWidth={fs * 0.25} paintOrder="stroke">{s}</text>;
   const maatSvg = (m, aan, sleepNu = false) => {
     const d = maatLengte(m) || 1; const nx = -(m.b[1] - m.a[1]) / d; const ny = (m.b[0] - m.a[0]) / d; const t = 5 * pp;
@@ -330,11 +377,15 @@ export default function ConceptOntwerper({ doelMaat = null, titel = 'Concept', c
         {metNaam && <input aria-label="Naam" value={naam} onChange={(e) => { setNaam(e.target.value); setGewijzigd(true); }} placeholder="Naam van het concept" style={{ height: 34, boxSizing: 'border-box', minWidth: 260, border: '1px solid #475467', background: '#1D2939', color: '#fff', padding: '0 10px', font: 'inherit', fontSize: 14 }} />}
         <span style={{ fontSize: 13, color: '#C7CDD6' }}>{afmetingTekst(c.W, c.H)} · bleed {cm(c.bleed || 0)} cm</span>
         <span style={{ flex: 1 }} />
+        {onAutoBewaar && gewijzigd && <span aria-live="polite" style={{ fontSize: 12, color: auto === 'fout' ? '#FDA29B' : '#C7CDD6' }}>{auto === 'bezig' ? 'Bewaren…' : auto === 'fout' ? 'Niet bewaard' : auto === 'ok' && !nogTeBewaren ? 'Bewaard' : ''}</span>}
         <select aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setGewijzigd(true); }} style={{ ...kopKnop, padding: '0 8px', minWidth: 170 }}>
           {STATUSSEN.map(([kk, n]) => <option key={kk} value={kk}>{n}</option>)}
         </select>
         <button type="button" style={{ ...kopKnop, opacity: terugL.current.length ? 1 : 0.45 }} onClick={terug} disabled={!terugL.current.length} title="Ongedaan maken (Ctrl Z)">Ongedaan maken</button>
-        <button type="button" style={kopKnop} onClick={() => { if (gewijzigd && !window.confirm('Sluiten zonder te bewaren?')) return; onSluit(); }}>Annuleren</button>
+        <button type="button" style={kopKnop} onClick={() => {
+          if (onAutoBewaar) { if (gewijzigd) onBewaar({ concept: c, naam: naam.trim(), status }); else onSluit(); return; } // bestaand concept: sluiten = bewaren met een nieuw voorbeeldbeeld
+          if (gewijzigd && !window.confirm('Sluiten zonder te bewaren?')) return; if (kladSleutel) try { localStorage.removeItem(kladSleutel); } catch {} onSluit();
+        }}>{onAutoBewaar ? 'Sluiten' : 'Annuleren'}</button>
         <button type="button" style={{ ...kopKnop, background: '#fff', color: '#0B1220', borderColor: '#fff', opacity: bezig || (metNaam && !naam.trim()) ? 0.5 : 1 }} disabled={!!bezig || (metNaam && !naam.trim())} onClick={() => onBewaar({ concept: c, naam: naam.trim(), status })}>{bezig || 'Bewaren'}</button>
       </div>
       {fout && <div className="fm-melding fout" style={{ margin: 8 }}>{fout}</div>}
@@ -342,8 +393,13 @@ export default function ConceptOntwerper({ doelMaat = null, titel = 'Concept', c
         <div role="toolbar" aria-label="Gereedschap" style={{ width: 60, background: '#0B1220', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, paddingTop: 10, flexShrink: 0 }}>
           {GEREEDSCHAP.map(([kk, n, ic]) => <button key={kk} type="button" title={n} aria-label={n} aria-pressed={tool === kk} onClick={() => setTool(kk)} style={{ width: 44, height: 44, border: 0, background: tool === kk ? '#fff' : 'transparent', color: tool === kk ? '#0B1220' : '#C7CDD6', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>{ic}</button>)}
         </div>
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', padding: 16 }}>
-          <svg ref={svgRef} viewBox={vb.join(' ')} preserveAspectRatio="xMidYMid meet" style={{ width: '100%', height: '100%', touchAction: 'none', cursor: tool === 'selecteer' ? 'default' : 'crosshair', userSelect: 'none' }}
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', padding: 16, position: 'relative' }}>
+          <div role="group" aria-label="Zoom" style={{ position: 'absolute', right: 16, bottom: 16, display: 'flex', background: '#fff', border: '1px solid #D0D5DD', zIndex: 2 }}>
+            <button type="button" aria-label="Uitzoomen (−)" title="Uitzoomen (−)" onClick={() => zoomRond(1 / 1.4)} style={{ width: 36, height: 34, border: 0, background: '#fff', fontSize: 18, cursor: 'pointer' }}>−</button>
+            <button type="button" title="Passend (0)" onClick={() => setZicht({ z: 1, cx: null, cy: null })} style={{ minWidth: 64, height: 34, border: 0, borderLeft: '1px solid #E4E7EC', borderRight: '1px solid #E4E7EC', background: '#fff', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{zicht.z === 1 ? 'Passend' : `${Math.round(zicht.z * 100)}%`}</button>
+            <button type="button" aria-label="Inzoomen (+)" title="Inzoomen (+)" onClick={() => zoomRond(1.4)} style={{ width: 36, height: 34, border: 0, background: '#fff', fontSize: 18, cursor: 'pointer' }}>+</button>
+          </div>
+          <svg ref={svgRef} viewBox={vb.join(' ')} preserveAspectRatio="xMidYMid meet" style={{ width: '100%', height: '100%', touchAction: 'none', cursor: act.current?.soort === 'pan' ? 'grabbing' : tool === 'selecteer' ? 'default' : 'crosshair', userSelect: 'none', overflow: 'hidden' }}
             onPointerDown={(e) => omlaag(e)} onPointerMove={beweeg} onPointerUp={omhoog} onPointerCancel={omhoog}>
             <rect x={-b} y={-b} width={c.W + 2 * b} height={c.H + 2 * b} fill="#fff" />
             {prims.map((p, i) => <PrimSvg key={i} p={p} />)}
