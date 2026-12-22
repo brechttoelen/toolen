@@ -1,0 +1,38 @@
+import { describe, it, expect } from 'vitest';
+import { maatUit, primitieven, pijlPunten, kaderVan, conceptenPdf, leegConcept, standaardKleuren, PICTOS, maatLengte } from '../components/maps/conceptdoek';
+
+describe('Conceptdoek', () => {
+  it('leest een afmeting', () => {
+    expect(maatUit('340 × 173 cm')).toEqual({ W: 3.4, H: 1.73 });
+    expect(maatUit('2000x1000 mm')).toEqual({ W: 2, H: 1 });
+    expect(maatUit('onzin', { W: 1, H: 1 })).toEqual({ W: 1, H: 1 });
+  });
+  it('pijl wijst de goede kant op', () => {
+    const r = pijlPunten({ x: 0, y: 0, w: 1, h: 1, richting: 0 }); expect(r[3]).toEqual([1, 0.5]);
+    const o = pijlPunten({ x: 0, y: 0, w: 1, h: 1, richting: 90 }); expect(o[3][0]).toBeCloseTo(0.5); expect(o[3][1]).toBeCloseTo(1);
+  });
+  it('maakt primitieven: achtergrond met bleed, vlak, tekst en picto', () => {
+    const c = { ...leegConcept(3.4, 1.73), items: [
+      { id: 'a', soort: 'vlak', x: 0, y: 0, w: 1, h: 1.73, kleur: '#FFC21A' },
+      { id: 'b', soort: 'tekst', x: 1.2, y: 0.3, tekst: 'P1\nParking', kleur: '#FFFFFF', letter: 'titel', ch: 0.3, uitlijn: 'links' },
+      { id: 'c', soort: 'picto', naam: 'bus', x: 0.1, y: 0.1, w: 0.5, h: 0.5, kleur: '#000000' },
+    ], maten: [{ id: 'm', a: [0, 0], b: [3.4, 0] }] };
+    const p = primitieven(c, { maten: true });
+    expect(p[0]).toMatchObject({ t: 'rect', x: -0.03, w: 3.46 });
+    expect(p.filter((x) => x.t === 'tekst').map((x) => x.s)).toEqual(['P1', 'Parking']);
+    expect(p.filter((x) => x.t === 'poly').length).toBeGreaterThan(3);
+    expect(p.find((x) => x.t === 'maat')).toBeTruthy(); expect(maatLengte(c.maten[0])).toBeCloseTo(3.4);
+    expect(kaderVan(c.items[1]).h).toBeGreaterThan(0.3);
+  });
+  it('alle picto\'s hebben vormen binnen het vak', () => {
+    for (const p of PICTOS) for (const v of p.vormen) for (const q of v.p || [v.c]) { expect(q[0]).toBeGreaterThanOrEqual(0); expect(q[0]).toBeLessThanOrEqual(1); }
+  });
+  it('kleuren van het event: wit en zwart altijd erbij', () => {
+    expect(standaardKleuren({ kleur: '#1b3a8c' }, {})).toEqual(['#1B3A8C', '#FFC21A', '#FFFFFF', '#101828']);
+  });
+  it('maakt een PDF met een overzicht en twee pagina\'s per concept', async () => {
+    const c = { ...leegConcept(3.4, 1.73), items: [{ id: 't', soort: 'tekst', x: 0.2, y: 0.2, tekst: 'Test', kleur: '#000000', letter: 'sub', ch: 0.1 }, { id: 'p', soort: 'picto', naam: 'verboden', x: 2, y: 0.2, w: 1, h: 1, kleur: '#D92D20' }], maten: [{ id: 'm', a: [0, 0], b: [1, 0] }] };
+    const doc = await conceptenPdf([{ naam: 'A', concept: c, aantal: 3, status: 'concept' }], { bewaar: false });
+    expect(doc.getNumberOfPages()).toBe(3);
+  });
+});

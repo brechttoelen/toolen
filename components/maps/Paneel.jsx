@@ -177,7 +177,7 @@ function ModelKnop({ el, per, levs, mk, kort, uit, onKies }) {
   const [open, setOpen] = useState(false); const [zoek, setZoek] = useState(''); const [lev, setLev] = useState(null);
   useEffect(() => {
     if (!open) return undefined;
-    const t = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
+    const t = (e) => { if (document.querySelector('[data-concept-ontwerper]')) return; if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
     window.addEventListener('keydown', t, true); return () => window.removeEventListener('keydown', t, true);
   }, [open]);
   const nu = mk(el); const z = zoek.trim().toLowerCase();

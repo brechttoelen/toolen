@@ -860,7 +860,7 @@ function TentStudioLid({ it, el, schrijven, onZet, onSluit, doeken: ontwerpen = 
     } catch (e) { window.alert(`De PDF lukte niet: ${e?.message || e}`); } finally { setPdfBezig(false); }
   };
   useEffect(() => {
-    const kb = (e) => {
+    const kb = (e) => { if (document.querySelector('[data-concept-ontwerper]')) return; // de doekontwerper ligt erboven
       if (e.target?.tagName === 'INPUT' || e.target?.tagName === 'SELECT') return;
       if (e.key === 'Escape') { e.stopPropagation(); if (gekozen || gekozenDak != null) { setGekozen(null); setGekozenDak(null); } else if (wand) setWand(null); else onSluit(); return; }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) opnieuw(); else terug(); return; }

@@ -159,7 +159,7 @@ export default function ContainerStudio({ it, el, items = [], elementen = [], el
     onActie('unit-weg', { _it: o.it.id, anker: ander.it.id });
   };
   useEffect(() => {
-    const h = (e) => {
+    const h = (e) => { if (document.querySelector('[data-concept-ontwerper]')) return; // de doekontwerper ligt erboven
       if (/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '')) return;
       // Deuren en ramen van de gekozen unit kopiëren en op een andere unit plakken (Ctrl + C / Ctrl + V).
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && !String(window.getSelection?.() || '')) { const gk = groep.find((x) => x.it.id === sel); if (gk && !gk.trap && !gk.auto) { e.preventDefault(); zetKlembord({ soort: 'unit-gevel', gevel: gevelVan(gk).map((x) => ({ ...x })) }); setOkMeld('Deuren en ramen gekopieerd'); } return; }

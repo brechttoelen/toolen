@@ -1102,7 +1102,7 @@ export default function BinnenScherm({ kopExtra = null, opmerkingBlok = null, ve
     }
   };
   useEffect(() => {
-    const t = (e) => {
+    const t = (e) => { if (document.querySelector('[data-concept-ontwerper]')) return; // de doekontwerper ligt erboven
       if (/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '') || e.target?.closest?.('.fm-dialoog, [role=dialog]:not(.fm-binnenscherm)') || document.querySelector('.fm-fotogroot, .fm-dialoog-achter, .fm-editor.ingebed, .fm-ws, .fm-3d-groot, .fm-cam')) return;
       e.stopPropagation(); // het plan erachter krijgt geen toetsen
       const k = e.key.toLowerCase(); const mod = e.ctrlKey || e.metaKey;

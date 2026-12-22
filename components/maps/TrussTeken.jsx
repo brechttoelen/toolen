@@ -151,7 +151,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
   const zetDoeken = (l) => bewaar(R, l);
 
   useEffect(() => {
-    const h = (e) => {
+    const h = (e) => { if (document.querySelector('[data-concept-ontwerper]')) return; // de doekontwerper ligt erboven
       if (/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '')) return;
       if (e.key === 'Escape' || e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); if (selDoek) setSelDoek(null); else if (sel.length) setSel([]); else if (e.key === 'Escape') onSluit(); return; }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); setSel([...R.lijnen]); return; }
@@ -338,7 +338,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
                 <div className="fm-segment fm-ws-tabs" role="group" aria-label="Kant">
                   {[['voor', 'Voorkant'], ['achter', 'Achterkant']].map(([k, n]) => <button key={k} className={doekKant === k ? 'aan' : ''} onClick={() => setDoekKant(k)}>{n}</button>)}
                 </div>
-                <DoekKnop doeken={ontwerpen} waarde={dk[doekKant] || null} drager="truss" planId={it.plan_id} schrijven={schrijven} titel={`Ontwerp voor de ${doekKant === 'achter' ? 'achterkant' : 'voorkant'}`} geenLabel="Geen ontwerp" onKies={(id) => zet({ [doekKant]: id || null })} />
+                <DoekKnop doeken={ontwerpen} waarde={dk[doekKant] || null} drager="truss" afmeting={dkNu ? `${Math.round((dkNu.s1 - dkNu.s0) * 100)} × ${Math.round((dkNu.z1 - dkNu.z0) * 100)} cm` : null} planId={it.plan_id} schrijven={schrijven} titel={`Ontwerp voor de ${doekKant === 'achter' ? 'achterkant' : 'voorkant'}`} geenLabel="Geen ontwerp" onKies={(id) => zet({ [doekKant]: id || null })} />
                 <div className="fm-segment fm-ws-tabs" role="group" aria-label="Plaatsing van het ontwerp">
                   {PLAATSINGEN.map(([k, n, tp]) => <button key={k} disabled={!schrijven} title={tp} className={(dk.plaatsing || 'vullen') === k ? 'aan' : ''} onClick={() => zet({ plaatsing: k === 'vullen' ? null : k })}>{n}</button>)}
                 </div>

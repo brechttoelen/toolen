@@ -939,7 +939,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
 
   // ---------- Toetsen ----------
   useEffect(() => {
-    const kb = (e) => {
+    const kb = (e) => { if (document.querySelector('[data-concept-ontwerper]')) return; // de doekontwerper ligt erboven
       const tag = e.target?.tagName; const k = e.key;
       if ((tag === 'INPUT' && !['checkbox', 'radio'].includes(e.target.type)) || tag === 'SELECT' || tag === 'TEXTAREA') { if (k === 'Escape') { e.stopPropagation(); e.target.blur?.(); } return; }
       if (k === 'Escape') { e.stopPropagation(); if (stand === 'grond' && selGrond) setSelGrond(null); else if (stand === 'teken' || stand === 'grond') setStand('kies'); else if (selDoek) setSelDoek(null); else if (sel) setSel(null); else onSluit(); return; }

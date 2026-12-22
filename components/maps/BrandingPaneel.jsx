@@ -7,6 +7,8 @@ import { maps, sb, BUCKET, publiekeUrl, foutTekst } from './db';
 import { NieuwDoekKnop, usePlanEvent } from './doekkiezer';
 import { DRAGERS, dragerOp, ontwerpDrager, ontwerpDrager as ontwerpDragerVan, brandingTelling, plekNaam, voorbeeldVan } from './branding';
 import Info from './info';
+import { ConceptBewerkKnop, isConcept } from './conceptvenster';
+import { statusNaam, conceptenPdf } from './conceptdoek';
 
 const pad = (map, ext) => `ontwerpen/${map}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
 
@@ -72,6 +74,32 @@ export default function BrandingPaneel({ plan, items, doeken, elementenMap, schr
     onOntwerp(data, 'wijzig');
   };
 
+  // Het drukbestand van de grafische dienst bij een concept: wordt het beeld op alle doeken, status definitief.
+  const definitief = async (d, f) => {
+    if (!f) return; setFout(''); setBezig(`def${d.id}`);
+    try {
+      const v = await voorbeeldVan(f);
+      const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+      const origineel = pad(plan.id, ext); const beeld = pad(plan.id, 'jpg');
+      const a = await sb().storage.from(BUCKET).upload(origineel, f, { contentType: f.type || undefined }); if (a.error) throw a.error;
+      const b = await sb().storage.from(BUCKET).upload(beeld, v.blob, { contentType: 'image/jpeg' }); if (b.error) throw b.error;
+      const { data, error } = await maps().from('bibliotheek').update({ eigenschappen: { ...d.eigenschappen, beeld, bestand: origineel, bestandsnaam: f.name, kleur: v.kleur, concept_status: 'definitief' } }).eq('id', d.id).select().single();
+      if (error) throw error;
+      onOntwerp(data, 'wijzig'); window.dispatchEvent(new CustomEvent('fm-ontwerp-nieuw', { detail: data }));
+    } catch (e) { setFout(e?.message ? foutTekst(e) : 'Opladen mislukt.'); }
+    setBezig('');
+  };
+  // Alle concepten die op dit plan staan (of bij dit event horen) in één PDF voor de grafische dienst.
+  const concepten = doeken.filter((d) => isConcept(d) && (aantal(d.id) > 0 || d.event_id || d.plan_id));
+  const naarGrafisch = async () => {
+    setFout(''); setBezig('pdf');
+    try {
+      await conceptenPdf(concepten.map((d) => ({ naam: d.naam, concept: d.eigenschappen.concept, aantal: aantal(d.id), status: d.eigenschappen.concept_status })),
+        { titel: `Concepten · ${plan.naam || 'Plan'}`, bestand: `Concepten ${String(plan.naam || 'plan').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim()}.pdf` });
+    } catch (e) { setFout(e?.message || 'PDF maken mislukt.'); }
+    setBezig('');
+  };
+
   const kaart = (d) => {
     const aan = penseel && penseel.id === d.id;
     const n = aantal(d.id);
@@ -91,6 +119,13 @@ export default function BrandingPaneel({ plan, items, doeken, elementenMap, schr
             {aan && <em>Penseel actief</em>}
           </span>
         </button>
+        {isConcept(d) && (
+          <span className="fm-ontwerp-extra">
+            <span className="fm-sub">{statusNaam(d.eigenschappen.concept_status)}</span>
+            <ConceptBewerkKnop d={d} schrijven={schrijven} onKlaar={(r) => onOntwerp(r, 'wijzig')} />
+            {schrijven && <label className="fm-knop klein" title="Het drukbestand van de grafische dienst: het vervangt het concept op alle doeken">{bezig === `def${d.id}` ? 'Opladen…' : 'Definitief opladen'}<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; definitief(d, f); }} /></label>}
+          </span>
+        )}
         {(d.eigenschappen?.bestand || ((d.event_id || d.plan_id) && beheerder)) && (
           <span className="fm-ontwerp-extra">
             {d.eigenschappen?.bestand && <a href={publiekeUrl(d.eigenschappen.bestand)} target="_blank" rel="noreferrer">Drukbestand</a>}
@@ -146,6 +181,13 @@ export default function BrandingPaneel({ plan, items, doeken, elementenMap, schr
         )}
       </div>
 
+      {concepten.length > 0 && (
+        <div className="fm-sectie">
+          <div className="fm-kop">Grafische dienst<Info>Eén PDF met alle concepten op schaal 1:10, als vectoren: per concept een pagina om te drukken (met bleed en snijtekens) en een met de maatlijnen. Opent in Illustrator.</Info></div>
+          <div className="fm-sub">{concepten.length} {concepten.length === 1 ? 'concept' : 'concepten'} · {concepten.reduce((s, d) => s + aantal(d.id), 0)} doeken op dit plan</div>
+          <button className="fm-knop zwart" disabled={bezig === 'pdf'} onClick={naarGrafisch}>{bezig === 'pdf' ? 'PDF maken…' : 'Naar grafische dienst (PDF 1:10)'}</button>
+        </div>
+      )}
       <div className="fm-sectie">
         <div className="fm-kop">Nog leeg</div>
         {!leeg.length && <div className="fm-sub">{telling[soort].items ? 'Alles heeft een ontwerp.' : `Nog geen ${dr.naam.toLowerCase()} op het plan.`}</div>}

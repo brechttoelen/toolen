@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom';
 import { maps, sb, BUCKET, publiekeUrl, foutTekst, wieBenIk } from './db';
 import { DRAGERS, dragerOp, ontwerpDrager, voorbeeldVan } from './branding';
 import { heeftModule, heeftKoppeling, getOrganisatie } from './merk';
+import { ConceptVenster, ConceptBewerkKnop, isConcept } from './conceptvenster';
 import { gridlabOntwerpen, tekenGridlab, gridlabAlsDoek, gridlabAllesOvernemen, statusVan, afmetingVan } from './gridlab';
 
 export const NIEUW_ONTWERP = 'fm-ontwerp-nieuw';
@@ -60,7 +61,7 @@ function Beeld({ d, groot = false }) {
 }
 
 // Tegels om een doek te kiezen. strook = vast in het scherm (compacter), anders in een venster.
-export function DoekTegels({ doeken = [], drager = null, waarde = null, onKies, planId = null, schrijven = true, geenLabel = 'Geen doek', metGeen = true, strook = false, telling = null, onNieuw = null, sleep = false, uitleg = null }) {
+export function DoekTegels({ doeken = [], drager = null, afmeting = null, waarde = null, onKies, planId = null, schrijven = true, geenLabel = 'Geen doek', metGeen = true, strook = false, telling = null, onNieuw = null, sleep = false, uitleg = null }) {
   const ev = usePlanEvent(planId); const ik = useIk();
   const [zoek, setZoek] = useState(''); const [map, setMap] = useState('alle'); const [alleSoorten, setAlleSoorten] = useState(!drager);
   const [nieuw, setNieuw] = useState(false);
@@ -87,29 +88,32 @@ export function DoekTegels({ doeken = [], drager = null, waarde = null, onKies, 
         {lijst.map(({ d, b }) => {
           const n = telling ? telling(d.id) : null;
           return (
-            <button key={d.id} type="button" className={`fm-dk-tegel${waarde === d.id ? ' aan' : ''}`} disabled={!schrijven} title={d.naam} onClick={() => onKies?.(d.id, d)}
-              draggable={sleep && schrijven} onDragStart={sleep ? (e) => { e.dataTransfer.setData('text/fm-doek', d.id); e.dataTransfer.effectAllowed = 'copy'; } : undefined}>
-              <Beeld d={d} />
-              <b>{d.naam}</b>
-              <small>{[b.naam, d.eigenschappen?.afmeting, n != null ? (n ? `${n}× op plan` : 'niet gebruikt') : null].filter(Boolean).join(' · ')}</small>
-            </button>
+            <div key={d.id} style={{ position: 'relative', display: 'grid' }}>
+              <button type="button" className={`fm-dk-tegel${waarde === d.id ? ' aan' : ''}`} disabled={!schrijven} title={d.naam} onClick={() => onKies?.(d.id, d)}
+                draggable={sleep && schrijven} onDragStart={sleep ? (e) => { e.dataTransfer.setData('text/fm-doek', d.id); e.dataTransfer.effectAllowed = 'copy'; } : undefined}>
+                <Beeld d={d} />
+                <b>{d.naam}</b>
+                <small>{[b.naam, d.eigenschappen?.afmeting, isConcept(d) ? 'concept' : null, n != null ? (n ? `${n}× op plan` : 'niet gebruikt') : null].filter(Boolean).join(' · ')}</small>
+              </button>
+              {isConcept(d) && schrijven && <span style={{ position: 'absolute', top: 4, right: 4 }}><ConceptBewerkKnop d={d} tekst="Bewerken" /></span>}
+            </div>
           );
         })}
         {!lijst.length && <div className="fm-sub" style={{ gridColumn: '1 / -1', padding: 8 }}>{z ? 'Niets gevonden.' : drager && !alleSoorten ? `Nog geen ${dragerOp(drager).naam.toLowerCase()}. Voeg er een toe of toon andere soorten.` : 'Nog geen doeken.'}</div>}
       </div>
-      {nieuw && <NieuwDoekVenster planId={planId} drager={drager || 'hek'} onSluit={() => setNieuw(false)} onNieuw={(d) => { setNieuw(false); onNieuw?.(d); onKies?.(d.id, d); }} />}
+      {nieuw && <NieuwDoekVenster planId={planId} drager={drager || 'hek'} afmeting={afmeting} onSluit={() => setNieuw(false)} onNieuw={(d) => { setNieuw(false); onNieuw?.(d); onKies?.(d.id, d); }} />}
     </div>
   );
 }
 
 // Knop met het gekozen doek; een klik opent de tegels in een venster.
-export function DoekKnop({ doeken = [], waarde = null, drager = null, onKies, planId = null, schrijven = true, titel = 'Doek kiezen', geenLabel = 'Geen doek' }) {
+export function DoekKnop({ doeken = [], waarde = null, drager = null, afmeting = null, onKies, planId = null, schrijven = true, titel = 'Doek kiezen', geenLabel = 'Geen doek' }) {
   const [open, setOpen] = useState(false);
   const d = waarde ? doeken.find((x) => x.id === waarde) : null;
   const ev = usePlanEvent(planId); const ik = useIk();
   useEffect(() => {
     if (!open) return undefined;
-    const t = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
+    const t = (e) => { if (document.querySelector('[data-concept-ontwerper]')) return; if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
     window.addEventListener('keydown', t, true); return () => window.removeEventListener('keydown', t, true);
   }, [open]);
   return (
@@ -119,11 +123,12 @@ export function DoekKnop({ doeken = [], waarde = null, drager = null, onKies, pl
         <span className="tekst"><b>{d ? d.naam : waarde ? 'Onbekend doek' : geenLabel}</b>{d && <small>{[bereikVan(d, ik, ev).naam, d.eigenschappen?.afmeting].filter(Boolean).join(' · ')}</small>}</span>
         {schrijven && <span className="actie">{d ? 'Wijzigen' : 'Kiezen'}</span>}
       </button>
+      {d && isConcept(d) && <ConceptBewerkKnop d={d} schrijven={schrijven} />}
       {open && typeof document !== 'undefined' && createPortal(
         <div className="fm fm-appdialoog-achter" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
           <div className="fm-appdialoog fm-dk-venster" role="dialog" aria-modal="true" aria-label={titel}>
             <div className="fm-dk-kop"><span className="titel">{titel}</span><span style={{ flex: 1 }} /><button type="button" className="fm-sluit" aria-label="Sluiten" onClick={() => setOpen(false)}><Icoon naam="sluit" maat={14} /></button></div>
-            <DoekTegels doeken={doeken} drager={drager} waarde={waarde} planId={planId} schrijven={schrijven} geenLabel={geenLabel} onKies={(id, x) => { onKies?.(id, x); setOpen(false); }} />
+            <DoekTegels doeken={doeken} drager={drager} afmeting={afmeting} waarde={waarde} planId={planId} schrijven={schrijven} geenLabel={geenLabel} onKies={(id, x) => { onKies?.(id, x); setOpen(false); }} />
           </div>
         </div>,
         document.body,
@@ -133,24 +138,24 @@ export function DoekKnop({ doeken = [], waarde = null, drager = null, onKies, pl
 }
 
 // Knop "Nieuw doek" (in bouwers en panelen): opent het venster; het nieuwe doek gaat naar onNieuw.
-export function NieuwDoekKnop({ planId = null, drager = 'hek', onNieuw, klein = false, tekst = 'Nieuw doek' }) {
+export function NieuwDoekKnop({ planId = null, drager = 'hek', afmeting = null, onNieuw, klein = false, tekst = 'Nieuw doek' }) {
   const [open, setOpen] = useState(false);
   if (!heeftModule('branding')) return null;
   return (
     <>
       <button type="button" className={`fm-knop${klein ? ' klein' : ''}`} onClick={() => setOpen(true)}>{tekst}</button>
-      {open && <NieuwDoekVenster planId={planId} drager={drager} onSluit={() => setOpen(false)} onNieuw={(d) => { setOpen(false); onNieuw?.(d); }} />}
+      {open && <NieuwDoekVenster planId={planId} drager={drager} afmeting={afmeting} onSluit={() => setOpen(false)} onNieuw={(d) => { setOpen(false); onNieuw?.(d); }} />}
     </>
   );
 }
 
 // Het venster Nieuw doek. event = { id, naam } om een event op te leggen (Branding-scherm met een event-map open).
-export function NieuwDoekVenster({ planId = null, event: evIn = null, drager: dr0 = 'hek', onNieuw, onSluit }) {
+export function NieuwDoekVenster({ planId = null, event: evIn = null, drager: dr0 = 'hek', afmeting: af0 = null, onNieuw, onSluit }) {
   const evPlan = usePlanEvent(planId); const ev = evIn || evPlan;
   const ik = useIk(); const admin = ik?.role === 'admin';
   const [bron, setBron] = useState('opladen');
   const [drager, setDrager] = useState(dr0);
-  const [v, setV] = useState({ naam: '', afmeting: dragerOp(dr0).afmeting });
+  const [v, setV] = useState({ naam: '', afmeting: af0 || dragerOp(dr0).afmeting });
   const [bereik, setBereik] = useState(null);
   const [bezig, setBezig] = useState(''); const [fout, setFout] = useState('');
   const dr = dragerOp(drager);
@@ -158,7 +163,7 @@ export function NieuwDoekVenster({ planId = null, event: evIn = null, drager: dr
   // Standaard: dit event als het plan er een heeft; anders de organisatie (enkel beheerders).
   const b = bereik || (ev ? 'event' : 'org');
   useEffect(() => {
-    const t = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onSluit?.(); } };
+    const t = (e) => { if (document.querySelector('[data-concept-ontwerper]')) return; if (e.key === 'Escape') { e.stopPropagation(); onSluit?.(); } };
     window.addEventListener('keydown', t, true); return () => window.removeEventListener('keydown', t, true);
   }, [onSluit]);
   useEffect(() => () => { if (v.url) URL.revokeObjectURL(v.url); }, [v.url]);
@@ -179,7 +184,8 @@ export function NieuwDoekVenster({ planId = null, event: evIn = null, drager: dr
     return () => { weg = true; if (url) URL.revokeObjectURL(url); };
   }, [keuze, canvasId]);
 
-  const magBewaren = (b === 'event' ? !!ev : admin) && (bron === 'opladen' ? !!v.bestand && !!v.naam.trim() : !!keuze && !!glBeeld) && !bezig;
+  const magBewaren = (b === 'event' ? !!ev : admin) && (bron === 'concept' ? !!v.naam.trim() : bron === 'opladen' ? !!v.bestand && !!v.naam.trim() : !!keuze && !!glBeeld) && !bezig;
+  const [tekenen, setTekenen] = useState(false);
   const bewaar = async () => {
     setFout(''); setBezig('Toevoegen…');
     try {
@@ -218,13 +224,23 @@ export function NieuwDoekVenster({ planId = null, event: evIn = null, drager: dr
     <div className="fm fm-appdialoog-achter" onMouseDown={(e) => { if (e.target === e.currentTarget) onSluit?.(); }}>
       <div className="fm-appdialoog fm-dk-nieuw" role="dialog" aria-modal="true" aria-label="Nieuw doek">
         <div className="fm-dk-kop"><span className="titel">Nieuw doek</span><span className="fm-sub">{dr.naam} · {v.afmeting || dr.afmeting}</span><span style={{ flex: 1 }} /><button type="button" className="fm-sluit" aria-label="Sluiten" onClick={onSluit}><Icoon naam="sluit" maat={14} /></button></div>
-        {kanGl && (
-          <div className="fm-segment fm-dk-bron" role="tablist">
-            <button type="button" role="tab" aria-selected={bron === 'opladen'} className={bron === 'opladen' ? 'aan' : ''} onClick={() => setBron('opladen')}>Opladen</button>
-            <button type="button" role="tab" aria-selected={bron === 'gridlab'} className={bron === 'gridlab' ? 'aan' : ''} onClick={() => setBron('gridlab')}>Uit GridLab</button>
+        <div className="fm-segment fm-dk-bron" role="tablist">
+          <button type="button" role="tab" aria-selected={bron === 'opladen'} className={bron === 'opladen' ? 'aan' : ''} onClick={() => setBron('opladen')}>Opladen</button>
+          <button type="button" role="tab" aria-selected={bron === 'concept'} className={bron === 'concept' ? 'aan' : ''} onClick={() => setBron('concept')}>Concept tekenen</button>
+          {kanGl && <button type="button" role="tab" aria-selected={bron === 'gridlab'} className={bron === 'gridlab' ? 'aan' : ''} onClick={() => setBron('gridlab')}>Uit GridLab</button>}
+        </div>
+        {bron === 'concept' ? (
+          <div className="fm-dk-vorm">
+            <div className="fm-dk-drop" style={{ cursor: 'default' }}><b>Concept voor de grafische dienst</b><span>Teken pijlen, tekst, vlakken en picto's op de echte maat van het doek, met maatlijnen. De grafische dienst krijgt een PDF op schaal 1:10 met vectoren.</span></div>
+            <div className="fm-dk-velden">
+              <label className="fm-veld">Naam<input value={v.naam} onChange={(e) => setV({ ...v, naam: e.target.value })} placeholder="bv. Richting parking P1" /></label>
+              <div className="fm-dk-twee">
+                <label className="fm-veld">Soort<select value={drager} onChange={(e) => { const n = e.target.value; setDrager(n); setV((o) => ({ ...o, afmeting: !o.afmeting || o.afmeting === dragerOp(drager).afmeting ? dragerOp(n).afmeting : o.afmeting })); }}>{DRAGERS.map((x) => <option key={x.id} value={x.id}>{x.naam}</option>)}</select></label>
+                <label className="fm-veld">Afmeting<input value={v.afmeting} onChange={(e) => setV({ ...v, afmeting: e.target.value })} placeholder={dr.afmeting} /></label>
+              </div>
+            </div>
           </div>
-        )}
-        {bron === 'opladen' ? (
+        ) : bron === 'opladen' ? (
           <div className="fm-dk-vorm">
             <label className="fm-dk-drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); bestand(e.dataTransfer.files?.[0]); }}>
               {v.url ? <img src={v.url} alt="Voorbeeld" /> : <><b>{bezig || 'Sleep een bestand'}</b><span>of kies een PDF, JPG of PNG</span></>}
@@ -271,7 +287,8 @@ export function NieuwDoekVenster({ planId = null, event: evIn = null, drager: dr
           </label>
         </fieldset>
         {fout && <div className="fm-melding fout">{fout}</div>}
-        <div className="knoppen"><button type="button" className="fm-knop" onClick={onSluit}>Annuleren</button><button type="button" className="fm-knop rood" disabled={!magBewaren} onClick={bewaar}>{bezig === 'Toevoegen…' ? bezig : 'Doek toevoegen'}</button></div>
+        <div className="knoppen"><button type="button" className="fm-knop" onClick={onSluit}>Annuleren</button><button type="button" className="fm-knop rood" disabled={!magBewaren} onClick={bron === 'concept' ? () => setTekenen(true) : bewaar}>{bron === 'concept' ? 'Concept tekenen' : bezig === 'Toevoegen…' ? bezig : 'Doek toevoegen'}</button></div>
+        {tekenen && <ConceptVenster afmeting={v.afmeting || dr.afmeting} naam={v.naam.trim()} drager={drager} eventId={b === 'event' ? ev?.id || null : null} onSluit={() => setTekenen(false)} onKlaar={(r) => { setTekenen(false); onNieuw?.(r); }} />}
       </div>
     </div>,
     document.body,
