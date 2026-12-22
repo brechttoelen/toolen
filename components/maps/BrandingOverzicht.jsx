@@ -9,14 +9,14 @@ import { doekKleur } from './stijl';
 import { waarHangt, ontwerpStatus } from './branding';
 import { statusNaam, conceptenPdf } from './conceptdoek';
 import { isConcept } from './conceptvenster';
-import { fichesVan, brandingFichesPdf, drukorderPdf } from './brandingfiche';
+import { fichesVan, brandingFichesPdf, drukorderPdf, isKlaar } from './brandingfiche';
 
 const KL = { concept: ['#FEF0C7', '#93370D'], grafisch: ['#D1E9FF', '#175CD3'], definitief: ['#DCFAE6', '#067647'] };
 const veilig = (s) => String(s || 'plan').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim();
 
 export default function BrandingOverzicht({ plan, items, elementenMap, doeken, lagen = [], schrijven, onKiesItem = null, kop = null }) {
   const waar = useMemo(() => waarHangt(items, elementenMap), [items, elementenMap]);
-  const [filter, setFilter] = useState('alle'); const [zoek, setZoek] = useState('');
+  const [weergave, setWeergave] = useState('plek'); const [filter, setFilter] = useState('alle'); const [zoek, setZoek] = useState('');
   const [bezig, setBezig] = useState(''); const [fout, setFout] = useState(''); const [link, setLink] = useState(null); const [laag, setLaag] = useState('');
   const rijen = useMemo(() => {
     const inGebruik = [...waar.values()].map((r) => ({ d: elementenMap.get(r.id), n: r.n, plekken: r.plekken }));
@@ -31,7 +31,8 @@ export default function BrandingOverzicht({ plan, items, elementenMap, doeken, l
   const aantal = (id) => waar.get(id)?.n || 0;
   const concepten = doeken.filter((d) => isConcept(d) && (aantal(d.id) > 0 || d.event_id || d.plan_id));
 
-  const doe = async (k, fn) => { setFout(''); setBezig(k); try { await fn(); } catch (e) { setFout(e?.message ? foutTekst(e) : 'Mislukt.'); } setBezig(''); };
+  const [gekopieerd, setGekopieerd] = useState(null);
+  const doe = async (k, fn) => { setFout(''); setBezig(k); let r = null; try { r = await fn(); } catch (e) { setFout(e?.message ? foutTekst(e) : 'Mislukt.'); } setBezig(''); return r; };
   const ploegLink = () => doe('link', async () => {
     const b = await maps().from('deel_links').select('id, token').eq('plan_id', plan.id).eq('opties->>branding', 'true').is('ingetrokken_op', null).limit(1);
     let token = b.data?.[0]?.token;
@@ -41,7 +42,10 @@ export default function BrandingOverzicht({ plan, items, elementenMap, doeken, l
     }
     const url = `${window.location.origin}/d/${token}`; setLink(url);
     try { await navigator.clipboard?.writeText(url); } catch { /* tonen volstaat */ }
+    return url;
   });
+  const ficheLink = async (f) => { const basis = link || await ploegLink(); if (!basis) return; const u = `${basis}#item=${f.it.id}`; try { await navigator.clipboard?.writeText(u); } catch { /* */ } setGekopieerd(f.it.id); setTimeout(() => setGekopieerd(null), 2500); };
+  const fichePdf = (f) => doe(`pdf${f.it.id}`, () => brandingFichesPdf({ fiches: [f], items, elementenMap, plan, link: link || null, bestand: `Opbouwfiche ${veilig(f.titel)}.pdf` }));
   const fichesPdf = () => doe('fiches', async () => {
     const ln = lagen.find((l) => l.id === laag)?.naam;
     await brandingFichesPdf({ fiches: fichesVan(items, elementenMap, { laagId: laag || null }), items, elementenMap, plan, link, titel: `Opbouwfiches branding${ln ? ` · ${ln}` : ''}`, bestand: `Opbouwfiches ${veilig(`${plan.naam || 'plan'}${ln ? ` ${ln}` : ''}`)}.pdf` });
@@ -74,23 +78,29 @@ export default function BrandingOverzicht({ plan, items, elementenMap, doeken, l
         <button type="button" style={knop} disabled={!!bezig || !waar.size} onClick={drukPdf}>{bezig === 'drukpdf' ? 'PDF maken…' : 'Drukorder · PDF'}</button>
         <button type="button" style={zwart} disabled={!waar.size} onClick={drukCsv}>Drukorder · Excel</button>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: 12, border: '1px solid #E4E7EC', background: '#F9FAFB' }}>
-        <b style={{ fontSize: 14, marginRight: 4 }}>Opbouwfiches</b>
-        <select value={laag} onChange={(e) => setLaag(e.target.value)} aria-label="Welke fiches" style={{ height: 40, font: 'inherit', fontSize: 14, minWidth: 220 }}>
-          <option value="">Alle structuren en lijnen · {fiches.length}</option>
-          {ficheLagen.map((l) => <option key={l.id} value={l.id}>Laag {l.naam} · {fichesVan(items, elementenMap, { laagId: l.id }).length}</option>)}
-        </select>
-        <button type="button" style={knop} disabled={!!bezig || !fiches.length} onClick={fichesPdf}>{bezig === 'fiches' ? 'PDF maken…' : 'PDF'}</button>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div role="tablist" aria-label="Weergave" style={{ display: 'flex', border: '1px solid #D0D5DD' }}>
+          {[['plek', 'Per structuur of lijn'], ['ontwerp', 'Per ontwerp']].map(([k, t]) => <button key={k} type="button" role="tab" aria-selected={weergave === k} onClick={() => setWeergave(k)} style={{ height: 38, padding: '0 14px', border: 0, background: weergave === k ? '#101828' : '#fff', color: weergave === k ? '#fff' : '#101828', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>{t}</button>)}
+        </div>
+        <span style={{ flex: 1 }} />
         {schrijven && <button type="button" style={knop} disabled={!!bezig} onClick={ploegLink}>{bezig === 'link' ? 'Link maken…' : link ? 'Link gekopieerd' : 'Link voor de opbouwploeg'}</button>}
-        {link && <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Link voor de opbouwploeg" style={{ flex: 1, minWidth: 220, height: 38, font: 'inherit', fontSize: 13 }} />}
+        {weergave === 'plek' && ficheLagen.length > 0 && <>
+          <select value={laag} onChange={(e) => setLaag(e.target.value)} aria-label="Fiches van één laag" style={{ height: 40, font: 'inherit', fontSize: 14 }}>
+            <option value="">Laag kiezen…</option>
+            {ficheLagen.map((l) => <option key={l.id} value={l.id}>Laag {l.naam} · {fichesVan(items, elementenMap, { laagId: l.id }).length}</option>)}
+          </select>
+          {laag && <button type="button" style={knop} disabled={!!bezig} onClick={fichesPdf}>{bezig === 'fiches' ? 'PDF maken…' : 'Fiches van die laag · PDF'}</button>}
+        </>}
       </div>
+      {link && <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Link voor de opbouwploeg" style={{ height: 38, font: 'inherit', fontSize: 13, padding: '0 10px' }} />}
       {fout && <div role="alert" style={{ padding: 10, background: '#FEF3F2', color: '#B42318', fontSize: 14 }}>{fout}</div>}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        {chip('alle', 'Alle')}{chip('concept', 'Concept')}{chip('grafisch', 'Bij grafische dienst')}{chip('definitief', 'Definitief')}{chip('ongebruikt', 'Niet gebruikt')}
+        {weergave === 'ontwerp' && <>{chip('alle', 'Alle')}{chip('concept', 'Concept')}{chip('grafisch', 'Bij grafische dienst')}{chip('definitief', 'Definitief')}{chip('ongebruikt', 'Niet gebruikt')}</>}
         <span style={{ flex: 1 }} />
-        <input type="search" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Zoek ontwerp" aria-label="Zoek ontwerp" style={{ width: 240, height: 36, font: 'inherit', fontSize: 14, padding: '0 10px', border: '1px solid #D0D5DD' }} />
+        <input type="search" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder={weergave === 'plek' ? 'Zoek structuur of lijn' : 'Zoek ontwerp'} aria-label="Zoeken" style={{ width: 240, height: 36, font: 'inherit', fontSize: 14, padding: '0 10px', border: '1px solid #D0D5DD' }} />
       </div>
-      <div style={{ overflowX: 'auto' }}>
+      {weergave === 'plek' && <PerPlek fiches={fiches.filter((f) => !zoek || `${f.titel} ${f.sub}`.toLowerCase().includes(zoek.toLowerCase()))} lagen={lagen} bezig={bezig} gekopieerd={gekopieerd} schrijven={schrijven} onPdf={fichePdf} onLink={ficheLink} kaart={(id) => (onKiesItem ? <button type="button" onClick={() => onKiesItem(id)} style={{ border: 0, background: 'none', color: '#175CD3', font: 'inherit', cursor: 'pointer', padding: 0 }}>Kaart</button> : <a href={`/maps/${plan.id}?item=${id}`} style={{ color: '#175CD3' }}>Kaart</a>)} />}
+      {weergave === 'ontwerp' && <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', minWidth: 760, borderCollapse: 'separate', borderSpacing: 0, border: '1px solid #E4E7EC', background: '#fff' }}>
           <thead><tr>
             {[['Ontwerp', '32%'], ['Status', '14%'], ['Maat', '12%'], ['Aantal', '7%'], ['Waar', '29%'], ['', '6%']].map(([t, w]) => <th key={t || 'k'} scope="col" style={{ width: w, textAlign: t === 'Aantal' ? 'right' : 'left', padding: '10px 12px', background: '#F9FAFB', fontSize: 13, color: '#475467', fontWeight: 600, borderBottom: '1px solid #E4E7EC' }}>{t}</th>)}
@@ -114,7 +124,50 @@ export default function BrandingOverzicht({ plan, items, elementenMap, doeken, l
           </tbody>
         </table>
         {!lijst.length && <div style={{ padding: 16, color: '#475467', fontSize: 14 }}>{waar.size ? 'Niets in deze lijst.' : 'Nog geen ontwerpen op het plan.'}</div>}
-      </div>
+      </div>}
+    </div>
+  );
+}
+
+// Per structuur of lijn: wat erop hangt (de doeken groot genoeg om te herkennen), hoeveel gehangen, en export per stuk.
+function PerPlek({ fiches, lagen, bezig, gekopieerd, schrijven, onPdf, onLink, kaart }) {
+  const laagNaam = new Map(lagen.map((l) => [l.id, l.naam]));
+  const groepen = new Map();
+  for (const f of fiches) { const k = laagNaam.get(f.it.laag_id) || 'Zonder laag'; if (!groepen.has(k)) groepen.set(k, []); groepen.get(k).push(f); }
+  const knop = { height: 36, padding: '0 12px', border: '1px solid #D0D5DD', background: '#fff', color: '#101828', font: 'inherit', fontSize: 13, cursor: 'pointer' };
+  if (!fiches.length) return <div style={{ padding: 16, color: '#475467', fontSize: 14 }}>Nog geen structuren of lijnen met een doek.</div>;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      {[...groepen.entries()].sort((a, b) => a[0].localeCompare(b[0], 'nl', { numeric: true })).map(([g, lst]) => (
+        <section key={g} aria-label={g} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {groepen.size > 1 && <h3 style={{ margin: 0, fontSize: 15 }}>{g} · {lst.length}</h3>}
+          {lst.map((f) => {
+            const n = f.rijen.reduce((s, r) => s + r.n, 0); const klaar = f.rijen.filter((r) => isKlaar(f.it, r)).length;
+            return (
+              <div key={f.it.id} style={{ border: '1px solid #E4E7EC', background: '#fff', padding: 12, display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+                <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                  <b style={{ fontSize: 15, display: 'block' }}>{f.titel}</b>
+                  <span style={{ fontSize: 13, color: '#475467' }}>{[f.sub !== f.titel ? f.sub : '', `${n} ${n === 1 ? 'doek' : 'doeken'}`, `${klaar} van ${f.rijen.length} gehangen`].filter(Boolean).join(' · ')}</span>
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', flex: '2 1 360px' }}>
+                  {f.rijen.slice(0, 6).map((r, i) => (
+                    <span key={i} title={`${r.plek}${r.kant ? ` · ${r.kant}` : ''} · ${r.naam}`} style={{ width: 120, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                      <span style={{ height: 64, background: r.beeld ? `center / contain no-repeat url("${publiekeUrl(r.beeld)}") #F2F4F7` : r.kleur }} />
+                      <span style={{ fontSize: 12, color: '#344054', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.plek}{r.kant ? ` · ${r.kant}` : ''}</span>
+                    </span>
+                  ))}
+                  {f.rijen.length > 6 && <span style={{ alignSelf: 'center', fontSize: 13, color: '#475467' }}>+{f.rijen.length - 6}</span>}
+                </div>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <button type="button" style={knop} disabled={!!bezig} onClick={() => onPdf(f)}>{bezig === `pdf${f.it.id}` ? 'PDF maken…' : 'PDF'}</button>
+                  {schrijven && <button type="button" style={knop} disabled={!!bezig} onClick={() => onLink(f)}>{gekopieerd === f.it.id ? 'Gekopieerd' : 'Link'}</button>}
+                  {kaart(f.it.id)}
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      ))}
     </div>
   );
 }

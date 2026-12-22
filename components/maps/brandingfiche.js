@@ -11,6 +11,7 @@ import { doekRuns, doekKleur, isTotem, isVlag, isVlagHek, isDrape, totemPanelen,
 import { isWand, wandPlekken, wandPlekNaam } from './framewand';
 import { hekVlaggen } from './branding';
 import { trussStukken } from './trussbouw';
+import { luchtfotoKader } from './kaartonder';
 
 const KANT = { links: 'links', rechts: 'rechts', beide: 'beide kanten', voor: 'voorkant', achter: 'achterkant' };
 const getal = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
@@ -57,6 +58,28 @@ export function middenVan(it) {
   try { return turf.center(it.geometrie).geometry.coordinates; } catch { return null; }
 }
 
+// Waar de detailschets op inzoomt: bij een heklijn alleen de hekken met een doek (twee hekken op een lange lijn = ingezoomd).
+export function focusVan(f, elementenMap) {
+  const c0 = middenVan(f.it); const g = f.it.geometrie; const el = f.el;
+  if (c0 && g?.type === 'LineString' && Array.isArray(f.it.velden?.doeken) && Number(el?.eenheid_m) > 0) {
+    try {
+      const naden = nadenVan(g, el, f.it.parameters?.bogen, openingenVanItem(f.it, el), f.it.parameters?.gat_dicht);
+      const pts = [];
+      for (let i = 0; i < naden.length - 1; i++) if (f.it.velden.doeken[i] && elementenMap.get(f.it.velden.doeken[i])) pts.push(hekBegin(naden, i), naden[i + 1].p);
+      if (pts.length) {
+        const b = turf.bbox(turf.multiPoint(pts)); const c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+        const kx = 111320 * Math.cos((c[1] * Math.PI) / 180);
+        return { c, halfX: Math.max(3, ((b[2] - b[0]) * kx) / 2), halfY: Math.max(3, ((b[3] - b[1]) * 110574) / 2) };
+      }
+    } catch { /* hele item */ }
+  }
+  if (!c0) return null;
+  let hx = 1.5; let hy = 1.5;
+  try { const b = turf.bbox(g); const kx = 111320 * Math.cos((c0[1] * Math.PI) / 180); hx = Math.max(hx, ((b[2] - b[0]) * kx) / 2); hy = Math.max(hy, ((b[3] - b[1]) * 110574) / 2); } catch { /* punt */ }
+  if (f.it.velden?.truss?.stukken?.length || f.it.velden?.stelling) { hx = Math.max(hx, 3.5); hy = Math.max(hy, 3.5); }
+  return { c: c0, halfX: hx, halfY: hy };
+}
+
 const beeldCache = new Map();
 async function beeldData(pad) {
   if (!pad) return null;
@@ -74,31 +97,34 @@ async function beeldData(pad) {
 const rgb = (hex) => { const h = String(hex || '#98A2B3').replace('#', ''); const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 
 // Situatieschets: de omgeving (andere items in grijs), het item zelf in rood, noordpijl en schaal.
-function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = false) {
-  const c = middenVan(f.it); if (!c) return;
+async function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = false) {
+  const fo = focusVan(f, elementenMap); if (!fo) return;
+  const c = detail ? fo.c : (middenVan(f.it) || fo.c);
   const kx = 111320 * Math.cos((c[1] * Math.PI) / 180); const ky = 110574;
-  let ext = 1.5; try { const b = turf.bbox(f.it.geometrie); ext = Math.max(ext, ((b[2] - b[0]) * kx) / 2, ((b[3] - b[1]) * ky) / 2); } catch { /* punt */ }
-  if (f.it.velden?.truss?.stukken?.length || f.it.velden?.stelling) ext = Math.max(ext, 3.5);
-  const halfM = detail ? Math.max(4, ext * 1.35) : Math.min(300, Math.max(45, ext * 5)); const s = Math.min(w, h) / (2 * halfM);
+  const ext = Math.max(fo.halfX, fo.halfY);
+  // Detail: het kader past rond de hekken/structuur met wat marge; overzicht: de omgeving.
+  const s = detail ? Math.min(w / (2 * Math.max(4, fo.halfX * 1.25)), h / (2 * Math.max(4, fo.halfY * 1.25))) : Math.min(w, h) / (2 * Math.min(250, Math.max(40, ext * 4)));
   const P = (q) => [x + w / 2 + (q[0] - c[0]) * kx * s, y + h / 2 - (q[1] - c[1]) * ky * s];
   const binnen = (p) => p[0] >= x && p[0] <= x + w && p[1] >= y && p[1] <= y + h;
   doc.setFillColor(244, 245, 247); doc.rect(x, y, w, h, 'F');
+  const foto = await luchtfotoKader(c, w / (2 * s), h / (2 * s), detail ? 1800 : 1200).catch(() => null);
+  if (foto) { try { doc.addImage(foto, 'JPEG', x, y, w, h); } catch { /* zonder foto */ } }
   // Alles binnen het kader houden (lijnen van de omgeving lopen anders over het blad).
   doc.saveGraphicsState(); doc.rect(x, y, w, h, null); doc.clip(); doc.discardPath();
   const lijn = (cc, dik, kl) => { doc.setDrawColor(...kl); doc.setLineWidth(dik); for (let i = 0; i < cc.length - 1; i++) { const a = P(cc[i]); const b = P(cc[i + 1]); if (Math.max(a[0], b[0]) >= x && Math.min(a[0], b[0]) <= x + w && Math.max(a[1], b[1]) >= y && Math.min(a[1], b[1]) <= y + h) doc.line(a[0], a[1], b[0], b[1]); } };
   for (const o of detail ? [] : items) {
     if (o.id === f.it.id || o.verborgen || !o.geometrie) continue;
     const g = o.geometrie;
-    if (g.type === 'LineString') lijn(g.coordinates, 0.35, [190, 196, 204]);
-    else if (g.type === 'Polygon') lijn(g.coordinates[0], 0.3, [200, 205, 212]);
+    if (g.type === 'LineString') lijn(g.coordinates, 0.35, foto ? [255, 255, 255] : [190, 196, 204]);
+    else if (g.type === 'Polygon') lijn(g.coordinates[0], 0.3, foto ? [255, 255, 255] : [200, 205, 212]);
     else if (g.type === 'Point') { const p = P(g.coordinates); if (binnen(p)) { doc.setFillColor(200, 205, 212); doc.circle(p[0], p[1], 0.5, 'F'); } }
   }
   const g = f.it.geometrie;
   const el = f.el;
   if (!detail) {
     // Overzicht: waar het staat, als rode vorm met een kader eromheen.
-    if (g.type === 'LineString') lijn(g.coordinates, 1.6, [180, 35, 24]); else if (g.type === 'Polygon') lijn(g.coordinates[0], 1.4, [180, 35, 24]);
-    const p = P(c); doc.setDrawColor(180, 35, 24); doc.setLineWidth(0.6); doc.circle(p[0], p[1], 5, 'S');
+    if (g.type === 'LineString') { lijn(g.coordinates, 2.4, [255, 255, 255]); lijn(g.coordinates, 1.6, [217, 45, 32]); } else if (g.type === 'Polygon') { lijn(g.coordinates[0], 2.2, [255, 255, 255]); lijn(g.coordinates[0], 1.4, [217, 45, 32]); }
+    const p = P(fo.c); doc.setDrawColor(255, 255, 255); doc.setLineWidth(1.4); doc.circle(p[0], p[1], 6, 'S'); doc.setDrawColor(217, 45, 32); doc.setLineWidth(0.8); doc.circle(p[0], p[1], 6, 'S');
   } else if (g.type === 'LineString' && Array.isArray(f.it.velden?.doeken) && Number(el?.eenheid_m) > 0) {
     // Heklijn: elk hek in de kleur van zijn doek, met nummers en het begin.
     try {
@@ -106,10 +132,15 @@ function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = false) {
       const n = naden.length - 1;
       for (let i = 0; i < n; i++) {
         const a = P(hekBegin(naden, i)); const b = P(naden[i + 1].p); const d = f.it.velden.doeken[i] ? elementenMap.get(f.it.velden.doeken[i]) : null;
-        if (d) { doc.setDrawColor(16, 24, 40); doc.setLineWidth(2.2); doc.line(a[0], a[1], b[0], b[1]); } doc.setDrawColor(...(d ? rgb(doekKleur(d)) : [152, 162, 179])); doc.setLineWidth(d ? 1.6 : 0.6); doc.line(a[0], a[1], b[0], b[1]);
-        if (n <= 60 || i % Math.ceil(n / 40) === 0) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; doc.setFillColor(16, 24, 40); doc.circle(m[0], m[1], 2.1, 'F'); doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5); doc.setTextColor(255, 255, 255); doc.text(String(i + 1), m[0], m[1] + 0.8, { align: 'center' }); }
+        if (!binnen(a) && !binnen(b)) continue;
+        doc.setDrawColor(255, 255, 255); doc.setLineWidth(d ? 3.4 : 1.4); doc.line(a[0], a[1], b[0], b[1]);
+        if (d) { doc.setDrawColor(16, 24, 40); doc.setLineWidth(2.6); doc.line(a[0], a[1], b[0], b[1]); } doc.setDrawColor(...(d ? rgb(doekKleur(d)) : [152, 162, 179])); doc.setLineWidth(d ? 1.9 : 0.7); doc.line(a[0], a[1], b[0], b[1]);
+        const lang = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (d || lang > 6) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; const r = lang > 8 ? 2.8 : 2.1; doc.setFillColor(16, 24, 40); doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.4); doc.circle(m[0], m[1], r, 'FD'); doc.setFont('helvetica', 'bold'); doc.setFontSize(r > 2.5 ? 8 : 6.5); doc.setTextColor(255, 255, 255); doc.text(String(i + 1), m[0], m[1] + (r > 2.5 ? 1 : 0.8), { align: 'center' }); }
       }
-      const b0 = P(naden[0].p); doc.setFillColor(18, 183, 106); doc.circle(b0[0], b0[1], 1.4, 'F'); doc.setFontSize(7); doc.setFont('helvetica', 'bold'); doc.setTextColor(6, 118, 71); doc.text('Begin', b0[0] - 2.5, b0[1] - 2.5, { align: 'right' });
+      const b0 = P(naden[0].p);
+      if (binnen(b0)) { doc.setFillColor(18, 183, 106); doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.5); doc.circle(b0[0], b0[1], 1.8, 'FD'); doc.setFontSize(7.5); doc.setFont('helvetica', 'bold'); doc.setFillColor(255, 255, 255); doc.rect(b0[0] - 12.5, b0[1] - 6.5, 10, 4, 'F'); doc.setTextColor(6, 118, 71); doc.text('Begin', b0[0] - 3, b0[1] - 3.5, { align: 'right' }); }
+      else { const nb = naden.findIndex((q) => binnen(P(q.p))); if (nb > 0) { doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setFillColor(255, 255, 255); doc.rect(x + 2, y + 8, 66, 5, 'F'); doc.setTextColor(52, 64, 84); doc.text(`Ingezoomd · Begin van de lijn ligt ${nb} ${nb === 1 ? 'hek' : 'hekken'} terug`, x + 3, y + 11.4); } }
     } catch { lijn(g.coordinates, 1.4, [180, 35, 24]); }
   } else if (g.type === 'LineString' && f.it.velden?.truss?.stukken?.length && !f.it.velden?.binnen?.lokaal) {
     // Truss: bovenaanzicht van de stukken, de doeken in hun kleur met hun nummer (zoals in de tabel).
@@ -135,9 +166,11 @@ function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = false) {
   else if (g.type === 'Point') { const p = P(g.coordinates); doc.setFillColor(180, 35, 24); doc.circle(p[0], p[1], 2, 'F'); }
   doc.restoreGraphicsState();
   // Noordpijl en schaal.
+  doc.setFillColor(255, 255, 255); doc.rect(x + w - 11, y + 2, 8, 15, 'F');
   doc.setDrawColor(16, 24, 40); doc.setLineWidth(0.4); doc.line(x + w - 7, y + 12, x + w - 7, y + 4); doc.line(x + w - 7, y + 4, x + w - 9, y + 7); doc.line(x + w - 7, y + 4, x + w - 5, y + 7);
   doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(16, 24, 40); doc.text('N', x + w - 7, y + 15.5, { align: 'center' });
-  const stap = [5, 10, 20, 25, 50, 100].find((m) => m * s >= 15) || 100; doc.setLineWidth(0.6); doc.line(x + 4, y + h - 5, x + 4 + stap * s, y + h - 5);
+
+  const stap = [2, 5, 10, 20, 25, 50, 100].find((m) => m * s >= 15) || 100; doc.setFillColor(255, 255, 255); doc.rect(x + 2, y + h - 11, stap * s + 6, 8, 'F'); doc.setLineWidth(0.6); doc.line(x + 4, y + h - 5, x + 4 + stap * s, y + h - 5);
   doc.setFontSize(6.5); doc.setFont('helvetica', 'normal'); doc.text(`${stap} m`, x + 4, y + h - 7);
   doc.setDrawColor(208, 213, 221); doc.setLineWidth(0.3); doc.rect(x, y, w, h);
 }
@@ -156,34 +189,41 @@ async function blad(doc, f, { items, elementenMap, plan, link }) {
   const c = middenVan(f.it); if (c) { y += 4.5; doc.text(`${c[1].toFixed(5).replace('.', ',')}° N · ${c[0].toFixed(5).replace('.', ',')}° O`, M, y); }
   if (link) { try { const qr = await QRCode.toDataURL(link, { margin: 0, width: 300 }); doc.addImage(qr, 'PNG', W - M - 28, 12, 28, 28); doc.link(W - M - 28, 12, 28, 28, { url: link }); doc.setFontSize(6.5); doc.setTextColor(71, 84, 103); doc.text('Live op de gsm', W - M - 14, 43, { align: 'center' }); } catch { /* zonder QR */ } }
   y = Math.max(y + 6, 48);
-  const bw2 = (W - 2 * M - 6) / 2;
-  schets(doc, { x: M, y, w: bw2, h: 95 }, f, items, elementenMap, false);
-  schets(doc, { x: M + bw2 + 6, y, w: bw2, h: 95 }, f, items, elementenMap, true);
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(52, 64, 84); doc.text('Waar', M + 2, y + 4); doc.text('Welke plek · nummers zoals in de tabel', M + bw2 + 8, y + 4);
-  y += 99;
-  if (f.it.velden?.stelling) { doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(71, 84, 103); doc.text('Welk doek waar op de stelling: de nummers staan op het doekenblad uit de stellingbouwer.', M, y + 1); }
-  y += 3;
-  // Tabel: plek, kant, beeld, ontwerp, maat, gehangen.
-  const kol = [M, M + 26, M + 50, M + 86, M + 146, M + 166]; // plek, kant, doek, ontwerp, maat, gehangen (tot W - M)
-  doc.setFillColor(242, 244, 247); doc.rect(M, y, W - 2 * M, 7, 'F');
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(52, 64, 84);
-  ['Plek', 'Kant', 'Doek', 'Ontwerp', 'Maat', 'Gehangen'].forEach((t, i) => doc.text(t, kol[i] + 2, y + 4.8));
-  y += 7;
+  // Overzicht (waar op het terrein) smal links, detail (welke plek) groot rechts, allebei op de luchtfoto.
+  const wo = 62; const wd = W - 2 * M - wo - 5; const hs = 92;
+  await schets(doc, { x: M, y, w: wo, h: hs }, f, items, elementenMap, false);
+  await schets(doc, { x: M + wo + 5, y, w: wd, h: hs }, f, items, elementenMap, true);
+  const etiket = (t, xx) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); const tw = doc.getTextWidth(t) + 4; doc.setFillColor(255, 255, 255); doc.rect(xx, y, tw, 5.5, 'F'); doc.setTextColor(16, 24, 40); doc.text(t, xx + 2, y + 3.9); };
+  etiket('Waar', M); etiket('Welke plek · nummers zoals in de tabel', M + wo + 5);
+  y += hs + 4;
+  if (f.it.velden?.stelling) { doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(71, 84, 103); doc.text('Welk doek waar op de stelling: de nummers staan op het doekenblad uit de stellingbouwer.', M, y + 1); y += 4; }
+  // Tabel: plek en kant, het doek groot, ontwerp en maat, gehangen.
+  const kol = [M, M + 28, M + 104, M + 160]; // plek+kant, doek, ontwerp+maat, gehangen (tot W - M)
+  const kop = () => {
+    doc.setFillColor(242, 244, 247); doc.rect(M, y, W - 2 * M, 7, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(52, 64, 84);
+    ['Plek · kant', 'Doek', 'Ontwerp · maat', 'Gehangen'].forEach((t, i) => doc.text(t, kol[i] + 2, y + 4.8));
+    y += 7;
+  };
+  kop();
   for (const r of f.rijen) {
-    const h = 18;
-    if (y + h > 285) { doc.addPage(); y = 16; }
+    const h = 36;
+    if (y + h > 284) { doc.addPage(); y = 16; doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(71, 84, 103); doc.text(`${f.titel} · vervolg`, M, y); y += 5; kop(); }
     doc.setDrawColor(228, 231, 236); doc.setLineWidth(0.2); doc.line(M, y + h, W - M, y + h);
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(16, 24, 40); doc.text(r.plek, kol[0] + 2, y + 7);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(r.kant || '—', kol[1] + 2, y + 7);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(16, 24, 40); doc.text(doc.splitTextToSize(r.plek, kol[1] - kol[0] - 3).slice(0, 2), kol[0] + 2, y + 8);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(52, 64, 84); doc.text(r.kant ? `Kant: ${r.kant}` : '', kol[0] + 2, y + 18);
     const b = await beeldData(r.beeld);
-    const bw = 32; const bh = 14;
-    if (b?.url) { const sc = Math.min(bw / b.w, bh / b.h); const iw = b.w * sc; const ih = b.h * sc; try { doc.addImage(b.url, b.url.startsWith('data:image/png') ? 'PNG' : 'JPEG', kol[2] + 2 + (bw - iw) / 2, y + 2 + (bh - ih) / 2, iw, ih); } catch { /* geen beeld */ } }
-    else { doc.setFillColor(...rgb(r.kleur)); doc.rect(kol[2] + 2, y + 2, bw, bh, 'F'); }
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); const nm = doc.splitTextToSize(r.naam, kol[4] - kol[3] - 4); doc.text(nm.slice(0, 2), kol[3] + 2, y + 6);
-    if (r.n > 1) { doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(71, 84, 103); doc.text(`${r.n} doeken`, kol[3] + 2, y + 6 + Math.min(2, nm.length) * 4); doc.setTextColor(16, 24, 40); }
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.text(doc.splitTextToSize(r.maat || '', kol[5] - kol[4] - 4).slice(0, 2), kol[4] + 2, y + 7);
-    doc.setDrawColor(16, 24, 40); doc.setLineWidth(0.4); doc.rect(kol[5] + 4, y + 4.5, 5, 5);
-    if (isKlaar(f.it, r)) { doc.setDrawColor(6, 118, 71); doc.setLineWidth(0.8); doc.line(kol[5] + 4.8, y + 7.2, kol[5] + 6.2, y + 8.7); doc.line(kol[5] + 6.2, y + 8.7, kol[5] + 8.6, y + 5.2); }
+    const bw = kol[2] - kol[1] - 4; const bh = h - 4;
+    doc.setFillColor(242, 244, 247); doc.rect(kol[1] + 2, y + 2, bw, bh, 'F');
+    if (b?.url) { const sc = Math.min(bw / b.w, bh / b.h); const iw = b.w * sc; const ih = b.h * sc; try { doc.addImage(b.url, b.url.startsWith('data:image/png') ? 'PNG' : 'JPEG', kol[1] + 2 + (bw - iw) / 2, y + 2 + (bh - ih) / 2, iw, ih); doc.setDrawColor(208, 213, 221); doc.setLineWidth(0.2); doc.rect(kol[1] + 2 + (bw - iw) / 2, y + 2 + (bh - ih) / 2, iw, ih); } catch { /* geen beeld */ } }
+    else { doc.setFillColor(...rgb(r.kleur)); doc.rect(kol[1] + 2, y + 2, bw, bh, 'F'); }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(16, 24, 40); const nm = doc.splitTextToSize(r.naam, kol[3] - kol[2] - 4).slice(0, 3); doc.text(nm, kol[2] + 2, y + 7);
+    let yy = y + 7 + nm.length * 4.4;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(52, 64, 84);
+    if (r.maat) { doc.text(doc.splitTextToSize(r.maat, kol[3] - kol[2] - 4).slice(0, 2), kol[2] + 2, yy); yy += 4.4; }
+    if (r.n > 1) doc.text(`${r.n} doeken`, kol[2] + 2, yy);
+    doc.setDrawColor(16, 24, 40); doc.setLineWidth(0.5); doc.rect(kol[3] + 6, y + 12, 9, 9);
+    if (isKlaar(f.it, r)) { doc.setDrawColor(6, 118, 71); doc.setLineWidth(1.1); doc.line(kol[3] + 7.5, y + 16.8, kol[3] + 9.8, y + 19.2); doc.line(kol[3] + 9.8, y + 19.2, kol[3] + 13.8, y + 13.5); }
     y += h;
   }
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(102, 112, 133);
