@@ -6596,7 +6596,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               {tab === 'it' && <ItOverzicht plan={plan} items={items} onKiesItem={kiesItemOpKaart} />}
               {tab === 'water' && <WaterOverzicht plan={plan} items={items} vast={vastHier} elementenMap={elementenMap} schrijven={schrijven} onPlan={wijzigPlan} onKiesItem={kiesItemOpKaart} />}
               {tab === 'branding' && (
-                <BrandingPaneel plan={plan} items={items} doeken={doeken} elementenMap={elementenMap} schrijven={schrijven} beheerder={profiel?.role === 'admin'}
+                <BrandingPaneel plan={plan} lagen={lagen} items={items} doeken={doeken} elementenMap={elementenMap} schrijven={schrijven} beheerder={profiel?.role === 'admin'}
                   penseel={brandPenseel} onPenseel={(p) => { if (p) { p = { modus: brandPenseel?.modus || laatstePenseel.current?.modus, ...p }; setGereedschap('selecteer'); setDoekPenseel(null); } setBrandPenseel(p); }}
                   onOntwerp={(d, soort) => setDoeken((l) => (soort === 'nieuw' ? [...l, d] : l.map((x) => (x.id === d.id ? d : x))).sort((a, b) => a.naam.localeCompare(b.naam, 'nl')))}
                   onKiesItem={kiesItemOpKaart} onTool={(id) => { const t = wrTool(id); if (t) kiesWrTool(t, 200); }} />

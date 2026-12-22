@@ -5,6 +5,7 @@ import { PARKEERWIJZEN, HOEKEN, isVoertuig, stukMaat, rijMaat, isParkeerlijn, li
 import MateriaalHierBlok from './MateriaalHierBlok';
 import { kanMateriaalHier } from './materiaalHier';
 import { DoekKnop, DoekTegels, NieuwDoekVenster } from './doekkiezer';
+import FicheKnop from './FicheKnop';
 import { isStellingBouw } from './stellingbouw';
 import { isTrussBouw } from './trussbouw';
 import { MobSectie, MobBijSectie } from './MobiliteitPaneel';
@@ -896,6 +897,7 @@ function EigenschappenInhoud(props) {
           </div>
         )}
       {panelenJsx}
+      <FicheKnop item={item} items={items} elementenMap={elementenMap} plan={plan} />
     </div>
   ) : null;
   const instellenKop = (

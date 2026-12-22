@@ -1,5 +1,6 @@
 'use client';
 
+import BrandingDeel from './BrandingDeel';
 import { FotoStrook } from './fotos';
 import { materiaalVan } from './materiaalHier';
 import { getOrganisatie } from './merk';
@@ -80,7 +81,7 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
   const [toonLijst, setToonLijst] = useState(false);
   // Link van een leverancier met het hele plan: zijn materiaal staat gemarkeerd en in de lijst; klik = inzoomen op die stuks.
   const [matKies, setMatKies] = useState(null); // { k, ids }
-  const [toonLagen, setToonLagen] = useState(() => !(data?.link?.opties?.mobiliteit && !data?.link?.opties?.stroom) && (typeof window === 'undefined' || window.innerWidth > 640)); // een mobiliteitslink opent met de mobiliteitsinfo, niet met de lagen
+  const [toonLagen, setToonLagen] = useState(() => !(data?.link?.opties?.mobiliteit && !data?.link?.opties?.stroom) && !data?.link?.opties?.branding && (typeof window === 'undefined' || window.innerWidth > 640)); // een mobiliteitslink opent met de mobiliteitsinfo, niet met de lagen
   // Leveringen en ophalingen: vast paneel links (op gsm een onderblad), open bij het laden op een groot scherm.
   const [toonMomenten, setToonMomenten] = useState(() => typeof window === 'undefined' || window.innerWidth > 640);
   const [dichtMap, setDichtMap] = useState(() => new Set());
@@ -245,7 +246,7 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
   mobAanRef.current = !!(mob && toonMob && !toonLagen && !(sd && toonStroom));
   // De link wordt pas na het laden bekend: een mobiliteitslink opent dan met de mobiliteitsinfo, niet met de lagen.
   const mobStart = useRef(false);
-  useEffect(() => { if (mobStart.current || !data?.link) return; mobStart.current = true; if (data.link.opties?.mobiliteit && !data.link.opties?.stroom) { setToonLagen(false); setToonMob(true); } }, [data]);
+  useEffect(() => { if (mobStart.current || !data?.link) return; mobStart.current = true; if (data.link.opties?.branding) setToonLagen(false); if (data.link.opties?.mobiliteit && !data.link.opties?.stroom) { setToonLagen(false); setToonMob(true); } }, [data]);
   // Elektriciteit scherp, de rest grijs (zoals de werkplek Elektriciteit in de editor).
   const stroomFocus = useMemo(() => (sd && toonStroom && data?.plan ? relevanteItems('stroom', { plan: data.plan, items, lagenMap, elementenMap }) : mob && toonMob && data?.plan ? (mobKijk.focus || relevanteItems('sign', { plan: data.plan, items, lagenMap, elementenMap, modus: 'parkeren' })) : null), [mobKijk, sd, toonStroom, mob, toonMob, data, items, lagenMap, elementenMap]);
   useEffect(() => { if (data?.link?.opties?.stroom) setToonLagen(false); }, [data]);
@@ -615,6 +616,7 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
             </table>
           </div>
         )}
+        {data?.link?.opties?.branding && !toonLagen && <BrandingDeel items={items} elementenMap={elementenMap} map={mapRef.current} plan={data.plan} gsm={gsm} />}
         {mob && toonMob && !(sd && toonStroom) && !toonLagen && <MobiliteitDeel r={mob} map={mapRef.current} gsm={gsm} onSluit={mobLink ? null : () => setToonMob(false)} onFocus={(focus, weg) => setMobKijk({ focus, weg })} klik={mobKlik} />}
         {momenten.length > 0 && toonMomenten && (
           <div className="fm-zwevend fm-deel-lagenpaneel fm-deel-momenten">
