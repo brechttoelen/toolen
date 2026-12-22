@@ -12,6 +12,7 @@ import { isWand, wandPlekken, wandPlekNaam } from './framewand';
 import { hekVlaggen } from './branding';
 import { trussStukken } from './trussbouw';
 import { luchtfotoKader } from './kaartonder';
+import { laadPdfStijl, kop, voet, onder, maten, letter, MAAT, ZWART, GRIJS, LIJN, ZACHT } from './pdfStijl';
 
 const KANT = { links: 'links', rechts: 'rechts', beide: 'beide kanten', voor: 'voorkant', achter: 'achterkant' };
 const getal = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
@@ -112,13 +113,33 @@ async function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = fals
   // Alles binnen het kader houden (lijnen van de omgeving lopen anders over het blad).
   doc.saveGraphicsState(); doc.rect(x, y, w, h, null); doc.clip(); doc.discardPath();
   const lijn = (cc, dik, kl) => { doc.setDrawColor(...kl); doc.setLineWidth(dik); for (let i = 0; i < cc.length - 1; i++) { const a = P(cc[i]); const b = P(cc[i + 1]); if (Math.max(a[0], b[0]) >= x && Math.min(a[0], b[0]) <= x + w && Math.max(a[1], b[1]) >= y && Math.min(a[1], b[1]) <= y + h) doc.line(a[0], a[1], b[0], b[1]); } };
-  for (const o of detail ? [] : items) {
+  // De andere elementen van het plan; in het detail ook ingekleurd en met hun naam, zodat de ploeg zich kan oriënteren.
+  const namen = [];
+  for (const o of items) {
     if (o.id === f.it.id || o.verborgen || !o.geometrie) continue;
-    const g = o.geometrie;
-    if (g.type === 'LineString') lijn(g.coordinates, 0.35, foto ? [255, 255, 255] : [190, 196, 204]);
-    else if (g.type === 'Polygon') lijn(g.coordinates[0], 0.3, foto ? [255, 255, 255] : [200, 205, 212]);
-    else if (g.type === 'Point') { const p = P(g.coordinates); if (binnen(p)) { doc.setFillColor(200, 205, 212); doc.circle(p[0], p[1], 0.5, 'F'); } }
+    const g = o.geometrie; const oe = elementenMap.get(o.element_id);
+    const kl = (() => { try { const k = oe?.stijl?.kleur || oe?.eigenschappen?.kleur; return k ? rgb(k) : null; } catch { return null; } })();
+    if (g.type === 'LineString') {
+      if (detail) lijn(g.coordinates, 1.1, [255, 255, 255]);
+      lijn(g.coordinates, detail ? 0.6 : 0.35, detail && kl ? kl : foto ? [255, 255, 255] : [190, 196, 204]);
+    } else if (g.type === 'Polygon') {
+      const pp = g.coordinates[0].map(P);
+      if (detail && pp.some(binnen) && pp.length > 2) {
+        try { doc.saveGraphicsState(); doc.setGState(new doc.GState({ opacity: 0.55 })); doc.setFillColor(...(kl || [255, 255, 255])); doc.lines(pp.slice(1).map((q, i) => [q[0] - pp[i][0], q[1] - pp[i][1]]), pp[0][0], pp[0][1], [1, 1], 'F', true); doc.restoreGraphicsState(); } catch { /* zonder vulling */ }
+      }
+      lijn(g.coordinates[0], detail ? 0.6 : 0.3, detail ? [16, 24, 40] : foto ? [255, 255, 255] : [200, 205, 212]);
+    } else if (g.type === 'Point') { const p = P(g.coordinates); if (binnen(p)) { doc.setFillColor(...(detail ? (kl || [16, 24, 40]) : [200, 205, 212])); doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.3); doc.circle(p[0], p[1], detail ? 1.2 : 0.5, detail ? 'FD' : 'F'); } }
+    if (detail) { const nm = o.naam || oe?.naam; let m = null; try { m = turf.center(g).geometry.coordinates; } catch { /* */ } if (nm && m) { const p = P(m); if (binnen(p)) namen.push([p, nm]); } }
   }
+  const zetNamen = () => {
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(6);
+    const bezet = [];
+    for (const [p, nm] of namen.slice(0, 25)) {
+      const t = nm.length > 28 ? `${nm.slice(0, 27)}…` : nm; const tw = doc.getTextWidth(t) + 2; const r = [p[0] - tw / 2, p[1] + 1.6, tw, 3.2];
+      if (r[0] < x + 1 || r[0] + tw > x + w - 1 || r[1] + 3.2 > y + h - 1 || bezet.some((b) => r[0] < b[0] + b[2] && b[0] < r[0] + r[2] && r[1] < b[1] + b[3] && b[1] < r[1] + r[3])) continue;
+      bezet.push(r); doc.setFillColor(255, 255, 255); doc.rect(r[0], r[1], r[2], r[3], 'F'); doc.setTextColor(52, 64, 84); doc.text(t, p[0], p[1] + 4, { align: 'center' });
+    }
+  };
   const g = f.it.geometrie;
   const el = f.el;
   if (!detail) {
@@ -164,6 +185,7 @@ async function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = fals
   } else if (g.type === 'LineString') lijn(g.coordinates, 1.4, [180, 35, 24]);
   else if (g.type === 'Polygon') { lijn(g.coordinates[0], 1.2, [180, 35, 24]); }
   else if (g.type === 'Point') { const p = P(g.coordinates); doc.setFillColor(180, 35, 24); doc.circle(p[0], p[1], 2, 'F'); }
+  if (detail) zetNamen();
   doc.restoreGraphicsState();
   // Noordpijl en schaal.
   doc.setFillColor(255, 255, 255); doc.rect(x + w - 11, y + 2, 8, 15, 'F');
@@ -175,95 +197,103 @@ async function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = fals
   doc.setDrawColor(208, 213, 221); doc.setLineWidth(0.3); doc.rect(x, y, w, h);
 }
 
-// Eén blad per fiche. link: url van de deellink (QR), of null.
-async function blad(doc, f, { items, elementenMap, plan, link }) {
-  const W = 210; const M = 14; let y = 16;
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(71, 84, 103);
-  doc.text(`OPBOUWFICHE BRANDING · ${String(plan?.naam || '').toUpperCase()}`, M, y);
-  y += 7; doc.setFontSize(17); doc.setTextColor(16, 24, 40);
-  const titel = doc.splitTextToSize(f.titel, W - 2 * M - 38); doc.text(titel, M, y); y += titel.length * 6.5;
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(52, 64, 84);
+// Eén fiche: blad 1 met de schetsen en de lijst, daarna de ontwerpen groot. In de huisstijl van het event (pdfStijl).
+async function blad(doc, S, f, { items, elementenMap, plan, link }) {
+  const { W, M, B } = maten(doc); const ond = onder(doc, S);
   const n = f.rijen.reduce((s, r) => s + r.n, 0);
-  const sub = f.sub && f.sub !== f.titel ? f.sub : '';
-  doc.text(`${sub}${sub ? ' · ' : ''}${n} ${n === 1 ? 'doek' : 'doeken'}`, M, y);
-  const c = middenVan(f.it); if (c) { y += 4.5; doc.text(`${c[1].toFixed(5).replace('.', ',')}° N · ${c[0].toFixed(5).replace('.', ',')}° O`, M, y); }
-  if (link) { try { const qr = await QRCode.toDataURL(link, { margin: 0, width: 300 }); doc.addImage(qr, 'PNG', W - M - 28, 12, 28, 28); doc.link(W - M - 28, 12, 28, 28, { url: link }); doc.setFontSize(6.5); doc.setTextColor(71, 84, 103); doc.text('Live op de gsm', W - M - 14, 43, { align: 'center' }); } catch { /* zonder QR */ } }
-  y = Math.max(y + 6, 48);
-  // Overzicht (waar op het terrein) smal links, detail (welke plek) groot rechts, allebei op de luchtfoto.
-  const wo = 62; const wd = W - 2 * M - wo - 5; const hs = 92;
-  await schets(doc, { x: M, y, w: wo, h: hs }, f, items, elementenMap, false);
-  await schets(doc, { x: M + wo + 5, y, w: wd, h: hs }, f, items, elementenMap, true);
-  const etiket = (t, xx) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); const tw = doc.getTextWidth(t) + 4; doc.setFillColor(255, 255, 255); doc.rect(xx, y, tw, 5.5, 'F'); doc.setTextColor(16, 24, 40); doc.text(t, xx + 2, y + 3.9); };
+  const c = middenVan(f.it);
+  const sub = [f.sub && f.sub !== f.titel ? f.sub : '', `${n} ${n === 1 ? 'doek' : 'doeken'}`, c ? `${c[1].toFixed(5).replace('.', ',')}° N · ${c[0].toFixed(5).replace('.', ',')}° O` : ''].filter(Boolean).join(' · ');
+  let y = kop(doc, S, { titel: `Opbouwfiche branding · ${f.titel}`, sub });
+  // Links smal: waar op het terrein (en de QR eronder); rechts groot: welke plek.
+  const wo = 62; const wd = B - wo - 5; const hd = 104; const ho = link ? 70 : hd;
+  await schets(doc, { x: M, y, w: wo, h: ho }, f, items, elementenMap, false);
+  await schets(doc, { x: M + wo + 5, y, w: wd, h: hd }, f, items, elementenMap, true);
+  const etiket = (t, xx) => { letter(doc, S, 'bold'); doc.setFontSize(MAAT.mini); const tw = doc.getTextWidth(t) + 4; doc.setFillColor(255, 255, 255); doc.rect(xx, y, tw, 5.5, 'F'); doc.setTextColor(...ZWART); doc.text(t, xx + 2, y + 3.9); };
   etiket('Waar', M); etiket('Welke plek · nummers zoals in de tabel', M + wo + 5);
-  y += hs + 4;
-  if (f.it.velden?.stelling) { doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(71, 84, 103); doc.text('Welk doek waar op de stelling: de nummers staan op het doekenblad uit de stellingbouwer.', M, y + 1); y += 4; }
-  // Tabel: plek en kant, het doek groot, ontwerp en maat, gehangen.
-  const kol = [M, M + 28, M + 104, M + 160]; // plek+kant, doek, ontwerp+maat, gehangen (tot W - M)
-  const kop = () => {
-    doc.setFillColor(242, 244, 247); doc.rect(M, y, W - 2 * M, 7, 'F');
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(52, 64, 84);
-    ['Plek · kant', 'Doek', 'Ontwerp · maat', 'Gehangen'].forEach((t, i) => doc.text(t, kol[i] + 2, y + 4.8));
-    y += 7;
+  if (link) {
+    try { const qr = await QRCode.toDataURL(link, { margin: 0, width: 300 }); const q = 26; doc.addImage(qr, 'PNG', M + (wo - q) / 2, y + ho + 3, q, q); doc.link(M + (wo - q) / 2, y + ho + 3, q, q, { url: link }); letter(doc, S); doc.setFontSize(MAAT.mini); doc.setTextColor(...GRIJS); doc.text('Scan: live fiche op de gsm', M + wo / 2, y + ho + q + 6, { align: 'center' }); } catch { /* zonder QR */ }
+  }
+  y += hd + 5;
+  if (f.it.velden?.stelling) { letter(doc, S); doc.setFontSize(MAAT.mini); doc.setTextColor(...GRIJS); doc.text('Welk doek waar op de stelling: de nummers staan op het doekenblad uit de stellingbouwer.', M, y); y += 4; }
+  // Lijst: plek, kant, klein beeld, ontwerp, maat, gehangen. De ontwerpen staan groot op de volgende bladen.
+  const kol = [M, M + 26, M + 50, M + 82, M + 142, M + 166];
+  const tkop = () => {
+    letter(doc, S, 'bold'); doc.setFontSize(MAAT.mini); doc.setTextColor(...GRIJS);
+    ['Plek', 'Kant', 'Doek', 'Ontwerp', 'Maat', 'Gehangen'].forEach((t, i) => doc.text(t, kol[i] + 1.5, y + 4));
+    doc.setDrawColor(...ZWART); doc.setLineWidth(0.4); doc.line(M, y + 5.8, M + B, y + 5.8); y += 6.6;
   };
-  kop();
+  tkop();
   for (const r of f.rijen) {
-    const h = 36;
-    if (y + h > 284) { doc.addPage(); y = 16; doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(71, 84, 103); doc.text(`${f.titel} · vervolg`, M, y); y += 5; kop(); }
-    doc.setDrawColor(228, 231, 236); doc.setLineWidth(0.2); doc.line(M, y + h, W - M, y + h);
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(16, 24, 40); doc.text(doc.splitTextToSize(r.plek, kol[1] - kol[0] - 3).slice(0, 2), kol[0] + 2, y + 8);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(52, 64, 84); doc.text(r.kant ? `Kant: ${r.kant}` : '', kol[0] + 2, y + 18);
-    const b = await beeldData(r.beeld);
-    const bw = kol[2] - kol[1] - 4; const bh = h - 4;
-    doc.setFillColor(242, 244, 247); doc.rect(kol[1] + 2, y + 2, bw, bh, 'F');
-    if (b?.url) { const sc = Math.min(bw / b.w, bh / b.h); const iw = b.w * sc; const ih = b.h * sc; try { doc.addImage(b.url, b.url.startsWith('data:image/png') ? 'PNG' : 'JPEG', kol[1] + 2 + (bw - iw) / 2, y + 2 + (bh - ih) / 2, iw, ih); doc.setDrawColor(208, 213, 221); doc.setLineWidth(0.2); doc.rect(kol[1] + 2 + (bw - iw) / 2, y + 2 + (bh - ih) / 2, iw, ih); } catch { /* geen beeld */ } }
-    else { doc.setFillColor(...rgb(r.kleur)); doc.rect(kol[1] + 2, y + 2, bw, bh, 'F'); }
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(16, 24, 40); const nm = doc.splitTextToSize(r.naam, kol[3] - kol[2] - 4).slice(0, 3); doc.text(nm, kol[2] + 2, y + 7);
-    let yy = y + 7 + nm.length * 4.4;
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(52, 64, 84);
-    if (r.maat) { doc.text(doc.splitTextToSize(r.maat, kol[3] - kol[2] - 4).slice(0, 2), kol[2] + 2, yy); yy += 4.4; }
-    if (r.n > 1) doc.text(`${r.n} doeken`, kol[2] + 2, yy);
-    doc.setDrawColor(16, 24, 40); doc.setLineWidth(0.5); doc.rect(kol[3] + 6, y + 12, 9, 9);
-    if (isKlaar(f.it, r)) { doc.setDrawColor(6, 118, 71); doc.setLineWidth(1.1); doc.line(kol[3] + 7.5, y + 16.8, kol[3] + 9.8, y + 19.2); doc.line(kol[3] + 9.8, y + 19.2, kol[3] + 13.8, y + 13.5); }
+    const h = 16;
+    if (y + h > ond) { doc.addPage(); y = kop(doc, S, { titel: `Opbouwfiche branding · ${f.titel}`, sub: 'Vervolg' }); tkop(); }
+    letter(doc, S, 'bold'); doc.setFontSize(MAAT.tekst); doc.setTextColor(...ZWART); doc.text(doc.splitTextToSize(r.plek, kol[1] - kol[0] - 2).slice(0, 2), kol[0] + 1.5, y + 5.5);
+    letter(doc, S); doc.setFontSize(MAAT.klein); doc.text(r.kant || '—', kol[1] + 1.5, y + 5.5);
+    const b = await beeldData(r.beeld); const bw = 28; const bh = h - 3;
+    if (b?.url) { const sc = Math.min(bw / b.w, bh / b.h); const iw = b.w * sc; const ih = b.h * sc; try { doc.addImage(b.url, b.url.startsWith('data:image/png') ? 'PNG' : 'JPEG', kol[2] + 1.5 + (bw - iw) / 2, y + 1.5 + (bh - ih) / 2, iw, ih); } catch { /* */ } }
+    else { doc.setFillColor(...rgb(r.kleur)); doc.rect(kol[2] + 1.5, y + 1.5, bw, bh, 'F'); }
+    letter(doc, S, 'bold'); doc.setFontSize(MAAT.klein); const nm = doc.splitTextToSize(r.naam, kol[4] - kol[3] - 3).slice(0, 2); doc.text(nm, kol[3] + 1.5, y + 5.5);
+    if (r.n > 1) { letter(doc, S); doc.setFontSize(MAAT.mini); doc.setTextColor(...GRIJS); doc.text(`${r.n} doeken`, kol[3] + 1.5, y + 5.5 + nm.length * 3.6); doc.setTextColor(...ZWART); }
+    letter(doc, S); doc.setFontSize(MAAT.klein); doc.text(doc.splitTextToSize(r.maat || '', kol[5] - kol[4] - 3).slice(0, 2), kol[4] + 1.5, y + 5.5);
+    doc.setDrawColor(...ZWART); doc.setLineWidth(0.5); doc.rect(kol[5] + 6, y + 3.5, 7, 7);
+    if (isKlaar(f.it, r)) { doc.setDrawColor(6, 118, 71); doc.setLineWidth(1); doc.line(kol[5] + 7.2, y + 7.2, kol[5] + 9, y + 9.2); doc.line(kol[5] + 9, y + 9.2, kol[5] + 12, y + 4.8); }
+    doc.setDrawColor(...LIJN); doc.setLineWidth(0.2); doc.line(M, y + h, M + B, y + h);
     y += h;
   }
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(102, 112, 133);
-  doc.text('Kant: gezien in de richting waarin de lijn getekend is (vanaf Begin). Plekken zonder doek staan niet op de fiche.', M, 290);
+  letter(doc, S); doc.setFontSize(MAAT.mini); doc.setTextColor(...GRIJS);
+  if (y + 6 < ond) doc.text('Kant: gezien in de richting waarin de lijn getekend is (vanaf Begin). Plekken zonder doek staan niet op de fiche.', M, y + 5);
+  // Ontwerpen groot: per ontwerp één vak met waar het hangt; twee per blad.
+  const ontwerpen = new Map();
+  for (const r of f.rijen) { if (!ontwerpen.has(r.id)) ontwerpen.set(r.id, { r, plekken: [] }); ontwerpen.get(r.id).plekken.push(`${r.plek}${r.kant ? ` · ${r.kant}` : ''}`); }
+  const lijst = [...ontwerpen.values()];
+  for (let i = 0; i < lijst.length; i += 2) {
+    doc.addPage(); let yy = kop(doc, S, { titel: `Ontwerpen · ${f.titel}`, sub: `${lijst.length} ${lijst.length === 1 ? 'ontwerp' : 'ontwerpen'} · nummers zoals op blad 1` });
+    const vh = (ond - yy - 4) / 2;
+    for (const { r, plekken } of lijst.slice(i, i + 2)) {
+      letter(doc, S, 'bold'); doc.setFontSize(MAAT.kop); doc.setTextColor(...ZWART); doc.text(doc.splitTextToSize(r.naam, B * 0.62)[0], M, yy + 5);
+      letter(doc, S); doc.setFontSize(MAAT.klein); doc.setTextColor(...GRIJS); doc.text([r.maat, r.n > 1 || plekken.length > 1 ? `${plekken.length} ${plekken.length === 1 ? 'plek' : 'plekken'}` : ''].filter(Boolean).join(' · '), M + B, yy + 5, { align: 'right' });
+      letter(doc, S, 'bold'); doc.setFontSize(MAAT.tekst); doc.setTextColor(...ZWART); const pl = doc.splitTextToSize(`Hangt op: ${plekken.join(', ')}`, B); doc.text(pl.slice(0, 2), M, yy + 10.5);
+      const by = yy + 12 + Math.min(2, pl.length) * 4; const bh = vh - (by - yy) - 4;
+      doc.setFillColor(...ZACHT); doc.rect(M, by, B, bh, 'F');
+      const b = await beeldData(r.beeld);
+      if (b?.url) { const sc = Math.min((B - 6) / b.w, (bh - 6) / b.h); const iw = b.w * sc; const ih = b.h * sc; const ix = M + (B - iw) / 2; const iy = by + (bh - ih) / 2; try { doc.addImage(b.url, b.url.startsWith('data:image/png') ? 'PNG' : 'JPEG', ix, iy, iw, ih); doc.setDrawColor(...LIJN); doc.setLineWidth(0.2); doc.rect(ix, iy, iw, ih); } catch { /* */ } }
+      else { doc.setFillColor(...rgb(r.kleur)); doc.rect(M + 20, by + 10, B - 40, bh - 20, 'F'); letter(doc, S); doc.setFontSize(MAAT.tekst); doc.setTextColor(255, 255, 255); doc.text('Nog geen beeld opgeladen', M + B / 2, by + bh / 2, { align: 'center' }); }
+      yy += vh + 4;
+    }
+  }
 }
 
-// PDF met één of meer fiches. Bij meer dan één: eerst een inhoud.
+// PDF met één of meer fiches (in de huisstijl van het event). Bij meer dan één: eerst een inhoud.
 export async function brandingFichesPdf({ fiches, items, elementenMap, plan, link = null, titel = 'Opbouwfiches branding', bestand = 'Opbouwfiches branding.pdf' }) {
   if (!fiches.length) throw new Error('Geen structuren of lijnen met een doek.');
+  const S = await laadPdfStijl(plan);
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   if (fiches.length > 1) {
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(16, 24, 40); doc.text(titel, 14, 22);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(71, 84, 103); doc.text(`${plan?.naam || ''} · ${fiches.length} fiches · ${new Date().toLocaleDateString('nl-BE')}`, 14, 29);
-    let y = 40;
+    let y = kop(doc, S, { titel, sub: `${fiches.length} fiches · ${new Date().toLocaleDateString('nl-BE')}` });
     fiches.forEach((f, i) => {
-      if (y > 285) { doc.addPage(); y = 20; }
-      doc.setFontSize(9.5); doc.setTextColor(16, 24, 40); doc.text(`${i + 1}. ${f.titel}`, 14, y);
-      doc.setTextColor(71, 84, 103); doc.text(`${f.rijen.reduce((s, r) => s + r.n, 0)} doeken · blad ${i + 2}`, 196, y, { align: 'right' }); y += 6;
+      if (y > onder(doc, S) - 6) { doc.addPage(); y = kop(doc, S, { titel, sub: 'Inhoud, vervolg' }); }
+      letter(doc, S); doc.setFontSize(MAAT.tekst); doc.setTextColor(...ZWART); doc.text(`${i + 1}. ${f.titel}`, 14, y + 4);
+      doc.setTextColor(...GRIJS); doc.text(`${f.rijen.reduce((s, r) => s + r.n, 0)} doeken`, 196, y + 4, { align: 'right' }); y += 6;
     });
-    doc.addPage();
   }
-  for (const [i, f] of fiches.entries()) { if (i) doc.addPage(); await blad(doc, f, { items, elementenMap, plan, link: link ? `${link}#item=${f.it.id}` : null }); }
+  for (const [i, f] of fiches.entries()) { if (i || fiches.length > 1) doc.addPage(); await blad(doc, S, f, { items, elementenMap, plan, link: link ? `${link}#item=${f.it.id}` : null }); }
+  voet(doc, S, { bron: `Opbouwfiches branding · ${S.event || plan?.naam || ''}` });
   doc.save(bestand);
 }
 
 // Drukorder als PDF: per ontwerp beeld, status, maat, aantal doeken en waar ze hangen.
 export async function drukorderPdf({ rijen, plan, bestand = 'Drukorder.pdf' }) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape', compress: true });
-  const W = 297; const M = 12; let y = 16;
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(16, 24, 40); doc.text(`Drukorder branding · ${plan?.naam || ''}`, M, y);
-  y += 6; doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(71, 84, 103);
-  doc.text(`${rijen.length} ontwerpen · ${rijen.reduce((s, r) => s + r.n, 0)} doeken · ${new Date().toLocaleDateString('nl-BE')}`, M, y);
-  y += 6;
+  const S = await laadPdfStijl(plan);
+  const { W, M } = maten(doc);
+  const sub = `${rijen.length} ontwerpen · ${rijen.reduce((s, r) => s + r.n, 0)} doeken`;
+  let y = kop(doc, S, { titel: 'Drukorder branding', sub });
   const kol = [M, M + 42, M + 110, M + 145, M + 175, M + 192];
-  const kop = () => { doc.setFillColor(242, 244, 247); doc.rect(M, y, W - 2 * M, 7, 'F'); doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(52, 64, 84); ['Beeld', 'Ontwerp', 'Status', 'Maat', 'Aantal', 'Waar'].forEach((t, i) => doc.text(t, kol[i] + 2, y + 4.8)); y += 7; };
-  kop();
+  const tkop = () => { doc.setFillColor(242, 244, 247); doc.rect(M, y, W - 2 * M, 7, 'F'); doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(52, 64, 84); ['Beeld', 'Ontwerp', 'Status', 'Maat', 'Aantal', 'Waar'].forEach((t, i) => doc.text(t, kol[i] + 2, y + 4.8)); y += 7; };
+  tkop();
   for (const r of rijen) {
     const waar = doc.splitTextToSize(r.waar.join(' · '), W - M - kol[5] - 2);
     const h = Math.max(20, 6 + Math.min(waar.length, 8) * 3.6);
-    if (y + h > 200) { doc.addPage(); y = 14; kop(); }
+    if (y + h > onder(doc, S)) { doc.addPage(); y = kop(doc, S, { titel: 'Drukorder branding', sub: 'Vervolg' }); tkop(); }
     const b = await beeldData(r.beeld);
     if (b?.url) { const sc = Math.min(36 / b.w, (h - 4) / b.h); try { doc.addImage(b.url, b.url.startsWith('data:image/png') ? 'PNG' : 'JPEG', kol[0] + 2, y + 2, b.w * sc, b.h * sc); } catch { /* */ } }
     else { doc.setFillColor(...rgb(r.kleur)); doc.rect(kol[0] + 2, y + 2, 30, 14, 'F'); }
@@ -274,5 +304,6 @@ export async function drukorderPdf({ rijen, plan, bestand = 'Drukorder.pdf' }) {
     doc.setDrawColor(228, 231, 236); doc.setLineWidth(0.2); doc.line(M, y + h, W - M, y + h);
     y += h;
   }
+  voet(doc, S, { bron: `Drukorder branding · ${S.event || plan?.naam || ''}` });
   doc.save(bestand);
 }

@@ -14,7 +14,7 @@ import { fichesVan, brandingFichesPdf, drukorderPdf, isKlaar } from './brandingf
 const KL = { concept: ['#FEF0C7', '#93370D'], grafisch: ['#D1E9FF', '#175CD3'], definitief: ['#DCFAE6', '#067647'] };
 const veilig = (s) => String(s || 'plan').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim();
 
-export default function BrandingOverzicht({ plan, items, elementenMap, doeken, lagen = [], schrijven, onKiesItem = null, kop = null }) {
+export default function BrandingOverzicht({ plan, items, elementenMap, doeken, lagen = [], schrijven, beheerder = false, onKiesItem = null, kop = null }) {
   const waar = useMemo(() => waarHangt(items, elementenMap), [items, elementenMap]);
   const [weergave, setWeergave] = useState('plek'); const [filter, setFilter] = useState('alle'); const [zoek, setZoek] = useState('');
   const [bezig, setBezig] = useState(''); const [fout, setFout] = useState(''); const [link, setLink] = useState(null); const [laag, setLaag] = useState('');
@@ -111,7 +111,7 @@ export default function BrandingOverzicht({ plan, items, elementenMap, doeken, l
                 <th scope="row" style={{ ...td, textAlign: 'left', fontWeight: 500 }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <span style={{ width: 84, height: 46, flex: 'none', background: r.d.eigenschappen?.beeld ? `center / contain no-repeat url("${publiekeUrl(r.d.eigenschappen.beeld)}") #F2F4F7` : doekKleur(r.d) }} />
-                    <span>{r.d.naam}</span>
+                    <Naam d={r.d} mag={schrijven && (!!(r.d.event_id || r.d.plan_id) || beheerder)} />
                   </span>
                 </th>
                 <td style={td}><span style={{ padding: '3px 8px', fontSize: 12, fontWeight: 600, background: KL[r.st][0], color: KL[r.st][1] }}>{statusNaam(r.st)}</span></td>
@@ -169,5 +169,24 @@ function PerPlek({ fiches, lagen, bezig, gekopieerd, schrijven, onPdf, onLink, k
         </section>
       ))}
     </div>
+  );
+}
+
+// Naam van een ontwerp, aanklikbaar om te hernoemen (event- en planontwerpen; bibliotheek enkel voor beheerders).
+function Naam({ d, mag }) {
+  const [bewerk, setBewerk] = useState(false); const [naam, setNaam] = useState(d.naam); const [fout, setFout] = useState('');
+  const bewaar = async () => {
+    const n = naam.trim(); setBewerk(false);
+    if (!n || n === d.naam) { setNaam(d.naam); return; }
+    const { data, error } = await maps().from('bibliotheek').update({ naam: n }).eq('id', d.id).select().single();
+    if (error) { setFout(foutTekst(error)); setNaam(d.naam); return; }
+    setFout(''); d.naam = data.naam; window.dispatchEvent(new CustomEvent('fm-ontwerp-nieuw', { detail: data }));
+  };
+  if (bewerk) return <input autoFocus value={naam} aria-label="Naam van het ontwerp" onChange={(e) => setNaam(e.target.value)} onBlur={bewaar} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setNaam(d.naam); setBewerk(false); } }} style={{ flex: 1, minWidth: 0, height: 34, font: 'inherit', fontSize: 14, padding: '0 8px', border: '1px solid #175CD3' }} />;
+  return (
+    <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+      {mag ? <button type="button" onClick={() => { setNaam(d.naam); setBewerk(true); }} title="Hernoemen" style={{ border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 14, textAlign: 'left', cursor: 'text', color: '#101828', textDecoration: 'underline dotted #98A2B3', textUnderlineOffset: 3 }}>{naam}</button> : <span>{naam}</span>}
+      {fout && <span role="alert" style={{ fontSize: 12, color: '#B42318' }}>{fout}</span>}
+    </span>
   );
 }

@@ -154,7 +154,7 @@ export default function BrandingPaneel({ plan, items, doeken, elementenMap, schr
       <div className="fm-sectie">
         {tabs}
         <button type="button" className="fm-knop zwart" onClick={() => setGroot(true)}>Overzicht · Waar hangt wat</button>
-        {groot && <WaarHangtScherm plan={plan} items={items} doeken={doeken} elementenMap={elementenMap} lagen={lagen} schrijven={schrijven} onSluit={() => setGroot(false)} onKiesItem={onKiesItem} />}
+        {groot && <WaarHangtScherm plan={plan} items={items} doeken={doeken} elementenMap={elementenMap} lagen={lagen} schrijven={schrijven} beheerder={beheerder} onSluit={() => setGroot(false)} onKiesItem={onKiesItem} />}
         <div className="fm-sub">Per ontwerp hoeveel doeken en waar ze hangen. Klik een plek: het item wordt gekozen op de kaart.</div>
         <input className="fm-ontwerpzoek" value={zoekW} onChange={(e) => setZoekW(e.target.value)} placeholder="Zoek ontwerp…" aria-label="Zoek ontwerp" />
         {!waarLijst.length && <div className="fm-sub">{zoekW ? 'Niets gevonden.' : 'Nog geen ontwerpen op het plan.'}</div>}

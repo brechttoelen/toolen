@@ -12,6 +12,6 @@ export default function TabBranding({ f }) {
   const elementenMap = useMemo(() => new Map([...(f.elementen || []), ...(bib || [])].map((e) => [e.id, e])), [f.elementen, bib]);
   const doeken = useMemo(() => [...elementenMap.values()].filter((e) => e.tekenwijze === 'doek'), [elementenMap]);
   if (!bib) return <div className="pf-romp"><div className="pf-stil">Ontwerpen laden…</div></div>;
-  return <div className="pf-romp"><BrandingOverzicht plan={f.plan} items={f.items} elementenMap={elementenMap} doeken={doeken} lagen={f.lagen} schrijven={f.schrijven}
+  return <div className="pf-romp"><BrandingOverzicht plan={f.plan} items={f.items} elementenMap={elementenMap} doeken={doeken} lagen={f.lagen} schrijven={f.schrijven} beheerder={f.profiel?.role === 'admin'}
     kop={<><h2 style={{ margin: 0, fontSize: 22 }}>Waar hangt wat</h2><a href={`/maps/${f.plan.id}`} style={{ fontSize: 14 }}>Ontwerpen op de kaart zetten: werkplek Branding</a></>} /></div>;
 }
