@@ -5022,11 +5022,12 @@ export default function Editor({ planId }) {
         const n = Math.min(naden.length - 1, 400);
         for (let i = 0; i < n; i++) {
           const a = hekBegin(naden, i); const b = naden[i + 1].p; const m = turf.midpoint(a, b).geometry.coordinates;
-          // Het nummer op een derde van het hek: het midden is voor het tekengreepje (punt toevoegen).
-          const L = turf.distance(a, b, { units: 'meters' }); const mn = L > 0.2 ? turf.along(turf.lineString([a, b]), L * 0.3, { units: 'meters' }).geometry.coordinates : m;
           const d = it.velden?.doeken?.[i] ? elementenMap.get(it.velden.doeken[i]) : null;
           const wijs = hekWijs?.itemId === it.id && hekWijs.i === i;
           const kk = d ? doekKantVan(it, i) : null;
+          // Het nummer midden naast het hek (niet erop: daar zit het tekengreepje), aan de kant zonder doek.
+          const brg = turf.bearing(a, b); const zij = kk === 'links' || kk === 'beide' ? 90 : -90;
+          const mn = turf.destination(m, 1.1, brg + zij, { units: 'meters' }).geometry.coordinates;
           f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: mn }, properties: { r: 'nr', t: String(i + 1), kl: wijs ? '#2E90FA' : '#101828', ring: d ? doekKleur(d) : '#98A2B3', naam: d ? d.naam : 'Geen doek', kant: kk ? { links: 'links', rechts: 'rechts', beide: 'beide kanten' }[kk] : '', beeld: d?.eigenschappen?.beeld || '', maat: d?.eigenschappen?.afmeting || '' } });
           if (wijs) f.push({ type: 'Feature', geometry: hekStuk(naden, i) || { type: 'LineString', coordinates: [a, b] }, properties: { r: 'wijs' } });
           const k = d ? doekKantVan(it, i) : null;
@@ -6684,12 +6685,22 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               <button className="fm-knop klein zwart" onClick={() => setBrandPenseel(null)}>Klaar</button>
             </div>
           )}
-          {hekTip && (
-            <div className="fm" style={{ position: 'absolute', left: hekTip.x + 380 > (mapRef.current?.getContainer()?.clientWidth || 9999) ? Math.max(8, hekTip.x - 374) : hekTip.x + 14, top: Math.max(8, hekTip.y - 20), zIndex: 60, pointerEvents: 'none', background: '#fff', border: '1px solid #D0D5DD', boxShadow: '0 6px 18px rgba(16,24,40,.18)', padding: 8, display: 'flex', gap: 10, alignItems: 'center', maxWidth: 360 }}>
-              {hekTip.beeld ? <img src={publiekeUrl(hekTip.beeld)} alt="" style={{ width: 120, height: 62, objectFit: 'contain', background: '#F2F4F7', flex: 'none' }} /> : <span style={{ width: 60, height: 32, flex: 'none', border: '1px dashed #98A2B3', background: hekTip.ring || '#fff' }} />}
-              <span style={{ minWidth: 0 }}><b style={{ display: 'block', fontSize: 13 }}>Hek {hekTip.t} · {hekTip.naam}</b><span style={{ fontSize: 12, color: '#475467' }}>{[hekTip.kant, hekTip.maat].filter(Boolean).join(' · ')}</span></span>
-            </div>
-          )}
+          {hekTip && (() => {
+            const bw = mapRef.current?.getContainer()?.clientWidth || 9999; const bh = mapRef.current?.getContainer()?.clientHeight || 9999; const W = 340; const H = 260;
+            const left = hekTip.x + 18 + W > bw ? Math.max(8, hekTip.x - 18 - W) : hekTip.x + 18; const top = Math.min(Math.max(8, hekTip.y - H / 2), Math.max(8, bh - H - 8));
+            return (
+              <div className="fm" style={{ position: 'absolute', left, top, width: W, zIndex: 60, pointerEvents: 'none', background: '#fff', border: '1px solid #D0D5DD', boxShadow: '0 8px 24px rgba(16,24,40,.2)', padding: 10, boxSizing: 'border-box' }}>
+                <div style={{ height: 170, background: '#F2F4F7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  {hekTip.beeld ? <img src={publiekeUrl(hekTip.beeld)} alt="" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} /> : <span style={{ fontSize: 13, color: '#667085' }}>{hekTip.naam === 'Geen doek' ? 'Geen doek' : 'Geen beeld'}</span>}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 8 }}>
+                  <span style={{ background: '#101828', color: '#fff', fontWeight: 700, fontSize: 13, padding: '1px 7px' }}>Hek {hekTip.t}</span>
+                  <b style={{ fontSize: 14, lineHeight: 1.3 }}>{hekTip.naam}</b>
+                </div>
+                {(hekTip.kant || hekTip.maat) && <div style={{ fontSize: 13, color: '#475467', marginTop: 4 }}>{[hekTip.kant ? `Kant: ${hekTip.kant}` : '', hekTip.maat].filter(Boolean).join(' · ')}</div>}
+              </div>
+            );
+          })()}
           {doekPenseel?.kies && (
             <div className="fm-penseelbalk" role="status">
               <span><b>Hekken kiezen</b> · klik of sleep over de hekken · {hekKeuze?.l?.length ? `${hekKeuze.l.length} gekozen` : 'nog niets gekozen'}</span>
