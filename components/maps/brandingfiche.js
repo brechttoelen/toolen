@@ -133,7 +133,7 @@ async function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = fals
       for (let i = 0; i < n; i++) {
         const a = P(hekBegin(naden, i)); const b = P(naden[i + 1].p); const d = f.it.velden.doeken[i] ? elementenMap.get(f.it.velden.doeken[i]) : null;
         if (!binnen(a) && !binnen(b)) continue;
-        doc.setDrawColor(255, 255, 255); doc.setLineWidth(d ? 3.4 : 1.4); doc.line(a[0], a[1], b[0], b[1]);
+        if (d) { doc.setDrawColor(253, 176, 34); doc.setLineWidth(5.2); doc.line(a[0], a[1], b[0], b[1]); } doc.setDrawColor(255, 255, 255); doc.setLineWidth(d ? 3.4 : 1.4); doc.line(a[0], a[1], b[0], b[1]);
         if (d) { doc.setDrawColor(16, 24, 40); doc.setLineWidth(2.6); doc.line(a[0], a[1], b[0], b[1]); } doc.setDrawColor(...(d ? rgb(doekKleur(d)) : [152, 162, 179])); doc.setLineWidth(d ? 1.9 : 0.7); doc.line(a[0], a[1], b[0], b[1]);
         const lang = Math.hypot(b[0] - a[0], b[1] - a[1]);
         if (d || lang > 6) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; const r = lang > 8 ? 2.8 : 2.1; doc.setFillColor(16, 24, 40); doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.4); doc.circle(m[0], m[1], r, 'FD'); doc.setFont('helvetica', 'bold'); doc.setFontSize(r > 2.5 ? 8 : 6.5); doc.setTextColor(255, 255, 255); doc.text(String(i + 1), m[0], m[1] + (r > 2.5 ? 1 : 0.8), { align: 'center' }); }
