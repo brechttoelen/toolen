@@ -36,6 +36,10 @@ export function ficheRijen(it, el, elementenMap) {
   return r.map((x) => { const d = elementenMap.get(x.id); return { ...x, naam: d?.naam || 'Onbekend ontwerp', maat: x.maat || d?.eigenschappen?.afmeting || '', beeld: d?.eigenschappen?.beeld || null, kleur: d ? doekKleur(d) : '#98A2B3' }; });
 }
 
+// Sleutel van een rij voor 'gehangen' (velden.branding_klaar).
+export const rijSleutel = (r) => `${r.plek}|${r.kant || ''}|${r.id}`;
+export const isKlaar = (it, r, extra = null) => !!((extra && rijSleutel(r) in extra ? extra[rijSleutel(r)] : it?.velden?.branding_klaar?.[rijSleutel(r)]));
+
 // Alle items met minstens één doek, met hun rijen.
 export function fichesVan(items, elementenMap, { laagId = null } = {}) {
   const uit = [];
@@ -179,6 +183,7 @@ async function blad(doc, f, { items, elementenMap, plan, link }) {
     if (r.n > 1) { doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(71, 84, 103); doc.text(`${r.n} doeken`, kol[3] + 2, y + 6 + Math.min(2, nm.length) * 4); doc.setTextColor(16, 24, 40); }
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.text(doc.splitTextToSize(r.maat || '', kol[5] - kol[4] - 4).slice(0, 2), kol[4] + 2, y + 7);
     doc.setDrawColor(16, 24, 40); doc.setLineWidth(0.4); doc.rect(kol[5] + 4, y + 4.5, 5, 5);
+    if (isKlaar(f.it, r)) { doc.setDrawColor(6, 118, 71); doc.setLineWidth(0.8); doc.line(kol[5] + 4.8, y + 7.2, kol[5] + 6.2, y + 8.7); doc.line(kol[5] + 6.2, y + 8.7, kol[5] + 8.6, y + 5.2); }
     y += h;
   }
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(102, 112, 133);

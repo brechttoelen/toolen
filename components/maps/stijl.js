@@ -1678,7 +1678,12 @@ function tekenItem(it, { lagenMap, elementenMap, doek, toebehoren, doeknaam, hek
           const dEl = dId ? elementenMap.get(dId) : null;
           const kl = dEl ? doekKleur(dEl) : null;
           const band = dEl ? { soort: 'bedrukt', kleur: kl, dekking: 0.85 } : zonderDoek;
-          if (band) vormen.push(...doekBand(seg, band, basis));
+          // Doek aan één kant (of beide): de band schuift naar die kant van het hek (in tekenrichting), het hek zelf blijft een dunne lijn.
+          const kant = dEl ? doekKantVan(it, i) : null;
+          if (kant) {
+            vormen.push(...doekBand(seg, zonderDoek || { soort: 'wit', kleur: '#ffffff', rand: '#B9BCC1' }, { ...basis, dikte: Math.max(1, (basis.dikte || 2) - 2) }));
+            for (const z of kant === 'beide' ? [-1, 1] : [kant === 'links' ? -1 : 1]) for (const f of doekBand(seg, band, { ...basis, dikte: Math.max(2, (basis.dikte || 2) - 1) })) vormen.push({ ...f, properties: { ...f.properties, offset: z * 6 } });
+          } else if (band) vormen.push(...doekBand(seg, band, basis));
           if (heknummers) labels.push({ type: 'Feature', geometry: { type: 'Point', coordinates: turf.midpoint(hekBegin(naden, i), naden[i + 1].p).geometry.coordinates }, properties: { id: it.id, soort: 'heknr', label: String(i + 1), kleur: kl || '#686D76' } });
           // Aaneensluitende hekken met hetzelfde doek: één naam op de kaart.
           if (dEl && run && run.id === dId && naden[i].run === run.r) { run.pts.push(naden[i + 1].p); run.n++; } else { run = dEl ? { id: dId, el: dEl, kl, pts: [hekBegin(naden, i), naden[i + 1].p], n: 1, r: naden[i].run } : null; if (run) runs.push(run); }
@@ -1967,7 +1972,7 @@ export function kaartLagen(lat = 51) {
       id: `fm-lijn-${naam}`, type: 'line', source: 'fm-vormen',
       filter: ['all', lijnVormen, ['==', ['get', 'streep'], naam], nietOnder, nietStuk],
       layout: { 'line-cap': naam === 'stip' ? 'round' : 'butt', 'line-join': 'round' },
-      paint: { 'line-color': ['get', 'kleur'], 'line-width': breedte(lat), 'line-opacity': dekkingLijn },
+      paint: { 'line-color': ['get', 'kleur'], 'line-width': breedte(lat), 'line-opacity': dekkingLijn, 'line-offset': ['coalesce', ['get', 'offset'], 0] },
     };
     if (streep) laag.paint['line-dasharray'] = streep;
     lagen.push(laag);

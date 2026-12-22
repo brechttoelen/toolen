@@ -616,7 +616,7 @@ export default function DeelWeergave({ token, deel = null, voorraad = null, onDa
             </table>
           </div>
         )}
-        {data?.link?.opties?.branding && !toonLagen && <BrandingDeel items={items} elementenMap={elementenMap} map={mapRef.current} plan={data.plan} gsm={gsm} />}
+        {data?.link?.opties?.branding && !toonLagen && <BrandingDeel items={items} elementenMap={elementenMap} map={mapRef.current} plan={data.plan} gsm={gsm} token={token} />}
         {mob && toonMob && !(sd && toonStroom) && !toonLagen && <MobiliteitDeel r={mob} map={mapRef.current} gsm={gsm} onSluit={mobLink ? null : () => setToonMob(false)} onFocus={(focus, weg) => setMobKijk({ focus, weg })} klik={mobKlik} />}
         {momenten.length > 0 && toonMomenten && (
           <div className="fm-zwevend fm-deel-lagenpaneel fm-deel-momenten">
