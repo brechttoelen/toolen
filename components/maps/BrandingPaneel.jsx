@@ -10,6 +10,7 @@ import Info from './info';
 import { ConceptBewerkKnop, isConcept } from './conceptvenster';
 import { statusNaam, conceptenPdf } from './conceptdoek';
 import { fichesVan, brandingFichesPdf } from './brandingfiche';
+import { doekKleur } from './stijl';
 
 const pad = (map, ext) => `ontwerpen/${map}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
 
@@ -174,7 +175,7 @@ export default function BrandingPaneel({ plan, items, doeken, elementenMap, schr
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Drukorder ${String(plan.naam || 'plan').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   const tabs = (
-    <div className="fm-segment" role="tablist" style={{ marginBottom: 4 }}>
+    <div className="fm-segment" role="tablist" style={{ marginBottom: 4, width: '100%', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
       {[['waar', 'Waar hangt wat'], ['ontwerpen', 'Ontwerpen']].map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'aan' : ''} onClick={() => setTab(k)}>{t}</button>)}
     </div>
   );
@@ -188,7 +189,7 @@ export default function BrandingPaneel({ plan, items, doeken, elementenMap, schr
         {waarLijst.map((r) => { const st = ontwerpStatus(r.d); const isOpen = open === r.id; return (
           <div key={r.id} style={{ border: '1px solid #E4E7EC', background: '#fff' }}>
             <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : r.id)} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: 8, border: 0, background: 'transparent', textAlign: 'left', font: 'inherit', cursor: 'pointer' }}>
-              <span style={{ width: 56, height: 32, flex: 'none', background: r.d?.eigenschappen?.beeld ? `center / contain no-repeat url("${publiekeUrl(r.d.eigenschappen.beeld)}") #F2F4F7` : (r.d?.eigenschappen?.kleur || '#D0D5DD') }} />
+              <span style={{ width: 56, height: 32, flex: 'none', background: r.d?.eigenschappen?.beeld ? `center / contain no-repeat url("${publiekeUrl(r.d.eigenschappen.beeld)}") #F2F4F7` : (r.d ? doekKleur(r.d) : '#D0D5DD') }} />
               <span style={{ flex: 1, minWidth: 0 }}>
                 <b style={{ display: 'block', fontSize: 13, lineHeight: 1.25 }}>{r.d?.naam || 'Onbekend ontwerp'}</b>
                 <span style={{ display: 'inline-block', marginTop: 3, fontSize: 11, fontWeight: 600, padding: '1px 6px', background: statusKl[st][0], color: statusKl[st][1] }}>{statusNaam(st)}</span>

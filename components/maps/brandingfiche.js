@@ -73,10 +73,12 @@ function schets(doc, { x, y, w, h }, f, items, elementenMap) {
   const c = middenVan(f.it); if (!c) return;
   const kx = 111320 * Math.cos((c[1] * Math.PI) / 180); const ky = 110574;
   let ext = 12; try { const b = turf.bbox(f.it.geometrie); ext = Math.max(ext, ((b[2] - b[0]) * kx) / 2, ((b[3] - b[1]) * ky) / 2); } catch { /* punt */ }
-  const halfM = Math.min(250, Math.max(35, ext * 3)); const s = Math.min(w, h) / (2 * halfM);
+  const halfM = Math.min(250, Math.max(14, ext * 2.4)); const s = Math.min(w / (2 * halfM), h / (2 * halfM * 0.75));
   const P = (q) => [x + w / 2 + (q[0] - c[0]) * kx * s, y + h / 2 - (q[1] - c[1]) * ky * s];
   const binnen = (p) => p[0] >= x && p[0] <= x + w && p[1] >= y && p[1] <= y + h;
   doc.setFillColor(244, 245, 247); doc.rect(x, y, w, h, 'F');
+  // Alles binnen het kader houden (lijnen van de omgeving lopen anders over het blad).
+  doc.saveGraphicsState(); doc.rect(x, y, w, h, null); doc.clip(); doc.discardPath();
   const lijn = (cc, dik, kl) => { doc.setDrawColor(...kl); doc.setLineWidth(dik); for (let i = 0; i < cc.length - 1; i++) { const a = P(cc[i]); const b = P(cc[i + 1]); if (binnen(a) || binnen(b)) doc.line(a[0], a[1], b[0], b[1]); } };
   for (const o of items) {
     if (o.id === f.it.id || o.verborgen || !o.geometrie) continue;
@@ -95,13 +97,14 @@ function schets(doc, { x, y, w, h }, f, items, elementenMap) {
       for (let i = 0; i < n; i++) {
         const a = P(hekBegin(naden, i)); const b = P(naden[i + 1].p); const d = f.it.velden.doeken[i] ? elementenMap.get(f.it.velden.doeken[i]) : null;
         doc.setDrawColor(...(d ? rgb(doekKleur(d)) : [152, 162, 179])); doc.setLineWidth(d ? 1.6 : 0.6); doc.line(a[0], a[1], b[0], b[1]);
-        if (n <= 60 || i % Math.ceil(n / 40) === 0) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; doc.setFillColor(16, 24, 40); doc.circle(m[0], m[1], 1.7, 'F'); doc.setFont('helvetica', 'bold'); doc.setFontSize(5.5); doc.setTextColor(255, 255, 255); doc.text(String(i + 1), m[0], m[1] + 0.7, { align: 'center' }); }
+        if (n <= 60 || i % Math.ceil(n / 40) === 0) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; doc.setFillColor(16, 24, 40); doc.circle(m[0], m[1], 2.1, 'F'); doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5); doc.setTextColor(255, 255, 255); doc.text(String(i + 1), m[0], m[1] + 0.8, { align: 'center' }); }
       }
-      const b0 = P(naden[0].p); doc.setFillColor(18, 183, 106); doc.circle(b0[0], b0[1], 1.4, 'F'); doc.setFontSize(6); doc.setTextColor(6, 118, 71); doc.text('Begin', b0[0] + 2, b0[1] - 1.5);
+      const b0 = P(naden[0].p); doc.setFillColor(18, 183, 106); doc.circle(b0[0], b0[1], 1.4, 'F'); doc.setFontSize(7); doc.setFont('helvetica', 'bold'); doc.setTextColor(6, 118, 71); doc.text('Begin', b0[0] - 2.5, b0[1] - 2.5, { align: 'right' });
     } catch { lijn(g.coordinates, 1.4, [180, 35, 24]); }
   } else if (g.type === 'LineString') lijn(g.coordinates, 1.4, [180, 35, 24]);
   else if (g.type === 'Polygon') { lijn(g.coordinates[0], 1.2, [180, 35, 24]); }
   else if (g.type === 'Point') { const p = P(g.coordinates); doc.setFillColor(180, 35, 24); doc.circle(p[0], p[1], 2, 'F'); }
+  doc.restoreGraphicsState();
   // Noordpijl en schaal.
   doc.setDrawColor(16, 24, 40); doc.setLineWidth(0.4); doc.line(x + w - 7, y + 12, x + w - 7, y + 4); doc.line(x + w - 7, y + 4, x + w - 9, y + 7); doc.line(x + w - 7, y + 4, x + w - 5, y + 7);
   doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(16, 24, 40); doc.text('N', x + w - 7, y + 15.5, { align: 'center' });
@@ -119,14 +122,15 @@ async function blad(doc, f, { items, elementenMap, plan, link }) {
   const titel = doc.splitTextToSize(f.titel, W - 2 * M - 38); doc.text(titel, M, y); y += titel.length * 6.5;
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(52, 64, 84);
   const n = f.rijen.reduce((s, r) => s + r.n, 0);
-  doc.text(`${f.sub}${f.sub ? ' · ' : ''}${n} ${n === 1 ? 'doek' : 'doeken'}`, M, y);
+  const sub = f.sub && f.sub !== f.titel ? f.sub : '';
+  doc.text(`${sub}${sub ? ' · ' : ''}${n} ${n === 1 ? 'doek' : 'doeken'}`, M, y);
   const c = middenVan(f.it); if (c) { y += 4.5; doc.text(`${c[1].toFixed(5).replace('.', ',')}° N · ${c[0].toFixed(5).replace('.', ',')}° O`, M, y); }
   if (link) { try { const qr = await QRCode.toDataURL(link, { margin: 0, width: 300 }); doc.addImage(qr, 'PNG', W - M - 28, 12, 28, 28); doc.link(W - M - 28, 12, 28, 28, { url: link }); doc.setFontSize(6.5); doc.setTextColor(71, 84, 103); doc.text('Live op de gsm', W - M - 14, 43, { align: 'center' }); } catch { /* zonder QR */ } }
   y = Math.max(y + 6, 48);
   schets(doc, { x: M, y, w: W - 2 * M, h: 95 }, f, items, elementenMap);
   y += 102;
   // Tabel: plek, kant, beeld, ontwerp, maat, gehangen.
-  const kol = [M, M + 30, M + 58, M + 92, M + 150, W - M - 14];
+  const kol = [M, M + 26, M + 50, M + 86, M + 146, M + 166]; // plek, kant, doek, ontwerp, maat, gehangen (tot W - M)
   doc.setFillColor(242, 244, 247); doc.rect(M, y, W - 2 * M, 7, 'F');
   doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(52, 64, 84);
   ['Plek', 'Kant', 'Doek', 'Ontwerp', 'Maat', 'Gehangen'].forEach((t, i) => doc.text(t, kol[i] + 2, y + 4.8));
@@ -138,7 +142,7 @@ async function blad(doc, f, { items, elementenMap, plan, link }) {
     doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(16, 24, 40); doc.text(r.plek, kol[0] + 2, y + 7);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(r.kant || '—', kol[1] + 2, y + 7);
     const b = await beeldData(r.beeld);
-    const bw = 30; const bh = 14;
+    const bw = 32; const bh = 14;
     if (b?.url) { const sc = Math.min(bw / b.w, bh / b.h); const iw = b.w * sc; const ih = b.h * sc; try { doc.addImage(b.url, b.url.startsWith('data:image/png') ? 'PNG' : 'JPEG', kol[2] + 2 + (bw - iw) / 2, y + 2 + (bh - ih) / 2, iw, ih); } catch { /* geen beeld */ } }
     else { doc.setFillColor(...rgb(r.kleur)); doc.rect(kol[2] + 2, y + 2, bw, bh, 'F'); }
     doc.setFont('helvetica', 'bold'); doc.setFontSize(9); const nm = doc.splitTextToSize(r.naam, kol[4] - kol[3] - 4); doc.text(nm.slice(0, 2), kol[3] + 2, y + 6);
