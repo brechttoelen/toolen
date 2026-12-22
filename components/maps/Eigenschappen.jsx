@@ -186,7 +186,7 @@ export default function Eigenschappen(props) {
 }
 
 function EigenschappenInhoud(props) {
-  const { item, groepNaam = '', onGroepNaam = () => {}, groepAantal = 0, binnenplan = null, plan, lagen, fasen, elementen, doeken: alleDoeken = [], doekPenseel = null, onDoekPenseel = () => {}, hekKeuze = null, onHekKeuze = null, elementenMap, lagenMap, items, schrijven,
+  const { item, groepNaam = '', onGroepNaam = () => {}, groepAantal = 0, binnenplan = null, plan, lagen, fasen, elementen, doeken: alleDoeken = [], doekPenseel = null, onDoekPenseel = () => {}, hekKeuze = null, onHekKeuze = null, werkruimte = null, elementenMap, lagenMap, items, schrijven,
     onWijzig, onStijl, onGeometrie, onDupliceer, onVerwijder, onRaster, onLangsLijn, onUitsparing = null, onUittekenen = null, onAlsElement, onPlan, onZoom, onKabel, onActie, gekopieerdeStijl, plannen, fotos, uitgebreid = true, snelstijlen = [], vast = [], onMenu = null, iso = false, onKiesItem = null } = props;
   const dragerVanOntwerp = (d) => d?.eigenschappen?.drager || 'hek';
   const doeken = alleDoeken.filter((d) => dragerVanOntwerp(d) === 'hek');
@@ -1580,7 +1580,7 @@ function EigenschappenInhoud(props) {
     const stroomTab = familie === 'stroom' && magModule('stroom');
     // Materiaal op deze plek zonder tekening (punt of zone): lijstje uit de bibliotheek.
     const materiaalJsx = kanMateriaalHier(item, el) ? <MateriaalHierBlok item={item} elementen={elementen} elementenMap={elementenMap} items={items} vast={vast} ro={ro} metStroom={magModule('stroom')} onWijzig={onWijzig} onUittekenen={onUittekenen} /> : null;
-    const standaard = isBouwer ? 'bouwer' : brandingJsx && (familie === 'branding' || panelenJsx) ? 'branding' : stroomTab ? 'stroom' : 'in';
+    const standaard = brandingJsx && werkruimte === 'branding' ? 'branding' : isBouwer ? 'bouwer' : brandingJsx && (familie === 'branding' || panelenJsx) ? 'branding' : stroomTab ? 'stroom' : 'in';
     const tab = tabKeuze || standaard;
     // Geen tab voor één knop: de containerbouwer en het binnenplan staan onder Instellen.
     const tabs = [isBouwer && { k: 'bouwer', naam: cameraJsx ? 'Camera' : 'Bouwer' }, stroomTab && { k: 'stroom', naam: lichtJsx ? 'Licht' : 'Stroom' }, { k: 'in', naam: legTab ? 'Leggen' : 'Instellen' }, brandingJsx && { k: 'branding', naam: 'Branding' }, stijlTab && { k: 'stijl', naam: g.type === 'Point' && familie === 'vormen' ? 'Icoon' : 'Stijl' }, heeftModule('fiche') && item.plan_id && { k: 'planning', naam: 'Planning' }, { k: 'meer', naam: 'Meer' }];

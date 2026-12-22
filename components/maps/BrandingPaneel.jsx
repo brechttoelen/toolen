@@ -5,7 +5,7 @@
 import { useId, useMemo, useState } from 'react';
 import { maps, sb, BUCKET, publiekeUrl, foutTekst } from './db';
 import { NieuwDoekKnop, usePlanEvent } from './doekkiezer';
-import { DRAGERS, dragerOp, ontwerpDrager, ontwerpDrager as ontwerpDragerVan, brandingTelling, plekNaam, voorbeeldVan } from './branding';
+import { DRAGERS, dragerOp, ontwerpDrager, ontwerpDrager as ontwerpDragerVan, brandingTelling, plekNaam, voorbeeldVan, waarHangt, ontwerpStatus } from './branding';
 import Info from './info';
 import { ConceptBewerkKnop, isConcept } from './conceptvenster';
 import { statusNaam, conceptenPdf } from './conceptdoek';
@@ -19,12 +19,14 @@ export default function BrandingPaneel({ plan, items, doeken, elementenMap, schr
   const [bezig, setBezig] = useState('');
   const [fout, setFout] = useState('');
   const telling = useMemo(() => brandingTelling(items, elementenMap), [items, elementenMap]);
+  const waar = useMemo(() => waarHangt(items, elementenMap), [items, elementenMap]);
+  const [tab, setTab] = useState('waar'); const [open, setOpen] = useState(null); const [zoekW, setZoekW] = useState('');
   const dr = dragerOp(soort);
   const lijst = doeken.filter((d) => ontwerpDrager(d) === soort && (!zoek || d.naam.toLowerCase().includes(zoek.toLowerCase())));
   const ev = usePlanEvent(plan.id);
   const eigen = lijst.filter((d) => d.event_id || d.plan_id);
   const vast = lijst.filter((d) => !d.event_id && !d.plan_id);
-  const aantal = (id) => telling.perOntwerp.get(id) || 0;
+  const aantal = (id) => waar.get(id)?.n || 0;
 
   const kies = (d) => {
     const id = d ? d.id : null;
@@ -136,10 +138,58 @@ export default function BrandingPaneel({ plan, items, doeken, elementenMap, schr
     );
   };
 
-  const leeg = telling.leeg.filter((x) => x.drager === soort);
+  const statusKl = { concept: ['#FEF0C7', '#93370D'], grafisch: ['#D1E9FF', '#175CD3'], definitief: ['#DCFAE6', '#067647'] };
+  const waarLijst = [...waar.values()].map((r) => ({ ...r, d: elementenMap.get(r.id) })).filter((r) => !zoekW || `${r.d?.naam || ''}`.toLowerCase().includes(zoekW.toLowerCase())).sort((a, b) => b.n - a.n || String(a.d?.naam).localeCompare(String(b.d?.naam), 'nl'));
+  const drukCsv = () => {
+    const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rijen = [...waar.values()].map((r) => { const d = elementenMap.get(r.id); return [d?.naam || '?', statusNaam(ontwerpStatus(d)), d?.eigenschappen?.afmeting || '', r.n, r.plekken.map((p) => p.tekst).join(' | ')].map(q).join(';'); });
+    const blob = new Blob([`\uFEFF${['Ontwerp;Status;Maat;Aantal doeken;Waar', ...rijen].join('\n')}`], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Drukorder ${String(plan.naam || 'plan').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  const tabs = (
+    <div className="fm-segment" role="tablist" style={{ marginBottom: 4 }}>
+      {[['waar', 'Waar hangt wat'], ['ontwerpen', 'Ontwerpen']].map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'aan' : ''} onClick={() => setTab(k)}>{t}</button>)}
+    </div>
+  );
+  if (tab === 'waar') return (
+    <div className="fm-branding">
+      <div className="fm-sectie">
+        {tabs}
+        <div className="fm-sub">Per ontwerp hoeveel doeken en waar ze hangen. Klik een plek: het item wordt gekozen op de kaart.</div>
+        <input className="fm-ontwerpzoek" value={zoekW} onChange={(e) => setZoekW(e.target.value)} placeholder="Zoek ontwerp…" aria-label="Zoek ontwerp" />
+        {!waarLijst.length && <div className="fm-sub">{zoekW ? 'Niets gevonden.' : 'Nog geen ontwerpen op het plan.'}</div>}
+        {waarLijst.map((r) => { const st = ontwerpStatus(r.d); const isOpen = open === r.id; return (
+          <div key={r.id} style={{ border: '1px solid #E4E7EC', background: '#fff' }}>
+            <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : r.id)} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: 8, border: 0, background: 'transparent', textAlign: 'left', font: 'inherit', cursor: 'pointer' }}>
+              <span style={{ width: 56, height: 32, flex: 'none', background: r.d?.eigenschappen?.beeld ? `center / contain no-repeat url("${publiekeUrl(r.d.eigenschappen.beeld)}") #F2F4F7` : (r.d?.eigenschappen?.kleur || '#D0D5DD') }} />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <b style={{ display: 'block', fontSize: 13, lineHeight: 1.25 }}>{r.d?.naam || 'Onbekend ontwerp'}</b>
+                <span style={{ display: 'inline-block', marginTop: 3, fontSize: 11, fontWeight: 600, padding: '1px 6px', background: statusKl[st][0], color: statusKl[st][1] }}>{statusNaam(st)}</span>
+                <span className="fm-sub" style={{ marginLeft: 6 }}>{r.plekken.length} {r.plekken.length === 1 ? 'plek' : 'plekken'}</span>
+              </span>
+              <b style={{ fontSize: 15 }}>{r.n}×</b>
+            </button>
+            {isOpen && (
+              <div style={{ display: 'flex', flexDirection: 'column', borderTop: '1px solid #E4E7EC' }}>
+                {r.plekken.map((p, k) => <button key={k} type="button" className="fm-lijstknop" onClick={() => onKiesItem(p.it.id)} style={{ borderRadius: 0 }}><small style={{ textAlign: 'left' }}>{p.tekst}{p.n > 1 ? ` · ${p.n} doeken` : ''}</small></button>)}
+                {r.d && isConcept(r.d) && <div style={{ padding: 8, display: 'flex', gap: 6 }}><ConceptBewerkKnop d={r.d} schrijven={schrijven} onKlaar={(x) => onOntwerp(x, 'wijzig')} /></div>}
+              </div>
+            )}
+          </div>
+        ); })}
+      </div>
+      <div className="fm-sectie">
+        <div className="fm-kop">Doorsturen</div>
+        <button className="fm-knop zwart" disabled={!waar.size} onClick={drukCsv}>Drukorder (Excel/CSV)</button>
+        {concepten.length > 0 && <button className="fm-knop" disabled={bezig === 'pdf'} onClick={naarGrafisch}>{bezig === 'pdf' ? 'PDF maken…' : `Naar grafische dienst · ${concepten.length} ${concepten.length === 1 ? 'concept' : 'concepten'} (PDF 1:10)`}</button>}
+        {fout && <div className="fm-melding fout">{fout}</div>}
+      </div>
+    </div>
+  );
   return (
     <div className="fm-branding">
       <div className="fm-sectie">
+        {tabs}
         <div className="fm-kop">Ontwerpen<Info>Kies een ontwerp: het penseel staat aan. Klik of sleep op de kaart over hekken, totemzijden of vlaggen. Op hekken kies je in de gele balk Een stuk (eerste en laatste hek) of Losse hekken. Weghalen doe je met de Gom. Esc of Klaar zet het penseel uit.</Info></div>
         <div className="fm-segment" role="tablist">
           {DRAGERS.filter((d) => !d.bouwer).map((d) => (
@@ -189,14 +239,6 @@ export default function BrandingPaneel({ plan, items, doeken, elementenMap, schr
         </div>
       )}
       <div className="fm-sectie">
-        <div className="fm-kop">Nog leeg</div>
-        {!leeg.length && <div className="fm-sub">{telling[soort].items ? 'Alles heeft een ontwerp.' : `Nog geen ${dr.naam.toLowerCase()} op het plan.`}</div>}
-        {leeg.map(({ it, el, leeg: n, totaal }) => (
-          <button key={it.id} className="fm-lijstknop" onClick={() => onKiesItem(it.id)}>
-            <b>{it.naam || el.naam}</b>
-            <small>{soort === 'hek' ? `${n} van ${totaal} hekken` : soort === 'drape' ? `${n} van ${totaal} secties` : soort === 'totem' || soort === 'frame' ? plekkenLeeg(it) : soort === 'truss' ? `${n} van ${totaal} ${totaal === 2 ? 'kanten' : 'zijden'} leeg` : 'geen ontwerp'}</small>
-          </button>
-        ))}
         {schrijven && !telling[soort].items && soort !== 'vlag' && (
           <button className="fm-knop" onClick={() => onTool(soort === 'hek' ? 'heras' : soort === 'totem' ? 'totem' : soort === 'truss' ? 'truss' : soort === 'frame' ? 'frame' : soort === 'drape' ? 'drape' : 'beachvlag')}>{soort === 'hek' ? 'Hekkenlijn tekenen' : soort === 'totem' ? 'Totem plaatsen' : soort === 'truss' ? 'Truss plaatsen' : soort === 'frame' ? 'Frame plaatsen' : soort === 'drape' ? 'Pipe & drape tekenen' : 'Beachvlag plaatsen'}</button>
         )}

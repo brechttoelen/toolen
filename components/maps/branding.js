@@ -10,7 +10,7 @@
 // door de collega), zonder plan_id staat het in de vaste FLCS-bibliotheek.
 import * as turf from '@turf/turf';
 import { isWand, wandFrames, wandPlekken, wandOntwerpen, zetWandPlek, wandPlekNaam, lengtesVanItem, wandStukken, naarMeterLijn } from './framewand';
-import { nadenVan, isTotem, isVlag, isVlagHek, totemPanelen, TOTEM_ZIJDEN, trussDoek, isFrame, isDrape, FRAME_ZIJDEN , openingenVanItem } from './stijl';
+import { nadenVan, isTotem, isVlag, isVlagHek, totemPanelen, TOTEM_ZIJDEN, trussDoek, isFrame, isDrape, FRAME_ZIJDEN , openingenVanItem, doekKantVan } from './stijl';
 import { buig, elementVeelhoek } from './geo';
 
 export const DRAGERS = [
@@ -175,6 +175,38 @@ export function trefferBij({ items, elementenMap, lngLat, punt, project, drager,
   return beste;
 }
 
+// Waar hangt wat: per ontwerp de plekken (item + tekst) en het aantal doeken (een doek aan beide kanten van een hek = 2).
+// Ook truss en stellingen (die tellen niet mee in brandingTelling). Lege plekken tellen niet: een lege achterkant kan bewust zijn.
+export function waarHangt(items, elementenMap) {
+  const uit = new Map();
+  const bij = (id, it, tekst, n = 1) => { if (!id) return; const r = uit.get(id) || { id, n: 0, plekken: [] }; r.n += n; r.plekken.push({ it, tekst, n }); uit.set(id, r); };
+  const reeks = (l) => { const s = [...l].sort((a, b) => a - b); const r = []; for (const i of s) { const t = r[r.length - 1]; if (t && t[1] === i - 1) t[1] = i; else r.push([i, i]); } return r.map(([a, b]) => (a === b ? `${a + 1}` : `${a + 1}–${b + 1}`)).join(', '); };
+  for (const it of items) {
+    if (it.verborgen || !it.element_id) continue;
+    const el = elementenMap.get(it.element_id); if (!el) continue;
+    const naam = it.naam || el.naam;
+    // Hekken: per doek de reeksen hekken, met de kant.
+    if (Array.isArray(it.velden?.doeken) && (el.eigenschappen?.doek === 'bedrukt' || isVlagHek(el) || isDrape(el)) && !isWand(el)) {
+      const n = isDrape(el) ? it.velden.doeken.length : aantalHekken(it, el);
+      const per = new Map();
+      for (let i = 0; i < n; i++) { const id = it.velden.doeken[i]; if (!id) continue; const k = doekKantVan(it, i); const sl = `${id}|${k || ''}`; const r = per.get(sl) || { id, k, l: [] }; r.l.push(i); per.set(sl, r); }
+      for (const r of per.values()) bij(r.id, it, `${naam} · ${isDrape(el) ? 'sectie' : 'hek'} ${reeks(r.l)}${r.k ? ` · ${r.k === 'beide' ? 'beide kanten' : r.k}` : ''}`, r.l.length * (r.k === 'beide' ? 2 : 1));
+    }
+    if (isVlagHek(el) && Array.isArray(it.velden?.vlaggen)) {
+      const per = new Map(); hekVlaggen(it, el).forEach((id, i) => { if (id) { const l = per.get(id) || []; l.push(i); per.set(id, l); } });
+      for (const [id, l] of per) bij(id, it, `${naam} · vlag bij hek ${reeks(l)}`, l.length);
+    }
+    if (isWand(el)) { wandPlekken(it, el).forEach((id, i) => bij(id, it, `${naam} · ${wandPlekNaam(i)}`)); continue; }
+    if (isTotem(el)) { totemPanelen(it, el).forEach((id, i) => bij(id, it, `${naam} · ${TOTEM_ZIJDEN[i] || `zijde ${i + 1}`}`)); continue; }
+    if (isVlag(el) && it.velden?.ontwerp) bij(it.velden.ontwerp, it, naam);
+    // Truss (trussbouwer): doeken met een voor- en achterkant.
+    (it.velden?.truss?.doeken || []).forEach((d, k) => { bij(d.voor, it, `${naam} · doek ${k + 1} voorkant`); bij(d.achter, it, `${naam} · doek ${k + 1} achterkant`); });
+    // Stellingen: doeken per deel.
+    const st = it.velden?.stelling; if (st) for (const [di, dl] of [st, ...(st.delen || [])].entries()) (dl.doeken || []).forEach((d, k) => { const w = di ? ` · deel ${di + 1}` : ''; bij(d.voor, it, `${naam}${w} · doek ${k + 1} voorkant`); bij(d.achter, it, `${naam}${w} · doek ${k + 1} achterkant`); });
+  }
+  return uit;
+}
+
 // Telling voor de balk onderaan, het paneel en de bestellijst.
 export function brandingTelling(items, elementenMap) {
   const uit = { hek: { plekken: 0, leeg: 0, items: 0 }, totem: { plekken: 0, leeg: 0, items: 0 }, vlag: { plekken: 0, leeg: 0, items: 0 }, truss: { plekken: 0, leeg: 0, items: 0 }, frame: { plekken: 0, leeg: 0, items: 0 }, drape: { plekken: 0, leeg: 0, items: 0 }, perOntwerp: new Map(), leeg: [] };
@@ -197,8 +229,17 @@ export function brandingTelling(items, elementenMap) {
   return uit;
 }
 
+// Status van een ontwerp: een concept volgt zijn status, een opgeladen ontwerp is drukklaar (definitief).
+export const ontwerpStatus = (d) => (d?.eigenschappen?.concept ? (d.eigenschappen.concept_status || 'concept') : 'definitief');
+export function brandingStatusTekst(waar, elementenMap) {
+  const tel = { concept: 0, grafisch: 0, definitief: 0 }; let doeken = 0;
+  for (const r of waar.values()) { tel[ontwerpStatus(elementenMap.get(r.id))]++; doeken += r.n; }
+  const n = waar.size; if (!n) return 'Nog geen ontwerpen op het plan';
+  return [`${n} ${n === 1 ? 'ontwerp' : 'ontwerpen'} in gebruik · ${doeken} ${doeken === 1 ? 'doek' : 'doeken'}`, tel.concept ? `${tel.concept} concept` : '', tel.grafisch ? `${tel.grafisch} bij grafische dienst` : '', tel.definitief ? `${tel.definitief} definitief` : ''].filter(Boolean).join(' · ');
+}
 export function brandingCijfers(t) {
   if (!t) return '';
+  if (t.statusTekst) return t.statusTekst;
   const r = [];
   if (t.hek.items) r.push(`${t.hek.plekken} hekken · ${t.hek.plekken - t.hek.leeg} met doek`);
   if (t.totem.items) r.push(`${t.totem.items} totem${t.totem.items > 1 ? 's' : ''}${t.totem.leeg ? ` (${t.totem.leeg} zijden leeg)` : ''}`);
