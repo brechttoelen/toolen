@@ -6685,7 +6685,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             </div>
           )}
           {hekTip && (
-            <div className="fm" style={{ position: 'absolute', left: Math.max(8, hekTip.x + 14), top: Math.max(8, hekTip.y - 20), zIndex: 30, pointerEvents: 'none', background: '#fff', border: '1px solid #D0D5DD', boxShadow: '0 6px 18px rgba(16,24,40,.18)', padding: 8, display: 'flex', gap: 10, alignItems: 'center', maxWidth: 360 }}>
+            <div className="fm" style={{ position: 'absolute', left: hekTip.x + 380 > (mapRef.current?.getContainer()?.clientWidth || 9999) ? Math.max(8, hekTip.x - 374) : hekTip.x + 14, top: Math.max(8, hekTip.y - 20), zIndex: 60, pointerEvents: 'none', background: '#fff', border: '1px solid #D0D5DD', boxShadow: '0 6px 18px rgba(16,24,40,.18)', padding: 8, display: 'flex', gap: 10, alignItems: 'center', maxWidth: 360 }}>
               {hekTip.beeld ? <img src={publiekeUrl(hekTip.beeld)} alt="" style={{ width: 120, height: 62, objectFit: 'contain', background: '#F2F4F7', flex: 'none' }} /> : <span style={{ width: 60, height: 32, flex: 'none', border: '1px dashed #98A2B3', background: hekTip.ring || '#fff' }} />}
               <span style={{ minWidth: 0 }}><b style={{ display: 'block', fontSize: 13 }}>Hek {hekTip.t} · {hekTip.naam}</b><span style={{ fontSize: 12, color: '#475467' }}>{[hekTip.kant, hekTip.maat].filter(Boolean).join(' · ')}</span></span>
             </div>

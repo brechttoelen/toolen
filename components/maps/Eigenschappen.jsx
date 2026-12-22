@@ -1887,7 +1887,7 @@ function DoekPerHek({ item, el, doeken, elementenMap, onWijzig, penseel, onPense
         {leeg.length > 0 && leeg.length < n && <button type="button" style={chip(false)} onClick={() => zetKeuze(leeg)}>Zonder doek · {leeg.length}</button>}
         <button type="button" style={chip(kaartAan)} aria-pressed={kaartAan} title="Hekken op de kaart aanklikken of erover slepen" onClick={() => onPenseel(kaartAan ? null : { itemId: item.id, kies: true, modus: 'hek' })}>{kaartAan ? 'Klaar' : 'Op de kaart kiezen'}</button>
       </div>
-      <div role="listbox" aria-multiselectable="true" aria-label="Hekken" style={{ display: 'grid', gridTemplateColumns: `repeat(${n > 24 ? 8 : 6}, minmax(0, 1fr))`, gap: 4, maxHeight: 260, overflowY: 'auto', userSelect: 'none', touchAction: 'none' }}>
+      <div role="listbox" aria-multiselectable="true" aria-label="Hekken" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(40px, 1fr))', gap: 4, maxHeight: 260, overflowY: 'auto', userSelect: 'none', touchAction: 'none' }}>
         {lijst.map((id, i) => { const aan = kies.has(i); const src = beeldVan(id); return (
           <button key={i} type="button" role="option" aria-selected={aan} title={`Hek ${i + 1}: ${id ? doekVan(id)?.naam || 'onbekend doek' : 'geen doek'}`}
             onPointerDown={(e) => tegelNeer(e, i)} onPointerEnter={() => { tegelOver(i); wijs(i); }} onPointerLeave={() => wijs(null)}
