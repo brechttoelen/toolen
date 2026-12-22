@@ -38,7 +38,7 @@ import { ClaimKnop, geldigeClaim, nieuweClaim, ItemGeschiedenis, sindsVorigBezoe
 import { basisStijl, zetOndergrond, registreerProtocollen, ONDERGRONDEN, klapBronvermeldingIn, FOTO_VL, kiesFotoVl, SCHADUW, inVlaanderen } from './ondergronden';
 import { metTekeningen } from './tekeningen';
 import { isDekHost, DEK_VERD } from './stellingdek';
-import { stellingPunten, naadPlekken, toebehorenVan, kaartLagen, naarGeojson, zorgVoorPatronen, effectieveStijl, tekeningZijdig, maten, matenTekst, nadenVan, heeftFracties, toegelatenFracties, herkomstVan, paalVerdeling, paalPerPunt, hulplijnenVan, herschikKoord, koordVan, hekStuk, isHekElement, hekGespiegeld , openingenVanItem } from './stijl';
+import { stellingPunten, naadPlekken, toebehorenVan, kaartLagen, naarGeojson, zorgVoorPatronen, effectieveStijl, tekeningZijdig, maten, matenTekst, nadenVan, heeftFracties, toegelatenFracties, herkomstVan, paalVerdeling, paalPerPunt, hulplijnenVan, herschikKoord, koordVan, hekStuk, isHekElement, hekGespiegeld , openingenVanItem, doekKantVan, KANT_KORT, isVlagHek, doekKleur, hekBegin } from './stijl';
 import { bronBijwerken, bronVerberg, bronHerstel } from './kaartbron';
 import { FAMILIE_NAAM, familieVan, familieVanElement } from './familie';
 import FeedbackKnop, { zetFeedbackContext } from './Feedback';
@@ -5008,6 +5008,43 @@ export default function Editor({ planId }) {
       else if (f.length) { map.addSource('fm-hekgekozen', { type: 'geojson', data }); map.addLayer({ id: 'fm-hekgekozen', type: 'line', source: 'fm-hekgekozen', paint: { 'line-color': '#2E90FA', 'line-width': 9, 'line-opacity': 0.7 } }); }
     } catch {}
   }, [hekKeuze, items, kaartKlaar, elementenMap]);
+  // Branding: bij de gekozen heklijn op elke zoom de nummers (zoals in het paneel), het begin en de kant per hek.
+  const [hekWijs, setHekWijs] = useState(null); // { itemId, i } hek onder de muis in het paneel
+  useEffect(() => { const f = (e) => setHekWijs(e.detail || null); window.addEventListener('fm-hek-wijs', f); return () => window.removeEventListener('fm-hek-wijs', f); }, []);
+  useEffect(() => {
+    const map = mapRef.current; if (!map || !kaartKlaar) return;
+    const f = [];
+    const it = werkruimte === 'branding' && geselecteerd ? items.find((x) => x.id === geselecteerd) : null; const el = it ? elementenMap.get(it.element_id) : null;
+    if (it && el && it.geometrie?.type === 'LineString' && Number(el.eenheid_m) > 0 && (el.eigenschappen?.doek === 'bedrukt' || isVlagHek(el))) {
+      try {
+        const naden = nadenVan(it.geometrie, el, it.parameters?.bogen, openingenVanItem(it, el), it.parameters?.gat_dicht);
+        const n = Math.min(naden.length - 1, 400);
+        for (let i = 0; i < n; i++) {
+          const a = hekBegin(naden, i); const b = naden[i + 1].p; const m = turf.midpoint(a, b).geometry.coordinates;
+          const d = it.velden?.doeken?.[i] ? elementenMap.get(it.velden.doeken[i]) : null;
+          const wijs = hekWijs?.itemId === it.id && hekWijs.i === i;
+          f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: m }, properties: { r: 'nr', t: String(i + 1), kl: wijs ? '#2E90FA' : d ? doekKleur(d) : '#667085' } });
+          if (wijs) f.push({ type: 'Feature', geometry: hekStuk(naden, i) || { type: 'LineString', coordinates: [a, b] }, properties: { r: 'wijs' } });
+          const k = d ? doekKantVan(it, i) : null;
+          if (k) { const br = turf.bearing(a, b); const off = (z) => turf.destination(m, 1.6, br + z, { units: 'meters' }).geometry.coordinates;
+            if (k !== 'rechts') f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: off(-90) }, properties: { r: 'kant', t: 'L' } });
+            if (k !== 'links') f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: off(90) }, properties: { r: 'kant', t: 'R' } }); }
+        }
+        f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: naden[0].p }, properties: { r: 'begin', t: 'Begin' } });
+      } catch {}
+    }
+    const data = { type: 'FeatureCollection', features: f };
+    try {
+      if (map.getSource('fm-heknrs')) map.getSource('fm-heknrs').setData(data);
+      else if (f.length) {
+        map.addSource('fm-heknrs', { type: 'geojson', data });
+        map.addLayer({ id: 'fm-heknrs-wijs', type: 'line', source: 'fm-heknrs', filter: ['==', ['get', 'r'], 'wijs'], paint: { 'line-color': '#2E90FA', 'line-width': 14, 'line-opacity': 0.5 } });
+        map.addLayer({ id: 'fm-heknrs-begin', type: 'circle', source: 'fm-heknrs', filter: ['==', ['get', 'r'], 'begin'], paint: { 'circle-radius': 7, 'circle-color': '#12B76A', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5 } });
+        map.addLayer({ id: 'fm-heknrs-bol', type: 'circle', source: 'fm-heknrs', filter: ['==', ['get', 'r'], 'nr'], paint: { 'circle-radius': 10, 'circle-color': ['get', 'kl'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
+        map.addLayer({ id: 'fm-heknrs-tekst', type: 'symbol', source: 'fm-heknrs', filter: ['any', ['==', ['get', 'r'], 'nr'], ['==', ['get', 'r'], 'kant'], ['==', ['get', 'r'], 'begin']], layout: { 'text-field': ['get', 't'], 'text-size': ['case', ['==', ['get', 'r'], 'begin'], 11, 11], 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true, 'text-ignore-placement': true, 'text-offset': ['case', ['==', ['get', 'r'], 'begin'], ['literal', [0, -1.4]], ['literal', [0, 0]]] }, paint: { 'text-color': ['case', ['==', ['get', 'r'], 'nr'], '#ffffff', ['==', ['get', 'r'], 'begin'], '#067647', '#344054'], 'text-halo-color': '#ffffff', 'text-halo-width': ['case', ['==', ['get', 'r'], 'nr'], 0, 1.6] } });
+      }
+    } catch {}
+  }, [werkruimte, geselecteerd, items, kaartKlaar, elementenMap, hekWijs]);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !kaartKlaar || !doekPenseel) return undefined;
@@ -5963,6 +6000,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
         if (velden?.doeken) velden.doeken = [...velden.doeken].reverse();
         if (velden?.vlaggen) velden.vlaggen = [...velden.vlaggen].reverse();
         if (velden?.doek_kant && velden.doek_kant !== 'beide') velden.doek_kant = velden.doek_kant === 'links' ? 'rechts' : 'links';
+        if (Array.isArray(velden?.doek_kanten)) velden.doek_kanten = [...velden.doek_kanten].reverse().map((k) => (k === 'links' ? 'rechts' : k === 'rechts' ? 'links' : k));
         const geometrie = { type: 'LineString', coordinates: [...g.coordinates].reverse() };
         wijzigItem(it.id, { geometrie, parameters: par, ...(velden ? { velden } : {}) });
         try { tdRef.current?.updateFeatureGeometry(it.id, geo.rondGeom(geometrie)); } catch { setTimeout(syncTd, 0); }

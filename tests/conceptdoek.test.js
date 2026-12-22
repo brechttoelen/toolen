@@ -60,3 +60,14 @@ t2('pijl met bocht: punt boven, stam naar de rand, binnen het vak', () => {
   const R = pp2({ x: 0, y: 0, w: 1, h: 1, vorm: 'knikR', richting: 270 });
   e2(Math.max(...R.map((p) => p[0]))).toBeCloseTo(1, 6);
 });
+
+import { doekRuns, doekKleur, doekKantVan } from '../components/maps/stijl';
+t2('doekRuns splitst op kant per hek', () => {
+  const m = new Map([['a', { id: 'a', naam: 'A' }]]);
+  const it = { velden: { doeken: ['a', 'a', 'a', null], doek_kanten: ['links', 'links', 'beide'] } };
+  const r = doekRuns(it, m);
+  e2(r.map((x) => `${x.van}-${x.tot}:${x.naam}:${x.kant}`)).toEqual(['1-2:A:links', '3-3:A:beide', '4-4:geen doek:null']);
+  e2(doekKantVan({ velden: { doek_kant: 'rechts' } }, 5)).toBe('rechts');
+  e2(doekKleur({ id: 'x' })).toMatch(/^#/);
+  e2(doekKleur({ id: 'x' })).toBe(doekKleur({ id: 'x' }));
+});

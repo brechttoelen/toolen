@@ -1047,6 +1047,16 @@ function voetVan(tek) {
 // ---------- Doek op hekken (wit, zwart, bedrukt) ----------
 export const DOEKEN = { geen: 'Geen', wit: 'Wit', zwart: 'Zwart', bedrukt: 'Bedrukt' };
 // Opbouwtekst per lijn: "1–2: Sponsor A · 3: Sponsor B · 4: geen".
+// Kleur van een doek op de kaart: de eigen kleur, anders een vaste kleur uit het id (elk ontwerp herkenbaar).
+const DOEK_PALET = ['#1B3A8C', '#B42318', '#DC6803', '#0E7090', '#6941C6', '#067647', '#C11574', '#854A0E', '#175CD3', '#3E4784', '#B54708', '#4E5BA6'];
+export function doekKleur(d) {
+  if (d?.eigenschappen?.kleur) return d.eigenschappen.kleur;
+  const id = String(d?.id || ''); let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return DOEK_PALET[h % DOEK_PALET.length];
+}
+// Kant van het doek per hek (in tekenrichting): eigen kant van dat hek, anders die van de lijn.
+export const doekKantVan = (item, i) => item?.velden?.doek_kanten?.[i] || item?.velden?.doek_kant || null;
+export const KANT_KORT = { links: 'L', rechts: 'R', beide: 'L+R' };
 // Doeken per hek, even lang als het aantal hekken op de lijn zoals ze nu getekend is.
 export function doekenPerHek(item, element) {
   const l = item.velden?.doeken; if (!Array.isArray(l)) return [];
@@ -1059,8 +1069,9 @@ export function doekRuns(item, elementenMap) {
   const uit = [];
   l.forEach((id, i) => {
     const naam = id ? (elementenMap.get(id)?.naam || '?') : 'geen doek';
+    const kant = id ? doekKantVan(item, i) : null;
     const laatste = uit[uit.length - 1];
-    if (laatste && laatste.naam === naam && laatste.tot === i) laatste.tot = i + 1; else uit.push({ van: i + 1, tot: i + 1, naam, id });
+    if (laatste && laatste.naam === naam && laatste.kant === kant && laatste.tot === i) laatste.tot = i + 1; else uit.push({ van: i + 1, tot: i + 1, naam, id, kant });
   });
   return uit;
 }
@@ -1652,20 +1663,27 @@ function tekenItem(it, { lagenMap, elementenMap, doek, toebehoren, doeknaam, hek
       if (isHekElement(lijnEl) && !(basis.dikte_m > 0)) basis.dikte = Math.max(3, basis.dikte);
       const dk = doek && lijnEl ? doekVan(lijnEl) : null;
       // Doek per hek: op een hek "bedrukt doek", maar ook op elk ander Heras (een sponsordoek over wit of zwart gezeild).
-      const perHek = !!lijnEl && doek && Array.isArray(it.velden?.doeken) && Number(lijnEl.eenheid_m) > 0 && (dk?.soort === 'bedrukt' || ((isVlagHek(lijnEl) || isDrape(lijnEl)) && it.velden.doeken.some(Boolean)));
+      // Een hek "bedrukt doek" altijd per hek (ook zonder één doek: dan wit met nummers), zodat leeg en gevuld te zien zijn.
+      const perHek = !!lijnEl && doek && Number(lijnEl.eenheid_m) > 0 && (dk?.soort === 'bedrukt' || ((isVlagHek(lijnEl) || isDrape(lijnEl)) && Array.isArray(it.velden?.doeken) && it.velden.doeken.some(Boolean)));
       const zonderDoek = dk?.soort === 'bedrukt' ? { soort: 'wit', kleur: '#ffffff', rand: '#B9BCC1' } : (dk || zeilVanNaam(lijnEl));
       if (lijnEl && isWand(lijnEl)) vormen.push(...wandFeatures(it, lijnEl, elementenMap, basis));
       else if (perHek) {
         // Elk hek zijn eigen doek uit de doekenbibliotheek.
         const naden = nadenVan(it.geometrie, lijnEl, it.parameters?.bogen, openingenVanItem(it, lijnEl), it.parameters?.gat_dicht);
+        const dl = it.velden?.doeken || [];
+        let run = null; const runs = [];
         for (let i = 0; i < naden.length - 1 && i < MAX_STUKKEN; i++) {
           const seg = hekStuk(naden, i) || { type: 'LineString', coordinates: [hekBegin(naden, i), naden[i + 1].p] };
-          const dId = it.velden.doeken[i];
+          const dId = dl[i];
           const dEl = dId ? elementenMap.get(dId) : null;
-          const band = dEl ? { soort: 'bedrukt', kleur: dEl.eigenschappen?.kleur || '#E11D48', dekking: 0.7 } : zonderDoek;
+          const kl = dEl ? doekKleur(dEl) : null;
+          const band = dEl ? { soort: 'bedrukt', kleur: kl, dekking: 0.85 } : zonderDoek;
           if (band) vormen.push(...doekBand(seg, band, basis));
-          if (heknummers) labels.push({ type: 'Feature', geometry: { type: 'Point', coordinates: turf.midpoint(hekBegin(naden, i), naden[i + 1].p).geometry.coordinates }, properties: { id: it.id, soort: 'heknr', label: String(i + 1), kleur: dEl?.eigenschappen?.kleur || '#686D76' } });
+          if (heknummers) labels.push({ type: 'Feature', geometry: { type: 'Point', coordinates: turf.midpoint(hekBegin(naden, i), naden[i + 1].p).geometry.coordinates }, properties: { id: it.id, soort: 'heknr', label: String(i + 1), kleur: kl || '#686D76' } });
+          // Aaneensluitende hekken met hetzelfde doek: één naam op de kaart.
+          if (dEl && run && run.id === dId && naden[i].run === run.r) { run.pts.push(naden[i + 1].p); run.n++; } else { run = dEl ? { id: dId, el: dEl, kl, pts: [hekBegin(naden, i), naden[i + 1].p], n: 1, r: naden[i].run } : null; if (run) runs.push(run); }
         }
+        if (doeknaam) for (const r of runs) { const nm = r.el.naam.length > 26 ? `${r.el.naam.slice(0, 25)}…` : r.el.naam; labels.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: r.pts }, properties: { id: it.id, soort: 'doeknaam', label: r.n > 1 ? `${nm} ×${r.n}` : nm, kleur: r.kl, tekstgrootte: 11 } }); }
       } else if (dk) {
         vormen.push(...doekBand(g, dk, basis));
         if (doeknaam && dk.soort === 'bedrukt' && it.velden?.doek_naam) labels.push({ type: 'Feature', geometry: g, properties: { id: it.id, soort: 'doeknaam', label: it.velden.doek_naam, kleur: dk.kleur, tekstgrootte: 11 } });
@@ -2002,7 +2020,7 @@ export function kaartLagen(lat = 51) {
     { id: 'fm-label-heknr', type: 'symbol', source: 'fm-labels', minzoom: 18.5, filter: ['==', ['get', 'soort'], 'heknr'],
       layout: { 'text-field': ['get', 'label'], 'text-size': 10, 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true, 'text-ignore-placement': true },
       paint: { 'text-color': '#ffffff', 'text-halo-color': ['get', 'kleur'], 'text-halo-width': 2.4 } },
-    { id: 'fm-label-doek', type: 'symbol', source: 'fm-labels', minzoom: 18, filter: ['==', ['get', 'soort'], 'doeknaam'],
+    { id: 'fm-label-doek', type: 'symbol', source: 'fm-labels', minzoom: 17.5, filter: ['==', ['get', 'soort'], 'doeknaam'],
       layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 'label'], 'text-size': ['get', 'tekstgrootte'], 'text-font': ['Noto Sans Bold'], 'text-offset': [0, 1.1], 'text-allow-overlap': true },
       paint: { 'text-color': '#ffffff', 'text-halo-color': ['get', 'kleur'], 'text-halo-width': 2.2 } },
     // Afstand op de hulplijnen: regelmatig langs de lijn, hoe verder ingezoomd hoe vaker.
