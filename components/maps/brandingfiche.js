@@ -103,7 +103,7 @@ async function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = fals
   const kx = 111320 * Math.cos((c[1] * Math.PI) / 180); const ky = 110574;
   const ext = Math.max(fo.halfX, fo.halfY);
   // Detail: het kader past rond de hekken/structuur met wat marge; overzicht: de omgeving.
-  const s = detail ? Math.min(w / (2 * Math.max(4, fo.halfX * 1.25)), h / (2 * Math.max(4, fo.halfY * 1.25))) : Math.min(w, h) / (2 * Math.min(250, Math.max(40, ext * 4)));
+  const s = detail ? Math.min(w / (2 * Math.max(9, fo.halfX * 1.25)), h / (2 * Math.max(9, fo.halfY * 1.25))) : Math.min(w, h) / (2 * Math.min(250, Math.max(40, ext * 4)));
   const P = (q) => [x + w / 2 + (q[0] - c[0]) * kx * s, y + h / 2 - (q[1] - c[1]) * ky * s];
   const binnen = (p) => p[0] >= x && p[0] <= x + w && p[1] >= y && p[1] <= y + h;
   doc.setFillColor(244, 245, 247); doc.rect(x, y, w, h, 'F');
