@@ -1211,6 +1211,8 @@ function trussFeatures(it, el, basis) {
   const uit = [];
   const TB = trussTypeVoor(el, it.velden?.truss).B;
   for (const k of trussKnopen(st, TB)) if (k.voet) uit.push(vlak(vierkant(k.p, 0.3, knoopRichting(k, st)), '#9CA3AF', 0.5));
+  // Betonblokken onder de poten.
+  for (const s2 of st) if (s2.op && s2.blok) { const c2 = Math.cos(s2.r); const s3 = Math.sin(s2.r); const hl = s2.blok.l / 2; const hb = s2.blok.b / 2; uit.push(vlak([[-hl, -hb], [hl, -hb], [hl, hb], [-hl, hb]].map(([x, y]) => [s2.a[0] + x * c2 - y * s3, s2.a[1] + x * s3 + y * c2]), '#A3A8AF', 0.85)); }
   for (const s2 of [...st].sort((a, b) => a.a[2] - b.a[2])) {
     if (uit.length > 3000) break;
     if (s2.op) { uit.push(vlak(vierkant(s2.a, 0.145, s2.r), zwart ? '#374151' : '#D1D5DB', 0.9)); continue; }

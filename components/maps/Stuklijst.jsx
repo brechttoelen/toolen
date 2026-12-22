@@ -187,6 +187,12 @@ export function berekenStuklijst(items, elementen, lagen, actieveFase = null, st
         const s7 = `${el.id}|trussvorm|${om}|h:${hk}`;
         const r7 = perElement.get(s7) || { naam: om, categorie: el.categorie, leverancier: hk, artikel_id: null, aantal: 0, meter: 0, tekenwijze: 'punt' };
         r7.aantal += 1; perElement.set(s7, r7);
+        // Betonblokken (ballast) onder de poten: per gewicht een regel.
+        for (const s of it.velden.truss.stukken || []) if (s.op && s.blok) {
+          const nb = `Betonblok ${Number(s.blok.kg).toLocaleString('nl-BE')} kg · ballast truss`; const kb = `${el.id}|betonblok|${s.blok.kg}|h:${hk}`;
+          const rb = perElement.get(kb) || { naam: nb, categorie: el.categorie, leverancier: hk, artikel_id: null, aantal: 0, meter: 0, tekenwijze: 'punt' };
+          rb.aantal += 1; perElement.set(kb, rb);
+        }
         for (const d of it.velden.truss.doeken || []) for (const id of [d.voor, d.achter]) {
           if (!id) continue; const o = elementen.get(id); const k = `paneel:${id}`;
           const r6 = perElement.get(k) || { naam: `Truss-doek · ${o ? o.naam : '?'}`, categorie: 'Doeken en drukwerk', leverancier: '', artikel_id: null, aantal: 0, meter: 0, tekenwijze: 'punt' };

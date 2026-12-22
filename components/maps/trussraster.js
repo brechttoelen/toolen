@@ -16,12 +16,28 @@ export const isRaster = (t) => !!t?.raster && Array.isArray(t.raster.lijnen);
 export const leegRaster = () => ({ o: [0, 0], x: [], y: [], z: [], lijnen: [] });
 const kopie = (R) => ({ o: [...(R.o || [0, 0])], x: [...R.x], y: [...R.y], z: [...R.z], lijnen: [...R.lijnen] });
 
+// Betonblokken onder poten: R.ballast = { 'z,i,j,0': { kg, l, b, h } }. De hele truss komt op het hoogste blok te staan.
+// Standaardmaat uit het gewicht (beton ± 2.400 kg/m³): hoogte per klasse, vierkant grondvlak per 5 cm.
+export const BETON_KGM3 = 2400;
+export const BLOK_GEWICHTEN = [450, 650, 1000];
+export function blokStandaard(kg) {
+  const k = Math.max(50, Number(kg) || 450); const h = k >= 1000 ? 0.7 : k >= 600 ? 0.6 : 0.5;
+  const z = Math.max(0.3, Math.round(Math.sqrt(k / BETON_KGM3 / h) * 20) / 20);
+  return { kg: k, l: z, b: z, h };
+}
+export function ballastHoogte(R) {
+  const b = R?.ballast || {}; let h = 0;
+  for (const s of R?.lijnen || []) if (b[s] && Number(b[s].h) > 0) h = Math.max(h, Number(b[s].h));
+  return r3(h);
+}
+
 // Plaats van de assen (hart van de blokken). Ligt er een ligger op de vloer, dan staan de poten op blokken.
 export function rasterMaten(R, B = TRUSS_B) {
   const H = B / 2; const vloer = R.lijnen.some((s) => { const e = uitSleutel(s); return e.a !== 'z' && e.q[2] === 0; });
+  const op = ballastHoogte(R);
   const rij = (l) => { const p = [0]; for (const s of l) p.push(r3(p[p.length - 1] + s + B)); return p; };
-  const Z = [vloer ? 0 : -H]; R.z.forEach((s, n) => Z.push(r3(Z[n] + s + (n === 0 && !vloer ? H : B))));
-  return { X: rij(R.x), Y: rij(R.y), Z, vloer, H, B };
+  const Z = [r3((vloer ? 0 : -H) + op)]; R.z.forEach((s, n) => Z.push(r3(Z[n] + s + (n === 0 && !vloer ? H : B))));
+  return { X: rij(R.x), Y: rij(R.y), Z, vloer, H, B, op };
 }
 export const puntVan = (M, q) => [M.X[q[0]], M.Y[q[1]], M.Z[q[2]]];
 const RICHT = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
@@ -32,7 +48,8 @@ export function rasterStukken(R, B = TRUSS_B, lengtes = TRUSS_LENGTES) {
   for (const s of R.lijnen) {
     const e = uitSleutel(s); const P = puntVan(M, e.q); const d = RICHT[e.a]; const L = R[e.a][e.q[AS[e.a]]]; if (!L) continue;
     let o = e.a === 'z' && e.q[2] === 0 && !M.vloer ? 0 : M.H; // een poot zonder blok eronder staat op de vloer
-    opdelen(L, lengtes).forEach((Li, n) => { uit.push({ id: `${s.replace(/,/g, '_')}_${n}`, lijn: s, L: Li, a: [r3(P[0] + d[0] * o), r3(P[1] + d[1] * o), r3(P[2] + d[2] * o)], r: e.a === 'y' ? Math.PI / 2 : 0, op: e.a === 'z' }); o += Li; });
+    const blok = e.a === 'z' && e.q[2] === 0 && R.ballast?.[s] ? { kg: Number(R.ballast[s].kg) || 0, l: Number(R.ballast[s].l) || 0.6, b: Number(R.ballast[s].b) || 0.6, h: M.op } : null;
+    opdelen(L, lengtes).forEach((Li, n) => { uit.push({ id: `${s.replace(/,/g, '_')}_${n}`, lijn: s, L: Li, a: [r3(P[0] + d[0] * o), r3(P[1] + d[1] * o), r3(P[2] + d[2] * o)], r: e.a === 'y' ? Math.PI / 2 : 0, op: e.a === 'z', ...(blok && n === 0 ? { blok } : {}) }); o += Li; });
   }
   return uit;
 }
@@ -121,7 +138,7 @@ export function rasterDoeken(R, doeken, B = TRUSS_B, lengtes = TRUSS_LENGTES) {
     const P = as === 'x' ? M.X : M.Y; if (P[i1] == null || M.Z[k] == null) continue;
     let kb = null; for (let kk = k - 1; kk >= 0; kk--) if (rij(kk).every((s) => set.has(s))) { kb = kk; break; }
     const op = d.wijze === 'op'; const z1 = M.Z[k] + (op ? H : -H);
-    const onder = kb != null ? M.Z[kb] + (op ? -H : H) : -H;
+    const onder = kb != null ? M.Z[kb] + (op ? -H : H) : -H + M.op; // zonder ligger eronder: tot op de vloer of de betonblokken
     const z0 = d.h ? Math.max(-H, z1 - Number(d.h)) : Math.max(-H, onder);
     const F = st.find((x) => x.lijn === boven[0]); if (!F || z1 - z0 < 0.05) continue;
     const begin = P[i0] + H; // waar het eerste stuk begint

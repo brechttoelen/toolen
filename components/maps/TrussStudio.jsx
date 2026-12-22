@@ -116,6 +116,8 @@ export function trussPrims(stukken, doeken = [], doekMap = new Map(), zwart = fa
       }
     }
   }
+  // Betonblokken onder de poten: de truss staat erop (de poot begint op de bovenkant van het blok).
+  for (const s of genummerd) if (s.op && s.blok) uit.push({ k: 'doos', p: [s.a[0], s.a[1], s.blok.h / 2], s: [s.blok.l, s.blok.b, s.blok.h], kl: '#B9BDC3', rot: pootR.get(s.i) ?? s.r ?? 0 });
   for (const kn of knopen) {
     if (kn.hoek) uit.push({ k: 'doos', p: [kn.p[0], kn.p[1], kn.p[2] + B2], s: [B2 * 2 + 0.01, B2 * 2 + 0.01, B2 * 2 + 0.01], kl: K.blok, rot: kn.rot || 0 });
     if (kn.voet) uit.push({ k: 'doos', p: [kn.p[0], kn.p[1], 0.006], s: [0.6, 0.6, 0.012], kl: '#6B7280', rot: kn.rot || 0 });

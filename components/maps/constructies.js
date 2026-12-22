@@ -64,7 +64,7 @@ export async function constructiePdf(c, { items = [], elementenMap = new Map(), 
     const st = trussStukken(wandPunten(it), it); const prims = trussPrims(st, metDoek ? it.velden?.truss?.doeken || [] : [], doekMap, /zwart/i.test(el?.naam || ''));
     const tel = trussTelling(st, TY); const hoog = Math.max(0, ...st.map((x) => (x.op ? x.a[2] + x.L : x.a[2])));
     return bouwerPdf({ doc, bewaar, soort: 'truss', titel: naam, sub, bestand, maakGroep: (T) => gl.tentGroep(T, prims), hoogtes: [...new Set(st.filter((x) => !x.op).map((x) => Math.round((x.a[2] + (TY.B || 0.29)) * 100) / 100))],
-      kenmerken: [['Soort', TY.naam], ['Gewicht', `± ${tel.kg} kg`], ['Stukken', st.length], ['Hoogte', `${getal(hoog)} m`], ['Baseplates', tel.voet]] });
+      kenmerken: [['Soort', TY.naam], ['Gewicht', `± ${tel.kg} kg`], ['Stukken', st.length], ['Hoogte', `${getal(hoog)} m`], ['Baseplates', tel.voet], ...Object.entries(tel.blokken).map(([kg, n]) => [`Betonblok ${getal(Number(kg))} kg`, n])] });
   }
   if (soort === 'tent') {
     const { tentTeken } = await import('./TentStudio');

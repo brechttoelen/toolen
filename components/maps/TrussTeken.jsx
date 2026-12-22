@@ -13,14 +13,14 @@ import { useBouwerSchild, schildProps } from './bouwerschild';
 import { DoekKnop, DoekTegels } from './doekkiezer';
 import Info from './info';
 import Blok from './blok';
-import { KiesRij, Schakelaar } from './paneelstijl';
+import { KiesRij, Schakelaar, Chips } from './paneelstijl';
 import { PLAATSINGEN, STARTEN } from './doekbeeld';
 import { wandPunten } from './WandStudio';
 import { webglKan } from './StellingStudio';
 import { StellingPlannen } from './stellingplannen';
 import { Zicht, zetTrussType, trussPrims, doekVlak } from './TrussStudio';
 import { anker, naarTrussOpslag, trussTelling, trussAnalyse, trussTypeVoor, trussTypeVan, TRUSS_TYPES, TRUSS_LENGTES, TRUSS_B, maxOverspanning } from './trussbouw';
-import { AS, sleutel, uitSleutel, isRaster, leegRaster, rasterMaten, rasterStukken, rasterDoeken, puntVan, asTussen, asBuiten, voegLijn, ruimOp, haalWeg, zetMaat, vormToren, vormLigger, vormPortaal, vormWand, vormKubus } from './trussraster';
+import { AS, sleutel, uitSleutel, isRaster, leegRaster, rasterMaten, rasterStukken, rasterDoeken, puntVan, asTussen, asBuiten, voegLijn, ruimOp, haalWeg, zetMaat, vormToren, vormLigger, vormPortaal, vormWand, vormKubus, blokStandaard, BLOK_GEWICHTEN } from './trussraster';
 const DrieGL = dynamic(() => import('./TentDrieGL'), { ssr: false, loading: () => <div className="fm-wz fm-sub" style={{ display: 'grid', placeItems: 'center' }}>3D laden…</div> });
 
 const getal = (v) => Number(v).toLocaleString('nl-BE', { maximumFractionDigits: 2 });
@@ -210,7 +210,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
       const titelT = String(it.velden?.naam || it.naam || el?.naam || 'Truss');
       await bouwerPdf({ soort: 'truss', titel: titelT, sub: [el?.naam, el?.leverancier, !metDoek && doekenNu.length ? 'Zonder doek' : null].filter(Boolean).join(' · '), bestand: metDoek ? undefined : `${titelT.replace(/[^\w\- ]+/g, '').trim() || 'Truss'} zonder doek.pdf`, maakGroep: (T) => tentGroep(T, prims),
         hoogtes: [...new Set(lig.map((z) => Math.round(z * 100) / 100))],
-        kenmerken: [['Soort', TY.naam], ['Gewicht', `± ${telling.kg} kg`], ['Stukken', stukken.length], ['Truss', `${getal(metr)} m`], ['Hoogte', `${getal(totH)} m`], ['Hoekstukken', telling.hoek], ['Baseplates', telling.voet], ...(metDoek ? [['Doeken', doekenNu.length]] : []), ...(el?.leverancier ? [['Leverancier', el.leverancier]] : [])] });
+        kenmerken: [['Soort', TY.naam], ['Gewicht', `± ${telling.kg} kg`], ['Stukken', stukken.length], ['Truss', `${getal(metr)} m`], ['Hoogte', `${getal(totH)} m`], ['Hoekstukken', telling.hoek], ['Baseplates', telling.voet], ...Object.entries(telling.blokken).map(([kg, n]) => [`Betonblok ${getal(Number(kg))} kg`, n]), ...(metDoek ? [['Doeken', doekenNu.length]] : []), ...(el?.leverancier ? [['Leverancier', el.leverancier]] : [])] });
     } catch (e) { window.alert(`De PDF lukte niet: ${e?.message || e}`); } finally { setPdfBezig(false); }
   };
   // Maatvelden volgen de keuze meter of millimeter (menu Meer); het aantal vakken blijft een aantal.
@@ -312,11 +312,10 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
                 </div>
               )}
               {(() => {
-                // Baseplate onder de gekozen poot(en) op de vloer: weg te halen, bv. bij een T-voet van liggende truss.
+                // Voet onder de gekozen poot(en) op de vloer: baseplate, betonblok (ballast) of geen (T-voet van liggende truss).
                 const poten = sel.filter((k) => { const e = uitSleutel(k); return e.a === 'z' && e.q[2] === 0; });
                 if (!poten.length || poten.length !== sel.length) return null;
-                const gv = R.geenVoet || []; const aan = !poten.every((k) => gv.includes(k));
-                return <Schakelaar label="Baseplate" aan={aan} uit={!schrijven} onWissel={(v) => bewaar({ ...R, geenVoet: v ? gv.filter((k) => !poten.includes(k)) : [...new Set([...gv, ...poten])] })} />;
+                return <VoetKeuze R={R} poten={poten} schrijven={schrijven} onZet={(R2) => bewaar(R2)} />;
               })()}
               {!rij && sel.some((k) => uitSleutel(k).a !== 'z') && <span className="fm-sub">Voor een doek: kies één of meer liggers op één rij (niet op de vloer).</span>}
             </>
@@ -370,13 +369,51 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
             {Object.entries(telling.stukken).sort((a, b) => Number(b[0]) - Number(a[0])).map(([L, n]) => <div key={L}><span>Truss {getal(L)} m</span><b>{n}</b></div>)}
             {Object.entries(telling.hoeken).sort().map(([n, k]) => <div key={n}><span>{n} ({Math.round(B * 100)} cm)</span><b>{k}</b></div>)}
             {telling.voet > 0 && <div><span>Baseplate</span><b>{telling.voet}</b></div>}
+            {Object.entries(telling.blokken).map(([kg, n]) => <div key={`b${kg}`}><span>Betonblok {getal(Number(kg))} kg</span><b>{n}</b></div>)}
             {doekenNu.length > 0 && <div><span>Doeken</span><b>{doekenNu.length}</b></div>}
             {!stukken.length && <span className="fm-sub">Nog niets gebouwd.</span>}
             {stukken.length > 0 && <div><span>Gewicht (± incl. blokken en baseplates)</span><b>{telling.kg} kg</b></div>}
+            {telling.ballast > 0 && <div><span>Gewicht met ballast</span><b>{(telling.kg + telling.ballast).toLocaleString('nl-BE')} kg</b></div>}
           </div>
         </aside>
       </div>
     </div>,
     document.body,
+  );
+}
+
+
+// Voet van de gekozen poten: Baseplate, Betonblok (ballast; de truss komt op het blok te staan) of Geen (T-voet).
+function VoetKeuze({ R, poten, schrijven, onZet }) {
+  const gv = R.geenVoet || []; const bal = R.ballast || {};
+  const soort = poten.every((k) => bal[k]) ? 'blok' : poten.every((k) => gv.includes(k) && !bal[k]) ? 'geen' : poten.every((k) => !bal[k] && !gv.includes(k)) ? 'plaat' : null;
+  const blok = bal[poten.find((k) => bal[k])] || null;
+  const zet = (s, b = null) => {
+    const nb = { ...bal }; let ng = gv.filter((k) => !poten.includes(k));
+    if (s === 'blok') { const v = b || blok || blokStandaard(450); for (const k of poten) nb[k] = { kg: v.kg, l: v.l, b: v.b, h: v.h }; ng = [...ng, ...poten]; }
+    else { for (const k of poten) delete nb[k]; if (s === 'geen') ng = [...ng, ...poten]; }
+    onZet({ ...R, ballast: nb, geenVoet: [...new Set(ng)] });
+  };
+  const alle = R.lijnen.filter((k) => { const e = uitSleutel(k); return e.a === 'z' && e.q[2] === 0; });
+  const veld = (label, sleutelV) => (
+    <label className="fm-veld">{label} (m)
+      <input className="fm-in" inputMode="decimal" disabled={!schrijven} defaultValue={String(blok[sleutelV]).replace('.', ',')} key={`${sleutelV}${blok[sleutelV]}`}
+        onBlur={(e) => { const v = Number(String(e.target.value).replace(',', '.')); if (Number.isFinite(v) && v >= 0.1 && v !== blok[sleutelV]) zet('blok', { ...blok, [sleutelV]: Math.round(v * 100) / 100 }); }} />
+    </label>
+  );
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div className="fm-sub">Voet</div>
+      <div className="fm-segment fm-ws-tabs" role="group" aria-label="Voet">
+        {[['plaat', 'Baseplate'], ['blok', 'Betonblok'], ['geen', 'Geen']].map(([k, n]) => <button key={k} type="button" disabled={!schrijven} className={soort === k ? 'aan' : ''} title={k === 'geen' ? 'De poot staat op liggende truss (T-voet)' : undefined} onClick={() => zet(k)}>{n}</button>)}
+      </div>
+      {soort === 'blok' && blok && <>
+        <Chips label="Gewicht" uit={!schrijven} onWissel={(k) => { if (k === 'ander') { const v = Number(String(window.prompt('Gewicht van het betonblok in kg', String(blok.kg)) || '').replace(',', '.')); if (v > 0) zet('blok', blokStandaard(v)); return; } zet('blok', blokStandaard(Number(k))); }}
+          opties={[...BLOK_GEWICHTEN.map((g) => ({ k: String(g), naam: `${g.toLocaleString('nl-BE')} kg`, aan: blok.kg === g })), { k: 'ander', naam: BLOK_GEWICHTEN.includes(blok.kg) ? 'Ander' : `${blok.kg.toLocaleString('nl-BE')} kg`, aan: !BLOK_GEWICHTEN.includes(blok.kg) }]} />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>{veld('Lengte', 'l')}{veld('Breedte', 'b')}{veld('Hoogte', 'h')}</div>
+        <span className="fm-sub">De truss komt {String(blok.h).replace('.', ',')} m hoger te staan. De maat volgt uit het gewicht (beton ± 2.400 kg/m³); pas ze aan naar de blokken van je leverancier.</span>
+        {alle.some((k) => !bal[k]) && <button type="button" className="fm-knop" disabled={!schrijven} onClick={() => { const nb = { ...bal }; for (const k of alle) nb[k] = { ...blok }; onZet({ ...R, ballast: nb, geenVoet: [...new Set([...gv, ...alle])] }); }}>Op alle poten van deze truss</button>}
+      </>}
+    </div>
   );
 }

@@ -65,7 +65,7 @@ export function trussStukken(pts, it) {
     const p = A.naarWereld(s.p || [0, 0]); const r = A.a0 + ((Number(s.r) || 0) * Math.PI) / 180; const z = Number(s.z) || 0; const L = Number(s.L) || 1;
     const a = [p[0], p[1], z];
     const e = s.op ? [p[0], p[1], z + L] : [p[0] + Math.cos(r) * L, p[1] + Math.sin(r) * L, z];
-    return { i, id: s.id, L, a, e, r, op: !!s.op, geenVoet: !!s.geenVoet };
+    return { i, id: s.id, L, a, e, r, op: !!s.op, geenVoet: !!s.geenVoet, ...(s.blok ? { blok: s.blok } : {}) };
   });
 }
 export function naarTrussOpslag(pts, stukken) {
@@ -73,7 +73,7 @@ export function naarTrussOpslag(pts, stukken) {
   return stukken.map((s) => {
     const p = A.naarLokaal(s.a);
     const r = (((((s.r - A.a0) * 180) / Math.PI) % 360) + 360) % 360;
-    return { id: s.id || Math.random().toString(36).slice(2, 9), L: s.L, p: [r3(p[0]), r3(p[1])], z: r3(s.a[2]), r: Math.round(r * 10) / 10, op: !!s.op, ...(s.geenVoet ? { geenVoet: true } : {}) };
+    return { id: s.id || Math.random().toString(36).slice(2, 9), L: s.L, p: [r3(p[0]), r3(p[1])], z: r3(s.a[2]), r: Math.round(r * 10) / 10, op: !!s.op, ...(s.geenVoet ? { geenVoet: true } : {}), ...(s.blok ? { blok: s.blok } : {}) };
   });
 }
 
@@ -130,8 +130,8 @@ export function hoekSoort(rs) {
 }
 
 export function trussTelling(stukken, T = TRUSS_TYPES[0]) {
-  const t = { stukken: {}, hoek: 0, voet: 0, hoeken: {}, kg: 0, meter: 0 };
-  for (const s of stukken) { const k = String(s.L); t.stukken[k] = (t.stukken[k] || 0) + 1; t.meter += s.L; }
+  const t = { stukken: {}, hoek: 0, voet: 0, hoeken: {}, kg: 0, meter: 0, blokken: {}, ballast: 0 };
+  for (const s of stukken) { const k = String(s.L); t.stukken[k] = (t.stukken[k] || 0) + 1; t.meter += s.L; if (s.blok) { const g = Number(s.blok.kg) || 0; t.blokken[g] = (t.blokken[g] || 0) + 1; t.ballast += g; } }
   for (const k of trussKnopen(stukken, T.B)) { if (k.hoek) { t.hoek += 1; t.hoeken[k.soort] = (t.hoeken[k.soort] || 0) + 1; } if (k.voet) t.voet += 1; }
   t.kg = Math.round(t.meter * T.kgm + t.hoek * BLOK_KG(T) + t.voet * VOET_KG);
   return t;
