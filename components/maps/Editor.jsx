@@ -5010,6 +5010,7 @@ export default function Editor({ planId }) {
   }, [hekKeuze, items, kaartKlaar, elementenMap]);
   // Branding: bij de gekozen heklijn op elke zoom de nummers (zoals in het paneel), het begin en de kant per hek.
   const [hekWijs, setHekWijs] = useState(null); // { itemId, i } hek onder de muis in het paneel
+  const [hekTip, setHekTip] = useState(null); // { x, y, t, naam, kant, beeld, maat } muis over een hekgetal op de kaart
   useEffect(() => { const f = (e) => setHekWijs(e.detail || null); window.addEventListener('fm-hek-wijs', f); return () => window.removeEventListener('fm-hek-wijs', f); }, []);
   useEffect(() => {
     const map = mapRef.current; if (!map || !kaartKlaar) return;
@@ -5021,9 +5022,12 @@ export default function Editor({ planId }) {
         const n = Math.min(naden.length - 1, 400);
         for (let i = 0; i < n; i++) {
           const a = hekBegin(naden, i); const b = naden[i + 1].p; const m = turf.midpoint(a, b).geometry.coordinates;
+          // Het nummer op een derde van het hek: het midden is voor het tekengreepje (punt toevoegen).
+          const L = turf.distance(a, b, { units: 'meters' }); const mn = L > 0.2 ? turf.along(turf.lineString([a, b]), L * 0.3, { units: 'meters' }).geometry.coordinates : m;
           const d = it.velden?.doeken?.[i] ? elementenMap.get(it.velden.doeken[i]) : null;
           const wijs = hekWijs?.itemId === it.id && hekWijs.i === i;
-          f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: m }, properties: { r: 'nr', t: String(i + 1), kl: wijs ? '#2E90FA' : d ? doekKleur(d) : '#667085' } });
+          const kk = d ? doekKantVan(it, i) : null;
+          f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: mn }, properties: { r: 'nr', t: String(i + 1), kl: wijs ? '#2E90FA' : '#101828', ring: d ? doekKleur(d) : '#98A2B3', naam: d ? d.naam : 'Geen doek', kant: kk ? { links: 'links', rechts: 'rechts', beide: 'beide kanten' }[kk] : '', beeld: d?.eigenschappen?.beeld || '', maat: d?.eigenschappen?.afmeting || '' } });
           if (wijs) f.push({ type: 'Feature', geometry: hekStuk(naden, i) || { type: 'LineString', coordinates: [a, b] }, properties: { r: 'wijs' } });
           const k = d ? doekKantVan(it, i) : null;
           if (k) { const br = turf.bearing(a, b); const off = (z) => turf.destination(m, 1.6, br + z, { units: 'meters' }).geometry.coordinates;
@@ -5040,7 +5044,10 @@ export default function Editor({ planId }) {
         map.addSource('fm-heknrs', { type: 'geojson', data });
         map.addLayer({ id: 'fm-heknrs-wijs', type: 'line', source: 'fm-heknrs', filter: ['==', ['get', 'r'], 'wijs'], paint: { 'line-color': '#2E90FA', 'line-width': 14, 'line-opacity': 0.5 } });
         map.addLayer({ id: 'fm-heknrs-begin', type: 'circle', source: 'fm-heknrs', filter: ['==', ['get', 'r'], 'begin'], paint: { 'circle-radius': 7, 'circle-color': '#12B76A', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5 } });
-        map.addLayer({ id: 'fm-heknrs-bol', type: 'circle', source: 'fm-heknrs', filter: ['==', ['get', 'r'], 'nr'], paint: { 'circle-radius': 10, 'circle-color': ['get', 'kl'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
+        map.addLayer({ id: 'fm-heknrs-bol', type: 'circle', source: 'fm-heknrs', filter: ['==', ['get', 'r'], 'nr'], paint: { 'circle-radius': 10, 'circle-color': ['get', 'kl'], 'circle-stroke-color': ['get', 'ring'], 'circle-stroke-width': 3 } });
+        // Muis over een nummer: welk doek hangt daar.
+        map.on('mousemove', 'fm-heknrs-bol', (e) => { const p = e.features?.[0]?.properties; if (!p) return; map.getCanvas().style.cursor = 'help'; setHekTip({ x: e.point.x, y: e.point.y, ...p }); });
+        map.on('mouseleave', 'fm-heknrs-bol', () => { map.getCanvas().style.cursor = ''; setHekTip(null); });
         map.addLayer({ id: 'fm-heknrs-tekst', type: 'symbol', source: 'fm-heknrs', filter: ['any', ['==', ['get', 'r'], 'nr'], ['==', ['get', 'r'], 'kant'], ['==', ['get', 'r'], 'begin']], layout: { 'text-field': ['get', 't'], 'text-size': ['case', ['==', ['get', 'r'], 'begin'], 11, 11], 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true, 'text-ignore-placement': true, 'text-offset': ['case', ['==', ['get', 'r'], 'begin'], ['literal', [0, -1.4]], ['literal', [0, 0]]] }, paint: { 'text-color': ['case', ['==', ['get', 'r'], 'nr'], '#ffffff', ['==', ['get', 'r'], 'begin'], '#067647', '#344054'], 'text-halo-color': '#ffffff', 'text-halo-width': ['case', ['==', ['get', 'r'], 'nr'], 0, 1.6] } });
       }
     } catch {}
@@ -6673,6 +6680,12 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
                 {[['stuk', 'Een stuk'], ['hek', 'Losse hekken']].map(([k, n]) => <button key={k} className={(brandPenseel.modus || 'hek') === k ? 'aan' : ''} onClick={() => setBrandPenseel((d) => ({ ...d, modus: k }))}>{n}</button>)}
               </span>
               <button className="fm-knop klein zwart" onClick={() => setBrandPenseel(null)}>Klaar</button>
+            </div>
+          )}
+          {hekTip && (
+            <div className="fm" style={{ position: 'absolute', left: Math.max(8, hekTip.x + 14), top: Math.max(8, hekTip.y - 20), zIndex: 30, pointerEvents: 'none', background: '#fff', border: '1px solid #D0D5DD', boxShadow: '0 6px 18px rgba(16,24,40,.18)', padding: 8, display: 'flex', gap: 10, alignItems: 'center', maxWidth: 360 }}>
+              {hekTip.beeld ? <img src={publiekeUrl(hekTip.beeld)} alt="" style={{ width: 120, height: 62, objectFit: 'contain', background: '#F2F4F7', flex: 'none' }} /> : <span style={{ width: 60, height: 32, flex: 'none', border: '1px dashed #98A2B3', background: hekTip.ring || '#fff' }} />}
+              <span style={{ minWidth: 0 }}><b style={{ display: 'block', fontSize: 13 }}>Hek {hekTip.t} · {hekTip.naam}</b><span style={{ fontSize: 12, color: '#475467' }}>{[hekTip.kant, hekTip.maat].filter(Boolean).join(' · ')}</span></span>
             </div>
           )}
           {doekPenseel?.kies && (

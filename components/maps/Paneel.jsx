@@ -374,8 +374,9 @@ export function ActieBalk({ item, el, onActie, inGroep = false, iso = false }) {
   );
 }
 
-export function PaneelKop({ std = null, item, el, elementen, lagen, fasen, items, elementenMap, schrijven, onWijzig, onWissel, onActie, groepNaam = '', groepAantal = 0, iso = false, slot = null }) {
+export function PaneelKop({ std = null, item, el, elementen, lagen, fasen, items, elementenMap, schrijven, onWijzig, onWissel, onActie, groepNaam = '', groepAantal = 0, iso = false, slot = null, compact = false }) {
   const ro = !schrijven;
+  const [techniek, setTechniek] = useState(false); const kort = compact && !techniek;
   const velden = item.velden || {};
   const naamLabel = item.soort === 'tekst' || item.soort === 'notitie' ? 'Tekst' : 'Naam';
   const levLijst = useLeveranciers();
@@ -390,9 +391,15 @@ export function PaneelKop({ std = null, item, el, elementen, lagen, fasen, items
         <span className="l">{naamLabel}</span>
         <NaamVeld key={item.id} waarde={item.naam} placeholder={el?.naam || SOORT[item.soort] || ''} uitgeschakeld={ro} onBewaar={(v) => onWijzig({ naam: v })} />
       </div>
-      <ElementKeuze item={item} el={el} elementen={elementen} uitgeschakeld={ro} onWissel={onWissel} />
-      <LaagKiezer lagen={lagen} laagId={item.laag_id} uitgeschakeld={ro} onWijzig={(id) => onWijzig({ laag_id: id })} />
-      {el && el.tekenwijze !== 'doek' && (
+      {compact && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span className="fm-sub" style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[el?.naam, (lagen || []).find((l) => l.id === item.laag_id)?.naam, velden.herkomst || el?.leverancier].filter(Boolean).join(' · ')}</span>
+          <button type="button" className="fm-knop klein" aria-expanded={techniek} onClick={() => setTechniek((x) => !x)}>{techniek ? 'Techniek verbergen' : 'Techniek'}</button>
+        </div>
+      )}
+      {!kort && <ElementKeuze item={item} el={el} elementen={elementen} uitgeschakeld={ro} onWissel={onWissel} />}
+      {!kort && <LaagKiezer lagen={lagen} laagId={item.laag_id} uitgeschakeld={ro} onWijzig={(id) => onWijzig({ laag_id: id })} />}
+      {!kort && el && el.tekenwijze !== 'doek' && (
         <div className="fm-kiesrij" title="Wie brengt dit voor dit event. Leeg = de leverancier uit de bibliotheek; 'Nog geen leverancier' koppelt het los. De stuklijst en Leveranciers in de fiche splitsen hierop."><span className="l">Leverancier</span>
           {/* Zelfde keuzeveld als in de fiche: typen om te zoeken, of een nieuwe naam. */}
           <span style={{ flex: 1, minWidth: 0, display: 'flex' }}>
@@ -404,7 +411,7 @@ export function PaneelKop({ std = null, item, el, elementen, lagen, fasen, items
           </span>
         </div>
       )}
-      {schrijven && <ActieBalk item={item} el={el} onActie={onActie} inGroep={!!item.groep_id} iso={iso} />}
+      {schrijven && !kort && <ActieBalk item={item} el={el} onActie={onActie} inGroep={!!item.groep_id} iso={iso} />}
       {item.groep_id && !iso && schrijven && (
         <div className="fm-groepblok">
           <div className="kop">
