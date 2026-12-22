@@ -4992,6 +4992,20 @@ export default function Editor({ planId }) {
   useEffect(() => { if (brandPenseel) laatstePenseel.current = brandPenseel; }, [brandPenseel]);
   // ---------- Doek per hek: hekken op de kaart aanklikken of erover slepen ----------
   useEffect(() => { if (doekPenseel && doekPenseel.itemId !== geselecteerd) setDoekPenseel(null); }, [geselecteerd]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Gekozen hekken (Branding): blauw op de kaart; met Op de kaart kiezen klik of sleep je ze aan of uit.
+  const [hekKeuze, setHekKeuze] = useState(null); const hekKeuzeRef = useRef(null); hekKeuzeRef.current = hekKeuze;
+  useEffect(() => { setHekKeuze((k) => (k && k.itemId !== geselecteerd ? null : k)); }, [geselecteerd]);
+  useEffect(() => {
+    const map = mapRef.current; if (!map || !kaartKlaar) return;
+    const f = [];
+    const it = hekKeuze?.l?.length ? items.find((x) => x.id === hekKeuze.itemId) : null; const el = it ? elementenMap.get(it.element_id) : null;
+    if (it && el && it.geometrie?.type === 'LineString') { const naden = nadenVan(it.geometrie, el, it.parameters?.bogen, openingenVanItem(it, el), it.parameters?.gat_dicht); for (const i of hekKeuze.l) { const g = hekStuk(naden, i); if (g) f.push({ type: 'Feature', geometry: g, properties: {} }); } }
+    const data = { type: 'FeatureCollection', features: f };
+    try {
+      if (map.getSource('fm-hekgekozen')) map.getSource('fm-hekgekozen').setData(data);
+      else if (f.length) { map.addSource('fm-hekgekozen', { type: 'geojson', data }); map.addLayer({ id: 'fm-hekgekozen', type: 'line', source: 'fm-hekgekozen', paint: { 'line-color': '#2E90FA', 'line-width': 9, 'line-opacity': 0.7 } }); }
+    } catch {}
+  }, [hekKeuze, items, kaartKlaar, elementenMap]);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !kaartKlaar || !doekPenseel) return undefined;
@@ -5053,6 +5067,7 @@ export default function Editor({ planId }) {
     const bereik = (h) => (S.current ? [Math.min(S.current.i, h.i), Math.max(S.current.i, h.i)] : [h.i, h.i]);
     // Zou een klik (of het stuk tot hier) iets toevoegen (true) of weghalen (false)?
     const zouAan = (it, i0, i1, kant) => {
+      if (doekPenseel.kies) { const k = hekKeuzeRef.current; return !(k?.itemId === it.id && k.l.includes(i0)); }
       if (!doekPenseel.tb) return !!doekPenseel.doekId;
       const tb = it.velden?.toebehoren?.[doekPenseel.tb] || {};
       const l = new Set((tb.plekken || []).map(Number));
@@ -5110,6 +5125,15 @@ export default function Editor({ planId }) {
     };
     const verf = (h) => {
       const it = bezig ? bezig.nu : h.it;
+      if (doekPenseel.kies) {
+        // Kiezen (geen doek zetten): klik = aan/uit, slepen zet de volgende hekken hetzelfde.
+        const k0 = hekKeuzeRef.current; const set = new Set(k0?.itemId === it.id ? k0.l : []);
+        if (bezig && bezig.aan == null) bezig.aan = !set.has(h.i);
+        const aan = bezig ? bezig.aan : !set.has(h.i);
+        if (aan) set.add(h.i); else set.delete(h.i);
+        const nk = { itemId: it.id, l: [...set].sort((x, y) => x - y) }; hekKeuzeRef.current = nk; setHekKeuze(nk);
+        return it;
+      }
       if (doekPenseel.tb) {
         // Toebehoren per hek (bv. steundriehoeken): aan- of uitzetten; slepen zet de volgende hekken hetzelfde.
         const k = doekPenseel.tb; const tb = it.velden?.toebehoren?.[k] || {};
@@ -6611,7 +6635,14 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
               <button className="fm-knop klein zwart" onClick={() => setBrandPenseel(null)}>Klaar</button>
             </div>
           )}
-          {doekPenseel && (
+          {doekPenseel?.kies && (
+            <div className="fm-penseelbalk" role="status">
+              <span><b>Hekken kiezen</b> · klik of sleep over de hekken · {hekKeuze?.l?.length ? `${hekKeuze.l.length} gekozen` : 'nog niets gekozen'}</span>
+              <button className="fm-knop klein" disabled={!hekKeuze?.l?.length} onClick={() => setHekKeuze(null)}>Niets</button>
+              <button className="fm-knop klein zwart" onClick={() => setDoekPenseel(null)}>Klaar</button>
+            </div>
+          )}
+          {doekPenseel && !doekPenseel.kies && (
             <div className="fm-penseelbalk" role="status">
               <span><b>{doekPenseel.naam || (doekPenseel.tb ? 'Toebehoren' : (elementenMap.get(doekPenseel.doekId)?.naam || 'Geen doek'))}</b> · {doekPenseel.modus === 'stuk' ? (stukStatus || `klik het eerste hek${doekPenseel.zijde && !doekPenseel.kant ? ' (links of rechts naast de lijn)' : ''}`) : doekPenseel.modus === 'naad' ? `klik bij een naad${doekPenseel.zijde && !doekPenseel.kant ? ', links of rechts naast de lijn' : ''}: één stuk per klik` : doekPenseel.zijde && !doekPenseel.kant ? 'klik of sleep links of rechts naast de lijn' : 'klik of sleep over de hekken'}</span>
               <span className="fm-segment" style={{ width: 'auto' }}>
@@ -7239,7 +7270,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             {wrDetail}
             <ItemGeschiedenis item={item} />
             <details className="fm-blok fm-wr-alles"><summary><span>Alle eigenschappen</span></summary>
-              <Eigenschappen onKiesItem={kiesItemOpKaart} item={item} binnenplan={!binnen && isDekHost(item) ? { dek: true, open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id && !x.velden?.ruimte).length } : item?.geometrie?.type === 'Polygon' ? (binnen ? (item.id !== binnen.host && item.soort !== 'element' ? { ruimte: true } : null) : { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length }) : !binnen && isBinnenPunt(item) ? { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length } : null} groepNaam={item?.groep_id ? groepNaam(item.groep_id) : ''} onGroepNaam={(n) => item?.groep_id && zetGroepNaam(item.groep_id, n)} groepAantal={item?.groep_id ? items.filter((x) => x.groep_id === item.groep_id).length : 0} plan={plan} lagen={lagen} fasen={fasen} elementen={elementen} doeken={heeftModule('branding') ? doeken : GEEN_DOEKEN} doekPenseel={doekPenseel} onDoekPenseel={setDoekPenseel} elementenMap={elementenMap} lagenMap={lagenMap}
+              <Eigenschappen onKiesItem={kiesItemOpKaart} item={item} binnenplan={!binnen && isDekHost(item) ? { dek: true, open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id && !x.velden?.ruimte).length } : item?.geometrie?.type === 'Polygon' ? (binnen ? (item.id !== binnen.host && item.soort !== 'element' ? { ruimte: true } : null) : { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length }) : !binnen && isBinnenPunt(item) ? { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length } : null} groepNaam={item?.groep_id ? groepNaam(item.groep_id) : ''} onGroepNaam={(n) => item?.groep_id && zetGroepNaam(item.groep_id, n)} groepAantal={item?.groep_id ? items.filter((x) => x.groep_id === item.groep_id).length : 0} plan={plan} lagen={lagen} fasen={fasen} elementen={elementen} doeken={heeftModule('branding') ? doeken : GEEN_DOEKEN} doekPenseel={doekPenseel} onDoekPenseel={setDoekPenseel} hekKeuze={hekKeuze} onHekKeuze={setHekKeuze} elementenMap={elementenMap} lagenMap={lagenMap}
                 items={items} schrijven={schrijven && !slotInfo.current.slot && magWp(item)} uitgebreid={uitgebreid} vast={vastHier}
                 onWijzig={(patch) => { if (!item) return; if ('laag_id' in patch && item.groep_id) { for (const x of items.filter((y) => y.groep_id === item.groep_id)) wijzigItem(x.id, { laag_id: patch.laag_id }); const { laag_id, ...rest } = patch; if (Object.keys(rest).length) wijzigItem(item.id, rest); return; } wijzigItem(item.id, patch); if (patch.geometrie) { try { tdRef.current?.updateFeatureGeometry(item.id, geo.rondGeom(patch.geometrie)); } catch { setTimeout(syncTd, 0); } } }} onStijl={(patch) => item && wijzigItem(item.id, { stijl: { ...item.stijl, ...patch } })} onGeometrie={(g, p) => item && zetGeometrie(item.id, g, p)}
                 onDupliceer={() => item && dupliceer(item.id)} onVerwijder={() => item && verwijderItems([item.id])} onRaster={(r, k, x, y) => item && maakRaster(item.id, r, k, x, y)} onUitsparing={() => { if (!item) return; setVakGat(item.id); setGereedschap('vlak'); setMelding('Teken de uitsparing in het vak; dubbelklik om te sluiten'); }} onLangsLijn={(elId, interval) => item && langsLijn(item.id, elId, interval)} onUittekenen={() => item && uittekenenMateriaal(item.id)}
@@ -7255,7 +7286,7 @@ const bouwRij = (sleutel, icoon, naam, uitleg, doe, extra = {}) => (
             <Eigenschappen onKiesItem={kiesItemOpKaart}
               binnenplan={!binnen && isDekHost(item) ? { dek: true, open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id && !x.velden?.ruimte).length } : item?.geometrie?.type === 'Polygon' ? (binnen ? (item.id !== binnen.host && item.soort !== 'element' ? { ruimte: true } : null) : { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length }) : !binnen && isBinnenPunt(item) ? { open: () => gaNaarBinnenRef.current?.(item.id), aantal: items.filter((x) => x.velden?.binnen?.host === item.id).length } : null}
               groepNaam={item?.groep_id ? groepNaam(item.groep_id) : ''} onGroepNaam={(n) => item?.groep_id && zetGroepNaam(item.groep_id, n)} groepAantal={item?.groep_id ? items.filter((x) => x.groep_id === item.groep_id).length : 0}
-              item={item} plan={plan} lagen={lagen} fasen={GEEN_FASEN} elementen={elementen} doeken={heeftModule('branding') ? doeken : GEEN_DOEKEN} doekPenseel={doekPenseel} onDoekPenseel={setDoekPenseel} elementenMap={elementenMap} lagenMap={lagenMap}
+              item={item} plan={plan} lagen={lagen} fasen={GEEN_FASEN} elementen={elementen} doeken={heeftModule('branding') ? doeken : GEEN_DOEKEN} doekPenseel={doekPenseel} onDoekPenseel={setDoekPenseel} hekKeuze={hekKeuze} onHekKeuze={setHekKeuze} elementenMap={elementenMap} lagenMap={lagenMap}
               items={items} schrijven={schrijven && !slotInfo.current.slot && magWp(item)} uitgebreid={uitgebreid}
               onWijzig={(patch) => { if (!item) return; if ('laag_id' in patch && item.groep_id) { for (const x of items.filter((y) => y.groep_id === item.groep_id)) wijzigItem(x.id, { laag_id: patch.laag_id }); const { laag_id, ...rest } = patch; if (Object.keys(rest).length) wijzigItem(item.id, rest); return; } wijzigItem(item.id, patch); if (patch.geometrie) { try { tdRef.current?.updateFeatureGeometry(item.id, geo.rondGeom(patch.geometrie)); } catch { setTimeout(syncTd, 0); } } }}
               onStijl={(patch) => item && wijzigItem(item.id, { stijl: { ...item.stijl, ...patch } })}

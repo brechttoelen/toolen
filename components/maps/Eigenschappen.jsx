@@ -4,7 +4,7 @@ import { vanTot, minVoor } from './vanTot';
 import { PARKEERWIJZEN, HOEKEN, isVoertuig, stukMaat, rijMaat, isParkeerlijn, lijnStukken, isParkeervak, vakStukken, vakRichtmaat, VAK_HOEKEN } from './parkeren';
 import MateriaalHierBlok from './MateriaalHierBlok';
 import { kanMateriaalHier } from './materiaalHier';
-import { DoekKnop } from './doekkiezer';
+import { DoekKnop, DoekTegels, NieuwDoekVenster } from './doekkiezer';
 import { isStellingBouw } from './stellingbouw';
 import { isTrussBouw } from './trussbouw';
 import { MobSectie, MobBijSectie } from './MobiliteitPaneel';
@@ -186,7 +186,7 @@ export default function Eigenschappen(props) {
 }
 
 function EigenschappenInhoud(props) {
-  const { item, groepNaam = '', onGroepNaam = () => {}, groepAantal = 0, binnenplan = null, plan, lagen, fasen, elementen, doeken: alleDoeken = [], doekPenseel = null, onDoekPenseel = () => {}, elementenMap, lagenMap, items, schrijven,
+  const { item, groepNaam = '', onGroepNaam = () => {}, groepAantal = 0, binnenplan = null, plan, lagen, fasen, elementen, doeken: alleDoeken = [], doekPenseel = null, onDoekPenseel = () => {}, hekKeuze = null, onHekKeuze = null, elementenMap, lagenMap, items, schrijven,
     onWijzig, onStijl, onGeometrie, onDupliceer, onVerwijder, onRaster, onLangsLijn, onUitsparing = null, onUittekenen = null, onAlsElement, onPlan, onZoom, onKabel, onActie, gekopieerdeStijl, plannen, fotos, uitgebreid = true, snelstijlen = [], vast = [], onMenu = null, iso = false, onKiesItem = null } = props;
   const dragerVanOntwerp = (d) => d?.eigenschappen?.drager || 'hek';
   const doeken = alleDoeken.filter((d) => dragerVanOntwerp(d) === 'hek');
@@ -869,13 +869,18 @@ function EigenschappenInhoud(props) {
           const dk = el?.eigenschappen?.doek;
           return (
             <>
-              {(dk === 'bedrukt' || isVlagHek(el)) && <DoekPerHek item={item} el={el} doeken={doeken} elementenMap={elementenMap} onWijzig={onWijzig} penseel={doekPenseel} onPenseel={onDoekPenseel} />}
+              {(dk === 'bedrukt' || isVlagHek(el)) && <DoekPerHek item={item} el={el} doeken={doeken} elementenMap={elementenMap} onWijzig={onWijzig} penseel={doekPenseel} onPenseel={onDoekPenseel} keuze0={hekKeuze?.itemId === item.id ? hekKeuze.l : []} onKeuze={onHekKeuze ? (l) => onHekKeuze({ itemId: item.id, l }) : null}
+                kant={dk && dk !== 'geen' ? (
+                  <div className="fm-veld"><span>Kant van het doek · hele lijn<Info>Voor de opbouwploeg, gezien in de richting waarin de lijn getekend is.</Info></span>
+                    <div className="fm-segment">{[['links', 'Links'], ['rechts', 'Rechts'], ['beide', 'Beide']].map(([k, t]) => <button key={k} className={velden.doek_kant === k ? 'aan' : ''} onClick={() => onWijzig({ velden: { ...velden, doek_kant: velden.doek_kant === k ? null : k } })}>{t}</button>)}</div>
+                  </div>
+                ) : null} />}
               {dk === 'bedrukt' && !doeken.length && (
                 <label className="fm-veld">Doek (ontwerp of sponsor)
                   <input defaultValue={velden.doek_naam || ''} key={item.id} placeholder="bv. Sponsor X – banner" onBlur={(e) => e.target.value !== (velden.doek_naam || '') && onWijzig({ velden: { ...velden, doek_naam: e.target.value.trim() || null } })} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
                 </label>
               )}
-              {dk && dk !== 'geen' && (
+              {dk && dk !== 'geen' && !(dk === 'bedrukt' || isVlagHek(el)) && (
                 <div className="fm-veld"><span>Doek aan de kant<Info>Voor de opbouwploeg, gezien in de richting waarin de lijn getekend is.</Info></span>
                   <div className="fm-segment">{[['links', 'Links'], ['rechts', 'Rechts'], ['beide', 'Beide']].map(([k, t]) => <button key={k} className={velden.doek_kant === k ? 'aan' : ''} onClick={() => onWijzig({ velden: { ...velden, doek_kant: velden.doek_kant === k ? null : k } })}>{t}</button>)}</div>
                 </div>
@@ -1831,55 +1836,105 @@ function PathfinderBlok({ item, items, onActie }) {
 
 
 // Per hek een doek uit de doekenbibliotheek van FLCS.
-function DoekPerHek({ item, el, doeken, elementenMap, onWijzig, penseel, onPenseel }) {
+// Bereik als tekst: [0,1,2,5] → "Hek 1–3, 6".
+const hekBereik = (l) => {
+  const s = [...l].sort((a, b) => a - b); const uit = [];
+  for (const i of s) { const t = uit[uit.length - 1]; if (t && t[1] === i - 1) t[1] = i; else uit.push([i, i]); }
+  return uit.length ? `Hek ${uit.map(([x, y]) => (x === y ? x + 1 : `${x + 1}–${y + 1}`)).join(', ')}` : '';
+};
+function DoekPerHek({ item, el, doeken, elementenMap, onWijzig, penseel, onPenseel, keuze0 = null, onKeuze = null, kant = null }) {
   const velden = item.velden || {};
   const n = Math.max(0, nadenVan(item.geometrie, el, item.parameters?.bogen, openingenVanItem(item, el), item.parameters?.gat_dicht).length - 1);
   const lijst = Array.from({ length: n }, (_, i) => (velden.doeken || [])[i] || null);
-  const [van, setVan] = useState(1); const [tot, setTot] = useState(n); const [kies, setKies] = useState(doeken[0]?.id || '');
+  // Gekozen hekken: bij de Editor (ze lichten op de kaart op en je kan ze daar ook aanklikken), anders lokaal.
+  const [lokaal, setLokaal] = useState([]);
+  const keuze = (onKeuze ? keuze0 || [] : lokaal).filter((i) => i < n);
+  const zetKeuze = (l) => { const nl = [...new Set(l)].filter((i) => i >= 0 && i < n).sort((x, y) => x - y); if (onKeuze) onKeuze(nl); else setLokaal(nl); };
+  useEffect(() => { if (!onKeuze) setLokaal([]); }, [item.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [nieuw, setNieuw] = useState(null); // 'concept' | 'opladen'
   const [patroon, setPatroon] = useState([]);
-  useEffect(() => { setTot(n); }, [n, item.id]);
+  const anker = useRef(null); const sleep = useRef(null);
+  useEffect(() => { const los = () => { sleep.current = null; }; window.addEventListener('pointerup', los); return () => window.removeEventListener('pointerup', los); }, []);
   const zet = (l) => onWijzig({ velden: { ...velden, doeken: l } });
-  const kleur = (id) => elementenMap.get(id)?.eigenschappen?.kleur || '#E11D48';
-  const runs = doekRuns({ velden: { doeken: lijst } }, elementenMap);
-  const opties = <>{doeken.map((d) => <option key={d.id} value={d.id}>{d.naam}</option>)}</>;
-  const actief = !!penseel && !penseel.tb && penseel.itemId === item.id;
-  const lijnAan = !actief && n > 0 && lijst.some(Boolean) && lijst.every((x) => (x || null) === (lijst[0] || null));
+  const zetOpKeuze = (id) => { const s = new Set(keuze); zet(lijst.map((x, i) => (s.has(i) ? id || null : x))); };
+  const doekVan = (id) => (id ? elementenMap.get(id) : null);
+  const beeldVan = (id) => { const d = doekVan(id); return d?.eigenschappen?.beeld ? publiekeUrl(d.eigenschappen.beeld) : null; };
+  const kleur = (id) => doekVan(id)?.eigenschappen?.kleur || '#344054';
+  const kies = useMemo(() => new Set(keuze), [keuze.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const kaartAan = !!penseel?.kies && penseel.itemId === item.id;
+  // Doeken op deze lijn, per doek (ook niet aaneensluitend), met de hekken waar ze hangen.
+  const groepen = useMemo(() => { const m = new Map(); lijst.forEach((id, i) => { const k = id || ''; if (!m.has(k)) m.set(k, []); m.get(k).push(i); }); return [...m.entries()].sort((x, y) => (x[0] === '' ? 1 : y[0] === '' ? -1 : x[1][0] - y[1][0])); }, [lijst.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const leeg = lijst.reduce((a, x, i) => (x ? a : [...a, i]), []);
+  const maatKeuze = (() => { const ids = [...new Set(keuze.map((i) => lijst[i]).filter(Boolean))]; return ids.length === 1 ? doekVan(ids[0])?.eigenschappen?.afmeting : null; })();
+  const afmeting = maatKeuze || (Number(el?.eenheid_m) > 0 ? `${Math.round(Number(el.eenheid_m) * 100 - 10)} × 175 cm` : null);
+  const tegelNeer = (e, i) => {
+    e.preventDefault();
+    if (e.shiftKey && anker.current != null) { const a2 = Math.min(anker.current, i); const b2 = Math.max(anker.current, i); zetKeuze([...(e.metaKey || e.ctrlKey ? keuze : []), ...Array.from({ length: b2 - a2 + 1 }, (_, k) => a2 + k)]); return; }
+    if (e.metaKey || e.ctrlKey) { zetKeuze(kies.has(i) ? keuze.filter((x) => x !== i) : [...keuze, i]); anker.current = i; return; }
+    anker.current = i; sleep.current = i; zetKeuze(keuze.length === 1 && keuze[0] === i ? [] : [i]);
+  };
+  const tegelOver = (i) => { if (sleep.current == null) return; const a2 = Math.min(sleep.current, i); const b2 = Math.max(sleep.current, i); zetKeuze(Array.from({ length: b2 - a2 + 1 }, (_, k) => a2 + k)); };
+  const chip = (aan) => ({ height: 30, padding: '0 10px', border: '1px solid var(--fm-rand, #D0D5DD)', background: aan ? 'var(--fm-zwart, #101828)' : '#fff', color: aan ? '#fff' : 'inherit', font: 'inherit', fontSize: 13, cursor: 'pointer' });
   return (
-    <div className="fm-veld fm-doekperhek"><span>Doek per hek · {n} hekken<Info>Hekken tellen vanaf het begin van de lijn. Op de kaart staan de nummers bij ver inzoomen.</Info></span>
-      <div className="fm-hekstrook" aria-hidden="true">{lijst.map((id, i) => <span key={i} title={`Hek ${i + 1}: ${id ? elementenMap.get(id)?.naam : 'geen doek'}`} style={{ background: id ? kleur(id) : '#ffffff', borderColor: id ? kleur(id) : '#B9BCC1' }} />)}</div>
-      <div className="fm-doekrij">
-        <DoekKnop doeken={doeken} waarde={kies || null} drager="hek" afmeting={elementenMap.get(kies)?.eigenschappen?.afmeting || (Number(el?.eenheid_m) > 0 ? `${Math.round(Number(el.eenheid_m) * 100 - 10)} × 175 cm` : null)} planId={item.plan_id} titel="Doek voor deze hekken" onKies={(id) => { setKies(id || ''); if (actief) onPenseel({ ...penseel, doekId: id || '' }); }} />
+    <div className="fm-veld fm-doekperhek" style={{ gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <b style={{ flex: 1, minWidth: 80 }}>Hekken · {n}<Info>Klik een hek, Shift + klik voor een reeks, Ctrl/⌘ + klik voor losse hekken, of sleep over de strook. Met Op de kaart kiezen klik of sleep je over de hekken op de kaart. Hekken tellen vanaf het begin van de lijn.</Info></b>
+        <button type="button" style={chip(keuze.length === n && n > 0)} onClick={() => zetKeuze(keuze.length === n ? [] : lijst.map((_, i) => i))}>Alles</button>
+        {leeg.length > 0 && leeg.length < n && <button type="button" style={chip(false)} onClick={() => zetKeuze(leeg)}>Zonder doek · {leeg.length}</button>}
+        <button type="button" style={chip(kaartAan)} aria-pressed={kaartAan} title="Hekken op de kaart aanklikken of erover slepen" onClick={() => onPenseel(kaartAan ? null : { itemId: item.id, kies: true, modus: 'hek' })}>{kaartAan ? 'Klaar' : 'Op de kaart kiezen'}</button>
       </div>
-      <div className="fm-doekrij">
-        <span className="fm-segment" style={{ width: 'auto' }}>
-          <button className={lijnAan ? 'aan' : ''} title={`Dit doek op alle ${n} hekken`} onClick={() => { if (actief) onPenseel(null); zet(lijst.map(() => kies || null)); }}>Hele lijn</button>
-          {[['stuk', 'Een stuk'], ['hek', 'Losse hekken']].map(([k, t]) => <button key={k} className={actief && (penseel.modus || 'hek') === k ? 'aan' : ''} title={k === 'stuk' ? 'Klik op de kaart het eerste en het laatste hek' : 'Klik of sleep over de hekken op de kaart'} onClick={() => { if (actief && (penseel.modus || 'hek') === k) return; onPenseel({ itemId: item.id, doekId: kies, modus: k }); }}>{t}</button>)}
-        </span>
-        {actief && <button className="fm-knop klein zwart" onClick={() => onPenseel(null)}>Klaar</button>}
+      <div role="listbox" aria-multiselectable="true" aria-label="Hekken" style={{ display: 'grid', gridTemplateColumns: `repeat(${n > 24 ? 8 : 6}, minmax(0, 1fr))`, gap: 4, maxHeight: 260, overflowY: 'auto', userSelect: 'none', touchAction: 'none' }}>
+        {lijst.map((id, i) => { const aan = kies.has(i); const src = beeldVan(id); return (
+          <button key={i} type="button" role="option" aria-selected={aan} title={`Hek ${i + 1}: ${id ? doekVan(id)?.naam || 'onbekend doek' : 'geen doek'}`}
+            onPointerDown={(e) => tegelNeer(e, i)} onPointerEnter={() => tegelOver(i)}
+            style={{ height: 46, padding: 0, border: aan ? '2px solid #175CD3' : id ? '1px solid #D0D5DD' : '1px dashed #98A2B3', background: aan && !id ? '#D1E9FF' : '#fff', display: 'flex', flexDirection: 'column', cursor: 'pointer', overflow: 'hidden' }}>
+            <span style={{ flex: 1, width: '100%', background: id ? (src ? `center / cover no-repeat url("${src}")` : kleur(id)) : 'transparent' }} />
+            <span style={{ fontSize: 11, lineHeight: '15px', color: aan ? '#175CD3' : '#475467', fontWeight: aan ? 700 : 400 }}>{i + 1}</span>
+          </button>
+        ); })}
       </div>
-      {actief && <span className="fm-sub">{penseel.modus === 'stuk' ? 'Klik op de kaart het eerste en het laatste hek' : 'Klik of sleep over de hekken'}: ze krijgen "{elementenMap.get(kies)?.naam || 'geen doek'}".</span>}
-      {lijnAan && <span className="fm-sub">Alle {n} hekken: "{elementenMap.get(lijst[0])?.naam || 'geen doek'}".</span>}
-      <details className="fm-meer"><summary>Op nummer en patroon</summary>
-      <div className="fm-doekrij">
-        <span>Hek</span><input value={van} inputMode="numeric" aria-label="Van hek" onChange={(e) => setVan(Number(e.target.value) || 1)} /><span>tot</span><input value={tot} inputMode="numeric" aria-label="Tot hek" onChange={(e) => setTot(Number(e.target.value) || n)} />
-        <button className="fm-knop klein" onClick={() => { const a = Math.max(1, Math.min(van, tot)); const b = Math.min(n, Math.max(van, tot)); zet(lijst.map((x, i) => (i + 1 >= a && i + 1 <= b ? (kies || null) : x))); }}>Toepassen</button>
-      </div>
-      <div className="fm-doekrij">
-        <span>Patroon</span>
-        <select value="" onChange={(e) => e.target.value && setPatroon((p) => [...p, e.target.value])} aria-label="Doek toevoegen aan patroon"><option value="">doek…</option>{opties}</select>
-        <span className="fm-sub" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{patroon.length ? patroon.map((id) => elementenMap.get(id)?.naam).join(', ') : 'bv. A, A, B'}</span>
-        {patroon.length > 0 && <button className="fm-knop klein" onClick={() => setPatroon([])}><Icoon naam="sluit" maat={14} /></button>}
-        <button className="fm-knop klein" disabled={!patroon.length} onClick={() => zet(lijst.map((_, i) => patroon[i % patroon.length]))}>Herhalen</button>
-      </div>
-      </details>
-      {runs.length > 0 && (
-        <div className="fm-doekruns">
-          {runs.map((r) => <span key={r.van}><i style={{ background: r.id ? kleur(r.id) : '#fff' }} />{r.van === r.tot ? `Hek ${r.van}` : `Hek ${r.van}–${r.tot}`}: {r.naam}</span>)}
+      {keuze.length > 0 && (
+        <div style={{ background: '#F9FAFB', border: '1px solid #E4E7EC', padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><b style={{ flex: 1, minWidth: 0 }}>{hekBereik(keuze)} · {keuze.length} {keuze.length === 1 ? 'hek' : 'hekken'}</b>{afmeting && <span className="fm-sub">doek {afmeting}</span>}</div>
+          <button type="button" className="fm-knop zwart" onClick={() => setNieuw('concept')}>Nieuw concept tekenen</button>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}>
+            <button type="button" className="fm-knop" onClick={() => setNieuw('opladen')}>Ontwerp opladen</button>
+            <button type="button" className="fm-knop" disabled={keuze.every((i) => !lijst[i])} onClick={() => zetOpKeuze(null)}>Geen doek</button>
+          </div>
+          <div className="fm-sub">Of klik hieronder een bestaand doek: het komt op de gekozen hekken.</div>
+          <DoekTegels doeken={doeken} drager="hek" afmeting={afmeting} waarde={keuze.length && keuze.every((i) => lijst[i] === lijst[keuze[0]]) ? lijst[keuze[0]] : null} planId={item.plan_id} metGeen={false} onKies={(id) => id && zetOpKeuze(id)} />
         </div>
       )}
-      <div className="fm-vinkrij" style={{ gap: 6 }}>
-        <button className="fm-knop klein" onClick={() => navigator.clipboard?.writeText(runs.map((r) => `${r.van === r.tot ? `Hek ${r.van}` : `Hek ${r.van}-${r.tot}`}: ${r.naam}`).join('\n'))}>Opbouwlijst kopiëren</button>
-        <button className="fm-knop klein gevaar" onClick={() => zet([])}>Alles wissen</button>
+      {!keuze.length && n > 0 && <span className="fm-sub">Kies hekken om er een doek op te zetten of een concept te tekenen.</span>}
+      {nieuw && <NieuwDoekVenster planId={item.plan_id} drager="hek" afmeting={afmeting} start={nieuw} onSluit={() => setNieuw(null)} onNieuw={(d) => { setNieuw(null); if (d?.id) zetOpKeuze(d.id); }} />}
+      {kant}
+      {groepen.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <b>Doeken op deze lijn</b>
+          {groepen.map(([id, l]) => { const src = beeldVan(id); const d = doekVan(id); const aan = l.length === keuze.length && l.every((i) => kies.has(i)); return (
+            <button key={id || 'leeg'} type="button" onClick={() => zetKeuze(aan ? [] : l)} title="Deze hekken kiezen"
+              style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 8, border: aan ? '2px solid #175CD3' : '1px solid #E4E7EC', background: '#fff', textAlign: 'left', font: 'inherit', cursor: 'pointer' }}>
+              <span style={{ width: 56, height: 30, flex: 'none', border: id ? 'none' : '1px dashed #98A2B3', background: id ? (src ? `center / cover no-repeat url("${src}")` : kleur(id)) : '#fff' }} />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: 'block', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{id ? d?.naam || 'Onbekend doek' : 'Zonder doek'}</span>
+                <span className="fm-sub" style={{ display: 'block' }}>{hekBereik(l)}{id ? ` · ${l.length} ${l.length === 1 ? 'doek' : 'doeken'}` : ''}</span>
+              </span>
+              {d?.eigenschappen?.concept_status && d.eigenschappen.concept_status !== 'definitief' && <span style={{ fontSize: 11, padding: '2px 6px', background: '#FEF0C7', color: '#7A2E0E', fontWeight: 600 }}>Concept</span>}
+            </button>
+          ); })}
+        </div>
+      )}
+      <details className="fm-meer"><summary>Patroon herhalen</summary>
+        <div className="fm-doekrij">
+          <select value="" onChange={(e) => e.target.value && setPatroon((p) => [...p, e.target.value])} aria-label="Doek toevoegen aan patroon"><option value="">doek…</option>{doeken.map((d) => <option key={d.id} value={d.id}>{d.naam}</option>)}</select>
+          <span className="fm-sub" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{patroon.length ? patroon.map((id) => elementenMap.get(id)?.naam).join(', ') : 'bv. A, A, B'}</span>
+          {patroon.length > 0 && <button className="fm-knop klein" onClick={() => setPatroon([])}><Icoon naam="sluit" maat={14} /></button>}
+          <button className="fm-knop klein" disabled={!patroon.length} title={keuze.length ? 'Op de gekozen hekken' : 'Op de hele lijn'} onClick={() => { const doel = keuze.length ? keuze : lijst.map((_, i) => i); const nl = [...lijst]; doel.forEach((i, k) => { nl[i] = patroon[k % patroon.length]; }); zet(nl); }}>Herhalen</button>
+        </div>
+      </details>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}>
+        <button className="fm-knop klein" onClick={() => navigator.clipboard?.writeText(doekRuns({ velden: { doeken: lijst } }, elementenMap).map((r) => `${r.van === r.tot ? `Hek ${r.van}` : `Hek ${r.van}-${r.tot}`}: ${r.naam}`).join('\n'))}>Opbouwlijst kopiëren</button>
+        <button className="fm-knop klein gevaar" disabled={!lijst.some(Boolean)} onClick={() => zet([])}>Alle doeken weg</button>
       </div>
     </div>
   );

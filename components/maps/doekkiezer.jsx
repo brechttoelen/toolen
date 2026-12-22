@@ -150,10 +150,10 @@ export function NieuwDoekKnop({ planId = null, drager = 'hek', afmeting = null, 
 }
 
 // Het venster Nieuw doek. event = { id, naam } om een event op te leggen (Branding-scherm met een event-map open).
-export function NieuwDoekVenster({ planId = null, event: evIn = null, drager: dr0 = 'hek', afmeting: af0 = null, onNieuw, onSluit }) {
+export function NieuwDoekVenster({ planId = null, event: evIn = null, drager: dr0 = 'hek', afmeting: af0 = null, onNieuw, onSluit, start = 'opladen' }) {
   const evPlan = usePlanEvent(planId); const ev = evIn || evPlan;
   const ik = useIk(); const admin = ik?.role === 'admin';
-  const [bron, setBron] = useState('opladen');
+  const [bron, setBron] = useState(start === 'concept' ? 'concept' : 'opladen');
   const [drager, setDrager] = useState(dr0);
   const [v, setV] = useState({ naam: '', afmeting: af0 || dragerOp(dr0).afmeting });
   const [bereik, setBereik] = useState(null);
