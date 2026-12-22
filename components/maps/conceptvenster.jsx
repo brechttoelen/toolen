@@ -98,14 +98,14 @@ export function ConceptVenster({ d = null, afmeting = null, naam = '', drager = 
 }
 
 // Knop "Concept bewerken" bij een doek met een concept.
-export function ConceptBewerkKnop({ d, schrijven = true, klein = true, tekst = 'Concept bewerken', afmeting = null, onKlaar = null, metKopie = false, knopStijl = null }) {
+export function ConceptBewerkKnop({ d, schrijven = true, klein = true, tekst = 'Concept bewerken', afmeting = null, onKlaar = null, metKopie = false, knopStijl = null, label = null }) {
   const [open, setOpen] = useState(null); // het doek dat open staat (het concept zelf of een kopie)
   const [bezig, setBezig] = useState(false);
   if (!isConcept(d) || !schrijven) return null;
   const maakKopie = async (e) => { e.stopPropagation(); setBezig(true); try { setOpen(await kopieConcept(d)); } catch (x) { window.alert(foutTekst(x)); } setBezig(false); };
   return (
     <>
-      <button type="button" className={`fm-knop${klein ? ' klein' : ''}`} style={knopStijl || undefined} onClick={(e) => { e.stopPropagation(); setOpen(d); }}>{tekst}</button>
+      <button type="button" className={`fm-knop${klein ? ' klein' : ''}`} style={knopStijl || undefined} aria-label={label || undefined} title={label || undefined} onClick={(e) => { e.stopPropagation(); setOpen(d); }}>{tekst}</button>
       {metKopie && <button type="button" className={`fm-knop${klein ? ' klein' : ''}`} style={knopStijl || undefined} disabled={bezig} title="Een kopie als nieuw doek, om aan te passen" onClick={maakKopie}>{bezig ? 'Kopiëren…' : 'Dupliceren'}</button>}
       {open && <ConceptVenster d={open} afmeting={afmeting} onSluit={() => setOpen(null)} onKlaar={(r) => { setOpen(null); onKlaar?.(r); }} />}
     </>

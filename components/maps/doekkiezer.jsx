@@ -103,11 +103,11 @@ export function DoekTegels({ doeken = [], drager = null, afmeting = null, waarde
               style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '5px 6px', border: aan ? '2px solid #175CD3' : '1px solid #E4E7EC', background: aan ? '#EFF8FF' : '#fff', textAlign: 'left', font: 'inherit', cursor: 'pointer', minWidth: 0 }}>
               <span style={{ width: 52, flex: 'none' }}><Beeld d={d} /></span>
               <span style={{ flex: 1, minWidth: 0 }}>
-                <b style={{ display: 'block', fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.naam}</b>
+                <b style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', fontSize: 13, lineHeight: 1.25, overflow: 'hidden', wordBreak: 'break-word' }}>{d.naam}</b>
                 <small style={{ display: 'block', fontSize: 11, color: '#475467', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[b.naam, d.eigenschappen?.afmeting, isConcept(d) ? 'concept' : null, n != null ? (n ? `${n}× op plan` : null) : null].filter(Boolean).join(' · ')}</small>
               </span>
             </button>
-            {isConcept(d) && schrijven && <ConceptBewerkKnop d={d} tekst="Bewerken" afmeting={afmeting} metKopie={false} knopStijl={{ height: '100%', padding: '0 8px', fontSize: 12 }} />}
+            {isConcept(d) && schrijven && <ConceptBewerkKnop d={d} tekst={<Icoon naam="pen" maat={16} />} label={`${d.naam} bewerken`} afmeting={afmeting} metKopie={false} knopStijl={{ width: 34, padding: 0, justifyContent: 'center' }} />}
             </div>
           ); })}
           {!lijst.length && <div className="fm-sub" style={{ padding: 8 }}>{z ? 'Niets gevonden.' : 'Nog geen doeken.'}</div>}

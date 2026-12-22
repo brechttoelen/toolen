@@ -393,7 +393,6 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
             <div className="fm-sub" style={{ marginTop: 6 }}>Belasting volgens {TY.bron}, indicatief: de leverancier of een rigger rekent na.</div>
           </div>}
           <span style={{ flex: 1 }} />
-          <div className="fm-kop">Plannen van de leverancier</div>
           <StellingPlannen planId={it.plan_id} itemId={it.id} schrijven={schrijven} soort="trussplan" wie="trussleverancier" compact />
           <div className="fm-kop">Stuklijst</div>
           <div className="fm-ws-lijst">
