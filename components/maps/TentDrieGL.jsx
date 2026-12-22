@@ -1,6 +1,7 @@
 'use client';
 
 import { Icoon } from './iconen';
+import { kaartOnderAan, zetKaartOnder } from './kaartonder';
 // Tent in echte 3D (three.js), zoals de stellingbouwer: licht, schaduw, bedrukte doeken, oplichten onder de muis,
 // klikken op wanden, panelen en dakvlakken, slepen van een intergevel naar een ander spant en ontwerpen erop slepen.
 // De tent zelf komt uit tentTeken() (TentStudio): dezelfde stukken als de 2D-weergave, in wereldcoördinaten.
@@ -266,7 +267,7 @@ export function tentFoto(prims, sleutel, { b = 640, h = 360, hoek = 32, kantel =
 // sleepVrij(fase, data, grond, hit) = een stuk met data.sleep vrij verslepen over de grond (containerbouwer):
 //   fase 'beweeg' | 'los'; grond = [x, y] in meters (zelfde assen als de prims); hit = data onder de muis (zonder het versleepte stuk).
 // dropVrij(fase, grond, hit) = iets uit het palet over de grond slepen ('over') of loslaten ('los'). bevries = standpunt niet aanpassen.
-export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter = null, gekozen = null, hoek = 32, kantel = 24, onOver = null, sleepVrij = null, dropVrij = null, bevries = false, tip = '', markOp = 0.4, matenKnop = false }) {
+export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter = null, gekozen = null, hoek = 32, kantel = 24, onOver = null, sleepVrij = null, dropVrij = null, bevries = false, tip = '', markOp = 0.4, matenKnop = false, kaart = null }) {
   const stand = useRef([hoek, kantel]); // de gevraagde kijkhoek, ook voor de knop Passend
   const ref = useRef(null); const api = useRef(null); const [klaar, setKlaar] = useState(false); const [fout, setFout] = useState('');
   useEffect(() => {
@@ -323,6 +324,27 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
     if (eerste.current || (!bevries && a.vorigeR && (r > a.vorigeR * 1.2 || r < a.vorigeR / 1.6 || weg > a.vorigeR * 0.35))) { eerste.current = false; a.thuis(); a.vorigeR = r; a.vorigeC = c.clone(); }
     a.teken();
   }, [klaar, prims]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Luchtfoto van de plek onder de constructie (kaart = { o: [lengte, breedte] } van de eerste ankerpunt).
+  const [foto, setFoto] = useState(() => (kaart ? kaartOnderAan() : false)); const [fotoStaat, setFotoStaat] = useState('');
+  useEffect(() => {
+    const a = api.current; if (!klaar || !a) return;
+    const weg0 = () => { if (a.foto) { a.scene.remove(a.foto); a.foto.material.map?.dispose(); a.foto.material.dispose(); a.foto.geometry.dispose(); a.foto = null; } a.scene.children.forEach((o) => { if (o.name === 'raster') o.visible = true; }); a.teken(); };
+    if (!kaart?.o || !foto || !a.groep) { weg0(); setFotoStaat(''); return; }
+    let weg = false; setFotoStaat('laden');
+    const box = new a.T.Box3().setFromObject(a.groep); const c = box.getCenter(new a.T.Vector3()); const r = Math.max(4, box.getSize(new a.T.Vector3()).length() / 2);
+    const cx = Math.round(c.x / 5) * 5; const cy = Math.round(-c.z / 5) * 5; const S = Math.min(240, Math.max(80, Math.ceil((r * 10) / 20) * 20));
+    import('./kaartonder').then(({ luchtfotoDoek }) => luchtfotoDoek(kaart.o, cx, cy, S)).then((res) => {
+      if (weg || !api.current) return;
+      if (!res) { weg0(); setFotoStaat('geen'); return; }
+      const T = a.T; weg0();
+      const tx = new T.CanvasTexture(res.doek); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8;
+      const m = new T.Mesh(new T.PlaneGeometry(res.S, res.S), new T.MeshStandardMaterial({ map: tx, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 8 }));
+      m.rotation.x = -Math.PI / 2; m.position.set(res.cx, 0.003, -res.cy); m.receiveShadow = true; m.renderOrder = -1; m.name = 'luchtfoto';
+      a.scene.add(m); a.foto = m; a.scene.children.forEach((o) => { if (o.name === 'raster') o.visible = false; });
+      setFotoStaat(''); a.teken();
+    }).catch(() => { if (!weg) setFotoStaat('geen'); });
+    return () => { weg = true; };
+  }, [klaar, prims, foto, kaart?.o?.[0], kaart?.o?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
   const vorigStand = useRef(`${hoek}|${kantel}`);
   useEffect(() => { stand.current = [hoek, kantel]; const k = `${hoek}|${kantel}`; if (k === vorigStand.current) return; vorigStand.current = k; api.current?.thuis?.(hoek, kantel); }, [hoek, kantel, klaar]);
 
@@ -414,10 +436,11 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
       onDrop={dropVrij ? (e) => { e.preventDefault(); const h = pick(e); dropVrijRef.current?.('los', grond(e), h?.data || null); } : drop ? (e) => { e.preventDefault(); overRef.current?.(null); const h = pick(e); if (h?.data) dropRef.current?.({ seg: h.data.seg || null, pan: h.data.pan != null ? Number(h.data.pan) : null, dak: h.data.dak ?? null, frame: !!h.data.frame }, e.dataTransfer.getData('text/fm-tent') || e.dataTransfer.getData('text/fm-doek'), h.data); } : undefined}>
       {fout && <div className="fm-sub" style={{ padding: 12 }}>3D kon niet starten: {fout}</div>}
       {matenKnop && <div ref={matenRef} className="fm-wz-maatlaag" aria-hidden="true" />}
-      {matenKnop && (
+      {(matenKnop || kaart) && (
         <div className="fm-wz-maten" onPointerDown={(e) => e.stopPropagation()}>
-          <button type="button" className={maten.aan ? 'aan' : ''} aria-pressed={maten.aan} onClick={() => setMaten((m) => ({ ...m, aan: !m.aan }))}><Icoon naam="liniaal" maat={16} /> Maten</button>
-          {maten.aan && (
+          {kaart && <button type="button" className={foto ? 'aan' : ''} aria-pressed={foto} title={fotoStaat === 'geen' ? 'Geen luchtfoto voor deze plek' : 'De luchtfoto van de plek onder de constructie'} onClick={() => setFoto((v) => { zetKaartOnder(!v); return !v; })}><Icoon naam="kaart" maat={16} /> {fotoStaat === 'laden' ? 'Luchtfoto…' : fotoStaat === 'geen' && foto ? 'Geen luchtfoto' : 'Luchtfoto'}</button>}
+          {matenKnop && <button type="button" className={maten.aan ? 'aan' : ''} aria-pressed={maten.aan} onClick={() => setMaten((m) => ({ ...m, aan: !m.aan }))}><Icoon naam="liniaal" maat={16} /> Maten</button>}
+          {matenKnop && maten.aan && (
             <div className="fm-chips">
               {[['buiten', 'Buiten'], ['doorgang', 'Doorgang']].map(([k, n]) => <button key={k} type="button" className={maten[k] ? 'aan' : ''} aria-pressed={maten[k]} onClick={() => setMaten((m) => ({ ...m, [k]: !m[k] }))}>{n}</button>)}
             </div>

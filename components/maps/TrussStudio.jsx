@@ -85,6 +85,8 @@ export function doekVlak(dk, stukken) {
 
 // De truss als 3D-stukken (zelfde vorm als TentDrieGL leest): vier buizen per stuk met diagonalen, hoekstukken,
 // baseplates en de doeken (voor- en achterkant met hun eigen ontwerp).
+// Plek op de kaart van de eerste ankerpunt (voor de luchtfoto onder het 3D-beeld); niet voor een truss binnen een gebouw.
+const kaartVan = (it) => { const c = it?.geometrie?.coordinates; return !it?.velden?.binnen?.lokaal && Array.isArray(c?.[0]) && typeof c[0][0] === 'number' ? { o: c[0] } : null; };
 export function trussPrims(stukken, doeken = [], doekMap = new Map(), zwart = false) {
   const K = kleuren(zwart); const uit = [];
   const hk = HK;
@@ -406,7 +408,7 @@ export function TrussZicht({ it, el, doeken = [], groot = false, zonderDoek = fa
   const lang = st.filter((x) => !x.op).sort((a, b) => b.L - a.L)[0];
   const hoekCam = lang ? (((lang.r * 180) / Math.PI + 25) % 360 + 360) % 360 : 32;
   if (prims && st.length) {
-    if (groot) return <DrieGL prims={prims} hoek={hoekCam} matenKnop />;
+    if (groot) return <DrieGL prims={prims} hoek={hoekCam} matenKnop kaart={kaartVan(it)} />;
     return <TentFotoBeeld prims={prims} hoek={hoekCam} sleutel={JSON.stringify([it.velden?.truss, el?.id])} terugval={<Zicht stukken={st} doeken={it.velden?.truss?.doeken || []} doekMap={dm} zwart={/zwart/i.test(el?.naam || '')} hoek={35} kantel={22} mini />} />;
   }
   return <Zicht stukken={st} doeken={it.velden?.truss?.doeken || []} doekMap={new Map(doeken.map((d) => [d.id, d]))} zwart={/zwart/i.test(el?.naam || '')} hoek={stand ? stand[0] : 35} kantel={stand ? stand[1] : 24} mini={!groot} vast={groot && !!stand} zoom={groot ? zoom : 1}
@@ -734,7 +736,7 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
           <div className="fm-sub">{plaats ? 'Klik om te plaatsen' : 'Kies Legger of Staander en een lengte'}<Info>{plaats ? 'S = legger of staander · R = draaien · Enter of Esc = stoppen.' : 'Wijs langs een uiteinde in de richting die je wil: verder, een hoek, omhoog of omlaag. Hoekblokken en baseplates komen er vanzelf bij.'}</Info></div>
         </aside>
         <div className="fm-ws-zicht">
-          {beeld && drieP && <div style={{ position: 'absolute', inset: 0, zIndex: 5, background: '#EEF1F4' }}><DrieGL prims={drieP} /></div>}
+          {beeld && drieP && <div style={{ position: 'absolute', inset: 0, zIndex: 5, background: '#EEF1F4' }}><DrieGL prims={drieP} kaart={kaartVan(it)} /></div>}
           <Zicht maatK={schrijven && maatKader && !plaats && !tekenD ? { K: maatKader, vb: maatVb } : null} onKader={(as, w, klaar) => { if (!klaar) { setMaatVb({ as, waarde: w }); return; } setMaatVb(null); if (Math.abs(w - kaderMaat(maatKader, as)) > 0.01) pasMaat(as, w); }} stukken={stukken} doeken={voorlopigDoek ? [...doekLijst, voorlopigDoek] : doekLijst} doekMap={doekMap} onDoekWijzig={schrijven ? (id, r) => { zetDoeken(doekLijst.map((d) => { if (d.id !== id) return d; const { van, tot, h, ...rest } = d; return { ...rest, ...r, wijze: d.wijze === 'op' ? 'op' : 'in' }; })); setSelDoek(id); } : null} selDoek={trek ? '__trek' : selDoek} tekenDoek={tekenD && schrijven} onTeken={onTeken} onDoekKlik={(id, k) => { if (plaats) return; setSel([]); setSelDoek(id); setDoekKant(k || 'voor'); }} zwart={zwart} hoek={hoek} kantel={kantel} sel={sel} spook={spook} zoom={zoom} vast={!!spook}
             plaatsen={!!plaats && schrijven} onKlik={onKlik} onSleep={onSleep} onDraai={(a, b) => { setHoek(a); setKantel(b); }} onZoom={(k) => setZoom((z) => Math.max(0.2, Math.min(8, z * k)))} passTik={passTik} />
           <div className="fm-ws-hoeken" role="group" aria-label="Kijkhoek">
