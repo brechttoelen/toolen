@@ -66,7 +66,9 @@ export default function ConceptOntwerper({ onKopie = null, startGewijzigd = fals
   useEffect(() => { setKleuren(kleuren0); }, [kleuren0.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const [tool, setTool] = useState('selecteer');
   const [picto, setPicto] = useState('ehbo');
-  const [sel, setSel] = useState(null); // id van een item of `m:<id>` voor een maatlijn
+  const [sel, setSel0] = useState(null); // id van een item of `m:<id>` voor een maatlijn
+  const [mee, setMee] = useState([]); // meer gekozen items naast sel (Shift + klik of een kader slepen)
+  const setSel = (id) => { setSel0(id); setMee([]); };
   const [toonMaten, setToonMaten] = useState(true);
   const [meeSchalen, setMeeSchalen] = useState(true);
   const [sleep, setSleep] = useState(null); // tijdelijk: nieuw kader of maatlijn
@@ -105,22 +107,36 @@ export default function ConceptOntwerper({ onKopie = null, startGewijzigd = fals
   const opnieuw = () => { const v = vooruitL.current.pop(); if (!v) return; terugL.current.push(c); setC(v); };
   const item = c.items.find((x) => x.id === sel) || null;
   const maat = sel?.startsWith('m:') ? (c.maten || []).find((m) => `m:${m.id}` === sel) : null;
-  const weg = () => { if (item) { zet({ ...c, items: c.items.filter((x) => x.id !== item.id) }); setSel(null); } else if (maat) { zet({ ...c, maten: c.maten.filter((m) => m.id !== maat.id) }); setSel(null); } };
-  const dupliceer = () => { if (!item) return; const n = { ...item, id: nieuwId(), x: opCm(item.x + 0.1), y: opCm(item.y + 0.1) }; zet({ ...c, items: [...c.items, n] }); setSel(n.id); };
+  const groep = item ? [item, ...c.items.filter((x) => x.id !== item.id && mee.includes(x.id))] : [];
+  const veel = groep.length > 1; const inGroep = new Set(groep.map((x) => x.id));
+  const kiesVeel = (ids) => { const l = ids.filter((id) => c.items.some((x) => x.id === id)); setSel0(l[0] || null); setMee(l.slice(1)); };
+  const schuifGroep = (dx, dy) => zet({ ...c, items: c.items.map((x) => (inGroep.has(x.id) ? { ...x, x: opCm(x.x + dx), y: opCm(x.y + dy) } : x)) });
+  const kaderGroep = () => { const ks = groep.map(kaderVan); const x0 = Math.min(...ks.map((q) => q.x)); const y0 = Math.min(...ks.map((q) => q.y)); return { x: x0, y: y0, w: Math.max(...ks.map((q) => q.x + q.w)) - x0, h: Math.max(...ks.map((q) => q.y + q.h)) - y0 }; };
+  // Uitlijnen binnen de groep (zonder groep: op het doek).
+  const lijnUit = (as, waar) => {
+    const G = kaderGroep();
+    zet({ ...c, items: c.items.map((x) => { if (!inGroep.has(x.id)) return x; const q = kaderVan(x);
+      if (as === 'x') { const doel = waar === 0 ? G.x : waar === 1 ? G.x + G.w / 2 - q.w / 2 : G.x + G.w - q.w; return { ...x, x: opCm(x.x + doel - q.x) }; }
+      const doel = waar === 0 ? G.y : waar === 1 ? G.y + G.h / 2 - q.h / 2 : G.y + G.h - q.h; return { ...x, y: opCm(x.y + doel - q.y) }; }) });
+  };
+  const weg = () => { if (veel) { zet({ ...c, items: c.items.filter((x) => !inGroep.has(x.id)) }); setSel(null); } else if (item) { zet({ ...c, items: c.items.filter((x) => x.id !== item.id) }); setSel(null); } else if (maat) { zet({ ...c, maten: c.maten.filter((m) => m.id !== maat.id) }); setSel(null); } };
+  const dupliceer = () => { if (!item) return; const ns = groep.map((g) => ({ ...g, id: nieuwId(), x: opCm(g.x + 0.1), y: opCm(g.y + 0.1) })); zet({ ...c, items: [...c.items, ...ns] }); kiesVeel(ns.map((x) => x.id)); };
   // Kopiëren en plakken, ook naar een ander concept (het klembord van de bouwers). Plakken op dezelfde plek
   // in een ander concept, anders 5 cm verschoven; wat buiten het doek valt, schuift erin.
-  const kopieer = (knip = false) => { if (!item) return; zetKlembord({ soort: 'conceptitem', item, van: c }); if (knip) weg(); };
+  const kopieer = (knip = false) => { if (!item) return; zetKlembord({ soort: 'conceptitem', item, items: groep, van: c }); if (knip) weg(); };
   const plak = () => {
     const kb = klembord('conceptitem'); if (!kb) return;
-    const zelfde = kb.van === c || c.items.some((x) => x.id === kb.item.id);
-    let n = { ...kb.item, id: nieuwId() };
-    if (zelfde) n = { ...n, x: opCm(n.x + 0.05), y: opCm(n.y + 0.05) };
-    const k2 = kaderVan(n); const dx = Math.min(0, c.W - (k2.x + k2.w)) - Math.min(0, k2.x); const dy = Math.min(0, c.H - (k2.y + k2.h)) - Math.min(0, k2.y);
-    n = { ...n, x: opCm(n.x + dx), y: opCm(n.y + dy) };
-    zet({ ...c, items: [...c.items, n] }); setSel(n.id); setTool('selecteer');
-    zetKlembord({ ...kb, item: n, van: c }); // nog eens plakken = weer 5 cm verder
+    const bron = kb.items?.length ? kb.items : [kb.item];
+    const zelfde = kb.van === c || bron.some((b2) => c.items.some((x) => x.id === b2.id));
+    let ns = bron.map((b2) => ({ ...b2, id: nieuwId(), ...(zelfde ? { x: opCm(b2.x + 0.05), y: opCm(b2.y + 0.05) } : {}) }));
+    // Wat buiten het doek valt, schuift er samen in.
+    const ks = ns.map(kaderVan); const x0 = Math.min(...ks.map((q) => q.x)); const y0 = Math.min(...ks.map((q) => q.y)); const x1 = Math.max(...ks.map((q) => q.x + q.w)); const y1 = Math.max(...ks.map((q) => q.y + q.h));
+    const dx = Math.min(0, c.W - x1) - Math.min(0, x0); const dy = Math.min(0, c.H - y1) - Math.min(0, y0);
+    ns = ns.map((n) => ({ ...n, x: opCm(n.x + dx), y: opCm(n.y + dy) }));
+    zet({ ...c, items: [...c.items, ...ns] }); kiesVeel(ns.map((x) => x.id)); setTool('selecteer');
+    zetKlembord({ ...kb, item: ns[0], items: ns, van: c }); // nog eens plakken = weer 5 cm verder
   };
-  const volgorde = (naarVoor) => { if (!item) return; const rest = c.items.filter((x) => x.id !== item.id); zet({ ...c, items: naarVoor ? [...rest, item] : [item, ...rest] }); };
+  const volgorde = (naarVoor) => { if (!item) return; const rest = c.items.filter((x) => !inGroep.has(x.id)); const g = c.items.filter((x) => inGroep.has(x.id)); zet({ ...c, items: naarVoor ? [...rest, ...g] : [...g, ...rest] }); };
 
   // Toetsen
   useEffect(() => {
@@ -139,8 +155,9 @@ export default function ConceptOntwerper({ onKopie = null, startGewijzigd = fals
       if (mod && e.key.toLowerCase() === 'c') { if (item) { e.preventDefault(); kopieer(); } return; }
       if (mod && e.key.toLowerCase() === 'x') { if (item) { e.preventDefault(); kopieer(true); } return; }
       if (mod && e.key.toLowerCase() === 'v') { if (klembord('conceptitem')) { e.preventDefault(); plak(); } return; }
+      if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); setTool('selecteer'); kiesVeel(c.items.map((x) => x.id)); return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); weg(); return; }
-      if (item && e.key.startsWith('Arrow')) { e.preventDefault(); const s = e.shiftKey ? 0.1 : 0.01; const d = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key]; zetItem(item.id, { x: opCm(item.x + d[0]), y: opCm(item.y + d[1]) }); return; }
+      if (item && e.key.startsWith('Arrow')) { e.preventDefault(); const s = e.shiftKey ? 0.1 : 0.01; const d = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key]; schuifGroep(d[0], d[1]); return; }
       if (!mod && TOETS[e.key.toLowerCase()]) { setTool(TOETS[e.key.toLowerCase()]); }
     };
     const los = (e) => { if (e.key === ' ') spatie.current = false; };
@@ -165,10 +182,14 @@ export default function ConceptOntwerper({ onKopie = null, startGewijzigd = fals
     svgRef.current.setPointerCapture(e.pointerId);
     if (tool === 'meten') { const [x, y] = kleef(p); act.current = { soort: 'maat', a: [x, y] }; setSleep({ t: 'maat', a: [x, y], b: [x, y] }); return; }
     if (tool === 'selecteer' && it) {
-      setSel(it.id);
-      act.current = { soort: hendel ? 'hendel' : 'schuif', id: it.id, p0: p, o: { ...it }, k: kaderVan(it), basis: c };
+      // Shift + klik: erbij of eraf.
+      if (e.shiftKey && !hendel) { const ids = groep.map((x) => x.id); kiesVeel(ids.includes(it.id) ? ids.filter((x) => x !== it.id) : [...ids, it.id]); return; }
+      const ids = !hendel && inGroep.has(it.id) && veel ? [it.id, ...groep.map((x) => x.id).filter((x) => x !== it.id)] : [it.id];
+      if (ids.length > 1) kiesVeel(ids); else setSel(it.id);
+      act.current = { soort: hendel ? 'hendel' : 'schuif', id: it.id, ids, p0: p, o: { ...it }, k: kaderVan(it), basis: c };
       return;
     }
+    if (tool === 'selecteer') { act.current = { soort: 'lasso', a: p, bij: e.shiftKey ? groep.map((x) => x.id) : [] }; setSleep({ t: 'lasso', a: p, b: p }); return; }
     if (tool === 'tekst') { const n = { id: nieuwId(), soort: 'tekst', x: opCm(p[0]), y: opCm(p[1]), tekst: 'Tekst', kleur: kleuren.find((k) => k !== (c.achtergrond || '').toUpperCase()) || '#101828', letter: 'sub', ch: opCm(Math.max(0.05, c.H * 0.1)), uitlijn: 'links' }; zet({ ...c, items: [...c.items, n] }); setSel(n.id); setTool('selecteer'); return; }
     if (tool === 'vlak' || tool === 'pijl' || tool === 'picto') { const [x, y] = kleef(p); act.current = { soort: 'nieuw', a: [x, y] }; setSleep({ t: 'kader', a: [x, y], b: [x, y] }); return; }
     setSel(null);
@@ -179,16 +200,17 @@ export default function ConceptOntwerper({ onKopie = null, startGewijzigd = fals
     const p = punt(e);
     if (a.soort === 'maat') { let [x, y] = kleef(p); if (e.shiftKey) { if (Math.abs(x - a.a[0]) > Math.abs(y - a.a[1])) y = a.a[1]; else x = a.a[0]; } setSleep({ t: 'maat', a: a.a, b: [x, y] }); return; }
     if (a.soort === 'nieuw') { const [x, y] = kleef(p); setSleep({ t: 'kader', a: a.a, b: [x, y] }); return; }
+    if (a.soort === 'lasso') { setSleep({ t: 'lasso', a: a.a, b: p }); return; }
     const dx = p[0] - a.p0[0]; const dy = p[1] - a.p0[1];
     if (a.soort === 'schuif') {
       // Kleef met de linker-, midden- of rechterkant van het kader.
       const k = a.k; let nx = k.x + dx; let ny = k.y + dy; const tol = 8 * perPx();
       const xs = [0, c.W / 2, c.W]; const ys = [0, c.H / 2, c.H];
-      for (const it2 of c.items) { if (it2.id === a.id) continue; const k2 = kaderVan(it2); xs.push(k2.x, k2.x + k2.w / 2, k2.x + k2.w); ys.push(k2.y, k2.y + k2.h / 2, k2.y + k2.h); }
+      for (const it2 of c.items) { if (a.ids.includes(it2.id)) continue; const k2 = kaderVan(it2); xs.push(k2.x, k2.x + k2.w / 2, k2.x + k2.w); ys.push(k2.y, k2.y + k2.h / 2, k2.y + k2.h); }
       const pas = (v, w, l) => { for (const off of [0, w / 2, w]) for (const t of l) if (Math.abs(v + off - t) <= tol) return t - off; return opCm(v); };
       nx = pas(nx, k.w, xs); ny = pas(ny, k.h, ys);
       const sx = nx - k.x; const sy = ny - k.y;
-      setC({ ...a.basis, items: a.basis.items.map((x) => (x.id === a.id ? { ...x, x: opCm(a.o.x + sx), y: opCm(a.o.y + sy) } : x)) });
+      setC({ ...a.basis, items: a.basis.items.map((x) => (a.ids.includes(x.id) ? { ...x, x: opCm(x.x + sx), y: opCm(x.y + sy) } : x)) });
       return;
     }
     if (a.soort === 'hendel') {
@@ -201,6 +223,13 @@ export default function ConceptOntwerper({ onKopie = null, startGewijzigd = fals
   };
   const omhoog = () => {
     const a = act.current; act.current = null; if (!a || a.soort === 'pan') return;
+    if (a.soort === 'lasso') {
+      const s = sleep; setSleep(null); if (!s) return;
+      const x0 = Math.min(s.a[0], s.b[0]); const x1 = Math.max(s.a[0], s.b[0]); const y0 = Math.min(s.a[1], s.b[1]); const y1 = Math.max(s.a[1], s.b[1]);
+      if (x1 - x0 < 2 * perPx() && y1 - y0 < 2 * perPx()) { if (!a.bij.length) setSel(null); return; }
+      const raak = c.items.filter((it) => { const q = kaderVan(it); return q.x < x1 && q.x + q.w > x0 && q.y < y1 && q.y + q.h > y0; }).map((x) => x.id);
+      kiesVeel([...new Set([...a.bij, ...raak])]); return;
+    }
     if (a.soort === 'maat') { const s = sleep; setSleep(null); if (s && maatLengte(s) > 0.005) { const m = { id: nieuwId(), a: s.a, b: s.b }; zet({ ...c, maten: [...(c.maten || []), m] }); setSel(`m:${m.id}`); setToonMaten(true); } return; }
     if (a.soort === 'nieuw') {
       const s = sleep; setSleep(null); if (!s) return;
@@ -276,6 +305,29 @@ export default function ConceptOntwerper({ onKopie = null, startGewijzigd = fals
         <button type="button" className="fm-knop" onClick={weg}>Maatlijn weg</button>
       </div>
     );
+    if (veel) return (<>
+      <div style={sectie}>
+        <b style={{ fontSize: 15 }}>{groep.length} gekozen</b>
+        <span className="fm-sub">Shift + klik = erbij of eraf · sleep een kader over het doek · Ctrl A = alles</span>
+        <div style={kopje}>Uitlijnen</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+          {[['x', 0, 'Links'], ['x', 1, 'Midden'], ['x', 2, 'Rechts'], ['y', 0, 'Boven'], ['y', 1, 'Midden'], ['y', 2, 'Onder']].map(([as, w, n]) => <button key={`${as}${w}`} type="button" className="fm-knop klein" title={as === 'x' ? `Horizontaal: ${n.toLowerCase()}` : `Verticaal: ${n.toLowerCase()}`} onClick={() => lijnUit(as, w)}>{n}</button>)}
+        </div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button type="button" className="fm-knop klein" onClick={() => { const G = kaderGroep(); schuifGroep(c.W / 2 - (G.x + G.w / 2), 0); }}>Samen horizontaal centreren</button>
+          <button type="button" className="fm-knop klein" onClick={() => { const G = kaderGroep(); schuifGroep(0, c.H / 2 - (G.y + G.h / 2)); }}>Samen verticaal centreren</button>
+        </div>
+        <div style={kopje}>Kleur</div>
+        {kleurKnoppen(groep.every((g) => g.kleur === item.kleur) ? item.kleur : null, (kl) => zet({ ...c, items: c.items.map((x) => (inGroep.has(x.id) ? { ...x, kleur: kl } : x)) }))}
+      </div>
+      <div style={{ ...sectie, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        <button type="button" className="fm-knop klein" onClick={() => kopieer()} title="Ctrl C">Kopiëren</button>
+        <button type="button" className="fm-knop klein" onClick={dupliceer} title="Ctrl D">Dupliceren</button>
+        <button type="button" className="fm-knop klein" onClick={() => volgorde(true)}>Vooraan</button>
+        <button type="button" className="fm-knop klein" onClick={() => volgorde(false)}>Achteraan</button>
+        <button type="button" className="fm-knop klein" style={{ color: '#B4123A' }} onClick={weg}>Weg</button>
+      </div>
+    </>);
     if (item) {
       const t = item.soort;
       const afst = { links: k.x, boven: k.y, rechts: c.W - (k.x + k.w), onder: c.H - (k.y + k.h) };
@@ -414,7 +466,10 @@ export default function ConceptOntwerper({ onKopie = null, startGewijzigd = fals
             {label(c.W / 2, -b - fs * 0.9, `${cm(c.W)} cm`, '#475467')}
             {/* klikvlakken */}
             {tool === 'selecteer' && c.items.map((it) => { const kk = kaderVan(it); return <rect key={`h${it.id}`} x={kk.x} y={kk.y} width={kk.w} height={kk.h} fill="transparent" style={{ cursor: 'move' }} onPointerDown={(e) => omlaag(e, it)} />; })}
-            {k && <>
+            {veel && groep.map((g) => { const q = kaderVan(g); return <rect key={`g${g.id}`} x={q.x} y={q.y} width={q.w} height={q.h} fill="none" stroke="#2E90FA" strokeWidth={lijnW * 1.3} pointerEvents="none" />; })}
+            {veel && (() => { const G = kaderGroep(); return <rect x={G.x} y={G.y} width={G.w} height={G.h} fill="none" stroke="#2E90FA" strokeWidth={lijnW} strokeDasharray={`${4 * pp} ${3 * pp}`} pointerEvents="none" />; })()}
+            {sleep?.t === 'lasso' && <rect x={Math.min(sleep.a[0], sleep.b[0])} y={Math.min(sleep.a[1], sleep.b[1])} width={Math.abs(sleep.b[0] - sleep.a[0])} height={Math.abs(sleep.b[1] - sleep.a[1])} fill="#2E90FA" fillOpacity={0.08} stroke="#2E90FA" strokeWidth={lijnW} strokeDasharray={`${3 * pp} ${2 * pp}`} pointerEvents="none" />}
+            {k && !veel && <>
               <rect x={k.x} y={k.y} width={k.w} height={k.h} fill="none" stroke="#2E90FA" strokeWidth={lijnW * 1.3} pointerEvents="none" />
               {/* afstand tot de randen */}
               {[[k.x, k.y + k.h / 2, 0, k.y + k.h / 2, k.x], [k.x + k.w, k.y + k.h / 2, c.W, k.y + k.h / 2, c.W - k.x - k.w], [k.x + k.w / 2, k.y, k.x + k.w / 2, 0, k.y], [k.x + k.w / 2, k.y + k.h, k.x + k.w / 2, c.H, c.H - k.y - k.h]].map(([x1, y1, x2, y2, d], i) => (Math.abs(d) > 0.004 ? <g key={i} pointerEvents="none"><line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#2E90FA" strokeWidth={lijnW} strokeDasharray={`${3 * pp} ${2 * pp}`} />{label((x1 + x2) / 2, (y1 + y2) / 2 - fs * 0.3, cm(d), '#175CD3')}</g> : null))}
