@@ -18,7 +18,7 @@ import { PLAATSINGEN, STARTEN } from './doekbeeld';
 import { wandPunten } from './WandStudio';
 import { webglKan } from './StellingStudio';
 import { StellingPlannen } from './stellingplannen';
-import { Zicht, zetTrussType, trussPrims, doekVlak } from './TrussStudio';
+import { Zicht, zetTrussType, trussPrims, doekVlak, useLuchtfoto, KaartBalk, draaiAnker } from './TrussStudio';
 import { anker, naarTrussOpslag, trussTelling, trussAnalyse, trussTypeVoor, trussTypeVan, TRUSS_TYPES, TRUSS_LENGTES, TRUSS_B, maxOverspanning } from './trussbouw';
 import { AS, sleutel, uitSleutel, isRaster, leegRaster, rasterMaten, rasterStukken, rasterDoeken, puntVan, asTussen, asBuiten, voegLijn, ruimOp, haalWeg, zetMaat, vormToren, vormLigger, vormPortaal, vormWand, vormKubus, blokStandaard, BLOK_GEWICHTEN } from './trussraster';
 const DrieGL = dynamic(() => import('./TentDrieGL'), { ssr: false, loading: () => <div className="fm-wz fm-sub" style={{ display: 'grid', placeItems: 'center' }}>3D laden…</div> });
@@ -44,6 +44,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
   const wereld = (Rx, Bx = B) => rasterStukken(Rx, Bx, lengtes).map((s, i) => ({ ...s, i, a: naarW(s.a, Rx), r: A.a0 + s.r, geenVoet: !!(s.op && (Rx.geenVoet || []).includes(s.lijn)) }));
   const stukken = useMemo(() => wereld(R), [it, start]); // eslint-disable-line react-hooks/exhaustive-deps
   const doekenNu = useMemo(() => rasterDoeken(R, doekLijst, B, lengtes), [it, start]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { foto, setFoto, fotoBeeld, fotoStaat, kaartO } = useLuchtfoto(it, stukken);
 
   const [hoek, setHoek] = useState(35); const [kantel, setKantel] = useState(22); const [zoom, setZoom] = useState(1); const [passTik, setPassTik] = useState(0);
   const [sel, setSel] = useState([]); const [selDoek, setSelDoek] = useState(null); const [doekKant, setDoekKant] = useState('voor');
@@ -266,9 +267,10 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
           {start?.omgezet && !opgeslagen && <div className="fm-melding" style={{ marginTop: 8 }}>Deze truss komt uit de oude bouwer en is omgezet naar lijnen. Kijk na of alles klopt; pas bij je eerste wijziging wordt hij zo bewaard.</div>}
         </aside>
         <div className="fm-ws-zicht">
-          {beeld && drieP && <div style={{ position: 'absolute', inset: 0, zIndex: 5, background: '#EEF1F4' }}><DrieGL prims={drieP} /></div>}
+          {beeld && drieP && <div style={{ position: 'absolute', inset: 0, zIndex: 5, background: '#EEF1F4' }}><DrieGL prims={drieP} kaart={kaartO ? { o: kaartO } : null} fotoAan={foto} /></div>}
+          {kaartO && <KaartBalk foto={foto} setFoto={setFoto} staat={fotoStaat} onDraai={schrijven && stukken.length ? (g) => zetT(t0, draaiAnker(pts, stukken, g)) : null} />}
           <Zicht stukken={stukken} doeken={doekenNu} doekMap={doekMap} selDoek={selDoek} onDoekKlik={(id, k) => { if (scherm === 'bouwen') naarStap('branding'); setSel([]); setSelDoek(id); setDoekKant(k || 'voor'); if (scherm === 'branding' && schrijven && ontw) { const d0 = doekLijst.find((d) => d.id === id); const kant = k || 'voor'; if (d0 && d0[kant] !== ontw) zetDoeken(doekLijst.map((d) => (d.id === id ? { ...d, [kant]: ontw } : d))); } }} zwart={zwart} hoek={hoek + hoekBij} kantel={kantel} sel={selI} spook={spook} zoom={zoom} vast={!!spook} blokGrijp={schrijven && scherm === 'bouwen'}
-            onKlik={onKlik} onSleep={onSleep} onDraai={(a, b) => { setHoek(a - hoekBij); setKantel(b); }} onZoom={(k) => setZoom((z) => Math.max(0.2, Math.min(8, z * k)))} passTik={passTik} />
+            onKlik={onKlik} onSleep={onSleep} onDraai={(a, b) => { setHoek(a - hoekBij); setKantel(b); }} onZoom={(k) => setZoom((z) => Math.max(0.2, Math.min(8, z * k)))} passTik={passTik} kaartBeeld={fotoBeeld} />
           <div className="fm-ws-hoeken" role="group" aria-label="Kijkhoek">
             <button onClick={() => { setHoek(35); setKantel(22); }}>3D</button>
             <button onClick={() => { setHoek(0); setKantel(80); }}>Boven</button>

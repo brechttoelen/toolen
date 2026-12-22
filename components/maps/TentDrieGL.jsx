@@ -267,7 +267,7 @@ export function tentFoto(prims, sleutel, { b = 640, h = 360, hoek = 32, kantel =
 // sleepVrij(fase, data, grond, hit) = een stuk met data.sleep vrij verslepen over de grond (containerbouwer):
 //   fase 'beweeg' | 'los'; grond = [x, y] in meters (zelfde assen als de prims); hit = data onder de muis (zonder het versleepte stuk).
 // dropVrij(fase, grond, hit) = iets uit het palet over de grond slepen ('over') of loslaten ('los'). bevries = standpunt niet aanpassen.
-export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter = null, gekozen = null, hoek = 32, kantel = 24, onOver = null, sleepVrij = null, dropVrij = null, bevries = false, tip = '', markOp = 0.4, matenKnop = false, kaart = null }) {
+export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter = null, gekozen = null, hoek = 32, kantel = 24, onOver = null, sleepVrij = null, dropVrij = null, bevries = false, tip = '', markOp = 0.4, matenKnop = false, kaart = null, fotoAan = null }) {
   const stand = useRef([hoek, kantel]); // de gevraagde kijkhoek, ook voor de knop Passend
   const ref = useRef(null); const api = useRef(null); const [klaar, setKlaar] = useState(false); const [fout, setFout] = useState('');
   useEffect(() => {
@@ -325,7 +325,7 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
     a.teken();
   }, [klaar, prims]); // eslint-disable-line react-hooks/exhaustive-deps
   // Luchtfoto van de plek onder de constructie (kaart = { o: [lengte, breedte] } van de eerste ankerpunt).
-  const [foto, setFoto] = useState(() => (kaart ? kaartOnderAan() : false)); const [fotoStaat, setFotoStaat] = useState('');
+  const [foto0, setFoto] = useState(() => (kaart ? kaartOnderAan() : false)); const foto = fotoAan == null ? foto0 : fotoAan; // fotoAan: de bouwer beslist (eigen knop) const [fotoStaat, setFotoStaat] = useState('');
   useEffect(() => {
     const a = api.current; if (!klaar || !a) return;
     const weg0 = () => { if (a.foto) { a.scene.remove(a.foto); a.foto.traverse((o) => { o.material?.map?.dispose(); o.material?.dispose(); o.geometry?.dispose(); }); a.foto = null; } a.scene.children.forEach((o) => { if (o.name === 'raster') o.visible = true; }); a.teken(); };
@@ -442,9 +442,9 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
       onDrop={dropVrij ? (e) => { e.preventDefault(); const h = pick(e); dropVrijRef.current?.('los', grond(e), h?.data || null); } : drop ? (e) => { e.preventDefault(); overRef.current?.(null); const h = pick(e); if (h?.data) dropRef.current?.({ seg: h.data.seg || null, pan: h.data.pan != null ? Number(h.data.pan) : null, dak: h.data.dak ?? null, frame: !!h.data.frame }, e.dataTransfer.getData('text/fm-tent') || e.dataTransfer.getData('text/fm-doek'), h.data); } : undefined}>
       {fout && <div className="fm-sub" style={{ padding: 12 }}>3D kon niet starten: {fout}</div>}
       {matenKnop && <div ref={matenRef} className="fm-wz-maatlaag" aria-hidden="true" />}
-      {(matenKnop || kaart) && (
+      {(matenKnop || (kaart && fotoAan == null)) && (
         <div className="fm-wz-maten" onPointerDown={(e) => e.stopPropagation()}>
-          {kaart && <button type="button" className={foto ? 'aan' : ''} aria-pressed={foto} title={fotoStaat === 'geen' ? 'Geen luchtfoto voor deze plek' : 'De luchtfoto van de plek onder de constructie'} onClick={() => setFoto((v) => { zetKaartOnder(!v); return !v; })}><Icoon naam="kaart" maat={16} /> {fotoStaat === 'laden' ? 'Luchtfoto…' : fotoStaat === 'geen' && foto ? 'Geen luchtfoto' : 'Luchtfoto'}</button>}
+          {kaart && fotoAan == null && <button type="button" className={foto ? 'aan' : ''} aria-pressed={foto} title={fotoStaat === 'geen' ? 'Geen luchtfoto voor deze plek' : 'De luchtfoto van de plek onder de constructie'} onClick={() => setFoto((v) => { zetKaartOnder(!v); return !v; })}><Icoon naam="kaart" maat={16} /> {fotoStaat === 'laden' ? 'Luchtfoto…' : fotoStaat === 'geen' && foto ? 'Geen luchtfoto' : 'Luchtfoto'}</button>}
           {matenKnop && <button type="button" className={maten.aan ? 'aan' : ''} aria-pressed={maten.aan} onClick={() => setMaten((m) => ({ ...m, aan: !m.aan }))}><Icoon naam="liniaal" maat={16} /> Maten</button>}
           {matenKnop && maten.aan && (
             <div className="fm-chips">
