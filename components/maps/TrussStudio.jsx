@@ -420,9 +420,10 @@ export function Zicht({ stukken, doeken = [], doekMap = new Map(), selDoek = nul
   // Muiswiel = zoomen rond de muis; trackpad met twee vingers = verschuiven, knijpen (Ctrl) = zoomen.
   const wiel = (e) => {
     const r0 = ref.current?.getBoundingClientRect(); if (!r0) return;
-    const muisWiel = !e.ctrlKey && e.deltaMode === 1 || (!e.ctrlKey && e.deltaX === 0 && Math.abs(e.deltaY) >= 50 && Number.isInteger(e.deltaY));
-    if (!e.ctrlKey && !muisWiel) { setSchuif((q) => [q[0] - e.deltaX, q[1] - e.deltaY]); return; }
-    const k0 = e.ctrlKey ? Math.exp(-e.deltaY * 0.01) : e.deltaY < 0 ? 1.1 : 1 / 1.1;
+    // Scrollen = zoomen op de muis (ook met een Magic Mouse of trackpad); Shift + scrollen = verschuiven.
+    if (e.shiftKey) { setSchuif((q) => [q[0] - (e.deltaX || e.deltaY), q[1] - (e.deltaX ? e.deltaY : 0)]); return; }
+    const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+    const k0 = Math.exp(-Math.max(-120, Math.min(120, dy)) * (e.ctrlKey ? 0.01 : 0.0025));
     // Zelfde grenzen als de bouwer (0,2–8): aan de grens niet verder verschuiven, anders loopt het beeld weg.
     const z0 = zoom || 1; const k = Math.max(0.2, Math.min(8, z0 * k0)) / z0; if (Math.abs(k - 1) < 1e-6) return;
     const px = e.clientX - r0.left - maat.w / 2; const py = e.clientY - r0.top - maat.h / 2;
@@ -808,7 +809,7 @@ export default function TrussStudio({ it, el, schrijven, onZet, onSluit, doeken:
             <button onClick={() => { setHoek(0); setKantel(80); }}>Boven</button>
             <button onClick={() => { setZoom(1); setPassTik((x) => x + 1); }} title="Alles in beeld">Passend</button>
           </div>
-          <div className="fm-ws-tip fm-sub">{tip || 'Slepen = draaien · rechts slepen of twee vingers = verschuiven · scrollen = zoomen · Shift + klik = meer stukken · Ctrl + A = alles'}</div>
+          <div className="fm-ws-tip fm-sub">{tip || 'Slepen = draaien · rechts slepen of Shift + scrollen = verschuiven · scrollen = zoomen · Shift + klik = meer stukken · Ctrl + A = alles'}</div>
         </div>
         <aside className="fm-ws-rechts">
           <div className="fm-tr-tech">
