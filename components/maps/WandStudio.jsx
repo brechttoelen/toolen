@@ -510,7 +510,7 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
             </>
           ) : (
             <>
-              <DoekTegels strook sleep metGeen={false} doeken={doeken} drager="frame" waarde={doekNu || null} planId={it.plan_id} schrijven={schrijven}
+              <DoekTegels strook sleep metGeen={false} doeken={doeken} drager="frame" afmeting={gekozen.length && gekozen.every((x) => x.b === gekozen[0].b && x.h === gekozen[0].h) ? `${Math.round(gekozen[0].b * 100)} × ${Math.round(gekozen[0].h * 100)} cm` : null} waarde={doekNu || null} planId={it.plan_id} schrijven={schrijven}
                 uitleg={gekozen.length ? `Klik een doek voor de ${kant === 'achter' ? 'achterkant' : 'voorkant'} van ${gekozen.length === 1 ? `frame ${gekozen[0].i + 1}` : `${gekozen.length} frames`}, of sleep het op een frame.` : 'Sleep een doek op een frame, of kies eerst frames en klik dan een doek.'}
                 onKies={(id) => { if (gekozen.length && id) metDoek(sel, kant, id); }} />
             </>
@@ -550,7 +550,7 @@ export default function WandStudio({ it, el, elementenMap, doeken = [], schrijve
               </div>
               {schrijven && (
                 <>
-                  <DoekKnop doeken={doeken} waarde={doekNu || null} drager="frame" planId={it.plan_id} titel={`Doek voor de ${kant === 'achter' ? 'achterkant' : 'voorkant'}`}
+                  <DoekKnop doeken={doeken} waarde={doekNu || null} drager="frame" afmeting={gekozen.length ? `${Math.round(gekozen[0].b * 100)} × ${Math.round(gekozen[0].h * 100)} cm` : null} planId={it.plan_id} titel={`Doek voor de ${kant === 'achter' ? 'achterkant' : 'voorkant'}`}
                     geenLabel={gekozen.length > 1 && !gekozen.every((x) => x[kant] === gekozen[0][kant]) ? 'Verschillend' : 'Geen doek'} onKies={(id) => metDoek(sel, kant, id || '')} />
                   {blokken.length > gekozen.length && doekNu && <button className="fm-knop klein" title="Dit doek op dezelfde kant van alle frames" onClick={() => metDoek(blokken.map((x) => x.i), kant, doekNu)}>Op alle frames</button>}
                   {doekNu && (() => {

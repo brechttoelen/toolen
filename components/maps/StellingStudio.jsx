@@ -728,6 +728,14 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
     zet({ ...st, doeken: lijst });
   };
   const [doekT, setDoekT] = useState(null); // penseel in branding: { voor, kant, gom }
+  // Maat van het gekozen doek (zoals in de doeken-PDF): een nieuw concept start op die maat.
+  const [selAfm, setSelAfm] = useState(null);
+  useEffect(() => {
+    if (!selDoek) { setSelAfm(null); return undefined; }
+    let weg = false;
+    import('./doekenPdf').then((m) => { if (weg) return; const x = m.doekLijst(stAll).find((y) => y.v.id === selDoek); setSelAfm(x ? `${Math.round(x.plat.L * 100)} × ${Math.round(x.plat.H * 100)} cm` : null); }).catch(() => {});
+    return () => { weg = true; };
+  }, [selDoek, stAll]);
   // Doek tekenen in 3D: een klik op een cel zet er een doek op (of haalt het weg). Aansluitende cellen met hetzelfde
   // ontwerp worden één doek: naast elkaar (zelfde hoogte) of boven elkaar (zelfde wand).
   // Langs een helling: een doek dat de schuine lijn volgt (onder het dek = 'zijkant', of op de leuning). Over vlakke
@@ -1136,7 +1144,7 @@ export default function StellingStudio({ it, el, schrijven, onZet, onSluit, doek
           <aside className="fm-ws-doeken fm-sb-palet fm-sb-merk">
             <div className="fm-kop">Ontwerpen</div>
             <div className="fm-sub">Kies wat je tekent<Info>Is er een doek gekozen, dan krijgt dat doek dit ontwerp.</Info></div>
-            <DoekTegels strook doeken={ontwerpen} drager="stelling" waarde={doekT?.voor || null} planId={it.plan_id} schrijven={schrijven} geenLabel="Wit canvas" onKies={(id) => ontwerpKies(id || '')} />
+            <DoekTegels strook doeken={ontwerpen} drager="stelling" afmeting={selAfm} waarde={doekT?.voor || null} planId={it.plan_id} schrijven={schrijven} geenLabel="Wit canvas" onKies={(id) => ontwerpKies(id || '')} />
           </aside>
         )}
 
