@@ -208,3 +208,31 @@ export async function brandingFichesPdf({ fiches, items, elementenMap, plan, lin
   for (const [i, f] of fiches.entries()) { if (i) doc.addPage(); await blad(doc, f, { items, elementenMap, plan, link: link ? `${link}#item=${f.it.id}` : null }); }
   doc.save(bestand);
 }
+
+// Drukorder als PDF: per ontwerp beeld, status, maat, aantal doeken en waar ze hangen.
+export async function drukorderPdf({ rijen, plan, bestand = 'Drukorder.pdf' }) {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape', compress: true });
+  const W = 297; const M = 12; let y = 16;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(16, 24, 40); doc.text(`Drukorder branding · ${plan?.naam || ''}`, M, y);
+  y += 6; doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(71, 84, 103);
+  doc.text(`${rijen.length} ontwerpen · ${rijen.reduce((s, r) => s + r.n, 0)} doeken · ${new Date().toLocaleDateString('nl-BE')}`, M, y);
+  y += 6;
+  const kol = [M, M + 42, M + 110, M + 145, M + 175, M + 192];
+  const kop = () => { doc.setFillColor(242, 244, 247); doc.rect(M, y, W - 2 * M, 7, 'F'); doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(52, 64, 84); ['Beeld', 'Ontwerp', 'Status', 'Maat', 'Aantal', 'Waar'].forEach((t, i) => doc.text(t, kol[i] + 2, y + 4.8)); y += 7; };
+  kop();
+  for (const r of rijen) {
+    const waar = doc.splitTextToSize(r.waar.join(' · '), W - M - kol[5] - 2);
+    const h = Math.max(20, 6 + Math.min(waar.length, 8) * 3.6);
+    if (y + h > 200) { doc.addPage(); y = 14; kop(); }
+    const b = await beeldData(r.beeld);
+    if (b?.url) { const sc = Math.min(36 / b.w, (h - 4) / b.h); try { doc.addImage(b.url, b.url.startsWith('data:image/png') ? 'PNG' : 'JPEG', kol[0] + 2, y + 2, b.w * sc, b.h * sc); } catch { /* */ } }
+    else { doc.setFillColor(...rgb(r.kleur)); doc.rect(kol[0] + 2, y + 2, 30, 14, 'F'); }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(16, 24, 40); doc.text(doc.splitTextToSize(r.naam, kol[2] - kol[1] - 4).slice(0, 3), kol[1] + 2, y + 6);
+    doc.setFont('helvetica', 'normal'); doc.text(r.status, kol[2] + 2, y + 6); doc.text(doc.splitTextToSize(r.maat || '—', kol[4] - kol[3] - 4).slice(0, 2), kol[3] + 2, y + 6);
+    doc.setFont('helvetica', 'bold'); doc.text(String(r.n), kol[4] + 10, y + 6, { align: 'right' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(52, 64, 84); doc.text(waar.slice(0, 8), kol[5] + 2, y + 5);
+    doc.setDrawColor(228, 231, 236); doc.setLineWidth(0.2); doc.line(M, y + h, W - M, y + h);
+    y += h;
+  }
+  doc.save(bestand);
+}

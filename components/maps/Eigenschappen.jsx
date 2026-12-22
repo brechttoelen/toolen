@@ -1880,9 +1880,9 @@ function DoekPerHek({ item, el, doeken, elementenMap, onWijzig, penseel, onPense
   const tegelOver = (i) => { if (sleep.current == null) return; const a2 = Math.min(sleep.current, i); const b2 = Math.max(sleep.current, i); zetKeuze(Array.from({ length: b2 - a2 + 1 }, (_, k) => a2 + k)); };
   const chip = (aan) => ({ height: 30, padding: '0 10px', border: '1px solid var(--fm-rand, #D0D5DD)', background: aan ? 'var(--fm-zwart, #101828)' : '#fff', color: aan ? '#fff' : 'inherit', font: 'inherit', fontSize: 13, cursor: 'pointer' });
   return (
-    <div className="fm-veld fm-doekperhek" style={{ gap: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-        <b style={{ flex: 1, minWidth: 80 }}>Hekken · {n}<Info>Klik een hek, Shift + klik voor een reeks, Ctrl/⌘ + klik voor losse hekken, of sleep over de strook. Met Op de kaart kiezen klik of sleep je over de hekken op de kaart. Hekken tellen vanaf het begin van de lijn.</Info></b>
+    <div className="fm-veld fm-doekperhek" style={{ gap: 12, minWidth: 0, maxWidth: '100%', overflow: 'hidden' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', minWidth: 0 }}>
+        <b style={{ flex: '1 1 100%', minWidth: 80 }}>Hekken · {n}<Info>Klik een hek, Shift + klik voor een reeks, Ctrl/⌘ + klik voor losse hekken, of sleep over de strook. Met Op de kaart kiezen klik of sleep je over de hekken op de kaart. Hekken tellen vanaf het begin van de lijn.</Info></b>
         <button type="button" style={chip(keuze.length === n && n > 0)} onClick={() => zetKeuze(keuze.length === n ? [] : lijst.map((_, i) => i))}>Alles</button>
         {leeg.length > 0 && leeg.length < n && <button type="button" style={chip(false)} onClick={() => zetKeuze(leeg)}>Zonder doek · {leeg.length}</button>}
         <button type="button" style={chip(kaartAan)} aria-pressed={kaartAan} title="Hekken op de kaart aanklikken of erover slepen" onClick={() => onPenseel(kaartAan ? null : { itemId: item.id, kies: true, modus: 'hek' })}>{kaartAan ? 'Klaar' : 'Op de kaart kiezen'}</button>
@@ -1898,11 +1898,11 @@ function DoekPerHek({ item, el, doeken, elementenMap, onWijzig, penseel, onPense
         ); })}
       </div>
       {keuze.length > 0 && (
-        <div style={{ background: '#F9FAFB', border: '1px solid #E4E7EC', padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><b style={{ flex: 1, minWidth: 0 }}>{hekBereik(keuze)} · {keuze.length} {keuze.length === 1 ? 'hek' : 'hekken'}</b>{afmeting && <span className="fm-sub">doek {afmeting}</span>}</div>
+        <div style={{ background: '#F9FAFB', border: '1px solid #E4E7EC', padding: 12, display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}><b style={{ flex: 1, minWidth: 0 }}>{hekBereik(keuze)} · {keuze.length} {keuze.length === 1 ? 'hek' : 'hekken'}</b>{afmeting && <span className="fm-sub">doek {afmeting}</span>}</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ width: 44, flex: 'none' }}>Kant<Info>Gezien in de richting waarin de lijn getekend is (vanaf de groene stip Begin op de kaart). Geldt voor de gekozen hekken.</Info></span>
-            <div className="fm-segment" style={{ flex: 1 }}>{[['links', 'Links'], ['rechts', 'Rechts'], ['beide', 'Beide']].map(([k, t]) => <button key={k} type="button" className={kantKeuze === k ? 'aan' : ''} onClick={() => zetKant(kantKeuze === k ? null : k)}>{t}</button>)}</div>
+            <div className="fm-segment" style={{ flex: 1, minWidth: 0 }}>{[['links', 'Links'], ['rechts', 'Rechts'], ['beide', 'Beide']].map(([k, t]) => <button key={k} type="button" className={kantKeuze === k ? 'aan' : ''} onClick={() => zetKant(kantKeuze === k ? null : k)}>{t}</button>)}</div>
           </div>
           <button type="button" className="fm-knop zwart" onClick={() => setNieuw('concept')}>Nieuw concept tekenen</button>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}>
@@ -1910,7 +1910,7 @@ function DoekPerHek({ item, el, doeken, elementenMap, onWijzig, penseel, onPense
             <button type="button" className="fm-knop" disabled={keuze.every((i) => !lijst[i])} onClick={() => zetOpKeuze(null)}>Geen doek</button>
           </div>
           <div className="fm-sub">Of klik hieronder een bestaand doek: het komt op de gekozen hekken.</div>
-          <DoekTegels doeken={doeken} drager="hek" afmeting={afmeting} waarde={keuze.length && keuze.every((i) => lijst[i] === lijst[keuze[0]]) ? lijst[keuze[0]] : null} planId={item.plan_id} metGeen={false} onKies={(id) => id && zetOpKeuze(id)} />
+          <DoekTegels rijen zonderNieuw doeken={doeken} drager="hek" afmeting={afmeting} waarde={keuze.length && keuze.every((i) => lijst[i] === lijst[keuze[0]]) ? lijst[keuze[0]] : null} planId={item.plan_id} metGeen={false} onKies={(id) => id && zetOpKeuze(id)} />
         </div>
       )}
       {!keuze.length && n > 0 && <span className="fm-sub">Kies hekken om er een doek op te zetten of een concept te tekenen.</span>}

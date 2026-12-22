@@ -9,7 +9,8 @@ import { DRAGERS, dragerOp, ontwerpDrager, ontwerpDrager as ontwerpDragerVan, br
 import Info from './info';
 import { ConceptBewerkKnop, isConcept } from './conceptvenster';
 import { statusNaam, conceptenPdf } from './conceptdoek';
-import { fichesVan, brandingFichesPdf } from './brandingfiche';
+import { fichesVan, brandingFichesPdf, drukorderPdf } from './brandingfiche';
+import WaarHangtScherm from './WaarHangtScherm';
 import { doekKleur } from './stijl';
 
 const pad = (map, ext) => `ontwerpen/${map}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
@@ -23,7 +24,7 @@ export default function BrandingPaneel({ plan, items, doeken, elementenMap, schr
   const telling = useMemo(() => brandingTelling(items, elementenMap), [items, elementenMap]);
   const waar = useMemo(() => waarHangt(items, elementenMap), [items, elementenMap]);
   const [tab, setTab] = useState('waar'); const [open, setOpen] = useState(null); const [zoekW, setZoekW] = useState('');
-  const [ficheLaag, setFicheLaag] = useState(''); const [link, setLink] = useState(null);
+  const [ficheLaag, setFicheLaag] = useState(''); const [link, setLink] = useState(null); const [groot, setGroot] = useState(false);
   const ficheLagen = useMemo(() => { const ids = new Set(fichesVan(items, elementenMap).map((f) => f.it.laag_id).filter(Boolean)); return lagen.filter((l) => ids.has(l.id)); }, [items, elementenMap, lagen]);
   // De deellink voor de opbouwploeg (één per plan): bestaat hij al, dan die.
   const ploegLink = async () => {
@@ -174,6 +175,23 @@ export default function BrandingPaneel({ plan, items, doeken, elementenMap, schr
     const blob = new Blob([`\uFEFF${['Ontwerp;Status;Maat;Aantal doeken;Waar', ...rijen].join('\n')}`], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Drukorder ${String(plan.naam || 'plan').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
+  const drukPdf = async () => {
+    setFout(''); setBezig('drukpdf');
+    try {
+      const rijen = [...waar.values()].map((r) => { const d = elementenMap.get(r.id); return { naam: d?.naam || '?', status: statusNaam(ontwerpStatus(d)), maat: d?.eigenschappen?.afmeting || '', n: r.n, waar: r.plekken.map((p) => p.tekst), beeld: d?.eigenschappen?.beeld || null, kleur: d ? doekKleur(d) : '#98A2B3' }; }).sort((a, b) => b.n - a.n);
+      await drukorderPdf({ rijen, plan, bestand: `Drukorder ${String(plan.naam || 'plan').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim()}.pdf` });
+    } catch (e) { setFout(e?.message || 'PDF maken mislukt.'); }
+    setBezig('');
+  };
+  const exportKnoppen = (
+    <>
+      {concepten.length > 0 && <button type="button" className="fm-knop" disabled={bezig === 'pdf'} onClick={naarGrafisch}>{bezig === 'pdf' ? 'PDF maken…' : 'Naar grafische dienst · PDF 1:10'}</button>}
+      <button type="button" className="fm-knop" disabled={bezig === 'fiches' || !waar.size} onClick={fichesPdf}>{bezig === 'fiches' ? 'PDF maken…' : 'Opbouwfiches · PDF'}</button>
+      {schrijven && <button type="button" className="fm-knop" disabled={bezig === 'link'} onClick={ploegLink}>{bezig === 'link' ? 'Link maken…' : link ? 'Link gekopieerd' : 'Opbouwfiches · link'}</button>}
+      <button type="button" className="fm-knop" disabled={bezig === 'drukpdf' || !waar.size} onClick={drukPdf}>{bezig === 'drukpdf' ? 'PDF maken…' : 'Drukorder · PDF'}</button>
+      <button type="button" className="fm-knop zwart" disabled={!waar.size} onClick={drukCsv}>Drukorder · Excel</button>
+    </>
+  );
   const tabs = (
     <div className="fm-segment" role="tablist" style={{ marginBottom: 4, width: '100%', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
       {[['waar', 'Waar hangt wat'], ['ontwerpen', 'Ontwerpen']].map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'aan' : ''} onClick={() => setTab(k)}>{t}</button>)}
@@ -183,6 +201,8 @@ export default function BrandingPaneel({ plan, items, doeken, elementenMap, schr
     <div className="fm-branding">
       <div className="fm-sectie">
         {tabs}
+        <button type="button" className="fm-knop zwart" onClick={() => setGroot(true)}>Overzicht · Waar hangt wat</button>
+        {groot && <WaarHangtScherm waar={waar} doeken={doeken} elementenMap={elementenMap} onSluit={() => setGroot(false)} onKiesItem={onKiesItem} acties={exportKnoppen} />}
         <div className="fm-sub">Per ontwerp hoeveel doeken en waar ze hangen. Klik een plek: het item wordt gekozen op de kaart.</div>
         <input className="fm-ontwerpzoek" value={zoekW} onChange={(e) => setZoekW(e.target.value)} placeholder="Zoek ontwerp…" aria-label="Zoek ontwerp" />
         {!waarLijst.length && <div className="fm-sub">{zoekW ? 'Niets gevonden.' : 'Nog geen ontwerpen op het plan.'}</div>}
@@ -216,7 +236,8 @@ export default function BrandingPaneel({ plan, items, doeken, elementenMap, schr
         {schrijven && <button className="fm-knop" disabled={bezig === 'link'} onClick={ploegLink}>{bezig === 'link' ? 'Link maken…' : link ? 'Link gekopieerd' : 'Link voor de opbouwploeg'}</button>}
         {link && <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Link voor de opbouwploeg" />}
         <div className="fm-kop" style={{ marginTop: 6 }}>Drukker en grafische dienst</div>
-        <button className="fm-knop" disabled={!waar.size} onClick={drukCsv}>Drukorder (Excel/CSV)</button>
+        <button className="fm-knop" disabled={!waar.size} onClick={drukCsv}>Drukorder · Excel</button>
+        <button className="fm-knop" disabled={bezig === 'drukpdf' || !waar.size} onClick={drukPdf}>{bezig === 'drukpdf' ? 'PDF maken…' : 'Drukorder · PDF'}</button>
         {concepten.length > 0 && <button className="fm-knop" disabled={bezig === 'pdf'} onClick={naarGrafisch}>{bezig === 'pdf' ? 'PDF maken…' : `Naar grafische dienst · ${concepten.length} ${concepten.length === 1 ? 'concept' : 'concepten'} (PDF 1:10)`}</button>}
         {fout && <div className="fm-melding fout">{fout}</div>}
       </div>

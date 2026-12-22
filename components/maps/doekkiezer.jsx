@@ -61,7 +61,7 @@ function Beeld({ d, groot = false }) {
 }
 
 // Tegels om een doek te kiezen. strook = vast in het scherm (compacter), anders in een venster.
-export function DoekTegels({ doeken = [], drager = null, afmeting = null, waarde = null, onKies, planId = null, schrijven = true, geenLabel = 'Geen doek', metGeen = true, strook = false, telling = null, onNieuw = null, sleep = false, uitleg = null, rijen = false }) {
+export function DoekTegels({ doeken = [], drager = null, afmeting = null, waarde = null, onKies, planId = null, schrijven = true, geenLabel = 'Geen doek', metGeen = true, strook = false, telling = null, onNieuw = null, sleep = false, uitleg = null, rijen = false, zonderNieuw = false }) {
   const [groot, setGroot] = useState(null); // { d, x, y } voorbeeld bij hoveren (rijen)
   const [menu, setMenu] = useState(null); // { d, x, y } menu ⋯ bij een rij
   useEffect(() => { if (!menu) return undefined; const t = () => setMenu(null); window.addEventListener('pointerdown', t); window.addEventListener('scroll', t, true); return () => { window.removeEventListener('pointerdown', t); window.removeEventListener('scroll', t, true); }; }, [menu]);
@@ -81,7 +81,7 @@ export function DoekTegels({ doeken = [], drager = null, afmeting = null, waarde
     <div className={`fm-dk${strook ? ' strook' : ''}`}>
       <div className="fm-dk-balk">
         <input type="search" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Zoek een doek" aria-label="Zoek een doek" />
-        {schrijven && heeftModule('branding') && <button type="button" className="fm-knop klein zwart" onClick={() => setNieuw(true)}>Nieuw doek</button>}
+        {schrijven && !zonderNieuw && heeftModule('branding') && <button type="button" className="fm-knop klein zwart" onClick={() => setNieuw(true)}>Nieuw doek</button>}
       </div>
       {rijen && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
