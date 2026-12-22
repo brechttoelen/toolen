@@ -87,7 +87,19 @@ export const pictoOp = (k) => PICTOS.find((x) => x.k === k) || PICTOS[0];
 
 // ---------- Geometrie ----------
 // Pijl in een vak w × h, wijzend naar rechts, dan gedraaid rond het midden.
+// vorm 'knikL' / 'knikR': dunne pijl met een bocht (komt van links of rechts en draait omhoog), dan gedraaid
+// (richting 270 = omhoog zoals getekend).
+function knikPunten(it) {
+  const { x, y, w, h } = it; const s = Math.min(w, h); const t = s * 0.065; const hw = s * 0.26; const hl = s * 0.34;
+  const L = it.vorm === 'knikL'; const X = L ? x + w - hw / 2 - s * 0.04 : x + hw / 2 + s * 0.04; const Y = y + h * 0.78; const yb = y + hl; const rand = L ? x : x + w;
+  const P = L ? [[X, y], [X + hw / 2, yb], [X + t / 2, yb], [X + t / 2, Y + t / 2], [rand, Y + t / 2], [rand, Y - t / 2], [X - t / 2, Y - t / 2], [X - t / 2, yb], [X - hw / 2, yb]]
+    : [[X, y], [X + hw / 2, yb], [X + t / 2, yb], [X + t / 2, Y - t / 2], [rand, Y - t / 2], [rand, Y + t / 2], [X - t / 2, Y + t / 2], [X - t / 2, yb], [X - hw / 2, yb]];
+  const a = (((Number(it.richting ?? 270) || 0) + 90) * Math.PI) / 180;
+  const cx = x + w / 2; const cy = y + h / 2; const c = Math.cos(a); const sn = Math.sin(a);
+  return P.map(([px, py]) => [cx + (px - cx) * c - (py - cy) * sn, cy + (px - cx) * sn + (py - cy) * c]);
+}
 export function pijlPunten(it) {
+  if (it.vorm === 'knikL' || it.vorm === 'knikR') return knikPunten(it);
   const { x, y, w, h } = it; const sx = 0.55; const as = 0.4;
   const pts = [[0, (1 - as) / 2], [sx, (1 - as) / 2], [sx, 0], [1, 0.5], [sx, 1], [sx, (1 + as) / 2], [0, (1 + as) / 2]].map(([u, v]) => [x + u * w, y + v * h]);
   const a = ((Number(it.richting) || 0) * Math.PI) / 180; if (!a) return pts;

@@ -294,6 +294,10 @@ export default function ConceptOntwerper({ onKopie = null, startGewijzigd = fals
             <span className="fm-sub">Leesbaar tot ± {leesAfstand(item.ch || letterOp(item.letter).ch)} m</span>
           </>}
           {t === 'pijl' && <>
+            <div style={kopje}>Vorm</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+              {[['recht', 'Recht', 'M2 9 H14 M9 4 L14 9 L9 14'], ['knikL', 'Bocht van links', 'M2 14 H12 V4 M9 7 L12 3 L15 7'], ['knikR', 'Bocht van rechts', 'M16 14 H6 V4 M3 7 L6 3 L9 7']].map(([k, n, d]) => { const aan = (item.vorm || 'recht') === k; return <button key={k} type="button" title={n} aria-label={n} className={`fm-chipknop${aan ? ' aan' : ''}`} aria-pressed={aan} onClick={() => { const knik = k !== 'recht'; const was = (item.vorm || 'recht') !== 'recht'; zetItem(item.id, { vorm: k === 'recht' ? undefined : k, ...(knik && !was ? { richting: 270 } : !knik && was ? { richting: 0 } : {}) }); }}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="2" /></svg></button>; })}
+            </div>
             <div style={kopje}>Richting</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
               {RICHTINGEN.map(([g, s]) => <button key={g} type="button" className={`fm-chipknop${(Number(item.richting) || 0) === g ? ' aan' : ''}`} aria-pressed={(Number(item.richting) || 0) === g} onClick={() => zetItem(item.id, { richting: g })} style={{ fontSize: 18 }}>{s}</button>)}

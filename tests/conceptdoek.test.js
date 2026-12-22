@@ -48,3 +48,15 @@ describe('Concept naar een andere maat', () => {
     expect(schaalConcept(c, 4, 1, false).items[0]).toEqual(c.items[0]);
   });
 });
+
+import { pijlPunten as pp2 } from '../components/maps/conceptdoek';
+import { test as t2, expect as e2 } from 'vitest';
+t2('pijl met bocht: punt boven, stam naar de rand, binnen het vak', () => {
+  const L = pp2({ x: 0, y: 0, w: 1, h: 1, vorm: 'knikL', richting: 270 });
+  e2(L).toHaveLength(9);
+  e2(L[0][1]).toBeCloseTo(0, 6);
+  e2(Math.min(...L.map((p) => p[0]))).toBeCloseTo(0, 6);
+  for (const [px, py] of L) { e2(px).toBeGreaterThanOrEqual(-1e-9); e2(px).toBeLessThanOrEqual(1 + 1e-9); e2(py).toBeLessThanOrEqual(1 + 1e-9); }
+  const R = pp2({ x: 0, y: 0, w: 1, h: 1, vorm: 'knikR', richting: 270 });
+  e2(Math.max(...R.map((p) => p[0]))).toBeCloseTo(1, 6);
+});
