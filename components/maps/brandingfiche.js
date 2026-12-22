@@ -7,11 +7,12 @@ import QRCode from 'qrcode';
 import * as turf from '@turf/turf';
 import './pdfNaam';
 import { publiekeUrl, maps } from './db';
-import { doekRuns, doekKleur, isTotem, isVlag, isVlagHek, isDrape, totemPanelen, TOTEM_ZIJDEN, nadenVan, openingenVanItem, hekBegin } from './stijl';
+import { naarGeojson, doekRuns, doekKleur, isTotem, isVlag, isVlagHek, isDrape, totemPanelen, TOTEM_ZIJDEN, nadenVan, openingenVanItem, hekBegin } from './stijl';
 import { isWand, wandPlekken, wandPlekNaam } from './framewand';
 import { hekVlaggen } from './branding';
 import { trussStukken } from './trussbouw';
 import { luchtfotoKader } from './kaartonder';
+import { kaartMaker } from './leverPdf';
 import { laadPdfStijl, kop, voet, onder, maten, letter, MAAT, ZWART, GRIJS, LIJN, ZACHT } from './pdfStijl';
 
 const KANT = { links: 'links', rechts: 'rechts', beide: 'beide kanten', voor: 'voorkant', achter: 'achterkant' };
@@ -98,24 +99,31 @@ async function beeldData(pad) {
 const rgb = (hex) => { const h = String(hex || '#98A2B3').replace('#', ''); const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 
 // Situatieschets: de omgeving (andere items in grijs), het item zelf in rood, noordpijl en schaal.
-async function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = false) {
+async function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = false, km = null) {
   const fo = focusVan(f, elementenMap); if (!fo) return;
   const c = detail ? fo.c : (middenVan(f.it) || fo.c);
   const kx = 111320 * Math.cos((c[1] * Math.PI) / 180); const ky = 110574;
   const ext = Math.max(fo.halfX, fo.halfY);
   // Detail: het kader past rond de hekken/structuur met wat marge; overzicht: de omgeving.
   const s = detail ? Math.min(w / (2 * Math.max(9, fo.halfX * 1.25)), h / (2 * Math.max(9, fo.halfY * 1.25))) : Math.min(w, h) / (2 * Math.min(250, Math.max(40, ext * 4)));
-  const P = (q) => [x + w / 2 + (q[0] - c[0]) * kx * s, y + h / 2 - (q[1] - c[1]) * ky * s];
+  let P = (q) => [x + w / 2 + (q[0] - c[0]) * kx * s, y + h / 2 - (q[1] - c[1]) * ky * s];
   const binnen = (p) => p[0] >= x && p[0] <= x + w && p[1] >= y && p[1] <= y + h;
   doc.setFillColor(244, 245, 247); doc.rect(x, y, w, h, 'F');
-  const foto = await luchtfotoKader(c, w / (2 * s), h / (2 * s), detail ? 1800 : 1200).catch(() => null);
+  // Het plan zoals op de kaart (hekken, tenten, ... in hun stijl) op de luchtfoto; anders enkel de luchtfoto.
+  let kaart = null;
+  if (km) {
+    const hx = w / (2 * s) / kx; const hy = h / (2 * s) / ky;
+    kaart = await km.beeld({ type: 'FeatureCollection', features: [] }, [c[0] - hx, c[1] - hy, c[0] + hx, c[1] + hy], h, { breedteMm: w, maxZoom: 22, rand: 0 }).catch(() => null);
+    if (kaart) { try { doc.addImage(kaart, 'JPEG', x, y, w, h); P = (q) => km.punt(q, x, y); } catch { kaart = null; } }
+  }
+  const foto = kaart ? null : await luchtfotoKader(c, w / (2 * s), h / (2 * s), detail ? 1800 : 1200).catch(() => null);
   if (foto) { try { doc.addImage(foto, 'JPEG', x, y, w, h); } catch { /* zonder foto */ } }
   // Alles binnen het kader houden (lijnen van de omgeving lopen anders over het blad).
   doc.saveGraphicsState(); doc.rect(x, y, w, h, null); doc.clip(); doc.discardPath();
   const lijn = (cc, dik, kl) => { doc.setDrawColor(...kl); doc.setLineWidth(dik); for (let i = 0; i < cc.length - 1; i++) { const a = P(cc[i]); const b = P(cc[i + 1]); if (Math.max(a[0], b[0]) >= x && Math.min(a[0], b[0]) <= x + w && Math.max(a[1], b[1]) >= y && Math.min(a[1], b[1]) <= y + h) doc.line(a[0], a[1], b[0], b[1]); } };
   // De andere elementen van het plan; in het detail ook ingekleurd en met hun naam, zodat de ploeg zich kan oriënteren.
   const namen = [];
-  for (const o of items) {
+  for (const o of kaart ? [] : items) {
     if (o.id === f.it.id || o.verborgen || !o.geometrie) continue;
     const g = o.geometrie; const oe = elementenMap.get(o.element_id);
     const kl = (() => { try { const k = oe?.stijl?.kleur || oe?.eigenschappen?.kleur; return k ? rgb(k) : null; } catch { return null; } })();
@@ -207,7 +215,7 @@ async function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = fals
 }
 
 // Eén fiche: blad 1 met de schetsen en de lijst, daarna de ontwerpen groot. In de huisstijl van het event (pdfStijl).
-async function blad(doc, S, f, { items, elementenMap, plan, link }) {
+async function blad(doc, S, f, { items, elementenMap, plan, link, km = null }) {
   const { W, M, B } = maten(doc); const ond = onder(doc, S);
   const n = f.rijen.reduce((s, r) => s + r.n, 0);
   const c = middenVan(f.it);
@@ -215,8 +223,8 @@ async function blad(doc, S, f, { items, elementenMap, plan, link }) {
   let y = kop(doc, S, { titel: `Opbouwfiche branding · ${f.titel}`, sub });
   // Links smal: waar op het terrein (en de QR eronder); rechts groot: welke plek.
   const wo = 62; const wd = B - wo - 5; const hd = 104; const ho = link ? 70 : hd;
-  await schets(doc, { x: M, y, w: wo, h: ho }, f, items, elementenMap, false);
-  await schets(doc, { x: M + wo + 5, y, w: wd, h: hd }, f, items, elementenMap, true);
+  await schets(doc, { x: M, y, w: wo, h: ho }, f, items, elementenMap, false, km);
+  await schets(doc, { x: M + wo + 5, y, w: wd, h: hd }, f, items, elementenMap, true, km);
   const etiket = (t, xx) => { letter(doc, S, 'bold'); doc.setFontSize(MAAT.mini); const tw = doc.getTextWidth(t) + 4; doc.setFillColor(255, 255, 255); doc.rect(xx, y, tw, 5.5, 'F'); doc.setTextColor(...ZWART); doc.text(t, xx + 2, y + 3.9); };
   etiket('Waar', M); etiket('Welke plek · nummers zoals in de tabel', M + wo + 5);
   if (link) {
@@ -285,7 +293,7 @@ export async function ploegLinkVan(plan, { maak = false } = {}) {
 
 // PDF met één of meer fiches (in de huisstijl van het event). Bij meer dan één: eerst een inhoud.
 // Zonder link: de ploeglink van het plan (aangemaakt indien nodig), zodat elke fiche een QR krijgt.
-export async function brandingFichesPdf({ fiches, items, elementenMap, plan, link = null, titel = 'Opbouwfiches branding', bestand = 'Opbouwfiches branding.pdf' }) {
+export async function brandingFichesPdf({ fiches, items, elementenMap, plan, lagen = [], link = null, titel = 'Opbouwfiches branding', bestand = 'Opbouwfiches branding.pdf' }) {
   if (!fiches.length) throw new Error('Geen structuren of lijnen met een doek.');
   if (!link) link = await ploegLinkVan(plan, { maak: true }).catch(() => null);
   const S = await laadPdfStijl(plan);
@@ -298,7 +306,20 @@ export async function brandingFichesPdf({ fiches, items, elementenMap, plan, lin
       doc.setTextColor(...GRIJS); doc.text(`${f.rijen.reduce((s, r) => s + r.n, 0)} doeken`, 196, y + 4, { align: 'right' }); y += 6;
     });
   }
-  for (const [i, f] of fiches.entries()) { if (i || fiches.length > 1) doc.addPage(); await blad(doc, S, f, { items, elementenMap, plan, link: link ? `${link}#item=${f.it.id}` : null }); }
+  // Eén verborgen kaart voor alle fiches: het plan in zijn kaartstijl (zoals het leverplan).
+  let km = null;
+  try {
+    const c0 = middenVan(fiches[0].it);
+    if (c0) {
+      km = await kaartMaker(plan, c0);
+      const zicht = items.filter((i) => !i.verborgen && i.geometrie && !i.velden?.binnen && i.velden?.stroom?.rol !== 'kabel' && !i.velden?.water?.darm);
+      const { vormen, labels } = naarGeojson(zicht, new Map((lagen || []).map((l) => [l.id, l])), elementenMap, { camNamen: false, verbergElementen: plan?.instellingen?.verborgen_elementen });
+      km.zetPlan(vormen, labels);
+    }
+  } catch { km = null; }
+  try {
+    for (const [i, f] of fiches.entries()) { if (i || fiches.length > 1) doc.addPage(); await blad(doc, S, f, { items, elementenMap, plan, link: link ? `${link}#item=${f.it.id}` : null, km }); }
+  } finally { km?.weg(); }
   voet(doc, S, { bron: `Opbouwfiches branding · ${S.event || plan?.naam || ''}` });
   doc.save(bestand);
 }

@@ -46,8 +46,8 @@ export async function kaartMaker(plan, centrum) {
   map.addLayer({ id: 'lv-rand', type: 'line', source: 'lv-rand', layout: { 'line-join': 'round' }, paint: { 'line-color': LEVER_KLEUR, 'line-width': 3.5 } });
   return {
     zetPlan(vormen, labels) { try { zorgVoorPatronen(map, vormen.features, labels.features); } catch { /* zonder patronen */ } map.getSource('fm-vormen').setData(vormen); map.getSource('fm-labels').setData(labels); },
-    async beeld(randen, kader, hoogteMm, { maxZoom = 18.5, rand = 110 } = {}) {
-      doos.style.height = `${hoogteMm * PX}px`; map.resize();
+    async beeld(randen, kader, hoogteMm, { maxZoom = 18.5, rand = 110, breedteMm = B } = {}) {
+      doos.style.height = `${hoogteMm * PX}px`; doos.style.width = `${breedteMm * PX}px`; map.resize();
       map.getSource('lv-rand').setData(randen);
       if (kader[0] === kader[2] && kader[1] === kader[3]) map.jumpTo({ center: [kader[0], kader[1]], zoom: 17.5 });
       else map.fitBounds([[kader[0], kader[1]], [kader[2], kader[3]]], { padding: rand, maxZoom, duration: 0 });

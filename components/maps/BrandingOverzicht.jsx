@@ -45,10 +45,10 @@ export default function BrandingOverzicht({ plan, items, elementenMap, doeken, l
     return url;
   });
   const ficheLink = async (f) => { const basis = link || await ploegLink(); if (!basis) return; const u = `${basis}#item=${f.it.id}`; try { await navigator.clipboard?.writeText(u); } catch { /* */ } setGekopieerd(f.it.id); setTimeout(() => setGekopieerd(null), 2500); };
-  const fichePdf = (f) => doe(`pdf${f.it.id}`, () => brandingFichesPdf({ fiches: [f], items, elementenMap, plan, link: link || null, bestand: `Opbouwfiche ${veilig(f.titel)}.pdf` }));
+  const fichePdf = (f) => doe(`pdf${f.it.id}`, () => brandingFichesPdf({ fiches: [f], items, elementenMap, plan, lagen, link: link || null, bestand: `Opbouwfiche ${veilig(f.titel)}.pdf` }));
   const fichesPdf = () => doe('fiches', async () => {
     const ln = lagen.find((l) => l.id === laag)?.naam;
-    await brandingFichesPdf({ fiches: fichesVan(items, elementenMap, { laagId: laag || null }), items, elementenMap, plan, link, titel: `Opbouwfiches branding${ln ? ` · ${ln}` : ''}`, bestand: `Opbouwfiches ${veilig(`${plan.naam || 'plan'}${ln ? ` ${ln}` : ''}`)}.pdf` });
+    await brandingFichesPdf({ fiches: fichesVan(items, elementenMap, { laagId: laag || null }), items, elementenMap, plan, lagen, link, titel: `Opbouwfiches branding${ln ? ` · ${ln}` : ''}`, bestand: `Opbouwfiches ${veilig(`${plan.naam || 'plan'}${ln ? ` ${ln}` : ''}`)}.pdf` });
   });
   const naarGrafisch = () => doe('grafisch', () => conceptenPdf(concepten.map((d) => ({ naam: d.naam, concept: d.eigenschappen.concept, aantal: aantal(d.id), status: d.eigenschappen.concept_status })), { titel: `Concepten · ${plan.naam || 'Plan'}`, bestand: `Concepten ${veilig(plan.naam)}.pdf` }));
   const drukRijen = () => [...waar.values()].map((r) => { const d = elementenMap.get(r.id); return { naam: d?.naam || '?', status: statusNaam(ontwerpStatus(d)), maat: d?.eigenschappen?.afmeting || '', n: r.n, waar: r.plekken.map((p) => p.tekst), beeld: d?.eigenschappen?.beeld || null, kleur: d ? doekKleur(d) : '#98A2B3' }; }).sort((a, b) => b.n - a.n);
