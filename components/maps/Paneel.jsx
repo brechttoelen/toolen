@@ -19,13 +19,19 @@ const SOORT = { punt: 'Punt', lijn: 'Lijn', vlak: 'Vlak', rechthoek: 'Rechthoek'
 
 // Naam: leeg = de elementnaam staat er grijs in. Bewaart na een korte pauze of bij Enter/verlaten.
 function NaamVeld({ waarde, placeholder, uitgeschakeld, onBewaar }) {
+  // Hoort bij één item (key = item-id): wisselt de selectie, dan gaat wat nog openstaat naar het vorige item.
   const [w, setW] = useState(waarde ?? '');
   const t = useRef(null);
-  useEffect(() => { setW(waarde ?? ''); }, [waarde]);
-  const bewaar = (v) => { clearTimeout(t.current); if ((v || '') !== (waarde || '')) onBewaar(v.trim() || null); };
+  const open = useRef(null); // getypt maar nog niet bewaard
+  const bewaard = useRef(waarde ?? '');
+  const schrijf = useRef(onBewaar); schrijf.current = onBewaar;
+  // Waarde van buitenaf enkel overnemen als je niet aan het typen bent (anders springt het veld terug naar een half bewaarde naam).
+  useEffect(() => { bewaard.current = waarde ?? ''; if (open.current == null) setW(waarde ?? ''); }, [waarde]);
+  const bewaar = (v) => { clearTimeout(t.current); t.current = null; open.current = null; if ((v || '') !== (bewaard.current || '')) { bewaard.current = v || ''; schrijf.current(v.trim() || null); } };
+  useEffect(() => () => { clearTimeout(t.current); if (open.current != null) bewaar(open.current); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return <input className="fm-naam" value={w} placeholder={placeholder} disabled={uitgeschakeld} aria-label="Naam"
-    onChange={(e) => { setW(e.target.value); clearTimeout(t.current); t.current = setTimeout(() => bewaar(e.target.value), 700); }}
-    onBlur={() => bewaar(w)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setW(waarde ?? ''); }} />;
+    onChange={(e) => { const v = e.target.value; setW(v); open.current = v; clearTimeout(t.current); t.current = setTimeout(() => bewaar(v), 700); }}
+    onBlur={() => { if (open.current != null) bewaar(open.current); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { clearTimeout(t.current); open.current = null; setW(waarde ?? ''); } }} />;
 }
 
 // Een keuzelijst die opent onder het veld (sluit bij klik ernaast of Escape). Zelfde look als een gewone select.
@@ -382,7 +388,7 @@ export function PaneelKop({ std = null, item, el, elementen, lagen, fasen, items
     <div className="fm-paneelkop2">
       <div className="fm-naamrij">
         <span className="l">{naamLabel}</span>
-        <NaamVeld waarde={item.naam} placeholder={el?.naam || SOORT[item.soort] || ''} uitgeschakeld={ro} onBewaar={(v) => onWijzig({ naam: v })} />
+        <NaamVeld key={item.id} waarde={item.naam} placeholder={el?.naam || SOORT[item.soort] || ''} uitgeschakeld={ro} onBewaar={(v) => onWijzig({ naam: v })} />
       </div>
       <ElementKeuze item={item} el={el} elementen={elementen} uitgeschakeld={ro} onWissel={onWissel} />
       <LaagKiezer lagen={lagen} laagId={item.laag_id} uitgeschakeld={ro} onWijzig={(id) => onWijzig({ laag_id: id })} />

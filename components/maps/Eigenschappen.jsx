@@ -23,7 +23,7 @@ import { trapKeuze } from './tekening';
 import { heeftModule } from './merk';
 import { LaagOpties } from './laagOpties';
 import { vraagTekst } from './dialoog';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { parcoursKant, andereKant, pootjesKant } from './hekzijde';
 import { isDeurElement, isPoortElement, deurLijnId, deurBreedte, schuifOpening, deurPlaats } from './deur';
 import { afstandVan, effectieveStijl, tekeningZijdig, maten, matenTekst, modules, KLEUREN, VULLINGEN, toebehorenTelling, toebehorenVan, toebehorenInst, driehoekPlekken, nadenVan, doekRuns, overlapVan, overlapKanten, overlapLangs, padMaat, isRijpad, bochtStraal, verspringVan, heeftFracties, fractiesVan, toegelatenFracties, fractieVan, rijenVan, isTotem, isPaneel, isVlag, isVlagHek, isFrame, isDrape, totemPanelen, TOTEM_ZIJDEN, herkomstVan, trussDoek, zijdenVan, moduleMaat, hellingVan, inBanen, tentVloerItem, hulpKleur, toebehorenNaam, VOERTUIGKLEUREN , lintMeter, isHekElement , openingenVanItem } from './stijl';
@@ -64,35 +64,62 @@ const SOORT = { punt: 'Punt', lijn: 'Lijn', vlak: 'Vlak', rechthoek: 'Rechthoek'
 
 // Invoerveld dat meteen (na een korte pauze in het typen) toepast, en ook bij
 // Enter of bij het verlaten van het veld.
+// Welk item (of plan) het paneel toont: wisselt de selectie, dan bewaart een veld wat nog openstaat
+// voor het vorige item en toont het daarna de waarde van het nieuwe.
+const VeldBron = createContext(null);
+
 function Veld({ label, waarde, onBewaar, soort = 'text', uitgeschakeld, eenheid, rijen, ...rest }) {
   // Getallen tonen met een komma, zoals overal in de tekst (6,06 in plaats van 6.06); typen mag met punt of komma.
   const toon = (x) => (soort === 'number' && x !== '' && x != null ? String(x).replace('.', ',') : x ?? '');
+  const bron = useContext(VeldBron);
   const [w, setW] = useState(toon(waarde));
   const timer = useRef(null);
+  const veld = useRef(null);
   const bewaardRef = useRef(waarde);
-  useEffect(() => { bewaardRef.current = waarde; if (!timer.current) setW(toon(waarde)); }, [waarde]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const bewaar = (v = w, opBlur = true) => {
+  // Het item waarvoor getypt wordt: zo komt wat je typt nooit bij een ander item terecht als de selectie intussen wisselt.
+  const doel = useRef(null);
+  const open = useRef(null); // tekst die nog niet bewaard is
+  const bewaarNu = (v, opBlur, naar) => {
     clearTimeout(timer.current); timer.current = null;
-    if (String(v).replace(',', '.') === String(bewaardRef.current ?? '').replace(',', '.')) return;
+    const schrijf = naar || doel.current || onBewaar;
+    if (String(v).replace(',', '.') === String(bewaardRef.current ?? '').replace(',', '.')) { open.current = null; return; }
     if (soort === 'number') {
       const t = String(v).replace(',', '.').trim();
-      if (t === '') { if (opBlur) { bewaardRef.current = ''; onBewaar(0); } return; }
+      if (t === '') { if (opBlur) { bewaardRef.current = ''; open.current = null; schrijf(0); } return; }
       const n = Number(t);
-      if (Number.isFinite(n)) { bewaardRef.current = n; onBewaar(n); } else if (opBlur) setW(toon(waarde));
-    } else { bewaardRef.current = v; onBewaar(v); }
+      if (Number.isFinite(n)) { bewaardRef.current = n; open.current = null; schrijf(n); } else if (opBlur) setW(toon(waarde));
+    } else { bewaardRef.current = v; open.current = null; schrijf(v); }
   };
+  // Andere selectie: wat nog openstaat naar het vorige item, dan de nieuwe waarde tonen.
+  const vorigeBron = useRef(bron);
+  useEffect(() => {
+    if (vorigeBron.current === bron) return;
+    vorigeBron.current = bron;
+    if (open.current != null && doel.current) bewaarNu(open.current, true, doel.current);
+    clearTimeout(timer.current); timer.current = null; open.current = null; doel.current = null;
+    bewaardRef.current = waarde; setW(toon(waarde));
+  }, [bron]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Nieuwe waarde van buitenaf (ongedaan maken, iemand anders): enkel overnemen als je niet aan het typen bent,
+  // anders springt het veld terug naar wat halverwege al bewaard was.
+  useEffect(() => {
+    bewaardRef.current = waarde;
+    const typt = open.current != null || (veld.current && document.activeElement === veld.current && timer.current);
+    if (!typt) setW(toon(waarde));
+  }, [waarde]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { clearTimeout(timer.current); if (open.current != null && doel.current) { const v = open.current; open.current = null; bewaarNu(v, true, doel.current); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const props = {
-    value: w, disabled: uitgeschakeld,
+    ref: veld, value: w, disabled: uitgeschakeld,
     onChange: (e) => {
       const v = e.target.value;
-      setW(v);
+      setW(v); open.current = v;
+      if (!doel.current) doel.current = onBewaar;
       clearTimeout(timer.current);
       // Getallen snel, tekst iets later (minder tussenstappen in Ongedaan maken).
-      timer.current = setTimeout(() => bewaar(v, false), soort === 'number' ? 450 : 700);
+      timer.current = setTimeout(() => bewaarNu(v, false), soort === 'number' ? 450 : 700);
     },
-    onBlur: () => bewaar(w, true),
-    onKeyDown: (e) => { if (e.key === 'Enter' && !rijen) { e.currentTarget.blur(); } if (e.key === 'Escape') { setW(toon(waarde)); } },
+    onFocus: () => { doel.current = onBewaar; },
+    onBlur: () => { bewaarNu(w, true); doel.current = null; },
+    onKeyDown: (e) => { if (e.key === 'Enter' && !rijen) { e.currentTarget.blur(); } if (e.key === 'Escape') { clearTimeout(timer.current); timer.current = null; open.current = null; setW(toon(waarde)); } },
     ...rest,
   };
   return (
@@ -155,6 +182,10 @@ export function magBinnenplan(item, el) {
 }
 
 export default function Eigenschappen(props) {
+  return <VeldBron.Provider value={props.item?.id || 'plan'}><EigenschappenInhoud {...props} /></VeldBron.Provider>;
+}
+
+function EigenschappenInhoud(props) {
   const { item, groepNaam = '', onGroepNaam = () => {}, groepAantal = 0, binnenplan = null, plan, lagen, fasen, elementen, doeken: alleDoeken = [], doekPenseel = null, onDoekPenseel = () => {}, elementenMap, lagenMap, items, schrijven,
     onWijzig, onStijl, onGeometrie, onDupliceer, onVerwijder, onRaster, onLangsLijn, onUitsparing = null, onUittekenen = null, onAlsElement, onPlan, onZoom, onKabel, onActie, gekopieerdeStijl, plannen, fotos, uitgebreid = true, snelstijlen = [], vast = [], onMenu = null, iso = false, onKiesItem = null } = props;
   const dragerVanOntwerp = (d) => d?.eigenschappen?.drager || 'hek';
