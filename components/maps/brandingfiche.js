@@ -35,7 +35,7 @@ export function ficheRijen(it, el, elementenMap) {
   });
   const st = v.stelling;
   if (st) [st, ...(st.delen || [])].forEach((dl, di) => (dl.doeken || []).forEach((d, k) => { for (const kant of ['voor', 'achter']) if (d[kant]) r.push({ plek: `${di ? `Deel ${di + 1} · ` : ''}Doek ${k + 1}`, kant: KANT[kant], id: d[kant], n: 1 }); }));
-  return r.map((x) => { const d = elementenMap.get(x.id); return { ...x, naam: d?.naam || 'Onbekend ontwerp', maat: x.maat || d?.eigenschappen?.afmeting || '', beeld: d?.eigenschappen?.beeld || null, kleur: d ? doekKleur(d) : '#98A2B3' }; });
+  return r.map((x) => { const d = elementenMap.get(x.id); return { ...x, naam: d?.naam || 'Onbekend ontwerp', maat: d?.eigenschappen?.afmeting || x.maat || '', frame: x.maat || '', beeld: d?.eigenschappen?.beeld || null, kleur: d ? doekKleur(d) : '#98A2B3' }; });
 }
 
 // Sleutel van een rij voor 'gehangen' (velden.branding_klaar).
