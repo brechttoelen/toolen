@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Info from './info';
 import { Chips } from './paneelstijl';
+import { zetKlembord, klembord } from './klembord';
 import { schaalConcept, primitieven, kaderVan, LETTERS, letterOp, PICTOS, nieuwId, cm, afmetingTekst, leesAfstand, maatLengte, STATUSSEN, CONCEPT_FONT, lettergrootte } from './conceptdoek';
 
 const r4 = (v) => Math.round(v * 10000) / 10000;
@@ -85,6 +86,19 @@ export default function ConceptOntwerper({ doelMaat = null, titel = 'Concept', c
   const maat = sel?.startsWith('m:') ? (c.maten || []).find((m) => `m:${m.id}` === sel) : null;
   const weg = () => { if (item) { zet({ ...c, items: c.items.filter((x) => x.id !== item.id) }); setSel(null); } else if (maat) { zet({ ...c, maten: c.maten.filter((m) => m.id !== maat.id) }); setSel(null); } };
   const dupliceer = () => { if (!item) return; const n = { ...item, id: nieuwId(), x: opCm(item.x + 0.1), y: opCm(item.y + 0.1) }; zet({ ...c, items: [...c.items, n] }); setSel(n.id); };
+  // Kopiëren en plakken, ook naar een ander concept (het klembord van de bouwers). Plakken op dezelfde plek
+  // in een ander concept, anders 5 cm verschoven; wat buiten het doek valt, schuift erin.
+  const kopieer = (knip = false) => { if (!item) return; zetKlembord({ soort: 'conceptitem', item, van: c }); if (knip) weg(); };
+  const plak = () => {
+    const kb = klembord('conceptitem'); if (!kb) return;
+    const zelfde = kb.van === c || c.items.some((x) => x.id === kb.item.id);
+    let n = { ...kb.item, id: nieuwId() };
+    if (zelfde) n = { ...n, x: opCm(n.x + 0.05), y: opCm(n.y + 0.05) };
+    const k2 = kaderVan(n); const dx = Math.min(0, c.W - (k2.x + k2.w)) - Math.min(0, k2.x); const dy = Math.min(0, c.H - (k2.y + k2.h)) - Math.min(0, k2.y);
+    n = { ...n, x: opCm(n.x + dx), y: opCm(n.y + dy) };
+    zet({ ...c, items: [...c.items, n] }); setSel(n.id); setTool('selecteer');
+    zetKlembord({ ...kb, item: n, van: c }); // nog eens plakken = weer 5 cm verder
+  };
   const volgorde = (naarVoor) => { if (!item) return; const rest = c.items.filter((x) => x.id !== item.id); zet({ ...c, items: naarVoor ? [...rest, item] : [item, ...rest] }); };
 
   // Toetsen
@@ -97,6 +111,9 @@ export default function ConceptOntwerper({ doelMaat = null, titel = 'Concept', c
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) opnieuw(); else terug(); return; }
       if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); dupliceer(); return; }
+      if (mod && e.key.toLowerCase() === 'c') { if (item) { e.preventDefault(); kopieer(); } return; }
+      if (mod && e.key.toLowerCase() === 'x') { if (item) { e.preventDefault(); kopieer(true); } return; }
+      if (mod && e.key.toLowerCase() === 'v') { if (klembord('conceptitem')) { e.preventDefault(); plak(); } return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); weg(); return; }
       if (item && e.key.startsWith('Arrow')) { e.preventDefault(); const s = e.shiftKey ? 0.1 : 0.01; const d = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key]; zetItem(item.id, { x: opCm(item.x + d[0]), y: opCm(item.y + d[1]) }); return; }
       if (!mod && TOETS[e.key.toLowerCase()]) { setTool(TOETS[e.key.toLowerCase()]); }
@@ -258,7 +275,8 @@ export default function ConceptOntwerper({ doelMaat = null, titel = 'Concept', c
           </div>
         </div>
         <div style={{ ...sectie, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          <button type="button" className="fm-knop klein" onClick={dupliceer}>Dupliceren</button>
+          <button type="button" className="fm-knop klein" onClick={() => kopieer()} title="Ctrl C">Kopiëren</button>
+          <button type="button" className="fm-knop klein" onClick={dupliceer} title="Ctrl D">Dupliceren</button>
           <button type="button" className="fm-knop klein" onClick={() => volgorde(true)}>Vooraan</button>
           <button type="button" className="fm-knop klein" onClick={() => volgorde(false)}>Achteraan</button>
           <button type="button" className="fm-knop klein" style={{ color: '#B4123A' }} onClick={weg}>Weg</button>
@@ -280,6 +298,7 @@ export default function ConceptOntwerper({ doelMaat = null, titel = 'Concept', c
           <button type="button" className="fm-knop" onClick={() => zet(schaalConcept(c, doelMaat.W, doelMaat.H, meeSchalen))}>Maat van het gekozen doek overnemen · {afmetingTekst(doelMaat.W, doelMaat.H)}</button>
         )}
       </div>
+      {klembord('conceptitem') && <div style={sectie}><button type="button" className="fm-knop" onClick={plak} title="Ctrl V">Plakken</button></div>}
       {tool === 'picto' && <div style={sectie}><div style={kopje}>Welke picto</div><Chips label="Picto" onWissel={(kk) => setPicto(kk)} opties={PICTOS.map((p) => ({ k: p.k, naam: p.naam, aan: picto === p.k }))} /><span className="fm-sub">Sleep op het doek, of klik voor een standaardmaat.</span></div>}
       <div style={sectie}>
         <div style={kopje}>Sjablonen<Info>Een beginopzet in de kleuren van het event. Wat er al op het doek staat, wordt vervangen.</Info></div>
