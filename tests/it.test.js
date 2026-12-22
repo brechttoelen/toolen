@@ -43,3 +43,11 @@ describe('IT', () => {
     expect(laatsteTechniek((id) => id !== 'stroom')).toBe('water');
   });
 });
+
+import { lijstUitPlan } from '../components/fiche/LeverficheDeel';
+describe('Materiaallijst uit het plan', () => {
+  it('maakt per netwerkbox regels en telt de rest per soort', () => {
+    const r = lijstUitPlan([pt('b', 'box', 0, 0, { nr: 3 }), pt('a', 'ap', 0.0001, 0), pt('c', 'camera', 0.0001, 0, { status: 'optie' }), { id: 'x', naam: 'Hek', element: 'Heras', geometrie: { type: 'Point', coordinates: [0, 0] } }]);
+    expect(r.map((x) => [x.wat, x.aantal, x.opmerking])).toEqual([['Netwerkbox', 1, ''], ['Access point', 1, ''], ['Camera', 0, '+ 1 optie'], ['Heras', 1, '']]);
+  });
+});

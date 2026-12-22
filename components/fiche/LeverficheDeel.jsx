@@ -8,6 +8,29 @@ import { sb } from '../maps/db';
 import { leverficheGroepen, eindeTekst, aantalTekst } from './bestelling';
 import './fiche.css';
 import { SkeletRijen } from '../Skelet';
+import { itBerekening, isIt } from '../maps/it';
+
+// Nog geen lijst in de fiche: wat van de leverancier op het plan staat. IT per netwerkbox, de rest per soort.
+export function lijstUitPlan(items = []) {
+  const rijen = [];
+  const it = items.filter(isIt);
+  const r = itBerekening(it);
+  r.boxen.forEach((b, i) => {
+    const nr = b.nr != null && b.nr !== '' ? b.nr : i + 1;
+    const plek = `${nr} · ${b.naam}`;
+    rijen.push({ wat: 'Netwerkbox', aantal: 1, locatie: plek, opmerking: [b.status === 'optie' ? 'Optie' : '', b.opmerking].filter(Boolean).join(' · ') });
+    if (b.aps) rijen.push({ wat: 'Access point', aantal: b.aps, locatie: plek, opmerking: '' });
+    const cams = b.cams.length - b.camOptie;
+    if (cams || b.camOptie) rijen.push({ wat: 'Camera', aantal: cams, locatie: plek, opmerking: b.camOptie ? `+ ${b.camOptie} optie` : '' });
+    if (b.kabel) rijen.push({ wat: 'Netwerkkabel (m)', aantal: b.kabel, locatie: plek, opmerking: '' });
+  });
+  if (r.zonder.aps) rijen.push({ wat: 'Access point', aantal: r.zonder.aps, locatie: 'Zonder netwerkbox', opmerking: '' });
+  if (r.zonder.cams.length) rijen.push({ wat: 'Camera', aantal: r.zonder.cams.length, locatie: 'Zonder netwerkbox', opmerking: '' });
+  const per = new Map();
+  for (const x of items.filter((y) => !isIt(y))) { const k = x.element || x.naam || 'Materiaal'; per.set(k, (per.get(k) || 0) + 1); }
+  for (const [wat, aantal] of [...per].sort((a, b) => a[0].localeCompare(b[0], 'nl'))) rijen.push({ wat, aantal, locatie: '', opmerking: '' });
+  return rijen;
+}
 
 
 export default function LeverficheDeel({ token }) {
@@ -25,10 +48,12 @@ export function DeelLijst({ token, deel }) {
   if (d === undefined) return <main className="pf-lf"><SkeletRijen rijen={8} kolommen={['1fr', '20%', 80]} /></main>;
   if (!d) return <main className="pf-lf"><p>Dit onderdeel is niet beschikbaar.</p></main>;
   if (!d.leverancier) return <main className="pf-lf"><p>Er is nog geen leverancier gekozen voor deze lijst.</p></main>;
+  const leeg = !Array.isArray(d.lijst) || !d.lijst.length;
+  if (leeg && Array.isArray(d.uit_plan) && d.uit_plan.length) return <LeverficheInhoud d={{ ...d, lijst: lijstUitPlan(d.uit_plan), lijst_op: null }} titel="Materiaallijst" uitPlan />;
   return <LeverficheInhoud d={d} titel="Materiaallijst" />;
 }
 
-export function LeverficheInhoud({ d, titel = 'Leverfiche' }) {
+export function LeverficheInhoud({ d, titel = 'Leverfiche', uitPlan = false }) {
   const plan = { naam: d.plan, wedstrijd_van: d.wedstrijd_van, wedstrijd_tot: d.wedstrijd_tot };
   const van = d.wedstrijd_van ? new Date(`${d.wedstrijd_van}T12:00:00`).toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const stand = d.lijst_op ? new Date(d.lijst_op).toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
@@ -66,7 +91,7 @@ export function LeverficheInhoud({ d, titel = 'Leverfiche' }) {
           </section>
         ))}
       </>)}
-      <p className="pf-stil pf-klein">Deze pagina toont de lijst zoals ze laatst in de fiche van de organisator stond.</p>
+      <p className="pf-stil pf-klein">{uitPlan ? 'Deze lijst volgt uit wat op het plan staat.' : 'Deze pagina toont de lijst zoals ze laatst in de fiche van de organisator stond.'}</p>
     </main>
   );
 }
