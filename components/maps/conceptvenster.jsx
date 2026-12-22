@@ -51,6 +51,7 @@ export async function bewaarConcept({ d = null, concept, naam, status = 'concept
 
 // De ontwerper openen voor een nieuw of bestaand concept en bewaren.
 export function ConceptVenster({ d = null, afmeting = null, naam = '', drager = 'hek', eventId = null, onKlaar, onSluit }) {
+  // afmeting = de maat van het doek waar je vandaan komt (bouwer): een nieuw concept start erop, een bestaand kan ze overnemen.
   const ev = eventId || d?.event_id || null;
   const { kleuren, bewaarKleuren } = useHuisstijl(ev);
   const [bezig, setBezig] = useState(''); const [fout, setFout] = useState('');
@@ -60,17 +61,17 @@ export function ConceptVenster({ d = null, afmeting = null, naam = '', drager = 
     try { const r = await bewaarConcept({ d, concept, naam: n, status, drager: d ? (d.eigenschappen?.drager || 'hek') : drager, eventId: ev }); setBezig(''); onKlaar?.(r); }
     catch (e) { setFout(foutTekst(e)); setBezig(''); }
   };
-  return <Ontwerper titel={d ? 'Concept bewerken' : 'Nieuw concept'} concept={start} naam={d?.naam || naam} status={d?.eigenschappen?.concept_status || 'concept'} kleuren={kleuren} onKleuren={ev ? bewaarKleuren : null} onBewaar={bewaar} onSluit={onSluit} bezig={bezig} fout={fout} />;
+  return <Ontwerper doelMaat={afmeting ? maatUit(afmeting, null) : null} titel={d ? 'Concept bewerken' : 'Nieuw concept'} concept={start} naam={d?.naam || naam} status={d?.eigenschappen?.concept_status || 'concept'} kleuren={kleuren} onKleuren={ev ? bewaarKleuren : null} onBewaar={bewaar} onSluit={onSluit} bezig={bezig} fout={fout} />;
 }
 
 // Knop "Concept bewerken" bij een doek met een concept.
-export function ConceptBewerkKnop({ d, schrijven = true, klein = true, tekst = 'Concept bewerken', onKlaar = null }) {
+export function ConceptBewerkKnop({ d, schrijven = true, klein = true, tekst = 'Concept bewerken', afmeting = null, onKlaar = null }) {
   const [open, setOpen] = useState(false);
   if (!isConcept(d) || !schrijven) return null;
   return (
     <>
       <button type="button" className={`fm-knop${klein ? ' klein' : ''}`} onClick={(e) => { e.stopPropagation(); setOpen(true); }}>{tekst}</button>
-      {open && <ConceptVenster d={d} onSluit={() => setOpen(false)} onKlaar={(r) => { setOpen(false); onKlaar?.(r); }} />}
+      {open && <ConceptVenster d={d} afmeting={afmeting} onSluit={() => setOpen(false)} onKlaar={(r) => { setOpen(false); onKlaar?.(r); }} />}
     </>
   );
 }

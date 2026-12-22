@@ -47,6 +47,19 @@ export function standaardKleuren(ev, huisstijl) {
   return [...new Set([...l, '#FFFFFF', '#101828'].map((k) => String(k).toUpperCase()))];
 }
 
+// Andere maat. mee = de inhoud schuift en schaalt mee (tekst en picto's met de kleinste factor, rond hun plaats).
+export function schaalConcept(c, W, H, mee = true) {
+  if (!mee) return { ...c, W, H };
+  const sx = W / c.W; const sy = H / c.H; const s = Math.min(sx, sy);
+  const items = (c.items || []).map((it) => {
+    if (it.soort === 'tekst') return { ...it, x: r4(it.x * sx), y: r4(it.y * sy), ch: r4((Number(it.ch) || letterOp(it.letter).ch) * s) };
+    if (it.soort === 'picto') { const z = Math.min(it.w, it.h) * s; const cx = (it.x + it.w / 2) * sx; const cy = (it.y + it.h / 2) * sy; return { ...it, x: r4(cx - z / 2), y: r4(cy - z / 2), w: r4(z), h: r4(z) }; }
+    return { ...it, x: r4(it.x * sx), y: r4(it.y * sy), w: r4(it.w * sx), h: r4(it.h * sy) };
+  });
+  const maten = (c.maten || []).map((m) => ({ ...m, a: [r4(m.a[0] * sx), r4(m.a[1] * sy)], b: [r4(m.b[0] * sx), r4(m.b[1] * sy)] }));
+  return { ...c, W, H, items, maten };
+}
+
 export function leegConcept(W, H, kleuren = []) {
   return { v: 1, W, H, bleed: 0.03, achtergrond: kleuren[0] || '#FFFFFF', items: [], maten: [] };
 }

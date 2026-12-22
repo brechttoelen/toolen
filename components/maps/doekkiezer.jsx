@@ -95,7 +95,7 @@ export function DoekTegels({ doeken = [], drager = null, afmeting = null, waarde
                 <b>{d.naam}</b>
                 <small>{[b.naam, d.eigenschappen?.afmeting, isConcept(d) ? 'concept' : null, n != null ? (n ? `${n}× op plan` : 'niet gebruikt') : null].filter(Boolean).join(' · ')}</small>
               </button>
-              {isConcept(d) && schrijven && <span style={{ position: 'absolute', top: 4, right: 4 }}><ConceptBewerkKnop d={d} tekst="Bewerken" /></span>}
+              {isConcept(d) && schrijven && <span style={{ position: 'absolute', top: 4, right: 4 }}><ConceptBewerkKnop d={d} tekst="Bewerken" afmeting={afmeting} /></span>}
             </div>
           );
         })}
@@ -123,7 +123,7 @@ export function DoekKnop({ doeken = [], waarde = null, drager = null, afmeting =
         <span className="tekst"><b>{d ? d.naam : waarde ? 'Onbekend doek' : geenLabel}</b>{d && <small>{[bereikVan(d, ik, ev).naam, d.eigenschappen?.afmeting].filter(Boolean).join(' · ')}</small>}</span>
         {schrijven && <span className="actie">{d ? 'Wijzigen' : 'Kiezen'}</span>}
       </button>
-      {d && isConcept(d) && <ConceptBewerkKnop d={d} schrijven={schrijven} />}
+      {d && isConcept(d) && <ConceptBewerkKnop d={d} schrijven={schrijven} afmeting={afmeting} />}
       {open && typeof document !== 'undefined' && createPortal(
         <div className="fm fm-appdialoog-achter" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
           <div className="fm-appdialoog fm-dk-venster" role="dialog" aria-modal="true" aria-label={titel}>

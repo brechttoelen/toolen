@@ -178,6 +178,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
   const kw = Math.PI / 2; const hoekBij = ((stukken.some((x) => !x.op) ? ((A.a0 % kw) + kw) % kw : 0) - A.a0) * (180 / Math.PI);
   const selSet = new Set(sel); const selI = stukken.filter((x) => selSet.has(x.lijn)).map((x) => x.i);
   const dk = selDoek ? doekLijst.find((d) => d.id === selDoek) : null; const dkNu = selDoek ? doekenNu.find((d) => d.id === selDoek) : null;
+  const dkAfm = dkNu ? `${Math.round((dkNu.s1 - dkNu.s0) * 100)} × ${Math.round((dkNu.z1 - dkNu.z0) * 100)} cm` : null; // maat van het gekozen doek, voor een concept
   // Doek onder de gekozen liggers: ze moeten op één rij liggen.
   const rijVan = (lijst) => {
     if (!lijst.length) return null; const es = lijst.map(uitSleutel); const a = es[0].a; if (a === 'z' || !es.every((e) => e.a === a && e.q[2] === es[0].q[2] && e.q[a === 'x' ? 1 : 0] === es[0].q[a === 'x' ? 1 : 0])) return null;
@@ -252,7 +253,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
           {scherm === 'branding' && <>
             <div className="fm-kop">Ontwerpen</div>
             <div className="fm-sub">Kies een ontwerp en klik een ligger<Info>Kies een ontwerp (of Wit canvas om enkel de maat te reserveren) en klik in beeld op een ligger: het doek komt eronder, tot de ligger eronder of de vloer. Shift + klik = één doek over de hele lijn. Klik een doek in beeld of in de lijst rechts om het bij te stellen.</Info></div>
-            <DoekTegels strook doeken={ontwerpen} drager="truss" waarde={ontw || null} planId={it.plan_id} schrijven={schrijven} geenLabel="Wit canvas" onKies={(id) => setOntw(id || '')} />
+            <DoekTegels strook doeken={ontwerpen} drager="truss" afmeting={dkAfm} waarde={ontw || null} planId={it.plan_id} schrijven={schrijven} geenLabel="Wit canvas" onKies={(id) => setOntw(id || '')} />
           </>}
           {scherm === 'nakijken' && <>
             <div className="fm-kop">Nakijken</div>
@@ -338,7 +339,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
                 <div className="fm-segment fm-ws-tabs" role="group" aria-label="Kant">
                   {[['voor', 'Voorkant'], ['achter', 'Achterkant']].map(([k, n]) => <button key={k} className={doekKant === k ? 'aan' : ''} onClick={() => setDoekKant(k)}>{n}</button>)}
                 </div>
-                <DoekKnop doeken={ontwerpen} waarde={dk[doekKant] || null} drager="truss" afmeting={dkNu ? `${Math.round((dkNu.s1 - dkNu.s0) * 100)} × ${Math.round((dkNu.z1 - dkNu.z0) * 100)} cm` : null} planId={it.plan_id} schrijven={schrijven} titel={`Ontwerp voor de ${doekKant === 'achter' ? 'achterkant' : 'voorkant'}`} geenLabel="Geen ontwerp" onKies={(id) => zet({ [doekKant]: id || null })} />
+                <DoekKnop doeken={ontwerpen} waarde={dk[doekKant] || null} drager="truss" afmeting={dkAfm} planId={it.plan_id} schrijven={schrijven} titel={`Ontwerp voor de ${doekKant === 'achter' ? 'achterkant' : 'voorkant'}`} geenLabel="Geen ontwerp" onKies={(id) => zet({ [doekKant]: id || null })} />
                 <div className="fm-segment fm-ws-tabs" role="group" aria-label="Plaatsing van het ontwerp">
                   {PLAATSINGEN.map(([k, n, tp]) => <button key={k} disabled={!schrijven} title={tp} className={(dk.plaatsing || 'vullen') === k ? 'aan' : ''} onClick={() => zet({ plaatsing: k === 'vullen' ? null : k })}>{n}</button>)}
                 </div>

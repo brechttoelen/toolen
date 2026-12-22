@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Info from './info';
 import { Chips } from './paneelstijl';
-import { primitieven, kaderVan, LETTERS, letterOp, PICTOS, nieuwId, cm, afmetingTekst, leesAfstand, maatLengte, STATUSSEN, CONCEPT_FONT, lettergrootte } from './conceptdoek';
+import { schaalConcept, primitieven, kaderVan, LETTERS, letterOp, PICTOS, nieuwId, cm, afmetingTekst, leesAfstand, maatLengte, STATUSSEN, CONCEPT_FONT, lettergrootte } from './conceptdoek';
 
 const r4 = (v) => Math.round(v * 10000) / 10000;
 const opCm = (v) => Math.round(v * 100) / 100; // naar de cm afronden
@@ -57,7 +57,7 @@ function PrimSvg({ p }) {
   return null;
 }
 
-export default function ConceptOntwerper({ titel = 'Concept', concept: c0, naam: naam0 = '', status: status0 = 'concept', kleuren: kleuren0 = [], onKleuren = null, onBewaar, onSluit, bezig = '', fout = '', metNaam = true }) {
+export default function ConceptOntwerper({ doelMaat = null, titel = 'Concept', concept: c0, naam: naam0 = '', status: status0 = 'concept', kleuren: kleuren0 = [], onKleuren = null, onBewaar, onSluit, bezig = '', fout = '', metNaam = true }) {
   const [c, setC] = useState(c0);
   const [naam, setNaam] = useState(naam0);
   const [status, setStatus] = useState(status0);
@@ -67,6 +67,7 @@ export default function ConceptOntwerper({ titel = 'Concept', concept: c0, naam:
   const [picto, setPicto] = useState('ehbo');
   const [sel, setSel] = useState(null); // id van een item of `m:<id>` voor een maatlijn
   const [toonMaten, setToonMaten] = useState(true);
+  const [meeSchalen, setMeeSchalen] = useState(true);
   const [sleep, setSleep] = useState(null); // tijdelijk: nieuw kader of maatlijn
   const [gewijzigd, setGewijzigd] = useState(false);
   const terugL = useRef([]); const vooruitL = useRef([]);
@@ -269,7 +270,15 @@ export default function ConceptOntwerper({ titel = 'Concept', concept: c0, naam:
         <b style={{ fontSize: 15 }}>Doek · {afmetingTekst(c.W, c.H)}</b>
         <div style={kopje}>Achtergrond</div>
         {kleurKnoppen(c.achtergrond, (kl) => zet({ ...c, achtergrond: kl }))}
-        <div style={rasterVelden}>{veld('Bleed', c.bleed || 0, (v) => zet({ ...c, bleed: Math.max(0, Math.min(0.2, v)) }))}</div>
+        <div style={rasterVelden}>
+          {veld('Breedte', c.W, (v) => zet(schaalConcept(c, Math.max(0.1, v), c.H, meeSchalen)))}
+          {veld('Hoogte', c.H, (v) => zet(schaalConcept(c, c.W, Math.max(0.1, v), meeSchalen)))}
+          {veld('Bleed', c.bleed || 0, (v) => zet({ ...c, bleed: Math.max(0, Math.min(0.2, v)) }))}
+        </div>
+        <button type="button" role="switch" aria-checked={meeSchalen} className="fm-schakel" onClick={() => setMeeSchalen(!meeSchalen)}><span className="tekst">Inhoud mee schalen<small>Bij een andere maat schuift en schaalt alles mee</small></span><span className="pil" aria-hidden="true"><span className="bol" /></span></button>
+        {doelMaat && (Math.abs(doelMaat.W - c.W) > 0.005 || Math.abs(doelMaat.H - c.H) > 0.005) && (
+          <button type="button" className="fm-knop" onClick={() => zet(schaalConcept(c, doelMaat.W, doelMaat.H, meeSchalen))}>Maat van het gekozen doek overnemen · {afmetingTekst(doelMaat.W, doelMaat.H)}</button>
+        )}
       </div>
       {tool === 'picto' && <div style={sectie}><div style={kopje}>Welke picto</div><Chips label="Picto" onWissel={(kk) => setPicto(kk)} opties={PICTOS.map((p) => ({ k: p.k, naam: p.naam, aan: picto === p.k }))} /><span className="fm-sub">Sleep op het doek, of klik voor een standaardmaat.</span></div>}
       <div style={sectie}>
@@ -293,20 +302,21 @@ export default function ConceptOntwerper({ titel = 'Concept', concept: c0, naam:
     </>);
   };
 
+  const kopKnop = { height: 34, padding: '0 14px', border: '1px solid #475467', background: '#1D2939', color: '#fff', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', boxSizing: 'border-box' };
   if (typeof document === 'undefined') return null;
   return createPortal(
     <div className="fm" data-concept-ontwerper="" style={{ position: 'fixed', inset: 0, zIndex: 3000, background: '#F4F5F7', display: 'flex', flexDirection: 'column', color: '#101828' }}>
-      <div style={{ height: 52, background: '#0B1220', color: '#fff', display: 'flex', alignItems: 'center', gap: 12, padding: '0 16px', flexShrink: 0 }}>
+      <div style={{ height: 56, background: '#0B1220', color: '#fff', display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px', flexShrink: 0 }}>
         <b style={{ fontSize: 15 }}>{titel}</b>
-        {metNaam && <input aria-label="Naam" value={naam} onChange={(e) => { setNaam(e.target.value); setGewijzigd(true); }} placeholder="Naam van het concept" style={{ height: 32, minWidth: 260, border: '1px solid #475467', background: '#1D2939', color: '#fff', padding: '0 10px', font: 'inherit', fontSize: 14 }} />}
+        {metNaam && <input aria-label="Naam" value={naam} onChange={(e) => { setNaam(e.target.value); setGewijzigd(true); }} placeholder="Naam van het concept" style={{ height: 34, boxSizing: 'border-box', minWidth: 260, border: '1px solid #475467', background: '#1D2939', color: '#fff', padding: '0 10px', font: 'inherit', fontSize: 14 }} />}
         <span style={{ fontSize: 13, color: '#C7CDD6' }}>{afmetingTekst(c.W, c.H)} · bleed {cm(c.bleed || 0)} cm</span>
         <span style={{ flex: 1 }} />
-        <select aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setGewijzigd(true); }} style={{ height: 32, background: '#1D2939', color: '#fff', border: '1px solid #475467', font: 'inherit', fontSize: 13 }}>
+        <select aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setGewijzigd(true); }} style={{ ...kopKnop, padding: '0 8px', minWidth: 170 }}>
           {STATUSSEN.map(([kk, n]) => <option key={kk} value={kk}>{n}</option>)}
         </select>
-        <button type="button" className="fm-knop klein" onClick={terug} disabled={!terugL.current.length} title="Ongedaan maken (Ctrl Z)">Terug</button>
-        <button type="button" className="fm-knop klein" onClick={() => { if (gewijzigd && !window.confirm('Sluiten zonder te bewaren?')) return; onSluit(); }}>Annuleren</button>
-        <button type="button" className="fm-knop klein rood" disabled={!!bezig || (metNaam && !naam.trim())} onClick={() => onBewaar({ concept: c, naam: naam.trim(), status })}>{bezig || 'Bewaren'}</button>
+        <button type="button" style={{ ...kopKnop, opacity: terugL.current.length ? 1 : 0.45 }} onClick={terug} disabled={!terugL.current.length} title="Ongedaan maken (Ctrl Z)">Ongedaan maken</button>
+        <button type="button" style={kopKnop} onClick={() => { if (gewijzigd && !window.confirm('Sluiten zonder te bewaren?')) return; onSluit(); }}>Annuleren</button>
+        <button type="button" style={{ ...kopKnop, background: '#fff', color: '#0B1220', borderColor: '#fff', opacity: bezig || (metNaam && !naam.trim()) ? 0.5 : 1 }} disabled={!!bezig || (metNaam && !naam.trim())} onClick={() => onBewaar({ concept: c, naam: naam.trim(), status })}>{bezig || 'Bewaren'}</button>
       </div>
       {fout && <div className="fm-melding fout" style={{ margin: 8 }}>{fout}</div>}
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>

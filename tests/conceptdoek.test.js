@@ -36,3 +36,15 @@ describe('Conceptdoek', () => {
     expect(doc.getNumberOfPages()).toBe(3);
   });
 });
+
+import { schaalConcept } from '../components/maps/conceptdoek';
+describe('Concept naar een andere maat', () => {
+  it('schaalt de inhoud mee, picto blijft vierkant', () => {
+    const c = { ...leegConcept(2, 2), items: [{ id: 'v', soort: 'vlak', x: 1, y: 1, w: 1, h: 1, kleur: '#000' }, { id: 'p', soort: 'picto', naam: 'ehbo', x: 0, y: 0, w: 1, h: 1, kleur: '#000' }, { id: 't', soort: 'tekst', x: 1, y: 1, tekst: 'A', ch: 0.2, letter: 'titel' }], maten: [{ id: 'm', a: [0, 0], b: [2, 0] }] };
+    const n = schaalConcept(c, 4, 1);
+    expect(n.items[0]).toMatchObject({ x: 2, y: 0.5, w: 2, h: 0.5 });
+    expect(n.items[1].w).toBe(n.items[1].h); expect(n.items[1].w).toBe(0.5);
+    expect(n.items[2].ch).toBe(0.1); expect(n.maten[0].b).toEqual([4, 0]);
+    expect(schaalConcept(c, 4, 1, false).items[0]).toEqual(c.items[0]);
+  });
+});
