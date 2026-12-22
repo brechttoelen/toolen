@@ -325,7 +325,7 @@ export default function TentDrieGL({ prims, kies = null, drop = null, sleepInter
     a.teken();
   }, [klaar, prims]); // eslint-disable-line react-hooks/exhaustive-deps
   // Luchtfoto van de plek onder de constructie (kaart = { o: [lengte, breedte] } van de eerste ankerpunt).
-  const [foto0, setFoto] = useState(() => (kaart ? kaartOnderAan() : false)); const foto = fotoAan == null ? foto0 : fotoAan; // fotoAan: de bouwer beslist (eigen knop) const [fotoStaat, setFotoStaat] = useState('');
+  const [foto0, setFoto] = useState(() => (kaart ? kaartOnderAan() : false)); const foto = fotoAan == null ? foto0 : fotoAan; /* fotoAan: de bouwer beslist (eigen knop) */ const [fotoStaat, setFotoStaat] = useState('');
   useEffect(() => {
     const a = api.current; if (!klaar || !a) return;
     const weg0 = () => { if (a.foto) { a.scene.remove(a.foto); a.foto.traverse((o) => { o.material?.map?.dispose(); o.material?.dispose(); o.geometry?.dispose(); }); a.foto = null; } a.scene.children.forEach((o) => { if (o.name === 'raster') o.visible = true; }); a.teken(); };
