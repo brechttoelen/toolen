@@ -122,7 +122,7 @@ export default function BrandingPaneel({ plan, items, doeken, elementenMap, schr
         {isConcept(d) && (
           <span className="fm-ontwerp-extra">
             <span className="fm-sub">{statusNaam(d.eigenschappen.concept_status)}</span>
-            <ConceptBewerkKnop d={d} schrijven={schrijven} onKlaar={(r) => onOntwerp(r, 'wijzig')} />
+            <ConceptBewerkKnop d={d} schrijven={schrijven} metKopie onKlaar={(r) => onOntwerp(r, 'wijzig')} />
             {schrijven && <label className="fm-knop klein" title="Het drukbestand van de grafische dienst: het vervangt het concept op alle doeken">{bezig === `def${d.id}` ? 'Opladen…' : 'Definitief opladen'}<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; definitief(d, f); }} /></label>}
           </span>
         )}

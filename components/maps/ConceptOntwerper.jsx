@@ -58,7 +58,7 @@ function PrimSvg({ p }) {
   return null;
 }
 
-export default function ConceptOntwerper({ startGewijzigd = false, onAutoBewaar = null, kladSleutel = null, doelMaat = null, titel = 'Concept', concept: c0, naam: naam0 = '', status: status0 = 'concept', kleuren: kleuren0 = [], onKleuren = null, onBewaar, onSluit, bezig = '', fout = '', metNaam = true }) {
+export default function ConceptOntwerper({ onKopie = null, startGewijzigd = false, onAutoBewaar = null, kladSleutel = null, doelMaat = null, titel = 'Concept', concept: c0, naam: naam0 = '', status: status0 = 'concept', kleuren: kleuren0 = [], onKleuren = null, onBewaar, onSluit, bezig = '', fout = '', metNaam = true }) {
   const [c, setC] = useState(c0);
   const [naam, setNaam] = useState(naam0);
   const [status, setStatus] = useState(status0);
@@ -381,6 +381,7 @@ export default function ConceptOntwerper({ startGewijzigd = false, onAutoBewaar 
         <select aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setGewijzigd(true); }} style={{ ...kopKnop, padding: '0 8px', minWidth: 170 }}>
           {STATUSSEN.map(([kk, n]) => <option key={kk} value={kk}>{n}</option>)}
         </select>
+        {onKopie && <button type="button" style={kopKnop} title="Bewaar wat je ziet als een nieuw doek en werk verder in die kopie; het origineel blijft zoals het bewaard was" onClick={async () => { setAuto('bezig'); try { const n = await onKopie({ concept: c, naam: naam.trim() }); if (n) { setNaam(n); setGewijzigd(false); setAuto('ok'); } } catch { setAuto('fout'); } }}>Als kopie verder</button>}
         <button type="button" style={{ ...kopKnop, opacity: terugL.current.length ? 1 : 0.45 }} onClick={terug} disabled={!terugL.current.length} title="Ongedaan maken (Ctrl Z)">Ongedaan maken</button>
         <button type="button" style={kopKnop} onClick={() => {
           if (onAutoBewaar) { if (gewijzigd) onBewaar({ concept: c, naam: naam.trim(), status }); else onSluit(); return; } // bestaand concept: sluiten = bewaren met een nieuw voorbeeldbeeld

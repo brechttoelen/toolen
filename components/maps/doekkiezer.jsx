@@ -95,7 +95,7 @@ export function DoekTegels({ doeken = [], drager = null, afmeting = null, waarde
                 <b>{d.naam}</b>
                 <small>{[b.naam, d.eigenschappen?.afmeting, isConcept(d) ? 'concept' : null, n != null ? (n ? `${n}× op plan` : 'niet gebruikt') : null].filter(Boolean).join(' · ')}</small>
               </button>
-              {isConcept(d) && schrijven && <span style={{ position: 'absolute', top: 4, right: 4 }}><ConceptBewerkKnop d={d} tekst="Bewerken" afmeting={afmeting} /></span>}
+              {isConcept(d) && schrijven && <span style={{ position: 'absolute', top: 4, right: 4, display: 'flex', gap: 4 }}><ConceptBewerkKnop d={d} tekst="Bewerken" afmeting={afmeting} metKopie /></span>}
             </div>
           );
         })}

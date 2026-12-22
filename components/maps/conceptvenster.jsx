@@ -49,6 +49,17 @@ export async function bewaarConcept({ d = null, concept, naam, status = 'concept
   return r.data;
 }
 
+// Een kopie van een concept als nieuw doek (zelfde event of organisatie), status terug op concept.
+export async function kopieConcept(d, { concept = null, naam = null } = {}) {
+  const eig = { ...(d.eigenschappen || {}), concept_status: 'concept' }; delete eig.bestand; delete eig.bestandsnaam;
+  if (concept) eig.concept = concept;
+  const r = await maps().from('bibliotheek').insert({ naam: naam || `${d.naam} (kopie)`, categorie: d.categorie || 'Doeken en drukwerk', tekenwijze: 'doek', stijl: d.stijl || {}, actief: true, plan_id: d.plan_id || null, event_id: d.event_id || null, eigenschappen: eig }).select().single();
+  if (r.error) throw r.error;
+  window.dispatchEvent(new CustomEvent('fm-ontwerp-nieuw', { detail: r.data }));
+  try { new BroadcastChannel('fm-bibliotheek').postMessage({ t: Date.now() }); } catch {}
+  return r.data;
+}
+
 // De ontwerper openen voor een nieuw of bestaand concept en bewaren.
 export function ConceptVenster({ d = null, afmeting = null, naam = '', drager = 'hek', eventId = null, onKlaar, onSluit }) {
   // afmeting = de maat van het doek waar je vandaan komt (bouwer): een nieuw concept start erop, een bestaand kan ze overnemen.
@@ -77,17 +88,26 @@ export function ConceptVenster({ d = null, afmeting = null, naam = '', drager = 
     const { data, error } = await maps().from('bibliotheek').update({ naam: n || cur.naam, eigenschappen: { ...(cur.eigenschappen || {}), concept, concept_status: status, afmeting: afmetingTekst(concept.W, concept.H) } }).eq('id', cur.id).select().single();
     if (error) throw error; rij.current = data;
   };
-  return <Ontwerper startGewijzigd={!!begin} onAutoBewaar={d ? autoBewaar : null} kladSleutel={klad} naam={begin?.naam ?? d?.naam ?? naam} status={begin?.status || d?.eigenschappen?.concept_status || 'concept'} doelMaat={afmeting ? maatUit(afmeting, null) : null} titel={d ? 'Concept bewerken' : 'Nieuw concept'} concept={start} kleuren={kleuren} onKleuren={ev ? bewaarKleuren : null} onBewaar={bewaar} onSluit={onSluit} bezig={bezig} fout={fout} />;
+  // In de ontwerper: wat je nu ziet als kopie bewaren en verder werken in de kopie (het origineel blijft zoals het bewaard was).
+  const kopie = async ({ concept, naam: n }) => {
+    const cur = rij.current; if (!cur?.id) return null;
+    const nieuw = await bewaarConcept({ d: null, concept, naam: `${n || cur.naam} (kopie)`, status: 'concept', drager: cur.eigenschappen?.drager || 'hek', eventId: cur.event_id || null });
+    rij.current = nieuw; return nieuw.naam;
+  };
+  return <Ontwerper onKopie={d ? kopie : null} startGewijzigd={!!begin} onAutoBewaar={d ? autoBewaar : null} kladSleutel={klad} naam={begin?.naam ?? d?.naam ?? naam} status={begin?.status || d?.eigenschappen?.concept_status || 'concept'} doelMaat={afmeting ? maatUit(afmeting, null) : null} titel={d ? 'Concept bewerken' : 'Nieuw concept'} concept={start} kleuren={kleuren} onKleuren={ev ? bewaarKleuren : null} onBewaar={bewaar} onSluit={onSluit} bezig={bezig} fout={fout} />;
 }
 
 // Knop "Concept bewerken" bij een doek met een concept.
-export function ConceptBewerkKnop({ d, schrijven = true, klein = true, tekst = 'Concept bewerken', afmeting = null, onKlaar = null }) {
-  const [open, setOpen] = useState(false);
+export function ConceptBewerkKnop({ d, schrijven = true, klein = true, tekst = 'Concept bewerken', afmeting = null, onKlaar = null, metKopie = false }) {
+  const [open, setOpen] = useState(null); // het doek dat open staat (het concept zelf of een kopie)
+  const [bezig, setBezig] = useState(false);
   if (!isConcept(d) || !schrijven) return null;
+  const maakKopie = async (e) => { e.stopPropagation(); setBezig(true); try { setOpen(await kopieConcept(d)); } catch (x) { window.alert(foutTekst(x)); } setBezig(false); };
   return (
     <>
-      <button type="button" className={`fm-knop${klein ? ' klein' : ''}`} onClick={(e) => { e.stopPropagation(); setOpen(true); }}>{tekst}</button>
-      {open && <ConceptVenster d={d} afmeting={afmeting} onSluit={() => setOpen(false)} onKlaar={(r) => { setOpen(false); onKlaar?.(r); }} />}
+      <button type="button" className={`fm-knop${klein ? ' klein' : ''}`} onClick={(e) => { e.stopPropagation(); setOpen(d); }}>{tekst}</button>
+      {metKopie && <button type="button" className={`fm-knop${klein ? ' klein' : ''}`} disabled={bezig} title="Een kopie als nieuw doek, om aan te passen" onClick={maakKopie}>{bezig ? 'Kopiëren…' : 'Dupliceren'}</button>}
+      {open && <ConceptVenster d={open} afmeting={afmeting} onSluit={() => setOpen(null)} onKlaar={(r) => { setOpen(null); onKlaar?.(r); }} />}
     </>
   );
 }
