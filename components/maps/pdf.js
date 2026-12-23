@@ -139,7 +139,7 @@ async function tekenOndergrondEens({ ondergrond, centrum, schaal, kader, dpiDoel
   document.body.appendChild(doos);
   const map = new maplibregl.Map({
     container: doos, style: basisStijl(ondergrond, centrum), center: centrum, zoom, interactive: false,
-    pixelRatio: 1, preserveDrawingBuffer: true, attributionControl: false, fadeDuration: 0, maxCanvasSize: [8192, 8192],
+    pixelRatio: 1, preserveDrawingBuffer: true, canvasContextAttributes: { preserveDrawingBuffer: true }, attributionControl: false, fadeDuration: 0, maxCanvasSize: [8192, 8192],
   });
   const metOl = onderleggers.filter((o) => o.zichtbaar !== false && o.url);
   if (metOl.length) {

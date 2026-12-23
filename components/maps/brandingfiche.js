@@ -82,6 +82,16 @@ export function focusVan(f, elementenMap) {
   return { c: c0, halfX: hx, halfY: hy };
 }
 
+// Is een beeld (bijna) helemaal zwart? Dan is de kaart niet getekend.
+async function zwart(url) {
+  try {
+    const img = await new Promise((ok, nok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = nok; i.src = url; });
+    const c = document.createElement('canvas'); c.width = 24; c.height = 24; const x = c.getContext('2d'); x.drawImage(img, 0, 0, 24, 24);
+    const d = x.getImageData(0, 0, 24, 24).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2];
+    return s / (24 * 24 * 3) < 10;
+  } catch { return false; }
+}
+
 const beeldCache = new Map();
 async function beeldData(pad) {
   if (!pad) return null;
@@ -114,6 +124,7 @@ async function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = fals
   if (km) {
     const hx = w / (2 * s) / kx; const hy = h / (2 * s) / ky;
     kaart = await km.beeld({ type: 'FeatureCollection', features: [] }, [c[0] - hx, c[1] - hy, c[0] + hx, c[1] + hy], h, { breedteMm: w, maxZoom: 22, rand: 0, dik: detail ? 2.2 : 1.4 }).catch(() => null);
+    if (kaart && await zwart(kaart)) kaart = null; // lege (zwarte) kaart: terug naar de luchtfoto
     if (kaart) { try { doc.addImage(kaart, 'JPEG', x, y, w, h); P = (q) => km.punt(q, x, y); } catch { kaart = null; } }
   }
   const foto = kaart ? null : await luchtfotoKader(c, w / (2 * s), h / (2 * s), detail ? 1800 : 1200).catch(() => null);

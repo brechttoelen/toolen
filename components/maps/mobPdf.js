@@ -43,7 +43,7 @@ async function kaartMaker(ondergrond, centrum) {
   const doos = document.createElement('div');
   Object.assign(doos.style, { position: 'fixed', left: '-100000px', top: '0', width: `${B * PX}px`, height: `${100 * PX}px` });
   document.body.appendChild(doos);
-  const map = new maplibregl.Map({ container: doos, style: basisStijl(ondergrond), center: centrum, zoom: 15, interactive: false, pixelRatio: 1, preserveDrawingBuffer: true, attributionControl: false, fadeDuration: 0 });
+  const map = new maplibregl.Map({ container: doos, style: basisStijl(ondergrond), center: centrum, zoom: 15, interactive: false, pixelRatio: 1, preserveDrawingBuffer: true, canvasContextAttributes: { preserveDrawingBuffer: true }, attributionControl: false, fadeDuration: 0 });
   await new Promise((ok) => { const t = setTimeout(ok, 15000); const klaar = () => { clearTimeout(t); ok(); }; if (map.isStyleLoaded()) klaar(); else map.once('style.load', klaar); });
   map.addSource('mob', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   const is = (s) => ['==', ['get', 'soort'], s];

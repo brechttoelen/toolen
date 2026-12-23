@@ -36,7 +36,7 @@ export async function kaartMaker(plan, centrum) {
   const doos = document.createElement('div');
   Object.assign(doos.style, { position: 'fixed', left: '-100000px', top: '0', width: `${B * PX}px`, height: `${100 * PX}px` });
   document.body.appendChild(doos);
-  const map = new maplibregl.Map({ container: doos, style: basisStijl('luchtfoto', centrum), center: centrum, zoom: 16, interactive: false, pixelRatio: 1, preserveDrawingBuffer: true, attributionControl: false, fadeDuration: 0 });
+  const map = new maplibregl.Map({ container: doos, style: basisStijl('luchtfoto', centrum), center: centrum, zoom: 16, interactive: false, pixelRatio: 1, preserveDrawingBuffer: true, canvasContextAttributes: { preserveDrawingBuffer: true }, attributionControl: false, fadeDuration: 0 });
   await new Promise((ok) => { const t = setTimeout(ok, 15000); const klaar = () => { clearTimeout(t); ok(); }; if (map.isStyleLoaded()) klaar(); else map.once('style.load', klaar); });
   const leeg = { type: 'FeatureCollection', features: [] };
   map.addSource('fm-vormen', { type: 'geojson', data: leeg }); map.addSource('fm-labels', { type: 'geojson', data: leeg });
@@ -54,7 +54,12 @@ export async function kaartMaker(plan, centrum) {
       if (kader[0] === kader[2] && kader[1] === kader[3]) map.jumpTo({ center: [kader[0], kader[1]], zoom: 17.5 });
       else map.fitBounds([[kader[0], kader[1]], [kader[2], kader[3]]], { padding: rand, maxZoom, duration: 0 });
       await wachtKlaar(map);
-      try { return map.getCanvas().toDataURL('image/jpeg', 0.84); } catch { return null; }
+      // Vastleggen in het render-moment zelf: dan is de tekening er zeker (ook als de buffer niet bewaard blijft).
+      return new Promise((ok) => {
+        const t = setTimeout(() => { try { ok(map.getCanvas().toDataURL('image/jpeg', 0.84)); } catch { ok(null); } }, 4000);
+        map.once('render', () => { clearTimeout(t); try { ok(map.getCanvas().toDataURL('image/jpeg', 0.84)); } catch { ok(null); } });
+        map.triggerRepaint();
+      });
     },
     punt(lngLat, x0, y0) { const q = map.project(lngLat); const px = PX / (map.getPixelRatio ? map.getPixelRatio() : 1); return [x0 + q.x / px, y0 + q.y / px]; },
     weg() { try { map.remove(); } catch { /* */ } doos.remove(); },
