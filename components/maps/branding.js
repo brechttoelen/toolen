@@ -200,7 +200,11 @@ export function waarHangt(items, elementenMap) {
     if (isTotem(el)) { totemPanelen(it, el).forEach((id, i) => bij(id, it, `${naam} · ${TOTEM_ZIJDEN[i] || `zijde ${i + 1}`}`)); continue; }
     if (isVlag(el) && it.velden?.ontwerp) bij(it.velden.ontwerp, it, naam);
     // Truss (trussbouwer): doeken met een voor- en achterkant.
-    (it.velden?.truss?.doeken || []).forEach((d, k) => { bij(d.voor, it, `${naam} · doek ${k + 1} voorkant`); bij(d.achter, it, `${naam} · doek ${k + 1} achterkant`); });
+    // Doek óp de truss: één doek, enkel de kant waar het hangt telt (de binnenkant zie je niet).
+    (it.velden?.truss?.doeken || []).forEach((d, k) => {
+      if (d.wijze === 'op') { const kant = d.zijde === 'achter' ? (d.achter ? 'achter' : 'voor') : (d.voor ? 'voor' : 'achter'); bij(d[kant], it, `${naam} · doek ${k + 1} ${kant}kant`); return; }
+      bij(d.voor, it, `${naam} · doek ${k + 1} voorkant`); bij(d.achter, it, `${naam} · doek ${k + 1} achterkant`);
+    });
     // Stellingen: doeken per deel.
     const st = it.velden?.stelling; if (st) for (const [di, dl] of [st, ...(st.delen || [])].entries()) (dl.doeken || []).forEach((d, k) => { const w = di ? ` · deel ${di + 1}` : ''; bij(d.voor, it, `${naam}${w} · doek ${k + 1} voorkant`); bij(d.achter, it, `${naam}${w} · doek ${k + 1} achterkant`); });
   }

@@ -32,7 +32,9 @@ export function ficheRijen(it, el, elementenMap) {
   else if (isVlag(el) && v.ontwerp) r.push({ plek: 'Vlag', kant: '', id: v.ontwerp, n: 1 });
   (v.truss?.doeken || []).forEach((d, k) => {
     const maat = d.s1 != null && d.z1 != null ? `${getal(Math.abs(d.s1 - d.s0))} × ${getal(Math.abs(d.z1 - d.z0))} m` : '';
-    for (const kant of ['voor', 'achter']) if (d[kant]) r.push({ plek: `Doek ${k + 1}`, kant: KANT[kant], id: d[kant], n: 1, maat, truss: { k, zijde: kant } });
+    // Doek óp de truss: één doek, enkel de buitenkant (de kant waar het hangt) is zichtbaar. Doek ín de truss: voor en achter.
+    const kanten = d.wijze === 'op' ? [d.zijde === 'achter' ? (d.achter ? 'achter' : 'voor') : (d.voor ? 'voor' : 'achter')] : ['voor', 'achter'];
+    for (const kant of kanten) if (d[kant]) r.push({ plek: `Doek ${k + 1}`, kant: KANT[kant], id: d[kant], n: 1, maat, truss: { k, zijde: kant } });
   });
   const st = v.stelling;
   if (st) [st, ...(st.delen || [])].forEach((dl, di) => (dl.doeken || []).forEach((d, k) => { for (const kant of ['voor', 'achter']) if (d[kant]) r.push({ plek: `${di ? `Deel ${di + 1} · ` : ''}Doek ${k + 1}`, kant: KANT[kant], id: d[kant], n: 1 }); }));

@@ -375,7 +375,7 @@ export default function TrussTeken({ it, el, schrijven, onZet, onSluit, doeken: 
                     {STARTEN.map(([k, n]) => <button key={k} disabled={!schrijven} title={`Herhaling begint ${n.toLowerCase()}`} className={(dk.start || 'rechts') === k ? 'aan' : ''} onClick={() => zet({ start: k })}>{n}</button>)}
                   </div>
                 )}
-                {schrijven && <div className="fm-ws-acties"><button className="fm-knop klein" onClick={() => zet({ voor: dk[doekKant], achter: dk[doekKant] })} disabled={!dk[doekKant]}>Op beide kanten</button><button className="fm-knop klein" style={{ color: '#B4123A' }} onClick={() => { zetDoeken(doekLijst.filter((d) => d.id !== dk.id)); setSelDoek(null); }}>Doek weg</button></div>}
+                {schrijven && <div className="fm-ws-acties">{dk.wijze !== 'op' && <button className="fm-knop klein" onClick={() => zet({ voor: dk[doekKant], achter: dk[doekKant] })} disabled={!dk[doekKant]}>Op beide kanten</button>}<button className="fm-knop klein" style={{ color: '#B4123A' }} onClick={() => { zetDoeken(doekLijst.filter((d) => d.id !== dk.id)); setSelDoek(null); }}>Doek weg</button></div>}
               </>
             );
           })()}
