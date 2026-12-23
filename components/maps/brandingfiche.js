@@ -113,7 +113,7 @@ async function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = fals
   let kaart = null;
   if (km) {
     const hx = w / (2 * s) / kx; const hy = h / (2 * s) / ky;
-    kaart = await km.beeld({ type: 'FeatureCollection', features: [] }, [c[0] - hx, c[1] - hy, c[0] + hx, c[1] + hy], h, { breedteMm: w, maxZoom: 22, rand: 0, dik: 2.2 }).catch(() => null);
+    kaart = await km.beeld({ type: 'FeatureCollection', features: [] }, [c[0] - hx, c[1] - hy, c[0] + hx, c[1] + hy], h, { breedteMm: w, maxZoom: 22, rand: 0, dik: detail ? 2.2 : 1.4 }).catch(() => null);
     if (kaart) { try { doc.addImage(kaart, 'JPEG', x, y, w, h); P = (q) => km.punt(q, x, y); } catch { kaart = null; } }
   }
   const foto = kaart ? null : await luchtfotoKader(c, w / (2 * s), h / (2 * s), detail ? 1800 : 1200).catch(() => null);
@@ -237,7 +237,7 @@ async function truss3D(f, elementenMap, pxB = 1400, pxH = 900) {
     const kijkVan = (h) => [Math.sin((h * Math.PI) / 180), -Math.cos((h * Math.PI) / 180)];
     const beste = new Map(midden.map((x) => { if (!x.n) return [x.nr, 0]; const d = hoeken.map((h) => { const k = kijkVan(h); return x.n[0] * k[0] + x.n[1] * k[1]; }); return [x.nr, d[1] > d[0] ? 1 : 0]; }));
     for (const [hi, hoek] of hoeken.entries()) {
-      const cam = new T.PerspectiveCamera(30, pxB / pxH, 0.1, 2000); standpunt(cam, c, r, hoek, 24, 0.62); cam.updateMatrixWorld();
+      const cam = new T.PerspectiveCamera(30, pxB / pxH, 0.1, 2000); standpunt(cam, c, r, hoek, 22, 1.2); cam.updateMatrixWorld();
       rend.setSize(pxB, pxH, false); rend.render(w3.scene, cam);
       const nummers = midden.filter((x) => beste.get(x.nr) === hi).map((x) => { const v = new T.Vector3(x.m[0], x.m[2], -x.m[1]).project(cam); return v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1 ? null : [x.nr, (v.x + 1) / 2, (1 - v.y) / 2]; }).filter(Boolean);
       uit.push({ img: rend.domElement.toDataURL('image/jpeg', 0.88), nummers });
