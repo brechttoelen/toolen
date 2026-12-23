@@ -113,7 +113,7 @@ async function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = fals
   let kaart = null;
   if (km) {
     const hx = w / (2 * s) / kx; const hy = h / (2 * s) / ky;
-    kaart = await km.beeld({ type: 'FeatureCollection', features: [] }, [c[0] - hx, c[1] - hy, c[0] + hx, c[1] + hy], h, { breedteMm: w, maxZoom: 22, rand: 0 }).catch(() => null);
+    kaart = await km.beeld({ type: 'FeatureCollection', features: [] }, [c[0] - hx, c[1] - hy, c[0] + hx, c[1] + hy], h, { breedteMm: w, maxZoom: 22, rand: 0, dik: 2.2 }).catch(() => null);
     if (kaart) { try { doc.addImage(kaart, 'JPEG', x, y, w, h); P = (q) => km.punt(q, x, y); } catch { kaart = null; } }
   }
   const foto = kaart ? null : await luchtfotoKader(c, w / (2 * s), h / (2 * s), detail ? 1800 : 1200).catch(() => null);
@@ -202,7 +202,7 @@ async function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = fals
   } else if (g.type === 'LineString') lijn(g.coordinates, 1.4, [180, 35, 24]);
   else if (g.type === 'Polygon') { lijn(g.coordinates[0], 1.2, [180, 35, 24]); }
   else if (g.type === 'Point') { const p = P(g.coordinates); doc.setFillColor(180, 35, 24); doc.circle(p[0], p[1], 2, 'F'); }
-  if (detail) zetNamen();
+  if (detail && !kaart && false) zetNamen();
   doc.restoreGraphicsState();
   // Noordpijl en schaal.
   doc.setFillColor(255, 255, 255); doc.rect(x + w - 11, y + 2, 8, 15, 'F');
@@ -314,7 +314,9 @@ export async function brandingFichesPdf({ fiches, items, elementenMap, plan, lag
       km = await kaartMaker(plan, c0);
       const zicht = items.filter((i) => !i.verborgen && i.geometrie && !i.velden?.binnen && i.velden?.stroom?.rol !== 'kabel' && !i.velden?.water?.darm);
       const { vormen, labels } = naarGeojson(zicht, new Map((lagen || []).map((l) => [l.id, l])), elementenMap, { camNamen: false, verbergElementen: plan?.instellingen?.verborgen_elementen });
-      km.zetPlan(vormen, labels);
+      // Geen namen of nummers van de andere elementen: enkel hoe ze eruitzien (pijlen en patroonsymbolen blijven).
+      const tekst = new Set(['label', 'langs', 'heknr', 'doeknaam', 'hulpmaat', 'tekening-tekst']);
+      km.zetPlan(vormen, { ...labels, features: labels.features.filter((l) => !tekst.has(l.properties?.soort)) });
     }
   } catch { km = null; }
   try {

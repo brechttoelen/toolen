@@ -46,15 +46,17 @@ export async function kaartMaker(plan, centrum) {
   map.addLayer({ id: 'lv-rand', type: 'line', source: 'lv-rand', layout: { 'line-join': 'round' }, paint: { 'line-color': LEVER_KLEUR, 'line-width': 3.5 } });
   return {
     zetPlan(vormen, labels) { try { zorgVoorPatronen(map, vormen.features, labels.features); } catch { /* zonder patronen */ } map.getSource('fm-vormen').setData(vormen); map.getSource('fm-labels').setData(labels); },
-    async beeld(randen, kader, hoogteMm, { maxZoom = 18.5, rand = 110, breedteMm = B } = {}) {
-      doos.style.height = `${hoogteMm * PX}px`; doos.style.width = `${breedteMm * PX}px`; map.resize();
+    // dik: de kaart op minder css-pixels per mm met een hogere pixelRatio; lijnen en symbolen tellen dan dikker op papier, even scherp.
+    async beeld(randen, kader, hoogteMm, { maxZoom = 18.5, rand = 110, breedteMm = B, dik = 1 } = {}) {
+      const px = PX / dik; try { map.setPixelRatio(dik); } catch { /* oudere maplibre */ }
+      doos.style.height = `${hoogteMm * px}px`; doos.style.width = `${breedteMm * px}px`; map.resize();
       map.getSource('lv-rand').setData(randen);
       if (kader[0] === kader[2] && kader[1] === kader[3]) map.jumpTo({ center: [kader[0], kader[1]], zoom: 17.5 });
       else map.fitBounds([[kader[0], kader[1]], [kader[2], kader[3]]], { padding: rand, maxZoom, duration: 0 });
       await wachtKlaar(map);
       try { return map.getCanvas().toDataURL('image/jpeg', 0.84); } catch { return null; }
     },
-    punt(lngLat, x0, y0) { const q = map.project(lngLat); return [x0 + q.x / PX, y0 + q.y / PX]; },
+    punt(lngLat, x0, y0) { const q = map.project(lngLat); const px = PX / (map.getPixelRatio ? map.getPixelRatio() : 1); return [x0 + q.x / px, y0 + q.y / px]; },
     weg() { try { map.remove(); } catch { /* */ } doos.remove(); },
   };
 }
