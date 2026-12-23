@@ -32,7 +32,7 @@ export function ficheRijen(it, el, elementenMap) {
   else if (isVlag(el) && v.ontwerp) r.push({ plek: 'Vlag', kant: '', id: v.ontwerp, n: 1 });
   (v.truss?.doeken || []).forEach((d, k) => {
     const maat = d.s1 != null && d.z1 != null ? `${getal(Math.abs(d.s1 - d.s0))} × ${getal(Math.abs(d.z1 - d.z0))} m` : '';
-    for (const kant of ['voor', 'achter']) if (d[kant]) r.push({ plek: `Doek ${k + 1}`, kant: KANT[kant], id: d[kant], n: 1, maat });
+    for (const kant of ['voor', 'achter']) if (d[kant]) r.push({ plek: `Doek ${k + 1}`, kant: KANT[kant], id: d[kant], n: 1, maat, truss: { k, zijde: kant } });
   });
   const st = v.stelling;
   if (st) [st, ...(st.delen || [])].forEach((dl, di) => (dl.doeken || []).forEach((d, k) => { for (const kant of ['voor', 'achter']) if (d[kant]) r.push({ plek: `${di ? `Deel ${di + 1} · ` : ''}Doek ${k + 1}`, kant: KANT[kant], id: d[kant], n: 1 }); }));
@@ -214,9 +214,10 @@ async function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = fals
   doc.setDrawColor(208, 213, 221); doc.setLineWidth(0.3); doc.rect(x, y, w, h);
 }
 
-// 3D van een truss zoals in de truss bouwer (zelfde scène als het doekenblad van de bouwer), vanuit twee kanten.
-// Geeft [{ img, nummers: [[nr, fx, fy]] }] (fx/fy 0..1 in het beeld) of null als het item geen truss is of 3D niet lukt.
-async function truss3D(f, elementenMap, pxB = 1400, pxH = 900) {
+// 3D van een truss zoals in de truss bouwer (zelfde scène als het doekenblad van de bouwer).
+// Geeft een functie zicht(k, zijde) → { img, nr: [fx, fy] } die de truss toont vanaf de kant waar doek k hangt,
+// met wat perspectief; plus sluit(). null als het item geen truss is of 3D niet lukt.
+async function truss3D(f, elementenMap, pxB = 900, pxH = 1100) {
   const t = f.it.velden?.truss; if (!t?.stukken?.length || f.it.velden?.binnen?.lokaal || typeof document === 'undefined') return null;
   let rend = null;
   try {
@@ -232,19 +233,23 @@ async function truss3D(f, elementenMap, pxB = 1400, pxH = 900) {
     const w3 = wereld(T); for (const o of w3.scene.children.filter((x) => x.name === 'raster')) w3.scene.remove(o);
     await sfeer(T, rend, w3); w3.scene.add(groep); const { c, r } = omkader(T, w3, groep); zonLaag(w3, c, r);
     await new Promise((ok) => setTimeout(ok, 900)); // ontwerpen laden
-    const midden = doeken.map((d, k) => { const v = TS.doekVlak(d, st); if (!v) return null; const sm = (v.s0 + v.s1) / 2; const af = v.off || 0; return { nr: k + 1, m: [v.o[0] + v.u[0] * sm + v.n[0] * af, v.o[1] + v.u[1] * sm + v.n[1] * af, (v.z0 + v.z1) / 2], n: v.n }; }).filter(Boolean);
-    const uit = []; const hoeken = [35, 215];
-    const kijkVan = (h) => [Math.sin((h * Math.PI) / 180), -Math.cos((h * Math.PI) / 180)];
-    const beste = new Map(midden.map((x) => { if (!x.n) return [x.nr, 0]; const d = hoeken.map((h) => { const k = kijkVan(h); return x.n[0] * k[0] + x.n[1] * k[1]; }); return [x.nr, d[1] > d[0] ? 1 : 0]; }));
-    for (const [hi, hoek] of hoeken.entries()) {
-      const cam = new T.PerspectiveCamera(30, pxB / pxH, 0.1, 2000); standpunt(cam, c, r, hoek, 22, 1.2); cam.updateMatrixWorld();
+    const cache = new Map();
+    const zicht = (k, zijde) => {
+      const d = doeken[k]; const v = d ? TS.doekVlak(d, st) : null; if (!v) return null;
+      const sleutel = `${k}|${zijde}`; if (cache.has(sleutel)) return cache.get(sleutel);
+      // Kijken naar de kant van het doek: de normaal (voorkant) of ertegenover (achterkant), 25° schuin voor de diepte.
+      const n = zijde === 'achter' ? [-v.n[0], -v.n[1]] : v.n;
+      const hoek = (Math.atan2(n[0], -n[1]) * 180) / Math.PI + 25;
+      const cam = new T.PerspectiveCamera(30, pxB / pxH, 0.1, 2000); standpunt(cam, c, r, hoek, 16, 1.15); cam.updateMatrixWorld();
       rend.setSize(pxB, pxH, false); rend.render(w3.scene, cam);
-      const nummers = midden.filter((x) => beste.get(x.nr) === hi).map((x) => { const v = new T.Vector3(x.m[0], x.m[2], -x.m[1]).project(cam); return v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1 ? null : [x.nr, (v.x + 1) / 2, (1 - v.y) / 2]; }).filter(Boolean);
-      uit.push({ img: rend.domElement.toDataURL('image/jpeg', 0.88), nummers });
-    }
-    w3.scene.traverse((o) => { o.geometry?.dispose?.(); });
-    return uit;
-  } catch { return null; } finally { rend?.dispose(); }
+      const sm = (v.s0 + v.s1) / 2; const af = (v.off || 0) * (zijde === 'achter' ? -1 : 1);
+      const m = [v.o[0] + v.u[0] * sm + v.n[0] * af, v.o[1] + v.u[1] * sm + v.n[1] * af, (v.z0 + v.z1) / 2];
+      const p = new T.Vector3(m[0], m[2], -m[1]).project(cam);
+      const uit = { img: rend.domElement.toDataURL('image/jpeg', 0.88), nr: Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 ? [(p.x + 1) / 2, (1 - p.y) / 2] : null };
+      cache.set(sleutel, uit); return uit;
+    };
+    return { zicht, sluit: () => { w3.scene.traverse((o) => { o.geometry?.dispose?.(); }); rend?.dispose(); } };
+  } catch { rend?.dispose(); return null; }
 }
 
 // Eén fiche: blad 1 met de schetsen en de lijst, daarna de ontwerpen groot. In de huisstijl van het event (pdfStijl).
@@ -291,18 +296,7 @@ async function blad(doc, S, f, { items, elementenMap, plan, link, km = null }) {
   }
   letter(doc, S); doc.setFontSize(MAAT.mini); doc.setTextColor(...GRIJS);
   if (y + 6 < ond) doc.text('Kant: gezien in de richting waarin de lijn getekend is (vanaf Begin). Plekken zonder doek staan niet op de fiche.', M, y + 5);
-  // 3D (truss): twee aanzichten met de doeknummers, zoals in de bouwer.
-  const drie = await truss3D(f, elementenMap);
-  if (drie?.length) {
-    doc.addPage(); let yy = kop(doc, S, { titel: `3D · ${f.titel}`, sub: 'Twee kanten · nummers zoals op blad 1' });
-    const vh = (ond - yy - 6) / 2; const vw = Math.min(B, vh * (1400 / 900)); const vx = M + (B - vw) / 2;
-    for (const [i, v] of drie.entries()) {
-      const hh = vw * (900 / 1400); const by = yy + i * (vh + 6);
-      try { doc.addImage(v.img, 'JPEG', vx, by, vw, hh); } catch { /* */ }
-      letter(doc, S, 'bold'); doc.setFontSize(MAAT.mini); doc.setFillColor(255, 255, 255); doc.rect(vx, by, 26, 5.5, 'F'); doc.setTextColor(...ZWART); doc.text(i === 0 ? 'Aanzicht 1' : 'Aanzicht 2', vx + 2, by + 3.9);
-      for (const [nr, fx, fy] of v.nummers) { const px = vx + fx * vw; const py = by + fy * hh; doc.setFillColor(16, 24, 40); doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.6); doc.circle(px, py, 3.6, 'FD'); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(255, 255, 255); doc.text(String(nr), px, py + 1.3, { align: 'center' }); }
-    }
-  }
+  const drie = f.rijen.some((r) => r.truss) ? await truss3D(f, elementenMap) : null;
   // Ontwerpen groot: per ontwerp één vak met waar het hangt; twee per blad.
   const ontwerpen = new Map();
   for (const r of f.rijen) { if (!ontwerpen.has(r.id)) ontwerpen.set(r.id, { r, plekken: [] }); ontwerpen.get(r.id).plekken.push(`${r.plek}${r.kant ? ` · ${r.kant}` : ''}`); }
@@ -315,13 +309,23 @@ async function blad(doc, S, f, { items, elementenMap, plan, link, km = null }) {
       letter(doc, S); doc.setFontSize(MAAT.klein); doc.setTextColor(...GRIJS); doc.text([r.maat, r.n > 1 || plekken.length > 1 ? `${plekken.length} ${plekken.length === 1 ? 'plek' : 'plekken'}` : ''].filter(Boolean).join(' · '), M + B, yy + 5, { align: 'right' });
       letter(doc, S, 'bold'); doc.setFontSize(MAAT.tekst); doc.setTextColor(...ZWART); const pl = doc.splitTextToSize(`Hangt op: ${plekken.join(', ')}`, B); doc.text(pl.slice(0, 2), M, yy + 10.5);
       const by = yy + 12 + Math.min(2, pl.length) * 4; const bh = vh - (by - yy) - 4;
-      doc.setFillColor(...ZACHT); doc.rect(M, by, B, bh, 'F');
+      // Met 3D (truss): het doek links, rechts kleiner de truss vanaf die kant met het nummer van het doek.
+      const z3 = drie && r.truss ? drie.zicht(r.truss.k, r.truss.zijde) : null;
+      const dw = z3 ? B * 0.6 : B; const zx = M + dw + 4; const zw = B - dw - 4;
+      doc.setFillColor(...ZACHT); doc.rect(M, by, dw, bh, 'F');
+      if (z3) {
+        const sc = Math.min(zw / 900, bh / 1100); const iw = 900 * sc; const ih = 1100 * sc; const ix = zx + (zw - iw) / 2; const iy = by + (bh - ih) / 2;
+        try { doc.addImage(z3.img, 'JPEG', ix, iy, iw, ih); doc.setDrawColor(...LIJN); doc.setLineWidth(0.2); doc.rect(ix, iy, iw, ih); } catch { /* */ }
+        if (z3.nr) { const px = ix + z3.nr[0] * iw; const py = iy + z3.nr[1] * ih; doc.setFillColor(16, 24, 40); doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.6); doc.circle(px, py, 4, 'FD'); doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(255, 255, 255); doc.text(String(r.truss.k + 1), px, py + 1.4, { align: 'center' }); }
+        letter(doc, S, 'bold'); doc.setFontSize(MAAT.mini); doc.setFillColor(255, 255, 255); doc.rect(ix, iy, 30, 5, 'F'); doc.setTextColor(...ZWART); doc.text(`3D · ${r.plek} ${r.kant || ''}`.trim(), ix + 1.5, iy + 3.6);
+      }
       const b = await beeldData(r.beeld);
-      if (b?.url) { const sc = Math.min((B - 6) / b.w, (bh - 6) / b.h); const iw = b.w * sc; const ih = b.h * sc; const ix = M + (B - iw) / 2; const iy = by + (bh - ih) / 2; try { doc.addImage(b.url, b.url.startsWith('data:image/png') ? 'PNG' : 'JPEG', ix, iy, iw, ih); doc.setDrawColor(...LIJN); doc.setLineWidth(0.2); doc.rect(ix, iy, iw, ih); } catch { /* */ } }
-      else { doc.setFillColor(...rgb(r.kleur)); doc.rect(M + 20, by + 10, B - 40, bh - 20, 'F'); letter(doc, S); doc.setFontSize(MAAT.tekst); doc.setTextColor(255, 255, 255); doc.text('Nog geen beeld opgeladen', M + B / 2, by + bh / 2, { align: 'center' }); }
+      if (b?.url) { const sc = Math.min((dw - 6) / b.w, (bh - 6) / b.h); const iw = b.w * sc; const ih = b.h * sc; const ix = M + (dw - iw) / 2; const iy = by + (bh - ih) / 2; try { doc.addImage(b.url, b.url.startsWith('data:image/png') ? 'PNG' : 'JPEG', ix, iy, iw, ih); doc.setDrawColor(...LIJN); doc.setLineWidth(0.2); doc.rect(ix, iy, iw, ih); } catch { /* */ } }
+      else { doc.setFillColor(...rgb(r.kleur)); doc.rect(M + 20, by + 10, dw - 40, bh - 20, 'F'); letter(doc, S); doc.setFontSize(MAAT.tekst); doc.setTextColor(255, 255, 255); doc.text('Nog geen beeld opgeladen', M + dw / 2, by + bh / 2, { align: 'center' }); }
       yy += vh + 4;
     }
   }
+  drie?.sluit();
 }
 
 // De deellink voor de opbouwploeg van dit plan (één per plan); maak = aanmaken als hij er nog niet is.
