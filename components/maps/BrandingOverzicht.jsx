@@ -15,18 +15,20 @@ const KL = { concept: ['#FEF0C7', '#93370D'], grafisch: ['#D1E9FF', '#175CD3'], 
 const veilig = (s) => String(s || 'plan').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim();
 
 export default function BrandingOverzicht({ plan, items, elementenMap, doeken, lagen = [], schrijven, beheerder = false, onKiesItem = null, kop = null }) {
-  const waar = useMemo(() => waarHangt(items, elementenMap), [items, elementenMap]);
+  // versie: na hernoemen of een statuswijziging opnieuw rekenen (namen en statussen zitten in de objecten zelf).
+  const [versie, setVersie] = useState(0); const opnieuw = () => setVersie((v) => v + 1);
+  const waar = useMemo(() => waarHangt(items, elementenMap), [items, elementenMap, versie]); // eslint-disable-line react-hooks/exhaustive-deps
   const [weergave, setWeergave] = useState('plek'); const [filter, setFilter] = useState('alle'); const [zoek, setZoek] = useState('');
   const [bezig, setBezig] = useState(''); const [fout, setFout] = useState(''); const [link, setLink] = useState(null); const [laag, setLaag] = useState('');
   const rijen = useMemo(() => {
     const inGebruik = [...waar.values()].map((r) => ({ d: elementenMap.get(r.id), n: r.n, plekken: r.plekken }));
     const ongebruikt = doeken.filter((d) => !waar.has(d.id) && (d.event_id || d.plan_id)).map((d) => ({ d, n: 0, plekken: [] }));
     return [...inGebruik, ...ongebruikt].filter((r) => r.d).map((r) => ({ ...r, st: ontwerpStatus(r.d) }));
-  }, [waar, doeken, elementenMap]);
+  }, [waar, doeken, elementenMap, versie]); // eslint-disable-line react-hooks/exhaustive-deps
   const past = (r, k) => (k === 'alle' ? r.n > 0 : k === 'ongebruikt' ? !r.n : r.n > 0 && r.st === k);
   const lijst = rijen.filter((r) => past(r, filter)).filter((r) => !zoek || r.d.naam.toLowerCase().includes(zoek.toLowerCase()))
     .sort((a, b) => b.n - a.n || a.d.naam.localeCompare(b.d.naam, 'nl'));
-  const fiches = useMemo(() => fichesVan(items, elementenMap), [items, elementenMap]);
+  const fiches = useMemo(() => fichesVan(items, elementenMap), [items, elementenMap, versie]); // eslint-disable-line react-hooks/exhaustive-deps
   const ficheLagen = useMemo(() => { const ids = new Set(fiches.map((f) => f.it.laag_id).filter(Boolean)); return lagen.filter((l) => ids.has(l.id)); }, [fiches, lagen]);
   const aantal = (id) => waar.get(id)?.n || 0;
   const concepten = doeken.filter((d) => isConcept(d) && (aantal(d.id) > 0 || d.event_id || d.plan_id));
@@ -99,7 +101,7 @@ export default function BrandingOverzicht({ plan, items, elementenMap, doeken, l
         <span style={{ flex: 1 }} />
         <input type="search" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder={weergave === 'plek' ? 'Zoek structuur of lijn' : 'Zoek ontwerp'} aria-label="Zoeken" style={{ width: 240, height: 36, font: 'inherit', fontSize: 14, padding: '0 10px', border: '1px solid #D0D5DD' }} />
       </div>
-      {weergave === 'plek' && <PerPlek fiches={fiches.filter((f) => !zoek || `${f.titel} ${f.sub}`.toLowerCase().includes(zoek.toLowerCase()))} lagen={lagen} bezig={bezig} gekopieerd={gekopieerd} schrijven={schrijven} onPdf={fichePdf} onLink={ficheLink} kaart={(id) => (onKiesItem ? <button type="button" onClick={() => onKiesItem(id)} style={{ border: 0, background: 'none', color: '#175CD3', font: 'inherit', cursor: 'pointer', padding: 0 }}>Kaart</button> : <a href={`/maps/${plan.id}?item=${id}`} style={{ color: '#175CD3' }}>Kaart</a>)} />}
+      {weergave === 'plek' && <PerPlek elementenMap={elementenMap} magOntwerp={(d) => schrijven && (!!(d?.event_id || d?.plan_id) || beheerder)} onWijzig={opnieuw} fiches={fiches.filter((f) => !zoek || `${f.titel} ${f.sub}`.toLowerCase().includes(zoek.toLowerCase()))} lagen={lagen} bezig={bezig} gekopieerd={gekopieerd} schrijven={schrijven} onPdf={fichePdf} onLink={ficheLink} kaart={(id) => (onKiesItem ? <button type="button" onClick={() => onKiesItem(id)} style={{ border: 0, background: 'none', color: '#175CD3', font: 'inherit', cursor: 'pointer', padding: 0 }}>Kaart</button> : <a href={`/maps/${plan.id}?item=${id}`} style={{ color: '#175CD3' }}>Kaart</a>)} />}
       {weergave === 'ontwerp' && <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', minWidth: 760, borderCollapse: 'separate', borderSpacing: 0, border: '1px solid #E4E7EC', background: '#fff' }}>
           <thead><tr>
@@ -111,10 +113,10 @@ export default function BrandingOverzicht({ plan, items, elementenMap, doeken, l
                 <th scope="row" style={{ ...td, textAlign: 'left', fontWeight: 500 }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <span style={{ width: 84, height: 46, flex: 'none', background: r.d.eigenschappen?.beeld ? `center / contain no-repeat url("${publiekeUrl(r.d.eigenschappen.beeld)}") #F2F4F7` : doekKleur(r.d) }} />
-                    <Naam d={r.d} mag={schrijven && (!!(r.d.event_id || r.d.plan_id) || beheerder)} />
+                    <Naam d={r.d} mag={schrijven && (!!(r.d.event_id || r.d.plan_id) || beheerder)} onWijzig={opnieuw} />
                   </span>
                 </th>
-                <td style={td}><span style={{ padding: '3px 8px', fontSize: 12, fontWeight: 600, background: KL[r.st][0], color: KL[r.st][1] }}>{statusNaam(r.st)}</span></td>
+                <td style={td}><Status d={r.d} mag={schrijven && (!!(r.d.event_id || r.d.plan_id) || beheerder)} onWijzig={opnieuw} /></td>
                 <td style={td}>{r.d.eigenschappen?.afmeting || '—'}</td>
                 <td style={{ ...td, fontWeight: 700, textAlign: 'right', color: r.n ? '#101828' : '#B42318' }}>{r.n}</td>
                 <td style={{ ...td, fontSize: 13, color: '#344054' }}>{r.plekken.length ? r.plekken.slice(0, 4).map((p) => p.tekst).join(' · ') + (r.plekken.length > 4 ? ` · +${r.plekken.length - 4}` : '') : 'Hangt nergens'}</td>
@@ -130,7 +132,7 @@ export default function BrandingOverzicht({ plan, items, elementenMap, doeken, l
 }
 
 // Per structuur of lijn: wat erop hangt (de doeken groot genoeg om te herkennen), hoeveel gehangen, en export per stuk.
-function PerPlek({ fiches, lagen, bezig, gekopieerd, schrijven, onPdf, onLink, kaart }) {
+function PerPlek({ fiches, lagen, bezig, gekopieerd, schrijven, onPdf, onLink, kaart, elementenMap, magOntwerp, onWijzig }) {
   const laagNaam = new Map(lagen.map((l) => [l.id, l.naam]));
   const groepen = new Map();
   for (const f of fiches) { const k = laagNaam.get(f.it.laag_id) || 'Zonder laag'; if (!groepen.has(k)) groepen.set(k, []); groepen.get(k).push(f); }
@@ -146,14 +148,16 @@ function PerPlek({ fiches, lagen, bezig, gekopieerd, schrijven, onPdf, onLink, k
             return (
               <div key={f.it.id} style={{ border: '1px solid #E4E7EC', background: '#fff', padding: 12, display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
                 <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-                  <b style={{ fontSize: 15, display: 'block' }}>{f.titel}</b>
+                  <ItemNaam it={f.it} titel={f.titel} mag={schrijven} onWijzig={onWijzig} />
                   <span style={{ fontSize: 13, color: '#475467' }}>{[f.sub !== f.titel ? f.sub : '', `${n} ${n === 1 ? 'doek' : 'doeken'}`, `${klaar} van ${f.rijen.length} gehangen`].filter(Boolean).join(' · ')}</span>
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', flex: '2 1 360px' }}>
                   {f.rijen.slice(0, 6).map((r, i) => (
-                    <span key={i} title={`${r.plek}${r.kant ? ` · ${r.kant}` : ''} · ${r.naam}`} style={{ width: 120, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    <span key={i} title={`${r.plek}${r.kant ? ` · ${r.kant}` : ''} · ${r.naam}`} style={{ width: 140, display: 'flex', flexDirection: 'column', gap: 3 }}>
                       <span style={{ height: 64, background: r.beeld ? `center / contain no-repeat url("${publiekeUrl(r.beeld)}") #F2F4F7` : r.kleur }} />
-                      <span style={{ fontSize: 12, color: '#344054', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.plek}{r.kant ? ` · ${r.kant}` : ''}</span>
+                      <span style={{ fontSize: 12, color: '#475467', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.plek}{r.kant ? ` · ${r.kant}` : ''}</span>
+                      {elementenMap.get(r.id) && <span style={{ fontSize: 13 }}><Naam d={elementenMap.get(r.id)} mag={magOntwerp(elementenMap.get(r.id))} onWijzig={onWijzig} klein /></span>}
+                      {elementenMap.get(r.id) && <Status d={elementenMap.get(r.id)} mag={magOntwerp(elementenMap.get(r.id))} onWijzig={onWijzig} />}
                     </span>
                   ))}
                   {f.rijen.length > 6 && <span style={{ alignSelf: 'center', fontSize: 13, color: '#475467' }}>+{f.rijen.length - 6}</span>}
@@ -173,20 +177,63 @@ function PerPlek({ fiches, lagen, bezig, gekopieerd, schrijven, onPdf, onLink, k
 }
 
 // Naam van een ontwerp, aanklikbaar om te hernoemen (event- en planontwerpen; bibliotheek enkel voor beheerders).
-function Naam({ d, mag }) {
+function Naam({ d, mag, onWijzig = null, klein = false }) {
   const [bewerk, setBewerk] = useState(false); const [naam, setNaam] = useState(d.naam); const [fout, setFout] = useState('');
   const bewaar = async () => {
     const n = naam.trim(); setBewerk(false);
     if (!n || n === d.naam) { setNaam(d.naam); return; }
     const { data, error } = await maps().from('bibliotheek').update({ naam: n }).eq('id', d.id).select().single();
     if (error) { setFout(foutTekst(error)); setNaam(d.naam); return; }
-    setFout(''); d.naam = data.naam; window.dispatchEvent(new CustomEvent('fm-ontwerp-nieuw', { detail: data }));
+    setFout(''); d.naam = data.naam; window.dispatchEvent(new CustomEvent('fm-ontwerp-nieuw', { detail: data })); onWijzig?.();
   };
   if (bewerk) return <input autoFocus value={naam} aria-label="Naam van het ontwerp" onChange={(e) => setNaam(e.target.value)} onBlur={bewaar} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setNaam(d.naam); setBewerk(false); } }} style={{ flex: 1, minWidth: 0, height: 34, font: 'inherit', fontSize: 14, padding: '0 8px', border: '1px solid #175CD3' }} />;
   return (
     <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-      {mag ? <button type="button" onClick={() => { setNaam(d.naam); setBewerk(true); }} title="Hernoemen" style={{ border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 14, textAlign: 'left', cursor: 'text', color: '#101828', textDecoration: 'underline dotted #98A2B3', textUnderlineOffset: 3 }}>{naam}</button> : <span>{naam}</span>}
+      {mag ? <button type="button" onClick={() => { setNaam(d.naam); setBewerk(true); }} title="Hernoemen" style={{ border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: klein ? 13 : 14, textAlign: 'left', cursor: 'text', color: '#101828', textDecoration: 'underline dotted #98A2B3', textUnderlineOffset: 3 }}>{naam}</button> : <span>{naam}</span>}
       {fout && <span role="alert" style={{ fontSize: 12, color: '#B42318' }}>{fout}</span>}
+    </span>
+  );
+}
+
+// Status van een ontwerp. Enkel een concept (getekend in Toolen) kan naar de grafische dienst en terug;
+// een opgeladen ontwerp is altijd definitief.
+const STATUSSEN = [['concept', 'Concept'], ['grafisch', 'Bij grafische dienst'], ['definitief', 'Definitief']];
+function Status({ d, mag, onWijzig = null }) {
+  const [fout, setFout] = useState(''); const [bezig, setBezig] = useState(false);
+  const st = ontwerpStatus(d); const kl = KL[st];
+  const zet = async (nieuw) => {
+    if (nieuw === st) return; setBezig(true);
+    const { data, error } = await maps().from('bibliotheek').update({ eigenschappen: { ...(d.eigenschappen || {}), concept_status: nieuw } }).eq('id', d.id).select().single();
+    setBezig(false);
+    if (error) { setFout(foutTekst(error)); return; }
+    setFout(''); d.eigenschappen = data.eigenschappen; window.dispatchEvent(new CustomEvent('fm-ontwerp-nieuw', { detail: data })); onWijzig?.();
+  };
+  if (!mag || !d.eigenschappen?.concept) return <span style={{ alignSelf: 'flex-start', padding: '3px 8px', fontSize: 12, fontWeight: 600, background: kl[0], color: kl[1] }}>{statusNaam(st)}</span>;
+  return (
+    <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <select value={st} disabled={bezig} onChange={(e) => zet(e.target.value)} aria-label={`Status van ${d.naam}`} style={{ alignSelf: 'flex-start', maxWidth: '100%', height: 28, font: 'inherit', fontSize: 12, fontWeight: 600, border: `1px solid ${kl[1]}`, background: kl[0], color: kl[1], padding: '0 4px', cursor: 'pointer' }}>
+        {STATUSSEN.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+      </select>
+      {fout && <span role="alert" style={{ fontSize: 12, color: '#B42318' }}>{fout}</span>}
+    </span>
+  );
+}
+
+// Naam van een constructie of lijn op het plan (item), aanklikbaar om te hernoemen.
+function ItemNaam({ it, titel, mag, onWijzig = null }) {
+  const [bewerk, setBewerk] = useState(false); const [naam, setNaam] = useState(titel); const [fout, setFout] = useState('');
+  const bewaar = async () => {
+    const n = naam.trim(); setBewerk(false);
+    if (!n || n === titel) { setNaam(titel); return; }
+    const { error } = await maps().from('items').update({ naam: n }).eq('id', it.id);
+    if (error) { setFout(foutTekst(error)); setNaam(titel); return; }
+    setFout(''); it.naam = n; window.dispatchEvent(new CustomEvent('fm-item-hernoemd', { detail: { id: it.id, naam: n } })); onWijzig?.();
+  };
+  if (bewerk) return <input autoFocus value={naam} aria-label="Naam van de constructie" onChange={(e) => setNaam(e.target.value)} onBlur={bewaar} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setNaam(titel); setBewerk(false); } }} style={{ width: '100%', height: 34, font: 'inherit', fontSize: 15, fontWeight: 700, padding: '0 8px', border: '1px solid #175CD3', boxSizing: 'border-box' }} />;
+  return (
+    <span style={{ display: 'block' }}>
+      {mag ? <button type="button" onClick={() => { setNaam(titel); setBewerk(true); }} title="Hernoemen" style={{ border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 15, fontWeight: 700, textAlign: 'left', cursor: 'text', color: '#101828', textDecoration: 'underline dotted #98A2B3', textUnderlineOffset: 3 }}>{naam}</button> : <b style={{ fontSize: 15 }}>{naam}</b>}
+      {fout && <span role="alert" style={{ display: 'block', fontSize: 12, color: '#B42318' }}>{fout}</span>}
     </span>
   );
 }

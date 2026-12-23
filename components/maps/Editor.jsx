@@ -437,8 +437,9 @@ export default function Editor({ planId }) {
   useEffect(() => {
     const nieuw = (e) => { const d = e.detail; if (d?.id) setDoeken((l) => (l.some((x) => x.id === d.id) ? l.map((x) => (x.id === d.id ? d : x)) : [...l, d]).sort((a, b) => a.naam.localeCompare(b.naam, 'nl'))); }; // nieuw of bijgewerkt (concept)
     const weg = (e) => { const id = e.detail?.id; if (id) setDoeken((l) => l.filter((x) => x.id !== id)); };
-    window.addEventListener('fm-ontwerp-nieuw', nieuw); window.addEventListener('fm-ontwerp-weg', weg);
-    return () => { window.removeEventListener('fm-ontwerp-nieuw', nieuw); window.removeEventListener('fm-ontwerp-weg', weg); };
+    const hernoemd = (e) => { const { id, naam } = e.detail || {}; if (id) setItems((l) => l.map((x) => (x.id === id ? { ...x, naam } : x))); }; // constructie hernoemd in het brandingoverzicht
+    window.addEventListener('fm-ontwerp-nieuw', nieuw); window.addEventListener('fm-ontwerp-weg', weg); window.addEventListener('fm-item-hernoemd', hernoemd);
+    return () => { window.removeEventListener('fm-ontwerp-nieuw', nieuw); window.removeEventListener('fm-ontwerp-weg', weg); window.removeEventListener('fm-item-hernoemd', hernoemd); };
   }, []);
   // Doeken uit GridLab: bijwerken als het ontwerp in GridLab gewijzigd is (bij het laden en als je terugkomt naar dit tabblad).
   const doekenRef = useRef(doeken); doekenRef.current = doeken;
