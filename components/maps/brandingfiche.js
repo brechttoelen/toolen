@@ -105,7 +105,7 @@ async function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = fals
   const kx = 111320 * Math.cos((c[1] * Math.PI) / 180); const ky = 110574;
   const ext = Math.max(fo.halfX, fo.halfY);
   // Detail: het kader past rond de hekken/structuur met wat marge; overzicht: de omgeving.
-  const s = detail ? Math.min(w / (2 * Math.max(9, fo.halfX * 1.25)), h / (2 * Math.max(9, fo.halfY * 1.25))) : Math.min(w, h) / (2 * Math.min(250, Math.max(40, ext * 4)));
+  const s = detail ? Math.min(w / (2 * Math.max(9, fo.halfX * 1.25)), h / (2 * Math.max(9, fo.halfY * 1.25))) : Math.min(w, h) / (2 * Math.min(450, Math.max(90, ext * 9)));
   let P = (q) => [x + w / 2 + (q[0] - c[0]) * kx * s, y + h / 2 - (q[1] - c[1]) * ky * s];
   const binnen = (p) => p[0] >= x && p[0] <= x + w && p[1] >= y && p[1] <= y + h;
   doc.setFillColor(244, 245, 247); doc.rect(x, y, w, h, 'F');
@@ -214,6 +214,39 @@ async function schets(doc, { x, y, w, h }, f, items, elementenMap, detail = fals
   doc.setDrawColor(208, 213, 221); doc.setLineWidth(0.3); doc.rect(x, y, w, h);
 }
 
+// 3D van een truss zoals in de truss bouwer (zelfde scène als het doekenblad van de bouwer), vanuit twee kanten.
+// Geeft [{ img, nummers: [[nr, fx, fy]] }] (fx/fy 0..1 in het beeld) of null als het item geen truss is of 3D niet lukt.
+async function truss3D(f, elementenMap, pxB = 1400, pxH = 900) {
+  const t = f.it.velden?.truss; if (!t?.stukken?.length || f.it.velden?.binnen?.lokaal || typeof document === 'undefined') return null;
+  let rend = null;
+  try {
+    const T = await import('three');
+    const [{ wereld, omkader, standpunt }, { sfeer, zonLaag, tentGroep }, TS, { wandPunten }, { trussTypeVoor }] = await Promise.all([import('./StellingDrieGL'), import('./TentDrieGL'), import('./TrussStudio'), import('./WandStudio'), import('./trussbouw')]);
+    TS.zetTrussType(trussTypeVoor(f.el, t));
+    const st = trussStukken(wandPunten(f.it), f.it);
+    const doekMap = new Map([...elementenMap.values()].filter((e) => e.tekenwijze === 'doek').map((e) => [e.id, e]));
+    const doeken = t.doeken || [];
+    const prims = TS.trussPrims(st, doeken, doekMap, /zwart/i.test(f.el?.naam || ''));
+    rend = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); rend.setPixelRatio(1); rend.outputColorSpace = T.SRGBColorSpace; rend.shadowMap.enabled = true; rend.shadowMap.type = T.PCFSoftShadowMap;
+    const groep = await tentGroep(T, prims);
+    const w3 = wereld(T); for (const o of w3.scene.children.filter((x) => x.name === 'raster')) w3.scene.remove(o);
+    await sfeer(T, rend, w3); w3.scene.add(groep); const { c, r } = omkader(T, w3, groep); zonLaag(w3, c, r);
+    await new Promise((ok) => setTimeout(ok, 900)); // ontwerpen laden
+    const midden = doeken.map((d, k) => { const v = TS.doekVlak(d, st); if (!v) return null; const sm = (v.s0 + v.s1) / 2; const af = v.off || 0; return { nr: k + 1, m: [v.o[0] + v.u[0] * sm + v.n[0] * af, v.o[1] + v.u[1] * sm + v.n[1] * af, (v.z0 + v.z1) / 2], n: v.n }; }).filter(Boolean);
+    const uit = []; const hoeken = [35, 215];
+    const kijkVan = (h) => [Math.sin((h * Math.PI) / 180), -Math.cos((h * Math.PI) / 180)];
+    const beste = new Map(midden.map((x) => { if (!x.n) return [x.nr, 0]; const d = hoeken.map((h) => { const k = kijkVan(h); return x.n[0] * k[0] + x.n[1] * k[1]; }); return [x.nr, d[1] > d[0] ? 1 : 0]; }));
+    for (const [hi, hoek] of hoeken.entries()) {
+      const cam = new T.PerspectiveCamera(30, pxB / pxH, 0.1, 2000); standpunt(cam, c, r, hoek, 24, 0.62); cam.updateMatrixWorld();
+      rend.setSize(pxB, pxH, false); rend.render(w3.scene, cam);
+      const nummers = midden.filter((x) => beste.get(x.nr) === hi).map((x) => { const v = new T.Vector3(x.m[0], x.m[2], -x.m[1]).project(cam); return v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1 ? null : [x.nr, (v.x + 1) / 2, (1 - v.y) / 2]; }).filter(Boolean);
+      uit.push({ img: rend.domElement.toDataURL('image/jpeg', 0.88), nummers });
+    }
+    w3.scene.traverse((o) => { o.geometry?.dispose?.(); });
+    return uit;
+  } catch { return null; } finally { rend?.dispose(); }
+}
+
 // Eén fiche: blad 1 met de schetsen en de lijst, daarna de ontwerpen groot. In de huisstijl van het event (pdfStijl).
 async function blad(doc, S, f, { items, elementenMap, plan, link, km = null }) {
   const { W, M, B } = maten(doc); const ond = onder(doc, S);
@@ -258,6 +291,18 @@ async function blad(doc, S, f, { items, elementenMap, plan, link, km = null }) {
   }
   letter(doc, S); doc.setFontSize(MAAT.mini); doc.setTextColor(...GRIJS);
   if (y + 6 < ond) doc.text('Kant: gezien in de richting waarin de lijn getekend is (vanaf Begin). Plekken zonder doek staan niet op de fiche.', M, y + 5);
+  // 3D (truss): twee aanzichten met de doeknummers, zoals in de bouwer.
+  const drie = await truss3D(f, elementenMap);
+  if (drie?.length) {
+    doc.addPage(); let yy = kop(doc, S, { titel: `3D · ${f.titel}`, sub: 'Twee kanten · nummers zoals op blad 1' });
+    const vh = (ond - yy - 6) / 2; const vw = Math.min(B, vh * (1400 / 900)); const vx = M + (B - vw) / 2;
+    for (const [i, v] of drie.entries()) {
+      const hh = vw * (900 / 1400); const by = yy + i * (vh + 6);
+      try { doc.addImage(v.img, 'JPEG', vx, by, vw, hh); } catch { /* */ }
+      letter(doc, S, 'bold'); doc.setFontSize(MAAT.mini); doc.setFillColor(255, 255, 255); doc.rect(vx, by, 26, 5.5, 'F'); doc.setTextColor(...ZWART); doc.text(i === 0 ? 'Aanzicht 1' : 'Aanzicht 2', vx + 2, by + 3.9);
+      for (const [nr, fx, fy] of v.nummers) { const px = vx + fx * vw; const py = by + fy * hh; doc.setFillColor(16, 24, 40); doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.6); doc.circle(px, py, 3.6, 'FD'); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(255, 255, 255); doc.text(String(nr), px, py + 1.3, { align: 'center' }); }
+    }
+  }
   // Ontwerpen groot: per ontwerp één vak met waar het hangt; twee per blad.
   const ontwerpen = new Map();
   for (const r of f.rijen) { if (!ontwerpen.has(r.id)) ontwerpen.set(r.id, { r, plekken: [] }); ontwerpen.get(r.id).plekken.push(`${r.plek}${r.kant ? ` · ${r.kant}` : ''}`); }
