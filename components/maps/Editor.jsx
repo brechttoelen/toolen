@@ -35,7 +35,7 @@ import { startLive, startLobby } from './live';
 import Aanwezigen, { anderenUit, kleurVoor, SlotBanner } from './Aanwezigheid';
 import PlanChat from './PlanChat';
 import { ClaimKnop, geldigeClaim, nieuweClaim, ItemGeschiedenis, sindsVorigBezoek, Aankondiging } from './Werkverdeling';
-import { basisStijl, zetOndergrond, registreerProtocollen, ONDERGRONDEN, klapBronvermeldingIn, FOTO_VL, kiesFotoVl, SCHADUW, inVlaanderen } from './ondergronden';
+import { basisStijl, zetOndergrond, registreerProtocollen, ONDERGRONDEN, klapBronvermeldingIn, FOTO_VL, kiesFotoVl, SCHADUW, inVlaanderen, veiligeKaart } from './ondergronden';
 import { metTekeningen } from './tekeningen';
 import { isDekHost, DEK_VERD } from './stellingdek';
 import { stellingPunten, naadPlekken, toebehorenVan, kaartLagen, naarGeojson, zorgVoorPatronen, effectieveStijl, tekeningZijdig, maten, matenTekst, nadenVan, heeftFracties, toegelatenFracties, herkomstVan, paalVerdeling, paalPerPunt, hulplijnenVan, herschikKoord, koordVan, hekStuk, isHekElement, hekGespiegeld , openingenVanItem, doekKantVan, KANT_KORT, isVlagHek, doekKleur, hekBegin } from './stijl';
@@ -1632,6 +1632,7 @@ export default function Editor({ planId }) {
       center: eigenZicht ? eigenZicht.c : centrum, zoom: eigenZicht ? eigenZicht.z : Number(plan.zoom) || 17, maxZoom: 22,
       attributionControl: { compact: true }, preserveDrawingBuffer: false, dragRotate: false,
     });
+    veiligeKaart(map);
     map.touchZoomRotate.disableRotation();
     klapBronvermeldingIn(map);
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');

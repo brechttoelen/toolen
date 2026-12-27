@@ -465,3 +465,28 @@ export function klapBronvermeldingIn(map) {
   klap();
   setTimeout(() => obs.disconnect(), 20000);
 }
+
+// MapLibre gooit "Style is not done loading" als je een bron of laag toevoegt (of wijzigt) terwijl de stijl
+// nog laadt. In de editor doen veel effecten dat; één ongelukkig moment liet het hele scherm crashen.
+// Deze wikkel stelt zo'n aanroep uit tot de stijl klaar is, in plaats van te crashen.
+const UITSTELBAAR = ['addSource', 'removeSource', 'addLayer', 'removeLayer', 'moveLayer', 'setPaintProperty', 'setLayoutProperty', 'setFilter', 'addImage', 'removeImage'];
+export function veiligeKaart(map) {
+  if (!map || map._fmVeilig) return map; map._fmVeilig = true;
+  const klaar = () => !!map.style?._loaded;
+  for (const naam of UITSTELBAAR) {
+    const echt = map[naam].bind(map);
+    map[naam] = (...args) => {
+      if (klaar()) return echt(...args);
+      map.once('load', () => {
+        try {
+          if (naam === 'addSource' && map.getSource(args[0])) return;
+          if (naam === 'addLayer' && map.getLayer(args[0]?.id)) return;
+          if (naam === 'addImage' && map.hasImage(args[0])) return;
+          echt(...args);
+        } catch (e) { console.warn('Kaart: uitgestelde', naam, 'mislukt', e?.message); }
+      });
+      return map;
+    };
+  }
+  return map;
+}
