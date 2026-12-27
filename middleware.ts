@@ -53,15 +53,15 @@ async function route(req: NextRequest) {
     if (org && geldigeSlug(org) && orgPad) { url.pathname = `/${org}${pad === "/" ? "" : pad}`; doel = url; }
   }
 
-  // Content-Security-Policy voor scripts, voorlopig in rapportmodus: overtredingen gaan naar /api/csp (Beheer › Systeem › Fouten).
-  // Next zet de nonce zelf op zijn scripts als de kop in de aanvraag staat (pagina's moeten dynamisch zijn).
+  // Content-Security-Policy voor scripts, afgedwongen: enkel scripts met de nonce van deze aanvraag (en wat die laden) draaien.
+  // Overtredingen gaan naar /api/csp (Beheer › Systeem › Fouten). Next zet de nonce zelf op zijn scripts als de kop in de aanvraag staat.
   const csp = pad.startsWith("/api/") || pad.startsWith("/b/") ? null : cspKop();
   const kop = new Headers(req.headers);
-  // Proef met de afgedwongen regel: enkel op de testorganisatie (proeftuin.toolen.be) en op de adressen van Vercel zelf.
-  // Daar krijgt de browser één kop met de vaste regel én de regel voor scripts, en dezelfde waarde staat op de aanvraag:
+  // De browser krijgt één kop met de vaste regel én de regel voor scripts, en dezelfde waarde staat op de aanvraag:
   // zo leest Next de nonce (op Vercel ziet Next de afgedwongen kop van het antwoord, zie docs CSP-onderzoek).
-  // Overal elders blijft de regel voor scripts in rapportmodus en wordt er niets geblokkeerd.
-  const afdwingen = sub === "proeftuin" || host.endsWith(".vercel.app");
+  // Getest op proeftuin.toolen.be sinds 19/12: alle scripts krijgen de nonce. Noodrem: CSP_ENKEL_RAPPORT=1 in Vercel zet
+  // de regel voor scripts terug in rapportmodus (niets geblokkeerd), zonder nieuwe code.
+  const afdwingen = process.env.CSP_ENKEL_RAPPORT !== "1";
   // Eén kop: object-src en base-uri staan al in de vaste regel, die niet herhalen.
   const vol = csp ? `${vasteCsp(pad)}; ${csp.waarde.split("; ").filter((d) => !d.startsWith("object-src") && !d.startsWith("base-uri")).join("; ")}` : "";
   if (csp) {
