@@ -1,0 +1,3 @@
+// Lengte en plaats op een lijn, zonder zware bibliotheken (ook voor de bezoekersapp).
+export const lengteVan = (l) => { let s = 0; for (let i = 1; i < l.length; i++) s += Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]); return s; };
+export function langs(l, d) { let L = 0; for (let i = 1; i < l.length; i++) { const s = Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]); if (L + s >= d && s > 0) { const f = Math.max(0, (d - L) / s); return { p: [l[i - 1][0] + (l[i][0] - l[i - 1][0]) * f, l[i - 1][1] + (l[i][1] - l[i - 1][1]) * f], i }; } L += s; } return { p: l[l.length - 1], i: l.length - 1 }; }

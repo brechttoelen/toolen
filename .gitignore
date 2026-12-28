@@ -8,3 +8,5 @@ next-env.d.ts
 .DS_Store
 .vercel
 public/m/maplibre-worker.mjs
+public/m/bezoeker.js
+public/m/bezoeker.css

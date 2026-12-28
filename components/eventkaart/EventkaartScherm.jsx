@@ -1,0 +1,84 @@
+'use client';
+
+// Event- en bezoekerskaart: Drukkaart, Wandelwegen en Bezoekerskaart van één plan.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { laadPlanData } from '../maps/planLaden';
+import { wieBenIk, magSchrijven, foutTekst } from '../maps/db';
+import { AppDialogen, bevestig, vraagTekst } from '../maps/dialoog';
+import { hoofdParcours } from '../maps/parcoursrol';
+import { planStart } from '../maps/merk';
+import { lijstKaarten, maakKaart, bewaarKaart, wisKaart, haalBezoekers, bewaarBezoekers, haalEigenIconen } from './opslag';
+import { metStandaard } from './instellingen';
+import { passend } from './projectie';
+import { iconenKaart, registreerLettertypen } from './motor';
+import { bruikbaar } from './uitplan';
+import Drukkaart from './Drukkaart';
+import Wandelwegen from './Wandelwegen';
+import Bezoekers from './Bezoekers';
+import '../maps/maps.css';
+import './eventkaart.css';
+
+const puntenVan = (g) => { const uit = []; const l = (c) => (typeof c[0] === 'number' ? uit.push(c.slice(0, 2)) : c.forEach(l)); if (g?.coordinates) l(g.coordinates); return uit; };
+// Bewaart vanzelf, één voor één, telkens de laatste stand. Bij een botsing met een collega stopt het bewaren tot je kiest.
+// Elke rij heeft haar eigen wachtrij, zodat wisselen tussen kaarten nooit iets in de verkeerde kaart bewaart.
+export function useBewaren(rij, zetRij, bewaar) {
+  const [status, setStatus] = useState(''); const rijen = useRef(new Map()); const id = rij?.id || null;
+  const van = useCallback((k) => { if (!rijen.current.has(k)) rijen.current.set(k, { rij: null, bezig: false, wacht: null, t: null, vast: false }); return rijen.current.get(k); }, []);
+  if (rij) { const s = van(rij.id); if (!s.rij || rij.rev > s.rij.rev) s.rij = rij; }
+  const doe = useCallback(async (k) => {
+    const s = van(k); if (s.bezig || !s.wacht || s.vast || !s.rij) return; const v = s.wacht; s.wacht = null; s.bezig = true; setStatus('Bewaren…');
+    try { const n = await bewaar(s.rij, v); s.rij = n; zetRij(n); setStatus('Bewaard'); }
+    catch (e) { s.wacht = { ...v, ...(s.wacht || {}) }; if (e?.botsing) { s.vast = true; setStatus('botsing'); } else { setStatus(`Niet bewaard: ${foutTekst(e)}`); clearTimeout(s.t); s.t = setTimeout(() => doe(k), 6000); s.bezig = false; return; } }
+    s.bezig = false; if (s.wacht && !s.vast) { clearTimeout(s.t); s.t = setTimeout(() => doe(k), 600); }
+  }, [bewaar, zetRij, van]);
+  const zet = useCallback((velden) => { if (!id) return; const s = van(id); s.wacht = { ...(s.wacht || {}), ...velden }; if (!s.vast) setStatus('Bewaren…'); clearTimeout(s.t); s.t = setTimeout(() => doe(id), 700); }, [doe, id, van]);
+  const alles = useCallback(() => { for (const k of rijen.current.keys()) doe(k); }, [doe]);
+  // Alles wegschrijven en wachten tot het klaar is (vóór publiceren of het adres wijzigen).
+  const nu = useCallback(async () => { if (!id) return; const s = van(id); for (let i = 0; i < 80 && (s.bezig || s.wacht); i++) { if (s.vast) throw Object.assign(new Error('Een collega heeft dit intussen gewijzigd.'), { botsing: true }); if (!s.bezig) { clearTimeout(s.t); await doe(id); } else await new Promise((ok) => setTimeout(ok, 100)); } if (s.wacht) throw new Error('De laatste wijzigingen zijn nog niet bewaard. Controleer je netwerk.'); return s.rij; }, [id, doe, van]);
+  useEffect(() => { const w = (e) => { if ([...rijen.current.values()].some((s) => s.wacht || s.bezig)) { e.preventDefault(); e.returnValue = ''; } }; const weg = () => { if (document.visibilityState === 'hidden') alles(); }; window.addEventListener('beforeunload', w); document.addEventListener('visibilitychange', weg); return () => { window.removeEventListener('beforeunload', w); document.removeEventListener('visibilitychange', weg); alles(); }; }, [alles]);
+  return { zet, status, nu, reset: () => { rijen.current.clear(); setStatus(''); } };
+}
+
+export default function EventkaartScherm({ planId }) {
+  const [d, setD] = useState(null); const [fout, setFout] = useState(''); const [tab, setTab] = useState('druk'); const [kaarten, setKaarten] = useState([]); const [kies, setKies] = useState(null); const [bez, setBez] = useState(null); const [eigen, setEigen] = useState([]); const [profiel, setProfiel] = useState(null); const [herlaad, setHerlaad] = useState(0);
+  const laad = useCallback(async () => {
+    try { const [p, plan, k, b] = await Promise.all([wieBenIk(), laadPlanData(planId), lijstKaarten(planId), haalBezoekers(planId)]); const ic = await haalEigenIconen(plan.plan.organisatie_id); registreerLettertypen(ic); setProfiel(p); setEigen(ic); setKaarten(k); setBez(b); setKies((x) => (k.some((q) => q.id === x) ? x : k[0]?.id || null)); setD(plan); document.title = `Eventkaart · ${plan.plan.naam}`; }
+    catch (e) { setFout(foutTekst(e)); }
+  }, [planId]);
+  useEffect(() => { laad(); const t = new URLSearchParams(window.location.search).get('tab'); if (['druk', 'wegen', 'bezoekers'].includes(t)) setTab(t); }, [laad]);
+  const naarTab = (t) => { setTab(t); const u = new URL(window.location.href); u.searchParams.set('tab', t); window.history.replaceState(null, '', u); };
+  const schrijven = magSchrijven(profiel); const kaart = kaarten.find((k) => k.id === kies) || null; const zetKaart = useCallback((n) => setKaarten((l) => l.map((k) => (k.id === n.id ? n : k))), []);
+  const iconen = useMemo(() => iconenKaart(eigen), [eigen]); const gegevens = useMemo(() => (d ? { items: d.items, elementen: d.elementenMap, iconen } : null), [d, iconen]);
+  const wijzigEigen = (nieuw, weg = null) => setEigen((l) => { const n = new Map(l.map((x) => [x.sleutel, x])); nieuw.forEach((x) => n.set(x.sleutel, x)); if (weg) n.delete(weg); const uit = [...n.values()]; registreerLettertypen(uit); return uit; });
+  const nieuw = async (van = null) => {
+    const naam = await vraagTekst('Naam van de kaart', van ? `${van.naam} (kopie)` : kaarten.length ? `Kaart ${kaarten.length + 1}` : 'Eventkaart'); if (!naam?.trim()) return;
+    try {
+      let inst = van?.instellingen; if (!inst) { const hp = hoofdParcours(d.items, d.lagen); const hoofd = hp?.item || null; const punten = (hoofd ? [hoofd] : d.items.filter(bruikbaar)).flatMap((i) => puntenVan(i.geometrie)); const papier = metStandaard({}).papier; const p = passend(punten.length ? punten : [d.plan.midden || [4.35, 50.85]], papier, 0, 0.12); inst = { papier, uitsnede: { centrum: p.centrum, schaal: Math.max(250, p.schaal), hoek: 0 }, parcours: { items: hoofd ? [hoofd.id] : [] }, regels: [] }; }
+      const k = await maakKaart(planId, naam.trim().slice(0, 120), inst); setKaarten((l) => [...l, k]); setKies(k.id); naarTab('druk');
+    } catch (e) { setFout(foutTekst(e)); }
+  };
+  const verwijder = async () => { if (!kaart || !await bevestig(`"${kaart.naam}" verwijderen? Dit kan je niet ongedaan maken.${bez?.drukkaart_id === kaart.id ? ' De bezoekerskaart gebruikt deze kaart als ondergrond; wat online staat, blijft staan.' : ''}`, { ok: 'Verwijderen', gevaar: true })) return; try { await wisKaart(kaart.id); const l = kaarten.filter((k) => k.id !== kaart.id); setKaarten(l); setKies(l[0]?.id || null); } catch (e) { setFout(foutTekst(e)); } };
+  const bewaarK = useBewaren(kaart, zetKaart, bewaarKaart); const bewaarB = useBewaren(bez, setBez, bewaarBezoekers);
+  const botst = async (b) => { b.reset(); await laad(); setHerlaad((n) => n + 1); };
+  if (fout && !d) return <div className="fm ek-start"><p>{fout}</p><button type="button" className="fm-knop zwart" onClick={() => { setFout(''); laad(); }}>Opnieuw</button></div>;
+  if (!d) return <div className="fm ek-start"><p>Kaart laden…</p></div>;
+  const b = tab === 'druk' ? bewaarK : bewaarB; const p = { d, gegevens, iconen, schrijven, orgId: d.plan.organisatie_id, onEigen: wijzigEigen, eigen, planId };
+  return (
+    <div className="fm ek">
+      <AppDialogen />
+      <header className="ek-kop">
+        <Link className="ek-terug" href={planStart(planId)} aria-label="Terug naar het plan">←</Link><div className="ek-naam"><strong>Eventkaart</strong><small>{d.plan.naam}</small></div>
+        <nav className="fm-segment" aria-label="Onderdelen">{[['druk', 'Drukkaart'], ['wegen', 'Wandelwegen'], ['bezoekers', 'Bezoekerskaart']].map(([id, n]) => <button key={id} type="button" className={tab === id ? 'aan' : ''} aria-pressed={tab === id} onClick={() => naarTab(id)}>{n}</button>)}</nav>
+        {tab === 'druk' && kaarten.length > 0 && <select aria-label="Kaart" value={kies || ''} onChange={(e) => setKies(e.target.value)}>{kaarten.map((k) => <option key={k.id} value={k.id}>{k.naam}</option>)}</select>}
+        {tab === 'druk' && schrijven && <button type="button" className="fm-knop" onClick={() => nieuw()}>Nieuwe kaart</button>}
+        <span className="ek-status" role="status">{b.status === 'botsing' ? <>Een collega heeft dit intussen gewijzigd. <button type="button" className="fm-knop klein" onClick={() => botst(b)}>Nieuwste laden</button></> : b.status || (!schrijven ? 'Alleen lezen' : '')}</span>
+      </header>
+      {fout && <div className="ek-foutbalk">{fout}<button type="button" className="fm-knop klein" onClick={() => setFout('')}>Sluiten</button></div>}
+      {!kaart ? <div className="ek-start"><strong>Nog geen eventkaart bij dit plan</strong><p>Maak eerst een kaart. Ze start met het parcours en een uitsnede die past; daarna kies je zelf wat erop komt.</p>{schrijven && <button type="button" className="fm-knop zwart" onClick={() => nieuw()}>Kaart maken</button>}</div>
+        : tab === 'druk' ? <Drukkaart key={`${kaart.id}-${herlaad}`} kaart={kaart} zet={bewaarK.zet} onKopie={() => nieuw(kaart)} onWis={verwijder} {...p} />
+          : tab === 'wegen' ? <Wandelwegen key={herlaad} bez={bez} setBez={setBez} zet={bewaarB.zet} kaarten={kaarten} {...p} />
+            : <Bezoekers key={herlaad} bez={bez} setBez={setBez} zet={bewaarB.zet} nu={bewaarB.nu} kaarten={kaarten} naarWegen={() => naarTab('wegen')} {...p} />}
+    </div>
+  );
+}

@@ -11,6 +11,7 @@ export const MODULES: { id: string; naam: string; uitleg: string }[] = [
   { id: "leveranciers", naam: "Leveranciers", uitleg: "links en lijsten per leverancier, taal" },
   { id: "huisstijl", naam: "Huisstijl", uitleg: "eigen logo en kleuren in de app, op deellinks, in PDF en mails" },
   { id: "fiche", naam: "Projectfiche", uitleg: "planning, leveranciers, offertes en facturen, laadlijst, catering, budget per site" },
+  { id: "eventkaart", naam: "Event- en bezoekerskaart", uitleg: "gestileerde kaart voor drukwerk en een digitale kaart met route voor bezoekers" },
   { id: "mobiel", naam: "Gsm-app", uitleg: "plannen bekijken, meten, foto's en meldingen ter plaatse" },
   { id: "feedback", naam: "Feedback", uitleg: "knop om problemen, ideeën en vragen te melden, met de plek in de app" },
   { id: "integraties", naam: "Integraties", uitleg: "API" },
@@ -22,11 +23,11 @@ export const KOPPELINGEN: { id: string; naam: string }[] = [
 ];
 
 export const PAKKETTEN: { id: string; naam: string; plaatsen: number; lezers: number; modules: string[] }[] = [
-  { id: "proef", naam: "Proef", plaatsen: 5, lezers: 25, modules: MODULES.map((m) => m.id).filter((m) => m !== "integraties" && m !== "huisstijl" && m !== "feedback" && m !== "fiche") },
+  { id: "proef", naam: "Proef", plaatsen: 5, lezers: 25, modules: MODULES.map((m) => m.id).filter((m) => m !== "integraties" && m !== "huisstijl" && m !== "feedback" && m !== "fiche" && m !== "eventkaart") },
   { id: "event", naam: "Event", plaatsen: 5, lezers: 25, modules: [] },
   { id: "pro", naam: "Pro", plaatsen: 5, lezers: 25, modules: [] },
-  { id: "organisatie", naam: "Organisatie", plaatsen: 20, lezers: 100, modules: MODULES.map((m) => m.id).filter((m) => m !== "integraties" && m !== "huisstijl" && m !== "feedback" && m !== "fiche") },
-  { id: "maatwerk", naam: "Maatwerk", plaatsen: 50, lezers: 1000, modules: MODULES.map((m) => m.id) },
+  { id: "organisatie", naam: "Organisatie", plaatsen: 20, lezers: 100, modules: MODULES.map((m) => m.id).filter((m) => m !== "integraties" && m !== "huisstijl" && m !== "feedback" && m !== "fiche" && m !== "eventkaart") },
+  { id: "maatwerk", naam: "Maatwerk", plaatsen: 50, lezers: 1000, modules: MODULES.map((m) => m.id).filter((m) => m !== "eventkaart") },
 ];
 
 export const STATUSSEN: { id: string; naam: string; pil: string }[] = [

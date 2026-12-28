@@ -27,6 +27,7 @@ export default function Uitvoer({
   const lijst = useMemo(() => {
     const l = [];
     const m = (mod) => !mod || heeftModule(mod);
+    l.push({ id: 'eventkaart', groep: 'werkplek', naam: 'Event- en bezoekerskaart', uitleg: 'Gestileerde kaart als vector voor drukwerk, en een digitale kaart met route voor bezoekers. Opent in een eigen scherm.', module: 'eventkaart', soort: 'scherm' });
     l.push({ id: 'stroomplan', groep: 'werkplek', naam: 'Stroomdossier', uitleg: 'Kaart met bronnen, kasten en kabels, eendraadschema en belasting per kast.', module: 'stroom', soort: 'export' });
     l.push({ id: 'veiligheidsplan', groep: 'werkplek', naam: 'Veiligheidsplan', uitleg: 'Kaart met nooduitgangen, blusmiddelen, hulpdienstenroutes en de toets aan het brandweerreglement.', module: 'veiligheid', soort: 'export' });
     l.push({ id: 'checklist', groep: 'werkplek', naam: 'Checklist brandweer', uitleg: 'Lijst om af te vinken bij de keuring ter plaatse.', module: 'veiligheid', soort: 'export' });
@@ -47,7 +48,7 @@ export default function Uitvoer({
     return l.map((x) => ({ ...x, slot: !m(x.module) }));
   }, [binnenHosts]);
 
-  const [kies, setKies] = useState(() => (startId && lijst.some((x) => x.id === startId) ? startId : lijst[0].id));
+  const [kies, setKies] = useState(() => (startId && lijst.some((x) => x.id === startId) ? startId : (lijst.find((x) => !x.slot) || lijst[0]).id));
   const gekozen = lijst.find((x) => x.id === kies) || lijst[0];
   const [bezig, setBezig] = useState('');
   const [mobOpties, setMobOpties] = useState({ contact: false, route: false }); // Mobiliteitsplan: wat er extra in komt
@@ -71,6 +72,7 @@ export default function Uitvoer({
     const g = gekozen;
     if (g.slot) return null;
     if (g.id === 'mobpdf') return { tekst: 'PDF maken', doe: () => doe(() => onExport(`mobpdf:${mobOpties.contact ? 'c' : ''}${mobOpties.route ? 'r' : ''}`)) };
+    if (g.soort === 'scherm') return { tekst: 'Openen', doe: () => { window.location.href = `/maps/${plan.id}/kaart`; } };
     if (g.soort === 'export') return { tekst: g.id.endsWith('lijst') ? 'Lijst maken' : 'PDF maken', doe: () => doe(() => onExport(g.id)) };
     if (g.soort === 'sign') return { tekst: 'PDF maken', doe: () => doe(() => onSignPdf()) };
     if (g.soort === 'binnen') return { tekst: 'PDF maken', doe: () => onBinnenPdf(g.b.host, g.b.verd) };
