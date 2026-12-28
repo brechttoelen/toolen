@@ -635,7 +635,7 @@ export default function Delen({
                           {levAlle.map((l) => <option key={l} value={l}>{l}</option>)}
                         </select>
                       </label>
-                      <span className="u">{link.opties?.leverancier ? `Plan, constructies, leverplan en materiaallijst tonen enkel ${link.opties.leverancier}` : 'Kies een leverancier om elk onderdeel op hen af te stemmen'}</span>
+                      <span className="u">{link.opties?.leverancier ? `Plan, constructies, leverplan en materiaallijst tonen enkel ${link.opties.leverancier}, uit alle lagen` : 'Kies een leverancier om elk onderdeel op hen af te stemmen'}</span>
                     </div>
                   )}
                   {link.opties?.pdf !== false && pdfOnderdelen(onderdelen).length > 0 && (
