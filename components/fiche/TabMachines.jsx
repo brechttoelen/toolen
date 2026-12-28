@@ -30,6 +30,7 @@ export default function TabMachines({ f, naar }) {
   const [soortOpen, setSoortOpen] = useState(null);
   const [toestelOpen, setToestelOpen] = useState(null); // { sleutel, nummer }: één volgnummer aanpassen
   const [afmeldOpen, setAfmeldOpen] = useState(null); // { a, b }: tussenperiode afmelden (dagen)
+  const [wissel, setWissel] = useState(null); // { sleutel, naam, nummers: null (alle) | [nr] }: machine omzetten naar een andere soort
   const werkRef = useRef(null); const [hoogte, setHoogte] = useState(null);
   const [nieuw, setNieuw] = useState(null);     // { sl, wat, aantal }
   const [sleep, setSleep] = useState(null);     // blokje: { id, soort, delta, nummer } · nieuw: { nieuw: true, sleutel, nummer, i0, i1 }
@@ -114,7 +115,7 @@ export default function TabMachines({ f, naar }) {
   // Zoeken op een machine toont ook haar accessoires, zoeken op een accessoire toont ook de machine erboven.
   const getoond = soorten.filter((so) => (zoekt(so) || (so.bij && zoekt(soorten.find((x) => x.sleutel === so.bij) || {  naam: '' })) || (so.accessoires || []).some(zoekt)) && (!enkelBots || botst(so)));
 
-  const sluitBand = () => { setGekozen(null); setSoortOpen(null); setNieuw(null); setToestelOpen(null); setAfmeldOpen(null); };
+  const sluitBand = () => { setGekozen(null); setSoortOpen(null); setNieuw(null); setToestelOpen(null); setAfmeldOpen(null); setWissel(null); };
   const kiesBlok = (id) => { setStart(null); setSoortOpen(null); setNieuw(null); setToestelOpen(null); setGekozen(id); };
   // Een blokje maken voor kolom a tot en met b.
   const maak = async (so, nummer, a, b) => {
@@ -288,6 +289,38 @@ export default function TabMachines({ f, naar }) {
     else await f.wis('bestelregels', p.regel.r.id);
     await f.herlaad?.();
   };
+  // ---- Een machine omzetten naar een andere soort: bestelregels (wat) en de blokjes in de planning gaan mee ----
+  const pad3 = (n) => String(n).padStart(3, '0');
+  const wisselPlan = (w) => {
+    const so = soorten.find((x) => x.sleutel === w?.sleutel); const naam = (w?.naam || '').trim();
+    if (!so || !naam) return null;
+    const doelK = soortSleutel(naam); if (doelK === so.sleutel) return null;
+    const doel = soorten.find((x) => x.sleutel === doelK);
+    const mee = so.eenheden.filter((e) => !e.extra && e.regel?.r.id && (!w.nummers || w.nummers.includes(e.nummer))).map((e) => e.nummer);
+    const bezet = new Set(doel?.nummers || []); const kaart = new Map(); let v = 1;
+    for (const n of mee) { if (!bezet.has(n) && !doel) { kaart.set(n, n); bezet.add(n); continue; } while (bezet.has(pad3(v))) v += 1; kaart.set(n, pad3(v)); bezet.add(pad3(v)); }
+    const blokjes = echt.filter((x) => soortSleutel(x.m.soort) === so.sleutel && x.m.nummer && kaart.has(x.m.nummer));
+    return { so, naam: doel?.naam || naam, doel, mee, kaart, blokjes, alle: mee.length === so.eenheden.filter((e) => !e.extra && e.regel?.r.id).length };
+  };
+  const omzetten = async (w) => {
+    const p = wisselPlan(w); if (!p || !p.mee.length) return;
+    for (const x of p.so.regels) {
+      if (!x.r.id) continue;
+      const hier = (x.nummers || []).filter((n) => p.kaart.has(n)); if (!hier.length) continue;
+      const nieuweNrs = hier.map((n) => p.kaart.get(n));
+      if (hier.length === x.nummers.length) await f.wijzig('bestelregels', x.r.id, { wat: p.naam, machine: true, machine_nummers: nieuweNrs });
+      else {
+        await f.wijzig('bestelregels', x.r.id, { aantal: x.aantal - hier.length, machine_nummers: x.nummers.filter((n) => !p.kaart.has(n)) });
+        await f.voegToe('bestelregels', { site_leverancier_id: x.sl.id, wat: p.naam, aantal: hier.length, eenheid: x.r.eenheid || 'st', machine: true, levering_id: x.r.levering_id || null, ophaling_id: x.r.ophaling_id || null,
+          groep: x.r.groep || null, opmerking: x.r.opmerking || null, machine_nummers: nieuweNrs, volgorde: regelsVan(f, x.sl.id).length });
+      }
+    }
+    for (const x of p.blokjes) await f.wijzig('taak_machines', x.m.id, { soort: p.naam, nummer: p.kaart.get(x.m.nummer) });
+    // Accessoires die bij deze machine hoorden, horen nu bij de nieuwe (enkel als alles omgezet is).
+    if (p.alle) for (const a of soorten.filter((y) => y.bij === p.so.sleutel)) for (const x of a.regels) if (x.r.id) await f.wijzig('bestelregels', x.r.id, { machine_bij: p.naam });
+    await f.herlaad?.();
+    setWissel(null); setToestelOpen(null); setSoortOpen(soortSleutel(p.naam));
+  };
   const haalToestelWeg = async (so, e) => {
     const x = e.regel; if (!x?.r.id) return;
     if (!(await bevestig(`${so.naam} ${e.nummer} uit de bestelling van ${x.lev?.naam || 'de leverancier'} halen?`, { ok: 'Weghalen', gevaar: true }))) return;
@@ -406,7 +439,42 @@ export default function TabMachines({ f, naar }) {
 
         {/* Band onderaan: altijd in beeld, je hoeft nooit te scrollen om aan te passen. */}
         <div className="pf-mach-band" role="region" aria-label="Aanpassen">
-          {nieuw ? (
+          {wissel ? (() => {
+            const so = soorten.find((x) => x.sleutel === wissel.sleutel); if (!so) return null;
+            const alleNrs = so.eenheden.filter((e) => !e.extra && e.regel?.r.id).map((e) => e.nummer);
+            const p = wisselPlan(wissel); const levs = [...new Set(so.regels.filter((x) => x.r.id).map((x) => x.lev?.naam).filter(Boolean))].join(', ');
+            const kies = (nrs) => setWissel((w) => ({ ...w, nummers: nrs }));
+            const wie = [...new Set((p?.blokjes || []).map((x) => tekst(x)))];
+            return (
+              <div className="pf-mach-toestel">
+                <div className="pf-mach-rij">
+                  <b className="titel">{so.naam} omzetten</b>
+                  <span className="pf-stil pf-klein" style={{ alignSelf: 'center' }}>{levs || 'zonder leverancier'} · {alleNrs.length} {alleNrs.length === 1 ? 'toestel' : 'toestellen'}</span>
+                  <span className="pf-vul" />
+                  <button className="t-knop klein" onClick={sluitBand}>Annuleren</button>
+                </div>
+                <div className="pf-mach-rij">
+                  <label className="pf-mach-veld breed"><span className="t-label">Wordt</span><input className="t-veld" autoFocus value={wissel.naam} list="pf-mach-wissel" placeholder="bv. Gator diesel met trekhaak" onChange={(ev) => setWissel((w) => ({ ...w, naam: ev.target.value }))} onKeyDown={(ev) => { if (ev.key === 'Enter' && p) omzetten(wissel); }} /><datalist id="pf-mach-wissel">{soorten.filter((x) => x.sleutel !== so.sleutel).map((x) => <option key={x.sleutel} value={x.naam} />)}</datalist></label>
+                  {alleNrs.length > 1 && <div className="pf-mach-veld"><span className="t-label">Welke toestellen</span>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <button className={`t-knop klein ${!wissel.nummers ? 'hoofd' : ''}`} aria-pressed={!wissel.nummers} onClick={() => kies(null)}>Alle {alleNrs.length}</button>
+                      {alleNrs.map((n) => { const aan = !!wissel.nummers?.includes(n); return <button key={n} className={`t-knop klein ${aan ? 'hoofd' : ''}`} aria-pressed={aan} onClick={() => { const l = wissel.nummers ? (aan ? wissel.nummers.filter((x) => x !== n) : [...wissel.nummers, n]) : [n]; kies(l.length === 0 || l.length === alleNrs.length ? null : l); }}>{n}</button>; })}
+                    </div></div>}
+                </div>
+                {p && (
+                  <div className="pf-mach-perioden">
+                    <div className="pf-mach-periode"><span className="soort">Bestelling</span><span><s style={{ color: '#667085' }}>{p.mee.length}× {so.naam}</s> → <b>{p.mee.length}× {p.naam}</b>{levs ? ` bij ${levs}` : ''} · zelfde levering en ophaling</span></div>
+                    <div className="pf-mach-periode"><span className="soort">Planning</span><span>{p.blokjes.length ? `${p.blokjes.length} ${p.blokjes.length === 1 ? 'blokje gaat' : 'blokjes gaan'} mee${wie.length ? ` (${wie.slice(0, 4).join(', ')}${wie.length > 4 ? ', …' : ''})` : ''}. Ze houden hun dagen en ploeg.` : 'Geen blokjes ingepland op deze toestellen.'}</span></div>
+                    {p.doel && <div className="pf-mach-periode af"><span className="soort">Let op</span><span>Er {p.doel.nummers.length === 1 ? 'staat' : 'staan'} al {p.doel.nummers.length} {p.naam} op de site. De omgezette toestellen worden {[...p.kaart.values()].join(', ')}.</span></div>}
+                  </div>
+                )}
+                <div className="pf-mach-rij">
+                  <button className="t-knop klein hoofd" disabled={!p || !p.mee.length} onClick={() => omzetten(wissel)}>Omzetten</button>
+                  <span className="pf-stil pf-klein" style={{ alignSelf: 'center' }}>{wissel.naam.trim() && !p ? 'Dat is dezelfde machine.' : 'De leverancier ziet de gewijzigde bestelling op zijn deellink en planning.'}</span>
+                </div>
+              </div>
+            );
+          })() : nieuw ? (
             <div className="pf-mach-rij">
               <b className="titel">{nieuw.bij ? `Accessoire bij ${nieuw.bijNaam}` : 'Machine toevoegen'}</b>
               {!nieuw.bij && <label className="pf-mach-veld"><span className="t-label">Leverancier</span><select className="t-veld" value={nieuw.sl} onChange={(e) => setNieuw({ ...nieuw, sl: e.target.value })}>{mLev.map((x) => <option key={x.id} value={x.id}>{lev.get(x.leverancier_id)?.naam}</option>)}</select></label>}
@@ -462,6 +530,7 @@ export default function TabMachines({ f, naar }) {
                     <button className="t-knop klein hoofd" onClick={() => setAfmeldOpen({ a: null, b: null })}>+ Tussenperiode afmelden</button>
                     <span className="pf-stil pf-klein" style={{ alignSelf: 'center' }}>Of sleep op de rij van het toestel over lege dagen met Alt ingedrukt.</span>
                     <span className="pf-vul" />
+                    <button className="t-knop klein" onClick={() => { sluitBand(); setWissel({ sleutel: so.sleutel, naam: '', nummers: [e.nummer] }); }}>Andere machine…</button>
                     <button className="t-knop klein gevaar" onClick={async () => { await haalToestelWeg(so, e); setToestelOpen(null); }}>Toestel weghalen</button>
                   </div>
                 ))}
@@ -483,6 +552,7 @@ export default function TabMachines({ f, naar }) {
                   </select></label>
               )}
               {s && opSoort.regels.some((x) => x.r.id) && <button className="t-knop klein" onClick={() => toestelErbij(opSoort)}><Icoon naam="plus" maat={14} /> Toestel</button>}
+              {s && opSoort.regels.some((x) => x.r.id) && <button className="t-knop klein" title={`${opSoort.naam} omzetten naar een andere machine`} onClick={() => { const k = opSoort.sleutel; sluitBand(); setWissel({ sleutel: k, naam: '', nummers: null }); }}>Andere machine…</button>}
               {s && !opSoort.bij && opSoort.regels.some((x) => x.r.id) && <button className="t-knop klein" title={`Iets dat bij ${opSoort.naam} hoort, bv. een egalisatieframe`} onClick={() => { const x = opSoort.regels.find((y) => y.r.id); sluitBand(); setNieuw({ sl: x.sl.id, wat: '', aantal: '1', bij: opSoort.sleutel, bijNaam: opSoort.naam, levering_id: x.r.levering_id, ophaling_id: x.r.ophaling_id }); }}><Icoon naam="plus" maat={14} /> Accessoire</button>}
               {naar && opSoort.regels[0] && <button className="t-knop klein" onClick={() => naar('leveranciers', { lev: opSoort.regels[0].sl.id })}>Bestelling</button>}
               {s && <button className="t-knop klein" title="Deze soort telt niet meer als machine; terugzetten kan via Leveranciers" onClick={async () => { for (const x of opSoort.regels) if (x.r.id) await f.wijzig('bestelregels', x.r.id, { machine: false }); sluitBand(); }}>Geen machine</button>}
