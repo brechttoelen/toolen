@@ -9,7 +9,7 @@ import { Icoon } from '../maps/iconen';
 // naar andere dagen of een ander toestel van dezelfde soort; zijn rand maakt het korter of langer.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useExportVraag } from './exportVraag';
-import { machineSoorten, toewijzingen, isMachineRegel, machineNamen, beschikbaarOp, opSite, soortSleutel, dagRang, nummersTeBewaren } from './machines';
+import { machineSoorten, toewijzingen, isMachineRegel, machineNamen, beschikbaarOp, opSite, afgemeld, soortSleutel, dagRang, nummersTeBewaren } from './machines';
 import { momentKort, momentCel, momentNaam, zetMoment, regelsVan } from './bestelling';
 import { wedstrijd, dagLijst, dagNaam, datumVan, isWeekend, canoniek, isoDag, isoWeek, label as dagLabel } from './dagen';
 import { Keuze, DagKiezer } from './gedeeld';
@@ -29,6 +29,7 @@ export default function TabMachines({ f, naar }) {
   const [gekozen, setGekozen] = useState(null); // id van het gekozen blokje
   const [soortOpen, setSoortOpen] = useState(null);
   const [toestelOpen, setToestelOpen] = useState(null); // { sleutel, nummer }: één volgnummer aanpassen
+  const [afmeldOpen, setAfmeldOpen] = useState(null); // { a, b }: tussenperiode afmelden (dagen)
   const werkRef = useRef(null); const [hoogte, setHoogte] = useState(null);
   const [nieuw, setNieuw] = useState(null);     // { sl, wat, aantal }
   const [sleep, setSleep] = useState(null);     // blokje: { id, soort, delta, nummer } · nieuw: { nieuw: true, sleutel, nummer, i0, i1 }
@@ -113,7 +114,7 @@ export default function TabMachines({ f, naar }) {
   // Zoeken op een machine toont ook haar accessoires, zoeken op een accessoire toont ook de machine erboven.
   const getoond = soorten.filter((so) => (zoekt(so) || (so.bij && zoekt(soorten.find((x) => x.sleutel === so.bij) || {  naam: '' })) || (so.accessoires || []).some(zoekt)) && (!enkelBots || botst(so)));
 
-  const sluitBand = () => { setGekozen(null); setSoortOpen(null); setNieuw(null); setToestelOpen(null); };
+  const sluitBand = () => { setGekozen(null); setSoortOpen(null); setNieuw(null); setToestelOpen(null); setAfmeldOpen(null); };
   const kiesBlok = (id) => { setStart(null); setSoortOpen(null); setNieuw(null); setToestelOpen(null); setGekozen(id); };
   // Een blokje maken voor kolom a tot en met b.
   const maak = async (so, nummer, a, b) => {
@@ -143,6 +144,8 @@ export default function TabMachines({ f, naar }) {
       const d = sleepRef.current; if (!d) return; sleepRef.current = null; setSleep(null);
       if (d.nieuw) {
         const so = soorten.find((x) => x.sleutel === d.sleutel); if (!so) return;
+        // Met Alt: die dagen afmelden (het toestel gaat tussendoor terug naar de leverancier).
+        if (d.alt) { const e = so.eenheden.find((y) => y.nummer === d.nummer && y.regel?.r.id); const i1 = Math.max(0, Math.min(dagen.length - 1, d.i0 + d.delta)); setStart(null); if (e) { await afmelden(e, dagen[Math.min(d.i0, i1)], dagen[Math.max(d.i0, i1)]); setToestelOpen({ sleutel: so.sleutel, nummer: d.nummer }); } return; }
         if (!d.delta) { klik(so, d.nummer, d.i0); return; }
         setStart(null); await maak(so, d.nummer, d.i0, Math.max(0, Math.min(dagen.length - 1, d.i0 + d.delta))); return;
       }
@@ -165,7 +168,7 @@ export default function TabMachines({ f, naar }) {
   };
   const pakLeeg = (e, so, nummer, i) => {
     if (!s || e.button !== 0) return;
-    sleepRef.current = { nieuw: true, sleutel: so.sleutel, nummer, i0: i, x0: e.clientX, delta: 0 };
+    sleepRef.current = { nieuw: true, sleutel: so.sleutel, nummer, i0: i, x0: e.clientX, delta: 0, alt: e.altKey };
     e.preventDefault();
   };
   // Bij het openen staat de kalender op vandaag (als vandaag erin valt).
@@ -212,7 +215,7 @@ export default function TabMachines({ f, naar }) {
     const alles = echt.map(rij);
     const perWie = [...alles].sort((a, b) => a.wie.localeCompare(b.wie, 'nl') || a.rang - b.rang || a.machine.localeCompare(b.machine, 'nl'));
     const perMachine = [...alles].sort((a, b) => a.machine.localeCompare(b.machine, 'nl') || a.nummer.localeCompare(b.nummer) || a.rang - b.rang);
-    const park = soorten.flatMap((so) => so.eenheden.map((e) => [so.naam, e.nummer, e.regel?.lev?.naam || '', e.regel?.levering ? momentCel(f.plan, e.regel.levering) : '', e.regel?.ophaling ? momentCel(f.plan, e.regel.ophaling) : '']));
+    const park = soorten.flatMap((so) => so.eenheden.flatMap((e) => (e.perioden?.length ? e.perioden.map((p) => p.regel) : [e.regel]).map((x) => [so.naam, e.nummer, x?.lev?.naam || '', x?.levering ? momentCel(f.plan, x.levering) : '', x?.ophaling ? momentCel(f.plan, x.ophaling) : ''])));
     bewaarBestand(await maakXlsx([
       { naam: 'Per uitvoerder', rijen: [[`Machines · ${f.plan.naam}`], [], ['Voor wie', 'Machine', 'Nummer', 'Van', 'Tot en met', 'Dagen', 'Hoort bij'], ...perWie.map((r) => [r.wie || '(niemand)', r.machine, r.nummer, r.van, r.tot, r.dagen, r.bij])] },
       { naam: 'Per machine', rijen: [['Machine', 'Nummer', 'Voor wie', 'Van', 'Tot en met', 'Dagen', 'Hoort bij', 'Leverancier'], ...perMachine.map((r) => [r.machine, r.nummer, r.wie, r.van, r.tot, r.dagen, r.bij, r.lev])] },
@@ -234,11 +237,65 @@ export default function TabMachines({ f, naar }) {
     await zetMoment(f, e.regel.sl, [r], soort, v ? { ...v, uur_van: oud?.uur_van, uur_tot: oud?.uur_tot } : null);
     await f.herlaad?.();
   };
+  // ---- Huurperiodes van één toestel: tussendoor afmelden (een regel per periode, zelfde volgnummer) ----
+  const eigenVan = async (x, nummer) => {
+    if (!x?.r.id) return null;
+    if (x.aantal <= 1) return x.r;
+    if (!(await f.wijzig('bestelregels', x.r.id, { aantal: x.aantal - 1, machine_nummers: x.nummers.filter((n) => n !== nummer) }))) return null;
+    return f.voegToe('bestelregels', { site_leverancier_id: x.sl.id, wat: x.r.wat, aantal: 1, eenheid: x.r.eenheid || 'st', machine: x.r.machine ?? null, levering_id: x.r.levering_id || null, ophaling_id: x.r.ophaling_id || null,
+      groep: x.r.groep || null, opmerking: x.r.opmerking || null, machine_nummers: [nummer], volgorde: regelsVan(f, x.sl.id).length });
+  };
+  const verschuif = (m, n) => { const c = canoniek(f.plan, m.anker, Number(m.dag) + n); return { anker: c.anker, dag: c.dag }; };
+  const zetPeriode = async (e, p, soort, v) => {
+    const oud = soort === 'levering' ? p.regel.levering : p.regel.ophaling;
+    const r = await eigenVan(p.regel, e.nummer); if (!r) return;
+    await zetMoment(f, p.regel.sl, [r], soort, v ? { ...v, uur_van: oud?.uur_van, uur_tot: oud?.uur_tot } : null);
+    await f.herlaad?.();
+  };
+  const afmelden = async (e, a, b) => {
+    if (!a || !b) return false;
+    let r1 = dagRang(f.plan, a.anker, a.dag); let r2 = dagRang(f.plan, b.anker, b.dag); if (r2 < r1) { const t = r1; r1 = r2; r2 = t; const u = a; a = b; b = u; }
+    const p = e.perioden.find((q) => (q.van == null || q.van <= r1) && (q.tot == null || r2 <= q.tot));
+    if (!p) { f.meld('Kies dagen binnen één huurperiode van dit toestel.'); return false; }
+    if (p.van === r1 && p.tot === r2) { f.meld('Dat is de hele huurperiode: gebruik Weghalen.'); return false; }
+    const x = p.regel; const lev0 = x.levering; const oph0 = x.ophaling;
+    if (p.van != null && p.van === r1) { await zetPeriode(e, p, 'levering', verschuif(b, 1)); return true; }
+    if (p.tot != null && p.tot === r2) { await zetPeriode(e, p, 'ophaling', verschuif(a, -1)); return true; }
+    const r = await eigenVan(x, e.nummer); if (!r) return false;
+    await zetMoment(f, x.sl, [r], 'ophaling', { ...verschuif(a, -1), uur_van: oph0?.uur_van, uur_tot: oph0?.uur_tot });
+    const n = await f.voegToe('bestelregels', { site_leverancier_id: x.sl.id, wat: x.r.wat, aantal: 1, eenheid: x.r.eenheid || 'st', machine: x.r.machine ?? null,
+      groep: x.r.groep || null, opmerking: x.r.opmerking || null, machine_nummers: [e.nummer], volgorde: regelsVan(f, x.sl.id).length });
+    if (n?.id) {
+      await zetMoment(f, x.sl, [n], 'levering', { ...verschuif(b, 1), uur_van: lev0?.uur_van, uur_tot: lev0?.uur_tot });
+      if (oph0) await zetMoment(f, x.sl, [n], 'ophaling', { id: oph0.id });
+    }
+    await f.herlaad?.();
+    return true;
+  };
+  const nietAfmelden = async (e, k) => {
+    const p = e.perioden[k]; const q = e.perioden[k + 1]; if (!p || !q) return;
+    const oph = q.regel.ophaling;
+    const r = await eigenVan(p.regel, e.nummer); if (!r) return;
+    await zetMoment(f, p.regel.sl, [r], 'ophaling', oph ? { id: oph.id } : null);
+    if (q.regel.aantal > 1) await f.wijzig('bestelregels', q.regel.r.id, { aantal: q.regel.aantal - 1, machine_nummers: q.regel.nummers.filter((n) => n !== e.nummer) });
+    else await f.wis('bestelregels', q.regel.r.id);
+    await f.herlaad?.();
+  };
+  const periodeWeg = async (e, p) => {
+    if (e.perioden.length < 2) return;
+    if (!(await bevestig('Deze huurperiode weghalen? Het toestel is dan in die dagen niet op de site.', { ok: 'Weghalen', gevaar: true }))) return;
+    if (p.regel.aantal > 1) await f.wijzig('bestelregels', p.regel.r.id, { aantal: p.regel.aantal - 1, machine_nummers: p.regel.nummers.filter((n) => n !== e.nummer) });
+    else await f.wis('bestelregels', p.regel.r.id);
+    await f.herlaad?.();
+  };
   const haalToestelWeg = async (so, e) => {
     const x = e.regel; if (!x?.r.id) return;
     if (!(await bevestig(`${so.naam} ${e.nummer} uit de bestelling van ${x.lev?.naam || 'de leverancier'} halen?`, { ok: 'Weghalen', gevaar: true }))) return;
-    if (x.aantal > 1) await f.wijzig('bestelregels', x.r.id, { aantal: x.aantal - 1, machine_nummers: x.nummers.filter((n) => n !== e.nummer) });
-    else await f.wis('bestelregels', x.r.id);
+    for (const p of e.perioden || [{ regel: x }]) {
+      const y = p.regel; if (!y?.r.id) continue;
+      if (y.aantal > 1) await f.wijzig('bestelregels', y.r.id, { aantal: y.aantal - 1, machine_nummers: y.nummers.filter((n) => n !== e.nummer) });
+      else await f.wis('bestelregels', y.r.id);
+    }
   };
   const toestelErbij = (so) => {
     const basis = [...so.regels].reverse().find((x) => x.r.id); if (!basis) return;
@@ -307,7 +364,7 @@ export default function TabMachines({ f, naar }) {
                     </tr>,
                     ...so.eenheden.map((e) => {
                       const n = e.nummer; const rij = rijen.get(`${so.sleutel}|${n}`) || { stukken: [], bots: false };
-                      const l = e.regel?.levering; const o = e.regel?.ophaling; const laatsteRang = dagen[dagen.length - 1].rang;
+                      const l = e.regel?.levering; const o = (e.perioden?.length ? e.perioden[e.perioden.length - 1].regel : e.regel)?.ophaling; const laatsteRang = dagen[dagen.length - 1].rang;
                       const cellen = [];
                       for (let i = 0; i < dagen.length; i++) {
                         const d = dagen[i];
@@ -315,7 +372,7 @@ export default function TabMachines({ f, naar }) {
                         if (!hier.length) {
                           const inNieuw = sleep?.nieuw && sleep.sleutel === so.sleutel && sleep.nummer === n && i >= Math.min(sleep.i0, sleep.i1) && i <= Math.max(sleep.i0, sleep.i1);
                           const begin = start && start.soort === so.sleutel && start.nummer === n && start.i === i;
-                          cellen.push(<td key={d.k} className={`${dagKlas(d)}${!opSite(e, d.rang) ? 'weg ' : ''}${begin || inNieuw ? 'begin' : ''}`}>{s && <button className="pf-mach-leeg" aria-label={`${so.naam} ${n} plannen op ${dagVol(d)}`} onPointerDown={(ev) => pakLeeg(ev, so, n, i)} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); klik(so, n, i); } }} />}</td>);
+                          cellen.push(<td key={d.k} className={`${dagKlas(d)}${afgemeld(e, d.rang) ? 'weg af ' : !opSite(e, d.rang) ? 'weg ' : ''}${begin || inNieuw ? 'begin' : ''}`}>{s && <button className="pf-mach-leeg" aria-label={`${so.naam} ${n} plannen op ${dagVol(d)}`} onPointerDown={(ev) => pakLeeg(ev, so, n, i)} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); klik(so, n, i); } }} />}</td>);
                           continue;
                         }
                         // Eén blokje zonder overlap: één cel over al zijn dagen, zodat de naam leesbaar blijft.
@@ -336,7 +393,7 @@ export default function TabMachines({ f, naar }) {
                       }
                       return (
                         <tr key={`${so.sleutel}-${n}`} data-rij={`${so.sleutel}|${n}`}>
-                          <th className={`vast nr${so.bij ? ' acc' : ''}`} title={so.bij ? `${so.naam} ${n} · accessoire bij ${so.bijNaam}` : undefined}>{so.bij && (s && so.regels.some((x) => x.r.id) ? <button className="pf-mach-accnaam" aria-expanded={soortOpen === so.sleutel} title={`${so.naam}: accessoire bij ${so.bijNaam}. Klik om aan te passen.`} onClick={() => { const open = soortOpen === so.sleutel; sluitBand(); if (!open) setSoortOpen(so.sleutel); }}>{so.naam}</button> : <span className="pf-mach-accnaam">{so.naam}</span>)}{s && e.regel?.r.id ? <button className={`pf-mach-nr ${toestelOpen?.sleutel === so.sleutel && toestelOpen?.nummer === n ? 'aan' : ''}`} aria-expanded={toestelOpen?.sleutel === so.sleutel && toestelOpen?.nummer === n} title="Huurperiode van dit toestel aanpassen" onClick={() => { const open = toestelOpen?.sleutel === so.sleutel && toestelOpen?.nummer === n; sluitBand(); if (!open) setToestelOpen({ sleutel: so.sleutel, nummer: n }); }}>{n}</button> : n}{l || o ? <small>{l ? dagNaam(f.plan, l.anker, l.dag) : '…'} – {o ? dagNaam(f.plan, o.anker, o.dag) : '…'}</small> : e.extra ? <small>niet in een bestelling</small> : null}</th>
+                          <th className={`vast nr${so.bij ? ' acc' : ''}`} title={so.bij ? `${so.naam} ${n} · accessoire bij ${so.bijNaam}` : undefined}>{so.bij && (s && so.regels.some((x) => x.r.id) ? <button className="pf-mach-accnaam" aria-expanded={soortOpen === so.sleutel} title={`${so.naam}: accessoire bij ${so.bijNaam}. Klik om aan te passen.`} onClick={() => { const open = soortOpen === so.sleutel; sluitBand(); if (!open) setSoortOpen(so.sleutel); }}>{so.naam}</button> : <span className="pf-mach-accnaam">{so.naam}</span>)}{s && e.regel?.r.id ? <button className={`pf-mach-nr ${toestelOpen?.sleutel === so.sleutel && toestelOpen?.nummer === n ? 'aan' : ''}`} aria-expanded={toestelOpen?.sleutel === so.sleutel && toestelOpen?.nummer === n} title="Huurperiode van dit toestel aanpassen" onClick={() => { const open = toestelOpen?.sleutel === so.sleutel && toestelOpen?.nummer === n; sluitBand(); if (!open) setToestelOpen({ sleutel: so.sleutel, nummer: n }); }}>{n}</button> : n}{l || o ? <small>{l ? dagNaam(f.plan, l.anker, l.dag) : '…'} – {o ? dagNaam(f.plan, o.anker, o.dag) : '…'}{e.perioden?.length > 1 && <span style={{ color: '#B54708', fontWeight: 600 }}> · {e.perioden.length} periodes</span>}</small> : e.extra ? <small>niet in een bestelling</small> : null}</th>
                           {cellen}
                         </tr>
                       );
@@ -359,16 +416,55 @@ export default function TabMachines({ f, naar }) {
               <button className="t-knop klein" onClick={sluitBand}>Annuleren</button>
             </div>
           ) : opToestel ? (() => {
-            const { so, e } = opToestel;
+            const { so, e } = opToestel; const ps = e.perioden || [{ regel: e.regel, van: e.van, tot: e.tot }];
+            const dk = (soort, p, lbl) => <DagKiezer plan={f.plan} leeg uit={!s} anker={(soort === 'levering' ? p.regel.levering : p.regel.ophaling)?.anker} dag={(soort === 'levering' ? p.regel.levering : p.regel.ophaling)?.dag} metLabel={false} label={lbl} onChange={(v) => zetPeriode(e, p, soort, v)} />;
             return (
-              <div className="pf-mach-rij">
-                <b className="titel">{so.naam} {e.nummer}</b>
-                <label className="pf-mach-veld dag"><span className="t-label">Op de site vanaf</span><DagKiezer plan={f.plan} leeg uit={!s} anker={e.regel.levering?.anker} dag={e.regel.levering?.dag} metLabel={false} label="Op de site vanaf" onChange={(v) => zetDag(e, 'levering', v)} /></label>
-                <label className="pf-mach-veld dag"><span className="t-label">Tot en met</span><DagKiezer plan={f.plan} leeg uit={!s} anker={e.regel.ophaling?.anker} dag={e.regel.ophaling?.dag} metLabel={false} label="Tot en met" onChange={(v) => zetDag(e, 'ophaling', v)} /></label>
-                <span className="pf-stil pf-klein" style={{ alignSelf: 'center' }}>{e.regel.lev?.naam} · enkel dit toestel wijzigt, de bestelling volgt</span>
-                <span className="pf-vul" />
-                {s && <button className="t-knop klein gevaar" onClick={async () => { await haalToestelWeg(so, e); setToestelOpen(null); }}>Toestel weghalen</button>}
-                <button className="t-knop klein" onClick={sluitBand}>Sluiten</button>
+              <div className="pf-mach-toestel">
+                <div className="pf-mach-rij">
+                  <b className="titel">{so.naam} {e.nummer}</b>
+                  <span className="pf-stil pf-klein" style={{ alignSelf: 'center' }}>{e.regel.lev?.naam}{ps.length > 1 ? ` · ${ps.length} huurperiodes` : ''} · enkel dit toestel wijzigt, de bestelling volgt</span>
+                  <span className="pf-vul" />
+                  <button className="t-knop klein" onClick={sluitBand}>Sluiten</button>
+                </div>
+                <div className="pf-mach-perioden">
+                  {ps.map((p, k) => (
+                    <div key={p.regel.r.id || k} style={{ display: 'contents' }}>
+                      <div className="pf-mach-periode">
+                        <span className="soort">{ps.length > 1 ? `Huurperiode ${k + 1}` : 'Huurperiode'}</span>
+                        <label className="pf-mach-veld dag"><span className="t-label">Op de site vanaf</span>{dk('levering', p, `Huurperiode ${k + 1}: op de site vanaf`)}</label>
+                        <label className="pf-mach-veld dag"><span className="t-label">Tot en met</span>{dk('ophaling', p, `Huurperiode ${k + 1}: tot en met`)}</label>
+                        <span className="pf-vul" />
+                        {s && ps.length > 1 && <button className="t-knop klein" onClick={() => periodeWeg(e, p)}>Weghalen</button>}
+                      </div>
+                      {k < ps.length - 1 && (() => { const q = ps[k + 1]; const v = p.regel.ophaling; const w = q.regel.levering;
+                        return (
+                          <div className="pf-mach-periode af">
+                            <span className="soort">Afgemeld</span>
+                            <b>{v ? dagNaam(f.plan, verschuif(v, 1).anker, verschuif(v, 1).dag) : '…'} → {w ? dagNaam(f.plan, verschuif(w, -1).anker, verschuif(w, -1).dag) : '…'}</b>
+                            <span className="pf-stil pf-klein">Niet op de site · ophaling en nieuwe levering bij {e.regel.lev?.naam || 'de leverancier'}</span>
+                            <span className="pf-vul" />
+                            {s && <button className="t-knop klein" onClick={() => nietAfmelden(e, k)}>Niet afmelden</button>}
+                          </div>
+                        ); })()}
+                    </div>
+                  ))}
+                </div>
+                {s && (afmeldOpen ? (
+                  <div className="pf-mach-rij">
+                    <b className="titel">Tussenperiode afmelden</b>
+                    <label className="pf-mach-veld dag"><span className="t-label">Weg vanaf</span><DagKiezer plan={f.plan} leeg anker={afmeldOpen.a?.anker} dag={afmeldOpen.a?.dag} metLabel={false} label="Afgemeld vanaf" onChange={(v) => setAfmeldOpen((o) => ({ ...o, a: v }))} /></label>
+                    <label className="pf-mach-veld dag"><span className="t-label">Tot en met</span><DagKiezer plan={f.plan} leeg anker={afmeldOpen.b?.anker} dag={afmeldOpen.b?.dag} metLabel={false} label="Afgemeld tot en met" onChange={(v) => setAfmeldOpen((o) => ({ ...o, b: v }))} /></label>
+                    <button className="t-knop klein hoofd" disabled={!afmeldOpen.a || !afmeldOpen.b} onClick={async () => { if (await afmelden(e, afmeldOpen.a, afmeldOpen.b)) setAfmeldOpen(null); }}>Afmelden</button>
+                    <button className="t-knop klein" onClick={() => setAfmeldOpen(null)}>Annuleren</button>
+                  </div>
+                ) : (
+                  <div className="pf-mach-rij">
+                    <button className="t-knop klein hoofd" onClick={() => setAfmeldOpen({ a: null, b: null })}>+ Tussenperiode afmelden</button>
+                    <span className="pf-stil pf-klein" style={{ alignSelf: 'center' }}>Of sleep op de rij van het toestel over lege dagen met Alt ingedrukt.</span>
+                    <span className="pf-vul" />
+                    <button className="t-knop klein gevaar" onClick={async () => { await haalToestelWeg(so, e); setToestelOpen(null); }}>Toestel weghalen</button>
+                  </div>
+                ))}
               </div>
             );
           })() : opSoort ? (

@@ -1392,3 +1392,12 @@ select.pf-mobveld.tbc { color: #8A4B00; font-weight: 600; background: #FFF6E5; }
 
 /* Schakelaars in de fiche: zelfde maat als de tekst errond. */
 .pf-dbexport .fm-schakel, .pf-kaart .fm-schakel { font-size: 13.5px; min-height: 32px; }
+/* Machines: tussendoor afgemeld (tussen twee huurperiodes van hetzelfde toestel) */
+.pf-mach td.weg.af { background: repeating-linear-gradient(135deg, #FFF4ED 0 6px, #F9DBAF 6px 8px); }
+.pf-mach-toestel { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.pf-mach-perioden { display: flex; flex-direction: column; border: 1px solid #E4E7EC; }
+.pf-mach-periode { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 8px 12px; border-bottom: 1px solid #EEF0F3; background: #fff; }
+.pf-mach-periode:last-child { border-bottom: 0; }
+.pf-mach-periode .soort { width: 120px; flex: none; font-size: 12px; font-weight: 700; color: #475467; }
+.pf-mach-periode.af { background: #FFF4ED; }
+.pf-mach-periode.af .soort { color: #B54708; }

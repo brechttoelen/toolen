@@ -65,11 +65,32 @@ export function machineSoorten(f) {
   for (const s of uit) {
     // Volgnummers staan vast op de regel (machine_nummers). Wat nog geen nummer heeft, krijgt het laagste vrije.
     // Zo verschuiven de nummers niet als een andere regel een toestel meer of minder krijgt.
-    const bezet = new Set();
-    const vast = s.regels.map((x) => { const l = []; for (const n of (x.r.machine_nummers || [])) { if (l.length < x.aantal && /^\d{3,}$/.test(n) && !bezet.has(n)) { l.push(n); bezet.add(n); } } return l; });
+    // Huurperiodes: één toestel kan meerdere regels hebben (tussendoor afgemeld). Een regel van één toestel waarvan het
+    // nummer al op een andere regel staat, is een extra periode van dat toestel als de periodes niet overlappen.
+    const bezet = new Set(); const perNr = new Map(); // nummer -> regels
+    const overlapt = (a, b) => (a.van ?? -Infinity) <= (b.tot ?? Infinity) && (b.van ?? -Infinity) <= (a.tot ?? Infinity);
+    const vast = s.regels.map((x) => {
+      const l = [];
+      for (const n of (x.r.machine_nummers || [])) {
+        if (l.length >= x.aantal || !/^\d{3,}$/.test(n)) continue;
+        if (!bezet.has(n)) { l.push(n); bezet.add(n); perNr.set(n, [x]); continue; }
+        if (x.aantal === 1 && perNr.get(n).every((y) => y.aantal === 1 && !overlapt(x, y))) { l.push(n); perNr.get(n).push(x); x.vervolg = true; }
+      }
+      return l;
+    });
     let volgende = 1; const vrij = () => { while (bezet.has(pad(volgende))) volgende += 1; const n = pad(volgende); bezet.add(n); return n; };
     s.eenheden = [];
-    s.regels.forEach((x, i) => { const l = [...vast[i]]; while (l.length < x.aantal) l.push(vrij()); x.nummers = l; for (const n of l) s.eenheden.push({ nummer: n, van: x.van, tot: x.tot, regel: x }); });
+    s.regels.forEach((x, i) => {
+      const l = [...vast[i]]; while (l.length < x.aantal) { const n = vrij(); l.push(n); perNr.set(n, [x]); } x.nummers = l;
+      if (x.vervolg) return; // komt mee als periode van het toestel hieronder
+      for (const n of l) s.eenheden.push({ nummer: n, van: x.van, tot: x.tot, regel: x });
+    });
+    for (const e of s.eenheden) {
+      const rs = (perNr.get(e.nummer) || [e.regel]).filter((x) => x === e.regel || x.vervolg);
+      e.perioden = rs.map((x) => ({ regel: x, van: x.van, tot: x.tot })).sort((a, b) => (a.van ?? -Infinity) - (b.van ?? -Infinity));
+      e.regel = e.perioden[0].regel; e.van = e.perioden[0].van; e.tot = e.perioden[e.perioden.length - 1].tot;
+    }
+    s.totaal = s.eenheden.length;
     // Nummers die nog aan een blokje hangen maar niet meer in een bestelling staan.
     for (const m of f.d.taak_machines || []) if (soortSleutel(m.soort) === s.sleutel && m.nummer && !bezet.has(m.nummer)) { bezet.add(m.nummer); s.eenheden.push({ nummer: m.nummer, van: null, tot: null, regel: null, extra: true }); }
     s.eenheden.sort((a, b) => a.nummer.localeCompare(b.nummer, 'nl', { numeric: true }));
@@ -79,7 +100,9 @@ export function machineSoorten(f) {
 }
 
 // Is dit toestel op die dag op de site (binnen de periode van zijn regel)?
-export const opSite = (eenheid, rang) => !!eenheid && !eenheid.extra && (eenheid.van == null || eenheid.van <= rang) && (eenheid.tot == null || rang <= eenheid.tot);
+export const opSite = (eenheid, rang) => !!eenheid && !eenheid.extra && (eenheid.perioden || [eenheid]).some((p) => (p.van == null || p.van <= rang) && (p.tot == null || rang <= p.tot));
+// Afgemeld: tussen twee huurperiodes van hetzelfde toestel.
+export const afgemeld = (eenheid, rang) => !!eenheid?.perioden && eenheid.perioden.length > 1 && !opSite(eenheid, rang) && eenheid.van != null && eenheid.tot != null && eenheid.van < rang && rang < eenheid.tot;
 // Hoeveel van een soort zijn er op de site op een dag (rang)?
 export const beschikbaarOp = (soort, rang) => (soort?.regels || []).reduce((n, x) => n + ((x.van == null || x.van <= rang) && (x.tot == null || rang <= x.tot) ? x.aantal : 0), 0);
 
