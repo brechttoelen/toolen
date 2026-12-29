@@ -39,6 +39,7 @@ Route `/maps/<plan>/kaart`, met vier tabs: Drukkaart, Wandelwegen, Standhouders 
 
 ## Expozone en standhouders
 - Tabellen `expozones` (instellingen, categorieën, uiterste datum) en `standhouders` (0135). Scherm: tabblad Standhouders (`Standhouders.jsx`). **Aanduiden** (`Aanduiden.jsx`): één voor één op een rustige kaart, met een voorstel op naam. Er wordt pas bewaard na een tik of "Klopt". Gedeelde regels in `stand.js`; Excel en CSV lezen in `rekenblad.js`.
+- **Eén icoon of nummers**: `inst.expo.weergave` is standaard `icoon`: op de drukkaart één icoon voor de hele zone (groepen verder dan `samen` meter uit elkaar krijgen elk een icoon), met `nummers` een nummer per stand en een lijst. Op de gsm staat uitgezoomd altijd één icoon (`expo.punten`); een tik opent de lijst, en bij inzoomen verschijnen de stands apart zodra ze uit elkaar te houden zijn (`standZoom`).
 - **Invullink** `/s/<token>`: `app/s`, `lib/standhouder.ts`, `publiek/stand.js` (gebundeld naar `public/m/stand.js`). De standhouder stuurt een voorstel door; enkel `schoonGegevens` bepaalt welke velden doorkomen. Een voorstel komt pas in `gegevens` na goedkeuring, en pas online met een nieuwe versie van de bezoekerskaart.
 - Contactpersoon, e-mail, token en voorstel gaan nooit mee in `maakGegevens` (test: "online: geen contactgegevens, links of voorstellen").
 - Een standhouder kan meerdere items hebben. `scene.js` tekent die in de kleur van de categorie en zet het nummer in het midden.

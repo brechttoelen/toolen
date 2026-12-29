@@ -5,7 +5,7 @@ import { padRecht, padVloeiend, unie, verschil, doorsnede, buffer, opp, inVlak, 
 import { icoonVormen, cirkelPad, vakPad, licht } from './icoon';
 import { tekstPad } from './lettertype';
 import { kleurenVan, paletVan, tekstIn } from './instellingen';
-import { standenVoor } from './stand';
+import { standenVoor, metExpo } from './stand';
 import { heeftTentvorm, tentVormen } from './tentvorm';
 import { lijnVormen, vlakVormen } from './lijnstijl';
 import { itemsVanRegel, middenVan, itemNaam, punten } from './uitplan';
@@ -75,10 +75,15 @@ export function maakScene(inst, ctx) {
     let R = ringen.map((q) => q.slice(0, -1).map(m).map(naar)); R = R.map((q, i) => ((opp(q) > 0) === (i === 0) ? q : q.slice().reverse())); tenten.push({ o: kaderVan(R)[3], v: blok(R, diepte ? Math.max(minst, hoogteMm(hoogte)) : 0, kleur) }); if (!diepte) tenten.push({ o: 1e6, v: [{ d: R.map((q) => padRecht(q, true)).join(''), lijn: donkerder(kleur, 0.35), dikte: 0.2 }] });
   };
   // Standhouders: hun structuren krijgen de kleur van hun categorie, met een nummer erop.
-  const X = inst.expo || {}; const standen = voor === 'gsm' || X.aan !== false ? standenVoor(ctx.expo, voor === 'gsm' ? 'gsm' : 'druk') : []; const vanStand = new Set(); const standOp = [];
+  const X = inst.expo || {}; const standen = voor === 'gsm' || X.aan !== false ? standenVoor(ctx.expo, voor === 'gsm' ? 'gsm' : 'druk') : []; const vanStand = new Set(); const standOp = []; const alsIcoon = X.weergave !== 'nummers';
   if (standen.length) { const byId = new Map(items.map((i) => [i.id, i])); for (const s of standen) { const L = s.items.map((id) => byId.get(id)).filter((i) => i?.geometrie); const M = L.map((i) => middenVan(i)).filter(Boolean).map(m); const c = M.length ? [M.reduce((t, p) => t + p[0], 0) / M.length, M.reduce((t, p) => t + p[1], 0) / M.length] : Array.isArray(s.plaats) ? m(s.plaats) : null; if (!c) continue; const wz = inst.wijs?.[`stand:${s.id}`]; const a = naar(wz ? [c[0] + wz[0], c[1] + wz[1]] : c); if (a[0] < -A || a[1] < -A || a[0] > B + A || a[1] > H + A) continue; standOp.push({ ...s, a, m0: c, wijs: !!wz });
-    if (voor === 'gsm' || X.vlakken !== false) for (const it of L) { const g = it.geometrie; if (!/Polygon/.test(g.type)) continue; vanStand.add(it.id); getekend.add(it.id); bouw(it, g.type === 'Polygon' ? g.coordinates : g.coordinates.flat(), licht(s.kleur) < 0.3 ? meng(s.kleur, '#ffffff', 0.24) : s.kleur, { hoogte: Number(X.hoogte) || 3 }); }
-    if (X.nummers !== false || voor === 'gsm') plekken.push({ sleutel: `stand:${s.id}`, m0: c, wijs: !!wz, stand: s, nr: s.nr || '', m: Number(X.maat) || 5.5, ax: a[0], ay: a[1], x: a[0], y: a[1], icoon: null, kleur: s.kleur, teken: s.teken, label: '', naast: false, vast: false }); } }
+    if (voor === 'gsm' || X.vlakken !== false) for (const it of L) { const g = it.geometrie; if (!/Polygon/.test(g.type)) continue; vanStand.add(it.id); getekend.add(it.id); bouw(it, g.type === 'Polygon' ? g.coordinates : g.coordinates.flat(), ((kl) => (licht(kl) < 0.3 ? meng(kl, '#ffffff', 0.24) : kl))(alsIcoon && voor !== 'gsm' ? X.kleur || accent : s.kleur), { hoogte: Number(X.hoogte) || 3 }); }
+    if ((!alsIcoon && X.nummers !== false) || voor === 'gsm') plekken.push({ sleutel: `stand:${s.id}`, m0: c, wijs: !!wz, stand: s, nr: s.nr || '', m: Number(X.maat) || 5.5, ax: a[0], ay: a[1], x: a[0], y: a[1], icoon: null, kleur: s.kleur, teken: s.teken, label: '', naast: false, vast: false }); } }
+  // Eén icoon voor de hele expozone. Staan er stands ver uit elkaar, dan krijgt elke groep er een.
+  if (standOp.length && (alsIcoon || voor === 'gsm')) {
+    const G2 = []; const ver = Number(X.samen) || 60; for (const s of standOp) { const bij = G2.filter((q) => q.some((o) => Math.hypot(o.m0[0] - s.m0[0], o.m0[1] - s.m0[1]) < ver)); const n = [...bij.flat(), s]; for (const q of bij) G2.splice(G2.indexOf(q), 1); G2.push(n); } const nm = tekstIn(metExpo(ctx.expo?.inst).naam, taal);
+    for (const q of G2) { const c = [0, 1].map((i) => q.reduce((t, s) => t + s.m0[i], 0) / q.length); const sl = `expo:${q.map((s) => s.id).sort()[0]}`; const wz = inst.wijs?.[sl]; const a = naar(wz ? [c[0] + wz[0], c[1] + wz[1]] : c); plekken.push({ sleutel: sl, m0: c, wijs: !!wz, expo: true, naam: nm, ax: a[0], ay: a[1], x: a[0], y: a[1], icoon: X.icoon || 'basis-expo', kleur: X.kleur || accent, teken: X.teken || '#ffffff', label: X.naam ? nm : '', naast: false, vast: false }); }
+  }
   for (const regel of inst.regels) {
     if (!regel.aan) continue; let L = itemsVanRegel(regel, items); if (vanStand.size && regel.vorm !== 'icoon') L = L.filter((it) => !vanStand.has(it.id)); if (!L.length) continue; const naam = tekstIn(regel.naam, taal);
     if (regel.vorm === 'vlak' || regel.vorm === 'lijn' || regel.vorm === 'blok') {
@@ -99,6 +104,7 @@ export function maakScene(inst, ctx) {
     }
     const metPlek = regel.vorm === 'icoon' || regel.metIcoon; if (regel.legende && naam && (!metPlek || plekken.some((p) => p.regel === regel)) && !legende.some((q) => q.naam === naam && q.icoon === (regel.vorm === 'icoon' || regel.metIcoon ? regel.icoon : null))) legende.push({ id: regel.id, naam, icoon: regel.vorm === 'icoon' || regel.metIcoon ? regel.icoon : null, kleur: regel.vorm === 'icoon' || regel.metIcoon ? regel.kleur : regel.vorm === 'lijn' || (regel.vorm === 'vlak' && regel.vlakStijl === 'rand') ? regel.lijnKleur : regel.vlakKleur, teken: regel.teken, vorm: regel.vorm === 'vlak' && regel.vlakStijl === 'rand' ? 'lijn' : regel.vorm, rand: regel.vorm === 'blok' ? donkerder(regel.vlakKleur, 0.35) : regel.lijnKleur, streep: regel.streep, dekking: Number(regel.dekking), stijl: stijlVan(regel), vlakStijl: regel.vlakStijl, arceer: regel.arceerKleur });
   }
+  if (voor !== 'gsm' && alsIcoon && X.legende !== false) { const e = plekken.find((p) => p.expo); if (e?.naam) legende.push({ id: 'expo', naam: e.naam, icoon: e.icoon, kleur: e.kleur, teken: e.teken, vorm: 'icoon' }); }
   // Zones, met de structuren uit het plan die erin staan
   for (const z of inst.zones || []) {
     if (z.aan === false || z.ring.length < 3 || (voor === 'gsm' && z.digitaal === false)) continue; const ringM = z.ring.map(m); const r = ringM.map(naar); const k = kaderVan([r]); if (k[2] < -A || k[3] < -A || k[0] > B + A || k[1] > H + A) continue; const nm = tekstIn(z.naam, taal);
@@ -184,7 +190,7 @@ function kaderstukken(inst, { proj, K, accent, legende, iconen, parc, pal, taal,
     }
   }
   // Lijst van de standhouders, met dezelfde nummers als op de kaart
-  const X = inst.expo; if (X?.lijst !== false && standOp?.length) {
+  const X = inst.expo; if (X?.weergave === 'nummers' && X.lijst !== false && standOp?.length) {
     const gr = Number(X.tekst) || 3.2; const rh = gr * 1.95; const kol = Math.max(1, Math.round(Number(X.kolommen) || 2)); const n = Math.ceil(standOp.length / kol); const tit = tekstIn(X.titel, taal) || { nl: 'Expozone', fr: 'Zone expo', en: 'Expo area', de: 'Expobereich' }[taal]; const kopH = tit ? gr * 2.7 : 0; const nrB = Math.max(...standOp.map((s) => tekstPad(s.nr || '–', 0, 0, { grootte: gr, gewicht: 700, anker: 'start' }).b)) + 2.4; const br = Array.from({ length: kol }, (_, k) => Math.max(0, ...standOp.slice(k * n, (k + 1) * n).map((s) => nrB + tekstPad(s.naam, 0, 0, { grootte: gr, gewicht: 600, anker: 'start' }).b + 5))).filter(Boolean); const b = Math.max(br.reduce((t, q) => t + q, 0) + 4, tekstPad(tit, 0, 0, { grootte: gr * 1.25, gewicht: 700, anker: 'start' }).b + 9); const h = n * rh + 7 + kopH; const x = X.x ?? 14; const y = X.y ?? 14; const tk = licht(inst.legende.vlak) < 0.45 ? '#ffffff' : '#211e2e';
     const v = [{ d: vakPad(x, y, b, h, Number(inst.legende.hoek) || 0), vul: inst.legende.vlak, dekking: Number(inst.legende.dekking) }]; if (tit) v.push({ d: tekstPad(tit, x + 4.5, y + 3.5 + gr * 0.95, { grootte: gr * 1.25, gewicht: 700, anker: 'start' }).d, vul: tk }); standOp.forEach((s, i) => { const k = Math.floor(i / n); const cx = x + 4.5 + br.slice(0, k).reduce((t, q) => t + q, 0); const cy = y + 3.5 + kopH + rh * (0.5 + (i % n)); if (s.nr) v.push({ d: tekstPad(s.nr, cx, cy, { grootte: gr, gewicht: 700, anker: 'start' }).d, vul: tk }); v.push({ d: tekstPad(s.naam, cx + nrB, cy, { grootte: gr, gewicht: 600, anker: 'start' }).d, vul: tk }); }); laag('expolijst', 'Standhouders', v); uit.expo = { x, y, b, h };
   }

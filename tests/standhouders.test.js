@@ -54,8 +54,9 @@ describe('uit het plan en uit Excel', () => {
 describe('op de kaart', () => {
   const kaartInst = { uitsnede: { centrum: [2.9004, 51.22], schaal: 1000, hoek: 0 }, parcours: { aan: false } }; const G = (o) => ({ items: I, elementen: E, iconen: iconenKaart([]), expo: { inst: {}, rijen: [rij(o)] } });
   it('drukkaart: nummer, kleur en lijst', () => {
-    const i = metStandaard({ ...kaartInst, regels: [nieuweRegel({ id: 'r', naam: { nl: 'Tenten' }, vorm: 'blok', bron: { soort: 'laag', laag: 'p' } })] }); const t = (o, e = {}) => maakScene(metStandaard({ ...i, expo: { ...i.expo, ...e } }), { proj: bladProjectie({ ...i.uitsnede, papier: i.papier, afloop: 3 }), og: null, bomen: [], ...G(o) });
+    const i = metStandaard({ ...kaartInst, regels: [nieuweRegel({ id: 'r', naam: { nl: 'Tenten' }, vorm: 'blok', bron: { soort: 'laag', laag: 'p' } })] }); const t = (o, e = {}) => maakScene(metStandaard({ ...i, expo: { ...i.expo, weergave: 'nummers', ...e } }), { proj: bladProjectie({ ...i.uitsnede, papier: i.papier, afloop: 3 }), og: null, bomen: [], ...G(o) });
     const S = t(); expect(S.plekken.filter((p) => p.stand).map((p) => p.nr)).toEqual(['7']); expect(S.vakken.expo).toBeTruthy(); expect(S.lagen.find((l) => l.id === 'tenten').vormen.some((v) => v.vul === '#1f7a3c')).toBe(true);
+    const Q = t({}, { weergave: 'icoon' }); expect(Q.plekken.map((p) => [p.expo, p.icoon, p.naam])).toEqual([[true, 'basis-expo', 'Expozone']]); expect(Q.vakken.expo).toBeFalsy(); expect(Q.legende.some((l) => l.id === 'expo')).toBe(true); expect(metStandaard({}).expo.weergave).toBe('icoon');
     expect(t({ op_druk: false }).vakken.expo).toBeFalsy(); expect(t({}, { aan: false }).plekken).toHaveLength(0); expect(JSON.stringify(S.lagen)).not.toMatch(/NaN|undefined/);
   });
   it('online: geen contactgegevens, links of voorstellen', () => {
