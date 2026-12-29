@@ -44,7 +44,7 @@ export const kleurenVan = (inst) => ({ ...paletVan(inst).kleuren, ...(inst.kleur
 
 let teller = 0; export const nieuwId = () => `${Date.now().toString(36)}${(teller++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 // Een regel zegt wat uit het plan op de kaart komt en hoe.
-export const nieuweRegel = (o) => ({ id: nieuwId(), aan: true, naam: { nl: '' }, bron: { soort: 'items', ids: [] }, zonder: [], vorm: 'icoon', icoon: 'basis-punt', kleur: '#124c8c', teken: '#ffffff', plaatsing: 'op', samen: 0, labels: false, labelKleur: null, namen: {}, legende: true, vlakKleur: '#ffffff', dekking: 1, lijnKleur: '#124c8c', lijnDikte: 0.8, streep: false, lijnStijl: null, vlakStijl: 'effen', arceerKleur: '#da3649', hoogte: 5, ...o });
+export const nieuweRegel = (o) => ({ id: nieuwId(), aan: true, naam: { nl: '' }, bron: { soort: 'items', ids: [] }, zonder: [], vorm: 'icoon', icoon: 'basis-punt', kleur: '#124c8c', teken: '#ffffff', plaatsing: 'op', samen: 0, labels: false, labelKleur: null, namen: {}, legende: true, vlakKleur: '#ffffff', dekking: 1, lijnKleur: '#124c8c', lijnDikte: 0.8, streep: false, lijnStijl: null, vlakStijl: 'effen', arceerKleur: '#da3649', hoogte: 5, tentvorm: true, tenthoogte: 1.6, doekkleur: false, ...o });
 // Zones: een naam, een tekenstijl, en naar keuze alle structuren uit het plan die erin staan.
 export const ZONESOORTEN = {
   technisch: { naam: 'Technische zone', naamVelden: { nl: 'Technische zone', fr: 'Zone technique', en: 'Technical area', de: 'Technischer Bereich' }, vlakStijl: 'effen', vul: '#c3cfe4', lijn: '#124c8c', dikte: 0.5, dekking: 1, structuren: true, digitaal: false },

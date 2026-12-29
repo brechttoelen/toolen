@@ -13,6 +13,7 @@ import { BASIS_ICONEN } from '@/components/eventkaart/basisiconen';
 import { iconenKaart } from '@/components/eventkaart/motor';
 import { LIJNSTIJLEN, VLAKSTIJLEN, lijnVormen, vlakVormen } from '@/components/eventkaart/lijnstijl';
 import { opKaart, planVormen, raakPlan } from '@/components/eventkaart/Kiezen';
+import { tentVormen, heeftTentvorm } from '@/components/eventkaart/tentvorm';
 import { maakScene } from '@/components/eventkaart/scene';
 import { slugVan } from '@/components/eventkaart/slug';
 
@@ -71,6 +72,13 @@ describe('hekken, zones en kiezen op de kaart', () => {
   it('wat buiten het blad valt, staat niet in de legende', () => { const S = teken({ regels: ['nadar', 'heras'].map((e) => nieuweRegel({ naam: { nl: e }, vorm: 'lijn', bron: { soort: 'soorten', elementen: [e] } })) }); expect(S.legende.map((q) => q.naam)).toEqual(['nadar']); });
   it('een zone toont de structuren erin, en blijft op vraag weg van de bezoekerskaart', () => { const z = nieuweZone('technisch', [[2.9, 51.21995], [2.9005, 51.21995], [2.9005, 51.2205], [2.9, 51.2205]]); const n = (o, x) => teken({ zones: [{ ...z, structuurNamen: true, ...o }] }, x).zoneNamen.map((q) => q.t); expect(n()).toEqual(['Podium', 'Technische zone']); expect(n({ structuurMin: 0 })).toContain('Kist'); expect(n({ zonder: ['t1'] })).toEqual(['Technische zone']); expect(n({}, { voor: 'gsm' })).toEqual([]); });
   it('kiezen op de kaart raakt het kleinste onder de vinger en weet wat er al op staat', () => { const i = instMet({}); const proj = bladProjectie({ ...i.uitsnede, papier: i.papier, afloop: 3 }); const v = planVormen(items, proj); expect(v.map((q) => q.it.id)).not.toContain('h3'); expect(raakPlan(v, proj.mm([2.90015, 51.22015]), 4)[0].id).toBe('t1'); expect(raakPlan(v, proj.mm([2.9001, 51.22]), 4)[0].id).toBe('h1'); expect(raakPlan(v, proj.mm([2.8995, 51.2208]), 4)).toEqual([]); const r = nieuweRegel({ bron: { soort: 'laag', laag: 'b' }, zonder: ['t2'] }); const op = opKaart([r], items, ['h1']); expect(op.get('t1')).toBe(r); expect(op.has('t2')).toBe(false); expect(op.get('h1')).toBe('parcours'); });
+});
+
+describe('tenten in hun echte vorm', () => {
+  const elVan = (naam, b, d) => ({ naam, categorie: 'Tenten en vloeren', breedte_m: b, diepte_m: d, eigenschappen: {} }); const itVan = (b, d, tent = {}) => ({ id: 't', geometrie: { type: 'Polygon', coordinates: [[[0, 0]]] }, parameters: { midden: [2.9, 51.22], breedte: b, diepte: d, rot: 30 }, velden: { tent } }); const naar = ([x, y]) => [(x - 2.9) * 69700, (51.22 - y) * 111200];
+  it('elk type geeft geldige vormen in de gekozen kleur', () => { for (const [n, b, d, B] of [['Kadertent 10 m breed', 5, 10, 25], ['Pagode 5 × 5 m', 5, 5, 15], ['Pop-up vouwtent', 3, 3, 6], ['Booghal 15 m', 5, 15, 30], ['The Ark 30,5 m breed', 5, 30.5, 50], ['Stretchtent 15 × 20 m', 20, 15, 20], ['Sailcloth 12 m', 20, 12, 20]]) for (const kleur of ['#ffffff', null]) { const v = tentVormen(itVan(B, d), elVan(n, b, d), { naar, k: 1, op: 0.5, kleur }); expect(v, n).toBeTruthy(); expect(v.v.length, n).toBeGreaterThan(2); expect(JSON.stringify(v), n).not.toMatch(/NaN|undefined|null/); } });
+  it('kiest de kleur van het doek als je dat vraagt', () => { const el = elVan('Pagode 5 × 5 m', 5, 5); const k = (kleur) => tentVormen(itVan(5, 5, { dak: 'zwart' }), el, { naar, k: 1, op: 0.5, kleur }).v.slice(1).map((q) => parseInt(q.vul?.slice(1, 3) || 'ff', 16)); expect(Math.max(...k(null))).toBeLessThan(80); expect(Math.max(...k('#ffffff'))).toBeGreaterThan(200); });
+  it('enkel tenten met een plaats op het plan', () => { expect(heeftTentvorm({ geometrie: { type: 'Polygon' }, parameters: {} }, elVan('Pagode', 5, 5))).toBe(false); expect(heeftTentvorm(itVan(3, 3), { naam: 'Container', categorie: 'Containers' })).toBe(false); });
 });
 
 const db = vi.hoisted(() => ({ rij: null, rpc: [], pad: null }));

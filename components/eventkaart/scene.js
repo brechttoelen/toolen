@@ -5,6 +5,7 @@ import { padRecht, padVloeiend, unie, verschil, doorsnede, buffer, opp, inVlak, 
 import { icoonVormen, cirkelPad, vakPad, licht } from './icoon';
 import { tekstPad } from './lettertype';
 import { kleurenVan, paletVan, tekstIn } from './instellingen';
+import { heeftTentvorm, tentVormen } from './tentvorm';
 import { lijnVormen, vlakVormen } from './lijnstijl';
 import { itemsVanRegel, middenVan, itemNaam, punten } from './uitplan';
 
@@ -67,13 +68,18 @@ export function maakScene(inst, ctx) {
   // Regels: tenten en vlakken onder het parcours, iconen erboven
   const lijnMm = parc.map((q) => { const P = q.l.map(naar); return q.dicht ? [...P, P[0]] : P; }); const dikte = Number(inst.parcours.dikte) || 2.1; const maat = Number(inst.iconen.maat) || 8; const tenten = []; const vlakken = []; const plekken = []; const legende = []; const zoneVlak = []; const zoneNaam = []; const getekend = new Set();
   const naast = (p) => lijnMm.reduce((t, l) => { const q = dichtsteOp(l, p); return q && (!t || q.d < t.d) ? { ...q, l } : t; }, null);
+  // Een structuur met hoogte. Tenten krijgen de vorm uit de tentbouwer, de rest een blok.
+  const bouw = (it, ringen, kleur, { hoogte = 3, echt = true, doek = false, maal = 1.6, minst = 0.5 } = {}) => {
+    const el = elementen.get?.(it.element_id); const tv = diepte && echt && heeftTentvorm(it, el) ? tentVormen(it, el, { naar: (c) => naar(m(c)), k: proj.k, op: proj.k * 0.31 * diepte * maal, kleur: doek ? null : kleur }) : null; if (tv) { tenten.push(tv); return; }
+    let R = ringen.map((q) => q.slice(0, -1).map(m).map(naar)); R = R.map((q, i) => ((opp(q) > 0) === (i === 0) ? q : q.slice().reverse())); tenten.push({ o: kaderVan(R)[3], v: blok(R, diepte ? Math.max(minst, hoogteMm(hoogte)) : 0, kleur) }); if (!diepte) tenten.push({ o: 1e6, v: [{ d: R.map((q) => padRecht(q, true)).join(''), lijn: donkerder(kleur, 0.35), dikte: 0.2 }] });
+  };
   for (const regel of inst.regels) {
     if (!regel.aan) continue; let L = itemsVanRegel(regel, items); if (!L.length) continue; const naam = tekstIn(regel.naam, taal);
     if (regel.vorm === 'vlak' || regel.vorm === 'lijn' || regel.vorm === 'blok') {
       const draden = []; const kringen = []; // Wat buiten het blad valt, tekenen we niet en komt ook niet in de legende.
       L = L.filter((it) => { const raak = (P) => { const k = kaderVan([P]); return k[2] > -A && k[3] > -A && k[0] < B + A && k[1] < H + A; }; const g = it.geometrie; if (!/Line/.test(g.type)) return raak(punten(g).map((c) => naar(m(c)))); return (g.type === 'LineString' ? [g.coordinates] : g.coordinates).some((l) => { const P = l.map((c) => naar(m(c))); return P.some((_, i) => i && raak([P[i - 1], P[i]])); }); }); if (!L.length) continue;
       for (const it of L) { const g = it.geometrie; const ringen = g.type === 'Polygon' ? g.coordinates : g.type === 'MultiPolygon' ? g.coordinates.flat() : null; const lijnen = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : ringen;
-        if (regel.vorm === 'blok' && ringen) { let r = ringen.map((q) => q.slice(0, -1).map(m).map(naar)); r = r.map((q, i) => ((opp(q) > 0) === (i === 0) ? q : q.slice().reverse())); tenten.push({ o: kaderVan(r)[3], v: blok(r, diepte ? Math.max(0.5, hoogteMm(Number(regel.hoogte) || 5)) : 0, regel.vlakKleur) }); if (!diepte) tenten.push({ o: 1e6, v: [{ d: r.map((q) => padRecht(q, true)).join(''), lijn: donkerder(regel.vlakKleur, 0.35), dikte: 0.2 }] }); }
+        if (regel.vorm === 'blok' && ringen) bouw(it, ringen, regel.vlakKleur, { hoogte: Number(regel.hoogte) || 5, echt: regel.tentvorm !== false, doek: !!regel.doekkleur, maal: Number(regel.tenthoogte) || 1.6 });
         else if (ringen && regel.vorm === 'vlak') vlakken.push(...vlakVormen(ringen.map((q) => q.slice(0, -1).map(m).map(naar)), { stijl: regel.vlakStijl, vul: regel.vlakKleur, arceer: regel.arceerKleur, dekking: Number(regel.dekking), lijn: regel.lijnKleur, lijnStijl: stijlVan(regel), dikte: Number(regel.lijnDikte) }));
         else if (lijnen) (ringen ? kringen : draden).push(...lijnen.map((q) => (ringen ? q.slice(0, -1) : q).map(m))); getekend.add(it.id); }
       // Hekken die op elkaar aansluiten, worden één lijn: zo loopt het patroon mooi door.
@@ -91,7 +97,7 @@ export function maakScene(inst, ctx) {
   for (const z of inst.zones || []) {
     if (z.aan === false || z.ring.length < 3 || (voor === 'gsm' && z.digitaal === false)) continue; const ringM = z.ring.map(m); const r = ringM.map(naar); const k = kaderVan([r]); if (k[2] < -A || k[3] < -A || k[0] > B + A || k[1] > H + A) continue; const nm = tekstIn(z.naam, taal);
     zoneVlak.push(...vlakVormen([r], { stijl: z.vlakStijl, vul: z.vul, arceer: z.arceerKleur, dekking: Number(z.dekking), lijn: z.lijn, lijnStijl: z.lijnStijl, dikte: Number(z.dikte) }));
-    if (z.structuren) { const groot = Math.abs(opp(ringM)) * 0.6; const weg = new Set(z.zonder || []); for (const it of items) { const g = it.geometrie; if (!g || g.type !== 'Polygon' || it.verborgen || it.velden?.binnen || getekend.has(it.id) || weg.has(it.id)) continue; const q = g.coordinates[0].slice(0, -1).map(m); const o = Math.abs(opp(q)); if (q.length < 3 || o < (Number(z.structuurMin) || 0) || o > groot) continue; const c = [q.reduce((t, p) => t + p[0], 0) / q.length, q.reduce((t, p) => t + p[1], 0) / q.length]; if (!inVlak(c, [ringM])) continue; getekend.add(it.id); let R = q.map(naar); if (opp(R) < 0) R = R.reverse(); tenten.push({ o: kaderVan([R])[3], v: [...blok([R], diepte ? Math.max(0.3, hoogteMm(Number(z.structuurHoogte) || 3)) : 0, z.structuurKleur), ...(diepte ? [] : [{ d: padRecht(R, true), lijn: donkerder(z.structuurKleur, 0.35), dikte: 0.2 }])] }); const el = String(it.naam || '').trim(); if (z.structuurNamen && el) zoneNaam.push({ sleutel: `s:${it.id}`, t: el, p: naar(c), gr: 2, zone: z }); } }
+    if (z.structuren) { const groot = Math.abs(opp(ringM)) * 0.6; const weg = new Set(z.zonder || []); for (const it of items) { const g = it.geometrie; if (!g || g.type !== 'Polygon' || it.verborgen || it.velden?.binnen || getekend.has(it.id) || weg.has(it.id)) continue; const q = g.coordinates[0].slice(0, -1).map(m); const o = Math.abs(opp(q)); if (q.length < 3 || o < (Number(z.structuurMin) || 0) || o > groot) continue; const c = [q.reduce((t, p) => t + p[0], 0) / q.length, q.reduce((t, p) => t + p[1], 0) / q.length]; if (!inVlak(c, [ringM])) continue; getekend.add(it.id); bouw(it, [g.coordinates[0]], z.structuurKleur, { hoogte: Number(z.structuurHoogte) || 3, echt: z.tentvorm !== false, minst: 0.3 }); const el = String(it.naam || '').trim(); if (z.structuurNamen && el) zoneNaam.push({ sleutel: `s:${it.id}`, t: el, p: naar(c), gr: 2, zone: z }); } }
     if (z.label && nm) zoneNaam.push({ sleutel: `z:${z.id}`, t: nm, p: [(k[0] + k[2]) / 2, (k[1] + k[3]) / 2], gr: Number(z.labelGrootte) || 3.4, vet: 700, zone: z });
     if (z.legende && nm && !legende.some((q) => q.naam === nm)) legende.push({ id: `zone:${z.id}`, naam: nm, icoon: null, vorm: z.vlakStijl === 'rand' ? 'lijn' : 'vlak', kleur: z.vlakStijl === 'rand' ? z.lijn : z.vul, rand: z.lijn, dekking: Number(z.dekking), stijl: z.lijnStijl, vlakStijl: z.vlakStijl, arceer: z.arceerKleur });
   }
