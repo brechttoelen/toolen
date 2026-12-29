@@ -140,3 +140,7 @@ Een podium, platform of toren is hetzelfde element als een brug. `brugSoort` kij
 ## Toiletten en rolstoeltoilet
 
 Een plek met een rolstoeltoilet telt ook als gewone toiletten (`toilet.js`): ze komt mee bij de knop en het zoeken naar "Toiletten", toont dat ze toegankelijk is, en is ook te vinden met "rolstoel" of "PMR". Omgekeerd komt een gewoon toilet nooit bij "Rolstoeltoilet".
+
+## Zoeken en menu op de gsm
+
+Zoeken is een wit vak, het menu een aparte knop met het woord "Menu" ernaast. In het menu staan taal en "Route voor rolstoel" bovenaan.
