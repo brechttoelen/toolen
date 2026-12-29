@@ -14,6 +14,8 @@ export function zoekIn(D, vraag, taal) {
   (D.paginas || []).forEach((e) => { const p = best([[uitTaal(e.titel, taal), 0.95], ...alleTalen(e.titel).map((t) => [t, 0.9]), ...alleTalen(e.tekst).map((t) => [t, 0.35])]); if (p > 8) uit.push({ soort: 'pagina', id: e.id, p }); });
   return uit.sort((a, b) => b.p - a.p).slice(0, 40);
 }
+// Staat hetzelfde ding er als icoon (EHBO) en ook als tent zonder icoon, dan telt enkel het icoon. Anders licht er bij een tik een tweede bol op.
+export function zonderDubbel(D) { const S = new Map(D.soorten.map((s) => [s.id, s])); const heeft = new Set(D.plekken.filter((p) => !S.get(p.s)?.stil).map((p) => p.id)); const plekken = D.plekken.filter((p) => !S.get(p.s)?.stil || !heeft.has(p.id)); return plekken.length === D.plekken.length ? D : { ...D, plekken }; }
 // Programma: wat loopt er nu, en wat komt daarna? Uren zijn plaatselijke uren van het event (Brussel).
 export function klok(nu = new Date()) { const d = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(nu).map((p) => [p.type, p.value])); return { dag: `${d.year}-${d.month}-${d.day}`, uur: `${d.hour}:${d.minute}` }; }
 const morgen = (dag) => { const d = new Date(`${dag}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };

@@ -6,7 +6,7 @@ import { lokaal } from '../projectie';
 import { icoonVormen } from '../icoon';
 import { vormSvg } from '../svgvorm';
 import { T, LANDCODE } from './teksten';
-import { zoekIn, uitTaal, klok, bezig, nuEnStraks, isOpen } from './zoek';
+import { zonderDubbel, zoekIn, uitTaal, klok, bezig, nuEnStraks, isOpen } from './zoek';
 import { maakKaart } from './kaart';
 import { BETALEN } from '../stand';
 
@@ -143,7 +143,7 @@ const DOE = {
 };
 function zetTaal(x) { S.taal = D.talen.includes(x) ? x : D.talen[0]; document.documentElement.lang = S.taal; document.title = n(D.titel) || 'Kaart'; K?.zetTaal(S.taal); }
 function start(nieuw) {
-  const eerste = !D; D = nieuw; LOK = lokaal(D.centrum); NET = D.wegen.length ? maakNet(D.wegen) : null; document.documentElement.style.setProperty('--ak', D.kleuren.accent); document.documentElement.style.setProperty('--at', D.kleuren.opAccent || '#ffffff');
+  const eerste = !D; D = zonderDubbel(nieuw); LOK = lokaal(D.centrum); NET = D.wegen.length ? maakNet(D.wegen) : null; document.documentElement.style.setProperty('--ak', D.kleuren.accent); document.documentElement.style.setProperty('--at', D.kleuren.opAccent || '#ffffff');
   if (eerste) { wortel.innerHTML = ''; const c = document.createElement('canvas'); c.setAttribute('role', 'img'); wortel.appendChild(c); E.doek = c; for (const x of ['balk', 'melding', 'toast', 'plaats', 'stap', 'onder', 'expo', 'blad']) maakDeel(x); const hg = new ResizeObserver(() => wortel.style.setProperty('--hg', `${E.onder.offsetHeight || E.expo.offsetHeight}px`)); hg.observe(E.onder); hg.observe(E.expo); try { BEW = new Set(JSON.parse(op.lees(`bewaard-${SLUG}`) || '[]')); } catch { BEW = new Set(); } wortel.addEventListener('click', (e) => { if (performance.now() - tikOp < 350) return; const b = e.target.closest('[data-a]'); if (b && DOE[b.dataset.a]) DOE[b.dataset.a](b); }); const u = new URLSearchParams(location.search).get('taal'); const g = [u, op.lees('taal'), ...(navigator.languages || [navigator.language]).map((x) => String(x).slice(0, 2))].find((x) => D.talen.includes(x)); S.taal = g || D.talen[0]; S.vlak = op.lees('vlak') === '1' && D.wegen.some(niveau); } else K.weg();
   K = maakKaart(vervang(), D, { opTik, opBeweeg: () => { if (S.volg) { S.volg = false; stukken(); } }, taal: S.taal }); K.zetLaag(laag); E.doek.setAttribute('aria-label', n(D.titel)); if (S.kies && !plek(S.kies)) Object.assign(S, { kies: null, route: null, nav: null }); if (S.soort && !soort(S.soort)) S.soort = null; if (S.expo && !D.expo) S.expo = null; zetTaal(S.taal); if (eerste) K.pas(D.start?.length ? D.start : [[D.b * 0.08, D.h * 0.08], [D.b * 0.92, D.h * 0.92]], 0.16, 0); toon(); document.fonts?.ready.then(() => K.vraag());
   if (eerste && navigator.permissions?.query && !PROEF) navigator.permissions.query({ name: 'geolocation' }).then((r) => { if (r.state === 'granted') zoekPlaats(); }).catch(() => {});
