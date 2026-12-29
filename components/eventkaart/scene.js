@@ -15,7 +15,7 @@ import { itemsVanRegel, middenVan, itemNaam, punten } from './uitplan';
 import { meng } from './kleur';
 import { MIN, tekenVormen, vormVan } from './tekening';
 import { plaatjeMaat, plaatjeVormen, opIcoon } from './plaatje';
-import { brugAs, brugBouw, overBrug, brugTeken, teken3d, zonderIcoon } from './brugbouw';
+import { brugAs, brugBouw, overBrug, zonderBrug, brugTeken, teken3d, zonderIcoon } from './brugbouw';
 import { padDelen, padVan, richting, vlonders, vloeren } from './hout';
 import { silhouetten, raakVormen } from './raak';
 import { metBreuk, naamAnker, kantVan } from './naamstijl';
@@ -172,9 +172,9 @@ export function maakScene(inst, ctx) {
   laag('zonesboven', 'Zones boven de gebouwen', zoneBoven); laag('tekenmidden', 'Getekend boven de gebouwen', eigen.midden); laag('vlakken', 'Vlakken en lijnen', vlakken); laag('tribunes', 'Tribunes', tribunes.sort((a, b) => a.o - b.o).flatMap((t) => t.v)); laag('wandel', 'Wandelroutes', wandel);
   // Parcours
   if (parc.length) {
-    const d = parc.map((q) => padVloeiend(q.l.map(naar), q.dicht)).join(''); const v = []; const rand = Number(inst.parcours.rand) || 0; if (rand > 0) v.push({ d, lijn: inst.parcours.randKleur, dikte: dikte + 2 * rand, kap: 'round' }); v.push({ d, lijn: inst.parcours.kleur || pal.parcours, dikte, kap: 'round' });
+    const d = parc.flatMap((q, i) => zonderBrug(lijnMm[i], q.dicht, bruggen)).map((q) => padVloeiend(q.l, q.dicht)).join(''); const v = []; const rand = Number(inst.parcours.rand) || 0; if (rand > 0) v.push({ d, lijn: inst.parcours.randKleur, dikte: dikte + 2 * rand, kap: 'round' }); v.push({ d, lijn: inst.parcours.kleur || pal.parcours, dikte, kap: 'round' });
     if (inst.parcours.pijlen) for (const l of lijnMm) { const T = lengteVan(l); const stap = Math.max(8, (Number(inst.parcours.pijlAfstand) || 62) * proj.k); const n = Math.floor(T / stap); const kant = (s) => { const a = langs(l, Math.max(0, Math.min(T, s))).p; const b = langs(l, Math.max(0, Math.min(T, s + 0.9))).p; return Math.atan2(b[1] - a[1], b[0] - a[0]); }; const f = (dikte / 2.1) * (Number(inst.parcours.pijlGrootte) || 1);
-      for (let i = 0; i < n; i++) { const s0 = ((i + 0.5) * T) / n; let best = null; for (let j = -9; j <= 9; j++) { const s = s0 + j * 1.2; if (s < 4 || s > T - 4) continue; const p = langs(l, s).p; if (echt.some((q) => q.naast && Math.hypot(q.ax - p[0], q.ay - p[1]) < 3.2)) continue; const dr = Math.abs((((kant(s - 4) - kant(s + 4)) * 180) / Math.PI + 540) % 360 - 180) + Math.abs(j) * 0.6; if (!best || dr < best.dr) best = { dr, p, h: kant(s - 0.4) }; } if (!best) continue; const c = Math.cos(best.h) * f; const q = Math.sin(best.h) * f; const P = ([x, y]) => `${g2(best.p[0] + x * c - y * q)} ${g2(best.p[1] + x * q + y * c)}`; v.push({ d: `M${P([-0.8, -0.66])}L${P([0.3, 0])}L${P([-0.8, 0.66])}`, lijn: inst.parcours.pijlKleur, dikte: 0.46 * f, kap: 'round' }); } }
+      for (let i = 0; i < n; i++) { const s0 = ((i + 0.5) * T) / n; let best = null; for (let j = -9; j <= 9; j++) { const s = s0 + j * 1.2; if (s < 4 || s > T - 4 || bruggen.some((b) => (b.bij === l ? s > b.van - 3 && s < b.tot + 3 : b.publiek && dichtsteOp(b.lijn, langs(l, s).p).d < b.R + 1.6))) continue; const p = langs(l, s).p; if (echt.some((q) => q.naast && Math.hypot(q.ax - p[0], q.ay - p[1]) < 3.2)) continue; const dr = Math.abs((((kant(s - 4) - kant(s + 4)) * 180) / Math.PI + 540) % 360 - 180) + Math.abs(j) * 0.6; if (!best || dr < best.dr) best = { dr, p, h: kant(s - 0.4) }; } if (!best) continue; const c = Math.cos(best.h) * f; const q = Math.sin(best.h) * f; const P = ([x, y]) => `${g2(best.p[0] + x * c - y * q)} ${g2(best.p[1] + x * q + y * c)}`; v.push({ d: `M${P([-0.8, -0.66])}L${P([0.3, 0])}L${P([-0.8, 0.66])}`, lijn: inst.parcours.pijlKleur, dikte: 0.46 * f, kap: 'round' }); } }
     laag('parcours', 'Parcours', v); laag('bruggen', 'Bruggen', bruggen.slice().sort((a, b) => a.o - b.o).flatMap((b) => b.v));
   }
   if (tenten.length) laag('tenten', 'Tenten en constructies', metSchaduwOnder(vanAchterNaarVoor(tenten)));
@@ -195,7 +195,7 @@ export function maakScene(inst, ctx) {
   const teksten = []; for (const x of inst.los) if (x.soort === 'tekst' && x.aan !== false) { const a = proj.mm(x.ll); const t = tekstPad(tekstIn(x.tekst, taal), a[0], a[1], { grootte: Number(x.grootte) || 4, gewicht: Number(x.gewicht) || 600, cursief: !!x.cursief, familie: x.familie || 'montserrat', hoek: Number(x.hoek) || 0, spatie: Number(x.spatie) || 0 }); teksten.push({ x: a[0], y: a[1], b: t.b, h: t.h, los: x }); lb.push(...(x.halo === false || (x.kleur && licht(x.kleur) > 0.85 && licht(K.halo) > 0.85) ? [{ d: t.d, vul: x.kleur || K.tekst }] : metHalo(t.d, x.kleur || K.tekst, x.haloKleur || K.halo, (Number(x.grootte) || 4) * 0.28))); }
   laag('labels', 'Labels', lb);
   const vakken = voor === 'gsm' ? {} : kaderstukken(inst, { proj, K, accent, legende, iconen, parc, pal, taal, og, laag, standOp });
-  return { b: B, h: H, afloop: A, lagen, plekken, tribunes: tribunes.filter((t) => !t.tekening).map(({ v: _v, o: _o, ...t }) => t), straten, teksten, zoneNamen, vakken, legende, bruggen: bruggen.map(({ v: _v, ...b }) => b), lengte: parc.reduce((s, q) => s + q.lengte, 0), parcoursMm: lijnMm, bomen: boomPlek };
+  return { b: B, h: H, afloop: A, lagen, plekken, tribunes: tribunes.filter((t) => !t.tekening).map(({ v: _v, o: _o, ...t }) => t), straten, teksten, zoneNamen, vakken, legende, bruggen: bruggen.map(({ v: _v, bij: _b, ...b }) => b), lengte: parc.reduce((s, q) => s + q.lengte, 0), parcoursMm: lijnMm, bomen: boomPlek };
 }
 const LEGENDEDIKTE = { palen: 0.4, kruis: 0.35, dwars: 0.4, schuin: 0.4, stippen: 1.1, planken: 2.4, band: 2, dubbel: 2, pijlen: 1.6, spoor: 1.6, lint: 1.2, blokjes: 0.9 };
 const ZOEKPLEK = [4, 7, 10, 14, 18].flatMap((d) => [[0, -d], [0, d], [-d, 0], [d, 0], [-d, -d], [d, -d], [-d, d], [d, d]]);
