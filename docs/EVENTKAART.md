@@ -108,3 +108,7 @@ Per weg (`wandelwegen.wegen[]`, scherm Aanpassen, met Shift meerdere tegelijk): 
 - Kaartje van een plek op de gsm: één hoofdknop "Navigeer", enkel voor op het terrein. Google Maps en "Alles tonen" zijn weg (vraag van Brecht, 29 dec). Buiten het terrein volgt een melding.
 - **Vlonders en platen** (`padVan`, `padDelen`, `vlonders` in hout.js): een lijn met lijnstijl Planken, of een regel met Houten planken, krijgt de echte
   breedte uit het plan (plaatmaat × rijen). Aansluitende stukken worden één geheel met één rand; de planken volgen hun eigen pad. Uit te zetten met `echt: false`.
+
+## Soorten kramen bij eten en drinken
+
+`aanbod.js` leest uit de naam van een kraam op het plan wat er te krijgen is ("Container 20 ft Frituur / hamburger" geeft Frieten en Hamburgers), met vertalingen en zoekwoorden. Bij een soort over eten of drinken staat dat vanzelf aan. De gsm toont het onder de naam van het icoon, in de fiche als er meer dan vijf zijn, en vindt "friet" via zoeken: dan blijven enkel de plekken met frieten staan. Per soort zet je het af, hernoem je of zet je één soort uit (`soorten[id].aanbod = { aan, uit, namen }`). Een kraam die niet herkend wordt, komt nooit vanzelf online: eerst een naam geven. De naam van de leverancier gaat dus niet mee.
