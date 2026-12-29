@@ -1,0 +1,1 @@
+export function meng(hex, met, f) { const a = parseInt(hex.slice(1), 16); const b = parseInt(met.slice(1), 16); const k = (s) => Math.round(((a >> s) & 255) * (1 - f) + ((b >> s) & 255) * f); return `#${[16, 8, 0].map((s) => k(s).toString(16).padStart(2, '0')).join('')}`; }

@@ -58,6 +58,9 @@ Route `/maps/<plan>/kaart`, met vier tabs: Drukkaart, Wandelwegen, Standhouders 
 ## Toevoegen in meerdere keren
 - Wat je later bijzet, komt bij de regel die er al staat (`bestaandeRegel`), tenzij je "Aparte regel" kiest. Dubbele regels met dezelfde naam en vorm voeg je samen in het paneel (`voegSamen`): de stijl van de geopende regel telt.
 
+## Houtlook
+- Vulling "Houten planken" (`hout.js`) voor vlakken en zones: drie tinten van de gekozen kleur, met naden, als vectoren. Losse platen worden eerst één vloer. Richting en plankbreedte (mm op het blad) zijn instelbaar.
+
 ## Naam bij een icoon
 - Staat er maar één ding in een regel (of één icoon voor een groep), dan is het label de naam van de regel, in de taal van de kaart. Bij meerdere dingen krijgt elk zijn eigen naam; `regel.namen[item]` gaat altijd voor.
 - Kant (onder, boven, links, rechts) en een tweede regel zitten per icoon in `inst.naamplek[sleutel]` (`naamstijl.js`), te kiezen met rechtsklik of in het paneel. De digitale kaart neemt dit over (`plek.kant`, `plek.regels`).
