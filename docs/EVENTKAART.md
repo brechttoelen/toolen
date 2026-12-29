@@ -64,6 +64,9 @@ Route `/maps/<plan>/kaart`, met vier tabs: Drukkaart, Wandelwegen, Standhouders 
 ## Eén icoon, meer aanwijsbolletjes
 - `inst.wijsMeer[sleutel]` = extra plekken (lon, lat) waar een icoon ook naartoe wijst (`wijzers.js`). Toevoegen met rechtsklik of in het paneel, slepen om te verzetten, op het icoon loslaten om weg te halen. `regel.wijsAlle` geeft elk samengenomen ding een bolletje. De digitale kaart krijgt ze als `plek.m`; de route gaat naar de eerste plek.
 
+## Naamplaatje
+- `plaatje: true` op een los icoon of een regel (vorm icoon): teken en naam samen in een balkje (`plaatje.js`), schaalt mee met de labelgrootte. `tekstkleur` = letters. `los.groep` = gezamenlijke naam in de legende, zodat bijvoorbeeld alle VIP-zones één regel zijn. Op de gsm (`plek.pl`) verschijnt het plaatje vanaf `labelVanaf` en als er plaats is, anders het ronde icoon.
+
 ## Naam bij een icoon
 - Staat er maar één ding in een regel (of één icoon voor een groep), dan is het label de naam van de regel, in de taal van de kaart. Bij meerdere dingen krijgt elk zijn eigen naam; `regel.namen[item]` gaat altijd voor.
 - Kant (onder, boven, links, rechts) en een tweede regel zitten per icoon in `inst.naamplek[sleutel]` (`naamstijl.js`), te kiezen met rechtsklik of in het paneel. De digitale kaart neemt dit over (`plek.kant`, `plek.regels`).
