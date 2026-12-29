@@ -104,6 +104,7 @@ describe('publieke adressen', () => {
     const t = await (await GET(req(), P('wk-27', 'nu.json'))).text(); expect(JSON.parse(t).m.map((m) => m.id)).toEqual(['1', '3']); expect(t).not.toContain('kaarten');
   });
 });
+it('de zee volgt standaard het waterpeil, niet de hoogwaterlijn', () => { expect(metStandaard({}).ondergrond).toMatchObject({ zee: 'peil', peil: 2.4 }); expect(metStandaard({ ondergrond: { zee: 'osm' } }).ondergrond.zee).toBe('osm'); });
 describe('kaarten per doelgroep', () => {
   it('neemt instellingen over zonder titel of knoppen die niet kunnen', () => { const van = { titel: { nl: 'WK' }, programma: [{ id: 'p' }], knoppen: [{ kid: '1', soort: 'soort', id: 'wc' }, { kid: '2', soort: 'soort', id: 'friet' }, { kid: '3', soort: 'programma', id: '' }] }; const n = overgenomen(van, { regels: [nieuweRegel({ id: 'wc' })] }); expect(n.titel).toBeUndefined(); expect(n.programma).toHaveLength(1); expect(n.knoppen.map((k) => k.kid)).toEqual(['1', '3']); expect(van.titel).toBeTruthy(); });
   it('ziet of een kaart achterloopt', () => { const pub = { aan: true, gepubliceerd_op: '2027-01-01T10:00:00+00:00' }; expect(verouderd(pub, [{ updated_at: '2027-01-01T09:00:00.000Z' }, null])).toBe(false); expect(verouderd(pub, [{ updated_at: '2027-01-01T10:00:01.000Z' }])).toBe(true); expect(verouderd({ ...pub, aan: false }, [{ updated_at: '2028-01-01' }])).toBe(false); });

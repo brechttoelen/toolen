@@ -3,7 +3,7 @@
 import { unie, doorsnede, verschil, buffer, strook, zacht, rondRingen, zonderKlein, polygonen, opp, kaderVan, rechthoek, inVlak, rijg, lagerDan, lengteVan, vereenvoudigRing, vereenvoudig } from './meetkunde';
 
 export const ONDERGROND_STANDAARD = {
-  bron: 'auto', zee: 'osm', peil: 2.4, nat: true, natPeil: 4.4, natBreedte: 16,
+  bron: 'auto', zee: 'peil', peil: 2.4, nat: true, natPeil: 4.4, natBreedte: 16,
   glad: 1, // 0 = hoekig zoals de bron, 1 = vloeiend, 2 = extra vloeiend
   gebouwen: 'blokken', // 'blokken' (samengevoegd), 'los' (elk gebouw), 'geen'
   gebouwMin: 110, hoogtes: true, paden: false, perron: false,
