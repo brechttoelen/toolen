@@ -105,3 +105,4 @@ Per weg (`wandelwegen.wegen[]`, scherm Aanpassen, met Shift meerdere tegelijk): 
 - Een getekend gebouw dat voor de helft of meer op een bestaand gebouw ligt, staat op het dak daarvan (`proefPunten`); de hoogte komt daar bovenop.
 - Een getekend gebouw kan ook op een eerder getekend gebouw staan (volgorde in de lijst), zoals een daklicht op een hal.
 - Vulling **Staantribune** (`staan`): zelfde opbouw als de tribune met stoeltjes, met bredere treden en leunbeugels. Ook als soort zone. `isTribune` in lijnstijl.js geldt voor beide.
+- Kaartje van een plek op de gsm: één hoofdknop "Navigeer naar <naam>", enkel voor op het terrein. Google Maps en "Alles tonen" zijn weg (vraag van Brecht, 29 dec). Buiten het terrein volgt een melding.
