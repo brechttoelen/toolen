@@ -13,6 +13,10 @@ export function brugSoort(it) {
   if (/renner/i.test(n)) return 'renners'; if (/voetgang|publiek|trap(pen)?brug/i.test(n)) return 'publiek'; if (!st) return null;
   const v = new Set([st, ...(st.delen || [])].flatMap((d) => Object.values(d?.vakken || {}).map((x) => x.soort))); return v.has('helling') ? 'renners' : v.has('trap') || st.trappen?.length ? 'publiek' : null;
 }
+// Een stelling die niet over het parcours gaat, zoals een podium.
+export const geenBrug = (it) => !!it.velden?.stelling && brugSoort(it) === null;
+// Ooit bij de bruggen beland, omdat het ook een stelling is: krijgt een eigen regel.
+export function haalUitBruggen(inst, items, maak) { const erbij = []; const regels = inst.regels.map((r) => { if (!r.brug || r.bron.soort !== 'items') return r; const L = itemsVanRegel(r, items).filter(geenBrug); if (!L.length || L.length === r.bron.ids.length) return r; erbij.push(...L); const weg = new Set(L.map((i) => i.id)); return { ...r, bron: { ...r.bron, ids: r.bron.ids.filter((i) => !weg.has(i)) } }; }); return erbij.length ? [...regels, ...erbij.map(maak)] : null; }
 // Hebben al deze items dezelfde soort? Dan krijgt een nieuwe regel meteen het juiste icoon.
 export const eenBrug = (items) => { const s = new Set(items.map(brugSoort)); const [k] = s; return s.size === 1 && k ? k : null; };
 export function telBruggen(items) { const u = { renners: 0, publiek: 0 }; for (const i of items) { const k = brugSoort(i); if (k) u[k] += 1; } return u; }

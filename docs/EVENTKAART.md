@@ -128,3 +128,11 @@ Bewaart iemand anders intussen dezelfde drukkaart, dan voegt `useBewaren` de twe
 ## Groepen
 
 `groepen.js`: plekken die dicht bij elkaar liggen onder één icoon (`inst.groepen`: naam, icoon, `leden` als sleutels van plekken). Digitaal staat er een icoon met het aantal; een tik zoomt in, toont de plekken en een lijst (`publiek/app.js`, `openGroep`). Geen vlak of omtrek: dat wil Brecht niet. Zoeken op een plek in een groep opent die meteen. Per digitale kaart kan een groep afzonderlijk staan (`bezoek.groepen[id] = 'apart'`). Op de drukkaart kiest `groepDruk` per export tussen afzonderlijk en samen; het groepsplaatje is te verslepen (`schuif['groep:<id>']`). Het paneel stelt zelf iconen met hetzelfde beeld binnen 80 m voor. Let op: twee bestanden mogen nooit enkel in hoofdletters verschillen.
+
+## Eigen plaats van iconen op de digitale kaart
+
+Per digitale kaart staan iconen los van de drukkaart (`plaats.js`). Met "Iconen verplaatsen" sleep je in het voorbeeld het icoon of het bolletje waar het naar wijst; de pagina stuurt dat terug met `bezoekerskaart-verzet`. Bewaard in meter: `wijs[id]` (verschuiving van het wijspunt) en `schuif[id]` (icoon tegenover het wijspunt). Zonder eigen plaats geldt `iconenPlek`: `druk` (zoals de drukkaart) of `plek` (op de plek zelf, zonder lijntje).
+
+## Stellingen die geen brug zijn
+
+Een podium, platform of toren is hetzelfde element als een brug. `brugSoort` kijkt naar de naam; wat geen brug is, komt nooit in een brugregel (`bestaandeRegel`), en wat er vroeger in belandde krijgt bij het openen een eigen regel (`haalUitBruggen`). Zo'n stelling staat als blok op de kaart, met haar echte omtrek (`stellingVlak`) en hoogte (`stellingHoogte`). Een trap voor het publiek wordt enkel getekend als ze het parcours kruist.

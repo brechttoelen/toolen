@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { brugAs, overBrug, brugBouw, raakBrug, steekErbij, steekNaar, steekWeg, teken3d, vrijeSteek, zonderBrug, zonderIcoon } from '@/components/eventkaart/brugbouw';
+import { brugAs, overBrug, brugBouw, raakBrug, steekErbij, steekNaar, steekWeg, stellingHoogte, stellingVlak, teken3d, vrijeSteek, zonderBrug, zonderIcoon } from '@/components/eventkaart/brugbouw';
+import { haalUitBruggen } from '@/components/eventkaart/brug';
+import { pasKeuzeToe } from '@/components/eventkaart/plansoorten';
 import { maakScene } from '@/components/eventkaart/scene';
 import { bladProjectie } from '@/components/eventkaart/projectie';
 import { bladVan, iconenKaart } from '@/components/eventkaart/motor';
@@ -20,7 +22,7 @@ describe('bruggen uit de stelling', () => {
   it('een nieuwe doorsteek ligt nooit op een andere', () => { let pads = [0]; for (let i = 0; i < 3; i++) { const b = maak({ pads }); pads = steekErbij({}, b, vrijeSteek(b)).doorsteek.b1; } const l = pads.slice().sort((a, b) => a - b); expect(Math.min(...l.slice(1).map((x, i) => x - l[i]))).toBeGreaterThan(1.9); });
   it('blijft op zijn plaats als het parcours omgekeerd loopt', () => { const b = brugBouw(brug, mm, [lijn.slice().reverse()], { k, pads: [6] }); expect(Math.abs(b.steken[0].p[0] - maak({ pads: [6] }).steken[0].p[0])).toBeLessThan(0.4); });
   it('raakt een doorsteek of de brug zelf', () => { const b = maak(); const s = b.steken[0]; expect(raakBrug([b], [s.tot[0], s.tot[1]]).steek).toBe(s); expect(raakBrug([b], b.dek[b.dek.length >> 2]).steek).toBeNull(); expect(raakBrug([b], [10, 10])).toBeNull(); });
-  it('een trap voor het publiek volgt haar eigen as en heeft geen doorsteek', () => { const b = maak({ publiek: true }); expect(b.steken).toHaveLength(0); expect(b.lijn[0][0]).toBeLessThan(51); expect(b.lijn.at(-1)[0]).toBeGreaterThan(61); });
+  it('een trap voor het publiek volgt haar eigen as en heeft geen doorsteek', () => { const b = brugBouw(brug, mm, [[[56, 30], [56, 70]]], { k, publiek: true }); expect(maak({ publiek: true })).toBeNull(); expect(b.steken).toHaveLength(0); expect(b.lijn[0][0]).toBeLessThan(51); expect(b.lijn.at(-1)[0]).toBeGreaterThan(61); });
   it('geen stelling of geen parcours in de buurt: geen brug', () => { expect(brugBouw({ ...brug, velden: {} }, mm, [lijn])).toBeNull(); expect(brugBouw(brug, mm, [[[20, 90], [90, 90]]], { k })).toBeNull(); });
 });
 describe('echte hoeken', () => {
@@ -29,6 +31,12 @@ describe('echte hoeken', () => {
   it('haakse hellingen geven een hoek van 90°, een rechte brug geeft een rechte', () => { expect(as).toHaveLength(3); expect(Math.abs(cos(as))).toBeLessThan(0.001); expect(brugAs(brug, mm)).toHaveLength(2); });
   it('het parcours neemt de hoek over, in beide richtingen en ook gesloten', () => { const [a, b, c] = as; const ver = (p, q, d) => { const l = Math.hypot(p[0] - q[0], p[1] - q[1]); return [p[0] + ((p[0] - q[0]) / l) * d, p[1] + ((p[1] - q[1]) / l) * d]; }; const rond = (P) => P.slice(1).flatMap((q, i) => Array.from({ length: 10 }, (_, k2) => [0, 1].map((x) => P[i][x] + ((q[x] - P[i][x]) * k2) / 10))); const l = rond([ver(a, b, 40), a, [b[0] + (a[0] + c[0] - 2 * b[0]) * 0.15, b[1] + (a[1] + c[1] - 2 * b[1]) * 0.15], c, ver(c, b, 40)]); const bij = (P) => Math.min(...P.map((p) => Math.hypot(p[0] - b[0], p[1] - b[1]))); expect(bij(l)).toBeGreaterThan(0.5); for (const [P, d] of [[l, false], [l.slice().reverse(), false], [[...l, ver(c, a, 60)], true], [[...l.slice(22), ver(c, a, 60), ...l.slice(0, 22)], true]]) { const uit = overBrug(P, d, as); expect(bij(uit)).toBeLessThan(0.001); expect(Math.max(...uit.slice(1).map((p, i) => Math.hypot(p[0] - uit[i][0], p[1] - uit[i][1])))).toBeLessThan(130); } expect(overBrug([[500, 500], [600, 500], [700, 500]], false, as)).toHaveLength(3); });
   it('treden waar de stelling een trap heeft', () => { const t = (it) => brugBouw(it, mm, [brugAs(it, mm)], { k, randKleur: '#fffffe' }).v.some((x) => x.dikte === 0.2 && x.lijn === '#ffffff'); expect(t(hoek)).toBe(true); expect(t(brug)).toBe(false); });
+});
+describe('een podium is geen brug', () => {
+  const podium = { ...brug, id: 'pod', naam: 'Podium Gigant', element_id: 's', velden: { stelling: { vakken: Object.fromEntries([0, 1, 2, 3].flatMap((i) => [0, 1, 2].map((j) => [`${i},${j}`, { soort: 'vloer', h: 1, portaal: 3 }]))), dak: { pijl: 0.8 } } } }; const trap = { ...brug, id: 't', naam: 'Brug 7 voetgangers', element_id: 's' }; const R = nieuweRegel({ id: 'r', brug: 'publiek', bron: { soort: 'items', ids: ['t'] } });
+  it('komt niet bij de bruggen terecht', () => { const u = pasKeuzeToe({ regels: [R], items: [podium, trap], op: new Map([['t', 1]]), soort: { naam: 'Stelling', items: [podium, trap], elementen: ['s'], soorten: [], al: 1 }, gekozen: new Set(['t', 'pod']), volg: false, maak: (n, bron) => nieuweRegel({ id: 'n', naam: { nl: n }, bron }) }); expect(u.regels.map((r) => r.bron.ids)).toEqual([['t'], ['pod']]); });
+  it('wat er al bij stond, krijgt een eigen regel', () => { const l = haalUitBruggen({ regels: [{ ...R, bron: { soort: 'items', ids: ['t', 'pod'] } }] }, [podium, trap], (it) => ({ id: it.id })); expect(l[0].bron.ids).toEqual(['t']); expect(l[1].id).toBe('pod'); expect(haalUitBruggen({ regels: [R] }, [podium, trap], () => 0)).toBeNull(); });
+  it('heeft een echte omtrek en hoogte', () => { const v = stellingVlak(podium); expect(v.geometrie.coordinates).toHaveLength(1); expect(stellingHoogte(podium)).toBe(4.8); });
 });
 describe('bruggen op de kaart', () => {
   const parc = { id: 'p', geometrie: { type: 'LineString', coordinates: [ll([-60, 2]), ll([90, 2])] }, velden: {}, parameters: {} }; const zonder = { ...brug, id: 'b2', velden: {}, geometrie: { type: 'LineString', coordinates: [ll([-40, 0]), ll([-40, 4])] } };

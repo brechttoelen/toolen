@@ -16,7 +16,7 @@ import { meng } from './kleur';
 import { MIN, tekenVormen, vormVan } from './tekening';
 import { plaatjeMaat, plaatjeVormen, opIcoon } from './plaatje';
 import { voegSamen } from './groepen';
-import { brugAs, brugBouw, overBrug, zonderBrug, brugTeken, teken3d, zonderIcoon } from './brugbouw';
+import { stellingVlak, brugAs, brugBouw, overBrug, zonderBrug, brugTeken, teken3d, zonderIcoon } from './brugbouw';
 import { padDelen, padVan, richting, vlonders, vloeren } from './hout';
 import { silhouetten, raakVormen } from './raak';
 import { metBreuk, naamAnker, kantVan } from './naamstijl';
@@ -119,7 +119,7 @@ export function maakScene(inst, ctx) {
     if (regel.vorm === 'vlak' || regel.vorm === 'lijn' || regel.vorm === 'blok') {
       const hout = []; const draden = []; const kringen = []; const houten = { ringen: [], delen: [] }; const echtHout = regel.vorm === 'lijn' ? regel.lijnStijl === 'planken' && regel.echt !== false : regel.vorm === 'vlak' && regel.vlakStijl === 'hout'; // Wat buiten het blad valt, tekenen we niet en komt ook niet in de legende.
       L = L.filter((it) => { const raak = (P) => { const k = kaderVan([P]); return k[2] > -A && k[3] > -A && k[0] < B + A && k[1] < H + A; }; const g = it.geometrie; if (!/Line/.test(g.type)) return raak(punten(g).map((c) => naar(m(c)))); return (g.type === 'LineString' ? [g.coordinates] : g.coordinates).some((l) => { const P = l.map((c) => naar(m(c))); return P.some((_, i) => i && raak([P[i - 1], P[i]])); }); }); if (!L.length) continue;
-      for (const it of L) { const pad = padVan(it, elementen.get?.(it.element_id)); const lijn = /Line/.test(it.geometrie.type);
+      for (const it0 of L) { const it = (regel.vorm !== 'lijn' && it0.velden?.stelling && stellingVlak(it0)) || it0; const pad = padVan(it, elementen.get?.(it.element_id)); const lijn = /Line/.test(it.geometrie.type);
         // Vlonders en platen liggen er op hun echte breedte: een lijn met 3 rijen van 5 m is een loopvlak van 15 m.
         if (pad && echtHout && (lijn || regel.vorm === 'lijn')) { for (const l of it.geometrie.type === 'LineString' ? [it.geometrie.coordinates] : it.geometrie.type === 'MultiLineString' ? it.geometrie.coordinates : []) { const q = padDelen(l.map(m).map(naar), { ...pad, breed: pad.breed * proj.k, sporen: pad.sporen * proj.k }); houten.ringen.push(...q.ringen); houten.delen.push(...q.delen); } if (!lijn) for (const v of it.geometrie.type === 'Polygon' ? [it.geometrie.coordinates] : it.geometrie.coordinates) { const r = rechtsom(v[0].slice(0, -1).map(m).map(naar)); houten.ringen.push(r); houten.delen.push({ ring: r, hoek: richting(r) + Math.PI / 2 }); } getekend.add(it.id); continue; }
         const g = pad && lijn && regel.vorm === 'vlak' ? { type: 'Strook' } : it.geometrie; if (g.type === 'Strook') { const l = it.geometrie.type === 'LineString' ? [it.geometrie.coordinates] : it.geometrie.coordinates; const R = l.flatMap((x) => padDelen(x.map(m).map(naar), { ...pad, breed: pad.breed * proj.k, sporen: pad.sporen * proj.k }).ringen); if (R.length) vlakken.push(...vlakVormen(R, { stijl: regel.vlakStijl, vul: regel.vlakKleur, arceer: regel.arceerKleur, dekking: Number(regel.dekking), lijn: regel.lijnKleur, lijnStijl: stijlVan(regel), dikte: Number(regel.lijnDikte) })); getekend.add(it.id); continue; }

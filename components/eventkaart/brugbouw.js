@@ -3,7 +3,7 @@
 // het groen over het parcours. De breedte volgt de parcourslijn, en de hoogte is overdreven zodat de brug opvalt.
 import { delenVan, stellingMaten, uitSleutel, hoogteOp, HOEKEN, isStellingBouw } from '../maps/stellingbouw';
 import { dekStelsel } from '../maps/stellingdek';
-import { dichtsteOp, langs, lengteVan, padRecht as pad } from './meetkunde';
+import { unie, dichtsteOp, langs, lengteVan, padRecht as pad } from './meetkunde';
 
 export const GROOT = 2; const GROEN = '#1c8a45'; const ST = 0.25; const DEK = new Set(['vloer', 'helling', 'bordes', 'trap']);
 export const teken3d = (r) => !!r.brug && r.vorm === 'icoon' && r.teken3d !== false; export const zonderIcoon = (r) => teken3d(r) && !r.brugIcoon;
@@ -15,6 +15,13 @@ export function dekVlakken(it, mm) {
     uit.push({ p: HOEKEN.map(([u, w]) => mm(S.naarWereld(d.T([M.x(i + u), M.y(j + w)])))), h: HOEKEN.map(([u, w]) => hoogteOp(v, u, w)), door: !!v.doorgang, wie: v.vrijF || null, trap: v.soort === 'trap' }); } }
   return uit;
 }
+// Een stelling die geen brug is (podium, platform, toren): de echte omtrek als vlak, en hoe hoog ze is met dak en portalen.
+export function stellingVlak(it) {
+  if (!isStellingBouw(it) || it.geometrie?.type !== 'LineString' || it.geometrie.coordinates.length < 2) return null; const S = dekStelsel(it); const Q = [];
+  for (const d of delenVan(it.velden.stelling)) { const M = stellingMaten(d.d); for (const s of Object.keys(d.d.vakken || {})) { const [i, j] = uitSleutel(s); Q.push(HOEKEN.map(([u, w]) => d.T([M.x(i + u), M.y(j + w)]).map((x) => x * 100))); } }
+  const R = unie(Q); if (!R.length) return null; return { ...it, geometrie: { type: 'MultiPolygon', coordinates: R.map((r) => { const g = r.map(([x, y]) => S.naarWereld([x / 100, y / 100])); return [[...g, g[0]]]; }) } };
+}
+export const stellingHoogte = (it) => { const st = it.velden?.stelling || {}; const h = Math.max(0, ...[st, ...(st.delen || [])].flatMap((d) => Object.values(d?.vakken || {}).map((v) => (Number(v.h) || 0) + (Number(v.portaal) || 0)))); return Math.round((h + (Number(st.dak?.pijl) || 0)) * 10) / 10; };
 // Hoogte en doorgang op een punt; tot `speling` mm naast het dek telt nog mee (de lijn op het plan loopt zelden pal in het midden).
 export function opDek(V, q, speling) {
   let b = null; for (const v of V) { const [a, e, , f] = v.p; const x = [e[0] - a[0], e[1] - a[1]]; const y = [f[0] - a[0], f[1] - a[1]]; const w = [q[0] - a[0], q[1] - a[1]]; const D = x[0] * y[1] - x[1] * y[0]; if (Math.abs(D) < 1e-9) continue; const u0 = (w[0] * y[1] - w[1] * y[0]) / D; const t0 = (x[0] * w[1] - x[1] * w[0]) / D; const u = Math.max(0, Math.min(1, u0)); const t = Math.max(0, Math.min(1, t0)); const af = Math.hypot((u0 - u) * x[0] + (t0 - t) * y[0], (u0 - u) * x[1] + (t0 - t) * y[1]);
@@ -54,9 +61,12 @@ const til = (h) => (h <= 4 ? h : 4 + (h - 4) * 0.3);
 // De as van een trap voor het publiek: recht door het midden van alle dekvlakken, in de lengte van de stelling.
 function as(V) { const [a, b] = V[0].p; const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; const P = V.flatMap((v) => v.p); const s = P.map((p) => p[0] * u[0] + p[1] * u[1]); const d = P.map((p) => -p[0] * u[1] + p[1] * u[0]); const m = (Math.min(...d) + Math.max(...d)) / 2; return [Math.min(...s), Math.max(...s)].map((x) => [x * u[0] - m * u[1], x * u[1] + m * u[0]]); }
 
+// Kruist deze as het parcours? Een podium of platform naast het parcours is geen trap erover.
+const kruist = ([a, b], l) => { const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); for (let i = 1; i < l.length; i++) { const [c, d] = [l[i - 1], l[i]]; if (o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0) return true; } return false; };
+
 // pads: eigen doorsteken in meter vanaf het midden van de brug, of null voor wat uit de stelling komt.
 export function brugBouw(it, mm, lijnen, { k = 0.5, dikte = 2.1, rand = 0.6, kleur = '#124c8c', randKleur = '#ffffff', pijlKleur = '#ffffff', groen = GROEN, groot = GROOT, publiek = false, pads = null } = {}) {
-  const V = dekVlakken(it, mm); if (!V.length) return null; const g = Math.max(1, Math.min(3, Number(groot) || GROOT)); const op = k * 1.15 * g; const w = publiek ? dikte * 1.2 : dikte; const R = w / 2 + rand; const W = R + 0.1 * g; let best = null; const spel = 2.2 * k;
+  const V = dekVlakken(it, mm); if (!V.length || (publiek && !lijnen.some((l) => kruist(as(V), l)))) return null; const g = Math.max(1, Math.min(3, Number(groot) || GROOT)); const op = k * 1.15 * g; const w = publiek ? dikte * 1.2 : dikte; const R = w / 2 + rand; const W = R + 0.1 * g; let best = null; const spel = 2.2 * k;
   const X = V.flatMap((v) => v.p); const doos = [0, 1].map((i) => Math.min(...X.map((p) => p[i])) - 3).concat([0, 1].map((i) => Math.max(...X.map((p) => p[i])) + 3));
   for (const l of publiek ? [as(V)] : lijnen) { const T = lengteVan(l); let r = null; const af = () => { if (r && (!best || r.length > best.S.length)) best = { l, T, S: r }; r = null; }; for (let s = 0; s <= T; s += ST) { const p = langs(l, s).p; const q = p[0] > doos[0] && p[1] > doos[1] && p[0] < doos[2] && p[1] < doos[3] ? opDek(V, p, spel) : null; if (q) (r = r || []).push({ s, h: q.h, door: q.door, wie: q.wie, trap: q.trap }); else af(); } af(); }
   if (!best || best.S.length < 8) return null; const { l, T } = best; const S = best.S; const mid = (S[0].s + S[S.length - 1].s) / 2; const c = it.geometrie.coordinates; const A = mm(c[0]); const B = mm(c[c.length - 1]);
