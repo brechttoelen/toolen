@@ -14,7 +14,7 @@ export function haalUitRegel(r, ids, items) {
 const enkelRand = (r) => r.vorm === 'lijn' || (r.vorm === 'vlak' && (r.vlakStijl === 'rand' || Number(r.dekking) < 0.05));
 const VAK = { legende: 'Legende', titel: 'Titelvak', noord: 'Noordpijl', schaalbalk: 'Schaalbalk', bron: 'Bronvermelding' };
 
-export function wegDoelen({ p, z, hit, scene, inst, items, elementen, proj, iconen }) {
+export function wegDoelen({ p, z, hit, scene, inst, items, elementen, proj, iconen, wegen = [] }) {
   const uit = []; const regels = inst.regels; const naam = (it) => itemNaam(it, elementen.get?.(it.element_id)); const gezien = new Set(); const marge = 9 / z;
   const zonderIds = (r, ids) => { const n = haalUitRegel(r, ids, items); return { pad: ['regels'], waarde: regels.flatMap((x) => (x.id === r.id ? (n ? [n] : []) : [x])) }; };
   const vanRegel = (r, ids, n, sub) => { const alle = itemsVanRegel(r, items).length; uit.push({ sleutel: `${r.id}:${ids[0]}`, naam: n, sub, ids, weg: zonderIds(r, ids), ...(alle > ids.length ? { alles: { tekst: `Alle ${tekstIn(r.naam) || 'van deze soort'} weghalen (${alle})`, pad: ['regels'], waarde: regels.map((x) => (x.id === r.id ? { ...x, aan: false } : x)) } } : {}), regel: r.id }); ids.forEach((i) => gezien.add(`${r.id}:${i}`)); };
@@ -40,6 +40,7 @@ export function wegDoelen({ p, z, hit, scene, inst, items, elementen, proj, icon
   const boom = (scene?.bomen || []).map((b) => ({ b, d: Math.hypot(b[0] - p[0], b[1] - 3 * b[2] - p[1]) })).filter((x) => x.d < Math.max(marge * 0.7, x.b[2] * 2)).sort((a, b) => a.d - b.d)[0]?.b;
   if (boom) { const id = boom[3]; uit[hit?.plek ? 'push' : 'unshift']({ sleutel: `b:${id}`, naam: 'Boom', sub: '', weg: id.startsWith('los:') ? { pad: ['bomen', 'los'], waarde: inst.bomen.los.filter((q) => `los:${q.id}` !== id) } : { pad: ['bomen', 'weg'], waarde: [...(inst.bomen.weg || []), id] } }); }
   if (hit?.soort === 'straat') uit.unshift({ sleutel: `st:${hit.id}`, naam: hit.id, sub: 'Straatnaam', weg: { pad: ['straten', 'keuze'], waarde: { ...inst.straten.keuze, [hit.id]: { ...(inst.straten.keuze[hit.id] || {}), aan: false } } } });
+  if (inst.wandel?.opDruk) { const breed = (Number(inst.wandel.dikte) || 1) / 2 + marge / 2; if (wegen.some((w) => randAfstand({ p: [], l: [w.ll.map(proj.mm)], v: [] }, p) < breed)) uit.push({ sleutel: 'wandel', naam: 'Wandelwegen', sub: 'Blijven op de digitale kaart', wandel: true, weg: { pad: ['wandel', 'opDruk'], waarde: false } }); }
   if (inst.parcours.aan) { const breed = (Number(inst.parcours.dikte) || 2) / 2 + marge / 2; if ((scene?.parcoursMm || []).some((l) => randAfstand({ p: [], l: [l], v: [] }, p) < breed)) uit.push({ sleutel: 'parcours', naam: 'Parcours', sub: '', parcours: true, weg: { pad: ['parcours', 'aan'], waarde: false } }); }
   return uit;
 }

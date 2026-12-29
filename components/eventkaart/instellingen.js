@@ -28,7 +28,7 @@ export const STANDAARD = {
   iconen: { maat: 8, ring: 0.55, ringKleur: '#ffffff', vorm: 'rond', lijn: 0.32, lijnKleur: null, afstand: 13, uiteen: 1.8, label: 3.5, labelGewicht: 700 },
   regels: [], // zie nieuweRegel
   zones: [], // aangeduide zones, zie nieuweZone
-  wandel: { aan: false, stijl: 'stippen', kleur: '#124c8c', dikte: 1.1, legende: true }, // de getekende wandelwegen op de drukkaart
+  wandel: { opDruk: false, stijl: 'stippen', kleur: '#124c8c', dikte: 1.1, legende: true }, // de getekende wandelwegen op de drukkaart
   expo: { aan: true, weergave: 'icoon', icoon: 'basis-expo', kleur: '#124c8c', teken: '#ffffff', naam: false, legende: true, samen: 60, vlakken: true, nummers: true, maat: 5.5, hoogte: 3, lijst: true, titel: {}, kolommen: 2, tekst: 3.2, x: null, y: null }, // de standhouders op de drukkaart. weergave: 'icoon' (één icoon voor de zone) of 'nummers'
   los: [], // losse iconen en teksten: { id, soort: 'icoon' | 'tekst', ll, wijst, vast, ... }. vast = met de hand gezet: het icoon schuift niet meer opzij
   wijs: {}, // sleutel → [dx, dy] in meter: waar het lijntje van een icoon naartoe wijst, tegenover het item zelf

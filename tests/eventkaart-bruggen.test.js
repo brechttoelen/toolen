@@ -41,3 +41,9 @@ describe('de digitale kaart volgt de drukkaart', () => {
     const t = G({ tent: { zicht: 'altijd' } }); expect(t.soorten.find((s) => s.id === 'tent').stil).toBe(true); expect(JSON.stringify(t)).not.toContain('Pagode intern');
   });
 });
+describe('wandelwegen op de drukkaart', () => {
+  it('staan standaard niet op de export, ook niet bij een kaart met de oude instelling', () => { const wegen = [{ ll: [[2.9, 51.22], [2.901, 51.22]] }]; const l = (w) => teken(inst({ regels: [], wandel: w }), { wegen }); expect(l({ aan: true }).lagen.some((x) => x.id === 'wandel')).toBe(false); const S = l({ opDruk: true }); expect(S.lagen.some((x) => x.id === 'wandel')).toBe(true); const i = inst({ regels: [], wandel: { opDruk: true } }); expect(wegDoelen({ p: proj(i).mm([2.9005, 51.22]), z: 3, hit: null, scene: S, inst: i, items, elementen: new Map(), proj: proj(i), wegen })[0]).toMatchObject({ naam: 'Wandelwegen', weg: { pad: ['wandel', 'opDruk'], waarde: false } }); });
+});
+describe('tribune', () => {
+  it('loopt op naar achter, onder het parcours en met een plat alternatief', () => { const it2 = [{ id: 't', geometrie: { type: 'Polygon', coordinates: [[[2.9001, 51.2203], [2.9008, 51.2203], [2.9008, 51.2204], [2.9001, 51.2204], [2.9001, 51.2203]]] } }, { id: 'p', geometrie: { type: 'LineString', coordinates: [[2.9, 51.2199], [2.901, 51.2199]] } }]; const l = (vlakStijl) => teken(inst({ regels: [nieuweRegel({ id: 'g', naam: { nl: 'Tribune' }, vorm: 'vlak', vlakStijl, bron: { soort: 'items', ids: ['t'] } })], parcours: { aan: true, items: ['p'] } }), { items: it2 }); const S = l('rijen'); const n = S.lagen.map((x) => x.id); expect(n.indexOf('tribunes')).toBeGreaterThan(-1); expect(n.indexOf('tribunes')).toBeLessThan(n.indexOf('parcours')); expect(JSON.stringify(S.lagen)).not.toMatch(/NaN|undefined|Infinity/); expect(l('plat').lagen.some((x) => x.id === 'tribunes')).toBe(false); });
+});
