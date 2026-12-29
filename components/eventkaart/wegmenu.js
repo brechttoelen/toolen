@@ -5,6 +5,7 @@ import { itemNaam, itemsVanRegel } from './uitplan';
 import { planVormen, raakPlan, randAfstand } from './planvormen';
 import { tekstIn, nieuwId } from './instellingen';
 import { inVlak } from './meetkunde';
+import { steekErbij, steekWeg } from './brugbouw';
 import { telBruggen, splitsBruggen, verzetBrug } from './brug';
 
 export function haalUitRegel(r, ids, items) {
@@ -26,6 +27,7 @@ export function wegDoelen({ p, z, hit, scene, inst, items, elementen, proj, icon
   if (hit?.soort === 'vak' && VAK[hit.id]) { uit.push({ sleutel: hit.id, naam: VAK[hit.id], sub: '', weg: { pad: [hit.id, 'aan'], waarde: false } }); return uit; } if (hit?.soort === 'vak' && hit.id === 'expo') { uit.push({ sleutel: 'expo', naam: 'Lijst van standhouders', sub: '', weg: { pad: ['expo', 'lijst'], waarde: false } }); return uit; }
   if (hit?.soort === 'zonenaam') { const q = hit.naam; const n = `Naam "${q.t}"`; if (q.tekening) uit.push({ sleutel: hit.id, naam: n, sub: 'Getekend gebouw', tekening: q.tekening, weg: { pad: ['tekening'], waarde: inst.tekening.map((x) => (x.id === q.tekening ? { ...x, opKaart: false } : x)) } }); else if (q.gebouw) uit.push({ sleutel: hit.id, naam: n, sub: 'Gebouw', gebouw: q.gebouw, weg: { pad: ['herkenning'], waarde: inst.herkenning.map((x) => (x.id === q.gebouw ? { ...x, naam: {} } : x)) } }); else { const eigen = hit.id.startsWith('z:'); uit.push({ sleutel: hit.id, naam: n, sub: eigen ? 'Zone' : tekstIn(q.zone.naam), gebied: q.zone.id, [eigen ? 'weg' : 'alles']: { ...(eigen ? {} : { tekst: 'Namen van de structuren weghalen' }), pad: ['zones'], waarde: inst.zones.map((x) => (x.id === q.zone.id ? { ...x, [eigen ? 'label' : 'structuurNamen']: false } : x)) } }); } }
   if (hit?.soort === 'tribune' && hit.trb.item) { const r = regels.find((x) => x.id === hit.trb.regel); if (r) vanRegel(r, [hit.trb.item.id], naam(hit.trb.item), tekstIn(r.naam)); }
+  if (hit?.soort === 'brug' || hit?.soort === 'doorsteek') { const r = regels.find((x) => x.id === hit.brug.regel); const it = items.find((x) => x.id === hit.id); if (r && it) { vanRegel(r, [it.id], naam(it), tekstIn(r.naam)); const d = uit[uit.length - 1]; const v = verzetBrug(inst, r.id, [it.id], items); if (v) d.extra = { tekst: `Naar "${tekstIn(v.naar.naam)}"`, klaar: `${d.naam} staat nu bij ${tekstIn(v.naar.naam)}`, velden: v.velden }; if (!hit.brug.publiek) d.meer = [{ tekst: 'Doorsteek hier toevoegen', klaar: 'Doorsteek toegevoegd', velden: steekErbij(inst, hit.brug, p) }]; if (hit.soort === 'doorsteek') uit.unshift({ sleutel: `ds:${it.id}:${hit.i}`, naam: 'Doorsteek', sub: naam(it), regel: r.id, weg: { klaar: 'Doorsteek weggehaald', velden: steekWeg(inst, hit.brug, hit.i) } }); } }
   if (hit?.plek) plek(hit.plek); else if (hit?.soort === 'los') los(hit.id);
 
   // Vormen: het kleinste eerst; de bovenste regel die het item tekent, telt.

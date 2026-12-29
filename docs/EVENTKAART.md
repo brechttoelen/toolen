@@ -112,3 +112,9 @@ Per weg (`wandelwegen.wegen[]`, scherm Aanpassen, met Shift meerdere tegelijk): 
 ## Soorten kramen bij eten en drinken
 
 `aanbod.js` leest uit de naam van een kraam op het plan wat er te krijgen is ("Container 20 ft Frituur / hamburger" geeft Frieten en Hamburgers), met vertalingen en zoekwoorden. Bij een soort over eten of drinken staat dat vanzelf aan. De gsm toont het onder de naam van het icoon, in de fiche als er meer dan vijf zijn, en vindt "friet" via zoeken: dan blijven enkel de plekken met frieten staan. Per soort zet je het af, hernoem je of zet je één soort uit (`soorten[id].aanbod = { aan, uit, namen }`). Een kraam die niet herkend wordt, komt nooit vanzelf online: eerst een naam geven. De naam van de leverancier gaat dus niet mee.
+
+## Bruggen uit de stellingbouwer
+
+`brugbouw.js` tekent een brugregel (`regel.brug`) uit de stelling op het plan: echte lengte, hellingen, trappen en doorgangen. Bij `renners` loopt het parcours erover en gaat het publiek eronderdoor (groene doorsteek met pijlen); bij `publiek` ligt een groene trap over het parcours. Per regel: `teken3d` (standaard aan), `groot` (overdrijven, 1 tot 3, standaard 2, nooit hoger dan 4 mm of ruim de helft van de kortste helling) en `brugIcoon` (icoon erbij). Een brug zonder stelling, of te ver van het parcours, houdt haar icoon.
+
+Doorsteken komen vanzelf uit de stelling: één per brug, bij de doorgang voor voetgangers of anders de breedste. Verslepen, weghalen of bijzetten bewaart de hele rij in `doorsteek[itemId]`, in meter vanaf het midden van de brug, zodat ze blijven kloppen bij een andere schaal of looprichting. "Zoals de stelling" wist die rij. Op de gsm staat er geen icoon, maar blijft de brug vindbaar en telt ze mee in de aanwijzingen.

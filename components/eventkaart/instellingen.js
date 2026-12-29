@@ -37,6 +37,7 @@ export const STANDAARD = {
   schuif: {}, // sleutel → [dx, dy] in mm (iconen), 'l:' + sleutel voor het label
   naamplek: {}, // sleutel → { kant, breek }: de naam bij een icoon, zie naamstijl.js
   legende: { aan: true, x: null, y: null, b: 51, kolommen: 1, regel: 7.65, icoon: 5.7, tekst: 3.7, titel: '', vlak: '#ffffff', dekking: 1, hoek: 0, rand: 0, randKleur: '#124c8c', volgorde: [], parcours: false },
+  doorsteek: {}, // per brug de eigen doorsteken, in meter vanaf het midden; leeg = uit de stelling
   titel: { aan: false, x: 14, y: 14, b: 112, boven: '', tekst: '', onder: '', vlak: '#ffffff', kleur: null, familie: 'barlowcondensed', grootte: 12, rand: 0, randKleur: '#124c8c' },
   noord: { aan: true, x: null, y: null, maat: 1 }, schaalbalk: { aan: true, x: null, y: null, meter: 100 }, bron: { aan: true, x: null, y: null, tekst: '' },
   druk: { kleur: 'rgb', snijtekens: false, cmyk: {} }, // cmyk: '#hex' → [c, m, y, k]
