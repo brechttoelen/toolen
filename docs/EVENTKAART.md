@@ -79,3 +79,20 @@ Route `/maps/<plan>/kaart`, met vier tabs: Drukkaart, Wandelwegen, Standhouders 
 
 ## Info bij een icoon
 - De info (naam, korte regel, tekst, foto, uren) zit per digitale kaart in `instellingen.plekken[id]`. Je komt er via rechtsklik op het icoon van de drukkaart › Info voor bezoekers, of door het icoon aan te tikken op het voorbeeld (`bezoekerskaart-plek`). Bij een standhouder opent zijn fiche.
+
+## Bezoekers sturen over de wandelwegen (0138)
+
+Per weg (`wandelwegen.wegen[]`, scherm Aanpassen, met Shift meerdere tegelijk): `naam`, `voorkeur` ('hoofd' | 'liever'),
+`richting` ('heen' | 'terug', volgens de tekenrichting), `grond`, `toegang`, `dicht` [{ dag?, van, tot? }] in Brusselse tijd en
+`wie` (geen = iedereen, lijst = digitale kaarten, lege lijst = enkel crew). Een weg die niet voor een kaart is, zit niet in haar gegevens.
+
+- **Rekenen** (`route.js`, `weg.js`): hoofdweg telt 0,6, liever niet 3, druk 2,5 per meter; de getoonde afstand blijft de echte.
+  Dicht valt weg, ook als hij dicht zal zijn tegen dat je er bent. Op een eenrichtingsweg mag je hoogstens 15 m terug (gps).
+  `slimmeRoute` geeft ook `mijdt` en `door`: welke wegen dicht of druk zijn, zodat de gsm kan zeggen waarom.
+- **Live**: `kaart_meldingen.wegen` { id: { s, tot? } } via `maps.zet_wegstand`, één weg per keer, zonder nieuw versienummer.
+  Gaat voor op de uren en komt mee in `nu.json` (`w`). De gsm kijkt elke 2 à 2,5 minuten, tijdens het navigeren elke 45 à 75 seconden.
+- **Vaste routes** (`wandelwegen.routes[]`): naam, kleur en aangeklikte punten; de lijn volgt de wegen van elke kaart. Sluit ze niet
+  aan, dan gaat ze niet online. Op de drukkaart komen ze in de laag Wandelroutes en in de legende (`wandel.vast`, `vastDikte`).
+- **Naamplaatjes** klappen op de gsm pas open vanaf `plaatVanaf` (standaard zoom 5,5); daarvoor zie je het icoon.
+- Een tik op een tent zonder icoon en zonder eigen info gaat naar de zone eronder.
+

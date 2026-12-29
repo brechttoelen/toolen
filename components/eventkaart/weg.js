@@ -45,6 +45,6 @@ export function opVaste(net, vast, van, d, opt = {}) {
   const punten = [...aan.punten, ...rest.slice(1)]; return { punten, trap: [...aan.trap, ...trap], weg: [...aan.weg, ...weg], meter: lengteVan(punten), doel, loopt: aan.loopt };
 }
 // Evenwijdige lijn, zodat routes over dezelfde weg naast elkaar liggen.
-export function naast(P, o) { if (!o) return P; return P.map((p, i) => { const a = P[Math.max(0, i - 1)]; const b = P[Math.min(P.length - 1, i + 1)]; const dx = b[0] - a[0]; const dy = b[1] - a[1]; const L = Math.hypot(dx, dy) || 1; return [p[0] - (dy / L) * o, p[1] + (dx / L) * o]; }); }
+export function evenwijdig(P, o) { if (!o) return P; return P.map((p, i) => { const a = P[Math.max(0, i - 1)]; const b = P[Math.min(P.length - 1, i + 1)]; const dx = b[0] - a[0]; const dy = b[1] - a[1]; const L = Math.hypot(dx, dy) || 1; return [p[0] - (dy / L) * o, p[1] + (dx / L) * o]; }); }
 // Plaatsen voor pijltjes of een teken langs een lijn: om de zoveel, met de hoek van de lijn.
 export function tekens(P, om) { const T = lengteVan(P); const n = Math.max(1, Math.round(T / om)); return Array.from({ length: n }, (_, i) => { const d = ((i + 0.5) * T) / n; const a = langs(P, Math.max(0, d - 0.5)).p; const b = langs(P, Math.min(T, d + 0.5)).p; return { p: langs(P, d).p, h: Math.atan2(b[1] - a[1], b[0] - a[0]) }; }); }

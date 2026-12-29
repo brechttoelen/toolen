@@ -18,6 +18,10 @@ export const wisBezoekers = async (id) => goed(await maps().from('bezoekerskaart
 const perPlan = (tabel) => { const haal = async (planId) => goed(await maps().from(tabel).select('*').eq('plan_id', planId).maybeSingle()); return { haal, maak: async (planId) => { const r = await maps().from(tabel).insert({ plan_id: planId }).select('*').single(); if (r.error?.code === '23505') return haal(planId); return goed(r); } }; };
 export const { haal: haalWegen, maak: maakWegen } = perPlan('wandelwegen'); export const bewaarWegen = (rij, velden) => bewaar('wandelwegen', rij, velden);
 export const { haal: haalMeldingen, maak: maakMeldingen } = perPlan('kaart_meldingen'); export const bewaarMeldingen = (rij, velden) => bewaar('kaart_meldingen', rij, velden);
+// De stand van één weg op de dag zelf. Werkt meteen, zonder nieuwe versie, en los van wat een collega tegelijk doet.
+export const zetWegstand = async (planId, weg, stand, tot = null) => goed(await maps().rpc('zet_wegstand', { p_plan: planId, p_weg: weg, p_stand: stand, p_tot: tot }));
+// Welke wandelwegen staan er nu online op een kaart?
+export const haalOnlineWegen = async (kaartId) => { const r = goed(await maps().from('kaart_publicaties').select('aan, wegen:gegevens->wegen').eq('kaart_id', kaartId).maybeSingle()); return new Set(r?.aan ? (r.wegen || []).map((w) => w.id).filter(Boolean) : []); };
 const PUB = 'kaart_id, aan, versie, gepubliceerd_op';
 export const lijstPublicaties = async (planId) => goed(await maps().from('kaart_publicaties').select(PUB).eq('plan_id', planId)) || [];
 // Het versienummer komt altijd vers uit de databank: gsm's bewaren elke versie voor altijd, dus een nummer mag nooit twee keer dienen.

@@ -37,3 +37,6 @@ describe('vaste routes', () => {
   const n = W(); it('loopt over de wegen langs de gekozen punten', () => { expect(vasteRoute(n, [[0, 0], [50, 21], [100, 0]]).meter).toBeCloseTo(140, 0); expect(vasteRoute(n, [[0, 0], [50, 90]])).toBeNull(); expect(vasteRoute(n, [[0, 0]])).toBeNull(); });
   it('pikt in waar je bent en gaat tot het einde', () => { const v = vasteRoute(n, [[0, 0], [50, 21], [100, 0]]); const r = opVaste(n, v, [50, 24], 70); expect(r.meter).toBeCloseTo(74, 0); expect(r.punten).toHaveLength(r.trap.length + 1); expect(r.weg).toHaveLength(r.trap.length); });
 });
+describe('wat er online gaat', () => {
+  it('neemt enkel wegen mee die voor deze kaart zijn, met leesbare eigenschappen', async () => { const { magOp, wegGsm } = await import('@/components/eventkaart/publicatie'); expect([magOp({}, 'a'), magOp({ wie: ['a'] }, 'a'), magOp({ wie: ['b'] }, 'a'), magOp({ wie: [] }, 'a')]).toEqual([true, true, false, false]); expect(wegGsm({ id: 'x', ll: [[0, 0], [1, 1]], richting: 'terug', voorkeur: 'hoofd', grond: 'zand', naam: { nl: ' Zeedijk ' }, dicht: [{ id: 'q', van: '10:00', tot: '11:00' }], wie: ['geheim'], toegang: 'niet' }, (p) => p, ['nl', 'fr'])).toEqual({ id: 'x', l: [[0, 0], [1, 1]], t: 2, trap: true, v: 'hoofd', een: -1, n: { nl: 'Zeedijk' }, g: 'zand', dicht: [{ van: '10:00', tot: '11:00' }] }); });
+});

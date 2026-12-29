@@ -8,6 +8,7 @@ export function score(vraag, tekst) { const q = plat(vraag); const t = plat(teks
 export function zoekIn(D, vraag, taal) {
   const uit = []; const alleTalen = (t) => (typeof t === 'string' ? [t] : Object.values(t || {})); const best = (l) => l.reduce((m, [t, f]) => Math.max(m, score(vraag, t) * f), 0);
   if (D.expo) { const p = best([[uitTaal(D.expo.naam, taal), 1], ...alleTalen(D.expo.naam).map((t) => [t, 0.95]), ['expo', 1], ['stand', 0.9]]); if (p) uit.push({ soort: 'expo', id: '', p: p + 7 }); }
+  for (const r of D.routes || []) { const p = best([[uitTaal(r.naam, taal), 1], ...alleTalen(r.naam).map((t) => [t, 0.95])]); if (p > 8) uit.push({ soort: 'route', id: r.id, p: p + 5 }); }
   for (const s of D.soorten) { if (s.zicht === 'niet') continue; const p = best([[uitTaal(s.naam, taal), 1], ...alleTalen(s.naam).map((t) => [t, 0.95]), ...(s.zoek || []).map((t) => [t, 0.9])]); if (p) uit.push({ soort: 'soort', id: s.id, p: p + 6 }); }
   for (const q of D.plekken) { const s = D.soorten.find((x) => x.id === q.s); if (!q.naam || !s || s.zicht === 'niet') continue; const p = best([[uitTaal(q.naam, taal), 1], ...alleTalen(q.naam).map((t) => [t, 0.95]), ...alleTalen(q.kort).map((t) => [t, 0.5]), ...alleTalen(q.tekst).map((t) => [t, 0.35]), ...alleTalen(q.actie).map((t) => [t, 0.4]), ...(q.zoek || []).map((t) => [t, 0.88])]); if (p > 8) uit.push({ soort: 'plek', id: q.id, p }); }
   (D.programma || []).forEach((e, i) => { const p = best([[uitTaal(e.wat, taal), 0.98], ...alleTalen(e.wat).map((t) => [t, 0.9])]); if (p) uit.push({ soort: 'prog', id: i, p }); });

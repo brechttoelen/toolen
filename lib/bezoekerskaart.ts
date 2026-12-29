@@ -45,8 +45,10 @@ export function wieVan(req: Request): string {
 }
 
 // Meldingen gelden voor alle kaarten van het plan, of enkel voor de gekozen kaarten. Andere kaarten krijgen ze niet te zien.
-export async function meldingenVan(r: Rij): Promise<unknown[]> {
-  const { data, error } = await supabaseAdmin().from("kaart_meldingen").select("meldingen").eq("plan_id", r.plan_id).maybeSingle(); if (error) throw new Error(error.message);
+// Daarnaast de stand van de wegen (open, druk, dicht), zolang die geldt.
+export async function meldingenVan(r: Rij): Promise<{ m: unknown[]; w: Record<string, { s: string; tot?: string }> }> {
+  const { data, error } = await supabaseAdmin().from("kaart_meldingen").select("meldingen, wegen").eq("plan_id", r.plan_id).maybeSingle(); if (error) throw new Error(error.message);
   const l = (data?.meldingen || []) as { id: string; tekst: unknown; ernst?: string; tot?: string | null; kaarten?: string[] | null }[];
-  return l.filter((m) => !Array.isArray(m.kaarten) || m.kaarten.includes(r.kaart_id)).map((m) => ({ id: m.id, tekst: m.tekst, ernst: m.ernst, tot: m.tot ?? null }));
+  const nu = Date.now(); const w = Object.fromEntries(Object.entries((data?.wegen || {}) as Record<string, { s: string; tot?: string }>).filter(([, x]) => !x.tot || Date.parse(x.tot) > nu).map(([id, x]) => [id, { s: x.s, ...(x.tot ? { tot: x.tot } : {}) }]));
+  return { w, m: l.filter((m) => !Array.isArray(m.kaarten) || m.kaarten.includes(r.kaart_id)).map((m) => ({ id: m.id, tekst: m.tekst, ernst: m.ernst, tot: m.tot ?? null })) };
 }

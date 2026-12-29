@@ -12,8 +12,8 @@ export async function GET(req: Request, { params }: P) {
   const nu = rest.length === 1 && rest[0] === "nu.json"; const k = rest.length === 1 && /^kaart-(\d{1,9})\.json$/.exec(rest[0]); const f = rest.length === 2 && rest[0] === "foto" && /^([0-9a-f-]{36})\.jpg$/.exec(rest[1]);
   if (!nu && !k && !f) return nietGevonden();
   const r = await publicatie(slug, f ? "fotos:gegevens->fotos" : ""); if (!r) return nietGevonden(); if (!magErin(r, req)) return opSlot();
-  // Klein bestand dat gsm's af en toe opnieuw vragen: de versie van de kaart en de meldingen.
-  if (nu) return json({ v: r.versie, m: await meldingenVan(r) }, bewaar(r, cache(20)));
+  // Klein bestand dat gsm's af en toe opnieuw vragen: de versie van de kaart, de meldingen en de stand van de wegen.
+  if (nu) return json({ v: r.versie, ...(await meldingenVan(r)) }, bewaar(r, cache(20)));
   if (k) {
     if (Number(k[1]) > r.versie) return nietGevonden(); const g = await publicatie(slug, "gegevens"); if (!g) return nietGevonden(); if (!magErin(g, req)) return opSlot();
     // Een oudere versie wordt nog even gevraagd vlak na het publiceren: geef dan gewoon de nieuwste.
