@@ -362,7 +362,7 @@ function mobReken({ plan, items, lagenMap, elementenMap, dag = null }) {
   return {
     // Voertuigen met hun middelpunten (voor de deellink: wagens in een zone die die dag niet actief is, verbergen).
     voertuigen: voertuigen.map((w) => ({ id: w.it.id, ms: w.pk?.ms || [] })),
-    inst, dag: dagId, marge, eventzones, ingangen, groepen, parkings, parkingVan, bijVan, nabijVan, items: zichtbaar, materiaalLos: lijst(los), materiaalTotaal: lijst(totaal), zonderGroep, shuttles, looproutes, alleShuttles, haltes, routes, zones, rekken, stallingen, bussenGetekend: bussenGetekend.length, zitStd,
+    lagenMap, inst, dag: dagId, marge, eventzones, ingangen, groepen, parkings, parkingVan, bijVan, nabijVan, items: zichtbaar, materiaalLos: lijst(los), materiaalTotaal: lijst(totaal), zonderGroep, shuttles, looproutes, alleShuttles, haltes, routes, zones, rekken, stallingen, bussenGetekend: bussenGetekend.length, zitStd,
     // Het totaal telt alleen parkeerplaatsen voor wagens; fietsen, bussen en campers staan er apart naast.
     plaatsen: parkings.filter((p) => teltAls(p) === 'wagens').reduce((t, p) => t + p.plaatsen, 0),
     plaatsenTbc: parkings.filter((p) => teltAls(p) === 'wagens' && isTbc(p)).reduce((t, p) => t + p.plaatsen, 0),
@@ -467,9 +467,11 @@ export function zoneFocus(r, groepId) {
 
 
 // ---------- Soorten in de deellink (aan en uit zoals lagen) en de keuze van zones en parkings per link ----------
-export const MOB_SOORTEN = [['route', 'Aanrijroutes'], ['parking', 'Parkings'], ['ingang', 'Ingangen'], ['shuttle', 'Shuttleroutes en haltes'], ['voet', 'Wandelroutes'], ['fiets', 'Fietsroutes en stallingen'], ['verkeer', 'Afsluitingen en omleidingen']];
+export const MOB_SOORTEN = [['route', 'Aanrijroutes'], ['parking', 'Parkings'], ['ingang', 'Ingangen'], ['shuttle', 'Shuttleroutes en haltes'], ['voet', 'Wandelroutes'], ['fiets', 'Fietsroutes en stallingen'], ['verkeer', 'Afsluitingen en omleidingen'], ['crew', 'Crew en stewards']];
 // Tot welke soort een item hoort; null voor wat altijd blijft staan (eventzones, de rest van het plan).
 export function mobSoort(it) {
+  // Crew- en stewardposten (punten met velden.post): in een deellink standaard uit.
+  if (it?.velden?.post && !it.velden.post.algemeen && it.geometrie?.type === 'Point') return 'crew';
   const m = mobVan(it);
   if (m) {
     if (m.soort === 'aanrijroute') return 'route';
@@ -496,7 +498,14 @@ export function mobKeuzeItems(r, keuze) {
     const srt = mobSoort(it); const m = mobVan(it);
     if (srt === 'verkeer') set.add(it.id); // afsluitingen en omleidingen horen bij geen zone
     if (m && !m.groep && ['route', 'shuttle', 'voet', 'fiets'].includes(srt) && !(m.soort === 'looproute' && m.van)) set.add(it.id); // routes zonder zone
+    if (srt === 'crew') continue;
     if (srt && srt !== 'parking' && uit[srt] === false) set.delete(it.id);
+  }
+  // Crew en stewards: enkel als het aangevinkt is (standaard uit); de posten van de gekozen zones (laag met de naam van de zone).
+  if (uit.crew === true) {
+    const zn = (keuze.zones || []).map((z) => (r.groepen || []).find((g) => g.id === z)?.naam).filter(Boolean).map((n) => n.toLowerCase());
+    const lagen = r.lagenMap || new Map();
+    for (const it of r.items || []) if (mobSoort(it) === 'crew') { const ln = (lagen.get(it.laag_id)?.naam || '').toLowerCase(); if (!zn.length || zn.some((n) => ln.includes(n))) set.add(it.id); }
   }
   return [...set];
 }

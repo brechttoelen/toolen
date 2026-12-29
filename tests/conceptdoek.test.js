@@ -71,3 +71,11 @@ t2('doekRuns splitst op kant per hek', () => {
   e2(doekKleur({ id: 'x' })).toMatch(/^#/);
   e2(doekKleur({ id: 'x' })).toBe(doekKleur({ id: 'x' }));
 });
+
+import { mobSoort } from '../components/maps/mobiliteit';
+describe('mobSoort crew', () => {
+  it('post is crew, algemene post niet', () => {
+    expect(mobSoort({ velden: { post: { taak: 'Steward' } }, geometrie: { type: 'Point', coordinates: [0, 0] } })).toBe('crew');
+    expect(mobSoort({ velden: { post: { algemeen: true } }, geometrie: { type: 'Point', coordinates: [0, 0] } })).toBe(null);
+  });
+});

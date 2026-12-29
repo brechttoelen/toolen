@@ -65,7 +65,7 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
   const [matOpen, setMatOpen] = useState(false);
   const [soortOpen, setSoortOpen] = useState(false);
   const [voorWieOpen, setVoorWieOpen] = useState(false); // het blok Voor wie: dicht, met een samenvatting // het blok Wat zie je: dicht tot je het openklapt
-  const [uit, setUit] = useState(() => new Set()); // soorten die verborgen zijn (zoals lagen): 'route', 'parking', 'shuttle', 'voet', 'fiets', 'verkeer'
+  const [uit, setUit] = useState(() => new Set(['crew'])); // crew en stewards: standaard uit // soorten die verborgen zijn (zoals lagen): 'route', 'parking', 'shuttle', 'voet', 'fiets', 'verkeer'
   const [infoOpen, setInfoOpen] = useState(false); // gsm: het kader toont eerst alleen naam en capaciteit, zodat de kaart zichtbaar blijft
   const paneel = useRef(null); const kader = useRef(null);
   const markers = useRef([]); const rijen = useRef(new Map());
@@ -148,20 +148,21 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
   }, [r, focus, dag, type, groepen, uit]); // eslint-disable-line react-hooks/exhaustive-deps
   // Hoeveel er van elke soort is, binnen de gekozen zone of parking (anders in het hele plan), op de gekozen dag.
   const soortTel = useMemo(() => {
-    const n = { route: 0, parking: 0, ingang: 0, shuttle: 0, voet: 0, fiets: 0, verkeer: 0 };
+    const n = { route: 0, parking: 0, ingang: 0, shuttle: 0, voet: 0, fiets: 0, verkeer: 0, crew: 0 };
     const inLijst = new Set(groepen.map((x) => x.id));
     for (const it of r.items || []) {
       const c = mobSoort(it); if (!c || c === 'parking') continue;
       const m = mobVan(it);
       if (m && ((dag && !geldtOp(it, dag)) || (m.groep && !inLijst.has(m.groep)))) continue;
-      if (focus && c !== 'verkeer' && !focus.has(it.id)) continue;
+      if (focus && c !== 'verkeer' && c !== 'crew' && !focus.has(it.id)) continue;
       n[c] += 1;
     }
     n.parking = p ? 1 : (g ? [g] : groepen).reduce((t, x) => t + x.parkings.filter(past).length, 0);
     return n;
   }, [r, focus, dag, groepen, p, g]); // eslint-disable-line react-hooks/exhaustive-deps
   // Soorten die hier voorkomen, plus wat je eerder uitzette (ook als het in deze zone niet voorkomt), zodat je het altijd terug aan kan zetten.
-  const soortenHier = MOB_SOORTEN.filter(([k]) => soortTel[k] > 0 || uit.has(k));
+  const soortenHier = MOB_SOORTEN.filter(([k]) => soortTel[k] > 0 || (uit.has(k) && k !== 'crew'));
+  const uitNiet = [...uit].filter((k) => k !== 'crew' || soortTel.crew > 0).length; // wat de bezoeker zelf uitzette (crew staat standaard uit)
   const enkel = (k) => setUit((o) => { const andere = soortenHier.map(([x]) => x).filter((x) => x !== k); const alEnkel = andere.every((x) => o.has(x)) && !o.has(k); return new Set(alEnkel ? [] : andere); });
   const wissel = (k) => setUit((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   useEffect(() => {
@@ -283,13 +284,13 @@ export default function MobiliteitDeel({ r: rAlle, map, gsm = false, onSluit, on
 
   // Wat zie je: de soorten aan en uit, voor de gekozen zone of voor alles.
   const actief = soortenHier.filter(([k]) => !uit.has(k));
-  const soortenBlok = soortenHier.length > 1 || uit.size > 0 ? (gsm ? (
+  const soortenBlok = soortenHier.length > 1 || uitNiet > 0 ? (gsm ? (
     <div role="group" aria-label="Wat zie je" style={{ display: 'flex', gap: 8, padding: '8px 12px', overflowX: 'auto', borderBottom: '1px solid #E4E7EC', background: '#fff' }}>
       {[['', 'Alles'], ...soortenHier].map(([k, n]) => { const aan = k ? actief.length === 1 && actief[0][0] === k : uit.size === 0; return <button key={k || 'alles'} type="button" aria-pressed={aan} onClick={() => (k ? enkel(k) : setUit(new Set()))} style={{ height: 34, padding: '0 12px', flex: 'none', whiteSpace: 'nowrap', font: 'inherit', fontWeight: 600, border: `1px solid ${aan ? '#101828' : '#C4CAD4'}`, background: aan ? '#101828' : '#fff', color: aan ? '#fff' : '#101828', borderRadius: 0 }}>{n.split(' en ')[0]}</button>; })}
     </div>
   ) : (
     <div style={{ borderBottom: '1px solid #E4E7EC', background: '#fff' }}>
-      {balk(`Wat zie je${g ? ` van zone ${g.naam}` : p ? ` van ${p.naam}` : ''}`, soortOpen, () => setSoortOpen((o) => !o), uit.size > 0 ? <button type="button" onClick={() => setUit(new Set())} style={{ border: 0, background: 'none', font: 'inherit', fontSize: 12.5, color: '#fff', textDecoration: 'underline', cursor: 'pointer', padding: '0 16px', flex: 'none' }}>Alles tonen</button> : null)}
+      {balk(`Wat zie je${g ? ` van zone ${g.naam}` : p ? ` van ${p.naam}` : ''}`, soortOpen, () => setSoortOpen((o) => !o), uitNiet > 0 ? <button type="button" onClick={() => setUit(new Set())} style={{ border: 0, background: 'none', font: 'inherit', fontSize: 12.5, color: '#fff', textDecoration: 'underline', cursor: 'pointer', padding: '0 16px', flex: 'none' }}>Alles tonen</button> : null)}
       {soortOpen && soortenHier.map(([k, n]) => { const aan = !uit.has(k); const alleen = aan && actief.length === 1; return (
         <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 16px', borderTop: '1px solid #EEF0F3' }}>
           <span style={{ flex: 1, fontWeight: aan ? 600 : 400, color: aan ? '#101828' : '#5B6472' }}>{n}</span>

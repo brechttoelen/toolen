@@ -745,7 +745,7 @@ export default function Delen({
                           </div>
                           <span className="fm-dl-k">Wat ze erbij zien</span>
                           <div style={{ border: '1px solid #E4E7EC', background: '#fff', fontSize: 13 }}>
-                            {MOB_SOORTEN.filter(([s0]) => s0 !== 'parking').map(([s0, naam]) => vink(k.soorten?.[s0] !== false, naam, '', () => zet({ ...k, soorten: { ...(k.soorten || {}), [s0]: k.soorten?.[s0] === false } })))}
+                            {MOB_SOORTEN.filter(([s0]) => s0 !== 'parking').map(([s0, naam]) => (s0 === 'crew' ? vink(k.soorten?.crew === true, naam, 'Standaard uit', () => zet({ ...k, soorten: { ...(k.soorten || {}), crew: k.soorten?.crew !== true } })) : vink(k.soorten?.[s0] !== false, naam, '', () => zet({ ...k, soorten: { ...(k.soorten || {}), [s0]: k.soorten?.[s0] === false } }))))}
                           </div>
                           <span className="fm-sub">{heeftMobKeuze(k) ? `In de link: ${nIn.n} ${nIn.n === 1 ? 'parking' : 'parkings'}, ${nIn.plaatsen.toLocaleString('nl-BE')} plaatsen. De rest wordt niet meegestuurd.` : 'Vink minstens één zone of parking aan; tot dan zit alles in de link.'}</span>
                         </>)}
