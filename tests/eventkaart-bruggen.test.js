@@ -7,6 +7,7 @@ import { maakScene } from '@/components/eventkaart/scene';
 import { iconenKaart } from '@/components/eventkaart/motor';
 import { zoekRoute, maakNet, maakStappen } from '@/components/eventkaart/route';
 import { wegDoelen } from '@/components/eventkaart/wegmenu';
+import { metBogen } from '@/components/eventkaart/uitplan';
 import { maakGegevens } from '@/components/eventkaart/publicatie';
 
 const st = (...soorten) => ({ stelling: { vakken: Object.fromEntries(soorten.map((s, i) => [`${i},0`, { soort: s }])) } });
@@ -54,4 +55,7 @@ describe('toegankelijkheid van wegen', () => {
 });
 describe('info bij een icoon', () => {
   it('rechtsklik kent de plek op de digitale kaart', () => { const i = inst({ los: [{ id: 'x', soort: 'icoon', ll: [2.9002, 51.2196], icoon: 'basis-info', naam: { nl: 'Beach Barn' } }] }); const S = teken(i); const d = (q, hit) => wegDoelen({ p: [q.x, q.y], z: 3, hit, scene: S, inst: i, items, elementen: new Map(), proj: proj(i) })[0]; const l = S.plekken.find((p) => p.los); expect(d(l, { soort: 'los', id: 'x', plek: l }).info).toEqual({ s: 'los-x', plek: 'x' }); const r = S.plekken.find((p) => p.sleutel === 'r:a'); expect(d(r, { soort: 'plek', id: 'r:a', plek: r }).info).toEqual({ s: 'r', plek: 'a' }); });
+});
+describe('bogen uit het plan', () => {
+  it('een krom hek blijft krom, en de rest blijft hetzelfde object', () => { const recht = { id: 'r', geometrie: { type: 'LineString', coordinates: [[2.9, 51.22], [2.9005, 51.22]] }, parameters: { bogen: {} } }; const krom = { ...recht, id: 'k', parameters: { bogen: { 0: 5 } } }; const [a, b] = metBogen([recht, krom]); expect(a).toBe(recht); expect(b.geometrie.coordinates.length).toBeGreaterThan(10); const top = Math.max(...b.geometrie.coordinates.map((c) => c[1])); expect((top - 51.22) * 110574).toBeCloseTo(5, 1); expect(krom.geometrie.coordinates).toHaveLength(2); });
 });

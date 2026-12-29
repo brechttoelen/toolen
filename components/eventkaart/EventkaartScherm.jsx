@@ -12,7 +12,7 @@ import { lijstKaarten, maakKaart, bewaarKaart, wisKaart, lijstBezoekers, bewaarB
 import { metStandaard } from './instellingen';
 import { passend } from './projectie';
 import { iconenKaart, registreerLettertypen } from './motor';
-import { bruikbaar } from './uitplan';
+import { bruikbaar, metBogen } from './uitplan';
 import Drukkaart from './Drukkaart';
 import Wandelwegen from './Wandelwegen';
 import Bezoekers from './Bezoekers';
@@ -46,7 +46,7 @@ export function useBewaren(rij, zetRij, bewaar) {
 export default function EventkaartScherm({ planId }) {
   const [d, setD] = useState(null); const [fout, setFout] = useState(''); const [tab, setTab] = useState('druk'); const [kaarten, setKaarten] = useState([]); const [kies, setKies] = useState(null); const [bezs, setBezs] = useState([]); const [kiesBez, setKiesBez] = useState(null); const [pubs, setPubs] = useState([]); const [wegenRij, setWegenRij] = useState(null); const [meldRij, setMeldRij] = useState(null); const [eigen, setEigen] = useState([]); const [profiel, setProfiel] = useState(null); const [herlaad, setHerlaad] = useState(0); const [expoRij, setExpoRij] = useState(null); const [standen, setStanden] = useState([]); const [standSel, setStandSel] = useState(null); const [infoPlek, setInfoPlek] = useState(null);
   const laad = useCallback(async () => {
-    try { const [p, plan, k, b, x, st, pb, w, m] = await Promise.all([wieBenIk(), laadPlanData(planId), lijstKaarten(planId), lijstBezoekers(planId), haalExpo(planId), lijstStanden(planId), lijstPublicaties(planId), haalWegen(planId), haalMeldingen(planId)]); setPubs(pb); setWegenRij(w); setMeldRij(m); setExpoRij(x); setStanden(st); const ic = await haalEigenIconen(plan.plan.organisatie_id); registreerLettertypen(ic); setProfiel(p); setEigen(ic); setKaarten(k); setBezs(b); setKiesBez((x) => (b.some((q) => q.id === x) ? x : b[0]?.id || null)); setKies((x) => (k.some((q) => q.id === x) ? x : k[0]?.id || null)); setD(plan); document.title = `Eventkaart · ${plan.plan.naam}`; }
+    try { const [p, plan, k, b, x, st, pb, w, m] = await Promise.all([wieBenIk(), laadPlanData(planId), lijstKaarten(planId), lijstBezoekers(planId), haalExpo(planId), lijstStanden(planId), lijstPublicaties(planId), haalWegen(planId), haalMeldingen(planId)]); setPubs(pb); setWegenRij(w); setMeldRij(m); setExpoRij(x); setStanden(st); const ic = await haalEigenIconen(plan.plan.organisatie_id); registreerLettertypen(ic); setProfiel(p); setEigen(ic); setKaarten(k); setBezs(b); setKiesBez((x) => (b.some((q) => q.id === x) ? x : b[0]?.id || null)); setKies((x) => (k.some((q) => q.id === x) ? x : k[0]?.id || null)); setD({ ...plan, items: metBogen(plan.items) }); document.title = `Eventkaart · ${plan.plan.naam}`; }
     catch (e) { setFout(foutTekst(e)); }
   }, [planId]);
   useEffect(() => { laad(); const t = new URLSearchParams(window.location.search).get('tab'); if (['druk', 'wegen', 'standen', 'bezoekers'].includes(t)) setTab(t); }, [laad]);

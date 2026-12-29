@@ -1,6 +1,9 @@
 // Wat staat er in het plan dat op een eventkaart kan? Groepeert de items per laag en per soort, en zoekt voor een regel
 // van de kaart de items die erbij horen. Een regel op laag of soort volgt het plan: wat je bijzet, komt mee.
-import { middelpunt } from '../maps/geo';
+import { middelpunt, buig } from '../maps/geo';
+
+// Een krom getrokken stuk bewaart het plan als hoekpunten met een uitbuiging ernaast. Hier worden dat echte punten.
+export const metBogen = (items) => items.map((it) => { const g = it.parameters?.bogen ? buig(it.geometrie, it.parameters.bogen) : it.geometrie; return g === it.geometrie ? it : { ...it, geometrie: g }; });
 
 const eersteRing = (g) => (g?.type === 'Polygon' ? g.coordinates[0] : g?.type === 'MultiPolygon' ? g.coordinates[0]?.[0] : null);
 export function middenVan(it) { const g = it.geometrie; if (!g) return null; if (g.type === 'Point') return g.coordinates.slice(0, 2); try { if (g.type === 'LineString') { const c = g.coordinates; return c[Math.floor(c.length / 2)].slice(0, 2); } const r = eersteRing(g); if (r) { const p = r.slice(0, -1); return [p.reduce((s, c) => s + c[0], 0) / p.length, p.reduce((s, c) => s + c[1], 0) / p.length]; } const m = middelpunt(g); return m?.geometry?.coordinates || m; } catch { return null; } }
