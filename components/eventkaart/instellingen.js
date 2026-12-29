@@ -27,6 +27,8 @@ export const STANDAARD = {
   parcours: { aan: true, items: null, kleur: null, dikte: 2.1, rand: 0.62, randKleur: '#ffffff', glad: 2.2, uiteen: 7.6, sluit: 'auto', pijlen: true, pijlAfstand: 62, pijlGrootte: 1, pijlKleur: '#ffffff', omkeren: false },
   iconen: { maat: 8, ring: 0.55, ringKleur: '#ffffff', vorm: 'rond', lijn: 0.32, lijnKleur: null, afstand: 13, uiteen: 1.8, label: 3.5, labelGewicht: 700 },
   regels: [], // zie nieuweRegel
+  zones: [], // aangeduide zones, zie nieuweZone
+  wandel: { aan: false, stijl: 'stippen', kleur: '#124c8c', dikte: 1.1, legende: true }, // de getekende wandelwegen op de drukkaart
   los: [], // losse iconen en teksten: { id, soort: 'icoon' | 'tekst', ll, ... }
   schuif: {}, // sleutel → [dx, dy] in mm (iconen), 'l:' + sleutel voor het label
   legende: { aan: true, x: null, y: null, b: 51, kolommen: 1, regel: 7.65, icoon: 5.7, tekst: 3.7, titel: '', vlak: '#ffffff', dekking: 1, hoek: 0, rand: 0, randKleur: '#124c8c', volgorde: [], parcours: false },
@@ -42,5 +44,18 @@ export const kleurenVan = (inst) => ({ ...paletVan(inst).kleuren, ...(inst.kleur
 
 let teller = 0; export const nieuwId = () => `${Date.now().toString(36)}${(teller++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 // Een regel zegt wat uit het plan op de kaart komt en hoe.
-export const nieuweRegel = (o) => ({ id: nieuwId(), aan: true, naam: { nl: '' }, bron: { soort: 'items', ids: [] }, zonder: [], vorm: 'icoon', icoon: 'basis-punt', kleur: '#124c8c', teken: '#ffffff', plaatsing: 'op', samen: 0, labels: false, labelKleur: null, namen: {}, legende: true, vlakKleur: '#ffffff', dekking: 1, lijnKleur: '#124c8c', lijnDikte: 0.8, streep: false, hoogte: 5, ...o });
+export const nieuweRegel = (o) => ({ id: nieuwId(), aan: true, naam: { nl: '' }, bron: { soort: 'items', ids: [] }, zonder: [], vorm: 'icoon', icoon: 'basis-punt', kleur: '#124c8c', teken: '#ffffff', plaatsing: 'op', samen: 0, labels: false, labelKleur: null, namen: {}, legende: true, vlakKleur: '#ffffff', dekking: 1, lijnKleur: '#124c8c', lijnDikte: 0.8, streep: false, lijnStijl: null, vlakStijl: 'effen', arceerKleur: '#da3649', hoogte: 5, ...o });
+// Zones: een naam, een tekenstijl, en naar keuze alle structuren uit het plan die erin staan.
+export const ZONESOORTEN = {
+  technisch: { naam: 'Technische zone', naamVelden: { nl: 'Technische zone', fr: 'Zone technique', en: 'Technical area', de: 'Technischer Bereich' }, vlakStijl: 'effen', vul: '#c3cfe4', lijn: '#124c8c', dikte: 0.5, dekking: 1, structuren: true, digitaal: false },
+  publiek: { naam: 'Publiekszone', naamVelden: { nl: 'Publiekszone', fr: 'Zone public', en: 'Spectator area', de: 'Zuschauerbereich' }, vlakStijl: 'effen', vul: '#cfeafa', lijn: '#28adee' },
+  vip: { naam: 'VIP en hospitality', naamVelden: { nl: 'VIP', fr: 'VIP', en: 'VIP', de: 'VIP' }, vlakStijl: 'effen', vul: '#f1e3b8', lijn: '#a88a2c' },
+  verboden: { naam: 'Verboden voor publiek', naamVelden: { nl: 'Verboden voor publiek', fr: 'Interdit au public', en: 'No public access', de: 'Kein Zutritt' }, vlakStijl: 'gearceerd', vul: '#ffffff', arceerKleur: '#da3649', lijn: '#da3649' },
+  eten: { naam: 'Eet- en drankplein', naamVelden: { nl: 'Eten en drinken', fr: 'Restauration', en: 'Food and drinks', de: 'Essen und Trinken' }, vlakStijl: 'effen', vul: '#fbd9b8', lijn: '#e87500' },
+  fanzone: { naam: 'Fanzone', naamVelden: { nl: 'Fanzone', fr: 'Fanzone', en: 'Fan zone', de: 'Fanzone' }, vlakStijl: 'rand', vul: '#fbeea0', lijn: '#e0bf12', structuren: true },
+  tribune: { naam: 'Tribune', naamVelden: { nl: 'Tribune', fr: 'Tribune', en: 'Grandstand', de: 'Tribüne' }, vlakStijl: 'rijen', vul: '#ffffff', arceerKleur: '#211e2e', lijn: '#211e2e' },
+  parking: { naam: 'Parking', naamVelden: { nl: 'Parking', fr: 'Parking', en: 'Parking', de: 'Parkplatz' }, vlakStijl: 'effen', vul: '#dbe8f6', lijn: '#1385c7' },
+  terrein: { naam: 'Rand van het terrein', naamVelden: { nl: 'Eventterrein', fr: 'Site de l’événement', en: 'Event site', de: 'Eventgelände' }, vlakStijl: 'rand', lijn: '#124c8c', lijnStijl: 'streeppunt', dikte: 0.8, label: false },
+};
+export const nieuweZone = (soort, ring) => { const { naam, naamVelden, ...z } = ZONESOORTEN[soort] || ZONESOORTEN.technisch; void naam; return { id: nieuwId(), aan: true, soort, naam: { ...naamVelden }, ring, vul: '#ffffff', arceerKleur: '#da3649', lijn: '#5b6675', lijnStijl: 'vol', dikte: 0.4, dekking: 0.85, label: true, legende: true, digitaal: true, structuren: false, structuurKleur: '#ffffff', structuurNamen: false, structuurMin: 5, structuurHoogte: 3, zonder: [], ...z }; };
 export const tekstIn = (t, taal) => (t == null ? '' : typeof t === 'string' ? t : t[taal] || t.nl || Object.values(t).find(Boolean) || '');

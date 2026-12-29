@@ -1,0 +1,39 @@
+'use client';
+
+// Kiezen op de kaart: alles uit het plan ligt licht over de kaart. Blauw staat al op de kaart, grijs nog niet.
+// Tik iets aan en kies: dit item, alles van die soort, of de hele laag.
+import { useMemo } from 'react';
+import { bruikbaar, itemNaam, itemsVanRegel, soortNaam } from './uitplan';
+import { tekstIn } from './instellingen';
+
+const delen = (g) => (g.type === 'Point' ? { p: [g.coordinates] } : g.type === 'MultiPoint' ? { p: g.coordinates } : g.type === 'LineString' ? { l: [g.coordinates] } : g.type === 'MultiLineString' ? { l: g.coordinates } : g.type === 'Polygon' ? { v: [g.coordinates] } : g.type === 'MultiPolygon' ? { v: g.coordinates } : {});
+const af = (p, a, b) => { const dx = b[0] - a[0]; const dy = b[1] - a[1]; const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+const inR = (p, r) => { let i = false; for (let a = 0, b = r.length - 1; a < r.length; b = a++) if ((r[a][1] > p[1]) !== (r[b][1] > p[1]) && p[0] < ((r[b][0] - r[a][0]) * (p[1] - r[a][1])) / (r[b][1] - r[a][1]) + r[a][0]) i = !i; return i; };
+const oppR = (r) => { let s = 0; for (let a = 0, b = r.length - 1; a < r.length; b = a++) s += r[b][0] * r[a][1] - r[a][0] * r[b][1]; return Math.abs(s / 2); };
+
+// Welke items staan er al op, en via welke regel?
+export function opKaart(regels, items, parcours) { const M = new Map(); for (const r of regels) if (r.aan) for (const it of itemsVanRegel(r, items)) if (!M.has(it.id)) M.set(it.id, r); for (const id of parcours || []) if (!M.has(id)) M.set(id, 'parcours'); return M; }
+export function planVormen(items, proj, laag) {
+  const A = 0; const uit = []; for (const it of items) { if (!bruikbaar(it) || (laag && it.laag_id !== laag)) continue; const q = delen(it.geometrie); const mm = (l) => l.map((c) => proj.mm(c)); const v = { it, p: (q.p || []).map((c) => proj.mm(c)), l: (q.l || []).map(mm), v: (q.v || []).map((x) => x.map(mm)) }; const P = [...v.p, ...v.l.flat(), ...v.v.flat(2)]; if (!P.length) continue; const xs = P.map((c) => c[0]); const ys = P.map((c) => c[1]); v.k = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; if (v.k[2] < -A || v.k[3] < -A || v.k[0] > proj.b + A || v.k[1] > proj.h + A) continue; v.o = v.v.reduce((s, x) => s + oppR(x[0]), 0); uit.push(v); }
+  return uit;
+}
+// Wat ligt er onder de vinger? Punten en lijnen eerst, dan het kleinste vlak.
+export function raakPlan(vormen, p, z) { const m = 9 / z; const uit = []; for (const v of vormen) { if (p[0] < v.k[0] - m || p[1] < v.k[1] - m || p[0] > v.k[2] + m || p[1] > v.k[3] + m) continue; let d = Infinity; for (const c of v.p) d = Math.min(d, Math.hypot(c[0] - p[0], c[1] - p[1])); for (const l of v.l) for (let i = 1; i < l.length; i++) d = Math.min(d, af(p, l[i - 1], l[i])); if (d < m) uit.push({ v, s: d / m }); else if (v.v.some((x) => inR(p, x[0]) && !x.slice(1).some((g) => inR(p, g)))) uit.push({ v, s: 1 + v.o }); else { for (const x of v.v) for (let i = 1; i < x[0].length; i++) d = Math.min(d, af(p, x[0][i - 1], x[0][i])); if (d < m * 0.6) uit.push({ v, s: 0.9 }); } } return uit.sort((a, b) => a.s - b.s).slice(0, 8).map((x) => x.v.it); }
+
+export function Planlaag({ vormen, op, gekozen, z, b, h }) {
+  const [uit, aan] = useMemo(() => { const D = [{ v: '', l: '', p: [] }, { v: '', l: '', p: [] }]; const g = (n) => Math.round(n * 100) / 100; const pad = (l, dicht) => l.map((c, i) => `${i ? 'L' : 'M'}${g(c[0])} ${g(c[1])}`).join('') + (dicht ? 'Z' : ''); for (const v of vormen) { const d = D[op.has(v.it.id) ? 1 : 0]; for (const x of v.v) for (const r of x) d.v += pad(r, true); for (const l of v.l) d.l += pad(l); d.p.push(...v.p); } return D; }, [vormen, op]);
+  const s = gekozen ? vormen.find((v) => v.it.id === gekozen) : null; const teken = (d, k, sleutel) => <g key={sleutel}><path d={d.v} fill={k} fillOpacity={0.16} stroke={k} strokeWidth={1.2 / z} fillRule="evenodd" /><path d={d.l} fill="none" stroke={k} strokeWidth={2.4 / z} strokeLinecap="round" />{d.p.map((c, i) => <circle key={i} cx={c[0]} cy={c[1]} r={4 / z} fill={k} stroke="#fff" strokeWidth={1 / z} />)}</g>;
+  return <g clipPath="url(#ek-planblad)"><clipPath id="ek-planblad"><rect width={b} height={h} /></clipPath><rect width={b} height={h} fill="#fff" fillOpacity={0.5} />{teken(uit, '#5b6675', 'uit')}{teken(aan, '#108AED', 'aan')}{s && <g>{s.v.flat().map((r, i) => <polygon key={i} points={r.map((c) => c.join(',')).join(' ')} fill="#da3649" fillOpacity={0.3} stroke="#da3649" strokeWidth={3 / z} />)}{s.l.map((r, i) => <polyline key={i} points={r.map((c) => c.join(',')).join(' ')} fill="none" stroke="#da3649" strokeWidth={5 / z} strokeLinecap="round" />)}{s.p.map((c, i) => <circle key={i} cx={c[0]} cy={c[1]} r={8 / z} fill="none" stroke="#da3649" strokeWidth={3 / z} />)}</g>}</g>;
+}
+
+export function Keuzekaart({ lijst, gekozen, onGekozen, op, d, regels, onToe, onWeg, onTerug, onInstellen, onSluit }) {
+  const it = lijst.find((x) => x.id === gekozen) || lijst[0]; if (!it) return null; const el = d.elementenMap.get(it.element_id); const laag = d.lagen.find((l) => l.id === it.laag_id); const r = op.get(it.id); const weg = !r && regels.find((q) => (q.zonder || []).includes(it.id)); const soort = soortNaam(it, el); const zelfde = (f) => d.items.filter((x) => bruikbaar(x) && f(x)); const inLaag = zelfde((x) => x.laag_id === it.laag_id); const vanSoort = it.element_id ? zelfde((x) => x.element_id === it.element_id) : zelfde((x) => x.laag_id === it.laag_id && !x.element_id && x.soort === it.soort); const soortLaag = vanSoort.filter((x) => x.laag_id === it.laag_id);
+  return (
+    <section className="ek-keuze" aria-label="Gekozen in het plan">
+      <header><div><strong>{itemNaam(it, el)}</strong><small>{soort} · {laag?.naam || 'Zonder laag'}</small></div><button type="button" className="fm-knop klein" onClick={onSluit}>Sluiten</button></header>
+      {lijst.length > 1 && <div className="ek-keuze-meer">{lijst.map((x) => <button key={x.id} type="button" aria-pressed={x.id === it.id} className={x.id === it.id ? 'aan' : ''} onClick={() => onGekozen(x.id)}><i style={{ background: op.has(x.id) ? '#108AED' : '#5b6675' }} />{itemNaam(x, d.elementenMap.get(x.element_id))}</button>)}</div>}
+      {r ? <><p>Staat op de kaart{r === 'parcours' ? ' als parcours' : tekstIn(r.naam) ? ` bij "${tekstIn(r.naam)}"` : ''}.</p><div className="ek-keuze-knoppen">{r !== 'parcours' && <button type="button" className="fm-knop" onClick={() => onWeg(it, r)}>Dit weglaten</button>}<button type="button" className="fm-knop" onClick={() => onInstellen(r)}>Stijl aanpassen</button></div></>
+        : <div className="ek-keuze-knoppen">{weg && <button type="button" className="fm-knop zwart" onClick={() => onTerug(it, weg)}>Terug bij &quot;{tekstIn(weg.naam)}&quot;</button>}<button type="button" className={`fm-knop${weg ? '' : ' zwart'}`} onClick={() => onToe(itemNaam(it, el), { soort: 'items', ids: [it.id] }, [it])}>Dit item</button>{vanSoort.length > 1 && it.element_id && <button type="button" className="fm-knop" onClick={() => onToe(soort, { soort: 'soorten', elementen: [it.element_id] }, vanSoort)}>Alle {soort} ({vanSoort.length})</button>}{soortLaag.length > 1 && soortLaag.length < inLaag.length && (soortLaag.length < vanSoort.length || !it.element_id) && <button type="button" className="fm-knop" onClick={() => onToe(soort, { soort: 'groep', laag: it.laag_id, ...(it.element_id ? { element: it.element_id } : { type: it.soort }) }, soortLaag)}>{soort} in deze laag ({soortLaag.length})</button>}{inLaag.length > 1 && <button type="button" className="fm-knop" onClick={() => onToe(laag?.naam || 'Laag', { soort: 'laag', laag: it.laag_id }, inLaag)}>Hele laag {laag?.naam} ({inLaag.length})</button>}</div>}
+    </section>
+  );
+}

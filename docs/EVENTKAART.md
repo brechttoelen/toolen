@@ -3,6 +3,11 @@
 Route `/maps/<plan>/kaart`, met drie tabs. Openen via Exporteren › Event- en bezoekerskaart. Code in `components/eventkaart/`.
 
 - **Drukkaart**: gestileerde vectorkaart. Kies elementen uit het plan (per laag, soort of los), icoon, kleur, naam per taal. Export als PDF (RGB of CMYK, afloop, snijtekens, tekst als contour) en SVG met lagen voor Illustrator.
+  - **Kiezen op de kaart** (`Kiezen.jsx`): alles uit het plan ligt licht over het blad, blauw staat al op de kaart. Tik iets aan en neem dit item, alles van die soort of de hele laag mee.
+  - **Bron van een regel**: losse items, een laag, een groep in een laag, of `soorten` (een of meer elementsoorten over alle lagen, bijvoorbeeld alle hekken samen).
+  - **Lijn- en vlakstijlen** (`lijnstijl.js`): alle patronen zijn paden in mm. `lijnVoorstel` geeft een nieuwe lijn meteen een stijl; hekwerk kent er twee: Heras en alle andere hekken.
+  - **Zones** (`inst.zones`): zelf getekend, met naar keuze de structuren uit het plan die erin staan. `digitaal: false` houdt een zone van de bezoekerskaart.
+  - Wat buiten het blad valt, wordt niet getekend en komt niet in de legende.
 - **Wandelwegen**: zelf getekende wegen, trappen apart. Controle op losse delen, plekken zonder weg en plekken die zonder trappen niet te bereiken zijn.
 - **Bezoekerskaart**: per soort Altijd, Bij inzoomen, Enkel zoeken of Niet; per plek naam, tekst, foto, uren; knoppen (max. 6), programma, infopagina's, meldingen, QR-code. Pas publiek na "Online zetten".
 

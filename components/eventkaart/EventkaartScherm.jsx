@@ -76,7 +76,7 @@ export default function EventkaartScherm({ planId }) {
       </header>
       {fout && <div className="ek-foutbalk">{fout}<button type="button" className="fm-knop klein" onClick={() => setFout('')}>Sluiten</button></div>}
       {!kaart ? <div className="ek-start"><strong>Nog geen eventkaart bij dit plan</strong><p>Maak eerst een kaart. Ze start met het parcours en een uitsnede die past; daarna kies je zelf wat erop komt.</p>{schrijven && <button type="button" className="fm-knop zwart" onClick={() => nieuw()}>Kaart maken</button>}</div>
-        : tab === 'druk' ? <Drukkaart key={`${kaart.id}-${herlaad}`} kaart={kaart} zet={bewaarK.zet} onKopie={() => nieuw(kaart)} onWis={verwijder} {...p} />
+        : tab === 'druk' ? <Drukkaart key={`${kaart.id}-${herlaad}`} kaart={kaart} zet={bewaarK.zet} wegen={bez?.wegen} onKopie={() => nieuw(kaart)} onWis={verwijder} {...p} />
           : tab === 'wegen' ? <Wandelwegen key={herlaad} bez={bez} setBez={setBez} zet={bewaarB.zet} kaarten={kaarten} {...p} />
             : <Bezoekers key={herlaad} bez={bez} setBez={setBez} zet={bewaarB.zet} nu={bewaarB.nu} kaarten={kaarten} naarWegen={() => naarTab('wegen')} {...p} />}
     </div>

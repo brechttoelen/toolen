@@ -72,15 +72,15 @@ export function bouwOndergrond({ osm, grb, raster = null }, { m, ll, kader, opti
   let wegen; const assen = [];
   if (grb) {
     wegen = grb.WBN.flatMap((f) => { const r = ringenVan(f.g, m); return r.length && raakt(r, nabij) ? r : []; });
-    for (const f of grb.weg) { const naam = f.p.LSTRNM && !/^(nvt|ng|-)/.test(f.p.LSTRNM) ? f.p.LSTRNM : f.p.RSTRNM; for (const l of lijnenVan(f.g, m)) if (raakt([l], nabij)) assen.push({ l, naam: naam && !/^(nvt|ng|-)/.test(naam) ? naam : null, spoor: /tramweg|spoorweg/i.test(String(f.p.LBLMORF)), pad: /wandel|fiets|voetgang|aardeweg/i.test(String(f.p.LBLMORF)) }); }
+    for (const f of grb.weg) { const naam = f.p.LSTRNM && !/^(nvt|ng|-)/.test(f.p.LSTRNM) ? f.p.LSTRNM : f.p.RSTRNM; for (const l of lijnenVan(f.g, m)) if (raakt([l], nabij)) assen.push({ l, naam: naam && !/^(nvt|ng|-)/.test(naam) ? naam : null, spoor: /tramweg|spoorweg/i.test(String(f.p.LBLMORF)), trein: /spoorweg/i.test(String(f.p.LBLMORF)), pad: /wandel|fiets|voetgang|aardeweg/i.test(String(f.p.LBLMORF)) }); }
   } else {
     wegen = [];
-    for (const f of osm.transportation) { if (f.g.type.includes('Polygon')) { if (['path', 'pier', 'bridge'].includes(f.p.class)) wegen.push(...ringenVan(f.g, m)); continue; } const br = f.p.class === 'path' ? (f.p.subclass === 'pedestrian' ? 6 : 0) : WEGBREEDTE[f.p.class] || 0; const L = lijnenVan(f.g, m).filter((l) => raakt([l], nabij)); if (br && L.length) wegen.push(...strook(L, br)); if (['transit', 'rail'].includes(f.p.class)) L.forEach((l) => assen.push({ l, spoor: true })); }
+    for (const f of osm.transportation) { if (f.g.type.includes('Polygon')) { if (['path', 'pier', 'bridge'].includes(f.p.class)) wegen.push(...ringenVan(f.g, m)); continue; } const br = f.p.class === 'path' ? (f.p.subclass === 'pedestrian' ? 6 : 0) : WEGBREEDTE[f.p.class] || 0; const L = lijnenVan(f.g, m).filter((l) => raakt([l], nabij)); if (br && L.length) wegen.push(...strook(L, br)); if (['transit', 'rail'].includes(f.p.class)) L.forEach((l) => assen.push({ l, spoor: true, trein: f.p.class === 'rail' && f.p.subclass !== 'tram' && f.p.subclass !== 'light_rail' })); }
     for (const f of osm.transportation_name) for (const l of lijnenVan(f.g, m)) if (f.p.name && raakt([l], nabij)) assen.push({ l, naam: f.p.name });
   }
   if (o.paden) { const p = osm.transportation.filter((f) => f.p.class === 'path' || f.p.class === 'track').flatMap((f) => lijnenVan(f.g, m)).filter((l) => raakt([l], nabij)); if (p.length) wegen = wegen.concat(strook(p, 2.6)); }
   let w = doorsnede(plak(wegen, 0.4), vakNabij); if (G) w = rondRingen(zacht(w, 3), 2.2 * G, { klein: 300, stap: 1.5 }); else w = zonderKlein(w, 60); uit.wegen = w;
-  uit.spoor = rijg(assen.filter((x) => x.spoor).map((x) => x.l), 1).filter((l) => l.length > 1);
+  uit.trein = rijg(assen.filter((x) => x.trein).map((x) => x.l), 1).filter((l) => l.length > 1); uit.spoor = rijg(assen.filter((x) => x.spoor && !x.trein).map((x) => x.l), 1).filter((l) => l.length > 1);
   uit.bedding = grb ? rondRingen(doorsnede(buffer(grb.SBN.flatMap((f) => ringenVan(f.g, m)), 0.5), vakNabij), Math.max(0.01, 2 * G), { klein: 50 }) : [];
   const namen = {}; for (const x of assen) if (x.naam && !x.spoor) (namen[x.naam] = namen[x.naam] || []).push(x.l);
   uit.straten = Object.entries(namen).map(([naam, l]) => ({ naam, lijnen: rijg(l, 1.2) })).sort((x, y) => x.naam.localeCompare(y.naam));
@@ -98,7 +98,7 @@ export function bouwOndergrond({ osm, grb, raster = null }, { m, ll, kader, opti
   }
   // Compacte getallen: decimeters zijn ruim genoeg voor drukwerk.
   const kort = (r) => r.map((q) => q.map(([x, y]) => [Math.round(x * 20) / 20, Math.round(y * 20) / 20]));
-  for (const k of ['zee', 'nat', 'zand', 'groen', 'bos', 'piste', 'water', 'wegen', 'bedding', 'spoor']) uit[k] = kort(uit[k]); uit.gebouwen.forEach((g) => { g.r = kort(g.r); }); uit.straten.forEach((s) => { s.lijnen = kort(s.lijnen.map((l) => vereenvoudig(l, 0.3))); });
+  for (const k of ['zee', 'nat', 'zand', 'groen', 'bos', 'piste', 'water', 'wegen', 'bedding', 'spoor', 'trein']) uit[k] = kort(uit[k]); uit.gebouwen.forEach((g) => { g.r = kort(g.r); }); uit.straten.forEach((s) => { s.lijnen = kort(s.lijnen.map((l) => vereenvoudig(l, 0.3))); });
   uit.haltes = Object.values((osm.poi || []).filter((f) => f.p.subclass === 'tram_stop' && f.g.type === 'Point').reduce((t, f) => { const n = f.p.name || 'Halte'; (t[n] = t[n] || { naam: n, p: [] }).p.push(m(f.g.coordinates)); return t; }, {})).map((x) => ({ naam: x.naam, p: [x.p.reduce((s, q) => s + q[0], 0) / x.p.length, x.p.reduce((s, q) => s + q[1], 0) / x.p.length] }));
   uit.bronnen = grb ? 'GRB, Digitaal Vlaanderen · © OpenStreetMap' : '© OpenStreetMap'; uit.kader = kader;
   return uit;

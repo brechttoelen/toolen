@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { maakNet, zoekRoute, maakStappen, opRoute, eilanden } from '@/components/eventkaart/route';
 import { bladProjectie, passend } from '@/components/eventkaart/projectie';
-import { metStandaard, samen, nieuweRegel } from '@/components/eventkaart/instellingen';
-import { itemsVanRegel } from '@/components/eventkaart/uitplan';
+import { metStandaard, samen, nieuweRegel, nieuweZone } from '@/components/eventkaart/instellingen';
+import { itemsVanRegel, soortenUitPlan, lijnVoorstel } from '@/components/eventkaart/uitplan';
 import { zoekIn, score, nuEnStraks, isOpen, klok, bezig } from '@/components/eventkaart/publiek/zoek';
 import { leesSvgVormen, maakIcoon } from '@/components/eventkaart/icoon';
 import { keurIcoon } from '@/components/eventkaart/importeren';
@@ -11,6 +11,9 @@ import { naarCmyk, svgBestand, pdfBestand, pdfBytes } from '@/components/eventka
 import { maakGegevens, metBezoek } from '@/components/eventkaart/publicatie';
 import { BASIS_ICONEN } from '@/components/eventkaart/basisiconen';
 import { iconenKaart } from '@/components/eventkaart/motor';
+import { LIJNSTIJLEN, VLAKSTIJLEN, lijnVormen, vlakVormen } from '@/components/eventkaart/lijnstijl';
+import { opKaart, planVormen, raakPlan } from '@/components/eventkaart/Kiezen';
+import { maakScene } from '@/components/eventkaart/scene';
 import { slugVan } from '@/components/eventkaart/slug';
 
 const W = [{ l: [[0, 0], [100, 0], [200, 0]] }, { l: [[100, 0], [100, 100]], trap: true }, { l: [[200, 0], [200, 100], [101, 100]] }];
@@ -56,6 +59,18 @@ describe('wat online gaat', () => {
     const t = JSON.stringify(g); expect(g.plekken.map((p) => p.id)).toEqual(['i1']); expect(t).not.toMatch(/leverancier|geheim|Crew/); expect(g.soorten[0].naam).toEqual({ nl: 'Toiletten' }); expect(g.wegen[0].l[1][0] - g.wegen[0].l[0][0]).toBeCloseTo(69.7, 0); expect(g.titel).toEqual({ nl: 'Test' });
   });
   it('standaard drie talen en geen knoppen', () => { expect(metBezoek({}).talen).toEqual(['nl', 'en', 'fr']); });
+});
+
+describe('hekken, zones en kiezen op de kaart', () => {
+  const vak = (x, y, m = 0.0001) => ({ type: 'Polygon', coordinates: [[[x, y], [x + m, y], [x + m, y + m], [x, y + m], [x, y]]] }); const lijn = (...c) => ({ type: 'LineString', coordinates: c });
+  const items = [{ id: 'h1', laag_id: 'a', element_id: 'nadar', geometrie: lijn([2.9, 51.22], [2.9002, 51.22]) }, { id: 'h2', laag_id: 'b', element_id: 'nadar', geometrie: lijn([2.9002, 51.22], [2.9004, 51.22]) }, { id: 'h3', laag_id: 'b', element_id: 'heras', geometrie: lijn([2.91, 51.23], [2.9104, 51.23]) }, { id: 't1', laag_id: 'b', element_id: 'tent', naam: 'Podium', geometrie: vak(2.9001, 51.2201) }, { id: 't2', laag_id: 'b', element_id: 'tent', naam: 'Buiten', geometrie: vak(2.9009, 51.2209) }, { id: 'k', laag_id: 'b', element_id: 'kist', naam: 'Kist', geometrie: vak(2.90015, 51.22005, 0.00001) }]; const E = new Map([['nadar', { naam: 'Dranghek' }], ['tent', { naam: 'Tent' }]]);
+  const instMet = (o) => metStandaard({ uitsnede: { centrum: [2.9002, 51.2202], schaal: 1000, hoek: 0 }, parcours: { aan: false }, ...o }); const teken = (o, x = {}) => { const i = instMet(o); return maakScene(i, { proj: bladProjectie({ ...i.uitsnede, papier: i.papier, afloop: 3 }), og: null, bomen: [], items, elementen: E, iconen: iconenKaart([]), ...x }); };
+  it('elke stijl geeft geldige vormen, ook in een heel korte lijn', () => { for (const stijl of Object.keys(LIJNSTIJLEN)) for (const l of [[[0, 0], [50, 0], [50, 20]], [[0, 0], [0.2, 0]]]) { const v = lijnVormen([l], { stijl, kleur: '#123456', dikte: 0.7 }); expect(v.length).toBeGreaterThan(0); expect(JSON.stringify(v)).not.toMatch(/NaN|null|undefined/); } for (const stijl of Object.keys(VLAKSTIJLEN)) expect(JSON.stringify(vlakVormen([[[0, 0], [20, 0], [20, 10], [0, 10]]], { stijl, lijn: '#000000' }))).not.toMatch(/NaN|null|undefined/); });
+  it('één soort over alle lagen, met aaneengesloten hekken als één lijn', () => { const r = nieuweRegel({ naam: { nl: 'Hek' }, vorm: 'lijn', bron: { soort: 'soorten', elementen: ['nadar'] }, ...lijnVoorstel('Dranghek 2,5 m') }); expect(itemsVanRegel(r, items).map((i) => i.id)).toEqual(['h1', 'h2']); expect(soortenUitPlan(items, E).find((q) => q.element === 'nadar').items).toHaveLength(2); const v = teken({ regels: [r] }).lagen.find((l) => l.id === 'vlakken').vormen; expect(v).toHaveLength(1); expect(v[0].d.match(/M/g)).toHaveLength(1); });
+  it('twee hekstijlen: Heras en alle andere', () => { expect(['Bouwhek 3,5 m', 'Heras deur 1 m'].map((n) => lijnVoorstel(n).lijnStijl)).toEqual(['palen', 'palen']); expect(['Dranghek 2,5 m', 'Marathonhek', 'Paal en net'].map((n) => lijnVoorstel(n).lijnStijl)).toEqual(['blokjes', 'blokjes', 'blokjes']); });
+  it('wat buiten het blad valt, staat niet in de legende', () => { const S = teken({ regels: ['nadar', 'heras'].map((e) => nieuweRegel({ naam: { nl: e }, vorm: 'lijn', bron: { soort: 'soorten', elementen: [e] } })) }); expect(S.legende.map((q) => q.naam)).toEqual(['nadar']); });
+  it('een zone toont de structuren erin, en blijft op vraag weg van de bezoekerskaart', () => { const z = nieuweZone('technisch', [[2.9, 51.21995], [2.9005, 51.21995], [2.9005, 51.2205], [2.9, 51.2205]]); const n = (o, x) => teken({ zones: [{ ...z, structuurNamen: true, ...o }] }, x).zoneNamen.map((q) => q.t); expect(n()).toEqual(['Podium', 'Technische zone']); expect(n({ structuurMin: 0 })).toContain('Kist'); expect(n({ zonder: ['t1'] })).toEqual(['Technische zone']); expect(n({}, { voor: 'gsm' })).toEqual([]); });
+  it('kiezen op de kaart raakt het kleinste onder de vinger en weet wat er al op staat', () => { const i = instMet({}); const proj = bladProjectie({ ...i.uitsnede, papier: i.papier, afloop: 3 }); const v = planVormen(items, proj); expect(v.map((q) => q.it.id)).not.toContain('h3'); expect(raakPlan(v, proj.mm([2.90015, 51.22015]), 4)[0].id).toBe('t1'); expect(raakPlan(v, proj.mm([2.9001, 51.22]), 4)[0].id).toBe('h1'); expect(raakPlan(v, proj.mm([2.8995, 51.2208]), 4)).toEqual([]); const r = nieuweRegel({ bron: { soort: 'laag', laag: 'b' }, zonder: ['t2'] }); const op = opKaart([r], items, ['h1']); expect(op.get('t1')).toBe(r); expect(op.has('t2')).toBe(false); expect(op.get('h1')).toBe('parcours'); });
 });
 
 const db = vi.hoisted(() => ({ rij: null, rpc: [], pad: null }));
