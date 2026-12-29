@@ -30,7 +30,7 @@ export const STANDAARD = {
   zones: [], // aangeduide zones, zie nieuweZone
   wandel: { aan: false, stijl: 'stippen', kleur: '#124c8c', dikte: 1.1, legende: true }, // de getekende wandelwegen op de drukkaart
   expo: { aan: true, vlakken: true, nummers: true, maat: 5.5, hoogte: 3, lijst: true, titel: {}, kolommen: 2, tekst: 3.2, x: null, y: null }, // de standhouders op de drukkaart
-  los: [], // losse iconen en teksten: { id, soort: 'icoon' | 'tekst', ll, ... }
+  los: [], // losse iconen en teksten: { id, soort: 'icoon' | 'tekst', ll, wijst, vast, ... }. vast = met de hand gezet: het icoon schuift niet meer opzij
   wijs: {}, // sleutel → [dx, dy] in meter: waar het lijntje van een icoon naartoe wijst, tegenover het item zelf
   schuif: {}, // sleutel → [dx, dy] in mm (iconen), 'l:' + sleutel voor het label
   legende: { aan: true, x: null, y: null, b: 51, kolommen: 1, regel: 7.65, icoon: 5.7, tekst: 3.7, titel: '', vlak: '#ffffff', dekking: 1, hoek: 0, rand: 0, randKleur: '#124c8c', volgorde: [], parcours: false },
