@@ -67,6 +67,9 @@ Route `/maps/<plan>/kaart`, met vier tabs: Drukkaart, Wandelwegen, Standhouders 
 ## Eigen lijnen en vlakken
 - `inst.tekening` (`tekening.js`, paneel `Tekenen.jsx`): vrij getekende lijnen en vlakken om de kaart bij te werken, los van het plan. Hoogte: `onder` (onder gebouwen en bomen), `midden` (boven gebouwen), `boven` (boven parcours en tenten, onder iconen). Binnen een hoogte telt de volgorde van de lijst. Een nieuwe tekening neemt de stijl van de vorige over. Standaard niet in de legende, wel digitaal.
 
+## Zones zoeken op de digitale kaart
+- `vlakkenVan` in `publicatie.js`: zones en getekende vlakken met een naam worden een soort (`zone-<id>`) en een plek met `vlak` (omtrek), dus met info, foto, zoekwoorden en knop zoals elke andere plek. Uit te zetten met `zoekbaar: false`, `digitaal: false`, of per digitale kaart. De route loopt tot aan de rand van de zone.
+
 ## Naamplaatje
 - `plaatje: true` op een los icoon of een regel (vorm icoon): teken en naam samen in een balkje (`plaatje.js`), schaalt mee met de labelgrootte. `tekstkleur` = letters. `los.groep` = gezamenlijke naam in de legende, zodat bijvoorbeeld alle VIP-zones één regel zijn. Op de gsm (`plek.pl`) verschijnt het plaatje vanaf `labelVanaf` en als er plaats is, anders het ronde icoon.
 
