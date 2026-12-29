@@ -51,3 +51,6 @@
 .ek-schuif { display: grid; grid-template-columns: auto 1fr 48px; align-items: center; gap: 10px; min-height: 36px; font-size: 13px; } .ek-schuif input { width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; } .ek-schuif output { text-align: right; font-variant-numeric: tabular-nums; color: var(--fm-grijs); white-space: nowrap; }
 @media (max-width: 820px) { .ek-schuif { min-height: 44px; } }
 .ek-sleep.vol { fill-opacity: 1; stroke: #fff; } .ek-greep { fill: #108AED; stroke: #fff; cursor: grab; }
+.ek-toegang { display: flex; align-items: center; gap: 8px; font-size: 13px; } .ek-toegang .fm-segment { margin: 0; min-width: 250px; } 
+@media (max-width: 820px) { .ek-toegang { flex: 1 1 100%; } .ek-toegang .fm-segment { flex: 1; min-width: 0; } }
+.ek-paneel .fm-blok.vast > .fm-blok-inhoud > .fm-segment.ek-segment { width: calc(100% - 24px); }
