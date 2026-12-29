@@ -33,6 +33,7 @@ export const STANDAARD = {
   los: [], // losse iconen en teksten: { id, soort: 'icoon' | 'tekst', ll, wijst, vast, ... }. vast = met de hand gezet: het icoon schuift niet meer opzij
   wijs: {}, // sleutel → [dx, dy] in meter: waar het lijntje van een icoon naartoe wijst, tegenover het item zelf
   schuif: {}, // sleutel → [dx, dy] in mm (iconen), 'l:' + sleutel voor het label
+  naamplek: {}, // sleutel → { kant, breek }: de naam bij een icoon, zie naamstijl.js
   legende: { aan: true, x: null, y: null, b: 51, kolommen: 1, regel: 7.65, icoon: 5.7, tekst: 3.7, titel: '', vlak: '#ffffff', dekking: 1, hoek: 0, rand: 0, randKleur: '#124c8c', volgorde: [], parcours: false },
   titel: { aan: false, x: 14, y: 14, b: 112, boven: '', tekst: '', onder: '', vlak: '#ffffff', kleur: null, familie: 'barlowcondensed', grootte: 12, rand: 0, randKleur: '#124c8c' },
   noord: { aan: true, x: null, y: null, maat: 1 }, schaalbalk: { aan: true, x: null, y: null, meter: 100 }, bron: { aan: true, x: null, y: null, tekst: '' },
