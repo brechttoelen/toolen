@@ -32,6 +32,7 @@ export const STANDAARD = {
   expo: { aan: true, weergave: 'icoon', icoon: 'basis-expo', kleur: '#124c8c', teken: '#ffffff', naam: false, legende: true, samen: 60, vlakken: true, nummers: true, maat: 5.5, hoogte: 3, lijst: true, titel: {}, kolommen: 2, tekst: 3.2, x: null, y: null }, // de standhouders op de drukkaart. weergave: 'icoon' (één icoon voor de zone) of 'nummers'
   los: [], // losse iconen en teksten: { id, soort: 'icoon' | 'tekst', ll, wijst, vast, ... }. vast = met de hand gezet: het icoon schuift niet meer opzij
   wijs: {}, // sleutel → [dx, dy] in meter: waar het lijntje van een icoon naartoe wijst, tegenover het item zelf
+  wijsMeer: {}, // sleutel → [[lon, lat], ...]: extra bolletjes waar hetzelfde icoon ook naartoe wijst
   schuif: {}, // sleutel → [dx, dy] in mm (iconen), 'l:' + sleutel voor het label
   naamplek: {}, // sleutel → { kant, breek }: de naam bij een icoon, zie naamstijl.js
   legende: { aan: true, x: null, y: null, b: 51, kolommen: 1, regel: 7.65, icoon: 5.7, tekst: 3.7, titel: '', vlak: '#ffffff', dekking: 1, hoek: 0, rand: 0, randKleur: '#124c8c', volgorde: [], parcours: false },
@@ -47,7 +48,7 @@ export const kleurenVan = (inst) => ({ ...paletVan(inst).kleuren, ...(inst.kleur
 
 let teller = 0; export const nieuwId = () => `${Date.now().toString(36)}${(teller++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 // Een regel zegt wat uit het plan op de kaart komt en hoe.
-export const nieuweRegel = (o) => ({ id: nieuwId(), aan: true, naam: { nl: '' }, bron: { soort: 'items', ids: [] }, zonder: [], vorm: 'icoon', icoon: 'basis-punt', kleur: '#124c8c', teken: '#ffffff', plaatsing: 'op', samen: 0, labels: false, labelKleur: null, namen: {}, legende: true, vlakKleur: '#ffffff', dekking: 1, lijnKleur: '#124c8c', lijnDikte: 0.8, streep: false, lijnStijl: null, vlakStijl: 'effen', arceerKleur: '#da3649', plank: 0.9, plankDwars: false, hoogte: 5, tentvorm: true, tenthoogte: 1.6, doekkleur: false, ...o });
+export const nieuweRegel = (o) => ({ id: nieuwId(), aan: true, naam: { nl: '' }, bron: { soort: 'items', ids: [] }, zonder: [], vorm: 'icoon', icoon: 'basis-punt', kleur: '#124c8c', teken: '#ffffff', plaatsing: 'op', samen: 0, wijsAlle: false, labels: false, labelKleur: null, namen: {}, legende: true, vlakKleur: '#ffffff', dekking: 1, lijnKleur: '#124c8c', lijnDikte: 0.8, streep: false, lijnStijl: null, vlakStijl: 'effen', arceerKleur: '#da3649', plank: 0.9, plankDwars: false, hoogte: 5, tentvorm: true, tenthoogte: 1.6, doekkleur: false, ...o });
 // Zones: een naam, een tekenstijl, en naar keuze alle structuren uit het plan die erin staan.
 export const ZONESOORTEN = {
   technisch: { naam: 'Technische zone', naamVelden: { nl: 'Technische zone', fr: 'Zone technique', en: 'Technical area', de: 'Technischer Bereich' }, vlakStijl: 'effen', vul: '#c3cfe4', lijn: '#124c8c', dikte: 0.5, dekking: 1, structuren: true, digitaal: false },

@@ -57,6 +57,6 @@ const naamVan = (r) => String(tekstIn(r.naam) || '').trim().toLowerCase(); expor
 // Ze worden één regel, in de stijl van r. Wat je versleepte, blijft staan. Geeft de velden die wijzigen.
 export function voegSamen(inst, id) {
   const r = inst.regels.find((x) => x.id === id); const L = r ? zelfdeRegels(inst.regels, r) : []; if (!L.length) return null; const weg = new Set(L.map((x) => x.id)); const over = (x) => x.bron.ids.filter((i) => !(x.zonder || []).includes(i)); const ids = [...new Set([r, ...L].flatMap(over))];
-  const n = { ...r, zonder: [], bron: { ...r.bron, ids }, namen: Object.assign({}, ...L.map((x) => x.namen || {}), r.namen || {}) }; const om = (o) => L.reduce((t, x) => sleutels(t, x.id, r.id, new Set(over(x))), o); return { regels: inst.regels.filter((x) => !weg.has(x.id)).map((x) => (x.id === id ? n : x)), schuif: om(inst.schuif), wijs: om(inst.wijs), naamplek: om(inst.naamplek) };
+  const n = { ...r, zonder: [], bron: { ...r.bron, ids }, namen: Object.assign({}, ...L.map((x) => x.namen || {}), r.namen || {}) }; const om = (o) => L.reduce((t, x) => sleutels(t, x.id, r.id, new Set(over(x))), o); return { regels: inst.regels.filter((x) => !weg.has(x.id)).map((x) => (x.id === id ? n : x)), schuif: om(inst.schuif), wijs: om(inst.wijs), naamplek: om(inst.naamplek), wijsMeer: om(inst.wijsMeer) };
 }
 export const zoekPlat = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
