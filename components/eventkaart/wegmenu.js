@@ -1,5 +1,6 @@
 // Rechtsklik op de drukkaart: wat ligt er onder de muis, en hoe haal je het weg? Elk doel heeft één wijziging { pad, waarde }
 // voor "Weghalen", zodat ongedaan maken altijd één stap is. Geen React, zodat alles los te testen is.
+import { raakTekening } from './tekening';
 import { itemNaam, itemsVanRegel } from './uitplan';
 import { planVormen, raakPlan, randAfstand } from './planvormen';
 import { tekstIn, nieuwId } from './instellingen';
@@ -32,6 +33,7 @@ export function wegDoelen({ p, z, hit, scene, inst, items, elementen, proj, icon
   const V = planVormen(items.filter((i) => vorm.has(i.id)), proj, ''); const van = new Map(V.map((v) => [v.it.id, v]));
   for (const it of raakPlan(V, p, z, 20)) { const L = vorm.get(it.id).slice().reverse(); for (const r of L) { if (gezien.has(`${r.id}:${it.id}`) || (enkelRand(r) && randAfstand(van.get(it.id), p) > marge)) continue; vanRegel(r, [it.id], naam(it), tekstIn(r.naam)); break; } }
 
+  const eigen = raakTekening(inst.tekening || [], (ll) => proj.mm(ll), p, marge * 0.6).map((t) => ({ sleutel: `t:${t.id}`, naam: tekstIn(t.naam) || (t.soort === 'lijn' ? 'Lijn' : 'Vlak'), sub: t.soort === 'lijn' ? 'Getekende lijn' : 'Getekend vlak', tekening: t.id, laag: t.laag, weg: { pad: ['tekening'], waarde: inst.tekening.filter((q) => q.id !== t.id) } })); uit.push(...eigen.filter((t) => t.laag !== 'boven')); if (!hit?.plek && !hit?.naam) uit.unshift(...eigen.filter((t) => t.laag === 'boven'));
   for (const g of inst.zones.slice().reverse()) {
     if (g.aan === false) continue; const ring = g.ring.map((ll) => proj.mm(ll)); if (!inVlak(p, [ring])) continue;
     // Structuren die de zone zelf uit het plan haalt.

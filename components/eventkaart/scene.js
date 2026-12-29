@@ -11,6 +11,7 @@ import { lijnVormen, vlakVormen } from './lijnstijl';
 import { tribuneVormen } from './tribune';
 import { itemsVanRegel, middenVan, itemNaam, punten } from './uitplan';
 import { meng } from './kleur';
+import { MIN, tekenVormen } from './tekening';
 import { plaatjeMaat, plaatjeVormen, opIcoon } from './plaatje';
 import { vloeren } from './hout';
 import { metBreuk, naamAnker, kantVan } from './naamstijl';
@@ -123,6 +124,7 @@ export function maakScene(inst, ctx) {
     if (z.label && nm) zoneNaam.push({ sleutel: `z:${z.id}`, t: nm, p: [(k[0] + k[2]) / 2, (k[1] + k[3]) / 2], gr: Number(z.labelGrootte) || 3.4, vet: 700, zone: z });
     if (z.legende && nm && !legende.some((q) => q.naam === nm)) legende.push({ id: `zone:${z.id}`, naam: nm, icoon: null, vorm: z.vlakStijl === 'rand' ? 'lijn' : 'vlak', kleur: z.vlakStijl === 'rand' ? z.lijn : z.vul, rand: z.lijn, dekking: Number(z.dekking), stijl: z.lijnStijl, vlakStijl: z.vlakStijl, dwars: z.plankDwars, arceer: z.vlakStijl === 'rijen' ? stoelen(z.arceerKleur) : z.arceerKleur });
   }
+  const eigen = { onder: [], midden: [], boven: [] }; for (const t of inst.tekening || []) { if (t.aan === false || t.punten.length < MIN[t.soort] || (voor === 'gsm' && t.digitaal === false)) continue; const k = kaderVan([t.punten.map((ll) => proj.mm(ll))]); if (k[2] < -A || k[3] < -A || k[0] > B + A || k[1] > H + A) continue; (eigen[t.laag] || eigen.onder).push(...tekenVormen(t, (ll) => proj.mm(ll))); const nm = tekstIn(t.naam, taal); const lijn = t.soort === 'lijn' || t.vlakStijl === 'rand'; if (t.legende && nm && !legende.some((q) => q.naam === nm)) legende.push({ id: `teken:${t.id}`, naam: nm, icoon: null, vorm: lijn ? 'lijn' : 'vlak', kleur: lijn ? t.lijn : t.vul, rand: t.dikte > 0 ? t.lijn : donkerder(t.vul, 0.3), dekking: Number(t.dekking ?? 1), stijl: t.lijnStijl, vlakStijl: t.vlakStijl, dwars: t.plankDwars, arceer: t.arceerKleur }); }
   for (const h of herken) { const t = tekstIn(h.naam, taal); if (t) zoneNaam.push({ sleutel: `h:${h.id}`, t, p: h.mid || naar(h.p), gr: Number(h.naamGrootte) || 3.4, vet: 700, gebouw: h.id }); }
   const Wn = inst.wandel; const paden = ctx.wegen || []; const wandel = []; if (Wn?.opDruk && paden.length && voor !== 'gsm') { wandel.push(...lijnVormen(paden.map((w) => w.ll.map(proj.mm)), { stijl: Wn.stijl, kleur: Wn.kleur, dikte: Number(Wn.dikte) })); if (Wn.legende) legende.push({ id: 'wandel', naam: { nl: 'Wandelroute', fr: 'Chemin piéton', en: 'Walking route', de: 'Fußweg' }[taal] || 'Wandelroute', icoon: null, vorm: 'lijn', kleur: Wn.kleur, stijl: Wn.stijl }); }
   if (og && toon.haltes) for (const h of og.haltes) { const a = naar(h.p); if (a[0] < 4 || a[1] < 4 || a[0] > B - 4 || a[1] > H - 4) continue; plekken.push({ sleutel: `halte:${h.naam}`, ax: a[0], ay: a[1], x: a[0], y: a[1], icoon: iconen.has('flcs-72') ? 'flcs-72' : 'basis-tram', kleur: accent, teken: '#ffffff', label: '', naast: false, halte: true, naam: h.naam }); }
@@ -136,8 +138,9 @@ export function maakScene(inst, ctx) {
   let boomPlek = []; if (toon.bomen) { const v = bomenVoor(inst, ctx, { m, og, parc, kader }).map((t) => { const p = naar(t); return [p[0], p[1], t[2] * proj.k * 2.29 * (Number(inst.bomen.grootte) || 1), t[3]]; }).filter((t) => !echt.some((q) => Math.hypot(q.x - t[0], q.y - (t[1] - 3 * t[2])) < maat / 2 + 1.6 * t[2])).sort((a, b) => a[1] - b[1]); boomPlek = v; const uit = []; for (const [x, y, s] of v) { uit.push({ d: cirkelPad(x + 0.9 * s, y + 0.1 * s, 2 * s, 0.6 * s), vul: '#000000', dekking: 0.14 }, { d: vakPad(x - 0.42 * s, y - 2 * s, 0.84 * s, 2.1 * s), vul: '#a98656' }, { d: boomPad(BOOM[0], x, y, s), vul: K.boom }, { d: boomPad(BOOM[1], x, y, s), vul: donkerder(K.boom, 0.28) }); } laag('bomen', 'Bomen', uit); }
   if (ctx._herken?.length) laag('herkenning', 'Herkenningspunten', ctx._herken); delete ctx._herken;
   // Zones liggen onder gebouwen en bomen: teken je tot onder een gebouw, dan sluit de rand vanzelf aan.
+  if (eigen.onder.length) { const i = lagen.findIndex((l) => ['gebouwen', 'bomen', 'herkenning'].includes(l.id)); lagen.splice(i < 0 ? lagen.length : i, 0, { id: 'tekenonder', naam: 'Getekend op de grond', vormen: eigen.onder }); }
   if (zoneVlak.length) { const i = lagen.findIndex((l) => ['gebouwen', 'bomen', 'herkenning'].includes(l.id)); lagen.splice(i < 0 ? lagen.length : i, 0, { id: 'zones', naam: 'Zones', vormen: zoneVlak }); }
-  laag('zonesboven', 'Zones boven de gebouwen', zoneBoven); laag('vlakken', 'Vlakken en lijnen', vlakken); laag('tribunes', 'Tribunes', tribunes.sort((a, b) => a.o - b.o).flatMap((t) => t.v)); laag('wandel', 'Wandelroutes', wandel);
+  laag('zonesboven', 'Zones boven de gebouwen', zoneBoven); laag('tekenmidden', 'Getekend boven de gebouwen', eigen.midden); laag('vlakken', 'Vlakken en lijnen', vlakken); laag('tribunes', 'Tribunes', tribunes.sort((a, b) => a.o - b.o).flatMap((t) => t.v)); laag('wandel', 'Wandelroutes', wandel);
   // Parcours
   if (parc.length) {
     const d = parc.map((q) => padVloeiend(q.l.map(naar), q.dicht)).join(''); const v = []; const rand = Number(inst.parcours.rand) || 0; if (rand > 0) v.push({ d, lijn: inst.parcours.randKleur, dikte: dikte + 2 * rand, kap: 'round' }); v.push({ d, lijn: inst.parcours.kleur || pal.parcours, dikte, kap: 'round' });
@@ -146,6 +149,7 @@ export function maakScene(inst, ctx) {
     laag('parcours', 'Parcours', v);
   }
   if (tenten.length) laag('tenten', 'Tenten en constructies', metSchaduwOnder(vanAchterNaarVoor(tenten)));
+  laag('tekenboven', 'Getekend bovenaan', eigen.boven);
   // Iconen met hun wijzerlijntje, daarna de labels
   const lijnKl = inst.iconen.lijnKleur || accent; const lw = Number(inst.iconen.lijn) || 0; const ic = []; const lb = [];
   // Eén icoon kan naar meer plekken wijzen: wat je zelf aanduidt (met een nummer), en wat samengenomen is als de regel dat vraagt.

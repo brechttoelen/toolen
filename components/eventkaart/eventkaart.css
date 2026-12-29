@@ -60,3 +60,5 @@
 @media (max-width: 820px) { .ek-sorteer > div { min-height: 44px; } .ek-sorteer button { width: 44px; } } @media (prefers-reduced-motion: reduce) { .ek-sorteer.bezig > div { transition: none; } }
 .ek-uitsnede { gap: 6px; flex-wrap: wrap; } .ek-uitsnede > span { flex: 1 1 260px; } .ek-uitsnede output { min-width: 58px; text-align: center; font-variant-numeric: tabular-nums; color: var(--fm-zwart); font-weight: 600; }
 .ek-kopje { display: block; font-size: 12px; color: var(--fm-zacht, #56657c); margin-bottom: -4px; }
+
+.ek-stalen { display: flex; flex-wrap: wrap; gap: 5px; } .ek-stalen button { width: 26px; height: 22px; border: 1px solid var(--fm-rand2); padding: 0; cursor: pointer; } .ek-stalen button.aan { outline: 2px solid #108AED; outline-offset: 1px; }
