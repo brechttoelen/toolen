@@ -27,4 +27,4 @@ export function nuEnStraks(P, k) { const l = (P || []).filter((e) => e.van); ret
 // Openingsuren: null als er geen zijn.
 export function isOpen(uren, k) { if (!uren?.length) return null; return uren.some((u) => bezig({ ...u, tot: u.tot || '23:59' }, k)); }
 // Een soort is een icoonsoort, of een deel ervan: alle plekken met frieten.
-export const bijSoort = (p, id) => p.s === id || !!p.aanbod?.includes(id);
+export const bijSoort = (p, id) => p.s === id || p.ook === id || !!p.aanbod?.includes(id);

@@ -136,3 +136,7 @@ Per digitale kaart staan iconen los van de drukkaart (`plaats.js`). Met "Iconen 
 ## Stellingen die geen brug zijn
 
 Een podium, platform of toren is hetzelfde element als een brug. `brugSoort` kijkt naar de naam; wat geen brug is, komt nooit in een brugregel (`bestaandeRegel`), en wat er vroeger in belandde krijgt bij het openen een eigen regel (`haalUitBruggen`). Zo'n stelling staat als blok op de kaart, met haar echte omtrek (`stellingVlak`) en hoogte (`stellingHoogte`). Een trap voor het publiek wordt enkel getekend als ze het parcours kruist.
+
+## Toiletten en rolstoeltoilet
+
+Een plek met een rolstoeltoilet telt ook als gewone toiletten (`toilet.js`): ze komt mee bij de knop en het zoeken naar "Toiletten", toont dat ze toegankelijk is, en is ook te vinden met "rolstoel" of "PMR". Omgekeerd komt een gewoon toilet nooit bij "Rolstoeltoilet".
