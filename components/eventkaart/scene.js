@@ -34,6 +34,8 @@ function blok(ringen, hoogte, dak) {
   if (lu.length) uit.push({ d: klein(lu).map((r) => padRecht(r, true)).join(''), vul: donkerder(dak, 0.12) }); if (du.length) uit.push({ d: klein(du).map((r) => padRecht(r, true)).join(''), vul: donkerder(dak, 0.22) });
   uit.push({ d: ringen.map((r) => padRecht(r.map(([x, y]) => [x, y - hoogte]), true)).join(''), vul: dak, lijn: dak, dikte: 0.08, even: true }); return uit;
 }
+// Punten verspreid over een vlak: waar ligt het vooral?
+export function proefPunten(r) { const k = kaderVan([r]); const uit = []; for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const p = [k[0] + ((i + 0.5) / 9) * (k[2] - k[0]), k[1] + ((j + 0.5) / 9) * (k[3] - k[1])]; if (inVlak(p, [r])) uit.push(p); } return uit.length ? uit : r; }
 const BOOM = [[[0, -8.4], [1.7, -7.6, 2.5, -5, 2.4, -3.6], [2.3, -2.1, 1.2, -1.5, 0, -1.5], [-1.2, -1.5, -2.3, -2.1, -2.4, -3.6], [-2.5, -5, -1.7, -7.6, 0, -8.4]], [[0, -8.4], [1.7, -7.6, 2.5, -5, 2.4, -3.6], [2.3, -2.1, 1.2, -1.5, 0, -1.5], [0.5, -3.4, 0.7, -5.9, 0, -8.4]]];
 const boomPad = (p, x, y, s) => p.map((q, i) => (i ? 'C' : 'M') + q.map((v, k) => g2((k % 2 ? y : x) + v * s)).join(' ')).join('') + 'Z';
 // Golvend waterpatroon: platte lenzen die per rij verspringen.
@@ -73,7 +75,13 @@ export function maakScene(inst, ctx) {
   // Gebouwen, van achter naar voor
   const parc = inst.parcours.aan ? parcoursLijnen(items, inst, m) : []; const herken = (inst.herkenning || []).map((x) => ({ ...x, p: m(x.ll) })); const hoogteMm = (h, f = 1) => Math.min(9, h * proj.k * 0.31 * diepte * f);
   // Zelf getekende gebouwen staan tussen de andere, zodat ze elkaar juist bedekken.
-  const eigenBouw = (inst.tekening || []).filter((t) => t.bouw && t.aan !== false && t.punten.length > 2 && !(voor === 'gsm' && t.digitaal === false)).map((t) => { let r = vormVan(t, (ll) => proj.mm(ll)); if (opp(r) < 0) r = r.slice().reverse(); return { t, o: kaderVan([r])[3], ring: r, v: blok([r], diepte ? Math.max(0.35, Math.min(6, hoogteMm(Number(t.hoogte) || 8, 0.75))) : 0, t.vul || K.gebouw) }; }).filter(({ ring }) => { const k = kaderVan([ring]); return k[2] > -A && k[3] > -A && k[0] < B + A && k[1] < H + A; });
+  // Ligt een getekend gebouw op een bestaand gebouw, dan staat het op het dak daarvan; raakt het er maar een aan, dan ligt het erboven.
+  const ogHoog = (g) => { const h = herken.find((x) => inVlak(x.p, g.r)); return !diepte ? 0 : h && h.inKleur !== false ? Math.max(0.6, hoogteMm(h.hoogte || g.h)) : Math.max(0.35, Math.min(3.2, hoogteMm(g.h, 0.75))); };
+  const eigenBouw = (inst.tekening || []).filter((t) => t.bouw && t.aan !== false && t.punten.length > 2 && !(voor === 'gsm' && t.digitaal === false)).map((t) => {
+    let r = vormVan(t, (ll) => proj.mm(ll)); if (opp(r) < 0) r = r.slice().reverse(); let o = kaderVan([r])[3]; let op = 0; const proef = proefPunten(vormVan(t, m)); const km = kaderVan([proef]);
+    for (const g of og && toon.gebouwen ? og.gebouwen : []) { const k = kaderVan(g.r); if (k[2] < km[0] || k[0] > km[2] || k[3] < km[1] || k[1] > km[3]) continue; const n = proef.filter((q) => inVlak(q, g.r)).length; if (!n) continue; o = Math.max(o, kaderVan(g.r.map((q) => q.map(naar)))[3] + 0.01); if (n >= proef.length / 2) op = Math.max(op, ogHoog(g)); }
+    const ring = op ? r.map(([x, y]) => [x, y - op]) : r; return { t, o, op, ring, v: blok([ring], diepte ? Math.max(0.35, Math.min(6, hoogteMm(Number(t.hoogte) || 8, 0.75))) : 0, t.vul || K.gebouw) };
+  }).filter(({ ring }) => { const k = kaderVan([ring]); return k[2] > -A && k[3] > -A && k[0] < B + A && k[1] < H + A; });
   if ((og && toon.gebouwen) || eigenBouw.length) {
     const V = eigenBouw.slice(); const M = []; for (const g of og && toon.gebouwen ? og.gebouwen : []) { const k = kaderVan(g.r); if (k[2] < kader[0] || k[0] > kader[2] || k[3] < kader[1] || k[1] > kader[3]) continue; let h = herken.find((x) => inVlak(x.p, g.r)); const r = g.r.map((q) => q.map(naar)); const o = kaderVan(r)[3]; if (h && !h.mid) { const q = kaderVan(r); h.mid = [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2]; } if (h?.inKleur === false) h = null; (h ? M : V).push({ o, v: blok(r, h ? (diepte ? Math.max(0.6, hoogteMm(h.hoogte || g.h)) : 0) : (diepte ? Math.max(0.35, Math.min(3.2, hoogteMm(g.h, 0.75))) : 0), h ? h.kleur || K.herkenning : K.gebouw) }); }
     const plat = (l) => l.sort((x, y) => x.o - y.o).flatMap((x) => x.v); laag('gebouwen', 'Gebouwen', plat(V)); ctx._herken = plat(M);

@@ -102,3 +102,4 @@ Per weg (`wandelwegen.wegen[]`, scherm Aanpassen, met Shift meerdere tegelijk): 
   Zonder eigen `vul` volgt het de kleur van de gebouwen. Shift geeft rechte hoeken op de eerste zijde (`rechtOp`). De knop "Inkleuren" is de
   vroegere knop "Gebouw": een bestaand gebouw een kleur, hoogte of naam geven.
 - Een getekend vlak kan ook de stijl **Tribune met stoeltjes** krijgen: oplopende rijen, met de lage kant naar het parcours, in de laag Tribunes.
+- Een getekend gebouw dat voor de helft of meer op een bestaand gebouw ligt, staat op het dak daarvan (`proefPunten`); de hoogte komt daar bovenop.
