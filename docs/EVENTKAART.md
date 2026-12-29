@@ -98,3 +98,7 @@ Per weg (`wandelwegen.wegen[]`, scherm Aanpassen, met Shift meerdere tegelijk): 
 
 - **Tik op de tent zelf** (`raak.js`): bij elk icoon gaat de getekende vorm mee waar het wijspunt in ligt (`plek.raak`, grondvorm plus
   hoogte). Een tik daarop telt als een tik op het icoon. Horen er meer iconen bij dezelfde vorm, dan wint het dichtste wijspunt.
+- **Gebouw bijtekenen** (`tekening[]` met `bouw: true`, `hoogte` in m, `opKaart`): staat in de laag Gebouwen tussen de andere, van achter naar voor.
+  Zonder eigen `vul` volgt het de kleur van de gebouwen. Shift geeft rechte hoeken op de eerste zijde (`rechtOp`). De knop "Inkleuren" is de
+  vroegere knop "Gebouw": een bestaand gebouw een kleur, hoogte of naam geven.
+- Een getekend vlak kan ook de stijl **Tribune met stoeltjes** krijgen: oplopende rijen, met de lage kant naar het parcours, in de laag Tribunes.
