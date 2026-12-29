@@ -44,17 +44,17 @@ export function useOndergrond(inst, extra = 0) {
 const nodig = (inst) => { const s = [500, 600, 700].map((g) => sleutelVan('montserrat', g)); s.push(sleutelVan('montserrat', Number(inst.iconen.labelGewicht)), sleutelVan(inst.straten.familie, Number(inst.straten.gewicht))); if (inst.titel.aan) s.push(sleutelVan(inst.titel.familie, 700)); for (const x of inst.los) if (x.soort === 'tekst') s.push(sleutelVan(x.familie || 'montserrat', Number(x.gewicht) || 600, !!x.cursief)); return [...new Set(s)]; };
 // De tekening zelf. Snelle wijzigingen na elkaar worden samengenomen.
 export function useScene(inst, grond, gegevens, { extra = 0, voor = 'druk', taal = null } = {}) {
-  const [scene, setScene] = useState(null); const [fout, setFout] = useState(''); const lettersKlaar = useRef('');
+  const [scene, setScene] = useState(null); const [fout, setFout] = useState(''); const lettersKlaar = useRef(''); const heb = useRef(false);
   useEffect(() => {
-    if (!inst.uitsnede) return undefined; let weg = false;
+    if (!inst.uitsnede) return undefined; let weg = false; if (heb.current && !grond.vers && !grond.fout) return undefined; // de vorige tekening blijft staan tot de nieuwe ondergrond er is
     const t = setTimeout(async () => {
       try {
         const n = nodig(inst); if (lettersKlaar.current !== n.join()) { await laadLettertypen(n).catch(() => laadLettertypen(['montserrat-600'])); lettersKlaar.current = n.join(); } if (weg) return;
         const proj = bladProjectie(bladVan(inst, extra)); // Bij een nieuwe uitsnede hoort de oude ondergrond nog bij het vorige middelpunt: dan even zonder.
-        const s = maakScene(inst, { proj, og: grond.vers ? grond.og : null, bomen: grond.vers ? grond.bomen : [], voor, taal, ...gegevens }); s.proj = proj; if (!weg) { setScene(s); setFout(''); }
+        const s = maakScene(inst, { proj, og: grond.vers ? grond.og : null, bomen: grond.vers ? grond.bomen : [], voor, taal, ...gegevens }); s.proj = proj; if (!weg) { heb.current = true; setScene(s); setFout(''); }
       } catch (e) { if (!weg) setFout(e?.message || String(e)); }
     }, 60);
     return () => { weg = true; clearTimeout(t); };
-  }, [inst, grond.og, grond.vers, grond.bomen, gegevens, extra, voor, taal]);
+  }, [inst, grond.og, grond.vers, grond.fout, grond.bomen, gegevens, extra, voor, taal]);
   return { scene, fout };
 }
