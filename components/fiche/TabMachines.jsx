@@ -216,11 +216,20 @@ export default function TabMachines({ f, naar }) {
     const alles = echt.map(rij);
     const perWie = [...alles].sort((a, b) => a.wie.localeCompare(b.wie, 'nl') || a.rang - b.rang || a.machine.localeCompare(b.machine, 'nl'));
     const perMachine = [...alles].sort((a, b) => a.machine.localeCompare(b.machine, 'nl') || a.nummer.localeCompare(b.nummer) || a.rang - b.rang);
-    const park = soorten.flatMap((so) => so.eenheden.flatMap((e) => (e.perioden?.length ? e.perioden.map((p) => p.regel) : [e.regel]).map((x) => [so.naam, e.nummer, x?.lev?.naam || '', x?.levering ? momentCel(f.plan, x.levering) : '', x?.ophaling ? momentCel(f.plan, x.ophaling) : ''])));
+    // Per toestel zijn huurperiodes, met de afgemelde dagen ertussen op een eigen lijn.
+    const dagCel = (m, n) => { const c = canoniek(f.plan, m.anker, Number(m.dag) + n); return dagNaam(f.plan, c.anker, c.dag); };
+    const park = soorten.flatMap((so) => so.eenheden.flatMap((e) => {
+      const rs = e.perioden?.length ? e.perioden.map((p) => p.regel) : [e.regel]; const uit = [];
+      rs.forEach((x, k) => {
+        uit.push([so.naam, e.nummer, x?.lev?.naam || '', rs.length > 1 ? `Huurperiode ${k + 1}` : 'Huurperiode', x?.levering ? momentCel(f.plan, x.levering) : '', x?.ophaling ? momentCel(f.plan, x.ophaling) : '']);
+        const v = rs[k + 1]; if (v && x?.ophaling && v.levering) uit.push([so.naam, e.nummer, x?.lev?.naam || '', 'Afgemeld', dagCel(x.ophaling, 1), dagCel(v.levering, -1)]);
+      });
+      return uit;
+    }));
     bewaarBestand(await maakXlsx([
       { naam: 'Per uitvoerder', rijen: [[`Machines · ${f.plan.naam}`], [], ['Voor wie', 'Machine', 'Nummer', 'Van', 'Tot en met', 'Dagen', 'Hoort bij'], ...perWie.map((r) => [r.wie || '(niemand)', r.machine, r.nummer, r.van, r.tot, r.dagen, r.bij])] },
       { naam: 'Per machine', rijen: [['Machine', 'Nummer', 'Voor wie', 'Van', 'Tot en met', 'Dagen', 'Hoort bij', 'Leverancier'], ...perMachine.map((r) => [r.machine, r.nummer, r.wie, r.van, r.tot, r.dagen, r.bij, r.lev])] },
-      { naam: 'Toestellen', rijen: [['Machine', 'Nummer', 'Leverancier', 'Op de site vanaf', 'Tot'], ...park] },
+      { naam: 'Toestellen', rijen: [['Machine', 'Nummer', 'Leverancier', 'Periode', 'Vanaf', 'Tot'], ...park] },
     ]), `machines ${f.plan.naam}.xlsx`);
   };
 
