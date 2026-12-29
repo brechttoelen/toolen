@@ -15,7 +15,7 @@ import { itemsVanRegel, middenVan, itemNaam, punten } from './uitplan';
 import { meng } from './kleur';
 import { MIN, tekenVormen, vormVan } from './tekening';
 import { plaatjeMaat, plaatjeVormen, opIcoon } from './plaatje';
-import { brugBouw, brugTeken, teken3d, zonderIcoon } from './brugbouw';
+import { brugAs, brugBouw, overBrug, brugTeken, teken3d, zonderIcoon } from './brugbouw';
 import { padDelen, padVan, richting, vlonders, vloeren } from './hout';
 import { silhouetten, raakVormen } from './raak';
 import { metBreuk, naamAnker, kantVan } from './naamstijl';
@@ -75,7 +75,7 @@ export function maakScene(inst, ctx) {
     if (toon.spoor && (og.spoor.length || og.trein?.length)) { const s = []; if (og.bedding.length) s.push({ d: vlakPad(og.bedding, naar), vul: meng(K.land, K.spoor, 0.16) }); for (const [L, kl, w] of [[og.spoor, K.spoor, 1.5], [og.trein || [], donkerder(K.spoor, 0.7), 1.9]]) if (L.length) { const d = L.map((l) => padRecht(l.map(naar), false)).join(''); s.push({ d, lijn: kl, dikte: w }, { d, lijn: K.weg, dikte: w * 0.57, streep: [w * 1.47, w * 1.47] }); } laag('spoor', 'Tram en spoor', s); }
   }
   // Gebouwen, van achter naar voor
-  const parc = inst.parcours.aan ? parcoursLijnen(items, inst, m) : []; const herken = (inst.herkenning || []).map((x) => ({ ...x, p: m(x.ll) })); const hoogteMm = (h, f = 1) => Math.min(9, h * proj.k * 0.31 * diepte * f);
+  const assen = inst.regels.filter((r) => r.aan !== false && r.brug === 'renners' && teken3d(r) && r.hoeken !== false).flatMap((r) => itemsVanRegel(r, items)).map((it) => brugAs(it, m)).filter(Boolean); const parc = inst.parcours.aan ? parcoursLijnen(items, inst, m).map((q) => ({ ...q, l: assen.reduce((l, a) => overBrug(l, q.dicht, a), q.l) })) : []; const herken = (inst.herkenning || []).map((x) => ({ ...x, p: m(x.ll) })); const hoogteMm = (h, f = 1) => Math.min(9, h * proj.k * 0.31 * diepte * f);
   // Zelf getekende gebouwen staan tussen de andere, zodat ze elkaar juist bedekken.
   // Ligt een getekend gebouw op een bestaand gebouw, dan staat het op het dak daarvan; raakt het er maar een aan, dan ligt het erboven.
   const ogHoog = (g) => { const h = herken.find((x) => inVlak(x.p, g.r)); return !diepte ? 0 : h && h.inKleur !== false ? Math.max(0.6, hoogteMm(h.hoogte || g.h)) : Math.max(0.35, Math.min(3.2, hoogteMm(g.h, 0.75))); };
