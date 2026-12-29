@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { brugAs, overBrug, brugBouw, raakBrug, steekErbij, steekNaar, steekWeg, teken3d, zonderIcoon } from '@/components/eventkaart/brugbouw';
+import { brugAs, overBrug, brugBouw, raakBrug, steekErbij, steekNaar, steekWeg, teken3d, vrijeSteek, zonderIcoon } from '@/components/eventkaart/brugbouw';
 import { maakScene } from '@/components/eventkaart/scene';
 import { bladProjectie } from '@/components/eventkaart/projectie';
 import { bladVan, iconenKaart } from '@/components/eventkaart/motor';
@@ -15,6 +15,7 @@ describe('bruggen uit de stelling', () => {
   it('volgt het parcours, met de doorsteek waar de doorgang zit', () => { const b = maak(); expect(b.steken).toHaveLength(1); expect(Math.abs(b.steken[0].m)).toBeLessThan(0.6); expect(Math.abs(b.steken[0].p[0] - (50 + 6 * 2.072 * k))).toBeLessThan(0.6); const op = Math.min(...b.dek.map((p) => p[1])); expect(op).toBeLessThan(47); expect(b.dek[0][1]).toBeGreaterThan(48.4); });
   it('meer overdrijven tilt de brug hoger, nooit meer dan 4 mm', () => { const h = (groot) => 49 - Math.min(...maak({ groot }).dek.map((p) => p[1])); expect(h(1)).toBeLessThan(h(1.6)); expect(h(3)).toBeLessThanOrEqual(4.01); });
   it('doorsteken verslepen, weghalen en bijzetten', () => { const b = maak(); const p = b.lijn[b.lijn.length - 12]; const v = steekNaar({}, b, 0, p).doorsteek.b1; expect(v[0]).toBeGreaterThan(4); const c = maak({ pads: v }); expect(Math.abs(c.steken[0].p[0] - p[0])).toBeLessThan(0.4); expect(maak({ pads: steekWeg({}, b, 0).doorsteek.b1 }).steken).toHaveLength(0); expect(steekErbij({ doorsteek: { x: [1] } }, b, p).doorsteek).toMatchObject({ x: [1], b1: [expect.any(Number), expect.any(Number)] }); });
+  it('een nieuwe doorsteek ligt nooit op een andere', () => { let pads = [0]; for (let i = 0; i < 3; i++) { const b = maak({ pads }); pads = steekErbij({}, b, vrijeSteek(b)).doorsteek.b1; } const l = pads.slice().sort((a, b) => a - b); expect(Math.min(...l.slice(1).map((x, i) => x - l[i]))).toBeGreaterThan(1.9); });
   it('blijft op zijn plaats als het parcours omgekeerd loopt', () => { const b = brugBouw(brug, mm, [lijn.slice().reverse()], { k, pads: [6] }); expect(Math.abs(b.steken[0].p[0] - maak({ pads: [6] }).steken[0].p[0])).toBeLessThan(0.4); });
   it('raakt een doorsteek of de brug zelf', () => { const b = maak(); const s = b.steken[0]; expect(raakBrug([b], [s.tot[0], s.tot[1]]).steek).toBe(s); expect(raakBrug([b], b.dek[b.dek.length >> 2]).steek).toBeNull(); expect(raakBrug([b], [10, 10])).toBeNull(); });
   it('een trap voor het publiek volgt haar eigen as en heeft geen doorsteek', () => { const b = maak({ publiek: true }); expect(b.steken).toHaveLength(0); expect(b.lijn[0][0]).toBeLessThan(51); expect(b.lijn.at(-1)[0]).toBeGreaterThan(61); });

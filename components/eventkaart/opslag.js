@@ -5,6 +5,7 @@ import { maps, sb, BUCKET } from '../maps/db';
 const goed = (r) => { if (r.error) throw r.error; return r.data; };
 export const lijstKaarten = async (planId) => goed(await maps().from('drukkaarten').select('*').eq('plan_id', planId).order('created_at')) || [];
 export const maakKaart = async (planId, naam, instellingen) => goed(await maps().from('drukkaarten').insert({ plan_id: planId, naam, instellingen }).select('*').single());
+export const haalKaart = async (id) => goed(await maps().from('drukkaarten').select('*').eq('id', id).maybeSingle());
 export const wisKaart = async (id) => goed(await maps().from('drukkaarten').delete().eq('id', id).select('id'));
 export class Botsing extends Error { constructor() { super('Een collega heeft deze kaart intussen gewijzigd.'); this.botsing = true; } }
 async function bewaar(tabel, rij, velden) { const d = goed(await maps().from(tabel).update({ updated_at: new Date().toISOString(), ...velden, rev: rij.rev + 1 }).eq('id', rij.id).eq('rev', rij.rev).select('*')); if (!d?.length) throw new Botsing(); return d[0]; }

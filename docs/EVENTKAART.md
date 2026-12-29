@@ -120,3 +120,7 @@ Per weg (`wandelwegen.wegen[]`, scherm Aanpassen, met Shift meerdere tegelijk): 
 Doorsteken komen vanzelf uit de stelling: één per brug, bij de doorgang voor voetgangers of anders de breedste. Verslepen, weghalen of bijzetten bewaart de hele rij in `doorsteek[itemId]`, in meter vanaf het midden van de brug, zodat ze blijven kloppen bij een andere schaal of looprichting. "Zoals de stelling" wist die rij. Op de gsm staat er geen icoon, maar blijft de brug vindbaar en telt ze mee in de aanwijzingen.
 
 Het parcours volgt op een rennersbrug de as van de stelling (`brugAs`, `overBrug`): van voet tot voet, met de echte hoeken (90° bij haakse hellingen, de knik tussen delen). Ernaast sluit een vloeiende bocht aan over hoogstens 14 m. Per regel uit te zetten met `hoeken: false`. Een brug met een scherpe hoek wordt lager getild, anders lijkt de hoek scheef. Waar de stelling een trap heeft, staan er treden op het dek.
+
+## Tegelijk aan dezelfde drukkaart
+
+Bewaart iemand anders intussen dezelfde drukkaart, dan voegt `useBewaren` de twee standen samen (`samenvoegen.js`, `drieweg`): wat maar één van beide wijzigde komt mee, en bij exact hetzelfde veld telt wat op het scherm staat. Er is dus geen keuze meer tussen "Nieuwste laden" en je eigen werk. "Terug" begint daarna opnieuw. Bij wandelwegen, standhouders en digitale kaarten blijft de melding bestaan.

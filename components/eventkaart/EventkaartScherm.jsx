@@ -8,7 +8,7 @@ import { wieBenIk, magSchrijven, foutTekst } from '../maps/db';
 import { AppDialogen, bevestig, vraagTekst } from '../maps/dialoog';
 import { hoofdParcours } from '../maps/parcoursrol';
 import { planStart } from '../maps/merk';
-import { lijstKaarten, maakKaart, bewaarKaart, wisKaart, lijstBezoekers, bewaarBezoekers, lijstPublicaties, haalWegen, maakWegen, bewaarWegen, haalMeldingen, haalEigenIconen, haalExpo, maakExpo, bewaarExpo, lijstStanden, bewaarStand } from './opslag';
+import { haalKaart, lijstKaarten, maakKaart, bewaarKaart, wisKaart, lijstBezoekers, bewaarBezoekers, lijstPublicaties, haalWegen, maakWegen, bewaarWegen, haalMeldingen, haalEigenIconen, haalExpo, maakExpo, bewaarExpo, lijstStanden, bewaarStand } from './opslag';
 import { metStandaard } from './instellingen';
 import { passend } from './projectie';
 import { iconenKaart, registreerLettertypen } from './motor';
@@ -17,22 +17,26 @@ import Drukkaart from './Drukkaart';
 import Wandelwegen from './Wandelwegen';
 import Bezoekers from './Bezoekers';
 import Standhouders from './Standhouders';
+import { drieweg } from './samenvoegen';
 import '../maps/maps.css';
 import './eventkaart.css';
 
 const puntenVan = (g) => { const uit = []; const l = (c) => (typeof c[0] === 'number' ? uit.push(c.slice(0, 2)) : c.forEach(l)); if (g?.coordinates) l(g.coordinates); return uit; };
 // Bewaart vanzelf, één voor één, telkens de laatste stand. Bij een botsing met een collega stopt het bewaren tot je kiest.
 // Elke rij heeft haar eigen wachtrij, zodat wisselen tussen kaarten nooit iets in de verkeerde kaart bewaart.
-export function useBewaren(rij, zetRij, bewaar) {
+// Met `haal` en `samen` voegt een botsing zichzelf samen: niemand verliest werk. samen(id, velden) geeft de nieuwe stand aan het scherm.
+export function useBewaren(rij, zetRij, bewaar, { haal = null, samen = null } = {}) {
   const [status, setStatus] = useState(''); const rijen = useRef(new Map()); const id = rij?.id || null;
   const van = useCallback((k) => { if (!rijen.current.has(k)) rijen.current.set(k, { rij: null, bezig: false, wacht: null, t: null, vast: false }); return rijen.current.get(k); }, []);
   if (rij) { const s = van(rij.id); if (!s.rij || rij.rev > s.rij.rev) s.rij = rij; }
   const doe = useCallback(async (k) => {
     const s = van(k); if (s.bezig || !s.wacht || s.vast || !s.rij) return; const v = s.wacht; s.wacht = null; s.bezig = true; setStatus('Bewaren…');
-    try { const n = await bewaar(s.rij, v); s.rij = n; zetRij(n); setStatus('Bewaard'); }
-    catch (e) { s.wacht = { ...v, ...(s.wacht || {}) }; if (e?.botsing) { s.vast = true; setStatus('botsing'); } else { setStatus(`Niet bewaard: ${foutTekst(e)}`); clearTimeout(s.t); s.t = setTimeout(() => doe(k), 6000); s.bezig = false; return; } }
+    try { const n = await bewaar(s.rij, v); s.rij = n; s.pogingen = 0; zetRij(n); setStatus('Bewaard'); }
+    catch (e) { s.wacht = { ...v, ...(s.wacht || {}) };
+      if (e?.botsing && haal && (s.pogingen = (s.pogingen || 0) + 1) < 6) { const n = await haal(k).catch(() => null); if (n && n.rev !== s.rij.rev) { const oud = s.rij; const w = {}; for (const [q, x] of Object.entries(s.wacht)) w[q] = drieweg(oud[q], x, n[q]); s.rij = n; s.wacht = w; samen?.(k, w); setStatus('Samengevoegd met een andere wijziging'); s.bezig = false; clearTimeout(s.t); s.t = setTimeout(() => doe(k), 50); return; } }
+      if (e?.botsing) { s.vast = true; setStatus('botsing'); } else { setStatus(`Niet bewaard: ${foutTekst(e)}`); clearTimeout(s.t); s.t = setTimeout(() => doe(k), 6000); s.bezig = false; return; } }
     s.bezig = false; if (s.wacht && !s.vast) { clearTimeout(s.t); s.t = setTimeout(() => doe(k), 600); }
-  }, [bewaar, zetRij, van]);
+  }, [bewaar, zetRij, van, haal, samen]);
   // Een andere rij van dezelfde tabel bewaren dan de geopende, elk in haar eigen wachtrij.
   const zetVoor = useCallback((r, velden) => { const s = van(r.id); if (!s.rij || r.rev > s.rij.rev) s.rij = r; s.wacht = { ...(s.wacht || {}), ...velden }; if (!s.vast) setStatus('Bewaren…'); clearTimeout(s.t); s.t = setTimeout(() => doe(r.id), 700); }, [doe, van]);
   const zet = useCallback((velden) => { const s = id && van(id); if (s?.rij) zetVoor(s.rij, velden); }, [id, van, zetVoor]);
@@ -70,7 +74,8 @@ export default function EventkaartScherm({ planId }) {
   const naarInfo = (i) => { if (i.stand) { setStandSel(i.stand); naarTab('standen'); return; } const b = (bez?.drukkaart_id === kaart.id && bez) || bezs.find((x) => x.drukkaart_id === kaart.id) || bezs[0]; setKiesBez(b.id); naarTab('bezoekers', i); };
   const gebruikt = bezs.filter((b) => b.drukkaart_id === kaart?.id).map((b) => b.naam);
   const verwijder = async () => { if (!kaart || !await bevestig(`"${kaart.naam}" verwijderen? Dit kan je niet ongedaan maken.${gebruikt.length ? ` Digitale kaarten met deze ondergrond: ${gebruikt.join(', ')}. Wat online staat, blijft staan.` : ''}`, { ok: 'Verwijderen', gevaar: true })) return; try { await wisKaart(kaart.id); const l = kaarten.filter((k) => k.id !== kaart.id); setKaarten(l); setKies(l[0]?.id || null); } catch (e) { setFout(foutTekst(e)); } };
-  const bewaarK = useBewaren(kaart, zetKaart, bewaarKaart); const bewaarB = useBewaren(bez, setBez, bewaarBezoekers); const bewaarW = useBewaren(wegenRij, setWegenRij, bewaarWegen); const nuB = async () => { await bewaarW.nu(); await bewaarE.nu(); await bewaarS.nu(); return bewaarB.nu(); };
+  const samenRef = useRef(null); const samenK = useCallback((id, w) => { if (w.instellingen) samenRef.current?.(id, w.instellingen); }, []);
+  const bewaarK = useBewaren(kaart, zetKaart, bewaarKaart, { haal: haalKaart, samen: samenK }); const bewaarB = useBewaren(bez, setBez, bewaarBezoekers); const bewaarW = useBewaren(wegenRij, setWegenRij, bewaarWegen); const nuB = async () => { await bewaarW.nu(); await bewaarE.nu(); await bewaarS.nu(); return bewaarB.nu(); };
   // Wat je intussen verder typte, blijft staan: van de bewaarde rij nemen we enkel het versienummer over.
   const naBewaren = useCallback((n) => setStanden((l) => l.map((x) => (x.id === n.id ? { ...x, rev: n.rev, updated_at: n.updated_at } : x))), []); const naExpo = useCallback((n) => setExpoRij((x) => (x ? { ...x, rev: n.rev, updated_at: n.updated_at } : n)), []); const bewaarS = useBewaren(standen.find((x) => x.id === standSel) || null, naBewaren, bewaarStand); const bewaarE = useBewaren(expoRij, naExpo, bewaarExpo);
   const botst = async (b) => { b.reset(); setStandSel(null); await laad(); setHerlaad((n) => n + 1); };
@@ -90,7 +95,7 @@ export default function EventkaartScherm({ planId }) {
       </header>
       {fout && <div className="ek-foutbalk">{fout}<button type="button" className="fm-knop klein" onClick={() => setFout('')}>Sluiten</button></div>}
       {!kaart ? <div className="ek-start"><strong>Nog geen eventkaart bij dit plan</strong><p>Maak eerst een kaart. Ze start met het parcours en een uitsnede die past; daarna kies je zelf wat erop komt.</p>{schrijven && <button type="button" className="fm-knop zwart" onClick={() => nieuw()}>Kaart maken</button>}</div>
-        : tab === 'druk' ? <Drukkaart key={`${kaart.id}-${herlaad}`} kaart={kaart} zet={bewaarK.zet} wegen={wegenRij?.wegen} routes={wegenRij?.routes} onStandWeg={(id, op) => { const x = standen.find((q) => q.id === id); if (!x) return; setStanden((l) => l.map((q) => (q.id === id ? { ...q, op_druk: op } : q))); bewaarS.zetVoor(x, { op_druk: op }); }} onInfo={bezs.length ? naarInfo : null} onKopie={() => nieuw(kaart)} onWis={verwijder} {...p} />
+        : tab === 'druk' ? <Drukkaart key={`${kaart.id}-${herlaad}`} kaart={kaart} zet={bewaarK.zet} samenRef={samenRef} wegen={wegenRij?.wegen} routes={wegenRij?.routes} onStandWeg={(id, op) => { const x = standen.find((q) => q.id === id); if (!x) return; setStanden((l) => l.map((q) => (q.id === id ? { ...q, op_druk: op } : q))); bewaarS.zetVoor(x, { op_druk: op }); }} onInfo={bezs.length ? naarInfo : null} onKopie={() => nieuw(kaart)} onWis={verwijder} {...p} />
           : tab === 'wegen' ? <Wandelwegen key={herlaad} bezs={bezs} meldRij={meldRij} setMeldRij={setMeldRij} bez={bez} wegenRij={wegenRij} voegToe={voegBezToe} zet={bewaarW.zet} kaarten={kaarten} {...p} />
             : tab === 'standen' ? <Standhouders key={herlaad} kaart={kaart} bez={bezs[0] || null} bezs={bezs} expoRij={expoRij} setExpoRij={setExpoRij} zetExpo={bewaarE.zet} standen={standen} setStanden={setStanden} zetStand={bewaarS.zet} zetStandVoor={bewaarS.zetVoor} wachtStand={bewaarS.nu} sel={standSel} setSel={setStandSel} naarBezoekers={() => naarTab('bezoekers')} {...p} />
             : <Bezoekers key={`${herlaad}-${kiesBez}`} infoPlek={infoPlek} bezs={bezs} bez={bez} setBez={setBez} kiesBez={setKiesBez} voegToe={voegBezToe} haalWeg={haalBezWeg} pubs={pubs} setPub={setPub} wegenRij={wegenRij} meldRij={meldRij} setMeldRij={setMeldRij} expoRij={expoRij} standen={standen} zet={bewaarB.zet} nu={nuB} kaarten={kaarten} naarWegen={() => naarTab('wegen')} {...p} />}
