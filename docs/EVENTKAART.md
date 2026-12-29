@@ -3,7 +3,7 @@
 Route `/maps/<plan>/kaart`, met vier tabs: Drukkaart, Wandelwegen, Standhouders en Digitale kaarten. Openen via Exporteren › Event- en bezoekerskaart. Code in `components/eventkaart/`.
 
 - **Drukkaart**: gestileerde vectorkaart. Kies elementen uit het plan (per laag, soort of los), icoon, kleur, naam per taal. Export als PDF (RGB of CMYK, afloop, snijtekens, tekst als contour) en SVG met lagen voor Illustrator.
-  - **Kiezen op de kaart** (`Kiezen.jsx`): alles uit het plan ligt licht over het blad, blauw staat al op de kaart. Tik iets aan en neem dit item, alles van die soort of de hele laag mee.
+  - **Toevoegen uit het plan** (`Toevoegen.jsx`, regels in `plansoorten.js`): eerst een soort kiezen, dan licht enkel die soort op. Maatvarianten van een element vormen één soort (`stamNaam`); techniek en alles buiten het blad staan apart. "Allemaal" maakt een regel die het plan volgt, "Zelf aantikken" een regel met losse items. Wat eerder weggelaten werd, komt terug in dezelfde regel. Tik je op de kaart zonder gekozen soort, dan zie je wat daar ligt.
   - **Bron van een regel**: losse items, een laag, een groep in een laag, of `soorten` (een of meer elementsoorten over alle lagen, bijvoorbeeld alle hekken samen).
   - **Lijn- en vlakstijlen** (`lijnstijl.js`): alle patronen zijn paden in mm. `lijnVoorstel` geeft een nieuwe lijn meteen een stijl; hekwerk kent er twee: Heras en alle andere hekken.
   - **Zones** (`inst.zones`): zelf getekend, met naar keuze de structuren uit het plan die erin staan. `digitaal: false` houdt een zone van de bezoekerskaart.
@@ -33,7 +33,7 @@ Route `/maps/<plan>/kaart`, met vier tabs: Drukkaart, Wandelwegen, Standhouders 
 - Cache: Vercel bewaart een antwoord van een route enkel met `s-maxage`. `VOOR_ALTIJD` houdt het daarom vijf minuten in het netwerk en voor altijd op de gsm.
 
 ## Expozone en standhouders
-- Tabellen `expozones` (instellingen, categorieën, uiterste datum) en `standhouders` (0135). Scherm: tabblad Standhouders (`Standhouders.jsx`). Gedeelde regels in `stand.js`; Excel en CSV lezen in `rekenblad.js`.
+- Tabellen `expozones` (instellingen, categorieën, uiterste datum) en `standhouders` (0135). Scherm: tabblad Standhouders (`Standhouders.jsx`). **Aanduiden** (`Aanduiden.jsx`): één voor één op een rustige kaart, met een voorstel op naam. Er wordt pas bewaard na een tik of "Klopt". Gedeelde regels in `stand.js`; Excel en CSV lezen in `rekenblad.js`.
 - **Invullink** `/s/<token>`: `app/s`, `lib/standhouder.ts`, `publiek/stand.js` (gebundeld naar `public/m/stand.js`). De standhouder stuurt een voorstel door; enkel `schoonGegevens` bepaalt welke velden doorkomen. Een voorstel komt pas in `gegevens` na goedkeuring, en pas online met een nieuwe versie van de bezoekerskaart.
 - Contactpersoon, e-mail, token en voorstel gaan nooit mee in `maakGegevens` (test: "online: geen contactgegevens, links of voorstellen").
 - Een standhouder kan meerdere items hebben. `scene.js` tekent die in de kleur van de categorie en zet het nummer in het midden.

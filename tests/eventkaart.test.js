@@ -12,9 +12,11 @@ import { maakGegevens, metBezoek, overgenomen, verouderd, nieuweCode, codeOk } f
 import { BASIS_ICONEN } from '@/components/eventkaart/basisiconen';
 import { iconenKaart } from '@/components/eventkaart/motor';
 import { LIJNSTIJLEN, VLAKSTIJLEN, lijnVormen, vlakVormen } from '@/components/eventkaart/lijnstijl';
-import { opKaart, planVormen, raakPlan } from '@/components/eventkaart/Kiezen';
+import { opKaart, planVormen, raakPlan } from '@/components/eventkaart/planvormen';
 import { tentVormen, heeftTentvorm } from '@/components/eventkaart/tentvorm';
 import { maakScene } from '@/components/eventkaart/scene';
+import { stamNaam, soortenLijst, pasKeuzeToe } from '@/components/eventkaart/plansoorten';
+import { naamPlaatsen } from '@/components/eventkaart/Aanduiden';
 import { slugVan } from '@/components/eventkaart/slug';
 
 const W = [{ l: [[0, 0], [100, 0], [200, 0]] }, { l: [[100, 0], [100, 100]], trap: true }, { l: [[200, 0], [200, 100], [101, 100]] }];
@@ -110,3 +112,17 @@ describe('kaarten per doelgroep', () => {
   it('ziet of een kaart achterloopt', () => { const pub = { aan: true, gepubliceerd_op: '2027-01-01T10:00:00+00:00' }; expect(verouderd(pub, [{ updated_at: '2027-01-01T09:00:00.000Z' }, null])).toBe(false); expect(verouderd(pub, [{ updated_at: '2027-01-01T10:00:01.000Z' }])).toBe(true); expect(verouderd({ ...pub, aan: false }, [{ updated_at: '2028-01-01' }])).toBe(false); });
   it('maakt en keurt codes', () => { for (let i = 0; i < 50; i++) { const c = nieuweCode(); expect(c).toMatch(/^[A-HJKMNP-Z2-9]{6}$/); expect(codeOk(c)).toBe(true); } for (const c of ['', '12345', '------', 'a b c d e f', '1-2-3-4-5']) expect(codeOk(c), c).toBe(false); });
 });
+
+describe('toevoegen uit het plan', () => {
+  it('maten en details horen niet bij de naam van een soort', () => { for (const [n, u] of [['Afvaleiland 2 × 240 L', 'Afvaleiland'], ['Afvaleiland 3 × 240 L', 'Afvaleiland'], ['Bevers · Koelcel Drank 10 ft', 'Koelcel Drank'], ['Bevers · Container 10 ft Kassa', 'Container Kassa'], ['Vlaggenmast op mobiele voet (6–8 m)', 'Vlaggenmast op mobiele voet'], ['Fietsnadar 2,5 m, één kant (3 fietsen)', 'Fietsnadar'], ['Rijplaat staal A · 5 × 1,5 m (D-plates)', 'Rijplaat staal A'], ['Vloercassette · 2,5 × 1 m', 'Vloercassette'], ['Bouwhek 3,5 m - Wit gezeild', 'Bouwhek - Wit gezeild'], ['Eventbox 125 A (Intermetal)', 'Eventbox'], ['Toiletcabine rolstoeltoegankelijk (dixi)', 'Toiletcabine rolstoeltoegankelijk'], ['Tent', 'Tent']]) expect(stamNaam(n), n).toBe(u); });
+  const P = (id, el, laag = 'a', o = {}) => ({ id, element_id: el, laag_id: laag, soort: 'punt', geometrie: { type: 'Point', coordinates: [2.9, 51.22] }, ...o }); const items = [P('1', 'v2'), P('2', 'v3'), P('3', 'v2', 'b'), P('4', null, 'b'), P('5', null, 'b'), P('6', 'g'), P('7', 'v2', 'a', { verborgen: true }), P('8', 'v2', 'a', { velden: { binnen: 'x' } })]; const lagen = [{ id: 'a', naam: 'Afval' }, { id: 'b', naam: 'IT' }]; const el = new Map([['v2', { naam: 'Afvaleiland 2 × 240 L', categorie: 'Afval' }], ['v3', { naam: 'Afvaleiland 3 × 240 L', categorie: 'Afval' }], ['g', { naam: 'Generator 60 kVA', categorie: 'Elektriciteit' }]]);
+  const doe = (regels, gekozen, volg = true, naam = 'Afvaleiland') => { const op = opKaart(regels, items, []); const soort = soortenLijst(items, lagen, el, op).find((s) => s.naam === naam); return pasKeuzeToe({ regels, items, op, soort, gekozen: new Set(gekozen), volg, maak: (n, bron) => nieuweRegel({ naam: { nl: n }, bron }) }); }; const staat = (regels) => [...opKaart(regels, items, []).keys()].sort().join('');
+  it('neemt varianten samen, slaat verborgen en binnen over, en zet techniek apart', () => { const l = soortenLijst(items, lagen, el, new Map([['1', {}]])); expect(l.map((s) => [s.naam, s.items.length, s.al, s.techniek])).toEqual([['Afvaleiland', 3, 1, false], ['Generator', 1, 0, true], ['IT', 2, 0, true]]); });
+  it('allemaal volgt het plan, met uitzonderingen', () => { const u = doe([], ['1', '2']); expect(u.regels[0].bron).toEqual({ soort: 'soorten', elementen: ['v2', 'v3'] }); expect(u.regels[0].zonder).toEqual(['3']); expect([staat(u.regels), u.erbij, u.eraf]).toEqual(['12', 2, 0]); expect(u.nieuw).toBe(u.regels[0].id); });
+  it('zelf aantikken neemt enkel die items', () => { const u = doe([], ['2'], false); expect(u.regels[0].bron).toEqual({ soort: 'items', ids: ['2'] }); });
+  it('weglaten en terugzetten gebeurt in dezelfde regel, met haar stijl', () => { const a = doe([], ['1', '2', '3']); const b = doe(a.regels, ['1']); expect(b.regels).toHaveLength(1); expect([staat(b.regels), b.eraf]).toEqual(['1', 2]); const c = doe(b.regels, ['1', '2', '3']); expect(c.regels).toHaveLength(1); expect(c.regels[0].id).toBe(a.regels[0].id); expect(staat(c.regels)).toBe('123'); });
+  it('staat er al een deel op, dan komt de rest erbij zonder dubbel', () => { const a = doe([], ['1'], false); const b = doe(a.regels, ['1', '2', '3']); expect(b.regels[1].bron).toEqual({ soort: 'items', ids: ['2', '3'] }); expect(staat(b.regels)).toBe('123'); const c = doe(b.regels, []); expect(c.regels).toHaveLength(0); });
+  it('een regel die uit stond, gaat weer aan', () => { const a = doe([], ['1', '2', '3']).regels.map((r) => ({ ...r, aan: false })); const u = doe(a, ['1', '2']); expect(u.regels).toHaveLength(1); expect(staat(u.regels)).toBe('12'); });
+  it('getekende vormen volgen hun laag', () => { const u = doe([], ['4', '5'], true, 'IT'); expect(u.regels[0].bron).toEqual({ soort: 'groep', laag: 'b', type: 'punt' }); expect(staat(u.regels)).toBe('45'); });
+});
+it('namen bij standen raken elkaar niet', () => { const l = naamPlaatsen(Array.from({ length: 12 }, (_, i) => ({ id: i, naam: 'Belgian Cycling', x: i * 3, y: i * 2 })), 10); const v = l.map((n) => [n.px, n.py, n.px + n.b, n.py + 2]); v.forEach((a, i) => v.slice(i + 1).forEach((b) => expect(a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]).toBe(false))); expect(l.length).toBeGreaterThan(3); });

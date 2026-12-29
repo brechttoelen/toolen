@@ -33,12 +33,14 @@ export function useBewaren(rij, zetRij, bewaar) {
     catch (e) { s.wacht = { ...v, ...(s.wacht || {}) }; if (e?.botsing) { s.vast = true; setStatus('botsing'); } else { setStatus(`Niet bewaard: ${foutTekst(e)}`); clearTimeout(s.t); s.t = setTimeout(() => doe(k), 6000); s.bezig = false; return; } }
     s.bezig = false; if (s.wacht && !s.vast) { clearTimeout(s.t); s.t = setTimeout(() => doe(k), 600); }
   }, [bewaar, zetRij, van]);
-  const zet = useCallback((velden) => { if (!id) return; const s = van(id); s.wacht = { ...(s.wacht || {}), ...velden }; if (!s.vast) setStatus('Bewaren…'); clearTimeout(s.t); s.t = setTimeout(() => doe(id), 700); }, [doe, id, van]);
+  // Een andere rij van dezelfde tabel bewaren dan de geopende, elk in haar eigen wachtrij.
+  const zetVoor = useCallback((r, velden) => { const s = van(r.id); if (!s.rij || r.rev > s.rij.rev) s.rij = r; s.wacht = { ...(s.wacht || {}), ...velden }; if (!s.vast) setStatus('Bewaren…'); clearTimeout(s.t); s.t = setTimeout(() => doe(r.id), 700); }, [doe, van]);
+  const zet = useCallback((velden) => { const s = id && van(id); if (s?.rij) zetVoor(s.rij, velden); }, [id, van, zetVoor]);
   const alles = useCallback(() => { for (const k of rijen.current.keys()) doe(k); }, [doe]);
   // Alles wegschrijven en wachten tot het klaar is (vóór publiceren of het adres wijzigen).
   const nu = useCallback(async () => { if (!id) return; const s = van(id); for (let i = 0; i < 80 && (s.bezig || s.wacht); i++) { if (s.vast) throw Object.assign(new Error('Een collega heeft dit intussen gewijzigd.'), { botsing: true }); if (!s.bezig) { clearTimeout(s.t); await doe(id); } else await new Promise((ok) => setTimeout(ok, 100)); } if (s.wacht) throw new Error('De laatste wijzigingen zijn nog niet bewaard. Controleer je netwerk.'); return s.rij; }, [id, doe, van]);
   useEffect(() => { const w = (e) => { if ([...rijen.current.values()].some((s) => s.wacht || s.bezig)) { e.preventDefault(); e.returnValue = ''; } }; const weg = () => { if (document.visibilityState === 'hidden') alles(); }; window.addEventListener('beforeunload', w); document.addEventListener('visibilitychange', weg); return () => { window.removeEventListener('beforeunload', w); document.removeEventListener('visibilitychange', weg); alles(); }; }, [alles]);
-  return { zet, status, nu, reset: () => { rijen.current.clear(); setStatus(''); } };
+  return { zet, zetVoor, status, nu, reset: () => { rijen.current.clear(); setStatus(''); } };
 }
 
 export default function EventkaartScherm({ planId }) {
@@ -88,7 +90,7 @@ export default function EventkaartScherm({ planId }) {
       {!kaart ? <div className="ek-start"><strong>Nog geen eventkaart bij dit plan</strong><p>Maak eerst een kaart. Ze start met het parcours en een uitsnede die past; daarna kies je zelf wat erop komt.</p>{schrijven && <button type="button" className="fm-knop zwart" onClick={() => nieuw()}>Kaart maken</button>}</div>
         : tab === 'druk' ? <Drukkaart key={`${kaart.id}-${herlaad}`} kaart={kaart} zet={bewaarK.zet} wegen={wegenRij?.wegen} onKopie={() => nieuw(kaart)} onWis={verwijder} {...p} />
           : tab === 'wegen' ? <Wandelwegen key={herlaad} bez={bez} wegenRij={wegenRij} voegToe={voegBezToe} zet={bewaarW.zet} kaarten={kaarten} {...p} />
-            : tab === 'standen' ? <Standhouders key={herlaad} kaart={kaart} bez={bezs[0] || null} bezs={bezs} expoRij={expoRij} setExpoRij={setExpoRij} zetExpo={bewaarE.zet} standen={standen} setStanden={setStanden} zetStand={bewaarS.zet} wachtStand={bewaarS.nu} sel={standSel} setSel={setStandSel} naarBezoekers={() => naarTab('bezoekers')} {...p} />
+            : tab === 'standen' ? <Standhouders key={herlaad} kaart={kaart} bez={bezs[0] || null} bezs={bezs} expoRij={expoRij} setExpoRij={setExpoRij} zetExpo={bewaarE.zet} standen={standen} setStanden={setStanden} zetStand={bewaarS.zet} zetStandVoor={bewaarS.zetVoor} wachtStand={bewaarS.nu} sel={standSel} setSel={setStandSel} naarBezoekers={() => naarTab('bezoekers')} {...p} />
             : <Bezoekers key={`${herlaad}-${kiesBez}`} bezs={bezs} bez={bez} setBez={setBez} kiesBez={setKiesBez} voegToe={voegBezToe} haalWeg={haalBezWeg} pubs={pubs} setPub={setPub} wegenRij={wegenRij} meldRij={meldRij} setMeldRij={setMeldRij} expoRij={expoRij} standen={standen} zet={bewaarB.zet} nu={nuB} kaarten={kaarten} naarWegen={() => naarTab('wegen')} {...p} />}
     </div>
   );
