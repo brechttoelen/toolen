@@ -17,6 +17,7 @@ import { tentVormen, heeftTentvorm } from '@/components/eventkaart/tentvorm';
 import { maakScene } from '@/components/eventkaart/scene';
 import { stamNaam, soortenLijst, pasKeuzeToe } from '@/components/eventkaart/plansoorten';
 import { naamPlaatsen } from '@/components/eventkaart/Aanduiden';
+import { wegDoelen } from '@/components/eventkaart/wegmenu';
 import { slugVan } from '@/components/eventkaart/slug';
 
 const W = [{ l: [[0, 0], [100, 0], [200, 0]] }, { l: [[100, 0], [100, 100]], trap: true }, { l: [[200, 0], [200, 100], [101, 100]] }];
@@ -126,3 +127,13 @@ describe('toevoegen uit het plan', () => {
   it('getekende vormen volgen hun laag', () => { const u = doe([], ['4', '5'], true, 'IT'); expect(u.regels[0].bron).toEqual({ soort: 'groep', laag: 'b', type: 'punt' }); expect(staat(u.regels)).toBe('45'); });
 });
 it('namen bij standen raken elkaar niet', () => { const l = naamPlaatsen(Array.from({ length: 12 }, (_, i) => ({ id: i, naam: 'Belgian Cycling', x: i * 3, y: i * 2 })), 10); const v = l.map((n) => [n.px, n.py, n.px + n.b, n.py + 2]); v.forEach((a, i) => v.slice(i + 1).forEach((b) => expect(a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]).toBe(false))); expect(l.length).toBeGreaterThan(3); });
+describe('rechtsklik: weghalen', () => {
+  const vlak = (id, r, o = {}) => { const [x, y] = [2.9, 51.22]; const a = r / 70000; const b = r / 111200; return { id, naam: id, element_id: null, laag_id: 'a', soort: 'vlak', geometrie: { type: 'Polygon', coordinates: [[[x - a, y - b], [x + a, y - b], [x + a, y + b], [x - a, y + b], [x - a, y - b]]] }, ...o }; };
+  const items = [vlak('groot', 60), vlak('tent', 5), { id: 'wc', naam: 'WC', element_id: null, laag_id: 'b', soort: 'punt', geometrie: { type: 'Point', coordinates: [2.9, 51.22] } }];
+  const maak = (regels, o = {}) => { const inst = metStandaard({ uitsnede: { centrum: [2.9, 51.22], schaal: 1000, hoek: 0 }, parcours: { aan: false }, regels, ...o }); const proj = bladProjectie({ ...inst.uitsnede, papier: inst.papier, afloop: 3 }); return { inst, proj, l: (p = [proj.b / 2, proj.h / 2], hit = null) => wegDoelen({ p, z: 3, hit, scene: { bomen: [], parcoursMm: [] }, inst, items, elementen: new Map(), proj }) }; };
+  const volg = nieuweRegel({ id: 'r', naam: { nl: 'Tenten' }, vorm: 'blok', bron: { soort: 'laag', laag: 'a' } });
+  it('neemt het kleinste, en laat de regel het plan verder volgen', () => { const l = maak([volg]).l(); expect(l.map((x) => x.naam)).toEqual(['tent', 'groot']); expect(l[0].weg.pad).toEqual(['regels']); expect(l[0].weg.waarde[0]).toMatchObject({ id: 'r', zonder: ['tent'] }); expect(l[0].alles.waarde[0].aan).toBe(false); });
+  it('een klik binnen een zone die enkel een rand heeft, raakt die zone niet', () => { const r = { ...volg, vorm: 'vlak', vlakStijl: 'rand', bron: { soort: 'items', ids: ['groot'] } }; const m = maak([r]); expect(m.l()).toHaveLength(0); expect(m.l([m.proj.b / 2 + 60 * m.proj.k, m.proj.h / 2])[0].naam).toBe('groot'); });
+  it('het laatste item van een regel weghalen, haalt de regel weg; samen genomen iconen gaan samen weg', () => { const r = nieuweRegel({ id: 'i', naam: { nl: 'Toiletten' }, vorm: 'icoon', bron: { soort: 'items', ids: ['wc', 'tent'] } }); const m = maak([r]); const plek = { regel: r, item: items[2], ids: ['wc', 'tent'] }; const x = m.l(undefined, { soort: 'plek', plek })[0]; expect(x.naam).toBe('Toiletten: 2 samen'); expect(x.weg.waarde).toEqual([]); expect(m.l(undefined, { soort: 'plek', plek: { ...plek, ids: ['wc'] } })[0].weg.waarde[0].bron.ids).toEqual(['tent']); });
+  it('legende en straatnaam', () => { const m = maak([]); expect(m.l(undefined, { soort: 'vak', id: 'legende' })[0].weg).toEqual({ pad: ['legende', 'aan'], waarde: false }); expect(m.l(undefined, { soort: 'straat', id: 'Zeedijk' })[0].weg.waarde.Zeedijk.aan).toBe(false); });
+});

@@ -7,6 +7,7 @@ Route `/maps/<plan>/kaart`, met vier tabs: Drukkaart, Wandelwegen, Standhouders 
   - **Bron van een regel**: losse items, een laag, een groep in een laag, of `soorten` (een of meer elementsoorten over alle lagen, bijvoorbeeld alle hekken samen).
   - **Lijn- en vlakstijlen** (`lijnstijl.js`): alle patronen zijn paden in mm. `lijnVoorstel` geeft een nieuwe lijn meteen een stijl; hekwerk kent er twee: Heras en alle andere hekken.
   - **Zones** (`inst.zones`): zelf getekend, met naar keuze de structuren uit het plan die erin staan. `digitaal: false` houdt een zone van de bezoekerskaart.
+  - **Rechtsklik** (`wegmenu.js`, `Snelmenu.jsx`; op een aanraakscherm lang drukken): weghalen wat er ligt, alles van die regel, of aanpassen. Elk doel is één wijziging, dus één stap ongedaan maken. Weghalen verandert enkel de kaart, nooit het plan.
   - Wat buiten het blad valt, wordt niet getekend en komt niet in de legende.
 - **Wandelwegen**: één keer per plan, voor alle digitale kaarten. Zelf getekende wegen, trappen apart. Controle op losse delen, plekken zonder weg en plekken die zonder trappen niet te bereiken zijn.
 - **Digitale kaarten**: één per doelgroep (bezoekers, VIP, pers, ...). Per kaart, per soort Altijd, Bij inzoomen, Enkel zoeken of Niet; per plek naam, tekst, foto, uren; knoppen (max. 6), programma, infopagina's, meldingen, QR-code. Pas publiek na "Online zetten".
