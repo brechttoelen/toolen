@@ -10,3 +10,5 @@ next-env.d.ts
 public/m/maplibre-worker.mjs
 public/m/bezoeker.js
 public/m/bezoeker.css
+public/m/stand.js
+public/m/stand.css

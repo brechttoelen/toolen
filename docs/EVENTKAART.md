@@ -24,3 +24,12 @@ Route `/maps/<plan>/kaart`, met drie tabs. Openen via Exporteren › Event- en b
 - De repo is openbaar: eigen iconen en lettertypen van klanten horen in de databank (Iconenbibliotheek › Iconen toevoegen: SVG, AI, PDF of set), niet in git.
 - Iconen op één kaart zijn altijd even groot. Bomen enkel in getekende zones.
 - De plaats van de bezoeker verlaat de gsm niet; zoekwoorden worden anoniem geteld.
+
+## Expozone en standhouders
+- Tabellen `expozones` (instellingen, categorieën, uiterste datum) en `standhouders` (0135). Scherm: tabblad Standhouders (`Standhouders.jsx`). Gedeelde regels in `stand.js`; Excel en CSV lezen in `rekenblad.js`.
+- **Invullink** `/s/<token>`: `app/s`, `lib/standhouder.ts`, `publiek/stand.js` (gebundeld naar `public/m/stand.js`). De standhouder stuurt een voorstel door; enkel `schoonGegevens` bepaalt welke velden doorkomen. Een voorstel komt pas in `gegevens` na goedkeuring, en pas online met een nieuwe versie van de bezoekerskaart.
+- Contactpersoon, e-mail, token en voorstel gaan nooit mee in `maakGegevens` (test: "online: geen contactgegevens, links of voorstellen").
+- Een standhouder kan meerdere items hebben. `scene.js` tekent die in de kleur van de categorie en zet het nummer in het midden.
+
+## Tenten
+- `tentvorm.js` tekent tenten met de maten en dakhoogte uit `components/maps/tentbouw.js`, dezelfde bron als de 3D-weergave. Per regel uit te zetten met "Echte tentvorm".

@@ -27,3 +27,13 @@ export const haalProgramma = async (planId) => { const r = await maps().from('pr
 // Foto's staan bij het plan; de publieke pagina geeft enkel foto's vrij die in de gepubliceerde kaart gebruikt worden.
 export async function laadFotoOp(planId, blob) { const pad = `${planId}/bezoekers/${crypto.randomUUID()}.jpg`; const r = await sb().storage.from(BUCKET).upload(pad, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }); if (r.error) throw r.error; return pad; }
 export { slugVan } from './slug';
+// Expozone en standhouders
+export const haalExpo = async (planId) => goed(await maps().from('expozones').select('*').eq('plan_id', planId).maybeSingle());
+export const maakExpo = async (planId) => { const r = await maps().from('expozones').insert({ plan_id: planId }).select('*').single(); if (r.error?.code === '23505') return haalExpo(planId); return goed(r); };
+export const bewaarExpo = (rij, velden) => bewaar('expozones', rij, velden);
+export const lijstStanden = async (planId) => goed(await maps().from('standhouders').select('*').eq('plan_id', planId).order('created_at').limit(1000)) || [];
+export const maakStanden = async (planId, lijst) => { const uit = []; for (let i = 0; i < lijst.length; i += 100) uit.push(...goed(await maps().from('standhouders').insert(lijst.slice(i, i + 100).map((x) => ({ ...x, plan_id: planId }))).select('*'))); return uit; };
+export const bewaarStand = (rij, velden) => bewaar('standhouders', rij, velden);
+export const wisStand = async (id) => goed(await maps().from('standhouders').delete().eq('id', id).select('id'));
+// Wat standhouders intussen doorstuurden, zonder je eigen werk te storen.
+export const kijkVoorstellen = async (planId) => goed(await maps().from('standhouders').select('id, voorstel, voorstel_op, voorstel_status').eq('plan_id', planId)) || [];
