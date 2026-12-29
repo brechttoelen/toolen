@@ -7,17 +7,26 @@ export const lijstKaarten = async (planId) => goed(await maps().from('drukkaarte
 export const maakKaart = async (planId, naam, instellingen) => goed(await maps().from('drukkaarten').insert({ plan_id: planId, naam, instellingen }).select('*').single());
 export const wisKaart = async (id) => goed(await maps().from('drukkaarten').delete().eq('id', id).select('id'));
 export class Botsing extends Error { constructor() { super('Een collega heeft deze kaart intussen gewijzigd.'); this.botsing = true; } }
-async function bewaar(tabel, rij, velden) { const d = goed(await maps().from(tabel).update({ ...velden, rev: rij.rev + 1, updated_at: new Date().toISOString() }).eq('id', rij.id).eq('rev', rij.rev).select('*')); if (!d?.length) throw new Botsing(); return d[0]; }
+async function bewaar(tabel, rij, velden) { const d = goed(await maps().from(tabel).update({ updated_at: new Date().toISOString(), ...velden, rev: rij.rev + 1 }).eq('id', rij.id).eq('rev', rij.rev).select('*')); if (!d?.length) throw new Botsing(); return d[0]; }
 export const bewaarKaart = (rij, velden) => bewaar('drukkaarten', rij, velden);
-export const haalBezoekers = async (planId) => goed(await maps().from('bezoekerskaarten').select('*').eq('plan_id', planId).maybeSingle());
-export const maakBezoekers = async (planId, slug, drukkaartId) => goed(await maps().from('bezoekerskaarten').insert({ plan_id: planId, slug, drukkaart_id: drukkaartId }).select('*').single());
+// Digitale kaarten: één per doelgroep, elk met eigen adres. Wandelwegen en meldingen horen bij het plan en gelden voor allemaal.
+export const lijstBezoekers = async (planId) => goed(await maps().from('bezoekerskaarten').select('*').eq('plan_id', planId).order('created_at')) || [];
+export const maakBezoekers = async (planId, velden) => goed(await maps().from('bezoekerskaarten').insert({ plan_id: planId, ...velden }).select('*').single());
 export const bewaarBezoekers = (rij, velden) => bewaar('bezoekerskaarten', rij, velden);
-export const haalPublicatie = async (kaartId) => goed(await maps().from('kaart_publicaties').select('kaart_id, aan, versie, meldingen, gepubliceerd_op').eq('kaart_id', kaartId).maybeSingle());
-export async function publiceer(kaart, gegevens, vorige) {
-  const nu = new Date().toISOString(); const velden = { gegevens, aan: true, versie: (vorige?.versie || 0) + 1, gepubliceerd_op: nu, updated_at: nu }; const kol = 'kaart_id, aan, versie, meldingen, gepubliceerd_op';
-  return vorige ? goed(await maps().from('kaart_publicaties').update(velden).eq('kaart_id', kaart.id).select(kol).single()) : goed(await maps().from('kaart_publicaties').insert({ kaart_id: kaart.id, plan_id: kaart.plan_id, ...velden }).select(kol).single());
+export const wisBezoekers = async (id) => goed(await maps().from('bezoekerskaarten').delete().eq('id', id).select('id'));
+// Tabellen met één rij per plan, die pas bestaat zodra iemand ze nodig heeft.
+const perPlan = (tabel) => { const haal = async (planId) => goed(await maps().from(tabel).select('*').eq('plan_id', planId).maybeSingle()); return { haal, maak: async (planId) => { const r = await maps().from(tabel).insert({ plan_id: planId }).select('*').single(); if (r.error?.code === '23505') return haal(planId); return goed(r); } }; };
+export const { haal: haalWegen, maak: maakWegen } = perPlan('wandelwegen'); export const bewaarWegen = (rij, velden) => bewaar('wandelwegen', rij, velden);
+export const { haal: haalMeldingen, maak: maakMeldingen } = perPlan('kaart_meldingen'); export const bewaarMeldingen = (rij, velden) => bewaar('kaart_meldingen', rij, velden);
+const PUB = 'kaart_id, aan, versie, gepubliceerd_op';
+export const lijstPublicaties = async (planId) => goed(await maps().from('kaart_publicaties').select(PUB).eq('plan_id', planId)) || [];
+// Het versienummer komt altijd vers uit de databank: gsm's bewaren elke versie voor altijd, dus een nummer mag nooit twee keer dienen.
+export async function publiceer(kaart, gegevens) {
+  const vorige = goed(await maps().from('kaart_publicaties').select(PUB).eq('kaart_id', kaart.id).maybeSingle());
+  const nu = new Date().toISOString(); const velden = { gegevens, aan: true, versie: (vorige?.versie || 0) + 1, gepubliceerd_op: nu, updated_at: nu };
+  return vorige ? goed(await maps().from('kaart_publicaties').update(velden).eq('kaart_id', kaart.id).select(PUB).single()) : goed(await maps().from('kaart_publicaties').insert({ kaart_id: kaart.id, plan_id: kaart.plan_id, ...velden }).select(PUB).single());
 }
-export const zetPublicatie = async (kaartId, velden) => goed(await maps().from('kaart_publicaties').update({ ...velden, updated_at: new Date().toISOString() }).eq('kaart_id', kaartId).select('kaart_id, aan, versie, meldingen, gepubliceerd_op').single());
+export const zetPublicatie = async (kaartId, velden) => goed(await maps().from('kaart_publicaties').update({ ...velden, updated_at: new Date().toISOString() }).eq('kaart_id', kaartId).select(PUB).single());
 export const haalZoek = async (kaartId) => goed(await maps().from('bezoeker_zoek').select('dag, woord, aantal, zonder').eq('kaart_id', kaartId).order('aantal', { ascending: false }).limit(1000)) || [];
 export const haalEigenIconen = async (orgId) => goed(await maps().from('kaart_iconen').select('*').eq('organisatie_id', orgId).order('naam')) || [];
 export async function bewaarIconen(orgId, lijst) { const uit = []; for (let i = 0; i < lijst.length; i += 25) uit.push(...(goed(await maps().from('kaart_iconen').upsert(lijst.slice(i, i + 25).map((x) => ({ soort: 'icoon', categorie: 'Eigen', ...x, organisatie_id: orgId, updated_at: new Date().toISOString() })), { onConflict: 'organisatie_id,sleutel' }).select('*')) || [])); return uit; }
@@ -28,8 +37,7 @@ export const haalProgramma = async (planId) => { const r = await maps().from('pr
 export async function laadFotoOp(planId, blob) { const pad = `${planId}/bezoekers/${crypto.randomUUID()}.jpg`; const r = await sb().storage.from(BUCKET).upload(pad, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }); if (r.error) throw r.error; return pad; }
 export { slugVan } from './slug';
 // Expozone en standhouders
-export const haalExpo = async (planId) => goed(await maps().from('expozones').select('*').eq('plan_id', planId).maybeSingle());
-export const maakExpo = async (planId) => { const r = await maps().from('expozones').insert({ plan_id: planId }).select('*').single(); if (r.error?.code === '23505') return haalExpo(planId); return goed(r); };
+export const { haal: haalExpo, maak: maakExpo } = perPlan('expozones');
 export const bewaarExpo = (rij, velden) => bewaar('expozones', rij, velden);
 export const lijstStanden = async (planId) => goed(await maps().from('standhouders').select('*').eq('plan_id', planId).order('created_at').limit(1000)) || [];
 export const maakStanden = async (planId, lijst) => { const uit = []; for (let i = 0; i < lijst.length; i += 100) uit.push(...goed(await maps().from('standhouders').insert(lijst.slice(i, i + 100).map((x) => ({ ...x, plan_id: planId }))).select('*'))); return uit; };

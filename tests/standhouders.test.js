@@ -59,9 +59,9 @@ describe('op de kaart', () => {
     expect(t({ op_druk: false }).vakken.expo).toBeFalsy(); expect(t({}, { aan: false }).plekken).toHaveLength(0); expect(JSON.stringify(S.lagen)).not.toMatch(/NaN|undefined/);
   });
   it('online: geen contactgegevens, links of voorstellen', () => {
-    const m = (o, e) => maakGegevens({ planNaam: 'T', iconen: iconenKaart([]), grond: { og: null, bomen: [] }, gegevens: { ...G(o), ...(e ? { expo: { inst: e, rijen: [rij(o)] } } : {}) }, kaartInst, bez: { instellingen: { knoppen: [{ soort: 'expo', id: '' }] }, wegen: [] } });
+    const m = (o, e, i) => maakGegevens({ planNaam: 'T', iconen: iconenKaart([]), grond: { og: null, bomen: [] }, gegevens: { ...G(o), ...(e ? { expo: { inst: e, rijen: [rij(o)] } } : {}) }, kaartInst, bez: { instellingen: { knoppen: [{ soort: 'expo', id: '' }], ...i } } });
     const g = m(); expect(JSON.stringify(g)).not.toMatch(/Geheim|geheim|ffffffff|goedgekeurd|"items"/); expect(g.expo.naam.nl).toBe('Expozone'); expect(g.plekken[0]).toMatchObject({ id: 'stand-s1', nr: '7', naam: { nl: 'Belgian Cycling' }, web: 'https://belgiancycling.be/', zoek: ['vergunning'] });
-    expect(g.fotos).toEqual([LOGO]); expect(g.knoppen).toHaveLength(1); expect(m({ op_kaart: false }).knoppen).toHaveLength(0); expect(m({}, { zicht: 'niet' }).plekken).toHaveLength(0);
+    expect(g.fotos).toEqual([LOGO]); expect(g.knoppen).toHaveLength(1); expect(m({ op_kaart: false }).knoppen).toHaveLength(0); expect(m({}, { zicht: 'niet' }).plekken).toHaveLength(0); const zonder = m({}, null, { expo: false }); expect(zonder.plekken).toHaveLength(0); expect(zonder.expo).toBeUndefined(); expect(zonder.knoppen).toHaveLength(0);
     expect(zoekIn(g, 'vergunning', 'nl')[0].id).toBe('stand-s1'); expect(zoekIn(g, 'expozone', 'nl')[0].soort).toBe('expo');
   });
 });

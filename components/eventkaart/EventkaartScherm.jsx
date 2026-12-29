@@ -1,6 +1,6 @@
 'use client';
 
-// Event- en bezoekerskaart: Drukkaart, Wandelwegen en Bezoekerskaart van één plan.
+// Event- en bezoekerskaart van één plan: drukkaarten, wandelwegen, standhouders en de digitale kaarten.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { laadPlanData } from '../maps/planLaden';
@@ -8,7 +8,7 @@ import { wieBenIk, magSchrijven, foutTekst } from '../maps/db';
 import { AppDialogen, bevestig, vraagTekst } from '../maps/dialoog';
 import { hoofdParcours } from '../maps/parcoursrol';
 import { planStart } from '../maps/merk';
-import { lijstKaarten, maakKaart, bewaarKaart, wisKaart, haalBezoekers, bewaarBezoekers, haalEigenIconen, haalExpo, maakExpo, bewaarExpo, lijstStanden, bewaarStand } from './opslag';
+import { lijstKaarten, maakKaart, bewaarKaart, wisKaart, lijstBezoekers, bewaarBezoekers, lijstPublicaties, haalWegen, maakWegen, bewaarWegen, haalMeldingen, haalEigenIconen, haalExpo, maakExpo, bewaarExpo, lijstStanden, bewaarStand } from './opslag';
 import { metStandaard } from './instellingen';
 import { passend } from './projectie';
 import { iconenKaart, registreerLettertypen } from './motor';
@@ -42,15 +42,18 @@ export function useBewaren(rij, zetRij, bewaar) {
 }
 
 export default function EventkaartScherm({ planId }) {
-  const [d, setD] = useState(null); const [fout, setFout] = useState(''); const [tab, setTab] = useState('druk'); const [kaarten, setKaarten] = useState([]); const [kies, setKies] = useState(null); const [bez, setBez] = useState(null); const [eigen, setEigen] = useState([]); const [profiel, setProfiel] = useState(null); const [herlaad, setHerlaad] = useState(0); const [expoRij, setExpoRij] = useState(null); const [standen, setStanden] = useState([]); const [standSel, setStandSel] = useState(null);
+  const [d, setD] = useState(null); const [fout, setFout] = useState(''); const [tab, setTab] = useState('druk'); const [kaarten, setKaarten] = useState([]); const [kies, setKies] = useState(null); const [bezs, setBezs] = useState([]); const [kiesBez, setKiesBez] = useState(null); const [pubs, setPubs] = useState([]); const [wegenRij, setWegenRij] = useState(null); const [meldRij, setMeldRij] = useState(null); const [eigen, setEigen] = useState([]); const [profiel, setProfiel] = useState(null); const [herlaad, setHerlaad] = useState(0); const [expoRij, setExpoRij] = useState(null); const [standen, setStanden] = useState([]); const [standSel, setStandSel] = useState(null);
   const laad = useCallback(async () => {
-    try { const [p, plan, k, b, x, st] = await Promise.all([wieBenIk(), laadPlanData(planId), lijstKaarten(planId), haalBezoekers(planId), haalExpo(planId), lijstStanden(planId)]); setExpoRij(x); setStanden(st); const ic = await haalEigenIconen(plan.plan.organisatie_id); registreerLettertypen(ic); setProfiel(p); setEigen(ic); setKaarten(k); setBez(b); setKies((x) => (k.some((q) => q.id === x) ? x : k[0]?.id || null)); setD(plan); document.title = `Eventkaart · ${plan.plan.naam}`; }
+    try { const [p, plan, k, b, x, st, pb, w, m] = await Promise.all([wieBenIk(), laadPlanData(planId), lijstKaarten(planId), lijstBezoekers(planId), haalExpo(planId), lijstStanden(planId), lijstPublicaties(planId), haalWegen(planId), haalMeldingen(planId)]); setPubs(pb); setWegenRij(w); setMeldRij(m); setExpoRij(x); setStanden(st); const ic = await haalEigenIconen(plan.plan.organisatie_id); registreerLettertypen(ic); setProfiel(p); setEigen(ic); setKaarten(k); setBezs(b); setKiesBez((x) => (b.some((q) => q.id === x) ? x : b[0]?.id || null)); setKies((x) => (k.some((q) => q.id === x) ? x : k[0]?.id || null)); setD(plan); document.title = `Eventkaart · ${plan.plan.naam}`; }
     catch (e) { setFout(foutTekst(e)); }
   }, [planId]);
   useEffect(() => { laad(); const t = new URLSearchParams(window.location.search).get('tab'); if (['druk', 'wegen', 'standen', 'bezoekers'].includes(t)) setTab(t); }, [laad]);
   const naarTab = (t) => { setTab(t); const u = new URL(window.location.href); u.searchParams.set('tab', t); window.history.replaceState(null, '', u); };
   const schrijven = magSchrijven(profiel); const kaart = kaarten.find((k) => k.id === kies) || null; const zetKaart = useCallback((n) => setKaarten((l) => l.map((k) => (k.id === n.id ? n : k))), []);
   const iconen = useMemo(() => iconenKaart(eigen), [eigen]); const gegevens = useMemo(() => (d ? { items: d.items, elementen: d.elementenMap, iconen, expo: { inst: expoRij?.instellingen, rijen: standen } } : null), [d, iconen, expoRij?.instellingen, standen]);
+  const bez = bezs.find((b) => b.id === kiesBez) || null; const setBez = useCallback((n) => setBezs((l) => l.map((b) => (b.id === n.id ? n : b))), []); const setPub = useCallback((n) => setPubs((l) => [...l.filter((x) => x.kaart_id !== n.kaart_id), n]), []);
+  const voegBezToe = (n) => { setBezs((l) => [...l, n]); setKiesBez(n.id); }; const haalBezWeg = (id) => { const l = bezs.filter((b) => b.id !== id); setBezs(l); setPubs((q) => q.filter((x) => x.kaart_id !== id)); setKiesBez(l[0]?.id || null); };
+  useEffect(() => { if (d && schrijven && tab === 'wegen' && bez && !wegenRij) maakWegen(planId).then(setWegenRij).catch((e) => setFout(foutTekst(e))); }, [d, schrijven, tab, bez, wegenRij, planId]);
   // De instellingen van de expozone bestaan pas zodra iemand ze nodig heeft.
   useEffect(() => { if (d && schrijven && tab === 'standen' && !expoRij) maakExpo(planId).then(setExpoRij).catch((e) => setFout(foutTekst(e))); }, [d, schrijven, tab, expoRij, planId]);
   const wijzigEigen = (nieuw, weg = null) => setEigen((l) => { const n = new Map(l.map((x) => [x.sleutel, x])); nieuw.forEach((x) => n.set(x.sleutel, x)); if (weg) n.delete(weg); const uit = [...n.values()]; registreerLettertypen(uit); return uit; });
@@ -61,30 +64,32 @@ export default function EventkaartScherm({ planId }) {
       const k = await maakKaart(planId, naam.trim().slice(0, 120), inst); setKaarten((l) => [...l, k]); setKies(k.id); naarTab('druk');
     } catch (e) { setFout(foutTekst(e)); }
   };
-  const verwijder = async () => { if (!kaart || !await bevestig(`"${kaart.naam}" verwijderen? Dit kan je niet ongedaan maken.${bez?.drukkaart_id === kaart.id ? ' De bezoekerskaart gebruikt deze kaart als ondergrond; wat online staat, blijft staan.' : ''}`, { ok: 'Verwijderen', gevaar: true })) return; try { await wisKaart(kaart.id); const l = kaarten.filter((k) => k.id !== kaart.id); setKaarten(l); setKies(l[0]?.id || null); } catch (e) { setFout(foutTekst(e)); } };
-  const bewaarK = useBewaren(kaart, zetKaart, bewaarKaart); const bewaarB = useBewaren(bez, setBez, bewaarBezoekers);
+  const gebruikt = bezs.filter((b) => b.drukkaart_id === kaart?.id).map((b) => b.naam);
+  const verwijder = async () => { if (!kaart || !await bevestig(`"${kaart.naam}" verwijderen? Dit kan je niet ongedaan maken.${gebruikt.length ? ` Digitale kaarten met deze ondergrond: ${gebruikt.join(', ')}. Wat online staat, blijft staan.` : ''}`, { ok: 'Verwijderen', gevaar: true })) return; try { await wisKaart(kaart.id); const l = kaarten.filter((k) => k.id !== kaart.id); setKaarten(l); setKies(l[0]?.id || null); } catch (e) { setFout(foutTekst(e)); } };
+  const bewaarK = useBewaren(kaart, zetKaart, bewaarKaart); const bewaarB = useBewaren(bez, setBez, bewaarBezoekers); const bewaarW = useBewaren(wegenRij, setWegenRij, bewaarWegen); const nuB = async () => { await bewaarW.nu(); await bewaarE.nu(); await bewaarS.nu(); return bewaarB.nu(); };
   // Wat je intussen verder typte, blijft staan: van de bewaarde rij nemen we enkel het versienummer over.
-  const naBewaren = useCallback((n) => setStanden((l) => l.map((x) => (x.id === n.id ? { ...x, rev: n.rev, updated_at: n.updated_at } : x))), []); const naExpo = useCallback((n) => setExpoRij((x) => (x ? { ...x, rev: n.rev } : n)), []); const bewaarS = useBewaren(standen.find((x) => x.id === standSel) || null, naBewaren, bewaarStand); const bewaarE = useBewaren(expoRij, naExpo, bewaarExpo);
+  const naBewaren = useCallback((n) => setStanden((l) => l.map((x) => (x.id === n.id ? { ...x, rev: n.rev, updated_at: n.updated_at } : x))), []); const naExpo = useCallback((n) => setExpoRij((x) => (x ? { ...x, rev: n.rev, updated_at: n.updated_at } : n)), []); const bewaarS = useBewaren(standen.find((x) => x.id === standSel) || null, naBewaren, bewaarStand); const bewaarE = useBewaren(expoRij, naExpo, bewaarExpo);
   const botst = async (b) => { b.reset(); setStandSel(null); await laad(); setHerlaad((n) => n + 1); };
   if (fout && !d) return <div className="fm ek-start"><p>{fout}</p><button type="button" className="fm-knop zwart" onClick={() => { setFout(''); laad(); }}>Opnieuw</button></div>;
   if (!d) return <div className="fm ek-start"><p>Kaart laden…</p></div>;
-  const b = tab === 'druk' ? bewaarK : tab === 'standen' ? (standSel ? bewaarS : bewaarE) : bewaarB; const p = { d, gegevens, iconen, schrijven, orgId: d.plan.organisatie_id, onEigen: wijzigEigen, eigen, planId };
+  const b = tab === 'druk' ? bewaarK : tab === 'standen' ? (standSel ? bewaarS : bewaarE) : tab === 'wegen' ? bewaarW : bewaarB; const p = { d, gegevens, iconen, schrijven, orgId: d.plan.organisatie_id, onEigen: wijzigEigen, eigen, planId };
   return (
     <div className="fm ek">
       <AppDialogen />
       <header className="ek-kop">
         <Link className="ek-terug" href={planStart(planId)} aria-label="Terug naar het plan">←</Link><div className="ek-naam"><strong>Eventkaart</strong><small>{d.plan.naam}</small></div>
-        <nav className="fm-segment" aria-label="Onderdelen">{[['druk', 'Drukkaart'], ['wegen', 'Wandelwegen'], ['standen', 'Standhouders'], ['bezoekers', 'Bezoekerskaart']].map(([id, n]) => <button key={id} type="button" className={tab === id ? 'aan' : ''} aria-pressed={tab === id} onClick={() => naarTab(id)}>{n}</button>)}</nav>
+        <nav className="fm-segment" aria-label="Onderdelen">{[['druk', 'Drukkaart'], ['wegen', 'Wandelwegen'], ['standen', 'Standhouders'], ['bezoekers', 'Digitale kaarten']].map(([id, n]) => <button key={id} type="button" className={tab === id ? 'aan' : ''} aria-pressed={tab === id} onClick={() => naarTab(id)}>{n}</button>)}</nav>
         {tab === 'druk' && kaarten.length > 0 && <select aria-label="Kaart" value={kies || ''} onChange={(e) => setKies(e.target.value)}>{kaarten.map((k) => <option key={k.id} value={k.id}>{k.naam}</option>)}</select>}
         {tab === 'druk' && schrijven && <button type="button" className="fm-knop" onClick={() => nieuw()}>Nieuwe kaart</button>}
+        {tab === 'wegen' && bezs.length > 1 && <select aria-label="Toon de plekken van" title="Toon de plekken van" value={kiesBez || ''} onChange={(e) => setKiesBez(e.target.value)}>{bezs.map((b) => <option key={b.id} value={b.id}>{b.naam}</option>)}</select>}
         <span className="ek-status" role="status">{b.status === 'botsing' ? <>Een collega heeft dit intussen gewijzigd. <button type="button" className="fm-knop klein" onClick={() => botst(b)}>Nieuwste laden</button></> : b.status || (!schrijven ? 'Alleen lezen' : '')}</span>
       </header>
       {fout && <div className="ek-foutbalk">{fout}<button type="button" className="fm-knop klein" onClick={() => setFout('')}>Sluiten</button></div>}
       {!kaart ? <div className="ek-start"><strong>Nog geen eventkaart bij dit plan</strong><p>Maak eerst een kaart. Ze start met het parcours en een uitsnede die past; daarna kies je zelf wat erop komt.</p>{schrijven && <button type="button" className="fm-knop zwart" onClick={() => nieuw()}>Kaart maken</button>}</div>
-        : tab === 'druk' ? <Drukkaart key={`${kaart.id}-${herlaad}`} kaart={kaart} zet={bewaarK.zet} wegen={bez?.wegen} onKopie={() => nieuw(kaart)} onWis={verwijder} {...p} />
-          : tab === 'wegen' ? <Wandelwegen key={herlaad} bez={bez} setBez={setBez} zet={bewaarB.zet} kaarten={kaarten} {...p} />
-            : tab === 'standen' ? <Standhouders key={herlaad} kaart={kaart} bez={bez} expoRij={expoRij} setExpoRij={setExpoRij} zetExpo={bewaarE.zet} standen={standen} setStanden={setStanden} zetStand={bewaarS.zet} wachtStand={bewaarS.nu} sel={standSel} setSel={setStandSel} naarBezoekers={() => naarTab('bezoekers')} {...p} />
-            : <Bezoekers key={herlaad} bez={bez} setBez={setBez} zet={bewaarB.zet} nu={bewaarB.nu} kaarten={kaarten} naarWegen={() => naarTab('wegen')} {...p} />}
+        : tab === 'druk' ? <Drukkaart key={`${kaart.id}-${herlaad}`} kaart={kaart} zet={bewaarK.zet} wegen={wegenRij?.wegen} onKopie={() => nieuw(kaart)} onWis={verwijder} {...p} />
+          : tab === 'wegen' ? <Wandelwegen key={herlaad} bez={bez} wegenRij={wegenRij} voegToe={voegBezToe} zet={bewaarW.zet} kaarten={kaarten} {...p} />
+            : tab === 'standen' ? <Standhouders key={herlaad} kaart={kaart} bez={bezs[0] || null} bezs={bezs} expoRij={expoRij} setExpoRij={setExpoRij} zetExpo={bewaarE.zet} standen={standen} setStanden={setStanden} zetStand={bewaarS.zet} wachtStand={bewaarS.nu} sel={standSel} setSel={setStandSel} naarBezoekers={() => naarTab('bezoekers')} {...p} />
+            : <Bezoekers key={`${herlaad}-${kiesBez}`} bezs={bezs} bez={bez} setBez={setBez} kiesBez={setKiesBez} voegToe={voegBezToe} haalWeg={haalBezWeg} pubs={pubs} setPub={setPub} wegenRij={wegenRij} meldRij={meldRij} setMeldRij={setMeldRij} expoRij={expoRij} standen={standen} zet={bewaarB.zet} nu={nuB} kaarten={kaarten} naarWegen={() => naarTab('wegen')} {...p} />}
     </div>
   );
 }

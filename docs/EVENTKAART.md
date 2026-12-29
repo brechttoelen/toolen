@@ -1,6 +1,6 @@
 # Event- en bezoekerskaart (module `eventkaart`)
 
-Route `/maps/<plan>/kaart`, met drie tabs. Openen via Exporteren › Event- en bezoekerskaart. Code in `components/eventkaart/`.
+Route `/maps/<plan>/kaart`, met vier tabs: Drukkaart, Wandelwegen, Standhouders en Digitale kaarten. Openen via Exporteren › Event- en bezoekerskaart. Code in `components/eventkaart/`.
 
 - **Drukkaart**: gestileerde vectorkaart. Kies elementen uit het plan (per laag, soort of los), icoon, kleur, naam per taal. Export als PDF (RGB of CMYK, afloop, snijtekens, tekst als contour) en SVG met lagen voor Illustrator.
   - **Kiezen op de kaart** (`Kiezen.jsx`): alles uit het plan ligt licht over het blad, blauw staat al op de kaart. Tik iets aan en neem dit item, alles van die soort of de hele laag mee.
@@ -8,8 +8,8 @@ Route `/maps/<plan>/kaart`, met drie tabs. Openen via Exporteren › Event- en b
   - **Lijn- en vlakstijlen** (`lijnstijl.js`): alle patronen zijn paden in mm. `lijnVoorstel` geeft een nieuwe lijn meteen een stijl; hekwerk kent er twee: Heras en alle andere hekken.
   - **Zones** (`inst.zones`): zelf getekend, met naar keuze de structuren uit het plan die erin staan. `digitaal: false` houdt een zone van de bezoekerskaart.
   - Wat buiten het blad valt, wordt niet getekend en komt niet in de legende.
-- **Wandelwegen**: zelf getekende wegen, trappen apart. Controle op losse delen, plekken zonder weg en plekken die zonder trappen niet te bereiken zijn.
-- **Bezoekerskaart**: per soort Altijd, Bij inzoomen, Enkel zoeken of Niet; per plek naam, tekst, foto, uren; knoppen (max. 6), programma, infopagina's, meldingen, QR-code. Pas publiek na "Online zetten".
+- **Wandelwegen**: één keer per plan, voor alle digitale kaarten. Zelf getekende wegen, trappen apart. Controle op losse delen, plekken zonder weg en plekken die zonder trappen niet te bereiken zijn.
+- **Digitale kaarten**: één per doelgroep (bezoekers, VIP, pers, ...). Per kaart, per soort Altijd, Bij inzoomen, Enkel zoeken of Niet; per plek naam, tekst, foto, uren; knoppen (max. 6), programma, infopagina's, meldingen, QR-code. Pas publiek na "Online zetten".
 
 ## Opbouw
 - `scene.js` maakt één lijst vormen in mm. Dezelfde lijst gaat naar scherm, SVG, PDF (`uitvoer.js`) en gsm (`publiek/kaart.js`).
@@ -18,12 +18,19 @@ Route `/maps/<plan>/kaart`, met drie tabs. Openen via Exporteren › Event- en b
 - `publicatie.js` bepaalt wat online gaat. Wat daar niet uitdrukkelijk in staat, gaat niet mee (test: "wat online gaat").
 - `publiek/`: de app van de bezoeker, zonder React. `scripts/bezoekersapp.mjs` bundelt ze vóór elke bouw naar `public/m/bezoeker.js` en `.css` (niet in git).
 - Publieke adressen `/k/<adres>` (buiten de middleware): pagina, `nu.json` (versie en meldingen, 20 s in het CDN), `kaart-<versie>.json` (voor altijd), foto's en zoekwoorden. `/k/sw.js` bewaart de kaart op de gsm. `/k/voorbeeld` is het voorbeeld in het instelscherm.
-- Databank: `db/0134_eventkaart.sql`. Bewaren gebeurt met `rev`: bij een botsing met een collega wordt niets overschreven.
+- Databank: `db/0134_eventkaart.sql`, `0136_kaarten_per_doelgroep.sql`. Bewaren gebeurt met `rev`: bij een botsing met een collega wordt niets overschreven.
 
 ## Afspraken
 - De repo is openbaar: eigen iconen en lettertypen van klanten horen in de databank (Iconenbibliotheek › Iconen toevoegen: SVG, AI, PDF of set), niet in git.
 - Iconen op één kaart zijn altijd even groot. Bomen enkel in getekende zones.
 - De plaats van de bezoeker verlaat de gsm niet; zoekwoorden worden anoniem geteld.
+
+## Meerdere digitale kaarten
+- Per kaart (`bezoekerskaarten`): naam, adres, drukkaart als ondergrond, plekken, teksten, knoppen, programma, toegangscode. Per plan: `wandelwegen`, `kaart_meldingen` en de standhouders.
+- Een melding heeft `kaarten: null` (alle) of een lijst. `meldingenVan` in `lib/bezoekerskaart.ts` filtert op de server: een andere kaart krijgt ze nooit te zien.
+- **Toegangscode**: `POST /k/<adres>/open` kijkt na via `maps.kaart_open` (hoogstens 30 foute pogingen per 10 minuten per netwerk) en zet `toegang_sleutel` in een HttpOnly-cookie. Een andere code maakt een nieuwe sleutel. Elk antwoord van zo'n kaart is `private, no-store`. In een QR-code staat de code achter `#`, dus nooit in een serverlog.
+- Naam, adres en toegang werken meteen. Al de rest gaat pas online met een nieuwe versie; `verouderd` toont welke kaarten achterlopen en "Alles bijwerken" zet ze in één keer online.
+- Cache: Vercel bewaart een antwoord van een route enkel met `s-maxage`. `VOOR_ALTIJD` houdt het daarom vijf minuten in het netwerk en voor altijd op de gsm.
 
 ## Expozone en standhouders
 - Tabellen `expozones` (instellingen, categorieën, uiterste datum) en `standhouders` (0135). Scherm: tabblad Standhouders (`Standhouders.jsx`). Gedeelde regels in `stand.js`; Excel en CSV lezen in `rekenblad.js`.
