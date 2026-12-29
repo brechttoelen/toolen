@@ -96,3 +96,5 @@ Per weg (`wandelwegen.wegen[]`, scherm Aanpassen, met Shift meerdere tegelijk): 
 - **Naamplaatjes** klappen op de gsm pas open vanaf `plaatVanaf` (standaard zoom 5,5); daarvoor zie je het icoon.
 - Een tik op een tent zonder icoon en zonder eigen info gaat naar de zone eronder.
 
+- **Tik op de tent zelf** (`raak.js`): bij elk icoon gaat de getekende vorm mee waar het wijspunt in ligt (`plek.raak`, grondvorm plus
+  hoogte). Een tik daarop telt als een tik op het icoon. Horen er meer iconen bij dezelfde vorm, dan wint het dichtste wijspunt.
