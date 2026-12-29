@@ -2,6 +2,7 @@
 // zeildoek. De maten en de dakhoogte komen uit de tentbouwer (components/maps/tentbouw.js), dus wat daar wijzigt, wijzigt hier mee.
 import { isTentBouw, tentAssen, tentSegmenten, doekHoogte, sailOmtrek, sailPieken, stretchMasten, stretchPalen, dakSoort, standaardWandVan } from '../maps/tentbouw';
 import { padRecht } from './meetkunde';
+import { rechtsom } from './diepte';
 
 const dmp = (hex, f) => { const a = parseInt(hex.slice(1), 16); const b = 0x1b2430; const k = (s) => Math.round(((a >> s) & 255) * (1 - f) + ((b >> s) & 255) * f); return `#${((1 << 24) | (k(16) << 16) | (k(8) << 8) | k(0)).toString(16).slice(1)}`; };
 const ZON = [-0.52, -0.4, 0.755]; // van linksboven, y naar onder
@@ -18,7 +19,7 @@ export function tentVormen(it, el, { naar, k, op, kleur = null }) {
     if (n[1] * f + n[2] <= 0.001) return; const licht = n[0] * ZON[0] + n[1] * ZON[1] + n[2] * ZON[2]; const d = wand ? 0.13 + 0.13 * Math.max(0, -licht) : Math.min(0.34, Math.max(0, (0.8 - licht) * 0.42)); vlakken.push({ y: Math.max(...P.map((q) => q[1])), z: wand ? 1 : 0, kl: dmp(basis, Math.round(d * 40) / 40), p: P.map(S) }); };
   // Omtrek voor de schaduw en, bij gebogen of vrije vormen, de zijkant
   const rand = m.type === 'sail' ? sailOmtrek(m).slice(0, -1) : [[0, 0], [m.L, 0], [m.L, m.B], [0, m.B]]; const vrij = m.type === 'stretch' || m.type === 'sail'; const H = (x, y) => doekHoogte(m, t, Math.max(0, Math.min(m.L, x)), Math.max(0, Math.min(m.B, y)));
-  const sch = m.nok * op; const uit = [{ d: padRecht(rand.map(([x, y]) => { const g = G(x, y); return [g[0] * k + sch * 0.42, g[1] * k + sch * 0.3]; }), true), vul: '#000000', dekking: 0.13 }];
+  const sch = m.nok * op; const uit = [{ d: padRecht(rechtsom(rand.map(([x, y]) => { const g = G(x, y); return [g[0] * k + sch * 0.42, g[1] * k + sch * 0.3]; })), true), vul: '#000000', dekking: 0.13 }];
   // Dak
   if (vrij) { // Doek over masten: vlakken van de rand naar de dichtste mast, in twee stappen zodat het hol oploopt, en een ingesneden rand tussen de randpalen.
     const top = m.type === 'sail' ? sailPieken(m, t).map(([x, y]) => [x, y]) : stretchMasten(m, t).map((q) => [q.x, q.y]); const palen = m.type === 'sail' ? rand : stretchPalen(m, t).map((q) => [q.x, q.y]); const c = [m.L / 2, m.B / 2]; const om = palen.length > 3 ? palen.flatMap((p, i) => { const q = palen[(i + 1) % palen.length]; const h = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; const l = Math.hypot(c[0] - h[0], c[1] - h[1]) || 1; return [p, [h[0] + ((c[0] - h[0]) / l) * 0.45, h[1] + ((c[1] - h[1]) / l) * 0.45]]; }) : rand;
@@ -36,5 +37,5 @@ export function tentVormen(it, el, { naar, k, op, kleur = null }) {
   // Buren met dezelfde kleur worden één pad; een haarlijn in eigen kleur dicht de naden.
   for (const v of vlakken) { const d = padRecht(v.p, true); const l = uit[uit.length - 1]; if (l.vul === v.kl && !l.dekking) l.d += d; else uit.push({ d, vul: v.kl, lijn: v.kl, dikte: 0.05 }); }
   if (lijnen.length) uit.push({ d: lijnen.map((l) => padRecht(l, false)).join(''), lijn: dmp(doek(0), 0.24), dikte: 0.09 });
-  return { o: Math.max(...rand.map(([x, y]) => G(x, y)[1])) * k, v: uit };
+  return { o: Math.max(...rand.map(([x, y]) => G(x, y)[1])) * k, ring: rand.map(([x, y]) => G(x, y).map((v) => v * k)), v: uit };
 }

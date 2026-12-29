@@ -10,6 +10,7 @@ import { heeftTentvorm, tentVormen } from './tentvorm';
 import { lijnVormen, vlakVormen } from './lijnstijl';
 import { tribuneVormen } from './tribune';
 import { itemsVanRegel, middenVan, itemNaam, punten } from './uitplan';
+import { vanAchterNaarVoor, metSchaduwOnder } from './diepte';
 
 const g2 = (n) => String(Math.round(n * 100) / 100);
 export function meng(hex, met, f) { const a = parseInt(hex.slice(1), 16); const b = parseInt(met.slice(1), 16); const k = (s) => Math.round(((a >> s) & 255) * (1 - f) + ((b >> s) & 255) * f); return `#${[16, 8, 0].map((s) => k(s).toString(16).padStart(2, '0')).join('')}`; }
@@ -75,7 +76,7 @@ export function maakScene(inst, ctx) {
   // Een structuur met hoogte. Tenten krijgen de vorm uit de tentbouwer, de rest een blok.
   const bouw = (it, ringen, kleur, { hoogte = 3, echt = true, doek = false, maal = 1.6, minst = 0.5 } = {}) => {
     const el = elementen.get?.(it.element_id); const tv = diepte && echt && heeftTentvorm(it, el) ? tentVormen(it, el, { naar: (c) => naar(m(c)), k: proj.k, op: proj.k * 0.31 * diepte * maal, kleur: doek ? null : kleur }) : null; if (tv) { tenten.push(tv); return; }
-    let R = ringen.map((q) => q.slice(0, -1).map(m).map(naar)); R = R.map((q, i) => ((opp(q) > 0) === (i === 0) ? q : q.slice().reverse())); tenten.push({ o: kaderVan(R)[3], v: blok(R, diepte ? Math.max(minst, hoogteMm(hoogte)) : 0, kleur) }); if (!diepte) tenten.push({ o: 1e6, v: [{ d: R.map((q) => padRecht(q, true)).join(''), lijn: donkerder(kleur, 0.35), dikte: 0.2 }] });
+    let R = ringen.map((q) => q.slice(0, -1).map(m).map(naar)); R = R.map((q, i) => ((opp(q) > 0) === (i === 0) ? q : q.slice().reverse())); tenten.push({ o: kaderVan(R)[3], ring: R[0], v: blok(R, diepte ? Math.max(minst, hoogteMm(hoogte)) : 0, kleur) }); if (!diepte) tenten.push({ o: 1e6, v: [{ d: R.map((q) => padRecht(q, true)).join(''), lijn: donkerder(kleur, 0.35), dikte: 0.2 }] });
   };
   // Standhouders: hun structuren krijgen de kleur van hun categorie, met een nummer erop.
   const X = inst.expo || {}; const standen = voor === 'gsm' || X.aan !== false ? standenVoor(ctx.expo, voor === 'gsm' ? 'gsm' : 'druk') : []; const vanStand = new Set(); const standOp = []; const alsIcoon = X.weergave !== 'nummers';
@@ -137,7 +138,7 @@ export function maakScene(inst, ctx) {
       for (let i = 0; i < n; i++) { const s0 = ((i + 0.5) * T) / n; let best = null; for (let j = -9; j <= 9; j++) { const s = s0 + j * 1.2; if (s < 4 || s > T - 4) continue; const p = langs(l, s).p; if (echt.some((q) => q.naast && Math.hypot(q.ax - p[0], q.ay - p[1]) < 3.2)) continue; const dr = Math.abs((((kant(s - 4) - kant(s + 4)) * 180) / Math.PI + 540) % 360 - 180) + Math.abs(j) * 0.6; if (!best || dr < best.dr) best = { dr, p, h: kant(s - 0.4) }; } if (!best) continue; const c = Math.cos(best.h) * f; const q = Math.sin(best.h) * f; const P = ([x, y]) => `${g2(best.p[0] + x * c - y * q)} ${g2(best.p[1] + x * q + y * c)}`; v.push({ d: `M${P([-0.8, -0.66])}L${P([0.3, 0])}L${P([-0.8, 0.66])}`, lijn: inst.parcours.pijlKleur, dikte: 0.46 * f, kap: 'round' }); } }
     laag('parcours', 'Parcours', v);
   }
-  if (tenten.length) laag('tenten', 'Tenten en constructies', tenten.sort((a, b) => a.o - b.o).flatMap((t) => t.v));
+  if (tenten.length) laag('tenten', 'Tenten en constructies', metSchaduwOnder(vanAchterNaarVoor(tenten)));
   // Iconen met hun wijzerlijntje, daarna de labels
   const lijnKl = inst.iconen.lijnKleur || accent; const lw = Number(inst.iconen.lijn) || 0; const ic = []; const lb = [];
   if (voor !== 'gsm') {
