@@ -15,6 +15,7 @@ import { itemsVanRegel, middenVan, itemNaam, punten } from './uitplan';
 import { meng } from './kleur';
 import { MIN, tekenVormen, vormVan } from './tekening';
 import { plaatjeMaat, plaatjeVormen, opIcoon } from './plaatje';
+import { voegSamen } from './groepen';
 import { brugAs, brugBouw, overBrug, zonderBrug, brugTeken, teken3d, zonderIcoon } from './brugbouw';
 import { padDelen, padVan, richting, vlonders, vloeren } from './hout';
 import { silhouetten, raakVormen } from './raak';
@@ -158,6 +159,7 @@ export function maakScene(inst, ctx) {
     V.forEach(({ r, v }, i) => { const P = evenwijdig(v.punten.map((q) => [q[0] * proj.k, q[1] * proj.k]), (i - (V.length - 1) / 2) * dk * 1.25); wandel.push(...lijnVormen([P], { stijl: 'vol', kleur: '#ffffff', dikte: dk * 1.6 }), ...lijnVormen([P], { stijl: 'vol', kleur: r.kleur, dikte: dk })); if (Wn.legende && tekstIn(r.naam, taal)) legende.push({ id: `route-${r.id}`, naam: tekstIn(r.naam, taal), icoon: null, vorm: 'lijn', kleur: r.kleur, stijl: 'vol' }); }); }
   if (og && toon.haltes) for (const h of og.haltes) { const a = naar(h.p); if (a[0] < 4 || a[1] < 4 || a[0] > B - 4 || a[1] > H - 4) continue; plekken.push({ sleutel: `halte:${h.naam}`, ax: a[0], ay: a[1], x: a[0], y: a[1], icoon: iconen.has('flcs-72') ? 'flcs-72' : 'basis-tram', kleur: accent, teken: '#ffffff', label: '', naast: false, halte: true, naam: h.naam }); }
   for (const x of inst.los) if (x.soort === 'icoon' && x.aan !== false) { const q0 = proj.mm(x.ll); const a = x.wijst ? proj.mm(x.wijst) : q0; plekken.push({ sleutel: `los:${x.id}`, wijs: !!x.wijst, los: x, ax: a[0], ay: a[1], x: q0[0], y: q0[1], icoon: x.icoon, kleur: x.kleur, teken: x.teken || '#ffffff', plaatje: !!x.plaatje, tekstkleur: x.tekstkleur, label: tekstIn(x.label, taal) || (x.plaatje ? tekstIn(x.naam, taal) : ''), naast: x.plaatsing === 'naast', vast: !!(x.wijst || x.vast) }); const n = (x.plaatje && tekstIn(x.groep, taal)) || tekstIn(x.naam, taal); if (n && x.legende !== false && !legende.some((q) => q.naam === n)) legende.push({ id: `los:${x.id}`, naam: n, icoon: x.icoon, kleur: x.kleur, teken: x.teken || '#ffffff', vorm: 'icoon' }); }
+  if (voor !== 'gsm' && inst.groepDruk === 'samen') { const n = voegSamen(inst, plekken, taal); plekken.splice(0, plekken.length, ...n); }
   // Op de gsm komen er plekken bij die niet op de drukkaart staan. Die mogen niets opzij duwen: de kaart blijft gelijk.
   const echt = voor === 'gsm' ? plekken.filter((p) => !p.stand && !p.brug3d && !p.regel?.stil && !(p.expo && (X.aan === false || !alsIcoon))) : plekken;
   // Naamplaatjes: de naam zit in het icoon zelf, dus geen los label meer.

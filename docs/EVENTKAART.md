@@ -124,3 +124,7 @@ Het parcours volgt op een rennersbrug de as van de stelling (`brugAs`, `overBrug
 ## Tegelijk aan dezelfde drukkaart
 
 Bewaart iemand anders intussen dezelfde drukkaart, dan voegt `useBewaren` de twee standen samen (`samenvoegen.js`, `drieweg`): wat maar één van beide wijzigde komt mee, en bij exact hetzelfde veld telt wat op het scherm staat. Er is dus geen keuze meer tussen "Nieuwste laden" en je eigen werk. "Terug" begint daarna opnieuw. Bij wandelwegen, standhouders en digitale kaarten blijft de melding bestaan.
+
+## Groepen
+
+`groepen.js`: plekken die dicht bij elkaar liggen onder één icoon (`inst.groepen`: naam, icoon, `leden` als sleutels van plekken). Digitaal staat er een icoon met het aantal; een tik zoomt in, toont de plekken en een lijst (`publiek/app.js`, `openGroep`). Geen vlak of omtrek: dat wil Brecht niet. Zoeken op een plek in een groep opent die meteen. Per digitale kaart kan een groep afzonderlijk staan (`bezoek.groepen[id] = 'apart'`). Op de drukkaart kiest `groepDruk` per export tussen afzonderlijk en samen; het groepsplaatje is te verslepen (`schuif['groep:<id>']`). Het paneel stelt zelf iconen met hetzelfde beeld binnen 80 m voor. Let op: twee bestanden mogen nooit enkel in hoofdletters verschillen.
