@@ -25,7 +25,9 @@ export const LIJNSTIJLEN = {
   pijlen: { naam: 'Lijn met pijlen', lagen: [['w', 1.45], ['k', 1]], merk: ['>', 6, 0.62, 'w'] },
   spoor: { naam: 'Zwart-wit spoor', lagen: [['k', 1], ['w', 0.57, [1.5, 1.5]]] },
 };
-export const VLAKSTIJLEN = { effen: 'Effen', gearceerd: 'Gearceerd', rijen: 'Tribune met stoeltjes', plat: 'Rijen', hout: 'Houten planken', rand: 'Enkel een rand' };
+// Zit- en staantribune hebben dezelfde opbouw; enkel wat op de treden staat verschilt.
+export const isTribune = (s) => s === 'rijen' || s === 'staan'; export const BEUGEL = { rijen: 'Stoeltjes', staan: 'Leunbeugels' };
+export const VLAKSTIJLEN = { effen: 'Effen', gearceerd: 'Gearceerd', rijen: 'Tribune met stoeltjes', staan: 'Staantribune', plat: 'Rijen', hout: 'Houten planken', rand: 'Enkel een rand' };
 
 function merken(l, [soort, om, maat], d) {
   const T = lengteVan(l); const n = Math.max(soort === 'o' ? 1 : 0, Math.round(T / (om * d))); const uit = []; const z = maat * d; if (!n) return '';
@@ -41,6 +43,6 @@ export function lijnVormen(lijnen, { stijl = 'vol', kleur = '#211e2e', dikte = 0
 // ringen in mm.
 export function vlakVormen(ringen, { stijl = 'effen', vul = '#ffffff', arceer = '#da3649', dekking = 1, tussen = 1.7, lijn = null, lijnStijl = 'vol', dikte = 0.4, plank = 0.9, dwars = false } = {}) {
   const d = ringen.map((r) => padRecht(r, true)).join(''); const uit = []; if (stijl === 'hout') uit.push(...houtVormen(ringen, { vul, dekking, breed: plank, dwars })); else if (stijl !== 'rand') uit.push({ d, vul, dekking, even: true });
-  const rij = stijl === 'rijen' || stijl === 'plat'; if (stijl === 'gearceerd' || rij) { const [a, b, c, e] = kaderVan(ringen); const mx = (a + c) / 2; const my = (b + e) / 2; const R = Math.hypot(c - a, e - b) / 2 + 2; let h = -Math.PI / 4; if (rij) { let best = 0; const r = ringen[0]; for (let i = 0; i < r.length; i++) { const q = r[(i + 1) % r.length]; const l = Math.hypot(q[0] - r[i][0], q[1] - r[i][1]); if (l > best) { best = l; h = Math.atan2(q[1] - r[i][1], q[0] - r[i][0]); } } } const co = Math.cos(h); const s = Math.sin(h); const st = Math.max(0.4, tussen); let D = ''; for (let y = -R; y <= R; y += st) D += `M${g(mx - R * co - y * s)} ${g(my - R * s + y * co)}L${g(mx + R * co - y * s)} ${g(my + R * s + y * co)}`; uit.push({ klip: d, vormen: [{ d: D, lijn: arceer, dikte: rij ? (stijl === 'rijen' ? 0.4 : 0.18) : st * 0.34, ...(stijl === 'rijen' ? { streep: [0.45, 0.25] } : {}) }] }); }
+  const rij = isTribune(stijl) || stijl === 'plat'; if (stijl === 'gearceerd' || rij) { const [a, b, c, e] = kaderVan(ringen); const mx = (a + c) / 2; const my = (b + e) / 2; const R = Math.hypot(c - a, e - b) / 2 + 2; let h = -Math.PI / 4; if (rij) { let best = 0; const r = ringen[0]; for (let i = 0; i < r.length; i++) { const q = r[(i + 1) % r.length]; const l = Math.hypot(q[0] - r[i][0], q[1] - r[i][1]); if (l > best) { best = l; h = Math.atan2(q[1] - r[i][1], q[0] - r[i][0]); } } } const co = Math.cos(h); const s = Math.sin(h); const st = Math.max(0.4, tussen); let D = ''; for (let y = -R; y <= R; y += st) D += `M${g(mx - R * co - y * s)} ${g(my - R * s + y * co)}L${g(mx + R * co - y * s)} ${g(my + R * s + y * co)}`; uit.push({ klip: d, vormen: [{ d: D, lijn: arceer, dikte: rij ? (stijl === 'rijen' ? 0.4 : 0.18) : st * 0.34, ...(stijl === 'rijen' ? { streep: [0.45, 0.25] } : stijl === 'staan' ? { streep: [1.6, 0.8] } : {}) }] }); }
   if (lijn && dikte > 0) uit.push(...lijnVormen(ringen, { stijl: lijnStijl, kleur: lijn, dikte, dicht: true })); return uit;
 }

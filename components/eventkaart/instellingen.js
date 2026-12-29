@@ -59,6 +59,7 @@ export const ZONESOORTEN = {
   eten: { naam: 'Eet- en drankplein', naamVelden: { nl: 'Eten en drinken', fr: 'Restauration', en: 'Food and drinks', de: 'Essen und Trinken' }, vlakStijl: 'effen', vul: '#fbd9b8', lijn: '#e87500' },
   fanzone: { naam: 'Fanzone', naamVelden: { nl: 'Fanzone', fr: 'Fanzone', en: 'Fan zone', de: 'Fanzone' }, vlakStijl: 'rand', vul: '#fbeea0', lijn: '#e0bf12', structuren: true },
   tribune: { naam: 'Tribune', naamVelden: { nl: 'Tribune', fr: 'Tribune', en: 'Grandstand', de: 'Tribüne' }, vlakStijl: 'rijen', vul: '#ffffff', arceerKleur: '#211e2e', lijn: '#211e2e' },
+  staantribune: { naam: 'Staantribune', naamVelden: { nl: 'Staantribune', fr: 'Tribune debout', en: 'Standing area', de: 'Stehtribüne' }, vlakStijl: 'staan', vul: '#ffffff', arceerKleur: '#211e2e', lijn: '#211e2e' },
   parking: { naam: 'Parking', naamVelden: { nl: 'Parking', fr: 'Parking', en: 'Parking', de: 'Parkplatz' }, vlakStijl: 'effen', vul: '#dbe8f6', lijn: '#1385c7' },
   terrein: { naam: 'Rand van het terrein', naamVelden: { nl: 'Eventterrein', fr: 'Site de l’événement', en: 'Event site', de: 'Eventgelände' }, vlakStijl: 'rand', lijn: '#124c8c', lijnStijl: 'streeppunt', dikte: 0.8, label: false },
 };
