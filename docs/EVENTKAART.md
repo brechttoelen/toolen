@@ -106,3 +106,5 @@ Per weg (`wandelwegen.wegen[]`, scherm Aanpassen, met Shift meerdere tegelijk): 
 - Een getekend gebouw kan ook op een eerder getekend gebouw staan (volgorde in de lijst), zoals een daklicht op een hal.
 - Vulling **Staantribune** (`staan`): zelfde opbouw als de tribune met stoeltjes, met bredere treden en leunbeugels. Ook als soort zone. `isTribune` in lijnstijl.js geldt voor beide.
 - Kaartje van een plek op de gsm: één hoofdknop "Navigeer", enkel voor op het terrein. Google Maps en "Alles tonen" zijn weg (vraag van Brecht, 29 dec). Buiten het terrein volgt een melding.
+- **Vlonders en platen** (`padVan`, `padDelen`, `vlonders` in hout.js): een lijn met lijnstijl Planken, of een regel met Houten planken, krijgt de echte
+  breedte uit het plan (plaatmaat × rijen). Aansluitende stukken worden één geheel met één rand; de planken volgen hun eigen pad. Uit te zetten met `echt: false`.

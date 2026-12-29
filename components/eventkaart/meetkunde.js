@@ -28,11 +28,11 @@ export function buffer(ringen, d, { scherp = false } = {}) {
   o.Execute(uit, d * S); return vanC(uit);
 }
 // Een lijn als strook met een breedte.
-export function strook(lijnen, breedte, { rond = true } = {}) {
+export function strook(lijnen, breedte, { rond = true, scherp = false } = {}) {
   const o = new ClipperLib.ClipperOffset(2.5, 4); const uit = new ClipperLib.Paths();
   const L = lijnen.filter((l) => l.length > 1).map((l) => l.map(([x, y]) => ({ X: Math.round(x * S), Y: Math.round(y * S) })));
   if (!L.length) return [];
-  o.AddPaths(L, JoinType.jtRound, rond ? EndType.etOpenRound : EndType.etOpenButt); o.Execute(uit, (breedte / 2) * S); return vanC(uit);
+  o.AddPaths(L, scherp ? JoinType.jtMiter : JoinType.jtRound, rond ? EndType.etOpenRound : EndType.etOpenButt); o.Execute(uit, (breedte / 2) * S); return vanC(uit);
 }
 // Openen en sluiten: smalle uitlopers en spleten weg.
 export const zacht = (r, d) => buffer(buffer(buffer(r, d), -2 * d), d);
