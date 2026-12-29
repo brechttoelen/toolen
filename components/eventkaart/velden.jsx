@@ -10,6 +10,11 @@ export function Getal({ label, waarde, onZet, min = -1e6, max = 1e6, stap = 1, u
   const klaar = (tekst) => { const v = parseFloat(String(tekst).replace(',', '.')); if (Number.isNaN(v)) { setT(toon(waarde)); return; } const q = Math.max(min, Math.min(max, v)); setT(toon(q)); if (q !== Number(waarde)) onZet(q); };
   return <label className="fm-veld">{label}{eenheid && ` (${eenheid})`}<input inputMode="decimal" value={t} disabled={uit} onChange={(e) => setT(e.target.value)} onBlur={(e) => klaar(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); klaar(t); } if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); klaar((parseFloat(t.replace(',', '.')) || 0) + (e.key === 'ArrowUp' ? stap : -stap) * (e.shiftKey ? 10 : 1)); } }} /></label>;
 }
+// Schuif: het getal loopt mee, bewaren gebeurt één keer, bij het loslaten.
+export function Schuif({ label, waarde, onZet, min = 0, max = 100, stap = 5, eenheid = '%', uit = false }) {
+  const [v, setV] = useState(waarde); useEffect(() => { setV(waarde); }, [waarde]); const klaar = () => { if (Number(v) !== Number(waarde)) onZet(Number(v)); };
+  return <label className="ek-schuif"><span>{label}</span><input type="range" min={min} max={max} step={stap} value={v} disabled={uit} onChange={(e) => setV(Number(e.target.value))} onPointerUp={klaar} onKeyUp={klaar} onBlur={klaar} /><output>{v} {eenheid}</output></label>;
+}
 export function Tekst({ label, waarde, onZet, uit = false, lang = false, plek = '' }) {
   const [t, setT] = useState(waarde || ''); useEffect(() => { setT(waarde || ''); }, [waarde]); const p = { value: t, disabled: uit, placeholder: plek, onChange: (e) => setT(e.target.value), onBlur: () => { if (t !== (waarde || '')) onZet(t); } };
   return <label className="fm-veld">{label}{lang ? <textarea rows={4} {...p} /> : <input {...p} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />}</label>;

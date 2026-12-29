@@ -12,7 +12,8 @@ export default function Snelmenu({ menu, onSluit, onDoe, onStijl, onWijs }) {
     <header><strong>{d.naam}</strong>{d.sub && d.sub !== d.naam && <small>{d.sub}</small>}</header>
     {(d.weg || d.stand) && <button type="button" role="menuitem" className="weg" onClick={() => onDoe(d, d.weg)}>Weghalen</button>}
     {d.alles && <button type="button" role="menuitem" onClick={() => onDoe(d, d.alles, true)}>{d.alles.tekst}</button>}
-    {(d.regel || d.los || d.gebied || d.parcours) && <button type="button" role="menuitem" onClick={() => onStijl(d)}>Aanpassen</button>}
+    {d.extra && <button type="button" role="menuitem" onClick={() => onDoe(d, d.extra)}>{d.extra.tekst}</button>}
+    {(d.regel || d.los || d.gebied || d.gebouw || d.parcours) && <button type="button" role="menuitem" onClick={() => onStijl(d)}>Aanpassen</button>}
     {ook.length > 0 && <><h5>Ook hier</h5>{ook.map((x) => <button key={x.sleutel} type="button" role="menuitem" onMouseEnter={() => onWijs(x)} onMouseLeave={() => onWijs(d)} onFocus={() => onWijs(x)} onBlur={() => onWijs(d)} onClick={() => onDoe(x, x.weg)}><span>{x.naam}</span><small>Weghalen</small></button>)}</>}
   </div>;
 }

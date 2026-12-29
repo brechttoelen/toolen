@@ -8,6 +8,10 @@ Route `/maps/<plan>/kaart`, met vier tabs: Drukkaart, Wandelwegen, Standhouders 
   - **Lijn- en vlakstijlen** (`lijnstijl.js`): alle patronen zijn paden in mm. `lijnVoorstel` geeft een nieuwe lijn meteen een stijl; hekwerk kent er twee: Heras en alle andere hekken.
   - **Zones** (`inst.zones`): zelf getekend, met naar keuze de structuren uit het plan die erin staan. `digitaal: false` houdt een zone van de bezoekerskaart.
   - **Rechtsklik** (`wegmenu.js`, `Snelmenu.jsx`; op een aanraakscherm lang drukken): weghalen wat er ligt, alles van die regel, of aanpassen. Elk doel is één wijziging, dus één stap ongedaan maken. Weghalen verandert enkel de kaart, nooit het plan.
+  - **Zones liggen onder gebouwen en bomen** (per zone om te keren met "Boven de gebouwen"). Hoekpunten klikken vast op gebouwen, andere zones en het parcours (`kleef.js`, Alt = niet). "Doorzichtig" is 100 min `dekking`.
+  - **Wijspunt**: het blauwe bolletje bij een gekozen icoon. `inst.wijs[sleutel]` in meter tegenover het item; een los icoon heeft `wijst`. Op de digitale kaart staat de plek op het wijspunt.
+  - **Namen verslepen**: zones `schuif['z:<id>']`, gebouwen `schuif['h:<id>']` (`herkenning[].naam`, `inKleur: false` = enkel een naam).
+  - **Bruggen** (`brug.js`): renners erover en publiek eronder, of een trap voor het publiek over het parcours. Uit de naam, anders uit de stelling (helling of trap). Een gemengde regel splits je in het paneel; rechtsklik zet één brug naar de andere soort. De gsm zegt "Onder de brug door" of "Trap over het parcours". Iconen `flcs-brug-*` uit de databank gaan voor op `basis-brug-*`.
   - Wat buiten het blad valt, wordt niet getekend en komt niet in de legende.
 - **Wandelwegen**: één keer per plan, voor alle digitale kaarten. Zelf getekende wegen, trappen apart. Controle op losse delen, plekken zonder weg en plekken die zonder trappen niet te bereiken zijn.
 - **Digitale kaarten**: één per doelgroep (bezoekers, VIP, pers, ...). Per kaart, per soort Altijd, Bij inzoomen, Enkel zoeken of Niet; per plek naam, tekst, foto, uren; knoppen (max. 6), programma, infopagina's, meldingen, QR-code. Pas publiek na "Online zetten".

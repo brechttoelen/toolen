@@ -22,7 +22,7 @@ export const STANDAARD = {
   ondergrond: { ...ONDERGROND_STANDAARD },
   toon: { zee: true, strand: true, groen: true, piste: true, water: true, wegen: true, spoor: true, haltes: false, gebouwen: true, bomen: true, straten: true },
   bomen: { zones: [], los: [], weg: [], grootte: 1 }, // zones: { id, ring: [[lng, lat]], wijze: 'gemeten' | 'vullen', afstand, grootte }
-  herkenning: [], // { id, ll, kleur, hoogte }
+  herkenning: [], // { id, ll, kleur, hoogte, naam, naamGrootte, inKleur }
   straten: { auto: 6, grootte: 2.8, keuze: {}, familie: 'montserrat', gewicht: 400 }, // keuze: naam → { aan, dx, dy, f }
   parcours: { aan: true, items: null, kleur: null, dikte: 2.1, rand: 0.62, randKleur: '#ffffff', glad: 2.2, uiteen: 7.6, sluit: 'auto', pijlen: true, pijlAfstand: 62, pijlGrootte: 1, pijlKleur: '#ffffff', omkeren: false },
   iconen: { maat: 8, ring: 0.55, ringKleur: '#ffffff', vorm: 'rond', lijn: 0.32, lijnKleur: null, afstand: 13, uiteen: 1.8, label: 3.5, labelGewicht: 700 },
@@ -31,6 +31,7 @@ export const STANDAARD = {
   wandel: { aan: false, stijl: 'stippen', kleur: '#124c8c', dikte: 1.1, legende: true }, // de getekende wandelwegen op de drukkaart
   expo: { aan: true, vlakken: true, nummers: true, maat: 5.5, hoogte: 3, lijst: true, titel: {}, kolommen: 2, tekst: 3.2, x: null, y: null }, // de standhouders op de drukkaart
   los: [], // losse iconen en teksten: { id, soort: 'icoon' | 'tekst', ll, ... }
+  wijs: {}, // sleutel → [dx, dy] in meter: waar het lijntje van een icoon naartoe wijst, tegenover het item zelf
   schuif: {}, // sleutel → [dx, dy] in mm (iconen), 'l:' + sleutel voor het label
   legende: { aan: true, x: null, y: null, b: 51, kolommen: 1, regel: 7.65, icoon: 5.7, tekst: 3.7, titel: '', vlak: '#ffffff', dekking: 1, hoek: 0, rand: 0, randKleur: '#124c8c', volgorde: [], parcours: false },
   titel: { aan: false, x: 14, y: 14, b: 112, boven: '', tekst: '', onder: '', vlak: '#ffffff', kleur: null, familie: 'barlowcondensed', grootte: 12, rand: 0, randKleur: '#124c8c' },
