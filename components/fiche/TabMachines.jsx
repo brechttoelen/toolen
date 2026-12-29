@@ -217,12 +217,12 @@ export default function TabMachines({ f, naar }) {
     const perWie = [...alles].sort((a, b) => a.wie.localeCompare(b.wie, 'nl') || a.rang - b.rang || a.machine.localeCompare(b.machine, 'nl'));
     const perMachine = [...alles].sort((a, b) => a.machine.localeCompare(b.machine, 'nl') || a.nummer.localeCompare(b.nummer) || a.rang - b.rang);
     // Per toestel zijn huurperiodes, met de afgemelde dagen ertussen op een eigen lijn.
-    const dagCel = (m, n) => { const c = canoniek(f.plan, m.anker, Number(m.dag) + n); return dagNaam(f.plan, c.anker, c.dag); };
+    const naast = (m, n) => { const c = canoniek(f.plan, m.anker, Number(m.dag) + n); return dagNaam(f.plan, c.anker, c.dag); };
     const park = soorten.flatMap((so) => so.eenheden.flatMap((e) => {
       const rs = e.perioden?.length ? e.perioden.map((p) => p.regel) : [e.regel]; const uit = [];
       rs.forEach((x, k) => {
         uit.push([so.naam, e.nummer, x?.lev?.naam || '', rs.length > 1 ? `Huurperiode ${k + 1}` : 'Huurperiode', x?.levering ? momentCel(f.plan, x.levering) : '', x?.ophaling ? momentCel(f.plan, x.ophaling) : '']);
-        const v = rs[k + 1]; if (v && x?.ophaling && v.levering) uit.push([so.naam, e.nummer, x?.lev?.naam || '', 'Afgemeld', dagCel(x.ophaling, 1), dagCel(v.levering, -1)]);
+        const v = rs[k + 1]; if (v && x?.ophaling && v.levering) uit.push([so.naam, e.nummer, x?.lev?.naam || '', 'Afgemeld', naast(x.ophaling, 1), naast(v.levering, -1)]);
       });
       return uit;
     }));
