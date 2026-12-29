@@ -1,6 +1,8 @@
 // Toevoegen uit het plan: alles in het plan gegroepeerd in soorten die een mens herkent, met wat er al op de kaart staat.
 // En: een keuze omzetten in regels van de kaart. Geen React, zodat alles los te testen is.
 import { bruikbaar, itemNaam, itemsVanRegel } from './uitplan';
+import { sleutels } from './brug';
+import { tekstIn } from './instellingen';
 
 // "Afvaleiland 2 × 240 L" en "Afvaleiland 3 × 240 L" zijn voor een kaart hetzelfde: maten en details vallen weg.
 export function stamNaam(naam) {
@@ -25,7 +27,8 @@ export function soortenLijst(items, lagen, elementen, op, vast = new Set()) {
 
 // Zet een keuze op de kaart. gekozen: de items van deze soort die erop moeten staan. volg: ook wat later in het plan bijkomt.
 // maak(naam, bron, items) geeft een nieuwe regel. Geeft de nieuwe regels terug, en wat er veranderde.
-export function pasKeuzeToe({ regels, items, op, soort, gekozen, volg, maak }) {
+// apart: een nieuwe regel maken, ook als er al een van deze soort staat.
+export function pasKeuzeToe({ regels, items, op, soort, gekozen, volg, maak, apart = false }) {
   const erbij = soort.items.filter((i) => gekozen.has(i.id) && !op.has(i.id)); const eraf = soort.items.filter((i) => !gekozen.has(i.id) && op.has(i.id)); let uit = regels.slice(); let nieuw = null;
   const dekt = (r) => new Set(itemsVanRegel({ ...r, zonder: [] }, items).map((i) => i.id)); const afId = new Set(eraf.map((i) => i.id));
   // Weglaten: uit de lijst halen, of als uitzondering noteren als de regel een laag of soort volgt.
@@ -36,7 +39,9 @@ export function pasKeuzeToe({ regels, items, op, soort, gekozen, volg, maak }) {
   if (rest.size) {
     // Een regel die uit stond en dit allemaal dekt, gaat gewoon weer aan.
     const slaapt = uit.find((r) => { if (r.aan) return false; const D = dekt(r); return [...rest].every((x) => D.has(x)) && [...D].every((x) => soort.items.some((i) => i.id === x)); });
-    if (slaapt) { nieuw = slaapt.id; uit = uit.map((r) => (r.id === slaapt.id ? { ...r, aan: true, zonder: [...dekt(r)].filter((x) => !rest.has(x)) } : r)); }
+    const bij = apart ? null : bestaandeRegel(uit, items, soort);
+    if (bij) { nieuw = bij.id; uit = uit.map((r) => (r.id === bij.id ? { ...r, zonder: (r.zonder || []).filter((x) => !rest.has(x)), bron: { ...r.bron, ids: [...new Set([...r.bron.ids, ...rest])] } } : r)); }
+    else if (slaapt) { nieuw = slaapt.id; uit = uit.map((r) => (r.id === slaapt.id ? { ...r, aan: true, zonder: [...dekt(r)].filter((x) => !rest.has(x)) } : r)); }
     else {
       const l = soort.items.filter((i) => rest.has(i.id)); const kanVolgen = volg && !soort.al && (soort.elementen.length > 0 || soort.soorten.length === 1);
       const bron = kanVolgen ? (soort.elementen.length ? { soort: 'soorten', elementen: soort.elementen } : { soort: 'groep', laag: soort.laag, type: soort.soorten[0] }) : { soort: 'items', ids: l.map((i) => i.id) };
@@ -44,5 +49,14 @@ export function pasKeuzeToe({ regels, items, op, soort, gekozen, volg, maak }) {
     }
   }
   return { regels: uit, nieuw, erbij: erbij.length, eraf: eraf.length };
+}
+// Staat er al een regel met enkel dingen van deze soort? Dan hoort wat je bijzet daar ook bij. De laatste telt.
+export function bestaandeRegel(regels, items, soort) { const ids = new Set(soort.items.map((i) => i.id)); return regels.filter((r) => { if (!r.aan || r.bron.soort !== 'items' || !r.bron.ids.length) return false; const L = itemsVanRegel(r, items); return L.length > 0 && L.every((i) => ids.has(i.id)); }).pop() || null; }
+// Regels met dezelfde naam en vorm, elk met hun eigen lijst van dingen.
+const naamVan = (r) => String(tekstIn(r.naam) || '').trim().toLowerCase(); export const zelfdeRegels = (regels, r) => (r.bron.soort !== 'items' || r.brug || !naamVan(r) ? [] : regels.filter((x) => x.id !== r.id && x.aan === r.aan && x.bron.soort === 'items' && !x.brug && x.vorm === r.vorm && naamVan(x) === naamVan(r)));
+// Ze worden één regel, in de stijl van r. Wat je versleepte, blijft staan. Geeft de velden die wijzigen.
+export function voegSamen(inst, id) {
+  const r = inst.regels.find((x) => x.id === id); const L = r ? zelfdeRegels(inst.regels, r) : []; if (!L.length) return null; const weg = new Set(L.map((x) => x.id)); const over = (x) => x.bron.ids.filter((i) => !(x.zonder || []).includes(i)); const ids = [...new Set([r, ...L].flatMap(over))];
+  const n = { ...r, zonder: [], bron: { ...r.bron, ids }, namen: Object.assign({}, ...L.map((x) => x.namen || {}), r.namen || {}) }; const om = (o) => L.reduce((t, x) => sleutels(t, x.id, r.id, new Set(over(x))), o); return { regels: inst.regels.filter((x) => !weg.has(x.id)).map((x) => (x.id === id ? n : x)), schuif: om(inst.schuif), wijs: om(inst.wijs), naamplek: om(inst.naamplek) };
 }
 export const zoekPlat = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');

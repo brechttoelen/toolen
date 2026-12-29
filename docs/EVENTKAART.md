@@ -55,6 +55,9 @@ Route `/maps/<plan>/kaart`, met vier tabs: Drukkaart, Wandelwegen, Standhouders 
 ## Volgorde van blokken en tenten
 - `diepte.js` zet blokken en tenten van achter naar voor. Het vergelijkt twee vormen waar ze boven elkaar liggen, niet op hun onderste hoek: dat ging mis bij schuine buren. Alle schaduwen liggen samen onder de blokken. Nieuwe containers, wagens en koelcellen krijgen standaard 3 m hoogte in plaats van 5.
 
+## Toevoegen in meerdere keren
+- Wat je later bijzet, komt bij de regel die er al staat (`bestaandeRegel`), tenzij je "Aparte regel" kiest. Dubbele regels met dezelfde naam en vorm voeg je samen in het paneel (`voegSamen`): de stijl van de geopende regel telt.
+
 ## Naam bij een icoon
 - Staat er maar één ding in een regel (of één icoon voor een groep), dan is het label de naam van de regel, in de taal van de kaart. Bij meerdere dingen krijgt elk zijn eigen naam; `regel.namen[item]` gaat altijd voor.
 - Kant (onder, boven, links, rechts) en een tweede regel zitten per icoon in `inst.naamplek[sleutel]` (`naamstijl.js`), te kiezen met rechtsklik of in het paneel. De digitale kaart neemt dit over (`plek.kant`, `plek.regels`).

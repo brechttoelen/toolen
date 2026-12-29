@@ -18,20 +18,20 @@ export const eenBrug = (items) => { const s = new Set(items.map(brugSoort)); con
 export function telBruggen(items) { const u = { renners: 0, publiek: 0 }; for (const i of items) { const k = brugSoort(i); if (k) u[k] += 1; } return u; }
 
 // Wat bij een icoon hoort (plaats, wijspunt, label) verhuist mee naar de andere regel.
-const sleutels = (o, van, naar, ids) => { const u = {}; for (const [k, v] of Object.entries(o || {})) { const l = k.startsWith('l:') ? 'l:' : ''; const [r, i] = k.slice(l.length).split(':'); u[r === van && ids.has(i) ? `${l}${naar}:${i}` : k] = v; } return u; };
+export const sleutels = (o, van, naar, ids) => { const u = {}; for (const [k, v] of Object.entries(o || {})) { const l = k.startsWith('l:') ? 'l:' : ''; const [r, i] = k.slice(l.length).split(':'); u[r === van && ids.has(i) ? `${l}${naar}:${i}` : k] = v; } return u; };
 const kies = (o, ids) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => ids.has(k)));
 
 // Eén regel met bruggen wordt er twee. Wat geen duidelijke soort heeft, blijft bij de renners. Geeft de velden die wijzigen.
 export function splitsBruggen(inst, id, items, nieuw, iconen) {
   const r = inst.regels.find((x) => x.id === id); const L = itemsVanRegel(r, items); const trap = new Set(L.filter((i) => brugSoort(i) === 'publiek').map((i) => i.id)); const rest = (r.bron.soort === 'items' ? r.bron.ids : L.map((i) => i.id)).filter((i) => !trap.has(i)); if (!trap.size || !rest.length) return null;
   const maak = (k, ids) => ({ ...r, brug: k, bron: { soort: 'items', ids }, zonder: [], samen: 0, vorm: 'icoon', naam: { ...BRUGGEN[k].naam }, icoon: brugIcoon(k, iconen), kleur: BRUGGEN[k].kleur, teken: '#ffffff', namen: kies(r.namen, new Set(ids)) });
-  return { regels: inst.regels.flatMap((x) => (x.id === id ? [maak('renners', rest), { ...maak('publiek', [...trap]), id: nieuw }] : [x])), schuif: sleutels(inst.schuif, id, nieuw, trap), wijs: sleutels(inst.wijs, id, nieuw, trap) };
+  return { regels: inst.regels.flatMap((x) => (x.id === id ? [maak('renners', rest), { ...maak('publiek', [...trap]), id: nieuw }] : [x])), schuif: sleutels(inst.schuif, id, nieuw, trap), wijs: sleutels(inst.wijs, id, nieuw, trap), naamplek: sleutels(inst.naamplek, id, nieuw, trap) };
 }
 // Eén brug naar de andere soort zetten.
 export function verzetBrug(inst, vanId, ids, items) {
   const van = inst.regels.find((x) => x.id === vanId); const naar = van?.brug && inst.regels.find((x) => x.brug && x.brug !== van.brug && x.bron.soort === 'items'); if (!naar || van.bron.soort !== 'items') return null; const weg = new Set(ids);
   const over = itemsVanRegel(van, items).filter((i) => !weg.has(i.id)).map((i) => i.id); const erbij = ids.filter((i) => !naar.bron.ids.includes(i));
-  return { naar, velden: { regels: inst.regels.map((x) => (x.id === van.id ? { ...x, bron: { soort: 'items', ids: over } } : x.id === naar.id ? { ...x, zonder: (x.zonder || []).filter((i) => !weg.has(i)), bron: { soort: 'items', ids: [...x.bron.ids, ...erbij] }, namen: { ...(x.namen || {}), ...kies(van.namen, weg) } } : x)), schuif: sleutels(inst.schuif, van.id, naar.id, weg), wijs: sleutels(inst.wijs, van.id, naar.id, weg) } };
+  return { naar, velden: { regels: inst.regels.map((x) => (x.id === van.id ? { ...x, bron: { soort: 'items', ids: over } } : x.id === naar.id ? { ...x, zonder: (x.zonder || []).filter((i) => !weg.has(i)), bron: { soort: 'items', ids: [...x.bron.ids, ...erbij] }, namen: { ...(x.namen || {}), ...kies(van.namen, weg) } } : x)), schuif: sleutels(inst.schuif, van.id, naar.id, weg), wijs: sleutels(inst.wijs, van.id, naar.id, weg), naamplek: sleutels(inst.naamplek, van.id, naar.id, weg) } };
 }
 // Voor de aanwijzingen op de gsm: loop je hier onder de brug door, of over de trap?
 export const brugStap = (regel, icoon) => { if (regel?.brug) return BRUGGEN[regel.brug].stap; for (const b of Object.values(BRUGGEN)) if (String(icoon || '').endsWith(`-${b.icoon}`)) return b.stap; return /brug|flcs-55$/.test(icoon || '') ? 'brug' : null; };
