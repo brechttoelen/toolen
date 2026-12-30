@@ -148,3 +148,7 @@ Zoeken is een wit vak, het menu een aparte knop met het woord "Menu" ernaast. In
 ## Houten vloeren
 
 Alle houten vloeren en vlonders met dezelfde kleur, dekking en `nerf` worden samen één vloer met één zachte rand, ook als ze in het plan van een andere soort zijn (`houtvloer` in `scene.js`, `vlonders` in `hout.js`). Kieren tot 1,4 mm op het blad gaan dicht. `nerf` (0 tot 100, standaard 35) bepaalt hoe sterk de planken opvallen. Een vloer met een eigen randlijn blijft apart.
+
+## Zone "Niet toegankelijk"
+
+Vlakstijl `banen`: een lichte waas met brede zachte banen, en een grijs verbodsteken boven de naam van de zone (`bordje`). In te stellen: `arceerKleur`, `baan` (mm van baan tot baan, standaard 4) en `baanDekking` (procent, standaard 45). Kiezen zet meteen rustige kleuren en geen rand.
