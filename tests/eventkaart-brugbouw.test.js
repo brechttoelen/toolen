@@ -45,3 +45,10 @@ describe('bruggen op de kaart', () => {
   it('icoon erbij, of enkel het icoon', () => { expect(scene({ brugIcoon: true }).plekken).toHaveLength(2); const S = scene({ teken3d: false }); expect(S.bruggen).toHaveLength(0); expect(S.plekken).toHaveLength(2); expect(teken3d({ brug: 'renners', vorm: 'icoon' })).toBe(true); expect(zonderIcoon({ brug: 'renners', vorm: 'icoon', brugIcoon: true })).toBe(false); });
   it('op de gsm blijft de plek vindbaar', () => { expect(scene({}, 'gsm').plekken.find((p) => p.item.id === 'b1').brug3d).toBe(true); });
 });
+
+describe('doorgang onder de brug in de legende', () => {
+  it('is standaard doorzichtig en kan ook vol', async () => {
+    const { brugTeken } = await import('@/components/eventkaart/brugbouw'); const licht = brugTeken(0, 0, 6, { kleur: '#124c8c' }); const vol = brugTeken(0, 0, 6, { kleur: '#124c8c', doorzicht: 0 });
+    expect(licht[0].dekking).toBe(0.4); expect(vol[0].dekking).toBe(1); expect(licht.at(-1).lijn).not.toBe('#ffffff'); expect(vol.at(-1).lijn).toBe('#ffffff');
+  });
+});
