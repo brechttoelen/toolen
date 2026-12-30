@@ -14,6 +14,7 @@ import { tribuneVormen } from './tribune';
 import { itemsVanRegel, middenVan, itemNaam, punten } from './uitplan';
 import { meng } from './kleur';
 import { MIN, tekenVormen, vormVan } from './tekening';
+import { PLAAT } from './plaatmaat';
 import { plaatjeMaat, plaatjeVormen, opIcoon } from './plaatje';
 import { voegSamen } from './groepen';
 import { stellingVlak, brugAs, brugBouw, overBrug, zonderBrug, brugTeken, teken3d, zonderIcoon } from './brugbouw';
@@ -166,7 +167,7 @@ export function maakScene(inst, ctx) {
   // Op de gsm komen er plekken bij die niet op de drukkaart staan. Die mogen niets opzij duwen: de kaart blijft gelijk.
   const echt = voor === 'gsm' ? plekken.filter((p) => !p.stand && !p.brug3d && !p.regel?.stil && !(p.expo && (X.aan === false || !alsIcoon))) : plekken;
   // Naamplaatjes: de naam zit in het icoon zelf, dus geen los label meer.
-  for (const p of plekken) if (p.plaatje && p.label) { p.naamtekst = p.label; p.tekst = metBreuk(inst.naamplek?.[p.sleutel], p.label, taal); Object.assign(p, plaatjeMaat(p.tekst, (Number(inst.iconen.label) || 3.5) * 0.85)); p.tekstkleur = p.tekstkleur || tekenOp(p.kleur); p.label = ''; } else p.plaatje = false;
+  for (const p of plekken) if (p.plaatje && p.label) { p.naamtekst = p.label; p.tekst = metBreuk(inst.naamplek?.[p.sleutel], p.label, taal); Object.assign(p, plaatjeMaat(p.tekst, (Number(inst.iconen.label) || 3.5) * 0.85 * (Number(inst.iconen.plaat ?? PLAAT) / 100))); p.tekstkleur = p.tekstkleur || tekenOp(p.kleur); p.label = ''; } else p.plaatje = false;
   schik(echt, lijnMm, { maat, dikte, inst, naast, B, H });
   // Bomen
   let boomPlek = []; if (toon.bomen) { const v = bomenVoor(inst, ctx, { m, og, parc, kader }).map((t) => { const p = naar(t); return [p[0], p[1], t[2] * proj.k * 2.29 * (Number(inst.bomen.grootte) || 1), t[3]]; }).filter((t) => !echt.some((q) => Math.hypot(q.x - t[0], q.y - (t[1] - 3 * t[2])) < maat / 2 + 1.6 * t[2])).sort((a, b) => a[1] - b[1]); boomPlek = v; const uit = []; for (const [x, y, s] of v) { uit.push({ d: cirkelPad(x + 0.9 * s, y + 0.1 * s, 2 * s, 0.6 * s), vul: '#000000', dekking: 0.14 }, { d: vakPad(x - 0.42 * s, y - 2 * s, 0.84 * s, 2.1 * s), vul: '#a98656' }, { d: boomPad(BOOM[0], x, y, s), vul: K.boom }, { d: boomPad(BOOM[1], x, y, s), vul: donkerder(K.boom, 0.28) }); } laag('bomen', 'Bomen', uit); }

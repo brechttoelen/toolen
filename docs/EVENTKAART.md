@@ -156,3 +156,7 @@ Vlakstijl `banen`: een lichte waas met brede zachte banen, en een grijs verbodst
 ## Bediening met één hand (gsm)
 
 `publiek/vegen.js`: elk venster (info, menu, zoeken, programma, kaartje onderaan, expozone) is naar beneden dicht te vegen, de volle vensters ook naar rechts; het kaartje omhoog vegen opent "Meer info". Onderaan elk vol venster staat ook "Sluiten". In een lijst sluit vegen pas als je bovenaan staat. De terugknop van de gsm sluit telkens het bovenste venster; pas als alles dicht is, verlaat je de kaart. Kiest iemand een soort via een knop, het menu of zoeken, dan blijft enkel die soort op de kaart staan tot het kaartje weg is. Wie ingezoomd of verschoven is, ziet boven de plaatsknop "Hele kaart".
+
+## Grootte van de naamplaatjes (VIP)
+
+Op de drukkaart `iconen.plaat` (procent, standaard 75, bij Iconen), op de gsm `plaatMaat` per digitale kaart (standaard 85, bij Kaart en werking). Alles in het plaatje schaalt mee.
