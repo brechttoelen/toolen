@@ -17,7 +17,7 @@ function reken(a) {
   return new Promise((ja, nee) => { teller += 1; wacht.set(teller, { ja, nee, a }); werker.postMessage({ nr: teller, ...a }); });
 }
 
-export function iconenKaart(eigen) { const m = new Map(BASIS_ICONEN.map((i) => [`basis-${i.sleutel}`, { ...i, sleutel: `basis-${i.sleutel}`, basis: true }])); for (const e of eigen || []) if (e.soort === 'icoon' && Array.isArray(e.gegevens?.vormen)) m.set(e.sleutel, { id: e.id, sleutel: e.sleutel, naam: e.naam, categorie: e.categorie, kleur: e.kleur, teken: e.teken, vormen: e.gegevens.vormen }); return m; }
+export function iconenKaart(eigen) { const m = new Map(BASIS_ICONEN.map((i) => [`basis-${i.sleutel}`, { ...i, sleutel: `basis-${i.sleutel}`, basis: true }])); for (const e of eigen || []) if (e.soort === 'icoon' && Array.isArray(e.gegevens?.vormen)) m.set(e.sleutel, { id: e.id, sleutel: e.sleutel, naam: e.naam, categorie: e.categorie, kleur: e.kleur, teken: e.teken, vormen: e.gegevens.vormen, woord: e.gegevens.woord || null }); return m; }
 export function registreerLettertypen(eigen) { zetEigenLettertypen((eigen || []).filter((e) => e.soort === 'lettertype' && /^data:/.test(e.gegevens?.url || '')).map((e) => ({ id: e.sleutel, naam: e.naam, url: e.gegevens.url }))); }
 
 const bewaard = new Map(); // de laatste paar ondergronden, zodat wisselen tussen tabs niets kost

@@ -165,3 +165,6 @@ Op de drukkaart `iconen.plaat` (procent, standaard 75, bij Iconen), op de gsm `p
 Een versie volgt een hoofdkaart en bewaart enkel wat anders is: `drukkaarten.instellingen = { volgt: <id>, anders: <verschil> }` (`versie.js`, getest). Lijsten met een id (elementen, zones, losse iconen, tekening, groepen) vergelijken per stuk. Verschoven iconen staan in mm en schalen mee als de versie een andere schaal heeft.
 `EventkaartScherm` houdt de ruwe rijen bij; `volledig()` maakt er kaarten met volledige instellingen van. Al de rest (drukkaart, digitale kaarten, wandelwegen, standhouders) krijgt enkel die volledige kaarten. Bewaren zet de volledige stand terug om naar een verschil; botsingen worden op de volledige stand samengevoegd.
 Hoofdkaart verwijderen maakt van haar versies losse kaarten. Een versie van een versie bestaat niet: de nieuwe volgt dezelfde hoofdkaart en neemt de verschillen over. Export: elke kaart apart, of alle samen als zip (`Versies.jsx`).
+
+## Icoon met een woord (VIP)
+Een icoon kan `gegevens.woord` hebben (`flcs-vip`: "VIP"). Een naamplaatje met dat icoon laat het woord weg uit de naam (`zonderWoord` in `plaatje.js`), op de drukkaart en op de gsm. De naam zelf verandert niet: legende, zoeken en info houden de volledige naam. Uit te zetten bij Iconen, "Woord van het icoon niet herhalen" (`iconen.woordWeg`).
