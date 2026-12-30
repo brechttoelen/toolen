@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { isEigenDomein } from "./org";
 import { supabaseAdmin } from "./supabase/admin";
 
 // Publieke bezoekerskaart (/k/<adres>). Bezoekers spreken nooit rechtstreeks de databank aan: het netwerk van Vercel
@@ -26,6 +27,13 @@ export async function publicatie(slug: string, kolommen = ""): Promise<Rij | nul
   return data as unknown as Rij | null;
 }
 
+// Welke kaart staat er op dit eigen domein? pad = het woord na het domein, leeg voor het domein zelf.
+export async function opDomein(domein: string, pad: string): Promise<string | null> {
+  if (!/^[a-z0-9.-]{4,190}$/.test(domein) || !/^[a-z0-9-]{0,39}$/.test(pad)) return null;
+  const { data, error } = await supabaseAdmin().from("bezoekerskaarten").select("slug").eq("domein", domein).eq("domein_pad", pad).maybeSingle(); if (error) throw new Error(error.message);
+  return (data?.slug as string) || null;
+}
+
 // Een kaart met toegangscode komt nooit in de cache van het netwerk. Wie de juiste code gaf, heeft de sleutel in een cookie.
 export const metCode = (r: Rij) => r.bezoekerskaarten.toegangscode != null;
 export const bewaar = (r: Rij, anders: Record<string, string>) => (metCode(r) ? PRIVE : anders);
@@ -35,7 +43,8 @@ export function magErin(r: Rij, req: Request): boolean {
   const n = `${cookieNaam(r.kaart_id)}=`; const w = (req.headers.get("cookie") || "").split(/;\s*/).find((c) => c.startsWith(n))?.slice(n.length) || "";
   const a = Buffer.from(w); const b = Buffer.from(r.bezoekerskaarten.toegang_sleutel); return a.length === b.length && timingSafeEqual(a, b);
 }
-export const cookie = (id: string, sleutel: string) => `${cookieNaam(id)}=${sleutel}; Path=/k/; Max-Age=5184000; HttpOnly; Secure; SameSite=Lax`;
+// Op een eigen domein staat de kaart niet onder /k/, dus geldt de cookie daar voor het hele domein.
+export const cookie = (id: string, sleutel: string, host = "") => `${cookieNaam(id)}=${sleutel}; Path=${host && !isEigenDomein(host) ? "/" : "/k/"}; Max-Age=5184000; HttpOnly; Secure; SameSite=Lax`;
 
 // Tegen het raden van codes tellen we pogingen per netwerk. We bewaren geen adres, enkel een afgeleide die we een dag houden.
 export function wieVan(req: Request): string {

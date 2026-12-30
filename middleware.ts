@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { CookieOptions } from "@supabase/ssr";
-import { HOOFDDOMEIN, geldigeSlug, isEigenDomein, subdomein } from "@/lib/org";
+import { HOOFDDOMEIN, geldigeSlug, isEigenDomein, klantDomein, subdomein } from "@/lib/org";
 import { cookieOpties } from "@/lib/supabase/cookie";
 import { SUPABASE_URL, SUPABASE_KEY, supabaseIngesteld } from "@/lib/supabase/env";
 
@@ -8,6 +8,7 @@ import { SUPABASE_URL, SUPABASE_KEY, supabaseIngesteld } from "@/lib/supabase/en
 //   <org>.toolen.be/...   → intern /<org>/...  (bv. flcs.toolen.be/maps → /flcs/maps)
 //   login.toolen.be       → /login
 //   toolen.be, www        → bedrijfssite (geen herschrijving)
+//   map.klant.com         → intern /kd/map.klant.com (digitale kaart op een eigen domein)
 // Lokaal en op Vercel-previews: ?org=<slug> (onthouden in de cookie toolen_org) of TOOLEN_STANDAARD_ORG.
 
 const ORG_COOKIE = "toolen_org";
@@ -29,6 +30,10 @@ async function route(req: NextRequest) {
   const url = req.nextUrl.clone();
   const host = req.headers.get("host") || "";
   const pad = url.pathname;
+  // Eigen domein van een klant: enkel digitale kaarten, nooit de app, het inloggen of de API.
+  const klant = klantDomein(host);
+  if (klant) { url.pathname = `/kd/${klant}${pad === "/" ? "" : pad.replace(/\/+$/, "")}`; url.search = ""; return NextResponse.rewrite(url); }
+
   const sub = subdomein(host);
 
   let doel: URL | null = null;

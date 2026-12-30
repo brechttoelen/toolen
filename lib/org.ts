@@ -31,6 +31,13 @@ export function subdomein(host: string): string | null {
   return sub.includes(".") ? null : sub;
 }
 
+// Het domein van een klant, bv. map.ostend2027.com: daar staan enkel digitale kaarten. Previews van Vercel en IP-adressen
+// tellen niet mee.
+export function klantDomein(host: string): string | null {
+  const h = host.toLowerCase().split(":")[0];
+  return isEigenDomein(h) || h.endsWith(".vercel.app") || !/^(?:[a-z0-9-]+\.)+[a-z]{2,24}$/.test(h) ? null : h;
+}
+
 export function isEigenDomein(host: string): boolean {
   const h = host.toLowerCase().split(":")[0];
   return h === HOOFDDOMEIN || h.endsWith(`.${HOOFDDOMEIN}`) || h === "localhost" || h.endsWith(".localhost");

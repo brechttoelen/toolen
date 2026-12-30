@@ -30,7 +30,7 @@ async function openen(req: Request, slug: string) {
   const tekst = await req.text(); let code = ""; try { code = String(JSON.parse(tekst.slice(0, 200))?.code ?? "").slice(0, 60); } catch { /* geen geldige aanvraag: telt als foute code */ }
   const { data, error } = await supabaseAdmin().rpc("kaart_open", { p_slug: slug, p_code: code, p_wie: wieVan(req) }); if (error) throw new Error(error.message);
   const u = data as { status: string; id?: string; sleutel?: string }; const status = { ok: 200, geen: 200, fout: 403, wacht: 429 }[u.status] || 403;
-  return new Response(JSON.stringify({ status: u.status }), { status, headers: { ...PRIVE, "Content-Type": "application/json; charset=utf-8", ...(u.status === "ok" ? { "Set-Cookie": cookie(u.id!, u.sleutel!) } : {}) } });
+  return new Response(JSON.stringify({ status: u.status }), { status, headers: { ...PRIVE, "Content-Type": "application/json; charset=utf-8", ...(u.status === "ok" ? { "Set-Cookie": cookie(u.id!, u.sleutel!, req.headers.get("host") || "") } : {}) } });
 }
 
 // Zoekwoorden, zonder gegevens over de bezoeker.

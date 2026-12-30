@@ -179,3 +179,9 @@ Ligt een zone met strepen (`vlakStijl: 'banen'`) voor minstens 60 % op zichtbaar
 ## Kleuren per groep
 
 `kleurgroep.js` deelt elk icoon in bij een groep: publiek, VIP, pers en media, TV, EHBO of parcours. Eerst telt een woord in de naam (VIP, TV, media, pers), dan de tekening. `iconen.kleurgroep` bewaart per groep `{ aan, kleur }`, `iconen.ingroep` de eigen keuze per icoon (leeg = eigen kleur). Er verandert pas iets na "Kleuren toepassen"; dan krijgen de iconen gewoon hun `kleur` en `teken`, dus druk, legende en digitale kaart volgen vanzelf. Alle groepen staan standaard aan; parcours heeft de donkerblauwe kleur van de parcourslijn, VIP een lichter blauw.
+
+## Digitale kaart op een eigen domein
+
+Per digitale kaart in te stellen bij Link en QR-code (`DomeinPaneel.jsx`, `eigenadres.js`): `domein` en `domein_pad` op `maps.bezoekerskaarten` (migratie 0139, uniek per domein en pad, één organisatie per domein). `middleware.ts` herkent een vreemd domein (`klantDomein` in `lib/org.ts`) en stuurt alles naar `/kd/<domein>/<pad>`; daar zoekt `opDomein` de kaart. App, login en API zijn er niet te bereiken. De gegevens zelf blijven op `/k/<slug>/...` van hetzelfde domein, de service worker geldt er voor het hele domein (`data-eigen`) en de cookie van de toegangscode heeft er pad `/`.
+
+Koppelen: het domein toevoegen in Vercel en een CNAME-record zetten. De app kijkt dat na via `https://<domein>/k/domein.json` en de publieke DNS. Pas als het werkt, kan het adres in de link en de QR-code (`instellingen.eigenAdres`). Een volledig domein zonder `map.` ervoor heeft een A-record nodig in plaats van een CNAME.
