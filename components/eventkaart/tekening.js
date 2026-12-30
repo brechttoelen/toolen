@@ -27,7 +27,7 @@ const punt = (a, b, d) => { const h = Math.atan2(b[1] - a[1], b[0] - a[0]); cons
 const korter = (P, af) => { const R = P.slice(); let r = af; while (R.length > 1) { const a = R[R.length - 1]; const b = R[R.length - 2]; const l = Math.hypot(a[0] - b[0], a[1] - b[1]); if (l > r) { R[R.length - 1] = [a[0] + ((b[0] - a[0]) * r) / l, a[1] + ((b[1] - a[1]) * r) / l]; return R; } r -= l; R.pop(); } return P; };
 export function tekenVormen(t, naar) {
   const P = vormVan(t, naar); const dek = Number(t.dekking ?? 1); const met = (l) => (dek < 1 ? l.map((v) => ({ ...v, dekking: (v.dekking ?? 1) * dek })) : l);
-  if (t.soort === 'vlak') return vlakVormen([P], { stijl: t.vlakStijl, plank: t.plank, dwars: t.plankDwars, vul: t.vul, arceer: t.arceerKleur, dekking: dek, lijn: t.lijn, lijnStijl: t.lijnStijl, dikte: Number(t.dikte) || 0 });
+  if (t.soort === 'vlak') return vlakVormen([P], { stijl: t.vlakStijl, plank: t.plank, nerf: t.nerf, dwars: t.plankDwars, vul: t.vul, arceer: t.arceerKleur, dekking: dek, lijn: t.lijn, lijnStijl: t.lijnStijl, dikte: Number(t.dikte) || 0 });
   const d = Number(t.dikte) || 0.8; const uit = []; const R = Number(t.rand) || 0; let L = P; const koppen = []; const aan = (Q) => { const k = punt(Q[Q.length - 2], Q[Q.length - 1], d); koppen.push(k.P); return korter(Q, k.L * 0.4); };
   if (['einde', 'beide'].includes(t.pijl)) L = aan(L); if (['begin', 'beide'].includes(t.pijl)) L = aan(L.slice().reverse()).reverse();
   if (R > 0) { uit.push({ d: padRecht(L), lijn: t.randKleur, dikte: d + 2 * R, kap: 'round' }); for (const k of koppen) uit.push({ d: padRecht(k, true), vul: t.randKleur, lijn: t.randKleur, dikte: 2 * R }); }

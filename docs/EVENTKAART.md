@@ -144,3 +144,7 @@ Een plek met een rolstoeltoilet telt ook als gewone toiletten (`toilet.js`): ze 
 ## Zoeken en menu op de gsm
 
 Zoeken is een wit vak, het menu een aparte knop met het woord "Menu" ernaast. In het menu staan taal en "Route voor rolstoel" bovenaan.
+
+## Houten vloeren
+
+Alle houten vloeren en vlonders met dezelfde kleur, dekking en `nerf` worden samen één vloer met één zachte rand, ook als ze in het plan van een andere soort zijn (`houtvloer` in `scene.js`, `vlonders` in `hout.js`). Kieren tot 1,4 mm op het blad gaan dicht. `nerf` (0 tot 100, standaard 35) bepaalt hoe sterk de planken opvallen. Een vloer met een eigen randlijn blijft apart.
