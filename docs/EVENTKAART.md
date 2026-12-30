@@ -171,3 +171,7 @@ Een icoon kan `gegevens.woord` hebben (`flcs-vip`: "VIP"). Een naamplaatje met d
 
 ## Verschillende formaten in één keer
 Blok "Verschillende formaten" bij Exporteren (`Formaten.jsx`, rekenwerk in `formaatblad.js`, getest). Elk formaat is een tijdelijk blad met de oppervlakte van de drukkaart, gedeeld door "Iconen en tekst", en een eigen uitsnede (alles, parcours of het huidige blad). Papier wordt een PDF die verkleind wordt (`maal` in `pdfBestand`, de afloop blijft echt 3 mm), schermformaten een PNG. Is er opzij plaats, dan schuift de kaart weg van de legende. De keuze zit in `instellingen.formaten`; de drukkaart zelf verandert niet. `exportrij.jsx` tekent de bladen één voor één buiten beeld; ook "Alle versies als PDF" gebruikt dat.
+
+## Zones op gras
+
+Ligt een zone met strepen (`vlakStijl: 'banen'`) voor minstens 60 % op zichtbaar gras, dan knipt `scene.js` ze bij op de afgeronde rand van dat gras en op de wegen (`opGras`, `padRingen`, `knipGras`). Zo steekt ze niet uit over de straat. De strepen van alle zones lopen in dezelfde maat door, zodat buren op elkaar aansluiten. De getekende zone zelf verandert niet.
