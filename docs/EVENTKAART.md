@@ -175,3 +175,7 @@ Blok "Verschillende formaten" bij Exporteren (`Formaten.jsx`, rekenwerk in `form
 ## Zones op gras
 
 Ligt een zone met strepen (`vlakStijl: 'banen'`) voor minstens 60 % op zichtbaar gras, dan knipt `scene.js` ze bij op de afgeronde rand van dat gras en op de wegen (`opGras`, `padRingen`, `knipGras`). Zo steekt ze niet uit over de straat. De strepen van alle zones lopen in dezelfde maat door, zodat buren op elkaar aansluiten. De getekende zone zelf verandert niet.
+
+## Kleuren per groep
+
+`kleurgroep.js` deelt elk icoon in bij een groep: publiek, VIP, pers en media, TV, hulp of parcours. Eerst telt een woord in de naam (VIP, TV, media, pers), dan de tekening. `iconen.kleurgroep` bewaart per groep `{ aan, kleur }`, `iconen.ingroep` de eigen keuze per icoon (leeg = eigen kleur). Er verandert pas iets na "Kleuren toepassen"; dan krijgen de iconen gewoon hun `kleur` en `teken`, dus druk, legende en digitale kaart volgen vanzelf. Hulp en parcours staan standaard uit.
