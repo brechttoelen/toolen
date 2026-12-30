@@ -169,6 +169,12 @@ export function tekenCanvas(ctx, c, schaal, { maten = false, metBleed = false } 
   }
   ctx.restore();
 }
+// Het beeld draagt het tijdstip in zijn naam. Is het doek daarna nog gewijzigd, dan is het beeld verouderd.
+// Een definitief doek met een eigen drukbestand houdt altijd zijn beeld.
+export function beeldVerouderd(d) {
+  const e = d?.eigenschappen; if (!e?.concept?.items || !(e.concept.W > 0) || !(e.concept.H > 0) || (e.concept_status === 'definitief' && e.bestand)) return false;
+  const m = /\/(\d{13})-[^/]*$/.exec(e.beeld || ''); const t = Date.parse(d.updated_at || ''); return !!m && Number.isFinite(t) && t - Number(m[1]) > 300000;
+}
 // JPEG van het netto doek (zonder bleed), voor kaart, 3D en lijsten.
 export async function conceptBeeld(c, maxPx = 2000) {
   const s = Math.min(maxPx / c.W, maxPx / c.H, 400);

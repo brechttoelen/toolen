@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { maps, sb, BUCKET, foutTekst } from './db';
 import { getOrganisatie } from './merk';
-import { conceptBeeld, afmetingTekst, maatUit, leegConcept, standaardKleuren } from './conceptdoek';
+import { beeldVerouderd, conceptBeeld, afmetingTekst, maatUit, leegConcept, standaardKleuren } from './conceptdoek';
 
 const Ontwerper = dynamic(() => import('./ConceptOntwerper'), { ssr: false });
 const pad = (ext) => `ontwerpen/${getOrganisatie()?.slug || 'organisatie'}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
@@ -47,6 +47,25 @@ export async function bewaarConcept({ d = null, concept, naam, status = 'concept
   window.dispatchEvent(new CustomEvent('fm-ontwerp-nieuw', { detail: r.data }));
   try { new BroadcastChannel('fm-bibliotheek').postMessage({ t: Date.now() }); } catch {}
   return r.data;
+}
+
+// Is de tekening gewijzigd buiten de ontwerper om (bv. namen gelijkgetrokken), dan toont het voorbeeldbeeld nog de oude
+// tekst op de kaart en in 3D. Die beelden maken we opnieuw zodra iemand met schrijfrecht het plan opent.
+const _bezig = new Set();
+export async function vernieuwBeelden(doeken) {
+  const oud = (doeken || []).filter((d) => beeldVerouderd(d) && !_bezig.has(d.id)); oud.forEach((d) => _bezig.add(d.id)); let n = 0;
+  for (const d of oud) {
+    try {
+      // Altijd de laatste versie, en enkel bewaren als niemand het doek intussen wijzigde.
+      const v = await maps().from('bibliotheek').select('*').eq('id', d.id).maybeSingle(); if (v.error || !beeldVerouderd(v.data)) continue;
+      const blob = await conceptBeeld(v.data.eigenschappen.concept); const beeld = pad('jpg');
+      const up = await sb().storage.from(BUCKET).upload(beeld, blob, { contentType: 'image/jpeg' }); if (up.error) continue;
+      const r = await maps().from('bibliotheek').update({ eigenschappen: { ...v.data.eigenschappen, beeld } }).eq('id', d.id).eq('updated_at', v.data.updated_at).select().maybeSingle();
+      if (r.error || !r.data) { sb().storage.from(BUCKET).remove([beeld]).catch(() => {}); continue; }
+      n += 1; window.dispatchEvent(new CustomEvent('fm-ontwerp-nieuw', { detail: r.data }));
+    } catch { /* lukt het niet, dan blijft het oude beeld staan */ }
+  }
+  return n;
 }
 
 // Een kopie van een concept als nieuw doek (zelfde event of organisatie), status terug op concept.

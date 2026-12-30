@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { maatUit, primitieven, pijlPunten, kaderVan, conceptenPdf, leegConcept, standaardKleuren, PICTOS, maatLengte } from '../components/maps/conceptdoek';
+import { beeldVerouderd, maatUit, primitieven, pijlPunten, kaderVan, conceptenPdf, leegConcept, standaardKleuren, PICTOS, maatLengte } from '../components/maps/conceptdoek';
 
 describe('Conceptdoek', () => {
   it('leest een afmeting', () => {
@@ -78,4 +78,10 @@ describe('mobSoort crew', () => {
     expect(mobSoort({ velden: { post: { taak: 'Steward' } }, geometrie: { type: 'Point', coordinates: [0, 0] } })).toBe('crew');
     expect(mobSoort({ velden: { post: { algemeen: true } }, geometrie: { type: 'Point', coordinates: [0, 0] } })).toBe(null);
   });
+});
+
+describe('verouderd voorbeeldbeeld', () => {
+  const d = (min, extra = {}) => ({ updated_at: new Date(1797968802725 + min * 60000).toISOString(), eigenschappen: { concept: { W: 2, H: 1, items: [] }, beeld: 'ontwerpen/flcs/1797968802725-5qo30.jpg', ...extra } });
+  it('is verouderd als het doek na het beeld nog wijzigde', () => { expect(beeldVerouderd(d(60))).toBe(true); expect(beeldVerouderd(d(0.1))).toBe(false); });
+  it('laat definitieve drukbestanden en gewone doeken met rust', () => { expect(beeldVerouderd(d(60, { concept_status: 'definitief', bestand: 'x.pdf' }))).toBe(false); expect(beeldVerouderd(d(60, { concept: null }))).toBe(false); expect(beeldVerouderd(d(60, { beeld: 'https://elders/x.jpg' }))).toBe(false); expect(beeldVerouderd(null)).toBe(false); });
 });

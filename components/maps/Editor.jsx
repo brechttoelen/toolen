@@ -105,6 +105,7 @@ import { isVerkeer, isVerkeerBord, verkeerGeojson, laadVerkeerIconen, verkeerKaa
 import VeiligheidPaneel, { VeiligheidDetail } from './VeiligheidPaneel';
 import BrandingPaneel from './BrandingPaneel';
 import { trefferBij, zetOntwerp, huidigOntwerp, brandingTelling, plekNaam, brandingBestellijst, brandingCsv, waarHangt, brandingStatusTekst } from './branding';
+import { beeldVerouderd } from './conceptdoek';
 import StroomDetail from './StroomDetail';
 import { tentChecklist } from './veiligheid';
 import { opDeGrond, afstand as afstandTussen } from './controle';
@@ -644,6 +645,13 @@ export default function Editor({ planId }) {
     };
     window.addEventListener('popstate', terug); return () => window.removeEventListener('popstate', terug);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Voorbeeldbeelden van gewijzigde concepten bijwerken (zie conceptvenster), rustig na het openen.
+  useEffect(() => {
+    if (!schrijven || !doeken.some(beeldVerouderd)) return undefined;
+    const t = setTimeout(async () => { const { vernieuwBeelden } = await import('./conceptvenster'); const n = await vernieuwBeelden(doeken); if (n) setMelding(`${n} ${n === 1 ? 'doekbeeld' : 'doekbeelden'} bijgewerkt`); }, 2500);
+    return () => clearTimeout(t);
+  }, [doeken, schrijven]);
 
   // Bibliotheek opnieuw ophalen als ze elders gewijzigd is (bibliotheekbeheer in een ander tabblad)
   // of als je terugkomt naar dit tabblad: nieuwe elementen en doeken zijn dan meteen te gebruiken.
