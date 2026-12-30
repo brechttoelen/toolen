@@ -58,3 +58,5 @@ export function useScene(inst, grond, gegevens, { extra = 0, voor = 'druk', taal
   }, [inst, grond.og, grond.vers, grond.fout, grond.bomen, gegevens, extra, voor, taal]);
   return { scene, fout };
 }
+// Eén tekening buiten het scherm om, bijvoorbeeld om alle versies na elkaar te exporteren.
+export async function sceneVan(inst, grond, gegevens, { voor = 'druk' } = {}) { await laadLettertypen(nodig(inst)).catch(() => laadLettertypen(['montserrat-600'])); return maakScene(inst, { proj: bladProjectie(bladVan(inst)), og: grond.og, bomen: grond.bomen, voor, taal: null, ...gegevens }); }

@@ -160,3 +160,8 @@ Vlakstijl `banen`: een lichte waas met brede zachte banen, en een grijs verbodst
 ## Grootte van de naamplaatjes (VIP)
 
 Op de drukkaart `iconen.plaat` (procent, standaard 75, bij Iconen), op de gsm `plaatMaat` per digitale kaart (standaard 85, bij Kaart en werking). Alles in het plaatje schaalt mee.
+
+## Versies van een drukkaart
+Een versie volgt een hoofdkaart en bewaart enkel wat anders is: `drukkaarten.instellingen = { volgt: <id>, anders: <verschil> }` (`versie.js`, getest). Lijsten met een id (elementen, zones, losse iconen, tekening, groepen) vergelijken per stuk. Verschoven iconen staan in mm en schalen mee als de versie een andere schaal heeft.
+`EventkaartScherm` houdt de ruwe rijen bij; `volledig()` maakt er kaarten met volledige instellingen van. Al de rest (drukkaart, digitale kaarten, wandelwegen, standhouders) krijgt enkel die volledige kaarten. Bewaren zet de volledige stand terug om naar een verschil; botsingen worden op de volledige stand samengevoegd.
+Hoofdkaart verwijderen maakt van haar versies losse kaarten. Een versie van een versie bestaat niet: de nieuwe volgt dezelfde hoofdkaart en neemt de verschillen over. Export: elke kaart apart, of alle samen als zip (`Versies.jsx`).

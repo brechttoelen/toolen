@@ -65,3 +65,4 @@
 .ek-uur { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--fm-rand); } .ek-uur small { color: var(--fm-grijs); } .ek-uur .fm-knop { align-self: flex-start; } .ek-stip { width: 14px; height: 14px; border-radius: 50%; flex: none; }
 /* Past een woord niet op één regel, dan groeien alle knoppen van de rij mee. */
 .ek-paneel .fm-segment.ek-segment > button { height: auto; min-height: 28px; padding: 4px; line-height: 1.15; white-space: normal; }
+.ek-anders { display: flex; flex-direction: column; gap: 4px; max-height: 340px; overflow: auto; } .ek-anders .ek-item { padding: 2px 0; } .ek-anders .ek-item.in { padding-left: 12px; } .ek-anders small { color: var(--fm-grijs); }
