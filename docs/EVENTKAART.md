@@ -152,3 +152,7 @@ Alle houten vloeren en vlonders met dezelfde kleur, dekking en `nerf` worden sam
 ## Zone "Niet toegankelijk"
 
 Vlakstijl `banen`: een lichte waas met brede zachte banen, en een grijs verbodsteken boven de naam van de zone (`bordje`). In te stellen: `arceerKleur`, `baan` (mm van baan tot baan, standaard 4) en `baanDekking` (procent, standaard 32). Kiezen zet meteen rustige kleuren en geen rand.
+
+## Bediening met één hand (gsm)
+
+`publiek/vegen.js`: elk venster (info, menu, zoeken, programma, kaartje onderaan, expozone) is naar beneden dicht te vegen, de volle vensters ook naar rechts; het kaartje omhoog vegen opent "Meer info". Onderaan elk vol venster staat ook "Sluiten". In een lijst sluit vegen pas als je bovenaan staat. De terugknop van de gsm sluit telkens het bovenste venster; pas als alles dicht is, verlaat je de kaart. Kiest iemand een soort via een knop, het menu of zoeken, dan blijft enkel die soort op de kaart staan tot het kaartje weg is.
