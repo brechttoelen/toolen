@@ -178,4 +178,4 @@ Ligt een zone met strepen (`vlakStijl: 'banen'`) voor minstens 60 % op zichtbaar
 
 ## Kleuren per groep
 
-`kleurgroep.js` deelt elk icoon in bij een groep: publiek, VIP, pers en media, TV, hulp of parcours. Eerst telt een woord in de naam (VIP, TV, media, pers), dan de tekening. `iconen.kleurgroep` bewaart per groep `{ aan, kleur }`, `iconen.ingroep` de eigen keuze per icoon (leeg = eigen kleur). Er verandert pas iets na "Kleuren toepassen"; dan krijgen de iconen gewoon hun `kleur` en `teken`, dus druk, legende en digitale kaart volgen vanzelf. Hulp en parcours staan standaard uit.
+`kleurgroep.js` deelt elk icoon in bij een groep: publiek, VIP, pers en media, TV, EHBO of parcours. Eerst telt een woord in de naam (VIP, TV, media, pers), dan de tekening. `iconen.kleurgroep` bewaart per groep `{ aan, kleur }`, `iconen.ingroep` de eigen keuze per icoon (leeg = eigen kleur). Er verandert pas iets na "Kleuren toepassen"; dan krijgen de iconen gewoon hun `kleur` en `teken`, dus druk, legende en digitale kaart volgen vanzelf. Alle groepen staan standaard aan; parcours heeft de donkerblauwe kleur van de parcourslijn, VIP een lichter blauw.
