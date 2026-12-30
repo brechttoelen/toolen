@@ -222,7 +222,7 @@ function pasIn(doc, t, x, y, ring, pt0) {
     const regels = [];
     for (const ws of woorden) { let r = ''; for (const w of ws) { const n = r ? `${r} ${w}` : w; if (r && doc.getTextWidth(n) > W) { regels.push(r); r = w; } else r = n; } if (r) regels.push(r); }
     const breed = Math.max(...regels.map((r) => doc.getTextWidth(r))); const hoog = regels.length * pt * 0.3528 * 1.15;
-    if (breed <= W && hoog <= H) return { t: regels.join('\n'), pt };
+    if (breed <= W && hoog <= H) return { t: regels.join('\n'), pt, ruimte: Math.max(0, (H - hoog) / 2) };
   }
   return null;
 }
@@ -336,6 +336,11 @@ export async function maakPdf({ plan, lagen, items, elementenMap, fase, inst, vo
       const b = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
       if (bezet.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) return false;
       bezet.push(b); return true;
+    };
+    vrij.dwing = (t, x, y, pt, vet = true) => { // toch tekenen, en de plek bezet houden
+      doc.setFont('helvetica', vet ? 'bold' : 'normal'); doc.setFontSize(pt);
+      const r = String(t).split('\n'); const w = Math.max(...r.map((q) => doc.getTextWidth(q))) + 0.6; const h = r.length * pt * 0.3528 * 1.15 + 0.4;
+      bezet.push([x - w / 2, y - h / 2, x + w / 2, y + h / 2]);
     };
     // Zonder "maten" ook geen lengtes of oppervlaktes in de namen.
     const zonderMaten = (t) => (inst.maten ? t : String(t).split('\n').filter((r) => !/^[\d.,\s]+(m|m²)(\s·.*)?$/.test(r.trim())).join('\n'));
@@ -473,14 +478,22 @@ export async function maakPdf({ plan, lagen, items, elementenMap, fase, inst, vo
         const vl = !p.punt && !p.tekst_rot ? itemOp.get(p.id) : null;
         if (vl?.geometrie?.type === 'Polygon') {
           const pas = pasIn(doc, t, x, y, vl.geometrie.coordinates[0].map((q) => og.project(q)), inst.labelGrootte || 6.5);
-          if (pas) { labels.push({ t: pas.t, x, y, hoek: 0, grootte: pas.pt, achtergrond: p.achtergrond }); continue; }
+          if (pas) { labels.push({ t: pas.t, x, y, hoek: 0, grootte: pas.pt, achtergrond: p.achtergrond, ruimte: pas.ruimte, altijd: true }); continue; }
+          labels.push({ t, x, y, hoek: 0, grootte: 3.5, achtergrond: p.achtergrond, altijd: true }); continue; // te klein om te passen: klein, maar wel erop
         }
         labels.push({ t, x, y: p.punt ? y + 3.6 : y, hoek: -(p.tekst_rot || 0), achtergrond: p.achtergrond });
       }
     }
     for (const l of labels) {
       const pt = l.grootte || inst.labelGrootte || 6.5;
-      if (!vrij(l.t, l.x, l.y, pt)) continue;
+      if (l.altijd) {
+        // Naam van een vlak: een vrije plek in het vlak zoeken (op en neer), anders toch in het midden: nooit weglaten.
+        const stap = 2; const opties = [0];
+        for (let d = stap; d <= (l.ruimte || 0); d += stap) opties.push(-d, d);
+        const dy = opties.find((o) => vrij(l.t, l.x, l.y + o, pt));
+        if (dy == null) vrij.dwing(l.t, l.x, l.y, pt); else l.y += dy;
+      } else if (l.maat) vrij.dwing(l.t, l.x, l.y, pt);
+      else if (!vrij(l.t, l.x, l.y, pt)) continue;
       if (l.achtergrond && !l.hoek) {
         doc.setFont('helvetica', 'bold'); doc.setFontSize(pt);
         const regels = String(l.t).split('\n');
