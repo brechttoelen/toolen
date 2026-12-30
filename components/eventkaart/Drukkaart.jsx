@@ -34,6 +34,7 @@ import { bewaarIconen, wisIcoon } from './opslag';
 import { slugVan } from './slug';
 import Sorteer from './Sorteer';
 import { Anders, Versies } from './Versies';
+import Formaten from './Formaten';
 import { metUitsnede, schaalPlekken } from './versie';
 import { expoLos } from './publicatie';
 import { dichtsteOp } from './meetkunde';
@@ -145,9 +146,14 @@ Object.assign(n, schaalPlekken(inst, f)); zetVelden(n);
   };
   const vanBlad = ({ F, D }) => { const P = scene?.proj; if (P) zetUitsnede({ centrum: P.ll([(P.b / 2 - D[0]) / F, (P.h / 2 - D[1]) / F]), schaal: P.schaal / F }); };
   // Zo groot mogelijk binnen de sneden: het parcours, of alles wat op de kaart staat (wat ver van het parcours ligt, telt niet mee). De halve breedte van een icoon blijft vrij.
+  const puntenOp = (alles_ = false) => {
+    const ids = new Set(inst.parcours.items || []); const G = d.items.filter((i) => bruikbaar(i) && (ids.size ? ids.has(i.id) : true)).flatMap((i) => punten(i.geometrie)); const x_ = G.map((c) => c[0]); const y_ = G.map((c) => c[1]); const [x0, x1, y0, y1] = [Math.min(...x_), Math.max(...x_), Math.min(...y_), Math.max(...y_)]; const rx = (x1 - x0) * 0.35; const ry = (y1 - y0) * 0.35; const dichtbij = (c) => !ids.size || (c[0] > x0 - rx && c[0] < x1 + rx && c[1] > y0 - ry && c[1] < y1 + ry); const q = alles_ ? [...G, ...[...regels.filter((r) => r.aan && r.vorm !== 'lijn').flatMap((r) => itemsVanRegel(r, d.items).flatMap((i) => punten(i.geometrie))), ...gebieden.filter((z) => z.aan !== false).flatMap((z) => z.ring), ...inst.los.filter((x) => x.soort === 'icoon' && x.aan !== false).map((x) => x.ll)].filter(dichtbij)] : G; return q;
+  };
+  const randVrij = (alles_) => (alles_ ? Number(inst.iconen.maat) * 0.7 : Number(inst.parcours.dikte)) + 4;
+  const puntenVan = (vul) => { if (vul === 'blad') { const P = scene?.proj; return { punten: P ? [[0, 0], [P.b, 0], [P.b, P.h], [0, P.h]].map((q) => P.ll(q)) : [], vrij: 0 }; } return { punten: puntenOp(vul === 'alles'), vrij: randVrij(vul === 'alles') }; };
   const passen = (alles_ = false) => {
-    const ids = new Set(inst.parcours.items || []); const G = d.items.filter((i) => bruikbaar(i) && (ids.size ? ids.has(i.id) : true)).flatMap((i) => punten(i.geometrie)); const x_ = G.map((c) => c[0]); const y_ = G.map((c) => c[1]); const [x0, x1, y0, y1] = [Math.min(...x_), Math.max(...x_), Math.min(...y_), Math.max(...y_)]; const rx = (x1 - x0) * 0.35; const ry = (y1 - y0) * 0.35; const dichtbij = (c) => !ids.size || (c[0] > x0 - rx && c[0] < x1 + rx && c[1] > y0 - ry && c[1] < y1 + ry); const q = alles_ ? [...G, ...[...regels.filter((r) => r.aan && r.vorm !== 'lijn').flatMap((r) => itemsVanRegel(r, d.items).flatMap((i) => punten(i.geometrie))), ...gebieden.filter((z) => z.aan !== false).flatMap((z) => z.ring), ...inst.los.filter((x) => x.soort === 'icoon' && x.aan !== false).map((x) => x.ll)].filter(dichtbij)] : G;
-    const m = papierMaat(inst.papier); const vrij = (alles_ ? Number(inst.iconen.maat) * 0.7 : Number(inst.parcours.dikte)) + 4; const u = passend(q, inst.papier, inst.uitsnede.hoek, vrij / Math.min(m.b, m.h)); if (u) zetUitsnede(u);
+    const q = puntenOp(alles_);
+    const m = papierMaat(inst.papier); const vrij = randVrij(alles_); const u = passend(q, inst.papier, inst.uitsnede.hoek, vrij / Math.min(m.b, m.h)); if (u) zetUitsnede(u);
   };
   const maak = async (soort) => {
     setFout(''); setBezig('Bestand maken'); const n = bestandsnaam(d.plan.naam, naam);
@@ -258,6 +264,7 @@ Object.assign(n, schaalPlekken(inst, f)); zetVelden(n);
             {inst.groepen.some((g) => g.aan !== false) && <><p className="fm-sub">Groepen op deze export</p><Segment label="Groepen op deze export" waarde={inst.groepDruk} opties={DRUKWIJZE} onZet={(v) => zetHeel(['groepDruk'], v)} /></>}
             {inst.druk.kleur === 'cmyk' && scene && <details className="ek-items"><summary>Eigen drukwaarden per kleur</summary>{kleurenIn(scene).map((k) => { const w = naarCmyk(k, inst.druk.cmyk).map((v) => Math.round(v * 100)); return <div key={k} className="ek-item"><i className="ek-staal" style={{ background: k }} /><span>{k}</span><button type="button" className="fm-knop klein" onClick={async () => { const t = await vraagTekst('Cyaan, magenta, geel, zwart in procent', w.join(' '), { titel: k }); if (t == null) return; const q = t.split(/[\s,;/]+/).filter(Boolean).map(Number); const n = { ...inst.druk.cmyk }; if (q.length === 4 && q.every((v) => v >= 0 && v <= 100)) n[k] = q; else delete n[k]; zetHeel(['druk', 'cmyk'], n); }}>{w.join(' · ')}</button></div>; })}</details>}</fieldset>
           <button type="button" className="fm-knop zwart vol" disabled={!!bezig} onClick={() => maak('pdf')}>PDF voor de drukker</button><button type="button" className="fm-knop vol" disabled={!!bezig} onClick={() => maak('svg')}>SVG voor Illustrator</button>
+          <Formaten inst={inst} alles={alles} scene={scene} naam={naam} planNaam={d.plan.naam} lees={lees} bezig={bezig} setBezig={setBezig} setFout={setFout} puntenVan={puntenVan} onZet={(v) => zetHeel(['formaten'], v)} />
           {(hoofd || versies.length > 0 || !lees) && <Versies kaart={kaart} hoofd={hoofd} versies={versies} inst={inst} alles={alles} planNaam={d.plan.naam} lees={lees} bezig={bezig} setBezig={setBezig} setFout={setFout} onVersie={onVersie} onKies={onKies} />}
           {!lees && <Knoppen><button type="button" className="fm-knop" onClick={onKopie}>{hoofd ? 'Losse kopie' : 'Kaart kopiëren'}</button><button type="button" className="fm-knop" onClick={async () => { const t = JSON.stringify({ palet: inst.palet, kleuren: inst.kleuren, diepte: inst.diepte, golven: inst.golven, golvenKracht: inst.golvenKracht }); await toonTekst('Kopieer deze tekst om de stijl in een andere kaart te zetten.', t, 'Stijl'); }}>Stijl kopiëren</button><button type="button" className="fm-knop" onClick={async () => { const t = await vraagTekst('Plak hier de stijl van een andere kaart', '', { titel: 'Stijl plakken', lang: true }); if (!t) return; try { const s = JSON.parse(t); pas(Object.fromEntries(['palet', 'kleuren', 'diepte', 'golven', 'golvenKracht'].filter((k) => k in s).map((k) => [k, s[k]]))); } catch { setFout('Dit is geen geldige stijl.'); } }}>Stijl plakken</button></Knoppen>}{!lees && <Gevaar onKlik={onWis}>{hoofd ? 'Versie verwijderen' : 'Kaart verwijderen'}</Gevaar>}</>)}
       </aside>}
