@@ -151,4 +151,4 @@ Alle houten vloeren en vlonders met dezelfde kleur, dekking en `nerf` worden sam
 
 ## Zone "Niet toegankelijk"
 
-Vlakstijl `banen`: een lichte waas met brede zachte banen, en een grijs verbodsteken boven de naam van de zone (`bordje`). In te stellen: `arceerKleur`, `baan` (mm van baan tot baan, standaard 4) en `baanDekking` (procent, standaard 45). Kiezen zet meteen rustige kleuren en geen rand.
+Vlakstijl `banen`: een lichte waas met brede zachte banen, en een grijs verbodsteken boven de naam van de zone (`bordje`). In te stellen: `arceerKleur`, `baan` (mm van baan tot baan, standaard 4) en `baanDekking` (procent, standaard 32). Kiezen zet meteen rustige kleuren en geen rand.

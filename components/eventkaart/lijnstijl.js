@@ -41,7 +41,7 @@ export function lijnVormen(lijnen, { stijl = 'vol', kleur = '#211e2e', dikte = 0
   return uit;
 }
 // Niet toegankelijk: brede zachte banen over een lichte waas. baan = van baan tot baan in mm, baanDekking in procent.
-export const BANEN = { vlakStijl: 'banen', arceerKleur: '#9aa3af', dekking: 0.55, dikte: 0, baan: 4, baanDekking: 45, bordje: true }; export const BANENVUL = '#eef0f3';
+export const BANEN = { vlakStijl: 'banen', arceerKleur: '#9aa3af', dekking: 0.3, dikte: 0, baan: 4, baanDekking: 32, bordje: true }; export const BANENVUL = '#eef0f3';
 // Het verbodsteken bij de naam: een cirkel met een balk, als vectoren.
 export function verbodsteken(x, y, r, kleur = '#7b8490') { const rond = (q) => { const k = q * 0.5523; return `M${g(x + q)} ${g(y)}C${g(x + q)} ${g(y + k)} ${g(x + k)} ${g(y + q)} ${g(x)} ${g(y + q)}C${g(x - k)} ${g(y + q)} ${g(x - q)} ${g(y + k)} ${g(x - q)} ${g(y)}C${g(x - q)} ${g(y - k)} ${g(x - k)} ${g(y - q)} ${g(x)} ${g(y - q)}C${g(x + k)} ${g(y - q)} ${g(x + q)} ${g(y - k)} ${g(x + q)} ${g(y)}Z`; }; const b = r * 0.5; const h = r * 0.14; return [{ d: rond(r), vul: '#ffffff' }, { d: rond(r * 0.86), vul: kleur }, { d: `M${g(x - b)} ${g(y - h)}L${g(x + b)} ${g(y - h)}L${g(x + b)} ${g(y + h)}L${g(x - b)} ${g(y + h)}Z`, vul: '#ffffff' }]; }
 // ringen in mm.
