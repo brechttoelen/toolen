@@ -199,6 +199,34 @@ function wolk(doc, x, y, b, h) {
   zijde(x, y + h, x, y, -1, 0);
 }
 
+// Tekst binnen een vlak (in mm op het blad) laten passen: woorden omslaan op de breedte door het midden,
+// en zo nodig kleiner tot 3,5 pt. null als het vlak te klein is: dan valt het terug op de gewone plaatsing.
+function koorde(ring, x, y, horizontaal) {
+  const s = [];
+  for (let i = 0; i < ring.length - 1; i++) {
+    const [ax, ay] = ring[i]; const [bx, by] = ring[i + 1];
+    if (horizontaal) { if ((ay - y) * (by - y) <= 0 && ay !== by) s.push(ax + ((y - ay) / (by - ay)) * (bx - ax)); }
+    else if ((ax - x) * (bx - x) <= 0 && ax !== bx) s.push(ay + ((x - ax) / (bx - ax)) * (by - ay));
+  }
+  s.sort((a, b) => a - b); const v = horizontaal ? x : y;
+  for (let i = 0; i + 1 < s.length; i += 2) if (s[i] <= v && v <= s[i + 1]) return Math.min(v - s[i], s[i + 1] - v) * 2;
+  return 0;
+}
+function pasIn(doc, t, x, y, ring, pt0) {
+  const W = koorde(ring, x, y, true) * 0.9; const H = koorde(ring, x, y, false) * 0.9;
+  if (W < 4 || H < 2) return null;
+  doc.setFont('helvetica', 'bold');
+  const woorden = String(t).split('\n').map((r) => r.split(/\s+/).filter(Boolean));
+  for (let pt = pt0; pt >= 3.5; pt -= 0.5) {
+    doc.setFontSize(pt);
+    const regels = [];
+    for (const ws of woorden) { let r = ''; for (const w of ws) { const n = r ? `${r} ${w}` : w; if (r && doc.getTextWidth(n) > W) { regels.push(r); r = w; } else r = n; } if (r) regels.push(r); }
+    const breed = Math.max(...regels.map((r) => doc.getTextWidth(r))); const hoog = regels.length * pt * 0.3528 * 1.15;
+    if (breed <= W && hoog <= H) return { t: regels.join('\n'), pt };
+  }
+  return null;
+}
+
 function tekst(doc, t, x, y, { grootte = 8, kleur = '#1d1d1b', halo = true, uitlijning = 'center', vet = true, cursief = false, hoek = 0 } = {}) {
   if (!t) return;
   doc.setFont('helvetica', vet && cursief ? 'bolditalic' : cursief ? 'italic' : vet ? 'bold' : 'normal');
@@ -208,7 +236,10 @@ function tekst(doc, t, x, y, { grootte = 8, kleur = '#1d1d1b', halo = true, uitl
     doc.setDrawColor(255, 255, 255);
     doc.setLineWidth(grootte * 0.09);
     doc.setLineDashPattern([], 0);
+    // Ronde hoeken: anders steken bij V, W, M en A puntjes uit de witte rand.
+    try { doc.setLineJoin('round'); doc.setLineCap('round'); } catch { /* oudere jsPDF */ }
     doc.text(regels, x, y, { align: uitlijning, baseline: 'middle', renderingMode: 'stroke', ...(hoek ? { angle: hoek } : {}) });
+    try { doc.setLineJoin('miter'); doc.setLineCap('butt'); } catch { /* */ }
   }
   doc.setTextColor(...hex(kleur));
   doc.text(regels, x, y, { align: uitlijning, baseline: 'middle', ...(hoek ? { angle: hoek } : {}) });
@@ -295,7 +326,7 @@ export async function maakPdf({ plan, lagen, items, elementenMap, fase, inst, vo
     const lf = Number(inst.lijnFactor) > 0 ? Number(inst.lijnFactor) : 1; // Dunnere lijnen voor een overzichtsplan
     const lijnMm = (p) => (p.dikte_m > 0 ? (p.dikte_m / schaal) * 1000 * lf : Math.max(0.12, (Number(p.dikte) || 1) * PX_MM * lf));
     const zetLijnP = (p) => zetLijn(doc, { kleur: p.kleur, dikte: (p.dikte_m > 0 ? p.dikte_m : Number(p.dikte) || 1) * lf, dikte_eenheid: p.dikte_m > 0 ? 'm' : 'px', streep: p.streep }, schaal);
-    const labels = [];
+    const labels = []; const itemOp = new Map(zichtbaar.map((i) => [i.id, i]));
     // Teksten die elkaar overlappen niet over elkaar drukken (bv. boxnummers op een overzichtsplan):
     // de eerste die past komt erop, de rest valt weg.
     const bezet = []; const vrijeTeksten = [];
@@ -427,6 +458,8 @@ export async function maakPdf({ plan, lagen, items, elementenMap, fase, inst, vo
         let hoek = (Math.atan2(by - ay, bx - ax) * 180) / Math.PI;
         if (hoek > 90) hoek -= 180; if (hoek < -90) hoek += 180;
         const off = 1.6; const rr = (hoek * Math.PI) / 180;
+        // Maatlijnen die op het item aan staan: hun maat komt altijd mee (los van Namen en Maten), en gaat voor.
+        if (p.opMaat) { labels.unshift({ t: p.label, x: mx + off * Math.sin(rr), y: my - off * Math.cos(rr), hoek: -hoek, grootte: Math.min(inst.labelGrootte || 6.5, 5.5), maat: true }); continue; }
         const tl = inst.namen === false ? '' : zonderMaten(p.label); if (tl) labels.push({ t: tl, x: mx + off * Math.sin(rr), y: my - off * Math.cos(rr), hoek: -hoek });
       } else if (p.soort === 'tekening-tekst') {
         const [x, y] = og.project(f.geometry.coordinates);
@@ -436,18 +469,25 @@ export async function maakPdf({ plan, lagen, items, elementenMap, fase, inst, vo
         const [x, y] = og.project(f.geometry.coordinates);
         const t = inst.namen === false ? (inst.maten && p.maat ? p.maat : '') : inst.maten && p.maat ? `${p.label}\n${p.maat}` : zonderMaten(p.label);
         if (!t) continue;
+        // Naam van een vlak: binnen het vlak passen (omslaan en zo nodig kleiner), zodat namen van buurvlakken niet botsen.
+        const vl = !p.punt && !p.tekst_rot ? itemOp.get(p.id) : null;
+        if (vl?.geometrie?.type === 'Polygon') {
+          const pas = pasIn(doc, t, x, y, vl.geometrie.coordinates[0].map((q) => og.project(q)), inst.labelGrootte || 6.5);
+          if (pas) { labels.push({ t: pas.t, x, y, hoek: 0, grootte: pas.pt, achtergrond: p.achtergrond }); continue; }
+        }
         labels.push({ t, x, y: p.punt ? y + 3.6 : y, hoek: -(p.tekst_rot || 0), achtergrond: p.achtergrond });
       }
     }
     for (const l of labels) {
-      if (!vrij(l.t, l.x, l.y, inst.labelGrootte || 6.5)) continue;
+      const pt = l.grootte || inst.labelGrootte || 6.5;
+      if (!vrij(l.t, l.x, l.y, pt)) continue;
       if (l.achtergrond && !l.hoek) {
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(inst.labelGrootte || 6.5);
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(pt);
         const regels = String(l.t).split('\n');
-        const w = Math.max(...regels.map((r) => doc.getTextWidth(r))) + 2; const h = regels.length * (inst.labelGrootte || 6.5) * 0.42 + 1.5;
+        const w = Math.max(...regels.map((r) => doc.getTextWidth(r))) + 2; const h = regels.length * pt * 0.42 + 1.5;
         doc.setFillColor(255, 255, 255); doc.rect(l.x - w / 2, l.y - h / 2, w, h, 'F');
       }
-      tekst(doc, l.t, l.x, l.y, { grootte: inst.labelGrootte || 6.5, hoek: l.hoek || 0 });
+      tekst(doc, l.t, l.x, l.y, { grootte: pt, hoek: l.hoek || 0 });
     }
     // Losse teksten (bv. boxnummers): botst er een met een andere tekst, dan valt die hele groep weg —
     // liever geen nummers dan een willekeurige helft. Op een grotere schaal passen ze en staan ze er allemaal.
