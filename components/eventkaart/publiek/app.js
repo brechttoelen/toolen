@@ -189,11 +189,11 @@ function beelden(p) {
   const F = fotosVan(p); const naam = esc(n(p.naam) || n(soort(p.s).naam)); const keuzes = [F.length && 'fotos', p.draai && 'rondom', p.binnen && 'binnen'].filter(Boolean);
   if (keuzes.length < 2 && F.length < 2 && !p.draai && !p.binnen) return F.length ? `<img src="${esc(foto(F[0]))}" alt="${naam}" loading="lazy">` : '';
   const nu = keuzes.includes(S.blad.beeld) ? S.blad.beeld : keuzes[0]; const wissel = keuzes.length > 1 ? `<div class="bkeuze" role="group">${keuzes.map((k) => `<button data-a="beeld" data-id="${k}" aria-pressed="${k === nu}">${t(k)}</button>`).join('')}</div>` : '';
-  if (nu !== 'fotos') { const uitleg = t(nu === 'binnen' ? 'kijkrond' : 'sleep'); return `<div class="beelden draait"><canvas data-soort="${nu}" width="4" height="3" tabindex="0" role="img" aria-label="${naam}, ${t(nu)}. ${uitleg}"></canvas>${wissel}</div><p class="klein bij">${uitleg}. ${t('impressie')}</p>`; }
+  if (nu !== 'fotos') { const uitleg = t(nu === 'binnen' ? 'kijkrond' : 'sleep'); return `<div class="beelden draait"><canvas data-soort="${nu}" width="4" height="3" tabindex="0" role="img" aria-label="${naam}, ${t(nu)}. ${uitleg}"></canvas>${wissel}</div><p class="klein bij" role="alert" hidden></p>`; }
   return `<div class="beelden"><div class="reeks" tabindex="0" role="group" aria-label="${t('fotos')}">${F.map((f, i) => `<img src="${esc(foto(f))}" alt="${naam}, ${i + 1}/${F.length}"${i ? ' loading="lazy"' : ''}>`).join('')}</div>${F.length > 1 ? `<span class="tel" aria-hidden="true">1/${F.length}</span>` : ''}${wissel}</div>`;
 }
 function zetBeelden(p) {
-  const c = E.blad.querySelector('.draait canvas'); if (c && !c._aan) { c._aan = true; const o = { fout: () => { const b = E.blad.querySelector('.klein.bij'); if (b) b.textContent = t('laadfout'); } }; if (c.dataset.soort === 'binnen') rondkijken(c, foto(p.binnen), o); else draaibeeld(c, p.draai.map(foto), o); }
+  const c = E.blad.querySelector('.draait canvas'); if (c && !c._aan) { c._aan = true; const o = { fout: () => { const b = E.blad.querySelector('.klein.bij'); if (b) { b.textContent = t('laadfout'); b.hidden = false; } } }; if (c.dataset.soort === 'binnen') rondkijken(c, foto(p.binnen), o); else draaibeeld(c, p.draai.map(foto), o); }
   const r = E.blad.querySelector('.reeks'); const m = E.blad.querySelector('.tel'); if (r && m && !r._aan) { r._aan = true; r.addEventListener('scroll', () => { m.textContent = `${Math.round(r.scrollLeft / r.clientWidth) + 1}/${r.children.length}`; }, { passive: true }); }
 }
 function bladen() {
