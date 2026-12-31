@@ -11,7 +11,7 @@ export async function GET(req: Request, { params }: P) {
   const { slug, rest } = await params;
   const nu = rest.length === 1 && rest[0] === "nu.json"; const k = rest.length === 1 && /^kaart-(\d{1,9})\.json$/.exec(rest[0]); const f = rest.length === 2 && rest[0] === "foto" && /^([0-9a-f-]{36})\.jpg$/.exec(rest[1]);
   if (!nu && !k && !f) return nietGevonden();
-  const r = await publicatie(slug, f ? "fotos:gegevens->fotos" : ""); if (!r) return nietGevonden(); if (!magErin(r, req)) return opSlot();
+  const r = await publicatie(slug, f ? "fotos:gegevens->fotos, draai:gegevens->draai" : ""); if (!r) return nietGevonden(); if (!magErin(r, req)) return opSlot();
   // Klein bestand dat gsm's af en toe opnieuw vragen: de versie van de kaart, de meldingen en de stand van de wegen.
   if (nu) return json({ v: r.versie, ...(await meldingenVan(r)) }, bewaar(r, cache(20)));
   if (k) {
@@ -20,7 +20,7 @@ export async function GET(req: Request, { params }: P) {
     return json(g.gegevens, bewaar(g, Number(k[1]) === g.versie ? VOOR_ALTIJD : cache(30)));
   }
   // Enkel foto's die in de gepubliceerde kaart staan.
-  if (!f || !Array.isArray(r.fotos) || !r.fotos.includes(f[1])) return nietGevonden();
+  if (!f || ![r.fotos, r.draai].some((l) => Array.isArray(l) && l.includes(f[1]))) return nietGevonden();
   const b = await supabaseAdmin().storage.from("maps").download(`${r.plan_id}/bezoekers/${f[1]}.jpg`); if (b.error || !b.data) return nietGevonden();
   return new Response(b.data, { headers: { ...bewaar(r, VOOR_ALTIJD), "Content-Type": "image/jpeg", "X-Content-Type-Options": "nosniff" } });
 }

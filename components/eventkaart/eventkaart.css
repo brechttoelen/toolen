@@ -66,3 +66,8 @@
 /* Past een woord niet op één regel, dan groeien alle knoppen van de rij mee. */
 .ek-paneel .fm-segment.ek-segment > button { height: auto; min-height: 28px; padding: 4px; line-height: 1.15; white-space: normal; }
 .ek-anders { display: flex; flex-direction: column; gap: 4px; max-height: 340px; overflow: auto; } .ek-anders .ek-item { padding: 2px 0; } .ek-anders .ek-item.in { padding-left: 12px; } .ek-anders small { color: var(--fm-grijs); }
+
+.ek-reeks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.ek-reeks button { position: relative; padding: 0; border: 0; background: none; cursor: pointer; }
+.ek-reeks img { aspect-ratio: 1; margin: 0; }
+.ek-reeks span { position: absolute; right: 0; top: 0; width: 20px; height: 20px; line-height: 20px; text-align: center; background: #000; color: #fff; }
