@@ -186,3 +186,9 @@ Ligt een zone met strepen (`vlakStijl: 'banen'`) voor minstens 60 % op zichtbaar
 Per digitale kaart in te stellen bij Link en QR-code (`DomeinPaneel.jsx`, `eigenadres.js`): `domein` en `domein_pad` op `maps.bezoekerskaarten` (migratie 0139, uniek per domein en pad, één organisatie per domein). `middleware.ts` herkent een vreemd domein (`klantDomein` in `lib/org.ts`) en stuurt alles naar `/kd/<domein>/<pad>`; daar zoekt `opDomein` de kaart. App, login en API zijn er niet te bereiken. De gegevens zelf blijven op `/k/<slug>/...` van hetzelfde domein, de service worker geldt er voor het hele domein (`data-eigen`) en de cookie van de toegangscode heeft er pad `/`.
 
 Koppelen: het domein toevoegen in Vercel en een CNAME-record zetten. De app kijkt dat na via `https://<domein>/k/domein.json` en de publieke DNS. Pas als het werkt, kan het adres in de link en de QR-code (`instellingen.eigenAdres`). Een volledig domein zonder `map.` ervoor heeft een A-record nodig in plaats van een CNAME.
+
+## LED-schermen op trailer
+
+`ledscherm.js` tekent elke LED-trailer uit het plan in 3D: de trailer in de stand `parameters.rot`, het scherm los daarvan in de stand `parameters.kop_rot`, net als in Toolen Maps. De maat van het beeld komt uit de naam van het element (7 × 4 m). Kijkt een scherm weg van de lezer, dan zie je de achterkant; de gloed op de grond (`schermLicht`) toont waar het beeld is. De gloed bestaat uit vlakken in elkaar, geen kleurverloop, zodat ze ook in de PDF vector blijft.
+
+Instellingen op de regel, voor alle schermen samen: `scherm3d`, `schermGroot` (standaard 1,8 keer de echte maat), `schermLicht` en `schermIcoon`. Een scherm op de kaart anders draaien dan in het plan: `instellingen.schermDraai[item]`. Automatisch geplaatste iconen wijken uit; wat met de hand gezet is, blijft staan. Op de gsm staat het icoon er tot het scherm groot genoeg in beeld is (`d3`).
