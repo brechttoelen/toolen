@@ -170,7 +170,7 @@ Hoofdkaart verwijderen maakt van haar versies losse kaarten. Een versie van een 
 Een icoon kan `gegevens.woord` hebben (`flcs-vip`: "VIP"). Een naamplaatje met dat icoon laat het woord weg uit de naam (`zonderWoord` in `plaatje.js`), op de drukkaart en op de gsm. De naam zelf verandert niet: legende, zoeken en info houden de volledige naam. Uit te zetten bij Iconen, "Woord van het icoon niet herhalen" (`iconen.woordWeg`).
 
 ## Verschillende formaten in één keer
-Blok "Verschillende formaten" bij Exporteren (`Formaten.jsx`, rekenwerk in `formaatblad.js`, getest). Elk formaat is een tijdelijk blad met de oppervlakte van de drukkaart, gedeeld door "Iconen en tekst", en een eigen uitsnede (alles, parcours of het huidige blad). Papier wordt een PDF die verkleind wordt (`maal` in `pdfBestand`, de afloop blijft echt 3 mm), schermformaten een PNG. Is er opzij plaats, dan schuift de kaart weg van de legende. De keuze zit in `instellingen.formaten`; de drukkaart zelf verandert niet. `exportrij.jsx` tekent de bladen één voor één buiten beeld; ook "Alle versies als PDF" gebruikt dat.
+Keuze "Meerdere formaten" bij Exporteren (`Formaten.jsx`, rekenwerk in `formaatblad.js`, getest). Elk formaat is een tijdelijk blad met de oppervlakte van de drukkaart, gedeeld door "Iconen en tekst", en een eigen uitsnede (alles, parcours of het huidige blad). Papier wordt een PDF die verkleind wordt (`maal` in `pdfBestand`, de afloop blijft echt 3 mm), schermformaten een PNG. Is er opzij plaats, dan schuift de kaart weg van de legende. De keuze zit in `instellingen.formaten`; de drukkaart zelf verandert niet. `exportrij.jsx` tekent de bladen één voor één buiten beeld; ook "Alle versies als PDF" gebruikt dat.
 
 ## Zones op gras
 
