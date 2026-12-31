@@ -2407,6 +2407,25 @@ export default function Editor({ planId }) {
   // De groene '+' aan het uiteinde van een route: verlengen langs de weg (slimSlepen roept dit aan).
   useEffect(() => { const map = mapRef.current; if (!map || !kaartKlaar) return undefined; map._fmRouteVerleng = (id, kant) => routeAanpassen(id, kant); return () => { delete map._fmRouteVerleng; }; }, [kaartKlaar, routeAanpassen]);
   const mobDag = useMobDag(plan?.id);
+  // Berekende capaciteit voor de Hub (db/0140): na elke wijziging, als ze echt veranderd is. Enkel wie mag bewerken.
+  const mobOpgeslagen = useRef(null);
+  useEffect(() => {
+    if (laden || !plan?.id || !plan.organisatie_id || !kanSchrijven(profiel) || !elementen.length) return undefined;
+    if (!items.some((x) => x.velden?.mob?.soort === 'parking')) return undefined;
+    // Zolang niet alle elementen geladen zijn, zou een getekende wagen niet meetellen.
+    if (items.some((x) => x.element_id && !elementenMap.has(x.element_id))) return undefined;
+    const t = setTimeout(async () => {
+      try {
+        const { mobSamenvatting } = await import('./mobOpslag');
+        const data = mobSamenvatting({ plan, items, lagenMap, elementenMap });
+        const tekst = JSON.stringify(data);
+        if (mobOpgeslagen.current === tekst) return;
+        const { error } = await maps().from('mob_berekend').upsert({ plan_id: plan.id, organisatie_id: plan.organisatie_id, data, berekend_op: new Date().toISOString() });
+        if (!error) mobOpgeslagen.current = tekst;
+      } catch { /* niet erg: de volgende wijziging probeert opnieuw */ }
+    }, 4000);
+    return () => clearTimeout(t);
+  }, [laden, plan, items, lagenMap, elementenMap, elementen.length, profiel]); // eslint-disable-line react-hooks/exhaustive-deps
   const wrBasis = useMemo(() => (werkruimte === 'plan' ? null : relevanteItems(werkruimte, { plan, items, lagenMap, elementenMap, modus: signModus, dag: mobDag })), [werkruimte, plan, items, lagenMap, elementenMap, signModus, mobDag]);
   // Mobiliteit: de berekening (voor de focus op één parking en "Hoort bij" in de selectiebalk).
   const mobR = useMemo(() => { if (werkruimte !== 'sign' || !['parkeren', 'shuttle', 'fiets'].includes(signModus)) return null; try { return mobBerekening({ plan, items, lagenMap, elementenMap, dag: mobDag }); } catch { return null; } }, [werkruimte, signModus, plan, items, lagenMap, elementenMap, mobDag]);
